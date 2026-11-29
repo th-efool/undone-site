@@ -18,7 +18,6 @@ import { metadata as homeMetadata } from '../(dashboard)/home/page';
 import { metadata as notesMetadata } from '../(dashboard)/notes/page';
 import { metadata as messageMetadata } from '../(dashboard)/message/layout';
 import { metadata as studyroomMetadata } from '../(dashboard)/studyroom/page';
-import { metadata as createCohortMetadata } from '../(dashboard)/create-cohort/page';
 import { metadata as cohortIndexMetadata } from '../(dashboard)/cohort/page';
 import { metadata as authMetadata } from '../(auth)/auth/page';
 import { metadata as landingMetadata } from '../(landing)/page';
@@ -29,9 +28,7 @@ import { metadata as microlearningMetadata } from '../features/microlearning/pag
 import { metadata as archivesMetadata } from '../(dashboard)/cohort/[cohortId]/archives/page';
 import { metadata as eventsMetadata } from '../(dashboard)/cohort/[cohortId]/events/page';
 import { metadata as hallOfFameMetadata } from '../(dashboard)/cohort/[cohortId]/hall-of-fame/page';
-import { metadata as newQuestMetadata } from '../(creation)/quest/new/page';
 import { metadata as startQuestMetadata } from '../(creation)/quest/start/page';
-import { metadata as questDraftMetadata } from '../(creation)/quest/draft/[draftId]/page';
 import { metadata as questBuildMetadata } from '../(creation)/quest/build/[workspaceId]/page';
 
 describe('Browser tab titles across the Undone site', () => {
@@ -64,7 +61,6 @@ describe('Browser tab titles across the Undone site', () => {
     { name: 'Notes', metadata: notesMetadata, expectedTitle: 'Undone > Notes' },
     { name: 'Messages', metadata: messageMetadata, expectedTitle: 'Undone > Messages' },
     { name: 'Study Rooms', metadata: studyroomMetadata, expectedTitle: 'Undone > Study Rooms' },
-    { name: 'Create a Cohort', metadata: createCohortMetadata, expectedTitle: 'Undone > Create a Cohort' },
     { name: 'Cohorts', metadata: cohortIndexMetadata, expectedTitle: 'Undone > Cohorts' },
     { name: 'Sign In', metadata: authMetadata, expectedTitle: 'Undone > Sign In' },
     { name: 'Privacy Policy', metadata: policyMetadata, expectedTitle: 'Undone > Privacy Policy' },
@@ -75,10 +71,8 @@ describe('Browser tab titles across the Undone site', () => {
     { name: 'Archives', metadata: archivesMetadata, expectedTitle: 'Undone > Archives' },
     { name: 'Events', metadata: eventsMetadata, expectedTitle: 'Undone > Events' },
     { name: 'Hall of Fame', metadata: hallOfFameMetadata, expectedTitle: 'Undone > Hall of Fame' },
-    { name: 'New Quest', metadata: newQuestMetadata, expectedTitle: 'Undone > New Quest' },
-    { name: 'Start Quest', metadata: startQuestMetadata, expectedTitle: 'Undone > Start Quest' },
-    { name: 'Quest Draft', metadata: questDraftMetadata, expectedTitle: 'Undone > Quest Draft' },
-    { name: 'Quest Builder', metadata: questBuildMetadata, expectedTitle: 'Undone > Quest Builder' },
+    { name: 'Create a cohort', metadata: startQuestMetadata, expectedTitle: 'Undone > Create a cohort' },
+    { name: 'Build your cohort', metadata: questBuildMetadata, expectedTitle: 'Undone > Build your cohort' },
   ];
 
   it.each(routeMetadatas)('formats $name correctly as $expectedTitle', ({ metadata, expectedTitle }) => {

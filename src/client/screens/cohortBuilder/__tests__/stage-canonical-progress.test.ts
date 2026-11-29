@@ -91,8 +91,9 @@ describe('Checkpoint 2 — Stage Canonical Progress Contracts', () => {
     // Render ChunkingStageView and verify truthful progress and headline
     const dispatchAction = vi.fn().mockResolvedValue(true);
     const { unmount } = render(React.createElement(ChunkingStageView, { workspace, dispatchAction }));
-    expect(screen.getByText('Finding natural')).toBeTruthy();
-    expect(screen.getByText('1/2 sources structured')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+    expect(screen.getByText('Finding key ideas').closest('li')!.getAttribute('data-status')).toBe('running');
+    expect(screen.getByText('Reading your material').closest('li')!.getAttribute('data-status')).toBe('complete');
     unmount();
   });
 
@@ -293,8 +294,8 @@ describe('Checkpoint 2 — Stage Canonical Progress Contracts', () => {
 
     const dispatchAction = vi.fn().mockResolvedValue(true);
     const { unmount } = render(React.createElement(AssemblyStageView, { workspace, dispatchAction }));
-    expect(screen.getByText('Bringing it all together…')).toBeTruthy();
-    expect(screen.queryByText('Your lessons are saved.')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Your cohort is ready' })).toBeNull();
     unmount();
   });
 
@@ -326,8 +327,8 @@ describe('Checkpoint 2 — Stage Canonical Progress Contracts', () => {
 
     const dispatchAction = vi.fn().mockResolvedValue(true);
     const { unmount } = render(React.createElement(AssemblyStageView, { workspace, dispatchAction }));
-    expect(screen.getByText('Bringing it all together…')).toBeTruthy();
-    expect(screen.queryByText('Your lessons are saved.')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Your cohort is ready' })).toBeNull();
     unmount();
   });
 
@@ -415,7 +416,7 @@ describe('Checkpoint 2 — Stage Canonical Progress Contracts', () => {
 
     const dispatchAction = vi.fn().mockResolvedValue(true);
     const { unmount: unmountAssembly } = render(React.createElement(AssemblyStageView, { workspace, dispatchAction }));
-    expect(screen.getByText('Your lessons are saved.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Your cohort is ready' })).toBeTruthy();
     unmountAssembly();
   });
 
@@ -457,9 +458,9 @@ describe('Checkpoint 2 — Stage Canonical Progress Contracts', () => {
     // Chunking itself is complete
     expect(isStageComplete(workspace, 'chunking')).toBe(true);
 
-    // Displays accepted headline
-    expect(screen.getByText('Your learning')).toBeTruthy();
-    expect(screen.getByText('chunks are saved.')).toBeTruthy();
+    // The shared building view shows the accepted step as done while the build continues
+    expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+    expect(screen.getByText('Finding key ideas').closest('li')!.getAttribute('data-status')).toBe('complete');
 
     // Canonical progress accurately shows assembly as running, analysis as complete
     const stageDetails = getStageProgressDetails(workspace);

@@ -22,7 +22,14 @@ export async function extractPdfClient(
 
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });
-  const pdf = await loadingTask.promise;
+  const pdf = await loadingTask.promise.catch((error: unknown) => {
+    const name = error instanceof Error ? error.name : '';
+    throw new Error(
+      name === 'PasswordException'
+        ? 'This PDF is password-protected. Remove the password, or try “Paste text” instead.'
+        : 'We couldn’t open this PDF. It may be damaged. Try another copy, or “Paste text” instead.',
+    );
+  });
 
   let thumbnailUrl = '';
   let fullText = '';
@@ -80,7 +87,7 @@ export async function extractPdfClient(
     }
   }
 
-  if (!fullText.trim()) throw new Error('No selectable text found (scanned or image-only PDF).');
+  if (!fullText.trim()) throw new Error('This PDF looks like a scan, so there’s no text we can read. Try “Paste text” with the part you need.');
 
   const checksum = sha256(fullText);
 

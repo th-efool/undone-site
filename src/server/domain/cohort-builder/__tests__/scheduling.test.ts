@@ -267,7 +267,7 @@ describe('S2 Durability: Scheduling, Leases, Fencing, Replay, and Proposals', ()
       domain: cohortDomain,
       model: createAiSdkModelAdapter(model),
       createTools: (deps) => {
-        const tools = createCohortAiTools(deps);
+        const tools = createCohortAiTools({ ...deps, stage: 'review' });
         // Intercept tool to verify whether underlying commitAction executed again
         const origAdd = tools.add_lesson;
         return {
@@ -293,7 +293,7 @@ describe('S2 Durability: Scheduling, Leases, Fencing, Replay, and Proposals', ()
     expect(wsFinal?.revision).toBe(1); // Revision was not advanced again!
   });
 
-  it('6. UI edits made while model is deliberating trigger STALE_WORKSPACE rejection', async () => {
+  it('6. UI edits made while model is deliberating: tool commit reloads and retries on the latest revision', async () => {
     const { repo, handlers } = await createFixture();
     await handlers.sendMessage(OWNER, WS, undefined, {
       id: crypto.randomUUID(),
@@ -337,31 +337,30 @@ describe('S2 Durability: Scheduling, Leases, Fencing, Replay, and Proposals', ()
       }),
     });
 
-    // The runner executes; the tool call is rejected with STALE_WORKSPACE
-    await expect(
-      runAssistantTurn({
-        workspaceId: WS,
-        ownerId: OWNER,
-        repo,
-        domain: cohortDomain,
-        model: createAiSdkModelAdapter(model),
-        createTools: createCohortAiTools,
-        runId: run!.id,
-        leaseToken: 'token-1',
-        maxSteps: 1,
-      })
-    ).rejects.toThrow('STALE_WORKSPACE');
+    // The first commit hits STALE_WORKSPACE; the tool reloads revision 1 and retries once.
+    const res = await runAssistantTurn({
+      workspaceId: WS,
+      ownerId: OWNER,
+      repo,
+      domain: cohortDomain,
+      model: createAiSdkModelAdapter(model),
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
+      runId: run!.id,
+      leaseToken: 'token-1',
+      maxSteps: 1,
+    });
+    // The model produced no text, so a plain-language reply is persisted.
+    expect(res.assistantMessageId).toBeTruthy();
+    expect(res.text).toMatch(/^Done\./);
 
-    // Journal recorded the failed tool step due to STALE_WORKSPACE
     const steps = await repo.listSteps({ runId: run!.id });
-    const failedToolStep = steps.find(s => s.kind === 'tool_call' && s.state === 'failed');
-    expect(failedToolStep).toBeDefined();
-    expect(failedToolStep?.error).toBe('STALE_WORKSPACE');
+    expect(steps.find(s => s.kind === 'tool_call' && s.state === 'completed')).toBeDefined();
+    expect(steps.find(s => s.kind === 'tool_call' && s.state === 'failed')).toBeUndefined();
 
-    // User edit is preserved and revision was not overwritten
-    const wsPreserved = await repo.loadWorkspace<CohortWorkspace>({ workspaceId: WS, ownerId: OWNER });
-    expect(wsPreserved?.snapshot.dailyMinutes).toBe(50);
-    expect(wsPreserved?.revision).toBe(1);
+    // The assistant change is re-planned on top of the user's edit (no lost revisions).
+    const wsAfter = await repo.loadWorkspace<CohortWorkspace>({ workspaceId: WS, ownerId: OWNER });
+    expect(wsAfter?.snapshot.dailyMinutes).toBe(30);
+    expect(wsAfter?.revision).toBe(2);
   });
 
   it('7. Provider failures produce explicit recoverable failed run state', async () => {
@@ -392,7 +391,7 @@ describe('S2 Durability: Scheduling, Leases, Fencing, Replay, and Proposals', ()
         repo,
         domain: cohortDomain,
         model: createAiSdkModelAdapter(failingModel),
-        createTools: createCohortAiTools,
+        createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
         runId: run!.id,
         leaseToken: 'token-1',
       })

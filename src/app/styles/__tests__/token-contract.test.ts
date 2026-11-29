@@ -7,7 +7,7 @@
  * 3. 100% theme parity between `:root` (light) and `[data-theme="dark"]`.
  * 4. Resolution of missing tokens:
  *    - `--radius-full` -> `--ud-radius-pill` (NotesSaveStatus.module.css:53)
- *    - `--color-surface-elevated` -> `--ud-color-surface-elevated` (Sidebar, CreateCohort)
+ *    - `--color-surface-elevated` -> `--ud-color-surface-elevated` (Sidebar)
  *    - `--color-surface-hover` -> `--ud-color-surface-hover`
  *    - `--color-border-subtle` / `--color-border-soft`
  *    - `--color-amber-500`, `--color-gray-500`, `--color-green-500`, `--color-red-500`, `--color-red-50`

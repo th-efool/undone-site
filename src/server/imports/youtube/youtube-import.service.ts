@@ -698,12 +698,6 @@ export async function importYouTubeVideo(
     publishedLabel: 'Published on YouTube',
   };
 
-  if (playlistItems.length > 0 && lessons.length === 0) {
-    throw createYoutubeImportError(
-      'video_not_embeddable',
-      'None of the videos in this playlist allow embedded playback on YouTube. Please choose a different playlist.',
-    );
-  }
 
   const importedSource: ServerImportedSourceModel = {
     id: request?.sourceId ?? 'source',
@@ -816,12 +810,6 @@ export async function importWebArticle(
     publishedLabel: `Web Reference (${domain})`,
   };
 
-  if (playlistItems.length > 0 && lessons.length === 0) {
-    throw createYoutubeImportError(
-      'video_not_embeddable',
-      'None of the videos in this playlist allow embedded playback on YouTube. Please choose a different playlist.',
-    );
-  }
 
   const importedSource: ServerImportedSourceModel = {
     id: request.sourceId,

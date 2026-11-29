@@ -22,12 +22,19 @@ import { readIntakeDraft, saveIntakeDraft } from '@/src/client/screens/cohortBui
 
 describe('LearningPromptBar Component (Unit B)', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
+  let postMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>>;
+  const posts = () => fetchMock.mock.calls.filter((call) => call[1]?.method === 'POST');
 
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
     pushMock.mockReset();
-    fetchMock = vi.fn();
+    postMock = vi.fn();
+    fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? postMock(url, init)
+        : Promise.resolve({ ok: true, json: async () => ({ ownerId: 'test-user-123', enabled: true }) }),
+    );
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
@@ -63,16 +70,16 @@ describe('LearningPromptBar Component (Unit B)', () => {
     // Toggle on
     fireEvent.click(planBtn);
     expect(planBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
 
     // Toggle off
     fireEvent.click(planBtn);
     expect(planBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
   });
 
   it('default primary submit sends search mode once, while primary after Plan sends plan mode once', async () => {
-    fetchMock.mockResolvedValue({
+    postMock.mockResolvedValue({
       ok: true,
       json: async () => ({ workspaceId: 'ws-search-1' }),
     });
@@ -84,16 +91,17 @@ describe('LearningPromptBar Component (Unit B)', () => {
     // Submit with search
     fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(posts()).toHaveLength(1);
     });
 
-    const searchCallBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const searchCallBody = JSON.parse(posts()[0][1].body);
     expect(searchCallBody.mode).toBe('search');
     expect(searchCallBody.prompt).toBe('Learning Rust');
 
     unmount();
     fetchMock.mockClear();
-    fetchMock.mockResolvedValue({
+    postMock.mockClear();
+    postMock.mockResolvedValue({
       ok: true,
       json: async () => ({ workspaceId: 'ws-plan-1' }),
     });
@@ -107,16 +115,16 @@ describe('LearningPromptBar Component (Unit B)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Start planning/i }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(posts()).toHaveLength(1);
     });
 
-    const planCallBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const planCallBody = JSON.parse(posts()[0][1].body);
     expect(planCallBody.mode).toBe('plan');
     expect(planCallBody.prompt).toBe('Learning Compilers');
   });
 
   it('prevents double synchronous submit before rerender', async () => {
-    fetchMock.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({
+    postMock.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({
       ok: true,
       json: async () => ({ workspaceId: 'ws-slow-1' }),
     }), 50)));
@@ -131,27 +139,33 @@ describe('LearningPromptBar Component (Unit B)', () => {
     fireEvent.click(beginBtn);
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(posts()).toHaveLength(1);
     });
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/quest/build/ws-slow-1'));
+    expect(posts()).toHaveLength(1);
   });
 
-  it('Shift+Enter remains explicit plan submission', async () => {
-    fetchMock.mockResolvedValue({
+  it('Enter submits in the selected mode; Shift+Enter inserts a newline', async () => {
+    postMock.mockResolvedValue({
       ok: true,
-      json: async () => ({ workspaceId: 'ws-shift-enter' }),
+      json: async () => ({ workspaceId: 'ws-enter' }),
     });
 
     render(<LearningPromptBar />);
     const input = screen.getByLabelText('What do you want to learn about?');
-    fireEvent.change(input, { target: { value: 'Keyboard Shortcut Plan' } });
+    fireEvent.change(input, { target: { value: 'Keyboard Shortcut Goal' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    await act(async () => { await Promise.resolve(); });
+    expect(posts()).toHaveLength(0);
 
+    fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(posts()).toHaveLength(1);
     });
-    const callBody = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(callBody.mode).toBe('plan');
-    expect(callBody.prompt).toBe('Keyboard Shortcut Plan');
+    const callBody = JSON.parse(posts()[0][1].body);
+    expect(callBody.mode).toBe('search');
+    expect(callBody.prompt).toBe('Keyboard Shortcut Goal');
+    expect(callBody.expectedOwnerId).toBe('test-user-123');
   });
 
   it('Enter inside link rows does not submit intake and close/reopen retains links', () => {
@@ -164,7 +178,7 @@ describe('LearningPromptBar Component (Unit B)', () => {
     fireEvent.keyDown(urlInput, { key: 'Enter' });
 
     // Intake fetch was NOT called
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
 
     // Link is added in DOM
     expect(screen.getByText('example.com/doc')).toBeTruthy();
@@ -180,7 +194,7 @@ describe('LearningPromptBar Component (Unit B)', () => {
 
   it('timeout re-enables retry with identical requestId, while changing prompt changes requestId', async () => {
     // 1. Timeout attempt
-    fetchMock.mockRejectedValueOnce(new DOMException('The operation timed out', 'TimeoutError'));
+    postMock.mockRejectedValueOnce(new DOMException('The operation timed out', 'TimeoutError'));
 
     render(<LearningPromptBar />);
     const input = screen.getByLabelText('What do you want to learn about?');
@@ -190,42 +204,45 @@ describe('LearningPromptBar Component (Unit B)', () => {
     fireEvent.click(beginBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Could not complete your request. Your input is kept. Review attachments or retry.')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toMatch(/taking longer than usual|try again/i);
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const firstReqId = JSON.parse(fetchMock.mock.calls[0][1].body).requestId;
+    expect(posts()).toHaveLength(1);
+    const firstReqId = JSON.parse(posts()[0][1].body).requestId;
     expect(firstReqId).toBeTruthy();
 
     // 2. Retry click with same prompt fails again or returns 500
-    fetchMock.mockRejectedValueOnce(new Error('Network error'));
+    postMock.mockRejectedValueOnce(new Error('Network error'));
 
     fireEvent.click(beginBtn);
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(posts()).toHaveLength(2);
     });
-    const secondReqId = JSON.parse(fetchMock.mock.calls[1][1].body).requestId;
+    const secondReqId = JSON.parse(posts()[1][1].body).requestId;
     expect(secondReqId).toBe(firstReqId);
     expect(readIntakeDraft('test-user-123')?.requestId).toBe(firstReqId);
 
     // 3. Change prompt -> requestId changes
     fireEvent.change(input, { target: { value: 'Brand new prompt inquiry' } });
-    fetchMock.mockResolvedValueOnce({
+    postMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ workspaceId: 'ws-new-prompt' }),
     });
     fireEvent.click(beginBtn);
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(posts()).toHaveLength(3);
     });
-    const thirdReqId = JSON.parse(fetchMock.mock.calls[2][1].body).requestId;
+    const thirdReqId = JSON.parse(posts()[2][1].body).requestId;
     expect(thirdReqId).not.toBe(firstReqId);
-    expect(readIntakeDraft('test-user-123')?.requestId).toBe(thirdReqId);
+    // Success clears the stored intent so a later /quest/start can't resubmit it.
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/quest/build/ws-new-prompt'));
+    expect(readIntakeDraft('test-user-123')).toBeNull();
+    expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
   });
 
   it('request identity matches storage across retries, remounts, and payload variations', async () => {
-    fetchMock.mockRejectedValue(new Error('Network error'));
-    const getIntakeCalls = () => fetchMock.mock.calls.filter((call) => call[0] === '/api/cohort-builder/intake');
+    postMock.mockRejectedValue(new Error('Network error'));
+    const getIntakeCalls = posts;
 
     // 1. Initial submission
     const { unmount, rerender } = render(<LearningPromptBar />);
@@ -315,7 +332,7 @@ describe('LearningPromptBar Component (Unit B)', () => {
   });
 
   it('413 retains draft and displays friendly error', async () => {
-    fetchMock.mockResolvedValueOnce({
+    postMock.mockResolvedValueOnce({
       ok: false,
       status: 413,
       json: async () => ({ code: 'INPUT_TOO_LARGE' }),
@@ -328,7 +345,7 @@ describe('LearningPromptBar Component (Unit B)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Could not complete your request. Your input is kept. Review attachments or retry.')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toMatch(/taking longer than usual|try again/i);
     });
 
     const draft = readIntakeDraft('test-user-123');
@@ -410,6 +427,98 @@ describe('LearningPromptBar Component (Unit B)', () => {
       expect((input as HTMLTextAreaElement).value).toBe('Controlled Prompt Value');
     });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('uses the server-confirmed owner id, not the session id, as expectedOwnerId', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve({ ok: true, json: async () => ({ workspaceId: 'ws-db-owner' }) })
+        : Promise.resolve({ ok: true, json: async () => ({ ownerId: 'db-owner-by-email', enabled: true }) }),
+    );
+    render(<LearningPromptBar />);
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'Owner check' } });
+    fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0][1].body).expectedOwnerId).toBe('db-owner-by-email');
+  });
+
+  it('signed out: keeps the intent as a submitted draft and sends the learner to sign in', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({ ownerId: null, enabled: true }) }));
+    render(<LearningPromptBar />);
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'Learn to knit' } });
+    fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/auth?returnTo=%2Fquest%2Fstart'));
+    expect(posts()).toHaveLength(0);
+    expect(readIntakeDraft('any-owner')?.prompt).toBe('Learn to knit');
+  });
+
+  it('flag off: shows a paused notice with Browse cohorts and disables Begin before submitting', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({ ownerId: 'test-user-123', enabled: false }) }));
+    render(<LearningPromptBar />);
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'Paused goal' } });
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Browse cohorts' }).getAttribute('href')).toBe('/explore'));
+    expect((screen.getByRole('button', { name: /Begin journey/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('shows an inline alert with plain words and no raw error codes', async () => {
+    postMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ code: 'SESSION_CHANGED' }) });
+    render(<LearningPromptBar />);
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'Alert goal' } });
+    fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('another tab');
+    expect(alert.textContent).not.toMatch(/SESSION_CHANGED|\(/);
+  });
+
+  it('caps the prompt at the schema maximum and shows a counter near the limit', () => {
+    render(<LearningPromptBar />);
+    const input = screen.getByLabelText('What do you want to learn about?') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'a'.repeat(4100) } });
+    expect(input.value).toHaveLength(4000);
+    expect(screen.getByText(/4,000 \/ 4,000 characters/)).toBeTruthy();
+  });
+
+  it('adds pasted text as an attachment that is sent with the request', async () => {
+    postMock.mockResolvedValue({ ok: true, json: async () => ({ workspaceId: 'ws-paste' }) });
+    render(<LearningPromptBar />);
+    fireEvent.click(screen.getByRole('button', { name: /Paste text/i }));
+    fireEvent.change(screen.getByLabelText('Text to add'), { target: { value: 'Week 1: cells. Week 2: genetics.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add text' }));
+    expect(screen.getByText('Pasted notes')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'My biology class' } });
+    fireEvent.click(screen.getByRole('button', { name: /Begin journey/i }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const body = JSON.parse(posts()[0][1].body);
+    expect(body.sources).toHaveLength(1);
+    expect(body.sources[0].text).toBe('Week 1: cells. Week 2: genetics.');
+  });
+
+  it('a failed attachment does not block Begin; it is skipped with a note and its error clears on remove', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return postMock(url, init);
+      if (String(url).startsWith('/api/import/link-preview')) return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+      return Promise.resolve({ ok: true, json: async () => ({ ownerId: 'test-user-123', enabled: true }) });
+    });
+    postMock.mockResolvedValue({ ok: true, json: async () => ({ workspaceId: 'ws-skip' }) });
+    render(<LearningPromptBar />);
+    fireEvent.change(screen.getByLabelText('What do you want to learn about?'), { target: { value: 'Skip broken link' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+    const urlInput = screen.getByLabelText('Add link URL');
+    fireEvent.change(urlInput, { target: { value: 'https://broken.example.com/page' } });
+    fireEvent.keyDown(urlInput, { key: 'Enter' });
+
+    await waitFor(() => expect(screen.getByText(/1 link couldn’t be read and will be skipped/)).toBeTruthy());
+    expect(screen.getByRole('alert').textContent).toContain('broken.example.com/page');
+    const begin = screen.getByRole('button', { name: /Begin journey/i }) as HTMLButtonElement;
+    expect(begin.disabled).toBe(false);
+
+    fireEvent.click(screen.getByLabelText(/Remove link/i));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(begin);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0][1].body).sources).toBeUndefined();
   });
 
   it('survives throwing storage without crashing and renders usable empty composer', () => {

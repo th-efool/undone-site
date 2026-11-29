@@ -6,10 +6,13 @@ import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
 import { UnderstandingStageView } from '../stages/UnderstandingStageView';
 import { ChunkingStageView } from '../stages/ChunkingStageView';
 import { AnalysisStageView } from '../stages/AnalysisStageView';
+import { AssemblyStageView } from '../stages/AssemblyStageView';
 import { ProcessingFailures } from '../stages/ProcessingFailures';
-import { CohortDraftProvider } from '../draft-context';
+import { collectKeyIdeas } from '../stages/BuildingStageView';
+import { computeSourceEvidenceFingerprint } from '@/src/shared/cohort-builder/creation-state';
 
 afterEach(cleanup);
+
 function fixture() {
   const text = 'Quorum intersection prevents conflicting writes. Leader election chooses a coordinator.';
   return cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Draft Curriculum', intent: 'i want to learn distributed systems', audience: 'Engineers', dailyMinutes: 25, lessons: [],
@@ -28,47 +31,117 @@ function fixture() {
   });
 }
 
-describe('accepted processing details', () => {
-  it('shows expandable concepts and source limitations without stale concepts or raw job rows', () => {
-    render(<UnderstandingStageView workspace={fixture()} dispatchAction={async () => true} />);
-    const concept = screen.getByText('Quorum intersection').closest('details')!;
-    fireEvent.click(within(concept).getByText('Quorum intersection'));
-    expect(concept.open).toBe(true);
-    expect(concept.textContent).toContain('prevents conflicting writes');
-    expect(screen.queryByText(/Stale topic/)).toBeNull();
-    expect(screen.getByText('Source summaries and limitations (1)')).toBeTruthy();
-    expect(screen.queryByLabelText('Source processing jobs')).toBeNull();
-  });
+const JARGON = /chunk|analy[sz]|assembl|pedagog|cognitive load|parser|0\.\d\d/i;
 
-  it('shows thumbnails, a readable chunk title and its real source interval', () => {
-    const { container } = render(<CohortDraftProvider workspaceId="chunk-fixture" ownerId="owner">
-      <ChunkingStageView workspace={fixture()} dispatchAction={async () => true} />
-    </CohortDraftProvider>);
-    expect(container.querySelectorAll('img[src*="i.ytimg.com"]')).toHaveLength(2);
-    expect(screen.getByText('Quorum intersection prevents conflicting writes')).toBeTruthy();
-    expect(screen.getByText('estimated source interval')).toBeTruthy();
-    expect(screen.queryByText('Chunk 1')).toBeNull();
-  });
-
-  it('shows five normalized score rows and all twelve dimensions for accepted analysis', () => {
-    render(<CohortDraftProvider workspaceId="analysis-fixture" ownerId="owner">
-      <AnalysisStageView workspace={fixture()} dispatchAction={async () => true} />
-    </CohortDraftProvider>);
-    for (const label of ['Cognitive load', 'Practicality', 'Visual dependence', 'Abstraction depth', 'Interactivity']) {
-      expect(screen.getByLabelText(new RegExp(`^${label}: [0-1]\\.\\d{2} out of 1$`))).toBeTruthy();
+describe('Building your cohort view', () => {
+  it('renders the same plain view for every processing stage', () => {
+    for (const View of [UnderstandingStageView, ChunkingStageView, AnalysisStageView, AssemblyStageView]) {
+      render(<View workspace={fixture()} dispatchAction={async () => true} />);
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+      const steps = screen.getByRole('list', { name: 'Steps' });
+      expect(within(steps).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+        'Reading your materialDone',
+        'Finding key ideasDone',
+        'Planning lessonsWorking on it…',
+        'Putting it togetherUp next',
+      ]);
+      cleanup();
     }
-    expect(screen.getAllByRole('definition', { hidden: true })).toHaveLength(12);
-    expect(screen.queryByLabelText('Source processing jobs')).toBeNull();
   });
 
-  it('renders only actionable failed jobs and retries the exact failed job', () => {
+  it('shows live key ideas, ignores stale ones, and keeps jargon out of the main view', () => {
+    const { container } = render(<UnderstandingStageView workspace={fixture()} dispatchAction={async () => true} />);
+    const ideas = screen.getByRole('complementary', { name: 'Key ideas found so far' });
+    expect(within(ideas).getByText('Quorum intersection')).toBeTruthy();
+    expect(within(ideas).getByText('Leader election')).toBeTruthy();
+    expect(screen.queryByText(/Stale topic/)).toBeNull();
+    const details = container.querySelector('details')!;
+    const visible = Array.from(container.querySelector('section')!.children)
+      .filter(el => el !== details)
+      .map(el => el.textContent)
+      .join(' ');
+    expect(visible).not.toMatch(JARGON);
+    // Technical detail is collapsed by default.
+    expect(details.open).toBe(false);
+    expect(within(details).getByText('Consensus protocols')).toBeTruthy();
+  });
+
+  it('does not crash when understanding references a removed source', () => {
+    const ws = fixture();
+    ws.understanding.push({ sourceId: 'gone', sourceVersion: 1, topics: ['Orphan'] });
+    expect(collectKeyIdeas(ws).map(i => i.topic)).toEqual(['Quorum intersection', 'Leader election']);
+  });
+
+  it('offers Stop and Change sources while running, with no primary action', () => {
+    const dispatch = vi.fn(async () => true);
+    render(<ChunkingStageView workspace={fixture()} dispatchAction={dispatch} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop building' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'cancel_text_processing' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add or change sources' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'open_materials' });
+    expect(screen.queryByRole('button', { name: 'Continue building' })).toBeNull();
+  });
+
+  it('offers Continue building when paused', () => {
+    const ws = fixture();
+    ws.processing = { ...ws.processing, status: 'idle', error: 'PROCESSING_CANCELED', jobs: ws.processing.jobs!.map(j => j.status === 'running' ? { ...j, status: 'canceled' as const } : j) };
+    const dispatch = vi.fn(async () => true);
+    render(<AnalysisStageView workspace={ws} dispatchAction={dispatch} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Building is paused' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue building' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'retry_processing' });
+  });
+
+  it('makes the ready transition obvious with Review my cohort', () => {
+    const ws = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Systems', intent: 'Learn', audience: '', dailyMinutes: 20,
+      sources: [{ id: 's', version: 0, label: 'Notes', text: 'Quorums overlap.', checksum: 'a'.repeat(64), state: 'ready' }],
+      lessons: [{ id: 'l', version: 0, title: 'Quorums', objective: 'Know quorums', sourceChunkIds: [], pinned: false }],
+      processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: 'fp', error: null },
+      journey: { version: 1, step: 'ready', branch: 'have_material', processingStarted: true, intentVersion: 0 },
+    });
+    ws.processing.sourceFingerprint = computeSourceEvidenceFingerprint(ws);
+    const dispatch = vi.fn(async () => true);
+    render(<AssemblyStageView workspace={ws} dispatchAction={dispatch} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Your cohort is ready' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review my cohort' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'open_review' });
+  });
+
+  it('shows a workspace-level failure with a plain reason and Try again', () => {
+    const ws = fixture();
+    ws.processing = { status: 'failed', stage: 'chunking', generation: 2, sourceFingerprint: null, error: 'TOO_MANY_CHUNKS' };
+    const dispatch = vi.fn(async () => true);
+    render(<ChunkingStageView workspace={ws} dispatchAction={dispatch} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/too long to turn into lessons in one go/);
+    expect(screen.queryByText('TOO_MANY_CHUNKS')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'retry_processing' });
+  });
+});
+
+describe('ProcessingFailures', () => {
+  it('renders only actionable failed jobs, in plain words, with Try again and Skip', () => {
     const workspace = fixture();
     workspace.processing.jobs!.push({ id: 'failed', sourceId: 'video', stage: 'chunking', status: 'failed', attempts: 1, error: 'INTERNAL_CODE', retryable: true });
     const dispatch = vi.fn(async () => true);
     render(<ProcessingFailures workspace={workspace} dispatchAction={dispatch} />);
+    const alert = screen.getByRole('alert');
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.queryByText('INTERNAL_CODE')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry chunking' }));
+    expect(alert.textContent).not.toMatch(/INTERNAL_CODE|chunking/i);
+    expect(alert.textContent).toMatch(/Consensus protocols/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again: Consensus protocols' }));
     expect(dispatch).toHaveBeenCalledWith({ type: 'retry_text_job', jobId: 'failed' });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this source: Consensus protocols' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'remove_source', sourceId: 'video' });
+  });
+
+  it('explains a terminal failure and still offers a way forward', () => {
+    const workspace = fixture();
+    workspace.processing.jobs!.push({ id: 'terminal', sourceId: null, stage: 'assembly', status: 'failed', attempts: 3, error: 'RETRY_EXHAUSTED', retryable: false });
+    const dispatch = vi.fn(async () => true);
+    render(<ProcessingFailures workspace={workspace} dispatchAction={dispatch} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/We tried several times/);
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'retry_processing' });
   });
 });

@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { computeSourceEvidenceFingerprint } from '@/src/shared/cohort-builder/creation-state';
 import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
-const fake = vi.hoisted(() => ({ view: null as any, connects: 0, messages: [] as any[] }));
+const fake = vi.hoisted(() => ({ view: null as any, connects: 0, messages: [] as any[], dispatch: null as null | ((action: unknown) => Promise<boolean>) }));
 vi.mock('../useAssistantActivity', () => ({ useAssistantActivity: () => ({ turns: [], unavailable: false }) }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { id: 'owner' } } }) }));
 vi.mock('@/src/client/interaction/provider', () => ({ InteractionProvider: ({ children }: any) => { fake.connects++; return children; } }));
 vi.mock('@/src/client/interaction/hooks', () => ({
   useWorkspaceConnection: () => 'live', useInteractionState: () => ({ view: fake.view, revision: 0, pending: {} }),
   useWorkspaceMessages: () => fake.messages ?? [], useSendMessage: () => async () => true,
-  useWorkspaceView: () => fake.view, useDispatchAction: () => async () => true,
+  useWorkspaceView: () => fake.view, useDispatchAction: () => async (action: unknown) => (fake.dispatch ? fake.dispatch(action) : true),
 }));
 import { CohortInteractionScreen } from '../CohortInteractionScreen';
 import { BuilderDialog } from '../BuilderDialog';
@@ -24,7 +25,8 @@ it('opens the earliest unfinished stage when persisted jobs arrive out of order'
     processing: { status: 'queued', stage: 'acquisition', generation: 1, sourceFingerprint: null, error: null,
       jobs: [job('analysis'), job('acquisition'), job('assembly'), job('chunking'), job('understanding')] } });
   render(<CohortInteractionScreen workspaceId="workspace" ownerId="owner" initialView={fake.view} />);
-  expect(screen.getByRole('region', { name: 'Understanding material' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Building your cohort…' })).toBeTruthy();
+  expect(screen.getByText('Reading your material', { selector: 'section span' }).closest('li')!.getAttribute('data-status')).toBe('running');
   expect(getStageProgressDetails(fake.view).analysis.status).toBe('pending');
   expect(getStageProgressDetails(fake.view).assembly.status).toBe('pending');
 });
@@ -33,11 +35,11 @@ it('keeps composer and source inputs mounted through pane switches and canonical
   const props = { workspaceId: 'workspace', ownerId: 'owner', initialView: fake.view };
   const result = render(<CohortInteractionScreen {...props} />);
   const composer = screen.getByLabelText('Message the cohort assistant');
-  const source = screen.getByLabelText('Paste text to retain and ground this curriculum');
+  const source = screen.getByLabelText('Paste your notes or text');
   fireEvent.change(composer, { target: { value: 'Keep this draft' } });
   fireEvent.change(source, { target: { value: 'Retained local writing' } });
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cohort' }));
   fake.view = { ...fake.view, title: 'Saved title' }; result.rerender(<CohortInteractionScreen {...props} />);
   expect((composer as HTMLTextAreaElement).value).toBe('Keep this draft');
   expect((source as HTMLTextAreaElement).value).toBe('Retained local writing');
@@ -70,7 +72,7 @@ it('permits mobile pane switching both ways repeatedly without trapping the user
 
   const main = document.getElementById('main-content')!;
   const chatBtn = screen.getByRole('button', { name: 'Chat' });
-  const workspaceBtn = screen.getByRole('button', { name: 'Workspace' });
+  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
 
   // Initial state is workspace
   expect(main.getAttribute('data-pane')).toBe('workspace');
@@ -120,10 +122,10 @@ it('switches to chat when selecting a lesson for chat and allows returning to wo
   fireEvent.change(composer, { target: { value: 'Unsent question about consensus' } });
 
   // Switch to Questline tab where lessons are displayed
-  fireEvent.click(screen.getByRole('button', { name: 'Questline' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
 
   // Select lesson for chat
-  const discussBtn = screen.getByRole('button', { name: /Discuss in chat/i });
+  const discussBtn = screen.getByRole('button', { name: 'Discuss lesson 1, Consensus Basics, in chat' });
   fireEvent.click(discussBtn);
 
   // Verifies navigation switched to chat
@@ -132,7 +134,7 @@ it('switches to chat when selecting a lesson for chat and allows returning to wo
   expect((composer as HTMLTextAreaElement).value).toBe('Unsent question about consensus');
 
   // Return to workspace using the persistent navigation
-  const workspaceBtn = screen.getByRole('button', { name: 'Workspace' });
+  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
   fireEvent.click(workspaceBtn);
 
   expect(main.getAttribute('data-pane')).toBe('workspace');
@@ -156,9 +158,9 @@ it('mobile navigation: persistent paneNavigation is present outside canvas, swit
   expect(nav).toBeDefined();
 
   const chatBtn = screen.getByRole('button', { name: 'Chat' });
-  const workspaceBtn = screen.getByRole('button', { name: 'Workspace' });
+  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
   const composer = screen.getByLabelText('Message the cohort assistant');
-  const source = screen.getByLabelText('Paste text to retain and ground this curriculum');
+  const source = screen.getByLabelText('Paste your notes or text');
 
   // Type in composer and source drafts
   fireEvent.change(composer, { target: { value: 'Draft while navigating' } });
@@ -187,7 +189,7 @@ it('mobile navigation: persistent paneNavigation is present outside canvas, swit
   expect((composer as HTMLTextAreaElement).value).toBe('Draft while navigating');
   expect((source as HTMLTextAreaElement).value).toBe('Source draft');
   expect(screen.getByLabelText('Message the cohort assistant')).toBe(composer);
-  expect(screen.getByLabelText('Paste text to retain and ground this curriculum')).toBe(source);
+  expect(screen.getByLabelText('Paste your notes or text')).toBe(source);
 });
 
 it('toolbar and entity reference layout: canvasHeader provides reserved layout space and entity chips are compact buttons', () => {
@@ -227,9 +229,9 @@ it('toolbar and entity reference layout: canvasHeader provides reserved layout s
   render(<CohortInteractionScreen {...props} />);
 
   // 1. Reserved toolbar header exists outside workspace content
-  const toolbarHeader = screen.getByRole('banner', { name: 'Workspace toolbar' });
+  const toolbarHeader = screen.getByRole('banner', { name: 'Cohort toolbar' });
   expect(toolbarHeader).toBeDefined();
-  expect(toolbarHeader.textContent).toContain('Rev #');
+  expect(toolbarHeader.textContent).not.toContain('Rev #');
 
   // 2. Entity reference chip is a button with title, aria-label, stable IDs, and icon
   const chipButton = screen.getByRole('button', {
@@ -308,7 +310,9 @@ it('renders centered single-column chat layout when journey.step is chat (PLAN-0
   expect(screen.getByLabelText('Message the cohort assistant')).toBe(composer);
 });
 
-it('renders close panel button and opens confirmation modal (PLAN-024)', async () => {
+it('hiding the cohort panel is layout-only and offers one obvious way back (PLAN-024)', async () => {
+  const actions: unknown[] = [];
+  fake.dispatch = async (action: unknown) => { actions.push(action); return true; };
   fake.view = cohortWorkspaceSchema.parse({
     schemaVersion: 1,
     title: 'Explore Recommendations',
@@ -333,16 +337,57 @@ it('renders close panel button and opens confirmation modal (PLAN-024)', async (
   });
 
   render(<CohortInteractionScreen workspaceId="ws-close-panel" ownerId="owner" initialView={fake.view} />);
+  const main = document.getElementById('main-content')!;
 
-  const closeBtn = screen.getByRole('button', { name: /Close workspace panel and return to chat/i });
-  expect(closeBtn).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: /Hide cohort panel and show chat/i }));
+  // No confirmation needed and no journey action: nothing is lost.
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(main.getAttribute('data-layout')).toBe('centered');
+  expect(actions).toEqual([]);
 
-  // Clicking close button displays confirmation modal
-  fireEvent.click(closeBtn);
-  expect(screen.getByRole('dialog', { name: /Return to conversational chat/i })).toBeDefined();
-  expect(screen.getByText('Return to conversational chat?')).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Close panel' })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Keep open' })).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: /Back to your cohort/i }));
+  expect(main.getAttribute('data-layout')).toBe('split');
+  expect(actions).toEqual([]);
+  fake.dispatch = null;
+});
+
+it('offers Resume review from chat when a completed build exists', async () => {
+  const actions: unknown[] = [];
+  fake.dispatch = async (action: unknown) => { actions.push(action); return true; };
+  const view = cohortWorkspaceSchema.parse({
+    schemaVersion: 1, title: 'Systems', intent: 'Learn consensus', audience: '', dailyMinutes: 20,
+    sources: [{ id: 'source-1', version: 0, label: 'Notes', text: 'Quorums overlap.', checksum: 'a'.repeat(64), state: 'ready' }],
+    chunks: [{ id: 'chunk-1', sourceId: 'source-1', sourceVersion: 0, start: 0, end: 16, text: 'Quorums overlap.', checksum: 'b'.repeat(64) }],
+    lessons: [{ id: 'lesson-1', version: 0, title: 'Quorums', objective: 'Explain quorum overlap', sourceChunkIds: ['chunk-1'], pinned: false }],
+    processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: null, error: null },
+    journey: { version: 1, step: 'chat', branch: 'have_material', processingStarted: true, intentVersion: 0 },
+  });
+  view.processing.sourceFingerprint = computeSourceEvidenceFingerprint(view);
+  fake.view = view;
+
+  render(<CohortInteractionScreen workspaceId="ws-resume" ownerId="owner" initialView={fake.view} />);
+  const resume = screen.getByRole('button', { name: /Resume review/i });
+  await act(async () => { fireEvent.click(resume); });
+  expect(actions).toEqual([{ type: 'open_review' }]);
+  fake.dispatch = null;
+});
+
+it('flags a new chat reply on the mobile Chat toggle while the cohort pane is showing', () => {
+  fake.view = cohortWorkspaceSchema.parse({
+    schemaVersion: 1, title: 'Distributed Systems', intent: 'Learn Paxos', audience: 'Engineers', dailyMinutes: 20,
+    lessons: [{ id: 'lesson-1', version: 0, title: 'Consensus Basics', objective: 'Explain consensus', sourceChunkIds: [], pinned: false }],
+  });
+  fake.messages = [];
+  const props = { workspaceId: 'ws-unread', ownerId: 'owner', initialView: fake.view };
+  const result = render(<CohortInteractionScreen {...props} />);
+  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+
+  fake.messages = [{ id: 'm1', role: 'assistant', parts: [{ type: 'text', text: 'Here is a draft.' }], createdAt: '2026-11-29T00:00:00.000Z' }];
+  result.rerender(<CohortInteractionScreen {...props} />);
+  const chat = screen.getByRole('button', { name: 'Chat, new reply' });
+  fireEvent.click(chat);
+  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+  fake.messages = [];
 });
 
 it('renders attach file button in chat composer (PATCH-01)', () => {

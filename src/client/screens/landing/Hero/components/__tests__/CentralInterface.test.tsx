@@ -73,20 +73,21 @@ describe('CentralInterface homepage handoff', () => {
       expect(locationMock.href).not.toContain('/quest/new');
     });
 
-    const rawDraft = sessionStorage.getItem('undone:cohort-intake');
-    expect(rawDraft).toBeTruthy();
-    const saved = JSON.parse(rawDraft!);
-    expect(saved.ownerId).toBe('owner-test-1');
-    expect(saved.body.prompt).toBe('Learn machine learning');
-    expect(saved.body.source).toBeUndefined();
-    expect(saved.body.requestId).toMatch(/^[0-9a-f-]{36}$/i);
+    const post = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((call) => call[1]?.method === 'POST')!;
+    const sent = JSON.parse(post[1].body);
+    expect(sent.expectedOwnerId).toBe('owner-test-1');
+    expect(sent.prompt).toBe('Learn machine learning');
+    expect(sent.source).toBeUndefined();
+    expect(sent.requestId).toMatch(/^[0-9a-f-]{36}$/i);
+    // Success clears the stored intent so /quest/start can't resubmit it later.
+    expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
   });
 
   it('toggles Plan mode without submitting, and subsequent submit sends mode plan', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ workspaceId: 'ws-plan-build-1' }),
-    });
+    global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: true, json: async () => ({ workspaceId: 'ws-plan-build-1' }) }
+        : { ok: true, json: async () => ({ enabled: true, ownerId: 'owner-test-1' }) });
 
     render(<CentralInterface />);
 
@@ -99,7 +100,7 @@ describe('CentralInterface homepage handoff', () => {
     // Toggle Plan mode ON -> does not send network request
     fireEvent.click(planBtn);
     expect(planBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((call) => call[1]?.method === 'POST')).toHaveLength(0);
 
     // Now submit via Start planning button
     const submitBtn = screen.getByRole('button', { name: /start planning/i });
@@ -109,12 +110,10 @@ describe('CentralInterface homepage handoff', () => {
       expect(locationMock.href).toBe('/quest/build/ws-plan-build-1');
     });
 
-    const rawDraft = sessionStorage.getItem('undone:cohort-intake');
-    expect(rawDraft).toBeTruthy();
-    const saved = JSON.parse(rawDraft!);
-    expect(saved.ownerId).toBe('owner-test-1');
-    expect(saved.body.mode).toBe('plan');
-    expect(saved.body.prompt).toBe('Explore quantum computing');
+    const post = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((call) => call[1]?.method === 'POST')!;
+    const sent = JSON.parse(post[1].body);
+    expect(sent.mode).toBe('plan');
+    expect(sent.prompt).toBe('Explore quantum computing');
   });
 
   it('preserves legacy attached text in draft and submits it', async () => {
@@ -128,10 +127,10 @@ describe('CentralInterface homepage handoff', () => {
       'owner-test-1'
     );
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ workspaceId: 'ws-neuro-1' }),
-    });
+    global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: true, json: async () => ({ workspaceId: 'ws-neuro-1' }) }
+        : { ok: true, json: async () => ({ enabled: true, ownerId: 'owner-test-1' }) });
 
     render(<CentralInterface />);
 
@@ -145,12 +144,10 @@ describe('CentralInterface homepage handoff', () => {
       expect(locationMock.href).toBe('/quest/build/ws-neuro-1');
     });
 
-    const rawDraft = sessionStorage.getItem('undone:cohort-intake');
-    expect(rawDraft).toBeTruthy();
-    const saved = JSON.parse(rawDraft!);
-    expect(saved.ownerId).toBe('owner-test-1');
-    expect(saved.body.prompt).toBe('Analyze neuroscience paper');
-    expect(saved.body.source).toEqual({
+    const post = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((call) => call[1]?.method === 'POST')!;
+    const sent = JSON.parse(post[1].body);
+    expect(sent.prompt).toBe('Analyze neuroscience paper');
+    expect(sent.source).toEqual({
       label: 'Pasted text',
       text: 'Synaptic plasticity and long term potentiation principles',
     });
@@ -194,7 +191,7 @@ describe('CentralInterface homepage handoff', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeTruthy();
-      expect(screen.getByText('Could not confirm your request. Retry to continue.')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toContain('couldn’t reach Undone');
     });
 
     const rawDraft = sessionStorage.getItem('undone:cohort-intake');
@@ -210,7 +207,7 @@ describe('CentralInterface homepage handoff', () => {
     expect(input.value).toBe('Learn Rust Programming');
   });
 
-  it('restores query from sessionStorage on mount', async () => {
+  it('restores query from the retired landing-query key on mount (one-time migration)', async () => {
     sessionStorage.setItem('undone:landing-query', 'Mastering TypeScript');
     render(<CentralInterface />);
     const input = screen.getByRole('textbox', { name: /what do you want to learn about/i }) as HTMLInputElement;

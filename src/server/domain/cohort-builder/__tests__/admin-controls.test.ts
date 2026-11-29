@@ -234,6 +234,7 @@ describe('S6 Checkpoint 4: Administrative Controls & Audit Logging', () => {
       ownerId: 'owner-test',
       repo: mockRepo,
       domain: {} as any,
+      stage: 'material_input',
     });
 
     const toolNames = Object.keys(tools);

@@ -60,7 +60,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       };
     } });
     await runAssistantTurn({ workspaceId: WS, ownerId: 'user-1', repo, domain: cohortDomain,
-      model: createAiSdkModelAdapter(model), createTools: deps => createCohortAiTools(deps) });
+      model: createAiSdkModelAdapter(model), createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }) });
     expect((await repo.loadWorkspace<CohortWorkspace>({ workspaceId: WS, ownerId: 'user-1' }))?.snapshot.dailyMinutes).toBe(35);
   });
 
@@ -127,7 +127,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       repo,
       domain: cohortDomain,
       model: createAiSdkModelAdapter(model),
-      createTools: createCohortAiTools,
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
     });
 
     expect(result.success).toBe(true);
@@ -213,7 +213,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       repo,
       domain: cohortDomain,
       model: createAiSdkModelAdapter(model),
-      createTools: createCohortAiTools,
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
     });
 
     // Assistant saw the manually edited right-side state!
@@ -294,7 +294,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       repo,
       domain: cohortDomain,
       model: createAiSdkModelAdapter(model),
-      createTools: createCohortAiTools,
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
     });
 
     expect(res.success).toBe(true);
@@ -307,7 +307,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
     expect(wsFinal?.snapshot.lessons[1].title).toBe('SQL Fundamentals');
   });
 
-  it('2. Intervening external UI edit causes STALE_WORKSPACE rejection on subsequent action', async () => {
+  it('2. Intervening external UI edit: the next tool commit reloads, re-plans and retries once', async () => {
     const repo = new MemoryInteractionRepository();
     const wsId = crypto.randomUUID();
     await repo.createWorkspace({
@@ -377,7 +377,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
     // Custom tool creator that injects an external UI edit immediately after step 1 commits
     let stepCount = 0;
     const toolsWithInterveningUiEdit = (deps: any) => {
-      const tools = createCohortAiTools(deps);
+      const tools = createCohortAiTools({ ...deps, stage: 'review' });
       const origIntent = tools.set_intent;
       return {
         ...tools,
@@ -405,26 +405,23 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       };
     };
 
-    // Assistant turn will fail at step 2 because workspace is now at revision 2,
-    // but the run only knows revision 1!
-    await expect(
-      runAssistantTurn({
-        workspaceId: wsId,
-        ownerId: 'user-1',
-        repo,
-        domain: cohortDomain,
-        model: createAiSdkModelAdapter(model),
-        createTools: toolsWithInterveningUiEdit,
-      })
-    ).rejects.toThrow('STALE_WORKSPACE');
+    // Step 2 sees STALE_WORKSPACE (run knows revision 1, workspace is at 2),
+    // reloads the latest revision and re-plans on top of the user's edit.
+    const res = await runAssistantTurn({
+      workspaceId: wsId,
+      ownerId: 'user-1',
+      repo,
+      domain: cohortDomain,
+      model: createAiSdkModelAdapter(model),
+      createTools: toolsWithInterveningUiEdit,
+    });
+    expect(res.text).toBe('All done.');
 
     const wsFinal = await repo.loadWorkspace<CohortWorkspace>({ workspaceId: wsId, ownerId: 'user-1' });
-    // Revision 2 preserved: intent from step 1 committed, audience from intervening edit preserved
-    expect(wsFinal?.revision).toBe(2);
+    expect(wsFinal?.revision).toBe(3);
     expect(wsFinal?.snapshot.intent).toBe('AI Engineering');
     expect(wsFinal?.snapshot.audience).toBe('Intervening Browser User');
-    // dailyMinutes was NOT updated to 60 because step 2 was rejected
-    expect(wsFinal?.snapshot.dailyMinutes).toBe(20);
+    expect(wsFinal?.snapshot.dailyMinutes).toBe(60);
   });
 
   it('3. Failure after action commit before journal completion: recovers without re-mutation or IDEMPOTENCY_MISMATCH and commits next action', async () => {
@@ -524,7 +521,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
         repo,
         domain: cohortDomain,
         model: createAiSdkModelAdapter(makeModel()),
-        createTools: createCohortAiTools,
+        createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
         runId: run.id,
         leaseToken: leaseToken1,
       })
@@ -559,7 +556,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       repo,
       domain: cohortDomain,
       model: createAiSdkModelAdapter(makeModel()),
-      createTools: createCohortAiTools,
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
       runId: run.id,
       leaseToken: leaseToken2,
     });
@@ -692,7 +689,7 @@ describe('Cohort Assistant Runner (Chat ↔ Right Workspace Sync)', () => {
       repo,
       domain: cohortDomain,
       model: createAiSdkModelAdapter(model),
-      createTools: createCohortAiTools,
+      createTools: deps => createCohortAiTools({ ...deps, stage: 'review' }),
       runId: run.id,
       leaseToken,
     });

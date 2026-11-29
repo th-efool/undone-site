@@ -17,7 +17,7 @@ export function sourceAttachmentAction(source: CohortSource): CohortAction {
     action = { ...common, type: 'add_github_source', repoUrl: input.repoUrl, ref: input.ref, ...(input.paths ? { paths: input.paths } : {}) };
   } else if (input?.kind === 'web') {
     action = { ...common, type: 'add_web_source', url: input.url };
-  } else if (input?.kind === 'pdf' || source.label.toLowerCase().endsWith('.pdf') || source.provenance?.pageCount !== undefined) {
+  } else if (input?.kind === 'pdf' || source.provenance?.pageCount !== undefined) {
     action = { ...common, type: 'add_pdf_source', ...(input?.kind === 'pdf' ? { uploadId: input.uploadId } : {}) };
   } else if (source.provenance?.videoId) {
     action = { ...common, type: 'add_youtube_source', url: 'https://www.youtube.com/watch?v=' + source.provenance.videoId, mode: 'video_observation' };

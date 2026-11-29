@@ -2,14 +2,25 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './CohortBuilder.module.css';
 
-export function BuilderDialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export interface BuilderDialogProps {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Render a dimmed full-screen backdrop; clicking it closes the dialog. */
+  backdrop?: boolean;
+  className?: string;
+}
+
+/** The single modal primitive for the builder: focus trap, Escape to close, focus returns to the opener. */
+export function BuilderDialog({ label, onClose, children, backdrop = false, className }: BuilderDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
     const invokingControl = document.activeElement as HTMLElement | null;
     const node = dialog.current!;
-    const controls = () => [...node.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href]')];
-    (controls()[0] ?? node).focus();
+    const controls = () => [...node.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href]')];
+    const preferred = node.querySelector<HTMLElement>('[data-autofocus]');
+    (preferred ?? controls()[0] ?? node).focus();
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); close.current(); }
       if (event.key !== 'Tab') return;
@@ -21,5 +32,26 @@ export function BuilderDialog({ label, onClose, children }: { label: string; onC
     node.addEventListener('keydown', keyboard);
     return () => { node.removeEventListener('keydown', keyboard); if (invokingControl?.isConnected) invokingControl.focus(); };
   }, []);
-  return <div className={styles.modalCard} ref={dialog} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>{children}</div>;
+  const card = (
+    <div
+      className={className ? `${styles.modalCard} ${className}` : styles.modalCard}
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      tabIndex={-1}
+    >
+      {children}
+    </div>
+  );
+  if (!backdrop) return card;
+  return (
+    <div
+      className={styles.modalBackdrop}
+      role="presentation"
+      onMouseDown={event => { if (event.target === event.currentTarget) close.current(); }}
+    >
+      {card}
+    </div>
+  );
 }

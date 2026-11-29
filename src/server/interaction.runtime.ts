@@ -98,10 +98,10 @@ export async function handleInteractionRequest(request: Request, segments: strin
   }
 
   if (request.method === 'POST' && response.ok) {
+    // The write is already committed; a wake-up failure must never turn success into a 503.
     try { await dispatchInteractionExecution(); }
-    catch {
-      logger.error(`Execution unavailable after interaction dispatch`);
-      return Response.json({ code: 'EXECUTION_UNAVAILABLE', retryable: true }, { status: 503 });
+    catch (error) {
+      logger.error(`Execution dispatch failed after committed ${path}`, error);
     }
   }
   return response;

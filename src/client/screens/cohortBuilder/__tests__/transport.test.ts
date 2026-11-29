@@ -18,3 +18,18 @@ it('retries a lost message response with original message/request identity', asy
   await transport.sendMessage!({ id: 'third', parts }, 'third');
   expect(sendMessage.mock.calls[2][0].id).toBe('third');
 });
+it('surfaces a 409 conflict to the store without its own rebase, and sends the store retry envelope as-is', async () => {
+  const { TransportError } = await import('interaction-builder/client');
+  const commit = vi.fn()
+    .mockRejectedValueOnce(new TransportError(409, 'CONFLICT'))
+    .mockResolvedValue({ revision: 3, cursor: 3, snapshot: {}, receipt: { receiptId: 'r', summary: 's' } });
+  const getWorkspace = vi.fn();
+  const transport = createCohortTransport('workspace', { commit, getWorkspace } as any);
+  const action = { type: 'rename', title: 'New' };
+  await expect(transport.commit({ actionId: 'a', expectedRevision: 1, action, entityVersions: [] }, 'a')).rejects.toThrow('CONFLICT');
+  expect(getWorkspace).not.toHaveBeenCalled();
+  expect(commit).toHaveBeenCalledTimes(1);
+  const rebased = { actionId: 'b', expectedRevision: 2, action, entityVersions: [] };
+  await transport.commit(rebased, 'b');
+  expect(commit.mock.calls[1]).toEqual([rebased, 'b']);
+});

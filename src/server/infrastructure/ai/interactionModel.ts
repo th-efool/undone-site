@@ -9,7 +9,9 @@ export async function createInteractionModelAdapter(selected?: { id: string } | 
   if (process.env.INTERACTION_LOCAL_MODEL_FIXTURE !== '1') {
     const model = createCohortModel({ apiKey: process.env.GEMINI_API_KEY, modelId: process.env.COHORT_CHAT_MODEL || 'gemini-3.5-flash-lite' });
     const adapter = createAiSdkModelAdapter(model, {
-      maxRetries: 0, timeoutMs: 20_000, maxOutputTokens: 1200, signal: execution?.signal,
+      // Drafting turns write 6-10 lessons plus a reply; keep zero SDK retries so
+      // failures surface quickly instead of silently doubling latency.
+      maxRetries: 0, timeoutMs: 45_000, maxOutputTokens: 3000, signal: execution?.signal,
     });
     return { async executeTurn(input: Parameters<typeof adapter.executeTurn>[0]) {
       const started = performance.now();

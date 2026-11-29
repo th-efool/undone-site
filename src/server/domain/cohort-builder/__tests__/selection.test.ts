@@ -31,7 +31,7 @@ describe('selected lesson tool boundary', () => {
     ] });
     const selectedLesson = await selectedLessonForLatestTurn(repo, ownerId, workspaceId);
     expect(selectedLesson).toEqual({ id: 'lesson-a', version: 0 });
-    const tools = createCohortAiTools({ workspaceId, ownerId, repo, domain, selectedLesson });
+    const tools = createCohortAiTools({ workspaceId, ownerId, repo, domain, selectedLesson, stage: 'review' });
     await expect(tools.edit_lesson.execute!({ lessonId: 'lesson-b', objective: 'Wrong edit' }, {} as never)).rejects.toThrow('SELECTED_LESSON_MISMATCH');
     const afterWrong = (await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId }))!;
     expect(afterWrong.revision).toBe(0);
@@ -47,7 +47,7 @@ describe('selected lesson tool boundary', () => {
       envelope: { actionId: crypto.randomUUID(), workspaceId, expectedRevision: 0, entityVersions: [], action: { type: 'edit_lesson', lessonId: 'lesson-a', objective: 'User edit' } },
       plan: planCohortAction,
     });
-    const tools = createCohortAiTools({ workspaceId, ownerId, repo, domain, observedRevision: 1, selectedLesson: { id: 'lesson-a', version: 0 } });
+    const tools = createCohortAiTools({ workspaceId, ownerId, repo, domain, observedRevision: 1, selectedLesson: { id: 'lesson-a', version: 0 }, stage: 'review' });
     await expect(tools.edit_lesson.execute!({ lessonId: 'lesson-a', objective: 'Stale AI edit' }, {} as never)).rejects.toThrow('STALE_ENTITY');
     await expect(tools.remove_lesson.execute!({ lessonId: 'lesson-a' }, {} as never)).rejects.toThrow('STALE_ENTITY');
     const after = (await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId }))!;

@@ -6,7 +6,7 @@
  * 1. Authoritative 3-tier precedence:
  *    Tier 1 (Route Policy) > Tier 2 (Saved Preference) > Tier 3 (System Preference) > Default (Light).
  * 2. Route Policy enforcement:
- *    /notes, /play, /explore, /message, /create-cohort, /studyroom force 'dark' regardless of OS.
+ *    /notes, /play, /explore, /message, /studyroom force 'dark' regardless of OS.
  * 3. Document Root (<html>) theme ownership:
  *    applyThemeToDocument sets data-theme and colorScheme on document.documentElement.
  * 4. Portal Theme Inheritance:
@@ -71,7 +71,7 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
     it('Tier 1: Forced dark routes resolve to "dark" even when localStorage is "light"', () => {
       window.localStorage.setItem('undone_theme', 'light');
 
-      const mappedDarkRoutes = ['/notes', '/play', '/explore', '/message', '/create-cohort', '/studyroom'];
+      const mappedDarkRoutes = ['/notes', '/play', '/explore', '/message', '/studyroom'];
       for (const route of mappedDarkRoutes) {
         expect(getRoutePolicy(route)).toBe('dark');
         expect(resolveEffectiveTheme(route)).toBe('dark');

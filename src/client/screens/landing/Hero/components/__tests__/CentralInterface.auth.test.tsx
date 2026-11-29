@@ -43,7 +43,7 @@ describe('CentralInterface unauthenticated handoff', () => {
     sessionStorage.clear();
   });
 
-  it('redirects unauthenticated user to /auth with returnTo landing page and preserves query in draft and sessionStorage', async () => {
+  it('redirects a signed-out learner to sign in, returning to /quest/start with the intent kept as a submitted draft', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ enabled: false, ownerId: null }),
@@ -58,17 +58,17 @@ describe('CentralInterface unauthenticated handoff', () => {
     fireEvent.click(beginBtn);
 
     await waitFor(() => {
-      expect(locationMock.href).toBe('/auth?returnTo=%2F%3Fq%3DLearn%2520Quantum%2520Mechanics');
-      expect(locationMock.href).not.toBe('/quest/start');
+      expect(locationMock.href).toBe('/auth?returnTo=%2Fquest%2Fstart');
     });
 
-    const savedPendingQuery = sessionStorage.getItem('undone:landing-query');
-    expect(savedPendingQuery).toBe('Learn Quantum Mechanics');
+    // One storage key for the intent.
+    expect(sessionStorage.getItem('undone:landing-query')).toBeNull();
 
     const rawDraft = sessionStorage.getItem('undone:cohort-intake');
     expect(rawDraft).toBeTruthy();
     const saved = JSON.parse(rawDraft!);
     expect(saved.ownerId).toBeNull();
     expect(saved.body.prompt).toBe('Learn Quantum Mechanics');
+    expect(saved.submitted).toBe(true);
   });
 });

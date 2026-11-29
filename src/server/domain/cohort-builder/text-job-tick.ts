@@ -1,5 +1,5 @@
 import { putTextArtifact, type CohortTextArtifactKind, type TextArtifactRef, type TextArtifactSql } from './text-artifacts';
-import { claimTextJob, failTextJob, heartbeatTextJob, type ClaimedTextJob } from './text-jobs';
+import { claimTextJob, classifyTextJobError, failTextJob, heartbeatTextJob, type ClaimedTextJob } from './text-jobs';
 
 const artifactKind: Record<string, CohortTextArtifactKind> = {
   acquisition: 'source_raw', extraction: 'extraction', understanding: 'understanding', chunking: 'chunks',
@@ -19,10 +19,12 @@ export async function runTextJobTick(input: {
   renewLease?: boolean;
   fail?: (job: ClaimedTextJob, code: string, now: Date) => Promise<boolean>;
   processTimeoutMs?: number;
+  /** Projects workspace status after expired jobs exhaust their attempts. */
+  onExhausted?: (workspaceIds: string[]) => Promise<void> | void;
 }): Promise<TextJobTickResult> {
   const processTimeoutMs = input.processTimeoutMs ?? 45_000;
   if (!Number.isSafeInteger(processTimeoutMs) || processTimeoutMs < 1 || processTimeoutMs > 300_000) throw new Error('INVALID_PROCESS_DEADLINE');
-  const job = await claimTextJob(input.sql, input.workerId, input.now(), input.leaseMs);
+  const job = await claimTextJob(input.sql, input.workerId, input.now(), input.leaseMs, { onExhausted: input.onExhausted });
   if (!job) return { status: 'idle' };
   let lostLease = false;
   let renewing: Promise<void> | null = null;
@@ -81,9 +83,11 @@ export async function runTextJobTick(input: {
     if (lostLease || (error instanceof Error && error.message === 'LEASE_LOST')) {
       return { status: 'stale', jobId: job.id };
     }
+    // Unknown (non-code) errors collapse to one safe public code.
     const code = error instanceof Error && /^[A-Z_]+$/.test(error.message) ? error.message : 'PROCESSOR_FAILURE';
     const failed = await (input.fail ?? ((claimed, errorCode, at) => failTextJob(input.sql, claimed, errorCode, at)))(job, code, input.now());
-    return { status: failed ? 'failed' : 'stale', jobId: job.id };
+    // Stale jobs are superseded rather than failed (see failTextJob).
+    return { status: failed && classifyTextJobError(code) !== 'stale' ? 'failed' : 'stale', jobId: job.id };
   } finally {
     if (timer) clearInterval(timer);
     if (deadline) clearTimeout(deadline);

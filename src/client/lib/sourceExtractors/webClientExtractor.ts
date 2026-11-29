@@ -15,7 +15,11 @@ export async function extractWebClient(
   const previewRes = await fetch(`/api/import/link-preview?url=${encodeURIComponent(url)}`);
   if (!previewRes.ok) {
     const errorData = await previewRes.json().catch(() => null);
-    throw new Error(errorData?.error || `Failed to fetch web source (HTTP ${previewRes.status})`);
+    throw new Error(
+      typeof errorData?.error === 'string' && errorData.error.length < 160 && !/[{}]|HTTP \d/.test(errorData.error)
+        ? errorData.error
+        : 'We couldn’t open that page. It may be private or need a login. Try “Paste text” instead.',
+    );
   }
 
   const {
@@ -70,7 +74,7 @@ export async function extractWebClient(
     }
   }
 
-  if (!extractedText.trim()) throw new Error('No readable text found on this page (it may require JavaScript or a login).');
+  if (!extractedText.trim()) throw new Error('We couldn’t find readable text on that page. It may need a login. Try “Paste text” instead.');
 
   const checksum = sha256(extractedText);
 

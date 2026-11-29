@@ -50,7 +50,7 @@ export async function extractGithubClient(
   options: { ref?: string; maxFiles?: number; maxChars?: number } = {}
 ): Promise<ClientSourceExtraction> {
   const parsed = parseGithubUrl(repoUrl);
-  if (!parsed) throw new Error('Invalid GitHub repository URL');
+  if (!parsed) throw new Error('That doesn’t look like a GitHub repository link. Try a link like github.com/owner/project.');
 
   const owner = parsed.owner;
   const repo = parsed.repo;
@@ -70,12 +70,12 @@ export async function extractGithubClient(
       if (ref === 'main') {
         return extractGithubClient(repoUrl, { ...options, ref: 'master' });
       }
-      throw new Error(`Repository or branch "${ref}" not found on GitHub.`);
+      throw new Error('We couldn’t find that repository. Check the link, and make sure the project is public.');
     }
     if (treeRes.status === 403) {
-      throw new Error('GitHub API rate limit exceeded on your IP. Please try again later.');
+      throw new Error('GitHub is busy right now. Try this link again in a few minutes.');
     }
-    throw new Error(`GitHub API returned status ${treeRes.status}`);
+    throw new Error('We couldn’t read that repository from GitHub just now. Try again in a moment.');
   }
 
   const treeData = await treeRes.json();

@@ -231,11 +231,11 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       );
 
       // Verify active chunking presentation is mounted
-      expect(screen.getByLabelText(/Chunking material/i)).toBeTruthy();
-      expect(screen.getByText(/Turning content into learning pieces/i)).toBeTruthy();
-      // Verify stepper shows progress
-      expect(screen.getAllByText(/Understanding/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Chunking/i).length).toBeGreaterThan(0);
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+      expect(screen.getByText('Finding key ideas').closest('li')!.getAttribute('data-status')).toBe('running');
+      // Verify stepper shows progress in plain words
+      expect(screen.getAllByText(/Reading/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Key ideas/).length).toBeGreaterThan(0);
     });
 
     it('renders UnderstandingStageView when understanding job is running', () => {
@@ -265,8 +265,8 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
         <CohortWorkspacePane onSelectLessonForChat={() => {}} />
       );
 
-      expect(screen.getByLabelText(/Understanding material/i)).toBeTruthy();
-      expect(screen.getByText(/Understanding your material/i)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
+      expect(screen.getByText('Reading your material').closest('li')!.getAttribute('data-status')).toBe('running');
     });
   });
 
@@ -279,35 +279,35 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
         <CohortWorkspacePane onSelectLessonForChat={() => {}} />
       );
 
-      // Active is chunking
-      expect(screen.getByLabelText(/Chunking material/i)).toBeTruthy();
+      // Active is chunking (shared building view)
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
 
       // Click on completed "Understanding" step in stepper
-      const stepItem = screen.getByText('Understanding').closest('li')!;
+      const stepItem = screen.getByText('Reading').closest('button') ?? screen.getByText('Reading').closest('li')!;
       await act(async () => {
         fireEvent.click(stepItem);
       });
 
       // Inspection banner appears
       const banner = screen.getByTestId('stage-inspection-banner');
-      expect(banner.textContent).toContain('understanding');
-      expect(banner.textContent).toContain('Return to active stage');
+      expect(banner.textContent).toContain('Reading');
+      expect(banner.textContent).toContain('Back to current step');
 
-      // Understanding view is now rendered in place of chunking
-      expect(screen.getByLabelText(/Understanding material/i)).toBeTruthy();
+      // Every build stage shares one view, so inspection keeps it on screen
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
 
       // No actions were dispatched by inspection
       expect(fake.actions).toHaveLength(0);
 
       // Click return to active stage
-      const returnBtn = screen.getByRole('button', { name: /Reset to active stage/i });
+      const returnBtn = screen.getByRole('button', { name: /Back to current step/i });
       await act(async () => {
         fireEvent.click(returnBtn);
       });
 
-      // Banner is dismissed and Chunking view returns
+      // Banner is dismissed and the building view remains
       expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
-      expect(screen.getByLabelText(/Chunking material/i)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: 'Building your cohort…' })).toBeTruthy();
       expect(fake.actions).toHaveLength(0);
     });
   });
@@ -317,8 +317,8 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       fake.state = createReadyWorkspace();
       render(<CohortWorkspacePane onSelectLessonForChat={() => {}} />);
       expect(screen.getByLabelText('Curriculum ready')).toBeTruthy();
-      fireEvent.click(screen.getByText('Chunking').closest('li')!);
-      expect(screen.getByLabelText('Accepted chunks')).toBeTruthy();
+      fireEvent.click(screen.getByText('Key ideas').closest('button')!);
+      expect(screen.getByRole('heading', { level: 1, name: 'Your cohort is ready' })).toBeTruthy();
       expect(fake.actions).toHaveLength(0);
     });
 
@@ -360,12 +360,12 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       expect(screen.getByText('Review first, if you like')).toBeTruthy();
 
       // CTAs
-      expect(screen.getByRole('button', { name: /Review and activate/i })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /Review cohort/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Start learning/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Review & polish/i })).toBeTruthy();
       expect(screen.getByRole('button', { name: /Back to material/i })).toBeTruthy();
     });
 
-    it('dispatches open_review when clicking Review cohort', async () => {
+    it('dispatches open_review when clicking Review & polish', async () => {
       const ws = createReadyWorkspace();
       fake.state = ws;
 
@@ -379,7 +379,7 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
         />
       );
 
-      const reviewBtn = screen.getByRole('button', { name: /Review cohort/i });
+      const reviewBtn = screen.getByRole('button', { name: /Review & polish/i });
       await act(async () => {
         fireEvent.click(reviewBtn);
       });
@@ -387,29 +387,38 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       expect(fake.actions).toEqual([{ type: 'open_review' }]);
     });
 
-    it('dispatches prepare_release and open_review when clicking Review and activate', async () => {
+    it('Start learning releases privately and opens /play without journey actions', async () => {
       const ws = createReadyWorkspace();
       fake.state = ws;
-
-      render(
-        <ReadyStageView
-          workspace={ws}
-          dispatchAction={async (action) => {
-            fake.actions.push(action);
-            return true;
-          }}
-        />
-      );
-
-      const activateBtn = screen.getByRole('button', { name: /Review and activate/i });
-      await act(async () => {
-        fireEvent.click(activateBtn);
-      });
-
-      expect(fake.actions).toEqual([
-        { type: 'prepare_release', mode: 'private_activation' },
-        { type: 'open_review' },
-      ]);
+      const navigate = vi.fn();
+      const onReleased = vi.fn();
+      const originalFetch = global.fetch;
+      const receipt = { effectKey: 'e'.repeat(64), cohortId: 'cohort-9', workspaceId: 'ws', contentHash: 'a'.repeat(64), mode: 'private_activation', releasedAt: '2026-11-29T00:00:00.000Z', destinationUrl: '/play?cohort=cohort-9' };
+      global.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, receipt, revision: 3 }) }) as Response);
+      try {
+        render(
+          <ReadyStageView
+            workspace={ws}
+            workspaceId="ws"
+            revision={2}
+            onNavigateToDestination={navigate}
+            onReleased={onReleased}
+            dispatchAction={async (action) => {
+              fake.actions.push(action);
+              return true;
+            }}
+          />
+        );
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /Start learning/i }));
+        });
+        expect(JSON.parse((global.fetch as any).mock.calls[0][1].body)).toEqual({ mode: 'private_activation', expectedRevision: 2 });
+        expect(onReleased).toHaveBeenCalledWith(receipt);
+        expect(navigate).toHaveBeenCalledWith('/play?cohort=cohort-9');
+        expect(fake.actions).toEqual([]);
+      } finally {
+        global.fetch = originalFetch;
+      }
     });
 
     it('dispatches back_to_starting_point when clicking Back to material', async () => {

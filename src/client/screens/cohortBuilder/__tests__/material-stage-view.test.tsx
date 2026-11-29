@@ -1,48 +1,18 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import {
-  cohortWorkspaceSchema,
-  type CohortWorkspace,
-} from '@/src/shared/cohort-builder/contracts';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cohortWorkspaceSchema, type CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
 
-const fake = vi.hoisted(() => ({
-  state: null as CohortWorkspace | null,
-  actions: [] as any[],
-  succeeds: true,
-  session: {
-    status: 'authenticated',
-    data: { user: { id: 'owner-alice' } },
-  } as { status: string; data: any },
-}));
-
-vi.mock('next-auth/react', () => ({
-  useSession: () => fake.session,
-}));
-
-vi.mock('@/src/client/interaction/hooks', () => ({
-  useWorkspaceConnection: () => 'live',
-  useInteractionState: () => ({
-    workspaceId: 'ws-test-123',
-    revision: 2,
-    view: fake.state,
-  }),
-  useWorkspaceView: () => fake.state,
-  useDispatchAction: () => async (action: any) => {
-    fake.actions.push(action);
-    return fake.succeeds;
-  },
-  useWorkspaceMessages: () => [],
-  useSendMessage: () => async () => true,
-}));
-
-vi.mock('@/src/client/interaction/provider', () => ({
-  InteractionProvider: ({ children }: any) => <>{children}</>,
+const extractors = vi.hoisted(() => ({
+  pdf: vi.fn(),
 }));
 
 vi.mock('@/src/client/lib/sourceExtractors/webClientExtractor', () => ({
   extractWebClient: vi.fn().mockResolvedValue({
+    title: 'System design guide',
+    host: 'example.com',
+    kind: 'web',
     text: 'Extracted web content',
     locations: [{ start: 0, end: 20 }],
     provenance: { parserVersion: 'test', rawChecksum: 'b'.repeat(64), scope: 'main_article' },
@@ -59,10 +29,14 @@ vi.mock('@/src/client/lib/sourceExtractors/youtubeClientExtractor', () => ({
   }),
 }));
 
-import { MaterialStageView } from '../stages/MaterialStageView';
-import { CohortWorkspacePane } from '../CohortWorkspacePane';
+vi.mock('@/src/client/lib/sourceExtractors/pdfClientExtractor', () => ({
+  extractPdfClient: (...args: unknown[]) => extractors.pdf(...args),
+}));
 
-function createMaterialWorkspace(overrides?: Partial<CohortWorkspace>): CohortWorkspace {
+import { MaterialStageView } from '../stages/MaterialStageView';
+import { describePlaylistAdd, parsePastedInput } from '../stages/sourceIntake';
+
+function workspaceWith(overrides?: Partial<CohortWorkspace>): CohortWorkspace {
   return cohortWorkspaceSchema.parse({
     schemaVersion: 1,
     title: 'Distributed Systems Cohort',
@@ -74,425 +48,289 @@ function createMaterialWorkspace(overrides?: Partial<CohortWorkspace>): CohortWo
     chunks: [],
     understanding: [],
     analyses: [],
-    processing: {
-      status: 'idle',
-      stage: 'done',
-      generation: 1,
-      sourceFingerprint: null,
-      error: null,
-    },
-    journey: {
-      version: 1,
-      step: 'material_input',
-      branch: 'have_material',
-      processingStarted: false,
-      intentVersion: 0,
-    },
+    processing: { status: 'idle', stage: 'done', generation: 1, sourceFingerprint: null, error: null },
+    journey: { version: 1, step: 'material_input', branch: 'have_material', processingStarted: false, intentVersion: 0 },
     ...overrides,
   });
 }
 
-describe('MaterialStageView (Revised Intake UI)', () => {
+const note = (id: string, label = 'Notes') => ({
+  id,
+  version: 1,
+  label,
+  text: 'some content',
+  checksum: null,
+  state: 'ready' as const,
+});
+
+function setup(ws: CohortWorkspace, result: boolean | ((a: any) => boolean | Promise<boolean>) = true) {
+  const actions: any[] = [];
+  const dispatch = vi.fn(async (a: any) => {
+    actions.push(a);
+    return typeof result === 'function' ? result(a) : result;
+  });
+  const view = render(<MaterialStageView workspace={ws} dispatchAction={dispatch} />);
+  return { actions, dispatch, ...view };
+}
+
+async function paste(value: string) {
+  const box = screen.getByLabelText('Paste a link or text');
+  await act(async () => {
+    fireEvent.change(box, { target: { value } });
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  });
+  return box as HTMLTextAreaElement;
+}
+
+describe('Sources view (material_input)', () => {
   beforeEach(() => {
-    fake.actions = [];
-    fake.succeeds = true;
-    fake.session = {
-      status: 'authenticated',
-      data: { user: { id: 'owner-alice' } },
-    };
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-    });
+    extractors.pdf.mockReset();
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }) as any;
   });
 
   afterEach(() => {
     cleanup();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
-  it('1. Renders headline, URL input, help text; previews precede form in DOM', () => {
-    const ws = createMaterialWorkspace({
-      sources: [
-        {
-          id: 'src-1',
-          version: 1,
-          label: 'System Design Article',
-          text: 'article text',
-          checksum: null,
-          state: 'ready',
-          input: { kind: 'web', url: 'https://example.com/system-design-guide' },
-        },
-      ],
-    });
-    const { container } = render(<MaterialStageView workspace={ws} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
-
+  it('offers one smart paste box, a working upload, and Find for me', () => {
+    const { container } = setup(workspaceWith());
     expect(screen.getByRole('heading', { level: 1, name: 'Add your material' })).toBeTruthy();
-    expect(screen.getByLabelText(/Public article or YouTube URL/i)).toBeTruthy();
-    expect(screen.getByText(/Public YouTube videos, playlists and articles\. Up to 100 sources\./i)).toBeTruthy();
-
-    // Verify previews section precedes inputPanel form in the DOM
-    const previewsSection = screen.getByRole('region', { name: 'Added material' });
-    const inputForm = container.querySelector('form');
-    expect(previewsSection).toBeTruthy();
-    expect(inputForm).toBeTruthy();
-    expect(previewsSection.compareDocumentPosition(inputForm!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText('Paste a link or text').tagName).toBe('TEXTAREA');
+    const upload = screen.getByRole('button', { name: 'Upload a file' });
+    expect(upload.hasAttribute('disabled')).toBe(false);
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput.accept).toContain('.pdf');
+    expect(screen.getByRole('button', { name: 'Find for me' })).toBeTruthy();
+    // No fake mode toggles that do nothing.
+    expect(container.querySelector('[aria-pressed]')).toBeNull();
   });
 
-  it('2. Shows URL input as default; disables alternate mode buttons with "Temporarily unavailable"; no file input or textarea', () => {
-    const ws = createMaterialWorkspace();
-    const { container } = render(<MaterialStageView workspace={ws} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
-
-    const linkBtn = screen.getByRole('button', { name: 'Paste a link' });
-    expect(linkBtn.getAttribute('aria-pressed')).toBe('true');
-
-    const uploadBtn = screen.getByRole('button', { name: 'Upload a file' });
-    expect(uploadBtn.hasAttribute('disabled')).toBe(true);
-    expect(uploadBtn.getAttribute('title')).toBe('Temporarily unavailable');
-
-    expect(screen.queryByRole('button', { name: /Paste text/i })).toBeNull();
-
-
-
-    // Strict check: no file input and no textarea
-    expect(container.querySelector('input[type="file"]')).toBeNull();
-    expect(container.querySelector('textarea')).toBeNull();
+  it('classifies a YouTube link and a web article link', async () => {
+    const { actions } = setup(workspaceWith());
+    await paste('https://youtu.be/dQw4w9WgXcQ');
+    expect(actions).toContainEqual(
+      expect.objectContaining({ type: 'add_youtube_source', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', mode: 'video_observation' })
+    );
+    await paste('https://example.com/system-design');
+    expect(actions).toContainEqual(
+      expect.objectContaining({ type: 'add_web_source', url: 'https://example.com/system-design', label: 'System design guide' })
+    );
   });
 
-  it('3. Classifies YouTube URL versus general Web URL in single link input', async () => {
-    const ws = createMaterialWorkspace();
-    render(<MaterialStageView workspace={ws} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
-
-    const urlInput = screen.getByLabelText(/Public article or YouTube URL/i);
-
-    // 1. YouTube video URL
-    await act(async () => {
-      fireEvent.change(urlInput, { target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } });
+  it('adds plain pasted text as a text source with a readable title', async () => {
+    const { actions } = setup(workspaceWith());
+    const box = await paste('Raft keeps a replicated log.\nLeaders send heartbeats.');
+    expect(actions).toContainEqual({
+      type: 'add_text_source',
+      label: 'Raft keeps a replicated log.',
+      text: 'Raft keeps a replicated log.\nLeaders send heartbeats.',
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    });
-
-    expect(fake.actions).toContainEqual(expect.objectContaining({
-      type: 'add_youtube_source',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      mode: 'video_observation',
-    }));
-
-    fake.actions = [];
-
-    // 2. Regular Web article URL
-    await act(async () => {
-      fireEvent.change(urlInput, { target: { value: 'https://example.com/system-design' } });
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    });
-
-    expect(fake.actions).toContainEqual(expect.objectContaining({
-      type: 'add_web_source',
-      url: 'https://example.com/system-design',
-      label: 'https://example.com/system-design',
-    }));
+    expect(box.value).toBe('');
+    expect(screen.getByRole('status').textContent).toMatch(/Added your text/);
   });
 
-  it('4. Preserves failed URL input for retry when dispatchAction fails', async () => {
-    fake.succeeds = false;
-    const ws = createMaterialWorkspace();
-    render(<MaterialStageView workspace={ws} dispatchAction={async () => false} />);
-
-    const urlInput = screen.getByLabelText(/Public article or YouTube URL/i) as HTMLInputElement;
-    await act(async () => {
-      fireEvent.change(urlInput, { target: { value: 'https://example.com/my-article' } });
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    });
-
-    // Input is preserved!
-    expect(urlInput.value).toBe('https://example.com/my-article');
-    expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText(/Could not add this link\. Your input was preserved for retry\./i)).toBeTruthy();
+  it('keeps a failed link in the box with a plain error', async () => {
+    setup(workspaceWith(), false);
+    const box = await paste('https://example.com/my-article');
+    expect(box.value).toBe('https://example.com/my-article');
+    expect(screen.getByRole('alert').textContent).toMatch(/couldn't add that link/i);
   });
 
-  it('5. Playlist handling respects capacity: dispatches batch action up to limit and rejects if at max capacity', async () => {
+  it('tells the user when playlist videos are skipped instead of silently truncating', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         isPlaylist: true,
-        title: 'Distributed Systems Course',
+        title: 'Intro to Rust',
         videos: [
           { videoId: 'vid11111111', title: 'Lesson 1' },
           { videoId: 'vid22222222', title: 'Lesson 2' },
         ],
+        skippedUnembeddableCount: 1,
       }),
-    });
-
-    const ws = createMaterialWorkspace();
-    render(<MaterialStageView workspace={ws} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
-
-    const urlInput = screen.getByLabelText(/Public article or YouTube URL/i);
-    await act(async () => {
-      fireEvent.change(urlInput, { target: { value: 'https://www.youtube.com/playlist?list=PL12345' } });
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    });
-
-    expect(fake.actions).toContainEqual({
+    }) as any;
+    const { actions } = setup(workspaceWith());
+    await paste('https://www.youtube.com/playlist?list=PL12345');
+    expect(actions).toContainEqual({
       type: 'add_youtube_sources_batch',
       videos: [
         { url: 'https://www.youtube.com/watch?v=vid11111111', label: 'Lesson 1', mode: 'video_observation' },
         { url: 'https://www.youtube.com/watch?v=vid22222222', label: 'Lesson 2', mode: 'video_observation' },
       ],
     });
-
-    // Test rejection when max capacity of 100 is reached
-    fake.actions = [];
-    const fullSources = Array.from({ length: 100 }, (_, i) => ({
-      id: `src-${i}`,
-      version: 0,
-      label: `Source ${i}`,
-      text: 'retained sample content',
-      checksum: null,
-      state: 'ready' as const,
-    }));
-    const fullWs = createMaterialWorkspace({ sources: fullSources });
-    cleanup();
-    render(<MaterialStageView workspace={fullWs} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
-
-    const urlInputFull = screen.getByLabelText(/Public article or YouTube URL/i);
-    await act(async () => {
-      fireEvent.change(urlInputFull, { target: { value: 'https://www.youtube.com/playlist?list=PL12345' } });
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    });
-
-    expect(fake.actions).toHaveLength(0);
-    expect(screen.getByText(/Cannot add more sources\. Maximum capacity of 100 reached\./i)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      "Added 2 of 3 videos from “Intro to Rust” — 1 can't be played here because its owner turned off embedding."
+    );
   });
 
-  it('6. Rapid submit dispatches once (lock.current prevents duplicate actions)', async () => {
-    let dispatchCallCount = 0;
-    const ws = createMaterialWorkspace();
+  it('explains capacity limits for playlists and blocks adds when full', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        isPlaylist: true,
+        title: 'Course',
+        videos: [
+          { videoId: 'vid11111111', title: 'Lesson 1' },
+          { videoId: 'vid22222222', title: 'Lesson 2' },
+        ],
+      }),
+    }) as any;
+    const sources = Array.from({ length: 99 }, (_, i) => note(`src-${i}`, `Source ${i}`));
+    const { actions } = setup(workspaceWith({ sources }));
+    await paste('https://www.youtube.com/playlist?list=PL12345');
+    expect(actions[0].videos).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toMatch(/Added 1 of 2 videos .*didn't fit because a cohort holds up to 100 sources/);
+
+    cleanup();
+    setup(workspaceWith({ sources: [...sources, note('src-99')] }));
+    expect((screen.getByLabelText('Paste a link or text') as HTMLTextAreaElement).disabled).toBe(true);
+    expect(screen.getByText(/the most a cohort can hold/)).toBeTruthy();
+  });
+
+  it('dispatches once on rapid repeated submits', async () => {
+    let calls = 0;
     render(
       <MaterialStageView
-        workspace={ws}
-        dispatchAction={async a => {
-          dispatchCallCount++;
-          fake.actions.push(a);
-          await new Promise(r => setTimeout(r, 50));
+        workspace={workspaceWith()}
+        dispatchAction={async () => {
+          calls++;
+          await new Promise(r => setTimeout(r, 30));
           return true;
         }}
       />
     );
-
-    const urlInput = screen.getByLabelText(/Public article or YouTube URL/i);
+    fireEvent.change(screen.getByLabelText('Paste a link or text'), { target: { value: 'https://example.com/once' } });
+    const add = screen.getByRole('button', { name: 'Add' });
     await act(async () => {
-      fireEvent.change(urlInput, { target: { value: 'https://example.com/single-dispatch' } });
+      fireEvent.click(add);
+      fireEvent.click(add);
+      fireEvent.click(add);
+      await new Promise(r => setTimeout(r, 60));
     });
-
-    const addBtn = screen.getByRole('button', { name: 'Add link' });
-    // Trigger rapid clicks
-    await act(async () => {
-      fireEvent.click(addBtn);
-      fireEvent.click(addBtn);
-      fireEvent.click(addBtn);
-    });
-
-    expect(dispatchCallCount).toBe(1);
+    expect(calls).toBe(1);
   });
 
-  it('7. Renders Added Material rows with badges (PDF, Web, YouTube, GitHub, AI Guide) and only Remove button', () => {
-    const ws = createMaterialWorkspace({
-      sources: [
-        {
-          id: 'src-1',
-          version: 1,
-          label: 'System Design Article',
-          text: 'article text',
-          checksum: null,
-          state: 'ready',
-          input: { kind: 'web', url: 'https://example.com/system-design-guide' },
-        },
-        {
-          id: 'src-2',
-          version: 1,
-          label: 'Distributed Systems Lecture',
-          text: '',
-          checksum: null,
-          state: 'ready',
-          input: {
-            kind: 'youtube',
-            url: 'https://www.youtube.com/watch?v=12345678901',
-            mode: 'video_observation',
-          },
-        },
-        {
-          id: 'src-3',
-          version: 1,
-          label: 'Whitepaper PDF',
-          text: 'pdf text',
-          checksum: null,
-          state: 'ready',
-          input: { kind: 'pdf', uploadId: '11111111-1111-4111-8111-111111111111' },
-        },
-        {
-          id: 'src-4',
-          version: 1,
-          label: 'Distributed Database Repo',
-          text: 'code text',
-          checksum: null,
-          state: 'ready',
-          input: { kind: 'github', repoUrl: 'https://github.com/org/db', ref: 'main' },
-        },
-        {
-          id: 'src-5',
-          version: 1,
-          label: 'Authed Guide',
-          text: 'guide text',
-          checksum: null,
-          state: 'ready',
-          input: { kind: 'generated_guide', goal: 'Learn consensus', audience: 'All', dailyMinutes: 30, intentVersion: 1 },
-        },
-      ],
+  it('reads PDFs with the PDF extractor and never as raw text', async () => {
+    extractors.pdf.mockResolvedValue({
+      text: 'Chapter one text',
+      locations: [{ start: 0, end: 16, page: 1 }],
+      provenance: { parserVersion: 'pdfjs-test', rawChecksum: 'd'.repeat(64), scope: 'selected_pages', pageCount: 1 },
+      checksum: 'd'.repeat(64),
+      pageCount: 1,
+      thumbnailUrl: 'data:image/webp;base64,xx',
     });
+    const { actions, container } = setup(workspaceWith());
+    const file = new File(['%PDF-1.7 binary'], 'consensus_notes.pdf', { type: 'application/pdf' });
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    });
+    expect(extractors.pdf).toHaveBeenCalledWith(file);
+    expect(actions).toEqual([
+      {
+        type: 'add_pdf_source',
+        label: 'consensus notes',
+        extraction: {
+          text: 'Chapter one text',
+          locations: [{ start: 0, end: 16, page: 1 }],
+          provenance: { parserVersion: 'pdfjs-test', rawChecksum: 'd'.repeat(64), scope: 'selected_pages', pageCount: 1 },
+          checksum: 'd'.repeat(64),
+        },
+      },
+    ]);
+    expect(JSON.stringify(actions)).not.toContain('%PDF');
+  });
 
-    render(<MaterialStageView workspace={ws} dispatchAction={async a => { fake.actions.push(a); return true; }} />);
+  it('explains scanned PDFs in plain words', async () => {
+    extractors.pdf.mockRejectedValue(new Error('No selectable text found'));
+    const { actions, container } = setup(workspaceWith());
+    const file = new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' });
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    });
+    expect(actions).toHaveLength(0);
+    expect(screen.getByRole('alert').textContent).toMatch(/couldn't find any text in “scan.pdf”/);
+  });
 
-    expect(screen.getByText('Added material')).toBeTruthy();
-    expect(screen.getByText('Web Article')).toBeTruthy();
-    expect(screen.getByText('YouTube Video')).toBeTruthy();
-    expect(screen.getByText('PDF Document')).toBeTruthy();
-    expect(screen.getByText('GitHub Repo')).toBeTruthy();
-    expect(screen.getByText('AI Guide')).toBeTruthy();
+  it('uploads plain text files as text sources', async () => {
+    const { actions, container } = setup(workspaceWith());
+    const file = new File(['# Quorums\nMajorities overlap.'], 'quorums.md', { type: 'text/markdown' });
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    });
+    await waitFor(() =>
+      expect(actions).toEqual([{ type: 'add_text_source', label: 'quorums', text: '# Quorums\nMajorities overlap.' }])
+    );
+  });
 
-    // Verify only Remove buttons exist (no Replace buttons or status controls)
+  it('renders added material cards with plain type labels and remove buttons', () => {
+    setup(
+      workspaceWith({
+        sources: [
+          { ...note('src-1', 'System Design Article'), input: { kind: 'web', url: 'https://example.com/a' } },
+          {
+            ...note('src-2', 'Lecture'),
+            input: { kind: 'youtube', url: 'https://www.youtube.com/watch?v=12345678901', mode: 'video_observation' },
+          },
+          { ...note('src-3', 'Whitepaper'), input: { kind: 'pdf', uploadId: '11111111-1111-4111-8111-111111111111' } },
+        ],
+      })
+    );
+    const added = screen.getByRole('region', { name: 'Added material' });
+    expect(added.textContent).toContain('Web Article');
+    expect(added.textContent).toContain('YouTube Video');
+    expect(added.textContent).toContain('PDF Document');
     expect(screen.getByRole('button', { name: 'Remove source 1' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Remove source 2' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Replace source/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Retry/i })).toBeNull();
   });
 
-  it('8. Failed remove does not delete source and surfaces error alert', async () => {
-    fake.succeeds = false;
-    const ws = createMaterialWorkspace({
-      sources: [
-        {
-          id: 'src-del-1',
-          version: 1,
-          label: 'Source To Remove',
-          text: 'content',
-          checksum: null,
-          state: 'ready',
-        },
-      ],
-    });
-
-    render(<MaterialStageView workspace={ws} dispatchAction={async () => false} />);
-
-    const removeBtn = screen.getByRole('button', { name: 'Remove source 1' });
+  it('surfaces a failed remove and keeps the source', async () => {
+    setup(workspaceWith({ sources: [note('src-del-1', 'Source To Remove')] }), false);
     await act(async () => {
-      fireEvent.click(removeBtn);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove source 1' }));
     });
-
-    // Error alert is displayed and source remains
-    expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Could not save this action. Please try again.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/couldn't remove that/);
     expect(screen.getByText('Source To Remove')).toBeTruthy();
   });
 
-  it('9. Continue CTA button calls begin_material_processing and is disabled when 0 sources', async () => {
-    const wsEmpty = createMaterialWorkspace({ sources: [] });
-    const { rerender } = render(
-      <MaterialStageView workspace={wsEmpty} dispatchAction={async a => { fake.actions.push(a); return true; }} />
-    );
+  it('puts "Build my cohort" at the end with a reason while disabled', async () => {
+    const { rerender, actions, dispatch } = setup(workspaceWith());
+    const build = screen.getByRole('button', { name: 'Build my cohort' }) as HTMLButtonElement;
+    expect(build.disabled).toBe(true);
+    const reasonId = build.getAttribute('aria-describedby');
+    expect(reasonId && document.getElementById(reasonId)?.textContent).toMatch(/Add at least one link, file, or piece of text/);
+    // Primary action comes after the material list, not above the heading.
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(build) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // With a goal and no sources, there is still a way forward.
+    expect(screen.getByRole('button', { name: /Build from my goal alone/ })).toBeTruthy();
 
-    const continueBtn = screen.getByRole('button', { name: /Continue to curriculum/i });
-    expect(continueBtn.hasAttribute('disabled')).toBe(true);
-
-    const wsWithSources = createMaterialWorkspace({
-      sources: [
-        {
-          id: 'src-1',
-          version: 1,
-          label: 'Notes',
-          text: 'some content',
-          checksum: null,
-          state: 'ready',
-        },
-      ],
-    });
-
-    rerender(
-      <MaterialStageView workspace={wsWithSources} dispatchAction={async a => { fake.actions.push(a); return true; }} />
-    );
-
-    expect(continueBtn.hasAttribute('disabled')).toBe(false);
-
+    rerender(<MaterialStageView workspace={workspaceWith({ sources: [note('src-1')] })} dispatchAction={dispatch} />);
+    expect(build.disabled).toBe(false);
     await act(async () => {
-      fireEvent.click(continueBtn);
+      fireEvent.click(build);
     });
-
-    expect(fake.actions).toContainEqual({ type: 'begin_material_processing' });
+    expect(actions).toContainEqual({ type: 'begin_material_processing' });
   });
 });
 
-describe('CohortWorkspacePane integration for material_input stage', () => {
-  beforeEach(() => {
-    fake.actions = [];
-    fake.succeeds = true;
-    fake.session = {
-      status: 'authenticated',
-      data: { user: { id: 'owner-alice' } },
-    };
-  });
-
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('10. Renders top starting point tabs and dispatches back_to_starting_point on Back click', async () => {
-    fake.state = createMaterialWorkspace();
-    render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-
-    // Compact StartingPoint tabs (2 choices in revision):
-    const tab1 = screen.getByRole('button', { name: 'I already have material' });
-    const tab2 = screen.getByRole('button', { name: 'Start with a goal' });
-
-    expect(tab1).toBeTruthy();
-    expect(tab2).toBeTruthy();
-    expect(tab1.getAttribute('aria-pressed')).toBe('true');
-
-    // Click back button:
-    const backBtn = screen.getByRole('button', { name: 'Back to starting point' });
-    await act(async () => {
-      fireEvent.click(backBtn);
+describe('source input helpers', () => {
+  it('parses link lists, normalises http and www, and keeps prose as text', () => {
+    expect(parsePastedInput('www.example.com/a http://example.com/b')).toEqual({
+      kind: 'links',
+      links: ['https://www.example.com/a', 'https://example.com/b'],
+      invalid: [],
     });
-
-    expect(fake.actions).toContainEqual({ type: 'back_to_starting_point' });
+    expect(parsePastedInput('Read https://example.com later')).toEqual({ kind: 'text', text: 'Read https://example.com later' });
+    expect(parsePastedInput('   ')).toEqual({ kind: 'empty' });
   });
 
-  it('11. Allows switching starting point tab via back_to_starting_point and choose_starting_point', async () => {
-    fake.state = createMaterialWorkspace();
-    render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-
-    const tabFind = screen.getByRole('button', { name: 'Start with a goal' });
-    await act(async () => {
-      fireEvent.click(tabFind);
-    });
-
-    expect(fake.actions).toContainEqual({ type: 'back_to_starting_point' });
-    expect(fake.actions).toContainEqual({
-      type: 'choose_starting_point',
-      choice: 'find_material',
-    });
-  });
-
-  it('12. Suppresses stepper nav during material_input stage', () => {
-    fake.state = createMaterialWorkspace();
-    render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-
-    expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
+  it('describes playlist adds plainly', () => {
+    expect(describePlaylistAdd({ title: 'X', added: 8, available: 8, skippedUnembeddable: 4 })).toBe(
+      "Added 8 of 12 videos from “X” — 4 can't be played here because their owners turned off embedding."
+    );
+    expect(describePlaylistAdd({ added: 3, available: 3, skippedUnembeddable: 0 })).toBe('Added 3 videos.');
   });
 });

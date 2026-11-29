@@ -1,23 +1,34 @@
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { acceptPdfUpload } from '@/src/server/infrastructure/db/postgres/cohort-pdf-upload';
 import { PDF_SOURCE_BYTES } from '@/src/server/domain/cohort-builder/source-policy';
+import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
+import { z } from 'zod';
+import { after } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const reply = (body:unknown,status:number) => Response.json(body,{ status, headers:{ 'Cache-Control':'private, no-store' } });
+/** Malformed percent-encoding is a client error, not a server failure. */
+const decodeLabel = (raw:string|null):string|null => { try { return decodeURIComponent(raw ?? ''); } catch { return null; } };
 export async function POST(request:Request,{ params }:{ params:Promise<{workspaceId:string}> }) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return reply({ code:'INVALID_ORIGIN' },403);
+  const { workspaceId } = await params;
+  if (!z.uuid().safeParse(workspaceId).success) return reply({ code:'NOT_FOUND' },404);
   const ownerId = await getCreationOwner(); if (!ownerId) return reply({ code:'UNAUTHORIZED' },401);
   if (request.headers.get('x-owner-id') !== ownerId) return reply({ code:'SESSION_CHANGED' },409);
   if (request.headers.get('content-type') !== 'application/pdf') return reply({ code:'INVALID_PDF_UPLOAD' },415);
   if (!/^\d+$/.test(request.headers.get('x-workspace-revision')??'')) return reply({code:'INVALID_PDF_UPLOAD'},400);
+  const label = decodeLabel(request.headers.get('x-source-label'));
+  if (label === null) return reply({ code:'INVALID_PDF_UPLOAD' },400);
   const reader = request.body?.getReader(); if (!reader) return reply({ code:'INVALID_PDF_UPLOAD' },400);
   const chunks:Uint8Array[] = []; let count = 0;
   try {
     while (true) { const next = await reader.read(); if (next.done) break;
       count += next.value.length; if (count > PDF_SOURCE_BYTES) { await reader.cancel(); return reply({ code:'PDF_SIZE_LIMIT' },413); } chunks.push(next.value); }
-    const result = await acceptPdfUpload(ownerId,{ workspaceId:(await params).workspaceId,
+    const result = await acceptPdfUpload(ownerId,{ workspaceId,
       requestId:request.headers.get('idempotency-key'), expectedRevision:Number(request.headers.get('x-workspace-revision')),
-      label:decodeURIComponent(request.headers.get('x-source-label') ?? '') },Buffer.concat(chunks));
+      label },Buffer.concat(chunks));
+    // Committed: wake processing without blocking or failing the 202.
+    after(() => dispatchInteractionExecution().catch(error => console.error('[cohort-pdf] dispatch failed after upload commit', error)));
     return reply(result,202);
   } catch (error) {
     const code = error instanceof Error ? error.message : '';

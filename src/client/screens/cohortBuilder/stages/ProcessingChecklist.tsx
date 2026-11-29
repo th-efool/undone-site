@@ -8,6 +8,8 @@ import {
   type StageStatus,
   type CanonicalStage,
 } from '../stage-selectors';
+import { BUILD_STEP_LABELS } from '@/src/shared/cohort-builder/creation-view';
+import { CREATION_STAGES } from '@/src/shared/cohort-builder/creation-progress';
 import styles from '@/src/client/screens/cohortCreation/components/ProcessingChecklist.module.css';
 
 export interface ProcessingChecklistProps {
@@ -17,12 +19,10 @@ export interface ProcessingChecklistProps {
   processingStatus?: string;
 }
 
-const STAGES: Array<{ id: CanonicalStage; label: string }> = [
-  { id: 'understanding', label: 'Reading material and finding key concepts' },
-  { id: 'chunking', label: 'Chunking it into meaningful pieces' },
-  { id: 'analysis', label: 'Analyzing each piece' },
-  { id: 'assembly', label: 'Building your learning experience' },
-];
+const STAGES: Array<{ id: CanonicalStage; label: string }> = CREATION_STAGES.map(id => ({
+  id,
+  label: BUILD_STEP_LABELS[id].long,
+}));
 
 export function ProcessingChecklist({
   workspace,
@@ -75,7 +75,7 @@ export function ProcessingChecklist({
   }, [workspace, stageDetails, currentStage, processingStatus]);
 
   return (
-    <ol className={styles.list} aria-label="Saved processing stages">
+    <ol className={styles.list} aria-label="Building your cohort">
       {STAGES.map(stage => {
         const stageDetail = details[stage.id];
         const status = stageDetail?.status ?? 'pending';
@@ -87,16 +87,16 @@ export function ProcessingChecklist({
         switch (status) {
           case 'complete':
             dataState = 'complete';
-            description = 'Complete';
+            description = 'Done';
             break;
           case 'failed':
             dataState = 'failed';
-            description = 'Failed';
+            description = 'Needs attention';
             isCurrent = true;
             break;
           case 'canceled':
             dataState = 'canceled';
-            description = 'Canceled';
+            description = 'Stopped';
             break;
           case 'running':
             dataState = 'current';
@@ -106,7 +106,7 @@ export function ProcessingChecklist({
           case 'pending':
           default:
             dataState = 'pending';
-            description = 'Pending';
+            description = 'Waiting';
             break;
         }
 

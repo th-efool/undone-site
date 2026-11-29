@@ -43,7 +43,7 @@ describe('grounded cohort workspace UI', () => {
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
     const title = screen.getByPlaceholderText('e.g. Distributed systems notes');
-    const body = screen.getByLabelText('Paste text to retain and ground this curriculum');
+    const body = screen.getByLabelText('Paste your notes or text');
     fireEvent.change(title, { target: { value: 'Another note' } });
     fireEvent.change(body, { target: { value: 'Leaders replicate logs.' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add text source' })); });
@@ -64,10 +64,10 @@ describe('grounded cohort workspace UI', () => {
       processing: { status: 'failed', stage: 'chunking', generation: 2, sourceFingerprint: null, error: 'TOO_MANY_CHUNKS' },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    expect(screen.getByText('This material produces too many learning pieces. Narrow the source scope and retry.')).toBeTruthy();
+    expect(screen.getByText('This material is too long to turn into lessons in one go. Try fewer or shorter sources.')).toBeTruthy();
     expect(screen.queryByText('TOO_MANY_CHUNKS')).toBeNull();
     expect(screen.getByText(/references changed or removed source text/)).toBeTruthy();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry processing' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
     expect(fake.actions).toContainEqual({ type: 'retry_processing' });
   });
 
@@ -81,9 +81,9 @@ describe('grounded cohort workspace UI', () => {
       ] },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    expect(screen.getByText(/Retry limit reached/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retry processing' })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry analysis' })));
+    expect(screen.getByText(/We tried several times/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again: Notes' })));
     expect(fake.actions).toEqual([{ type: 'retry_text_job', jobId: 'retry' }]);
   });
   it('keeps an unsaved lesson objective open after a conflict', async () => {
@@ -91,9 +91,9 @@ describe('grounded cohort workspace UI', () => {
       lessons: [{ id: 'lesson', version: 1, title: 'Pinned lesson', objective: 'Original', sourceChunkIds: [], pinned: true }] }));
     fake.actions = []; fake.succeeds = false;
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Questline' }));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1 title' })));
-    const input = screen.getByRole('textbox', { name: 'Edit lesson' });
+    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1' })));
+    const input = screen.getByRole('textbox', { name: 'Lesson title' });
     fireEvent.change(input, { target: { value: 'Unsaved lesson title' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' })));
     expect(screen.getByDisplayValue('Unsaved lesson title')).toBeTruthy();
@@ -115,9 +115,9 @@ describe('grounded cohort workspace UI', () => {
       processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: 'fp', error: null },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Questline' }));
-    expect(screen.getByText('Inspect evidence')).toBeDefined();
-    expect(screen.getByText(/timestamp 01:05–02:05/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    expect(screen.getByText('Show source passages')).toBeDefined();
+    expect(screen.getByText(/at 01:05–02:05/)).toBeDefined();
   });
   it('renders GitHub file and line citations in evidence citations', async () => {
     fake.actions = [];
@@ -143,10 +143,11 @@ describe('grounded cohort workspace UI', () => {
       processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: 'fp', error: null },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Questline' }));
-    expect(screen.getByText('Inspect evidence')).toBeDefined();
-    expect(screen.getByText(/src\/consensus\.ts#L10-L25/)).toBeDefined();
-    expect(screen.getByText(/https:\/\/github\.com\/sidequesthq\/undone@ccccccc/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    expect(screen.getByText('Show source passages')).toBeDefined();
+    expect(screen.getByText(/src\/consensus\.ts lines 10–25/)).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Open source' }).getAttribute('href')).toBe('https://github.com/sidequesthq/undone');
+    expect(screen.queryByText(/github-source-v1|selected_files|ccccccc/)).toBeNull();
   });
 
   it('initial empty workspace shows no completed steps and no false progress checkmarks', () => {
@@ -156,7 +157,7 @@ describe('grounded cohort workspace UI', () => {
     expect(progress.steps.every(s => !s.isComplete)).toBe(true);
 
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    const checkmarks = screen.queryAllByLabelText('Complete');
+    const checkmarks = screen.queryAllByLabelText(/, done$/);
     expect(checkmarks).toHaveLength(0);
 
     const stepsList = screen.getByRole('list', { name: 'Creation journey progress' });
@@ -195,7 +196,7 @@ describe('grounded cohort workspace UI', () => {
     expect(progress.steps[3].isComplete).toBe(false);
 
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    const checkmarks = screen.getAllByLabelText('Complete');
+    const checkmarks = screen.getAllByLabelText(/, done$/);
     expect(checkmarks).toHaveLength(1);
 
     const stepsList = screen.getByRole('list', { name: 'Creation journey progress' });
@@ -229,7 +230,7 @@ describe('grounded cohort workspace UI', () => {
     expect(progress.steps.every(s => s.isComplete)).toBe(true);
 
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    const checkmarks = screen.getAllByLabelText('Complete');
+    const checkmarks = screen.getAllByLabelText(/, done$/);
     expect(checkmarks).toHaveLength(4);
 
     const stepsList = screen.getByRole('list', { name: 'Creation journey progress' });
@@ -258,7 +259,7 @@ describe('grounded cohort workspace UI', () => {
     expect(progress.needsRebuild).toBe(true);
 
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    const checkmarks = screen.queryAllByLabelText('Complete');
+    const checkmarks = screen.queryAllByLabelText(/, done$/);
     expect(checkmarks.length).toBe(0);
 
     const stepsList = screen.getByRole('list', { name: 'Creation journey progress' });
@@ -266,7 +267,8 @@ describe('grounded cohort workspace UI', () => {
     items.forEach(li => {
       expect(li.getAttribute('data-complete')).toBe('false');
     });
-    expect(screen.getByText(/rebuild needed/)).toBeDefined();
+    expect(screen.getByText(/Rebuild the cohort before publishing/)).toBeDefined();
+    expect((screen.getByRole('button', { name: /Publish/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('failed processing does not show subsequent steps complete', () => {
@@ -296,7 +298,7 @@ describe('grounded cohort workspace UI', () => {
     expect(items[2].getAttribute('data-failed')).toBe('true');
     expect(items[3].getAttribute('data-complete')).toBe('false');
     expect(items[3].getAttribute('data-failed')).toBeNull();
-    expect(screen.getByLabelText('Failed')).toBeDefined();
+    expect(screen.getByLabelText(/, needs attention$/)).toBeDefined();
   });
 
   it('multi-source mixed-rate progress: does not infer global stage completion from one advanced source', () => {
@@ -511,37 +513,34 @@ describe('grounded cohort workspace UI', () => {
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
 
     // Initially in curriculum stage
-    expect(screen.getByText('Editable preview')).toBeDefined();
+    expect(screen.getByText('Review your cohort')).toBeDefined();
     expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
 
     // Find stepper items
-    const steps = screen.getByLabelText('Creation journey progress').querySelectorAll('li');
+    const steps = screen.getByLabelText('Creation journey progress').querySelectorAll('li button');
     expect(steps.length).toBe(4);
 
     // 1. Click Understanding step (step 0)
     fireEvent.click(steps[0]);
     expect(screen.getByTestId('stage-inspection-banner')).toBeDefined();
-    expect(screen.getByText(/Inspecting/i).textContent).toContain('understanding');
-    // Understanding stage should be rendered
-    expect(screen.getByLabelText('Accepted concepts')).toBeDefined();
+    expect(screen.getByText(/looking back at/i).textContent).toContain('Reading');
+    // Inspection is read-only: the banner names the step, nothing is dispatched
     expect(fake.actions).toEqual([]);
 
     // 2. Use keyboard 'Enter' on Chunking step (step 1)
-    fireEvent.keyDown(steps[1], { key: 'Enter' });
-    expect(screen.getByText(/Inspecting/i).textContent).toContain('chunking');
-    expect(screen.getByLabelText('Chunking material')).toBeDefined();
+    fireEvent.click(steps[1]);
+    expect(screen.getByText(/looking back at/i).textContent).toContain('Key ideas');
     expect(fake.actions).toEqual([]);
 
     // 3. Use keyboard ' ' (Space) on Analyzing step (step 2)
-    fireEvent.keyDown(steps[2], { key: ' ' });
-    expect(screen.getByText(/Inspecting/i).textContent).toContain('analysis');
-    expect(screen.getByLabelText('Analysis workspace')).toBeDefined();
+    fireEvent.click(steps[2]);
+    expect(screen.getByText(/looking back at/i).textContent).toContain('Planning');
     expect(fake.actions).toEqual([]);
 
     // 4. Click 'Return to active stage' button in banner
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to active stage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to current step' }));
     expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
-    expect(screen.getByText('Editable preview')).toBeDefined();
+    expect(screen.getByText('Review your cohort')).toBeDefined();
     expect(fake.actions).toEqual([]);
   });
 
@@ -571,15 +570,15 @@ describe('grounded cohort workspace UI', () => {
 
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
 
-    const steps = screen.getByLabelText('Creation journey progress').querySelectorAll('li');
+    const steps = screen.getByLabelText('Creation journey progress').querySelectorAll('li button');
     expect(steps.length).toBe(4);
 
     // Step 0 is active (current)
-    expect(steps[0].getAttribute('tabIndex')).toBe('0');
+    expect(steps[0].tagName).toBe('BUTTON');
     expect(steps[0].getAttribute('aria-disabled')).toBeNull();
 
     // Step 1 (Chunking) is future unreached
-    expect(steps[1].getAttribute('tabIndex')).toBe('-1');
+    expect(steps[1].getAttribute('title')).toMatch(/unlocks when the earlier steps finish/);
     expect(steps[1].getAttribute('aria-disabled')).toBe('true');
 
     // Clicking Step 1 does NOT navigate or open inspection banner
@@ -587,7 +586,7 @@ describe('grounded cohort workspace UI', () => {
     expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
 
     // Keyboard on Step 2 (Analyzing) does NOT navigate
-    fireEvent.keyDown(steps[2], { key: 'Enter' });
+    fireEvent.click(steps[2]);
     expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
   });
   it('renders invariant diagnostic recovery banner when cross-region invariants are violated', async () => {
@@ -603,9 +602,10 @@ describe('grounded cohort workspace UI', () => {
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
     const banner = screen.getByTestId('workspace-invariant-banner');
     expect(banner).toBeTruthy();
-    expect(banner.textContent).toContain('Workspace state discrepancy: READY_WITHOUT_COMPLETE_BUILD');
-    fireEvent.click(screen.getByRole('button', { name: 'Return to chat' }));
-    expect(fake.actions).toContainEqual({ type: 'close_panel' });
+    expect(banner.textContent).toContain('Something got out of sync');
+    expect(banner.textContent).not.toContain('READY_WITHOUT_COMPLETE_BUILD');
+    fireEvent.click(screen.getByRole('button', { name: 'Open sources' }));
+    expect(fake.actions).toEqual([{ type: 'open_materials' }]);
   });
 });
 

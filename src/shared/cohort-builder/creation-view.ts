@@ -28,8 +28,22 @@ export type BuilderStage =
   | 'ready'
   | 'published';
 
+/**
+ * Plain-language names for the four build stages. `short` is the stepper label;
+ * `long` is the checklist line shown while a cohort is being built.
+ * Internal stage ids (chunking, analysis, assembly) never reach learners.
+ */
+export const BUILD_STEP_LABELS = {
+  understanding: { short: 'Reading', long: 'Reading your material' },
+  chunking: { short: 'Key ideas', long: 'Finding key ideas' },
+  analysis: { short: 'Planning', long: 'Planning lessons' },
+  assembly: { short: 'Finishing', long: 'Putting it together' },
+} as const;
+
+export type BuildStepLabel = (typeof BUILD_STEP_LABELS)[keyof typeof BUILD_STEP_LABELS]['short'];
+
 export interface ProcessingStep {
-  label: 'Understanding' | 'Chunking' | 'Analyzing' | 'Building';
+  label: BuildStepLabel;
   isComplete: boolean;
   isCurrent: boolean;
   isFailed: boolean;
@@ -42,10 +56,10 @@ export interface ProcessingProgress {
 }
 
 export const STEP_TO_STAGE_MAP: Record<ProcessingStep['label'], BuilderStage> = {
-  Understanding: 'understanding',
-  Chunking: 'chunking',
-  Analyzing: 'analysis',
-  Building: 'assembly',
+  Reading: 'understanding',
+  'Key ideas': 'chunking',
+  Planning: 'analysis',
+  Finishing: 'assembly',
 };
 
 export interface ReadyStageViewModel {
@@ -227,6 +241,12 @@ export function deriveActiveStage(workspace: CohortWorkspace): BuilderStage {
 
 /**
  * Pure selector returning the effective stage for navigation/inspection.
+ *
+ * Only an explicit `inspectedStage` may override the active stage. Open or dirty
+ * drafts stay scoped to the stage that owns them; they never pin navigation
+ * (a half-typed source must not hold the user on Sources while their cohort
+ * builds or is ready for review). `drafts` is accepted for call-site
+ * compatibility and intentionally ignored.
  */
 export function deriveEffectiveStage(
   workspace: CohortWorkspace,
@@ -248,9 +268,7 @@ export function deriveEffectiveStage(
     return active;
   }
   if (inspectedStage) return inspectedStage;
-  if (drafts && drafts.isAnyDirtyOrOpen() && drafts.editingStage) {
-    return drafts.editingStage;
-  }
+  void drafts;
   return active;
 }
 
@@ -259,8 +277,7 @@ export function deriveEffectiveStage(
  */
 export function deriveProcessingProgress(workspace: CohortWorkspace): ProcessingProgress {
   const details = deriveStageProgress(workspace);
-  const labels: ProcessingStep['label'][] = ['Understanding','Chunking','Analyzing','Building'];
-  const steps = CREATION_STAGES.map((stage,index) => ({label:labels[index],isComplete:details[stage].status==='complete',isCurrent:details[stage].status==='running',isFailed:details[stage].status==='failed'}));
+  const steps = CREATION_STAGES.map(stage => ({label:BUILD_STEP_LABELS[stage].short,isComplete:details[stage].status==='complete',isCurrent:details[stage].status==='running',isFailed:details[stage].status==='failed'}));
   return {steps,currentStepIndex:steps.findIndex(step=>step.isCurrent),needsRebuild:isBuildStale(workspace)||CREATION_STAGES.some(stage=>['failed','canceled'].includes(details[stage].status))};
 }
 

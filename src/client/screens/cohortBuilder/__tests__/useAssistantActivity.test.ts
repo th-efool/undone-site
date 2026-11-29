@@ -247,6 +247,63 @@ describe('useAssistantActivity', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a pending turn as stalled after 30s and backs polling off to 10s', async () => {
+    const pendingTurn = [{ messageId: 'msg-stuck', runId: null, status: 'pending' }];
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ ETag: '"etag-stuck"' }),
+      json: async () => ({ turns: pendingTurn }),
+    });
+
+    const { result } = renderHook(() => useAssistantActivity());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.stalledMessageId).toBeNull();
+
+    // 15 fast polls over the first 30s
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(result.current.stalledMessageId).toBe('msg-stuck');
+    const callsAtStall = fetchMock.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9999);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(callsAtStall);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(callsAtStall + 1);
+  });
+
+  it('clears the stalled flag once the pending turn is admitted', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ turns: [{ messageId: 'msg-stuck', runId: null, status: 'pending' }] }),
+    });
+    const { result } = renderHook(() => useAssistantActivity());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(result.current.stalledMessageId).toBe('msg-stuck');
+
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ turns: [{ messageId: 'msg-stuck', runId: 'run-1', status: 'running' }] }),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(result.current.stalledMessageId).toBeNull();
+  });
+
   it('backs off to 20000ms polling interval when turns are idle or completed', async () => {
     const completedTurn = [{ messageId: 'msg-done', runId: 'run-done', status: 'completed' }];
     fetchMock.mockResolvedValue({

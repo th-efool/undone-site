@@ -22,10 +22,10 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   afterEach(cleanup);
   const renderPreview = (dispatchAction = vi.fn(async () => true)) => render(<CurriculumStageView workspace={workspace} workspaceId="ws-1" dispatchAction={dispatchAction} onSelectLessonForChat={() => undefined} />);
 
-  it('shows exactly Overview and Questline without final-step source or community administration', () => {
+  it('shows exactly Overview and Lessons without final-step source or community administration', () => {
     renderPreview();
     expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Questline' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lessons' })).toBeTruthy();
     expect(screen.queryByText(/Source material/i)).toBeNull();
     expect(screen.queryByText(/Community/i)).toBeNull();
     expect(screen.queryByText(/About the creator/i)).toBeNull();
@@ -35,7 +35,7 @@ describe('Journey Checkpoint 5: editable final preview', () => {
     const dispatchAction = vi.fn(async () => true);
     renderPreview(dispatchAction);
     fireEvent.click(screen.getByRole('button', { name: 'Edit cohort title' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit title' }), { target: { value: 'Reliable systems' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cohort title' }), { target: { value: 'Reliable systems' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith({ type: 'edit_presentation', title: 'Reliable systems' }, undefined));
   });
@@ -43,13 +43,15 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   it('edits the pinned lesson title deliberately and opens the real public publish flow', async () => {
     const dispatchAction = vi.fn(async () => true);
     renderPreview(dispatchAction);
-    fireEvent.click(screen.getByRole('button', { name: 'Questline' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1 title' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit lesson' }), { target: { value: 'Quorum reasoning' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Lesson title' }), { target: { value: 'Quorum reasoning' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'edit_lesson', lessonId: 'lesson-1', title: 'Quorum reasoning' }), [{ kind: 'lesson', id: 'lesson-1', version: 0 }]));
-    fireEvent.click(screen.getByRole('button', { name: /Publish cohort/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Publish$/ }));
     expect(screen.getByRole('dialog', { name: 'Publish cohort' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /Publish to Directory/i }).getAttribute('aria-checked')).toBe('true');
+    // Private by default; public is an explicit opt-in.
+    expect((screen.getByRole('checkbox', { name: /Also publish publicly/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
   });
 });

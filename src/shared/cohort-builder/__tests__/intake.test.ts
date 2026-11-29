@@ -21,7 +21,8 @@ it('retains exact source and stable request identity through authentication conf
   saveIntakeDraft(body, 'a');
   expect(readIntakeDraft('a')).toEqual(body);
   expect(readIntakeDraft('b')).toBeNull();
-  expect(readIntakeDraft('a')).toBeNull();
+  // Another account's draft is hidden, never deleted.
+  expect(readIntakeDraft('a')).toEqual(body);
 });
 
 it('rejects malformed/oversized intake', () => {
@@ -123,7 +124,8 @@ it('preserves metadata-only sources when sessionStorage quota requires text stri
     expect(restored).not.toBeNull();
     expect(restored?.sources).toHaveLength(1);
     expect(restored?.sources?.[0].label).toBe('https://example.com/guide');
-    expect(restored?.sources?.[0].text).toBe(''); // empty text restored cleanly
+    // This page keeps the full draft in memory for retries; storage holds the link-only fallback.
+    expect(restored?.sources?.[0].text).toBe('Long extracted text body');
     expect(restored?.sources?.[0].input).toEqual({ kind: 'web', url: 'https://example.com/guide' });
   } finally {
     spy.mockRestore();

@@ -2,24 +2,29 @@
 
 import { useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Check,
   Clock,
   FileText,
   Layers,
   Lock,
+  Play,
+  RotateCcw,
   Sparkles,
   Target,
 } from 'lucide-react';
 import type {
   CohortAction,
+  CohortReleaseReceipt,
   CohortWorkspace,
 } from '@/src/shared/cohort-builder/contracts';
 import { deriveReadyStageViewModel } from '@/src/shared/cohort-builder/creation-view';
 import type { EntityRef } from 'interaction-builder/core';
+import { playUrlFor, requestCohortRelease } from '../components/ReleasePanel';
 import styles from './ReadyStageView.module.css';
+import builderStyles from '../CohortBuilder.module.css';
 
 export interface ReadyStageViewProps {
   workspace: CohortWorkspace;
@@ -27,6 +32,12 @@ export interface ReadyStageViewProps {
     action: CohortAction,
     expectedEntities?: EntityRef[]
   ) => Promise<boolean>;
+  workspaceId?: string;
+  revision?: number;
+  /** Navigates the browser (e.g. to /play) after a successful launch. */
+  onNavigateToDestination?: (url: string) => void;
+  /** Lets the host refresh the canonical snapshot after the server accepted a release. */
+  onReleased?: (receipt: CohortReleaseReceipt) => void;
 }
 
 const FEATURES = [
@@ -66,16 +77,25 @@ const NOTES = [
   {
     icon: Sparkles,
     title: 'Review first, if you like',
-    text: 'Inspect lessons, adjust titles, or pin key objectives before publishing.',
+    text: 'Adjust titles and objectives, or publish it publicly, from Review & polish.',
   },
 ] as const;
 
 export function ReadyStageView({
   workspace,
   dispatchAction,
+  workspaceId,
+  revision,
+  onNavigateToDestination,
+  onReleased,
 }: ReadyStageViewProps) {
   const [busy, setBusy] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
   const viewModel = deriveReadyStageViewModel(workspace);
+  const releasedCohortId =
+    workspace.release?.status === 'released'
+      ? (workspace.release.receipt?.cohortId ?? workspace.release.cohortId)
+      : undefined;
 
   const act = async (
     work: () => Promise<unknown>,
@@ -90,14 +110,30 @@ export function ReadyStageView({
     }
   };
 
-  const handleActivate = () =>
+  const navigate = (url: string) => {
+    if (onNavigateToDestination) onNavigateToDestination(url);
+    else window.location.assign(url);
+  };
+
+  // Primary path: private release, then straight into /play.
+  const handleStartLearning = () =>
     act(async () => {
-      const prepared = await dispatchAction({
-        type: 'prepare_release',
-        mode: 'private_activation',
-      });
-      if (!prepared) return;
-      await dispatchAction({ type: 'open_review' });
+      setLaunchError(null);
+      if (releasedCohortId) {
+        navigate(playUrlFor(releasedCohortId));
+        return;
+      }
+      if (!workspaceId) {
+        setLaunchError('This cohort is still loading. Try again in a moment.');
+        return;
+      }
+      const outcome = await requestCohortRelease(workspaceId, 'private_activation', revision);
+      if (!outcome.ok) {
+        setLaunchError(outcome.message);
+        return;
+      }
+      onReleased?.(outcome.receipt);
+      navigate(playUrlFor(outcome.receipt.cohortId));
     });
 
   const handleReview = () =>
@@ -106,6 +142,12 @@ export function ReadyStageView({
   const handleBack = async () => {
     await dispatchAction({ type: 'open_materials' });
   };
+
+  const startDisabledReason = !viewModel.isReady
+    ? 'Available when your cohort finishes building.'
+    : !viewModel.canActivate && !releasedCohortId
+      ? 'Your cohort needs at least one lesson before you can start.'
+      : null;
 
   return (
     <section className={styles.stage} aria-label="Curriculum ready">
@@ -185,16 +227,32 @@ export function ReadyStageView({
         })}
       </div>
 
+      {launchError && (
+        <div className={builderStyles.inlineError} role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <p>{launchError}</p>
+          <button type="button" onClick={handleStartLearning} disabled={busy}>
+            <RotateCcw size={14} aria-hidden="true" /> Retry
+          </button>
+        </div>
+      )}
+
       <footer className={styles.actions}>
         <button
           type="button"
           className={styles.primaryAction}
-          disabled={!viewModel.canActivate || busy}
-          onClick={handleActivate}
+          disabled={Boolean(startDisabledReason) || busy}
+          aria-describedby={startDisabledReason ? 'ready-start-reason' : undefined}
+          onClick={handleStartLearning}
         >
-          Review and activate
-          <ArrowRight size={17} aria-hidden="true" />
+          {busy ? 'Starting…' : 'Start learning'}
+          <Play size={17} aria-hidden="true" />
         </button>
+        {startDisabledReason && (
+          <p id="ready-start-reason" className={builderStyles.disabledReason}>
+            {startDisabledReason}
+          </p>
+        )}
         <div className={styles.secondaryActions}>
           <button
             type="button"
@@ -202,7 +260,7 @@ export function ReadyStageView({
             disabled={!viewModel.canReview || busy}
             onClick={handleReview}
           >
-            Review cohort
+            Review &amp; polish
           </button>
           <button
             type="button"

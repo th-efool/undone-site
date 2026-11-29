@@ -320,7 +320,7 @@ describe('Checkpoint 2 Client Navigation: Recommendations and StartingPoint View
         />
       );
 
-      expect(screen.getByText('Session changed. Sign in again to resume this workspace.')).toBeTruthy();
+      expect(screen.getByText('Your session changed. Sign in again to pick up your cohort.')).toBeTruthy();
       expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
     });
 
@@ -339,7 +339,7 @@ describe('Checkpoint 2 Client Navigation: Recommendations and StartingPoint View
         />
       );
 
-      expect(screen.getByText('Session changed. Sign in again to resume this workspace.')).toBeTruthy();
+      expect(screen.getByText('Your session changed. Sign in again to pick up your cohort.')).toBeTruthy();
       expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
     });
   });

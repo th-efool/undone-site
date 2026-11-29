@@ -6,6 +6,7 @@ import type { CohortSource, ClientSourceExtraction } from '@/src/shared/cohort-b
 import { byteLengthUtf8 } from '@/src/shared/cohort-builder/client-pipeline';
 import { sha256 } from '@/src/shared/cohort-builder/hash';
 import { detectSourceKind } from '@/src/shared/cohort-builder/source-kind';
+import { INTAKE_LIMITS, formatBytes } from '@/src/shared/cohort-builder/intake';
 import { extractPdfClient } from '@/src/client/lib/sourceExtractors/pdfClientExtractor';
 import { extractYoutubeClient } from '@/src/client/lib/sourceExtractors/youtubeClientExtractor';
 import { extractGithubClient } from '@/src/client/lib/sourceExtractors/githubClientExtractor';
@@ -24,7 +25,8 @@ type FileItem = ComposerFileItem & { extraction?: ClientSourceExtraction };
 type LinkItem = ComposerLinkItem & { extraction?: ClientSourceExtraction };
 
 /** Intake is a single JSON POST (Vercel limit 4.5 MB) and a sessionStorage draft: keep text well under both. */
-const MAX_TOTAL_TEXT_BYTES = 3 * 1024 * 1024;
+const MAX_TOTAL_TEXT_BYTES = INTAKE_LIMITS.totalTextBytes;
+const BUDGET_LABEL = formatBytes(MAX_TOTAL_TEXT_BYTES);
 /** Bounded parallelism: protects memory (PDFs) and the YouTube/GitHub APIs (playlists). */
 const limit = pLimit(4);
 
@@ -42,7 +44,16 @@ function useSyncedList<T>(): [T[], MutableRefObject<T[]>, Dispatch<SetStateActio
   return [list, ref, set];
 }
 
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Extraction failed');
+const messageOf = (err: unknown) => (err instanceof Error && err.message ? err.message : 'We couldn’t read this one.');
+
+/** Short, human name for a link or file in messages ("example.com/guide", "notes.pdf"). */
+const shortLabel = (label: string) => {
+  const plain = label.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+  return plain.length > 48 ? `${plain.slice(0, 45)}…` : plain;
+};
+
+export interface ComposerError { id: string | null; message: string }
+export interface ComposerFailure { id: string; label: string; kind: 'file' | 'link' }
 const isPdfFile = (file: File) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
 interface YoutubeMeta { videoId?: string; title?: string; description?: string; durationMs?: number }
@@ -92,20 +103,34 @@ export function toCohortSource(item: { id: string; label: string; extraction: Cl
 }
 
 export function useComposerAttachments(options: UseComposerAttachmentsOptions = {}) {
-  const { maxFiles = 10, maxLinks = 20, maxPdfSizeMb = 50, maxTextSizeMb = 5 } = options;
+  const {
+    maxFiles = 10,
+    maxLinks = 20,
+    maxPdfSizeMb = INTAKE_LIMITS.pdfFileBytes / (1024 * 1024),
+    maxTextSizeMb = INTAKE_LIMITS.textFileBytes / (1024 * 1024),
+  } = options;
 
   const [files, filesRef, setFiles] = useSyncedList<FileItem>();
   const [links, linksRef, setLinks] = useSyncedList<LinkItem>();
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errorEntries, setErrorEntries] = useState<ComposerError[]>([]);
   const bytesById = useRef(new Map<string, number>());
 
-  const addError = useCallback((msg: string) => setErrors((prev) => [...prev.slice(-4), msg]), []);
+  /** Errors are keyed by item so removing the item also removes its message. */
+  const addError = useCallback(
+    (msg: string, id: string | null = null) =>
+      setErrorEntries((prev) => [...prev.filter((e) => !id || e.id !== id).slice(-4), { id, message: msg }]),
+    [],
+  );
+  const dropErrorsFor = useCallback((id: string) => setErrorEntries((prev) => prev.filter((e) => e.id !== id)), []);
+  const dismissErrors = useCallback(() => setErrorEntries([]), []);
+  const usedBytes = () => [...bytesById.current.values()].reduce((a, b) => a + b, 0);
 
   /** Records extracted size against the shared budget; throws when the budget would be exceeded. */
   const reserveBytes = (id: string, extraction: ClientSourceExtraction) => {
     const size = byteLengthUtf8(extraction.text);
-    const used = [...bytesById.current.values()].reduce((a, b) => a + b, 0);
-    if (used + size > MAX_TOTAL_TEXT_BYTES) throw new Error('Material limit reached (3 MB of text). Remove something first.');
+    if (usedBytes() + size > MAX_TOTAL_TEXT_BYTES) {
+      throw new Error(`There’s no room left: attachments can hold about ${BUDGET_LABEL} of text in total. Remove something to make space.`);
+    }
     bytesById.current.set(id, size);
   };
 
@@ -123,36 +148,78 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
         patch(set, id, { ...result, status: 'ready' } as Partial<T & { extraction?: ClientSourceExtraction }>);
       } catch (err) {
         patch(set, id, { status: 'error', error: messageOf(err) } as Partial<T & { extraction?: ClientSourceExtraction }>);
-        addError(`${label}: ${messageOf(err)}`);
+        addError(`${shortLabel(label)}: ${messageOf(err)}`, id);
       }
     });
 
   const removeFile = useCallback((id: string) => {
     bytesById.current.delete(id);
     setFiles((prev) => prev.filter((f) => f.id !== id));
-  }, [setFiles]);
+    dropErrorsFor(id);
+  }, [setFiles, dropErrorsFor]);
 
   const removeLink = useCallback((id: string) => {
     bytesById.current.delete(id);
     setLinks((prev) => prev.filter((l) => l.id !== id));
-  }, [setLinks]);
+    dropErrorsFor(id);
+  }, [setLinks, dropErrorsFor]);
 
   const clearAll = useCallback(() => {
     bytesById.current.clear();
     setFiles([]);
     setLinks([]);
-    setErrors([]);
+    setErrorEntries([]);
   }, [setFiles, setLinks]);
+
+  /** Pasted text (e.g. a teacher's notes) becomes a ready text attachment. */
+  const addText = useCallback((rawText: string, rawLabel?: string): boolean => {
+    const text = rawText.trim();
+    if (!text) return false;
+    if (text.length > INTAKE_LIMITS.pastedTextChars) {
+      addError(`That text is too long to paste (up to ${INTAKE_LIMITS.pastedTextChars.toLocaleString('en-US')} characters). Try a shorter part.`);
+      return false;
+    }
+    if (filesRef.current.length >= maxFiles) {
+      addError(`You can attach up to ${maxFiles} files or notes. Remove one to add more.`);
+      return false;
+    }
+    const id = crypto.randomUUID();
+    const pastedCount = filesRef.current.filter((f) => f.name.startsWith('Pasted notes')).length;
+    const label = (rawLabel?.trim() || (pastedCount ? `Pasted notes ${pastedCount + 1}` : 'Pasted notes')).slice(0, 300);
+    const checksum = sha256(text);
+    const extraction: ClientSourceExtraction = {
+      text,
+      checksum,
+      locations: [{ start: 0, end: text.length }],
+      provenance: { parserVersion: 'text-client-v1', rawChecksum: checksum, scope: 'full_text_response' as const },
+    };
+    try {
+      reserveBytes(id, extraction);
+    } catch (err) {
+      addError(messageOf(err));
+      return false;
+    }
+    setFiles((prev) => [...prev, { id, name: label, size: byteLengthUtf8(text), type: 'text/plain', status: 'ready', extraction }]);
+    return true;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reserveBytes closes over a ref
+  }, [maxFiles, addError]);
 
   const addFiles = useCallback(async (fileList: FileList | File[]) => {
     const slots = maxFiles - filesRef.current.length;
-    if (slots <= 0) return addError(`Maximum ${maxFiles} files reached.`);
+    if (slots <= 0) return addError(`You can attach up to ${maxFiles} files. Remove one to add more.`);
+    const all = Array.from(fileList);
+    if (all.length > slots) addError(`Only the first ${slots} file${slots === 1 ? ' was' : 's were'} added (up to ${maxFiles} in total).`);
 
-    for (const file of Array.from(fileList).slice(0, slots)) {
+    for (const file of all.slice(0, slots)) {
       const pdf = isPdfFile(file);
-      const limitMb = pdf ? maxPdfSizeMb : maxTextSizeMb;
-      if (file.size > limitMb * 1024 * 1024) {
-        addError(`"${file.name}" exceeds the ${limitMb}MB limit.`);
+      const limitBytes = (pdf ? maxPdfSizeMb : maxTextSizeMb) * 1024 * 1024;
+      // Checked before reading, so a huge file never freezes the tab.
+      if (file.size > limitBytes) {
+        addError(`“${shortLabel(file.name)}” is larger than ${formatBytes(limitBytes)}. Try a smaller file, or paste just the part you need.`);
+        continue;
+      }
+      if (!pdf && file.size > MAX_TOTAL_TEXT_BYTES - usedBytes()) {
+        addError(`“${shortLabel(file.name)}” won’t fit: attachments can hold about ${BUDGET_LABEL} of text in total. Remove something to make space.`);
         continue;
       }
       const id = crypto.randomUUID();
@@ -164,7 +231,7 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
           return { thumbnailUrl, extraction: { text, locations, checksum, provenance } };
         }
         const text = (await file.text()).trim();
-        if (!text) throw new Error('File is empty.');
+        if (!text) throw new Error('This file is empty.');
         const checksum = sha256(text);
         return {
           extraction: {
@@ -184,7 +251,7 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
     if (!trimmed) return;
     const url = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
     if (linksRef.current.some((l) => l.url === url)) return;
-    if (linksRef.current.length >= maxLinks) return addError(`Maximum ${maxLinks} links reached.`);
+    if (linksRef.current.length >= maxLinks) return addError(`You can add up to ${maxLinks} links. Remove one to add more.`);
 
     const kind = detectSourceKind(url);
     const id = crypto.randomUUID();
@@ -203,13 +270,13 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
             errBody?.error ||
             'None of the videos in this playlist allow embedded playback on YouTube. Please choose a different playlist.';
           patch(setLinks, id, { status: 'error', error: msg });
-          addError(`${url}: ${msg}`);
+          addError(`${shortLabel(url)}: ${msg}`, id);
           return;
         }
       }
       const data = res?.ok ? await res.json().catch(() => null) : null;
       if (data?.skippedUnembeddableCount > 0) {
-        addError(`Skipped ${data.skippedUnembeddableCount} video(s) with embedding disabled by the uploader.`);
+        addError(`Skipped ${data.skippedUnembeddableCount} video${data.skippedUnembeddableCount === 1 ? '' : 's'} that can’t be played inside Undone.`);
       }
       if (data?.isPlaylist && Array.isArray(data.videos)) {
         const room = maxLinks - linksRef.current.length + 1; // the placeholder row is replaced below
@@ -219,7 +286,7 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
           url: `https://www.youtube.com/watch?v=${v.videoId}`,
         }));
         setLinks((prev) => [...prev.filter((l) => l.id !== id), ...rows]);
-        if (data.videos.length > rows.length) addError(`Added the first ${rows.length} of ${data.videos.length} videos (link limit).`);
+        if (data.videos.length > rows.length) addError(`Added the first ${rows.length} of ${data.videos.length} videos (up to ${maxLinks} links in total).`);
         rows.forEach((row, i) => void extract(row.id, row.url, videos[i]));
         return;
       }
@@ -255,13 +322,14 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
         }
       }
 
-      const isFile = s.label.toLowerCase().endsWith('.pdf') || s.input?.kind === 'pdf' || (s.provenance as { pageCount?: number } | undefined)?.pageCount !== undefined;
-      if (isFile) {
+      const isPdf = s.input?.kind === 'pdf' || (s.provenance as { pageCount?: number } | undefined)?.pageCount !== undefined;
+      const hasUrl = Boolean(s.input || s.provenance?.finalUrl || s.provenance?.repoUrl || s.provenance?.videoId || /^https?:\/\//i.test(s.label));
+      if (isPdf || !hasUrl) {
         newFiles.push({
           id: s.id,
           name: s.label,
           size: text ? byteLengthUtf8(text) : 0,
-          type: 'application/pdf',
+          type: isPdf ? 'application/pdf' : 'text/plain',
           status: 'ready',
           extraction,
         });
@@ -292,12 +360,22 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
     [files, links],
   );
 
+  const failed = useMemo<ComposerFailure[]>(
+    () => [
+      ...files.filter((f) => f.status === 'error').map((f) => ({ id: f.id, label: f.name, kind: 'file' as const })),
+      ...links.filter((l) => l.status === 'error').map((l) => ({ id: l.id, label: l.title || l.url, kind: 'link' as const })),
+    ],
+    [files, links],
+  );
+
+  const errors = useMemo(() => errorEntries.map((e) => e.message), [errorEntries]);
+
   const getReadySources = useCallback((): CohortSource[] => [
     ...files.flatMap((f) => (f.status === 'ready' && f.extraction ? [toCohortSource({ id: f.id, label: f.name, extraction: f.extraction })] : [])),
     ...links.flatMap((l) => (l.status === 'ready' && l.extraction ? [toCohortSource({ id: l.id, label: l.title || l.url, extraction: l.extraction, url: l.url, kind: l.kind })] : [])),
   ], [files, links]);
 
-  return { files, links, isExtracting, hasError, totalCount: files.length + links.length, errors, addFiles, removeFile, addLink, removeLink, clearAll, getReadySources, restoreSources };
+  return { files, links, isExtracting, hasError, failed, totalCount: files.length + links.length, errors, errorEntries, dismissErrors, addFiles, addText, removeFile, addLink, removeLink, clearAll, getReadySources, restoreSources };
 }
 
 

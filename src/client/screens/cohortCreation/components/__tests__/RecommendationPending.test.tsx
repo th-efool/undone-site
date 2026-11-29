@@ -24,7 +24,7 @@ describe('RecommendationPending Component (Issue 7 Anti-Skeleton)', () => {
 
   it('renders status feedback and cancel button during running state without fake skeleton placeholder cards', () => {
     const mockCreation = createMockCreation('running');
-    const { container } = render(<RecommendationPending creation={mockCreation as unknown as Parameters<typeof RecommendationPending>[0]['creation']} />);
+    const { container } = render(<RecommendationPending creation={mockCreation as never} />);
 
     // Must display authentic heading and status feedback
     expect(screen.getByRole('heading', { name: 'Finding your people…' })).toBeTruthy();
@@ -46,7 +46,7 @@ describe('RecommendationPending Component (Issue 7 Anti-Skeleton)', () => {
 
   it('renders interactive query form in idle state without skeleton placeholders', () => {
     const mockCreation = createMockCreation('idle');
-    const { container } = render(<RecommendationPending creation={mockCreation as unknown as Parameters<typeof RecommendationPending>[0]['creation']} />);
+    const { container } = render(<RecommendationPending creation={mockCreation as never} />);
 
     expect(screen.getByRole('heading', { name: 'What will you learn?' })).toBeTruthy();
     expect(screen.getByLabelText('Your learning query')).toBeTruthy();
@@ -57,11 +57,25 @@ describe('RecommendationPending Component (Issue 7 Anti-Skeleton)', () => {
 
   it('preserves query and offers retry in canceled state without skeleton placeholders', () => {
     const mockCreation = createMockCreation('canceled');
-    const { container } = render(<RecommendationPending creation={mockCreation as unknown as Parameters<typeof RecommendationPending>[0]['creation']} />);
+    const { container } = render(<RecommendationPending creation={mockCreation as never} />);
 
     expect(screen.getByText('Generation stopped. Your query is still here.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 
     expect(container.querySelector('[class*="skeleton"]')).toBeNull();
+  });
+
+  it('accepts plain query/onCancel props', () => {
+    const onCancel = vi.fn();
+    render(<RecommendationPending query="Machine Learning" onCancel={onCancel} />);
+    expect(screen.getByRole('heading', { name: 'Finding your people…' })).toBeTruthy();
+    expect(screen.getByText(/Machine Learning/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits Cancel when no onCancel is given', () => {
+    render(<RecommendationPending query="Machine Learning" />);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 });

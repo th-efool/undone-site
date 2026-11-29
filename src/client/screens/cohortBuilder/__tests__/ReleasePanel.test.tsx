@@ -85,9 +85,12 @@ describe('ReleasePanel UI Component', () => {
   it('renders readiness badge and enabled release button for a valid workspace', () => {
     render(<ReleasePanel workspace={baseWorkspace} workspaceId="ws-1" />);
 
-    expect(screen.getByText('Ready for Release')).toBeDefined();
-    const releaseBtn = screen.getByRole('button', { name: /Release & Start Learning/ });
+    expect(screen.getByText('Ready to launch')).toBeDefined();
+    const releaseBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((releaseBtn as HTMLButtonElement).disabled).toBe(false);
+    // Private by default; public is an explicit opt-in; no internal IDs are shown.
+    expect((screen.getByRole('checkbox', { name: /Also publish publicly/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText(/Cohort ID|Content Hash/)).toBeNull();
   });
 
   it('displays blockers and disables release button when workspace has no lessons', () => {
@@ -98,9 +101,9 @@ describe('ReleasePanel UI Component', () => {
 
     render(<ReleasePanel workspace={unreadyWorkspace} workspaceId="ws-1" />);
 
-    expect(screen.getByText(/1 Blocker/)).toBeDefined();
-    expect(screen.getByText('Workspace has no lessons in its curriculum.')).toBeDefined();
-    const releaseBtn = screen.getByRole('button', { name: /Release & Start Learning/ });
+    expect(screen.getByText(/1 thing to fix/)).toBeDefined();
+    expect(screen.getByText('Before you can launch')).toBeDefined();
+    const releaseBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((releaseBtn as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -163,19 +166,18 @@ describe('ReleasePanel UI Component', () => {
     render(<ReleasePanel workspace={restrictedWorkspace} workspaceId="ws-1" />);
 
     // Private mode is allowed
-    expect(screen.getByText('Ready for Release')).toBeDefined();
+    expect(screen.getByText('Ready to launch')).toBeDefined();
 
-    // Switch to public mode
-    const publicRadio = screen.getByRole('radio', { name: /Publish to Directory/ });
-    fireEvent.click(publicRadio);
+    // Opt in to public publishing
+    fireEvent.click(screen.getByRole('checkbox', { name: /Also publish publicly/ }));
 
     // Now blocked due to restricted source
-    expect(screen.getAllByText(/Blocker/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Before you can launch')).toBeDefined();
     expect(
       screen.getByText(/Private, connector, or restricted sources cannot be published publicly/)
     ).toBeDefined();
 
-    const publishBtn = screen.getByRole('button', { name: /Publish Cohort/ });
+    const publishBtn = screen.getByRole('button', { name: /Publish publicly/ });
     expect((publishBtn as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -201,23 +203,27 @@ describe('ReleasePanel UI Component', () => {
 
     render(<ReleasePanel workspace={publishedWorkspace} workspaceId="ws-1" />);
 
-    expect(screen.getByText('Published Publicly')).toBeDefined();
-    const privateRadio = screen.getByRole('radio', { name: /Start as Learner \(Private\)/ });
-    expect(privateRadio.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/Downgrading public cohorts to private activation is not permitted/)).toBeDefined();
+    expect(screen.getByText('Live and public')).toBeDefined();
+    // No way back to private, and no second release button.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Start learning|Publish publicly/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Start learning/ }).getAttribute('href')).toBe('/play?cohort=public-cohort-99');
+    expect(screen.getByRole('link', { name: /View public page/ }).getAttribute('href')).toBe('/cohort/public-cohort-99');
   });
 
-  it('triggers release API and calls onNavigateToDestination on success', async () => {
+  it('triggers release API, refreshes from the server and navigates to /play on success', async () => {
     const onNavigate = vi.fn();
+    const onReleased = vi.fn();
     render(
       <ReleasePanel
         workspace={baseWorkspace}
         workspaceId="ws-123"
         onNavigateToDestination={onNavigate}
+        onReleased={onReleased}
       />
     );
 
-    const releaseBtn = screen.getByRole('button', { name: /Release & Start Learning/ });
+    const releaseBtn = screen.getByRole('button', { name: /Start learning/ });
 
     await act(async () => {
       fireEvent.click(releaseBtn);
@@ -235,12 +241,9 @@ describe('ReleasePanel UI Component', () => {
       expect(onNavigate).toHaveBeenCalledWith('/play?cohort=cohort-test-123');
     });
 
-    expect(fake.actions).toContainEqual(
-      expect.objectContaining({
-        type: 'commit_release',
-        mode: 'private_activation',
-      })
-    );
+    expect(onReleased).toHaveBeenCalledWith(expect.objectContaining({ cohortId: 'cohort-test-123' }));
+    // The server owns the commit: no local commit_release dispatch.
+    expect(fake.actions).toEqual([]);
   });
 
   it('displays release error when API call returns an error', async () => {
@@ -258,15 +261,21 @@ describe('ReleasePanel UI Component', () => {
 
     render(<ReleasePanel workspace={baseWorkspace} workspaceId="ws-1" />);
 
-    const releaseBtn = screen.getByRole('button', { name: /Release & Start Learning/ });
+    const releaseBtn = screen.getByRole('button', { name: /Start learning/ });
 
     await act(async () => {
       fireEvent.click(releaseBtn);
     });
 
-    expect(await screen.findByRole('alert')).toBeDefined();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Could not confirm release. Your draft and settings are kept. Check its status before retrying.'
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("This cohort isn't ready yet: Background processing not done.");
+    expect(alert.textContent).not.toContain('COHORT_NOT_READY');
+
+    // Retry is inline and re-sends the request.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

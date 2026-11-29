@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { creationSignInUrl } from '@/src/shared/auth/returnTo';
@@ -9,7 +10,7 @@ import type { Metadata } from 'next';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
 
 export const metadata: Metadata = {
-  title: 'Quest Builder',
+  title: 'Build your cohort',
 };
 
 export default async function QuestBuildPage({
@@ -32,10 +33,11 @@ export default async function QuestBuildPage({
 
   if (!ws) notFound();
 
-  // Recover a missed wake-up after a lost acknowledgement or hosting interruption.
-  await dispatchInteractionExecution().catch((err) => {
+  // Recover a missed wake-up after a lost acknowledgement or hosting interruption,
+  // after the response so it never blocks render.
+  after(() => dispatchInteractionExecution().catch((err) => {
     console.warn('[quest/build] interaction dispatch skipped:', err);
-  });
+  }));
 
   return (
     <CohortInteractionScreen

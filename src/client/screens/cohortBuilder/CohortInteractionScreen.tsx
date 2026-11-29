@@ -1,24 +1,27 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowRight, PanelLeftClose, PanelLeftOpen, Play, X } from 'lucide-react';
 import { InteractionProvider } from '@/src/client/interaction/provider';
-import { createInteractionStore } from 'interaction-builder/client';
+import { createInteractionStore, type InteractionTransport } from 'interaction-builder/client';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 import {
   useWorkspaceConnection,
   useInteractionState,
   useDispatchAction,
+  useWorkspaceMessages,
 } from '@/src/client/interaction/hooks';
 import { type CohortWorkspace, type CohortAction, planCohortAction } from '@/src/shared/cohort-builder/contracts';
+import { isBuildComplete } from '@/src/shared/cohort-builder/creation-state';
 import type { EntityRef } from 'interaction-builder/core';
 import { ThemeToggle } from '@/src/client/screens/landing/Hero/components/ThemeToggle';
 import { useTheme } from '@/src/client/hooks/useTheme';
 import { ChatPane } from './ChatPane';
 import { CohortWorkspacePane } from './CohortWorkspacePane';
+import { playUrlFor } from './components/ReleasePanel';
 import styles from './CohortBuilder.module.css';
 import { createCohortTransport } from './transport';
 
@@ -37,20 +40,65 @@ interface CohortInteractionScreenProps {
 interface InnerBuilderScreenProps {
   workspaceId: string;
   ownerId?: string;
+  onRefreshWorkspace?: () => void;
 }
 
-function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
+/**
+ * Wraps a transport so the screen can ask the store for a fresh server snapshot.
+ * Closing the live event stream makes the store resnapshot (getWorkspace) and reopen it,
+ * which is the store's own recovery path, so nothing is applied locally.
+ */
+export function withSnapshotRefresh<View>(base: InteractionTransport<View>): {
+  transport: InteractionTransport<View>;
+  refresh: () => void;
+} {
+  let restart: (() => void) | null = null;
+  const transport: InteractionTransport<View> = {
+    ...base,
+    openEvents(cursor, onEvent, onClose) {
+      let closed = false;
+      const closeBase = base.openEvents(cursor, onEvent, () => {
+        if (closed) return;
+        closed = true;
+        onClose();
+      });
+      restart = () => {
+        if (closed) return;
+        closed = true;
+        closeBase();
+        onClose();
+      };
+      return () => {
+        closed = true;
+        closeBase();
+      };
+    },
+  };
+  return { transport, refresh: () => restart?.() };
+}
+
+type ResumeTarget =
+  | { kind: 'play'; label: string; url: string }
+  | { kind: 'panel'; label: string }
+  | { kind: 'open_review'; label: string };
+
+function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerBuilderScreenProps) {
   const connection = useWorkspaceConnection();
   const state = useInteractionState<CohortWorkspace>();
+  const messages = useWorkspaceMessages();
   const dispatchAction = useDispatchAction<CohortAction>();
   const [attachedEntity, setAttachedEntity] = useState<AttachedEntity | null>(null);
   const [pane, setPane] = useState<'chat' | 'workspace'>('workspace');
   const [collapsed, setCollapsed] = useState(false);
-  const [showCloseModal, setShowCloseModal] = useState(false);
+  // Layout-only: show the centered chat without touching the cohort's journey.
+  const [chatFocus, setChatFocus] = useState(false);
+  const [unreadChat, setUnreadChat] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
   const { theme, isDark } = useTheme();
 
   useEffect(() => {
     const handleHighlight = () => {
+      setChatFocus(false);
       setPane('workspace');
     };
     window.addEventListener('cohort:highlight-entity', handleHighlight);
@@ -59,72 +107,120 @@ function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
     };
   }, []);
 
-  const isRecommendationsSearching =
-    state.view?.journey?.step === 'recommendations' &&
-    (!state.view.recommendations ||
-      state.view.recommendations.status === 'queued' ||
-      state.view.recommendations.status === 'running');
+  // Mobile shows one pane at a time: flag replies that land while the cohort pane is showing.
+  const assistantCount = (messages ?? []).filter(message => (message as { role?: string }).role === 'assistant').length;
+  const seenAssistantCount = useRef(assistantCount);
+  useEffect(() => {
+    if (assistantCount > seenAssistantCount.current && pane === 'workspace') setUnreadChat(true);
+    seenAssistantCount.current = assistantCount;
+  }, [assistantCount, pane]);
 
-  const isChatStep = state.view?.journey?.step === 'chat' || isRecommendationsSearching;
+  const showPane = useCallback((next: 'chat' | 'workspace') => {
+    setPane(next);
+    if (next === 'chat') setUnreadChat(false);
+  }, []);
+
+  const view = state.view;
+  const journeyStep = view?.journey?.step;
+  const isRecommendationsSearching =
+    journeyStep === 'recommendations' &&
+    (!view?.recommendations ||
+      view.recommendations.status === 'queued' ||
+      view.recommendations.status === 'running');
+
+  const isChatStep = journeyStep === 'chat' || isRecommendationsSearching;
+  const isCenteredChat = isChatStep || chatFocus;
 
   const [layoutAnnouncement, setLayoutAnnouncement] = useState('');
-  const prevIsChatStepRef = useRef(isChatStep);
+  const prevCenteredRef = useRef(isCenteredChat);
 
   useEffect(() => {
-    if (prevIsChatStepRef.current !== isChatStep) {
-      setLayoutAnnouncement(isChatStep ? 'Returned to centered chat' : 'Workspace panel opened');
-      prevIsChatStepRef.current = isChatStep;
+    if (prevCenteredRef.current !== isCenteredChat) {
+      setLayoutAnnouncement(isCenteredChat ? 'Showing the chat' : 'Cohort panel opened');
+      prevCenteredRef.current = isCenteredChat;
     }
-  }, [isChatStep]);
+  }, [isCenteredChat]);
 
-  const stage = state.view
-    ? state.view.processing.status === 'processing' ||
-      state.view.processing.status === 'queued' ||
-      (state.view.processing.status as string) === 'running'
+  const releasedCohortId =
+    view?.release?.status === 'released' ? (view.release.receipt?.cohortId ?? view.release.cohortId) : undefined;
+  const buildComplete = Boolean(view && view.lessons.length > 0 && isBuildComplete(view));
+
+  // One obvious way back whenever the chat covers the cohort.
+  let resumeTarget: ResumeTarget | null = null;
+  if (isCenteredChat && view) {
+    if (releasedCohortId) resumeTarget = { kind: 'play', label: 'Start learning', url: playUrlFor(releasedCohortId) };
+    else if (chatFocus && (journeyStep === 'ready' || journeyStep === 'review')) {
+      resumeTarget = { kind: 'panel', label: journeyStep === 'ready' ? 'Launch' : 'Resume review' };
+    } else if (journeyStep === 'chat' && buildComplete) resumeTarget = { kind: 'open_review', label: 'Resume review' };
+    else if (chatFocus && !isChatStep) resumeTarget = { kind: 'panel', label: 'Back to your cohort' };
+  }
+
+  const resume = async () => {
+    if (!resumeTarget) return;
+    setResumeError(null);
+    if (resumeTarget.kind === 'play') {
+      window.location.assign(resumeTarget.url);
+      return;
+    }
+    if (resumeTarget.kind === 'open_review') {
+      const opened = await dispatchAction({ type: 'open_review' });
+      if (!opened) {
+        setResumeError('Couldn’t open the review just now. Please try again.');
+        return;
+      }
+    }
+    setChatFocus(false);
+    showPane('workspace');
+  };
+
+  const stage = view
+    ? view.processing.status === 'processing' ||
+      view.processing.status === 'queued' ||
+      (view.processing.status as string) === 'running'
       ? 'processing'
-      : isChatStep
+      : isCenteredChat
       ? 'chat'
-      : state.view.lessons.length > 0 || (state.view.release && state.view.release.status !== 'draft')
+      : view.lessons.length > 0 || (view.release && view.release.status !== 'draft')
       ? 'review'
       : 'material'
     : 'material';
 
-  // Unified layout: centered single-column for Plan mode, split-panel for Search/Creation
   return (
     <div
       id="main-content"
       className={styles.page}
       data-theme={theme}
-      data-layout={isChatStep ? 'centered' : 'split'}
+      data-layout={isCenteredChat ? 'centered' : 'split'}
       data-variant={stage}
-      data-rail-collapsed={!isChatStep && collapsed}
+      data-rail-collapsed={!isCenteredChat && collapsed}
       data-pane={pane}
     >
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {layoutAnnouncement}
       </div>
-      {!isChatStep && (
+      {!isCenteredChat && (
         <nav className={styles.paneNavigation} aria-label="Builder views">
           <button
             type="button"
             aria-pressed={pane === 'chat'}
-            onClick={() => setPane('chat')}
+            onClick={() => showPane('chat')}
+            aria-label={unreadChat ? 'Chat, new reply' : 'Chat'}
           >
             Chat
+            {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
           </button>
           <button
             type="button"
             aria-pressed={pane === 'workspace'}
-            onClick={() => setPane('workspace')}
+            onClick={() => showPane('workspace')}
           >
-            Workspace
+            Cohort
           </button>
         </nav>
       )}
 
-      {/* Conversation Rail (centered max-width container in chat mode; split rail in workspace mode) */}
-      <aside className={styles.rail} aria-label={isChatStep ? 'Conversational cohort planning' : 'Creation conversation'}>
-        <header className={styles.brandHeader} aria-label={isChatStep ? 'Plan chat header' : undefined}>
+      <aside className={styles.rail} aria-label={isCenteredChat ? 'Conversational cohort planning' : 'Creation conversation'}>
+        <header className={styles.brandHeader} aria-label={isCenteredChat ? 'Plan chat header' : undefined}>
           <Link className={styles.brand} href="/" aria-label="Undone home">
             <Image
               src={isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
@@ -138,9 +234,8 @@ function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
               <em>For a more curious you.</em>
             </span>
           </Link>
-          {isChatStep ? (
+          {isCenteredChat ? (
             <div className={styles.tools}>
-              <span className={styles.srOnly}>Rev #{state.revision}</span>
               <ThemeToggle />
               <Link href="/home" className={styles.account} aria-label="Open your account">
                 Y
@@ -159,6 +254,27 @@ function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
           )}
         </header>
 
+        {resumeTarget && (
+          <div className={styles.resumeBar} role="region" aria-label="Your cohort">
+            <p>
+              {resumeTarget.kind === 'play'
+                ? 'Your cohort is live.'
+                : buildComplete
+                  ? 'Your cohort is built and waiting for you.'
+                  : 'Your cohort is still here, just as you left it.'}
+            </p>
+            <button type="button" className={styles.resumeBtn} onClick={() => void resume()}>
+              {resumeTarget.label}
+              {resumeTarget.kind === 'play' ? <Play size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}
+            </button>
+            {resumeError && (
+              <p className={styles.disabledReason} role="alert">
+                {resumeError}
+              </p>
+            )}
+          </div>
+        )}
+
         <ChatPane
           attachedEntity={attachedEntity}
           onClearAttachedEntity={() => setAttachedEntity(null)}
@@ -166,21 +282,22 @@ function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
         />
       </aside>
 
-      {/* Right Canvas with close button and toolbar header */}
-      {!isChatStep && (
+      {!isCenteredChat && (
         <div className={styles.canvas}>
-          <header className={styles.canvasHeader} aria-label="Workspace toolbar">
+          <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <div className={styles.tools}>
               <button
                 type="button"
                 className={styles.closePanelButton}
-                onClick={() => setShowCloseModal(true)}
-                aria-label="Close workspace panel and return to chat"
-                title="Close workspace panel and return to chat"
+                onClick={() => {
+                  setChatFocus(true);
+                  showPane('chat');
+                }}
+                aria-label="Hide cohort panel and show chat"
+                title="Hide this panel and show the chat. Nothing is lost."
               >
                 <X size={16} />
               </button>
-              <span className={styles.srOnly}>Rev #{state.revision}</span>
               <ThemeToggle />
               <Link href="/home" className={styles.account} aria-label="Open your account">
                 Y
@@ -193,53 +310,16 @@ function InnerBuilderScreen({ workspaceId, ownerId }: InnerBuilderScreenProps) {
               workspaceId={workspaceId}
               ownerId={ownerId}
               onNavigateToDestination={url => window.location.assign(url)}
+              onReturnToChat={() => {
+                setChatFocus(true);
+                showPane('chat');
+              }}
+              onReleased={() => onRefreshWorkspace?.()}
               onSelectLessonForChat={attached => {
                 setAttachedEntity(attached);
-                setPane('chat');
+                showPane('chat');
               }}
             />
-          </div>
-        </div>
-      )}
-
-      {/* Return to Chat Confirmation Dialog */}
-      {showCloseModal && (
-        <div
-          className={styles.modalOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="close-modal-title"
-          onClick={() => setShowCloseModal(false)}
-        >
-          <div
-            className={styles.modalContent}
-            onClick={e => e.stopPropagation()}
-          >
-            <h3 id="close-modal-title" className={styles.modalTitle}>
-              Return to conversational chat?
-            </h3>
-            <p className={styles.modalDesc}>
-              Closing this workspace panel will return you to the centered conversational chat. Your conversation history and materials are safely preserved.
-            </p>
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.modalCancelBtn}
-                onClick={() => setShowCloseModal(false)}
-              >
-                Keep open
-              </button>
-              <button
-                type="button"
-                className={styles.modalConfirmBtn}
-                onClick={async () => {
-                  setShowCloseModal(false);
-                  await dispatchAction({ type: 'close_panel' });
-                }}
-              >
-                Close panel
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -255,7 +335,7 @@ export function CohortInteractionScreen({
 }: CohortInteractionScreenProps) {
   const logger = useMemo(() => devLogger.scoped('CohortInteractionScreen'), []);
   const { data: session, status } = useSession();
-  const transport = useMemo(() => createCohortTransport(workspaceId), [workspaceId]);
+  const refreshable = useMemo(() => withSnapshotRefresh(createCohortTransport(workspaceId)), [workspaceId]);
 
   const store = useMemo(() => {
     logger.info(`Initializing interaction store for workspace ${workspaceId} at Rev #${initialRevision ?? 0}`);
@@ -263,11 +343,11 @@ export function CohortInteractionScreen({
       workspaceId,
       initialView,
       initialRevision,
-      transport,
+      transport: refreshable.transport,
       conflictResolution: 'rebase',
       plan: planCohortAction as unknown as Parameters<typeof createInteractionStore>[0]['plan'],
     });
-  }, [workspaceId, initialView, initialRevision, transport, logger]);
+  }, [workspaceId, initialView, initialRevision, refreshable, logger]);
 
   const identityLost =
     status === 'unauthenticated' ||
@@ -280,14 +360,27 @@ export function CohortInteractionScreen({
     }
   }, [identityLost, workspaceId, logger]);
 
-  if (identityLost) return <p>Session changed. Sign in again to resume this workspace.</p>;
+  if (identityLost) {
+    const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+    return (
+      <main id="main-content" className={`${styles.page} ${styles.sessionPage}`}>
+        <div className={styles.statePanel} role="alert">
+          <h1>Your session changed. Sign in again to pick up your cohort.</h1>
+          <p>Your cohort is saved. Sign in with the account that created it to pick up where you left off.</p>
+          <a className={styles.resumeBtn} href={`/auth?returnTo=${encodeURIComponent(returnTo)}`}>
+            Sign in <ArrowRight size={15} aria-hidden="true" />
+          </a>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <InteractionProvider
       key={`${ownerId}:${workspaceId}`}
       store={store}
     >
-      <InnerBuilderScreen workspaceId={workspaceId} ownerId={ownerId} />
+      <InnerBuilderScreen workspaceId={workspaceId} ownerId={ownerId} onRefreshWorkspace={refreshable.refresh} />
     </InteractionProvider>
   );
 }

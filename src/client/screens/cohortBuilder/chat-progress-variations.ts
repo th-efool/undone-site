@@ -1,26 +1,8 @@
+// Search checklist (intake handoff) and post-search summary copy. Assistant turns use a
+// single honest status line in ChatPane instead of timed checklists.
 export {
-  hashSeed,
-  pickDeterministic,
-  formatShortTopic,
-  pickStepCount,
-  buildVariedSteps,
   buildVariedSearchSteps,
-  buildVariedTurnSteps,
   buildVariedSearchSummary,
-  hasUnansweredInitialUserPrompt,
-  resolveActivityAnchorMessageId,
-  isAnchoredBubbleAtConversationEnd,
-  createImplicitActionDetector,
-  resolveSplitCanvasLayout,
-  createStageSuggestions,
-  type InteractionProgressStep,
-  type FiveStagePools,
-  type BuildVariedStepsOptions,
   type VariedSearchStepsOptions,
-  type VariedTurnStepsOptions,
   type VariedSearchSummaryOptions,
-  type ImplicitActionRule,
-  type SplitCanvasLayoutOptions,
-  type InteractionSuggestion,
-  type StageSuggestionMap,
 } from 'interaction-builder/core';

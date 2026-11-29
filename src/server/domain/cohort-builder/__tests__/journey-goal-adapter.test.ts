@@ -448,7 +448,8 @@ describe('journey-goal-adapter: generated_guide canonical source', () => {
       await db.exec(`
         CREATE TABLE "interaction_workspaces" (
           "id" TEXT PRIMARY KEY,
-          "ownerId" TEXT NOT NULL DEFAULT 'user-guide-owner'
+          "ownerId" TEXT NOT NULL DEFAULT 'user-guide-owner',
+          "lifecycle" TEXT NOT NULL DEFAULT 'active'
         );
         CREATE TABLE IF NOT EXISTS "creation_budgets" (
           "key" TEXT PRIMARY KEY,

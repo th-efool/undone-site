@@ -161,7 +161,7 @@ describe('production canonical text repository integration', () => {
         expectedRevision: failed.revision, action: { type: 'retry_text_job', jobId: job.id } } };
       const receipt = await repo.commitAction(retry);
       expect(await repo.commitAction(retry)).toEqual(receipt);
-      expect((await sql.query(`SELECT "attempts", "status" FROM cohort_text_jobs WHERE id=$1`, [job.id])).rows[0]).toMatchObject({ attempts: 1, status: 'queued' });
+      expect((await sql.query(`SELECT "attempts", "status" FROM cohort_text_jobs WHERE id=$1`, [job.id])).rows[0]).toMatchObject({ attempts: 0, status: 'queued' }); // manual retry resets automatic attempts
       await repo.commitAction({ ...retry, expectedRevision: receipt.revision, requestId: 'cancel', envelope: { ...retry.envelope,
         expectedRevision: receipt.revision, action: { type: 'cancel_text_processing' } } });
       expect((await db.query(`SELECT * FROM cohort_text_jobs WHERE status='canceled'`)).rows).toHaveLength(5);
@@ -217,7 +217,7 @@ describe('production canonical text repository integration', () => {
         usage: { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 10, text: 10, reasoning: 0 } }, warnings: [],
       }) });
       await runAssistantTurn({ workspaceId: id, ownerId, repo, domain: cohortDomain, model: createAiSdkModelAdapter(model),
-        createTools: deps => createCohortAiTools({ ...deps, selectedLesson: { id: lesson.id, version: lesson.version } }) });
+        createTools: deps => createCohortAiTools({ ...deps, stage: 'review', selectedLesson: { id: lesson.id, version: lesson.version } }) });
       await pump();
       expect(store.getState().view.lessons[0]).toMatchObject({ objective: 'Explain quorum overlap.', manualOverride: true });
       expect(await store.dispatchAction({ type: 'set_lesson_pin', lessonId: lesson.id, pinned: true })).toBe(true);

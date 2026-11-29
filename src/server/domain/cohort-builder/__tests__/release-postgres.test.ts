@@ -300,6 +300,30 @@ describe('releaseWorkspace Service', () => {
     expect(cohortsStore.size).toBe(1);
   });
 
+  it('replays the receipt for a double-submitted release that carries the pre-release revision', async () => {
+    const db = await setupTestDb();
+    const workspaceId = 'ws-double-submit';
+    const ownerId = 'user-owner-double';
+    await db.query(
+      `INSERT INTO interaction_workspaces (id, "ownerId", "domainId", snapshot, revision, sequence)
+       VALUES ($1, $2, 'cohort', $3, 1, 1)`,
+      [workspaceId, ownerId, JSON.stringify(createSampleWorkspace())]
+    );
+    const { client, cohortsStore } = createMockPrisma(db);
+    const request = { workspaceId, ownerId, mode: 'private_activation' as const, operationId: 'op-1', expectedRevision: 1 };
+
+    const first = await releaseWorkspace(client as any, request);
+    const second = await releaseWorkspace(client as any, request);
+    expect(second.receipt).toEqual(first.receipt);
+    expect(second.revision).toBe(first.revision);
+    expect(cohortsStore.size).toBe(1);
+
+    // A different request (other operation) at the old revision is still a real conflict.
+    await expect(releaseWorkspace(client as any, { ...request, operationId: 'op-2' })).rejects.toMatchObject({ code: 'STALE_WORKSPACE' });
+    // Only cohort-domain workspaces can be locked for release.
+    await expect(releaseWorkspace(client as any, { ...request, workspaceId: 'missing' })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_FOUND' });
+  });
+
   it('promotes private activation to public publish and blocks downgrades', async () => {
     const db = await setupTestDb();
     const workspaceId = 'ws-promote-1';

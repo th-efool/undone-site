@@ -2,18 +2,14 @@
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ArrowUp, BookOpen, Check, LoaderCircle, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, BookOpen, Check, LoaderCircle, Paperclip, RotateCcw, Square, X } from 'lucide-react';
 import { useWorkspaceMessages, useSendMessage, useInteractionState, useDispatchAction } from '@/src/client/interaction/hooks';
 import type { CohortAction, CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
 import { useComposerAttachments, AttachmentTray } from '@/src/client/components/global/Composer';
-import { useAssistantActivity } from './useAssistantActivity';
+import { useAssistantActivity, type AssistantTurnView } from './useAssistantActivity';
 import { sourceAttachmentAction } from './source-attachment-action';
 import { stageSuggestions } from './chat-suggestions';
-import {
-  buildVariedSearchSteps,
-  buildVariedSearchSummary,
-  buildVariedTurnSteps,
-} from './chat-progress-variations';
+import { buildVariedSearchSummary } from './chat-progress-variations';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
 import { ProcessingChecklist } from './stages/ProcessingChecklist';
@@ -38,12 +34,54 @@ interface ChatPaneProps {
   attachedEntity: AttachedEntity | null;
   onClearAttachedEntity: () => void;
   connection?: string;
+  /** Parent page layout. When omitted it is inferred the same way CohortInteractionScreen sets `data-layout`. */
+  layout?: 'centered' | 'split';
 }
 
 export interface ChatProgressStep {
   id: string;
   label: string;
   state: 'pending' | 'running' | 'complete';
+}
+
+type EntityRefInput = { entity: EntityRef; label: string };
+
+/**
+ * Attachment-only sends still give the model a useful text line, but the transcript renders
+ * these notes as attachment chips rather than as prose the user typed.
+ */
+export const ATTACHMENT_NOTE_PREFIX = 'Attached reference materials: ';
+const LEGACY_ATTACHMENT_NOTE = /^I attached (?:.+ as reference material|\d+ reference materials for our study plan)\.$/;
+
+export function isAttachmentNote(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.startsWith(ATTACHMENT_NOTE_PREFIX) || LEGACY_ATTACHMENT_NOTE.test(trimmed);
+}
+
+export function buildAttachmentNote(labels: string[]): string {
+  return `${ATTACHMENT_NOTE_PREFIX}${labels.join(', ')}`;
+}
+
+const SEND_FAILED_MESSAGE = 'Couldn’t send your message.';
+
+/**
+ * `sendMessage` has reported failure as `false`; newer stores may return `{ ok, error }` or throw.
+ * Returns a user-facing reason when the result is a failure, otherwise null.
+ */
+export function sendFailureReason(result: unknown): string | null {
+  if (result === true) return null;
+  if (result && typeof result === 'object') {
+    const record = result as { ok?: unknown; error?: unknown };
+    if (record.ok === true) return null;
+    if (record.ok === undefined && !record.error) return null;
+    const error = record.error;
+    if (error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string') {
+      const message = (error as { message: string }).message;
+      if (/\s/.test(message)) return message;
+    }
+    return SEND_FAILED_MESSAGE;
+  }
+  return SEND_FAILED_MESSAGE;
 }
 
 /** Detects when a user message in chat explicitly or implicitly asks to start/create a cohort or pick a starting branch. */
@@ -100,29 +138,60 @@ export function ChatStepChecklist({ steps, ariaLabel = 'Assistant progress steps
   );
 }
 
-export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProps) {
+function AssistantAvatar() {
+  return (
+    <div className={styles.assistantSparkleWrapper} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/undone-logo.svg"
+        alt=""
+        aria-hidden="true"
+        width={20}
+        height={20}
+        className={styles.assistantMark}
+      />
+    </div>
+  );
+}
+
+function ThinkingDots() {
+  return (
+    <div className={styles.thinkingDots} aria-hidden="true">
+      <span className={styles.dot} />
+      <span className={styles.dot} />
+      <span className={styles.dot} />
+    </div>
+  );
+}
+
+const isRunActive = (turn: AssistantTurnView) => turn.status === 'running' || turn.status === 'queued';
+
+interface OptimisticMessage {
+  localId: string;
+  text: string;
+  attachmentLabels: string[];
+  /** User message ids already in the transcript when this send started; any new one replaces this bubble. */
+  knownUserIds: Set<string>;
+}
+
+interface SendFailure {
+  message: string;
+  /** What Retry should do: re-run the composer send (optionally for a chip prompt) or re-send the last transcript message. */
+  retry: { kind: 'composer'; customText?: string } | { kind: 'last_message' };
+}
+
+export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: ChatPaneProps) {
   const messages = useWorkspaceMessages();
   const sendMessage = useSendMessage();
   const dispatchAction = useDispatchAction<CohortAction>();
   const state = useInteractionState<CohortWorkspace>();
   const activity = useAssistantActivity();
-  const previousRuns = useRef(new Map<string, string>());
-  const [runFailure, setRunFailure] = useState('');
-  useFailureToast(runFailure, 'The assistant could not finish. Saved changes remain; send a follow-up to continue.', 'AssistantRun');
-  useEffect(() => {
-    for (const turn of activity.turns) {
-      if (!turn.runId) continue;
-      const previous = previousRuns.current.get(turn.runId);
-      if (previous && previous !== 'failed' && turn.status === 'failed') setRunFailure(turn.runId);
-      previousRuns.current.set(turn.runId, turn.status);
-    }
-  }, [activity.turns]);
   const [cancelError, setCancelError] = useState('');
-  const [sendError, setSendError] = useState('');
-  useFailureToast(sendError, 'Could not send. Your draft is kept; retry when ready.', 'ChatSend');
+  const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
+  const [sendFailure, setSendFailure] = useState<SendFailure | null>(null);
+  const [optimistic, setOptimistic] = useState<OptimisticMessage | null>(null);
   useFailureToast(cancelError, 'Could not confirm Stop. Check the current run before retrying.', 'ChatStop');
   const committedSourceIds = useRef(new Set<string>());
-  const activeTurn = activity.turns.find(turn => turn.status === 'running' || turn.status === 'queued');
   const selected = attachedEntity && state.view?.lessons.find(lesson => lesson.id === attachedEntity.entity.id);
   const staleSelection = !!attachedEntity && (!selected || selected.version !== attachedEntity.entity.version);
   const [input, setInput] = useState('');
@@ -141,44 +210,30 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
   const isRecommendationsSearching =
     step === 'recommendations' &&
     (!recommendations || recommendations.status === 'queued' || recommendations.status === 'running');
+  const effectiveLayout = layout ?? (step === 'chat' || isRecommendationsSearching ? 'centered' : 'split');
 
-  // Interactive phase progression for cohort search checklist (supports 2 to 5 steps)
-  const [searchLeadPhase, setSearchLeadPhase] = useState<number>(() => (isRecommendationsSearching ? 1 : 5));
-  useEffect(() => {
-    if (!isRecommendationsSearching) {
-      setSearchLeadPhase(5);
-      return;
+  // ---- Assistant turn state (activity is ordered newest first) ----
+  const latestUserMessage = useMemo(() => [...messages].reverse().find(m => m.role === 'user'), [messages]);
+  const latestTurn: AssistantTurnView | undefined = useMemo(() => {
+    if (latestUserMessage) {
+      const match = activity.turns.find(turn => turn.messageId === latestUserMessage.id);
+      if (match) return match;
     }
-    setSearchLeadPhase(1);
-    const t1 = setTimeout(() => setSearchLeadPhase(2), 450);
-    const t2 = setTimeout(() => setSearchLeadPhase(3), 1050);
-    const t3 = setTimeout(() => setSearchLeadPhase(4), 1750);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-  }, [isRecommendationsSearching, state.view?.journey?.intentVersion]);
+    const newest = activity.turns[0];
+    // Never attribute an older transcript message's turn to the latest exchange.
+    if (newest && messages.some(m => m.id === newest.messageId) && newest.messageId !== latestUserMessage?.id) return undefined;
+    return newest;
+  }, [activity.turns, latestUserMessage, messages]);
+  const activeTurn = latestTurn && isRunActive(latestTurn) ? latestTurn : activity.turns.find(isRunActive);
+  const pendingTurn = !activeTurn && latestTurn?.status === 'pending' ? latestTurn : undefined;
+  const pendingStalled = !!pendingTurn && activity.stalledMessageId === pendingTurn.messageId;
+  const failedTurn = !activeTurn && !pendingTurn && latestTurn?.status === 'failed' ? latestTurn : undefined;
+  const stopping = !!activeTurn?.runId && stoppingRunId === activeTurn.runId;
 
-  // Interactive phase progression for general AI assistant turns (supports 2 to 5 steps)
-  const [turnPhaseIndex, setTurnPhaseIndex] = useState(0);
-  useEffect(() => {
-    if (!activeTurn) {
-      setTurnPhaseIndex(0);
-      return;
-    }
-    setTurnPhaseIndex(0);
-    const t1 = setTimeout(() => setTurnPhaseIndex(1), 500);
-    const t2 = setTimeout(() => setTurnPhaseIndex(2), 1150);
-    const t3 = setTimeout(() => setTurnPhaseIndex(3), 1850);
-    const t4 = setTimeout(() => setTurnPhaseIndex(4), 2600);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      clearTimeout(t4);
-    };
-  }, [activeTurn?.runId, activeTurn?.status]);
+  // The optimistic bubble disappears once the real message arrives from the stream.
+  const pendingEcho =
+    optimistic && !messages.some(m => m.role === 'user' && !optimistic.knownUserIds.has(m.id)) ? optimistic : null;
+  const optimisticSeq = useRef(0);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -198,7 +253,27 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
     if (scrollRef.current && nearBottom.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages.length, showsProcessing, recommendations?.status]);
+  }, [messages.length, showsProcessing, recommendations?.status, pendingEcho, failedTurn?.messageId, pendingStalled]);
+
+  /** Sends one message with an optimistic transcript bubble. Returns a failure reason or null. */
+  const deliver = async (text: string, entityRefs: EntityRefInput[], attachmentLabels: string[]): Promise<string | null> => {
+    optimisticSeq.current += 1;
+    const localId = `local-${optimisticSeq.current}`;
+    setOptimistic({
+      localId,
+      text: isAttachmentNote(text) ? '' : text,
+      attachmentLabels,
+      knownUserIds: new Set(messages.filter(m => m.role === 'user').map(m => m.id)),
+    });
+    let reason: string | null;
+    try {
+      reason = sendFailureReason(await sendMessage(text, entityRefs));
+    } catch (error) {
+      reason = error instanceof Error && /\s/.test(error.message) ? error.message : SEND_FAILED_MESSAGE;
+    }
+    if (reason) setOptimistic(current => (current?.localId === localId ? null : current));
+    return reason;
+  };
 
   const handleSend = async (customText?: string) => {
     if (sending || staleSelection || composerAttachments.isExtracting || composerAttachments.hasError) return;
@@ -209,15 +284,18 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
     if (!textToSend && !attachedEntity && readySources.length === 0) return;
 
     if (!textToSend && readySources.length > 0) {
-      textToSend = readySources.length === 1
-        ? `I attached ${readySources[0].label} as reference material.`
-        : `I attached ${readySources.length} reference materials for our study plan.`;
+      textToSend = buildAttachmentNote(readySources.map(source => source.label));
     }
 
     setSending(true);
+    setSendFailure(null);
+    // The message now shows in the transcript; the draft comes back if the send fails.
+    if (!customText) setInput(current => (current === rawText ? '' : current));
+    const restoreDraft = () => {
+      if (!customText) setInput(current => (current ? current : rawText));
+    };
 
     try {
-      setSendError('');
       for (const source of readySources) {
         if (committedSourceIds.current.has(source.id) || state.view?.sources.some(item => item.id === source.id)) continue;
         const ok = await dispatchAction(sourceAttachmentAction(source));
@@ -225,12 +303,17 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
         committedSourceIds.current.add(source.id);
       }
 
+      // Commit the stage change before the message so the assistant's tool commits see the new revision.
       const implicitStageAction = detectImplicitCohortStartAction(textToSend, step);
       if (implicitStageAction) {
-        void dispatchAction(implicitStageAction);
+        try {
+          await dispatchAction(implicitStageAction);
+        } catch {
+          // The assistant can still act on the message itself.
+        }
       }
 
-      const sourceRefs: Array<{ entity: EntityRef; label: string }> = readySources.map(s => ({
+      const sourceRefs: EntityRefInput[] = readySources.map(s => ({
         entity: { kind: 'source', id: s.id, version: state.view?.sources.find(source => source.id === s.id)?.version ?? 0 },
         label: s.label,
       }));
@@ -238,31 +321,72 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
         ...(attachedEntity ? [attachedEntity] : []),
         ...sourceRefs,
       ];
-      const ok = await sendMessage(textToSend, entityRefs);
-      if (ok) {
-        if (!customText) setInput(current => current === rawText ? '' : current);
-        composerAttachments.clearAll();
-        onClearAttachedEntity();
-        committedSourceIds.current.clear();
+      const failure = await deliver(textToSend, entityRefs, readySources.map(source => source.label));
+      if (failure) {
+        restoreDraft();
+        setSendFailure({ message: failure, retry: { kind: 'composer', customText } });
+        return;
       }
+      composerAttachments.clearAll();
+      onClearAttachedEntity();
+      committedSourceIds.current.clear();
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : 'Could not send. Please retry.');
+      restoreDraft();
+      setSendFailure({
+        message: error instanceof Error && /\s/.test(error.message) ? error.message : SEND_FAILED_MESSAGE,
+        retry: { kind: 'composer', customText },
+      });
     } finally {
       setSending(false);
     }
   };
 
-  async function stopAssistant() {
-    if (!activeTurn?.runId) return;
-    setCancelError('');
+  /** Re-sends the latest user message (failed or never-admitted turn). */
+  const retryLastMessage = async () => {
+    if (sending || !latestUserMessage) return;
+    const text = latestUserMessage.parts
+      .filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text')
+      .map(p => p.text)
+      .join('\n')
+      .trim();
+    const entityRefs: EntityRefInput[] = latestUserMessage.parts
+      .filter((p): p is Extract<typeof p, { type: 'entity_ref' }> => p.type === 'entity_ref' && !!p.entity)
+      .map(p => ({ entity: p.entity, label: p.label ?? p.entity.id }));
+    if (!text && entityRefs.length === 0) return;
+    setSending(true);
+    setSendFailure(null);
     try {
-      const response = await fetch(`/api/interaction/v1/workspaces/${state.workspaceId}/runs/${activeTurn.runId}/cancel`, {
+      const failure = await deliver(
+        text,
+        entityRefs,
+        entityRefs.filter(ref => ref.entity.kind === 'source').map(ref => ref.label)
+      );
+      if (failure) setSendFailure({ message: failure, retry: { kind: 'last_message' } });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const retryFailedSend = () => {
+    if (!sendFailure) return;
+    if (sendFailure.retry.kind === 'last_message') void retryLastMessage();
+    else void handleSend(sendFailure.retry.customText);
+  };
+
+  async function stopAssistant() {
+    if (!activeTurn?.runId || stopping) return;
+    const runId = activeTurn.runId;
+    setCancelError('');
+    setStoppingRunId(runId);
+    try {
+      const response = await fetch(`/api/interaction/v1/workspaces/${state.workspaceId}/runs/${runId}/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Stopped by user' }),
       });
       if (!response.ok) throw new Error('Could not stop assistant; retry.');
     } catch (error) {
+      setStoppingRunId(null);
       setCancelError(error instanceof Error ? error.message : 'Could not stop assistant');
     }
   }
@@ -285,11 +409,6 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
   const initialUserText = useMemo(() => {
     const firstUser = messages.find(m => m.role === 'user');
     return firstUser?.parts.filter(p => p.type === 'text').map(p => p.text).join(' ') ?? goal ?? '';
-  }, [messages, goal]);
-
-  const latestUserText = useMemo(() => {
-    const lastUser = [...messages].reverse().find(m => m.role === 'user');
-    return lastUser?.parts.filter(p => p.type === 'text').map(p => p.text).join(' ') ?? goal ?? '';
   }, [messages, goal]);
 
   // When intake enters in search mode, messages[0] is a user message with no persisted assistant reply at messages[1].
@@ -319,18 +438,6 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
 
   const intentVersion = state.view?.journey?.intentVersion ?? 0;
 
-  const searchChecklistSteps: ChatProgressStep[] = useMemo(
-    () =>
-      buildVariedSearchSteps({
-        goal,
-        query: initialUserText,
-        intentVersion,
-        isSearching: isRecommendationsSearching,
-        activePhaseIndex: searchLeadPhase,
-      }),
-    [goal, initialUserText, intentVersion, isRecommendationsSearching, searchLeadPhase]
-  );
-
   const searchSummaryMarkdown = useMemo(
     () =>
       buildVariedSearchSummary({
@@ -348,11 +455,10 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
     showSearchActivityBubble &&
     (!searchAnchorMessageId || latestMessage?.id === searchAnchorMessageId);
   const isLatestUser = latestMessage?.role === 'user' && !isSearchBubbleAtEnd;
-  const hasActiveTurn =
-    activity.turns.some(t => t.status === 'pending' || t.status === 'queued' || t.status === 'running') ||
-    !!activeTurn;
+  const hasActiveTurn = !!activeTurn || (!!pendingTurn && !pendingStalled);
   const showSuggestions =
     !sending &&
+    !pendingEcho &&
     !hasActiveTurn &&
     !isRecommendationsSearching &&
     !composerAttachments.isExtracting &&
@@ -364,19 +470,6 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
     asksAboutBackground,
   });
 
-  const turnChecklistSteps = useMemo(
-    () =>
-      buildVariedTurnSteps({
-        latestUserText,
-        goal,
-        step,
-        hasLessons: lessons.length > 0,
-        runId: activeTurn?.runId,
-        activePhaseIndex: turnPhaseIndex,
-      }),
-    [latestUserText, goal, step, lessons.length, activeTurn?.runId, turnPhaseIndex]
-  );
-
   const renderSearchActivityBubble = () => (
     <div
       key="cohort-search-activity-bubble"
@@ -384,20 +477,16 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
       role="status"
       aria-live="polite"
     >
-      <div className={styles.assistantSparkleWrapper} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/undone-logo.svg"
-          alt=""
-          aria-hidden="true"
-          width={20}
-          height={20}
-          className={styles.assistantMark}
-        />
-      </div>
+      <AssistantAvatar />
       <div className={styles.assistantBubble}>
-        <ChatStepChecklist steps={searchChecklistSteps} ariaLabel="Cohort search progress" />
-        {searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />}
+        {isRecommendationsSearching ? (
+          <div className={styles.thinkingContainer}>
+            <ThinkingDots />
+            <span className={styles.thinkingLabel}>Searching for cohorts that match your goal…</span>
+          </div>
+        ) : (
+          searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />
+        )}
       </div>
     </div>
   );
@@ -408,13 +497,43 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
     ? 'Describe what you want to learn...'
     : step === 'starting_point'
     ? 'Describe your starting point or material...'
-    : step === 'material_input'
-    ? 'Say anything...'
     : step === 'discovery'
     ? 'Refine your search or ask about sources...'
     : step === 'goal_setup'
     ? 'Describe your goal, pacing, or background...'
-    : 'Type an instruction or request...';
+    : 'Tell me what to change, or paste a link';
+
+  const renderAttachmentChips = (refs: Array<{ entity: EntityRef; label?: string }>) => (
+    <div className={styles.userAttachmentsRow} role="group" aria-label="Attached references">
+      {refs.map((p, idx) => {
+        const isSource = p.entity.kind === 'source';
+        const fullTitle = p.label ?? p.entity.id;
+        return (
+          <button
+            type="button"
+            key={idx}
+            className={isSource ? styles.sourceAttachmentChip : styles.entityChip}
+            data-entity-id={p.entity.id}
+            data-entity-version={p.entity.version}
+            title={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
+            aria-label={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
+            onClick={() => {
+              if (isSource) return;
+              const targetId = p.entity.id.startsWith('lesson-') ? p.entity.id : `lesson-${p.entity.id}`;
+              document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          >
+            {isSource ? (
+              <Paperclip size={11} className={styles.entityChipIcon} aria-hidden="true" />
+            ) : (
+              <BookOpen size={11} className={styles.entityChipIcon} aria-hidden="true" />
+            )}
+            <span className={styles.entityChipText}>{fullTitle}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className={styles.railBody}>
@@ -428,120 +547,79 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
       >
         {messages.map(m => {
             const isUser = m.role === 'user';
+            const entityParts = isUser
+              ? m.parts.filter(
+                  (p): p is Extract<typeof p, { type: 'entity_ref' }> => p.type === 'entity_ref' && !!p.entity
+                )
+              : [];
+            // Hide the generated attachment note when chips already show what was attached.
+            const visibleParts = isUser && entityParts.length > 0
+              ? m.parts.filter(p => !(p.type === 'text' && isAttachmentNote(p.text)))
+              : m.parts;
+            const hasVisibleUserText = visibleParts.some(p => p.type === 'text' && p.text.trim());
             return (
               <React.Fragment key={m.id}>
                 <div
                   className={`${styles.messageRow} ${isUser ? styles.messageUser : styles.messageAssistant}`}
                 >
-                  {!isUser && (
-                    <div className={styles.assistantSparkleWrapper} aria-hidden="true">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/undone-logo.svg"
-                        alt=""
-                        aria-hidden="true"
-                        width={20}
-                        height={20}
-                        className={styles.assistantMark}
-                      />
-                    </div>
-                  )}
-                  {isUser && (
-                    (() => {
-                      const entityParts = m.parts.filter(
-                        (p): p is Extract<typeof p, { type: 'entity_ref' }> => p.type === 'entity_ref' && !!p.entity
-                      );
-                      if (entityParts.length === 0) return null;
-                      return (
-                        <div className={styles.userAttachmentsRow} role="group" aria-label="Attached references">
-                          {entityParts.map((p, idx) => {
-                            const isSource = p.entity.kind === 'source';
-                            const fullTitle = p.label ?? p.entity.id;
-                            return (
+                  {!isUser && <AssistantAvatar />}
+                  {isUser && entityParts.length > 0 && renderAttachmentChips(entityParts)}
+                  {(!isUser || hasVisibleUserText) && (
+                    <div className={isUser ? styles.userBubble : styles.assistantBubble}>
+                      {visibleParts.map((p, idx) => {
+                        if (p.type === 'text') {
+                          return isUser ? (
+                            <p key={idx} className={styles.userText}>{p.text}</p>
+                          ) : (
+                            <ChatMarkdown key={idx} content={p.text} />
+                          );
+                        }
+                        if (p.type === 'entity_ref' && p.entity && !isUser) {
+                          const isSource = p.entity.kind === 'source';
+                          const fullTitle = p.label ?? p.entity.id;
+                          const entityId = p.entity.id;
+                          const entityVersion = p.entity.version;
+                          return (
+                            <div key={idx} className={styles.chipsContainer}>
                               <button
                                 type="button"
-                                key={idx}
                                 className={isSource ? styles.sourceAttachmentChip : styles.entityChip}
-                                data-entity-id={p.entity.id}
-                                data-entity-version={p.entity.version}
+                                data-entity-id={entityId}
+                                data-entity-version={entityVersion}
                                 title={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
                                 aria-label={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
                                 onClick={() => {
                                   if (isSource) return;
-                                  const targetId = p.entity.id.startsWith('lesson-') ? p.entity.id : `lesson-${p.entity.id}`;
-                                  document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+                                  const targetId = entityId.startsWith('lesson-') ? entityId : `lesson-${entityId}`;
+                                  if (typeof window !== 'undefined') {
+                                    window.dispatchEvent(
+                                      new CustomEvent('cohort:highlight-entity', {
+                                        detail: { entityId, targetId, kind: p.entity?.kind ?? 'lesson' },
+                                      })
+                                    );
+                                  }
+                                  const target = document.getElementById(targetId) || document.getElementById(entityId);
+                                  if (target) {
+                                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                    target.focus?.();
+                                  }
                                 }}
                               >
                                 {isSource ? (
-                                  <Paperclip size={11} className={styles.entityChipIcon} aria-hidden="true" />
+                                  <Paperclip size={12} className={styles.entityChipIcon} aria-hidden="true" />
                                 ) : (
-                                  <BookOpen size={11} className={styles.entityChipIcon} aria-hidden="true" />
+                                  <BookOpen size={12} className={styles.entityChipIcon} aria-hidden="true" />
                                 )}
+                                <span className={styles.entityChipPrefix}>{isSource ? 'Source:' : 'Lesson:'}</span>
                                 <span className={styles.entityChipText}>{fullTitle}</span>
                               </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()
+                            </div>
+                          );
+                        }
+                        return null;
+                      })}
+                    </div>
                   )}
-                  <div className={isUser ? styles.userBubble : styles.assistantBubble}>
-                    {isUser && !m.parts.some(p => p.type === 'text' && p.text.trim()) && (
-                      <p className={styles.userText}>Shared reference materials</p>
-                    )}
-                    {m.parts.map((p, idx) => {
-                      if (p.type === 'text') {
-                        return isUser ? (
-                          <p key={idx} className={styles.userText}>{p.text}</p>
-                        ) : (
-                          <ChatMarkdown key={idx} content={p.text} />
-                        );
-                      }
-                      if (p.type === 'entity_ref' && p.entity && !isUser) {
-                        const isSource = p.entity.kind === 'source';
-                        const fullTitle = p.label ?? p.entity.id;
-                        const entityId = p.entity.id;
-                        const entityVersion = p.entity.version;
-                        return (
-                          <div key={idx} className={styles.chipsContainer}>
-                            <button
-                              type="button"
-                              className={isSource ? styles.sourceAttachmentChip : styles.entityChip}
-                              data-entity-id={entityId}
-                              data-entity-version={entityVersion}
-                              title={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
-                              aria-label={isSource ? `Source: ${fullTitle}` : `Lesson: ${fullTitle}`}
-                              onClick={() => {
-                                if (isSource) return;
-                                const targetId = entityId.startsWith('lesson-') ? entityId : `lesson-${entityId}`;
-                                if (typeof window !== 'undefined') {
-                                  window.dispatchEvent(
-                                    new CustomEvent('cohort:highlight-entity', {
-                                      detail: { entityId, targetId, kind: p.entity?.kind ?? 'lesson' },
-                                    })
-                                  );
-                                }
-                                const target = document.getElementById(targetId) || document.getElementById(entityId);
-                                if (target) {
-                                  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                  target.focus?.();
-                                }
-                              }}
-                            >
-                              {isSource ? (
-                                <Paperclip size={12} className={styles.entityChipIcon} aria-hidden="true" />
-                              ) : (
-                                <BookOpen size={12} className={styles.entityChipIcon} aria-hidden="true" />
-                              )}
-                              <span className={styles.entityChipPrefix}>{isSource ? 'Source:' : 'Lesson:'}</span>
-                              <span className={styles.entityChipText}>{fullTitle}</span>
-                            </button>
-                          </div>
-                        );
-                      }
-                      return null;
-                    })}
-                  </div>
                 </div>
                 {showSearchActivityBubble && searchAnchorMessageId === m.id && renderSearchActivityBubble()}
               </React.Fragment>
@@ -550,52 +628,97 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
 
         {showSearchActivityBubble && !searchAnchorMessageId && renderSearchActivityBubble()}
 
-        {(step === 'processing' || step === 'ready') && state.view && (
+        {pendingEcho && (
+          <div
+            className={`${styles.messageRow} ${styles.messageUser}`}
+            data-message-state="sending"
+            aria-busy="true"
+            style={{ opacity: 0.6 }}
+          >
+            {pendingEcho.attachmentLabels.length > 0 &&
+              renderAttachmentChips(
+                pendingEcho.attachmentLabels.map((label, idx) => ({
+                  entity: { kind: 'source', id: `${pendingEcho.localId}-${idx}`, version: 0 },
+                  label,
+                }))
+              )}
+            {pendingEcho.text && (
+              <div className={styles.userBubble}>
+                <p className={styles.userText}>{pendingEcho.text}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {effectiveLayout === 'centered' && (step === 'processing' || step === 'ready') && state.view && (
           <ProcessingChecklist workspace={state.view} />
         )}
 
-        {activeTurn && (
+        {(activeTurn || pendingTurn) && !pendingEcho && (
           <div className={`${styles.messageRow} ${styles.messageAssistant}`} role="status" aria-live="polite">
-            <div className={styles.assistantSparkleWrapper} aria-hidden="true">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/undone-logo.svg"
-                alt=""
-                aria-hidden="true"
-                width={20}
-                height={20}
-                className={styles.assistantMark}
-              />
-            </div>
+            <AssistantAvatar />
             <div className={styles.assistantBubble}>
-              <ChatStepChecklist steps={turnChecklistSteps} ariaLabel="Assistant turn progress" />
               <div className={styles.thinkingContainer}>
-                <div className={styles.thinkingDots} aria-label="Thinking">
-                  <span className={styles.dot} />
-                  <span className={styles.dot} />
-                  <span className={styles.dot} />
-                </div>
+                {!pendingStalled && <ThinkingDots />}
                 <span className={styles.thinkingLabel}>
-                  Thinking…
+                  {pendingStalled ? 'Still waiting…' : stopping ? 'Stopping…' : 'Thinking…'}
                 </span>
-                <button
-                  type="button"
-                  className={styles.stopButton}
-                  onClick={() => void stopAssistant()}
-                  aria-label="Stop assistant turn"
-                  title="Stop assistant turn"
-                >
-                  <Square size={11} fill="currentColor" aria-hidden="true" /> Stop
-                </button>
+                {activeTurn?.runId && (
+                  <button
+                    type="button"
+                    className={styles.stopButton}
+                    onClick={() => void stopAssistant()}
+                    aria-label="Stop assistant turn"
+                    title="Stop assistant turn"
+                    disabled={stopping}
+                    aria-busy={stopping}
+                  >
+                    {stopping ? (
+                      <LoaderCircle size={11} className={styles.stepSpinnerIcon} aria-hidden="true" />
+                    ) : (
+                      <Square size={11} fill="currentColor" aria-hidden="true" />
+                    )}{' '}
+                    {stopping ? 'Stopping' : 'Stop'}
+                  </button>
+                )}
+                {pendingStalled && (
+                  <button
+                    type="button"
+                    className={styles.stopButton}
+                    onClick={() => void retryLastMessage()}
+                    disabled={sending}
+                  >
+                    <RotateCcw size={11} aria-hidden="true" /> Retry
+                  </button>
+                )}
               </div>
-              {activity.turns.filter(turn => turn.status === 'pending').length > 0 && (
-                <span className={styles.queuedBadge}>
-                  {activity.turns.filter(turn => turn.status === 'pending').length} follow-up queued
-                </span>
-              )}
             </div>
           </div>
         )}
+
+        {failedTurn && !pendingEcho && (
+          <div
+            className={`${styles.messageRow} ${styles.messageAssistant}`}
+            role="alert"
+            data-turn-state="failed"
+          >
+            <AssistantAvatar />
+            <div className={styles.assistantBubble}>
+              <div className={styles.thinkingContainer}>
+                <span className={styles.thinkingLabel}>I couldn’t finish that.</span>
+                <button
+                  type="button"
+                  className={styles.stopButton}
+                  onClick={() => void retryLastMessage()}
+                  disabled={sending || !latestUserMessage}
+                >
+                  <RotateCcw size={11} aria-hidden="true" /> Retry
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {staleSelection && (
           <div className={styles.chatAlertRow} role="alert">
             <span>Selected lesson changed or was removed. Clear the selection, then select its current version.</span>
@@ -606,7 +729,7 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
       <div className={styles.composerArea}>
         {showSuggestions && suggestions.length > 0 && (
           <div className={styles.suggestions} role="group" aria-label="Suggested next steps">
-            {suggestions.slice(0, 3).map(s => (
+            {suggestions.map(s => (
               <button
                 key={s.id}
                 type="button"
@@ -698,6 +821,15 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity }: ChatPaneProp
             </button>
           </div>
         </form>
+
+        {sendFailure && !sending && (
+          <div className={styles.chatAlertRow} role="alert" data-send-state="failed">
+            <span>{sendFailure.message}</span>
+            <button type="button" className={styles.stopButton} onClick={retryFailedSend}>
+              <RotateCcw size={11} aria-hidden="true" /> Retry
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

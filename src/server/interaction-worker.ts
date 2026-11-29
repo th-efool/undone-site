@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { prisma } from './infrastructure/db/postgres/client';
 import { postgresInteractionRepo } from './infrastructure/db/postgres/repositories/interaction.repo';
-import { bindAssistantLease } from './infrastructure/db/postgres/assistant-queue';
+import { admitStalePendingMessages, bindAssistantLease } from './infrastructure/db/postgres/assistant-queue';
 import { runAssistantTurn, type InteractionRepository } from 'interaction-builder/runtime';
 import { createCohortAiTools } from './domain/cohort-builder/tools';
 import { cohortDomain } from './domain/cohort-builder/domain';
@@ -44,6 +44,7 @@ export async function runInteractionWorkerLoop(
   const workerId = options.workerId ?? `interaction-worker-${randomUUID()}`;
   const pollIntervalMs = options.pollIntervalMs ?? 1000;
   const leaseDurationMs = options.leaseDurationMs ?? 60_000;
+  let lastStaleAdmission = 0;
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15_000;
   const textWorkspaceCandidates = options.textWorkspaceCandidates ?? (() => prisma.$queryRaw<Array<{ id: string; ownerId: string }>>`
     SELECT "id", "ownerId" FROM "interaction_workspaces"
@@ -109,6 +110,12 @@ export async function runInteractionWorkerLoop(
       if (!run) {
         // No pending interactive runs; execute background text processing DAG tick
         let didWork = false;
+        // Re-admit user messages refused at send time (budget/concurrency) so they never stay pending forever.
+        if (!options.repo && Date.now() - lastStaleAdmission > 5_000) {
+          lastStaleAdmission = Date.now();
+          const admitted = await admitStalePendingMessages(prisma).catch(() => 0);
+          if (admitted > 0) continue;
+        }
         if (durable) {
           const durableWork = await durable.tick(options.sourceConcurrency);
           if (Array.isArray(durableWork) ? durableWork.some(w => w && w.status !== 'idle') : (durableWork && durableWork.status !== 'idle')) {

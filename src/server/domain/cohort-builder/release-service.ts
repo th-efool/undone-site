@@ -9,6 +9,7 @@ import {
   freezeCohortCandidate,
   executeIdempotentRelease,
   CohortReadinessError,
+  deriveReleaseEffectKey,
   type ReleaseReceipt,
 } from './release';
 import { materializeLearnerCohort } from './delivery.adapter';
@@ -25,6 +26,18 @@ export interface ReleaseWorkspaceParams {
 export interface ReleaseWorkspaceResult {
   receipt: ReleaseReceipt;
   revision: number;
+}
+
+export type ReleaseServiceErrorCode =
+  | 'WORKSPACE_NOT_FOUND' | 'UNAUTHORIZED_OWNER' | 'WORKSPACE_ARCHIVED' | 'STALE_WORKSPACE'
+  | 'INVALID_WORKSPACE_DATA' | 'CANNOT_DOWNGRADE_PUBLIC_COHORT';
+
+/** Coded failure; `message` keeps the historical `CODE: detail` shape. */
+export class ReleaseServiceError extends Error {
+  constructor(public readonly code: ReleaseServiceErrorCode, detail: string) {
+    super(`${code}: ${detail}`);
+    this.name = 'ReleaseServiceError';
+  }
 }
 
 /**
@@ -52,27 +65,39 @@ export async function releaseWorkspace(
     >(
       `SELECT "id", "ownerId", "domainId", "snapshot", "revision", "sequence", "contextEpoch", "lifecycle"
        FROM "interaction_workspaces"
-       WHERE "id" = $1
+       WHERE "id" = $1 AND "domainId" = 'cohort'
        FOR UPDATE`,
       params.workspaceId
     );
 
     const workspaceRow = rows[0];
     if (!workspaceRow) {
-      throw new Error('WORKSPACE_NOT_FOUND: Workspace does not exist.');
+      throw new ReleaseServiceError('WORKSPACE_NOT_FOUND', 'Workspace does not exist.');
     }
     if (workspaceRow.ownerId !== params.ownerId) {
-      throw new Error('UNAUTHORIZED_OWNER: Only the workspace owner can release a cohort.');
+      throw new ReleaseServiceError('UNAUTHORIZED_OWNER', 'Only the workspace owner can release a cohort.');
     }
     if (workspaceRow.lifecycle === 'archived') {
-      throw new Error('WORKSPACE_ARCHIVED: Archived workspaces cannot be released.');
+      throw new ReleaseServiceError('WORKSPACE_ARCHIVED', 'Archived workspaces cannot be released.');
     }
+
+    const parsed = cohortWorkspaceSchema.safeParse(workspaceRow.snapshot);
+    if (!parsed.success) {
+      throw new ReleaseServiceError('INVALID_WORKSPACE_DATA', 'Workspace snapshot does not match the current contract.');
+    }
+    const workspace = parsed.data;
+
     if (params.expectedRevision !== undefined && workspaceRow.revision !== params.expectedRevision) {
-      throw new Error(`STALE_WORKSPACE: Workspace was modified since approval (expected revision ${params.expectedRevision}, found ${workspaceRow.revision}).`);
+      // A double-submit of the same request arrives with the pre-release revision: replay its receipt.
+      const previous = workspace.release;
+      if (previous?.status === 'released' && previous.receipt
+        && previous.effectKey === deriveReleaseEffectKey(params.workspaceId, params.mode, params.operationId)) {
+        return { receipt: previous.receipt as ReleaseReceipt, revision: workspaceRow.revision };
+      }
+      throw new ReleaseServiceError('STALE_WORKSPACE', `Workspace was modified since approval (expected revision ${params.expectedRevision}, found ${workspaceRow.revision}).`);
     }
 
     // 2. Validate workspace readiness
-    const workspace = cohortWorkspaceSchema.parse(workspaceRow.snapshot);
     const readiness = validateCohortReadiness(workspace, params.mode);
     if (!readiness.ready) {
       throw new CohortReadinessError(readiness);
@@ -91,7 +116,7 @@ export async function releaseWorkspace(
       select: { id: true, visibility: true },
     });
     if (existingCohort && params.mode === 'private_activation' && existingCohort.visibility === 'PUBLIC') {
-      throw new Error('CANNOT_DOWNGRADE_PUBLIC_COHORT: A publicly published cohort cannot be downgraded to private activation.');
+      throw new ReleaseServiceError('CANNOT_DOWNGRADE_PUBLIC_COHORT', 'A publicly published cohort cannot be downgraded to private activation.');
     }
 
     // 4. Initialize Postgres release store

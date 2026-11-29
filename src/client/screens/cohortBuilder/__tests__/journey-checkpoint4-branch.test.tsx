@@ -149,50 +149,34 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
     vi.restoreAllMocks();
   });
 
-  describe('DiscoveryStageView (YouTube lookup + include/exclude +/-)', () => {
-    it('1. Automatically looks up YouTube videos and playlists for saved intent and renders + include buttons', async () => {
-      const ws = createDiscoveryWorkspace();
-      await act(async () => {
-        render(
-          <DiscoveryStageView
-            workspace={ws}
-            dispatchAction={async (a) => {
-              fake.actions.push(a);
-              return true;
-            }}
-          />
-        );
-      });
+  describe('DiscoveryStageView (shared Sources view with Find for me)', () => {
+    const render$ = async (ws: CohortWorkspace, dispatch?: (a: any) => boolean) => {
+      const dispatchAction = async (a: any) => {
+        fake.actions.push(a);
+        return dispatch ? dispatch(a) : true;
+      };
+      const view = await act(async () => render(<DiscoveryStageView workspace={ws} dispatchAction={dispatchAction} />));
+      return { ...view, dispatchAction };
+    };
 
-      expect(screen.getByRole('heading', { level: 1, name: /Start with a goal/i })).toBeTruthy();
+    it('1. Automatically searches videos and playlists for the saved goal and offers Add buttons', async () => {
+      await render$(createDiscoveryWorkspace());
+
+      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
       expect(screen.getByText('Raft Consensus Explained')).toBeTruthy();
       expect(screen.getByText('MIT 6.824 Distributed Systems Playlist')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Include Raft Consensus Explained' })).toBeTruthy();
-      expect(
-        screen.getByRole('button', { name: 'Include MIT 6.824 Distributed Systems Playlist' })
-      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add Raft Consensus Explained' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add MIT 6.824 Distributed Systems Playlist' })).toBeTruthy();
+      expect(fake.actions).toEqual([]);
     });
 
-    it('2. Includes a YouTube video with +, excludes it with -, and continues with begin_material_processing', async () => {
+    it('2. Adds a video, removes it, and builds with begin_material_processing', async () => {
       fake.extractYoutubeClient.mockResolvedValue(null);
-      const ws = createDiscoveryWorkspace();
-      const { rerender } = await act(async () =>
-        render(
-          <DiscoveryStageView
-            workspace={ws}
-            dispatchAction={async (a) => {
-              fake.actions.push(a);
-              return true;
-            }}
-          />
-        )
-      );
+      const { rerender, dispatchAction } = await render$(createDiscoveryWorkspace());
 
-      const includeBtn = screen.getByRole('button', { name: 'Include Raft Consensus Explained' });
       await act(async () => {
-        fireEvent.click(includeBtn);
+        fireEvent.click(screen.getByRole('button', { name: 'Add Raft Consensus Explained' }));
       });
-
       expect(fake.actions).toContainEqual({
         type: 'add_youtube_source',
         url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -200,7 +184,6 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         mode: 'video_observation',
       });
 
-      // Rerender with the added source in workspace.sources
       const wsWithSource = createDiscoveryWorkspace({
         sources: [
           {
@@ -210,79 +193,39 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
             text: '',
             checksum: null,
             state: 'queued',
-            input: {
-              kind: 'youtube',
-              url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-              mode: 'video_observation',
-            },
+            input: { kind: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', mode: 'video_observation' },
           },
         ],
       });
-
       await act(async () => {
-        rerender(
-          <DiscoveryStageView
-            workspace={wsWithSource}
-            dispatchAction={async (a) => {
-              fake.actions.push(a);
-              return true;
-            }}
-          />
-        );
+        rerender(<DiscoveryStageView workspace={wsWithSource} dispatchAction={dispatchAction} />);
       });
 
-      // Now shows - Exclude button and enables Continue to curriculum ->
-      const excludeBtn = screen.getByRole('button', { name: 'Exclude Raft Consensus Explained' });
-      expect(excludeBtn).toBeTruthy();
-
-      const continueBtn = screen.getByRole('button', {
-        name: /Continue to curriculum/i,
-      }) as HTMLButtonElement;
-      expect(continueBtn.disabled).toBe(false);
-
+      const build = screen.getByRole('button', { name: 'Build my cohort' }) as HTMLButtonElement;
+      expect(build.disabled).toBe(false);
       await act(async () => {
-        fireEvent.click(continueBtn);
+        fireEvent.click(build);
       });
-
       expect(fake.actions).toContainEqual({ type: 'begin_material_processing' });
 
-      // Clicking - Exclude dispatches remove_source
       await act(async () => {
-        fireEvent.click(excludeBtn);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Raft Consensus Explained' }));
       });
-      expect(fake.actions).toContainEqual({
-        type: 'remove_source',
-        sourceId: 'src-yt-1',
-      });
+      expect(fake.actions).toContainEqual({ type: 'remove_source', sourceId: 'src-yt-1' });
     });
 
-    it('3. Updates intent with set_intent when searching a modified goal and stops if set_intent fails', async () => {
-      const ws = createDiscoveryWorkspace();
-      await act(async () => {
-        render(
-          <DiscoveryStageView
-            workspace={ws}
-            dispatchAction={async (a) => {
-              fake.actions.push(a);
-              if (a.type === 'set_intent') return false;
-              return true;
-            }}
-          />
-        );
-      });
-
-      const input = screen.getByLabelText(/Your learning goal/i);
+    it('3. Editing and submitting the search never rewrites a saved goal', async () => {
+      await render$(createDiscoveryWorkspace());
+      const input = screen.getByRole('searchbox', { name: /What do you want to learn/i });
       await act(async () => {
         fireEvent.change(input, { target: { value: 'Learn Rust Async' } });
       });
-
-      const findBtn = screen.getByRole('button', { name: /Find resources/i });
       await act(async () => {
-        fireEvent.click(findBtn);
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }));
       });
 
-      expect(fake.actions).toContainEqual({ type: 'set_intent', intent: 'Learn Rust Async' });
-      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(fake.actions.some(a => a.type === 'set_intent')).toBe(false);
+      expect(vi.mocked(fetch)).toHaveBeenLastCalledWith('/api/import/youtube/search?q=Learn%20Rust%20Async');
     });
   });
 
@@ -293,7 +236,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
       });
 
-      expect(screen.getByRole('heading', { level: 1, name: /Start with a goal/i })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
       expect(screen.getByRole('navigation', { name: 'Starting point' })).toBeTruthy();
       expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
     });
@@ -304,7 +247,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
       });
 
-      expect(screen.getByRole('heading', { level: 1, name: /Start with a goal/i })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
       expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
     });
   });
@@ -315,7 +258,8 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
       render(<ChatPane attachedEntity={null} onClearAttachedEntity={() => undefined} />);
 
       expect(screen.getByRole('button', { name: 'Search again' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Provide my sources' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Prefer videos' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Provide my sources' })).toBeNull();
     });
 
     it('7. getActiveStage and getEffectiveStage accurately identify discovery and goal_setup stages', () => {

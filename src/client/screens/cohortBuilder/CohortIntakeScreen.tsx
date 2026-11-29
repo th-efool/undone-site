@@ -1,20 +1,16 @@
 'use client';
-import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar/LearningPromptBar';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Lightbulb, Sparkles, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ArrowRight, Pencil } from 'lucide-react';
+import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar/LearningPromptBar';
 import type { CohortIntake } from '@/src/shared/cohort-builder/intake';
 import { useTheme } from '@/src/client/hooks/useTheme';
 import { ThemeToggle } from '@/src/client/screens/landing/Hero/components/ThemeToggle';
 import { RecommendationPending } from '@/src/client/screens/cohortCreation/components/RecommendationPending';
 import type { useCreation } from '@/src/client/screens/cohortCreation/hooks/useCreation';
-import { clearIntakeDraft, readIntakeDraft, saveIntakeDraft } from './intake-draft';
-import { ChatStepChecklist } from './ChatPane';
-import { buildVariedSearchSteps } from './chat-progress-variations';
-import builderStyles from './CohortBuilder.module.css';
+import { clearIntakeDraft, readIntakeDraftRecord, saveIntakeDraft, submitIntake } from './intake-draft';
 import styles from './CohortIntakeScreen.module.css';
 
 function useSafeRouter() {
@@ -25,58 +21,127 @@ function useSafeRouter() {
   }
 }
 
+interface IntakeFailure {
+  message: string;
+  retryable: boolean;
+}
+
+/** Everything the learner attached, by name, so nothing feels lost. */
+function RetainedSources({ draft }: { draft: CohortIntake }) {
+  const items = [
+    ...(draft.sources ?? []).map(source => ({ key: source.id, label: source.label })),
+    ...(draft.source
+      ? [{ key: 'legacy-source', label: `Retained text: ${draft.source.label} (${draft.source.text.length.toLocaleString('en-US')} characters)` }]
+      : []),
+  ];
+  if (!items.length) return null;
+  return (
+    <div className={styles.sourceCard}>
+      <span className={styles.sourceBadge}>Attached</span>
+      <ul className={styles.sourceList}>
+        {items.map(item => (
+          <li key={item.key} className={styles.sourceLabel}>{item.label}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function IntakeShell({ children }: { children: React.ReactNode }) {
+  const { theme, isDark } = useTheme();
+  const logoSrc = isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg';
+  return (
+    <div id="main-content" className={styles.container} data-theme={theme}>
+      <header className={styles.nav}>
+        <Link className={styles.brand} href="/" aria-label="Undone home">
+          <Image src={logoSrc} width={42} height={42} alt="" priority />
+          <span className={styles.brandText}>
+            <strong>UNDONE</strong>
+            <em>For a more curious you.</em>
+          </span>
+        </Link>
+        <div className={styles.navActions}>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}
+
+/** Signed in, but we couldn't confirm the account just now (database hiccup). */
+export function CohortStartUnavailable() {
+  return (
+    <IntakeShell>
+      <div className={styles.card} role="status">
+        <div className={styles.cardHeader}>
+          <span className={styles.eyebrow}>One moment</span>
+          <h1 className={styles.title}>We can’t create cohorts right this second</h1>
+        </div>
+        <p className={styles.subtitle}>
+          Undone is having a brief hiccup. Anything you typed is saved in this tab. Try again in a moment.
+        </p>
+        <div className={styles.actions}>
+          <a className={styles.primaryBtn} href="/quest/start">
+            Try again
+            <ArrowRight size={17} aria-hidden="true" />
+          </a>
+          <a className={styles.linkButton} href="/explore">Browse cohorts</a>
+        </div>
+      </div>
+    </IntakeShell>
+  );
+}
+
 export function CohortIntakeScreen({ ownerId, enabled }: { ownerId: string; enabled: boolean }) {
   const router = useSafeRouter();
   const [draft, setDraft] = useState<CohortIntake | null>(null);
-  const [error, setError] = useState('');
-  useFailureToast(error, 'Could not confirm creation. Your saved input is kept; use Retry to check again.', 'CohortIntake');
+  const [failure, setFailure] = useState<IntakeFailure | null>(null);
   const [busy, setBusy] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [pane, setPane] = useState<'chat' | 'workspace'>('workspace');
-  const { theme, isDark } = useTheme();
-  const isPlanMode = draft?.mode === 'plan';
-  const isCenteredHandoff = isPlanMode || (enabled && !!draft && busy && !error);
-  const logoSrc = isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg';
+  const started = useRef(false);
 
   const submitDraft = async (intake: CohortIntake) => {
     setBusy(true);
-    setError('');
-    try {
-      const response = await fetch('/api/cohort-builder/intake', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...intake, expectedOwnerId: ownerId }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.code);
-      // Keep acknowledged identity until navigation succeeds: retry returns the same workspace.
-      const targetUrl = `/quest/build/${body.workspaceId}`;
-      if (router) {
-        router.push(targetUrl);
-      } else {
-        window.location.assign(targetUrl);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'INTAKE_UNAVAILABLE');
-      setBusy(false);
+    setFailure(null);
+    const result = await submitIntake(intake, ownerId);
+    if (result.ok) {
+      // submitIntake already cleared every stored copy of the intent.
+      const targetUrl = `/quest/build/${result.workspaceId}`;
+      if (router) router.push(targetUrl);
+      else window.location.assign(targetUrl);
+      return;
     }
+    setFailure({ message: result.message, retryable: result.retryable });
+    setBusy(false);
   };
 
   useEffect(() => {
-    const saved = readIntakeDraft(ownerId);
-    setDraft(saved);
-    if (saved) {
-      saveIntakeDraft(saved, ownerId);
-      if (enabled) {
-        void submitDraft(saved);
-      }
-    }
+    if (started.current) return;
+    started.current = true;
+    const record = readIntakeDraftRecord(ownerId);
+    setDraft(record?.draft ?? null);
+    // Only a draft the learner actually submitted (e.g. before signing in) resumes on its own;
+    // a half-typed draft just pre-fills the prompt bar.
+    if (record?.submitted && enabled) void submitDraft(record.draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per owner (page is keyed by owner)
   }, [ownerId, enabled]);
 
-  async function submit() {
-    if (!draft || busy) return;
-    await submitDraft(draft);
-  }
+  const discard = () => {
+    clearIntakeDraft();
+    setDraft(null);
+    setFailure(null);
+  };
+
+  /** Non-retryable failures go back to the editable prompt with the draft pre-filled. */
+  const edit = () => {
+    if (draft) {
+      try {
+        saveIntakeDraft(draft, ownerId);
+      } catch {}
+    }
+    setDraft(null);
+    setFailure(null);
+  };
 
   const creationAdapter = {
     snapshot: {
@@ -89,223 +154,117 @@ export function CohortIntakeScreen({ ownerId, enabled }: { ownerId: string; enab
     queryPending: false,
   } as unknown as ReturnType<typeof useCreation>;
 
-  return (
-    <div
-      id="main-content"
-      className={builderStyles.page}
-      data-theme={theme}
-      data-layout={isCenteredHandoff ? 'centered' : 'split'}
-      data-variant="material"
-      data-rail-collapsed={!isCenteredHandoff && collapsed}
-      data-pane={pane}
-    >
-      {!isCenteredHandoff && (
-        <nav className={builderStyles.paneNavigation} aria-label="Builder views">
-        <button
-          type="button"
-          aria-pressed={pane === 'chat'}
-          onClick={() => setPane('chat')}
-        >
-          Chat
-        </button>
-        <button
-          type="button"
-          aria-pressed={pane === 'workspace'}
-          onClick={() => setPane('workspace')}
-        >
-          Workspace
-        </button>
-      </nav>
-      )}
-
-      {/* Left Conversation Rail matching AI Builder Workspace */}
-      <aside className={builderStyles.rail} aria-label="Creation conversation">
-        <header className={builderStyles.brandHeader}>
-          <Link className={builderStyles.brand} href="/" aria-label="Undone home">
-            <Image
-              src={logoSrc}
-              width={42}
-              height={42}
-              alt=""
-              priority
-            />
-            <span>
-              <strong>UNDONE</strong>
-              <em>For a more curious you.</em>
-            </span>
-          </Link>
-          <button
-            type="button"
-            className={builderStyles.railToggle}
-            onClick={() => setCollapsed(value => !value)}
-            aria-label={collapsed ? 'Expand conversation' : 'Collapse conversation'}
-            aria-expanded={!collapsed}
-          >
-            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
-          </button>
-        </header>
-
-        <div className={builderStyles.railBody}>
-          <div className={builderStyles.messages}>
-            <div className={`${builderStyles.messageRow} ${builderStyles.messageUser}`}>
-              <div className={builderStyles.userBubble}>
-                <p>{draft?.prompt || 'I’m looking for something new to learn.'}</p>
-              </div>
+  if (!enabled) {
+    return (
+      <IntakeShell>
+        <div className={styles.card}>
+          <div className={styles.noticeAlert} role="status">
+            <div className={styles.cardHeader}>
+              <span className={styles.eyebrow}>Taking a short break</span>
+              <h1 className={styles.title}>Creating new cohorts is paused</h1>
             </div>
-
-            <div className={`${builderStyles.messageRow} ${builderStyles.messageAssistant}`}>
-              <div className={builderStyles.assistantSparkleWrapper} aria-hidden="true">
-                <Sparkles size={18} className={builderStyles.sparkleIcon} />
-              </div>
-              <div className={builderStyles.assistantBubble}>
-                <p>Let’s make a learning journey that fits you.</p>
-                {busy && !isPlanMode && (
-                  <ChatStepChecklist
-                    steps={buildVariedSearchSteps({
-                      query: draft?.prompt,
-                      isSearching: true,
-                      activePhaseIndex: 1,
-                    }).map((s, idx) => ({
-                      ...s,
-                      state: idx === 0 ? 'running' : 'pending',
-                    }))}
-                  />
-                )}
-              </div>
-            </div>
-
-            <div className={builderStyles.hint}>
-              <Lightbulb size={27} strokeWidth={1.3} aria-hidden="true" />
-              <div>
-                <strong>Why these?</strong>
-                <p>We search public cohorts for your learning intent. You can join a match or create your own.</p>
-              </div>
+            <p>You can still open your cohorts and browse everyone else’s while we get things ready.</p>
+            {draft ? (
+              <>
+                <div className={styles.promptCard}>
+                  <blockquote className={styles.promptQuote}>{draft.prompt}</blockquote>
+                </div>
+                <RetainedSources draft={draft} />
+                <p>We’ve kept your words and attachments in this tab, so you can pick up where you left off.</p>
+              </>
+            ) : null}
+            <div className={styles.actions}>
+              <a className={styles.primaryBtn} href="/explore">
+                Browse cohorts
+                <ArrowRight size={17} aria-hidden="true" />
+              </a>
+              {draft ? (
+                <button type="button" className={styles.secondaryBtn} onClick={discard}>
+                  Discard
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
-      </aside>
+      </IntakeShell>
+    );
+  }
 
-      {/* Right Workspace Canvas matching AI Builder Workspace */}
-      {!isCenteredHandoff && (
-        <div className={builderStyles.canvas}>
-        <header className={builderStyles.canvasHeader} aria-label="Workspace toolbar">
-          <div className={builderStyles.tools}>
-            <ThemeToggle />
-            <Link href="/home" className={builderStyles.account} aria-label="Open your account">
-              Y
-            </Link>
-          </div>
-        </header>
-
-        <div className={builderStyles.canvasContent}>
-          <main className={builderStyles.rightPane} aria-label="Cohort Curriculum Workspace">
-            {!enabled ? (
-              <div className={styles.card}>
-                <div className={styles.noticeAlert} role="status">
-                  <div className={styles.cardHeader}>
-                    <span className={styles.eyebrow}>Notice</span>
-                    <h1 className={styles.title}>Intake Unavailable</h1>
-                  </div>
-                  <p>New builder intake is unavailable. Existing workspaces remain accessible.</p>
-                  {draft ? (
-                    <>
-                      <div className={styles.promptCard}>
-                        <blockquote className={styles.promptQuote}>{draft.prompt}</blockquote>
-                      </div>
-                      {draft.source ? (
-                        <div className={styles.sourceCard}>
-                          <span className={styles.sourceBadge}>Source</span>
-                          <p className={styles.sourceLabel}>
-                            Retained text: {draft.source.label} ({draft.source.text.length} characters)
-                          </p>
-                        </div>
-                      ) : null}
-                      <p>Your input is retained for the new builder. Please retry when creation is available.</p>
-                      <div className={styles.actions}>
-                        <button
-                          type="button"
-                          className={styles.secondaryBtn}
-                          onClick={() => {
-                            clearIntakeDraft();
-                            setDraft(null);
-                          }}
-                        >
-                          Discard
-                        </button>
-                        <p style={{ margin: 0 }}>
-                          <a className={styles.linkButton} href="/#explore">Return to landing</a>
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    <p>
-                      No pending input. <a className={styles.linkButton} href="/#explore">Return to landing</a>.
-                    </p>
-                  )}
-                </div>
+  if (draft && busy) {
+    return (
+      <IntakeShell>
+        <div className={styles.handoff} role="status" aria-live="polite">
+          {draft.mode === 'plan' ? (
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <span className={styles.eyebrow}>Getting ready</span>
+                <h1 className={styles.title}>Setting up your cohort…</h1>
               </div>
-            ) : draft ? (
-              busy ? (
-                <div role="status" aria-live="polite">
-                  <RecommendationPending
-                    creation={creationAdapter}
-                    initialQuery={draft.prompt}
-                  />
-                </div>
-              ) : error ? (
-                <div className={styles.card}>
-                  <div className={styles.cardHeader}>
-                    <span className={styles.eyebrow}>Connection Error</span>
-                    <h1 className={styles.title}>Could not resume workspace</h1>
-                  </div>
-                  <div className={styles.promptCard}>
-                    <blockquote className={styles.promptQuote}>{draft.prompt}</blockquote>
-                  </div>
-                  {draft.source ? (
-                    <div className={styles.sourceCard}>
-                      <span className={styles.sourceBadge}>Source</span>
-                      <p className={styles.sourceLabel}>
-                        Retained text: {draft.source.label} ({draft.source.text.length} characters)
-                      </p>
-                    </div>
-                  ) : null}
-                  <div className={styles.actions}>
-                    <button
-                      type="button"
-                      className={styles.primaryBtn}
-                      onClick={() => void submit()}
-                    >
-                      Retry
-                      <ArrowRight size={17} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.secondaryBtn}
-                      onClick={() => {
-                        clearIntakeDraft();
-                        setDraft(null);
-                      }}
-                    >
-                      Discard
-                    </button>
-                  </div>
-                </div>
-              ) : null
+              <div className={styles.promptCard}>
+                <blockquote className={styles.promptQuote}>{draft.prompt}</blockquote>
+              </div>
+            </div>
+          ) : (
+            <RecommendationPending creation={creationAdapter} initialQuery={draft.prompt} />
+          )}
+        </div>
+      </IntakeShell>
+    );
+  }
+
+  if (draft && failure) {
+    return (
+      <IntakeShell>
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <span className={styles.eyebrow}>Almost there</span>
+            <h1 className={styles.title}>We couldn’t start your cohort</h1>
+          </div>
+          <div className={styles.noticeError} role="alert">
+            <p>{failure.message}</p>
+          </div>
+          <div className={styles.promptCard}>
+            <blockquote className={styles.promptQuote}>{draft.prompt}</blockquote>
+          </div>
+          <RetainedSources draft={draft} />
+          <div className={styles.actions}>
+            {failure.retryable ? (
+              <button type="button" className={styles.primaryBtn} onClick={() => void submitDraft(draft)}>
+                Try again
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
             ) : (
-              <div className={styles.card} style={{ textAlign: 'center', padding: '32px 16px' }}>
-                <div className={styles.cardHeader}>
-                  <span className={styles.eyebrow}>No active quest</span>
-                  <h1 className={styles.title}>Start a new cohort</h1>
-                </div>
-                <p className={styles.subtitle}>Describe what you want to learn or add reference materials.</p>
-                {enabled ? <LearningPromptBar /> : <p>No pending input found. Intake is currently unavailable.</p>}
-              </div>
+              <button type="button" className={styles.primaryBtn} onClick={edit}>
+                <Pencil size={16} aria-hidden="true" />
+                Edit
+              </button>
             )}
-          </main>
+            {failure.retryable ? (
+              <button type="button" className={styles.secondaryBtn} onClick={edit}>
+                Edit
+              </button>
+            ) : null}
+            <button type="button" className={styles.secondaryBtn} onClick={discard}>
+              Discard
+            </button>
+          </div>
         </div>
-      </div>
-      )}
-    </div>
+      </IntakeShell>
+    );
+  }
+
+  return (
+    <IntakeShell>
+      <section className={styles.startStage} aria-labelledby="cohort-start-title">
+        <header className={styles.startHeader}>
+          <span className={styles.eyebrow}>A little curiosity goes a long way</span>
+          <h1 id="cohort-start-title" className={styles.title}>What do you want to learn?</h1>
+          <p className={styles.subtitle}>
+            Describe a goal in your own words, or add links, files, or notes. We’ll build a cohort around it.
+          </p>
+        </header>
+        <LearningPromptBar autoFocus />
+      </section>
+    </IntakeShell>
   );
 }
-

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CohortReadinessError } from '@/src/shared/cohort-builder/readiness';
 
+vi.mock('server-only', () => ({}));
+
 const fake = vi.hoisted(() => ({
   owner: 'owner' as string | null,
   findFirst: vi.fn(),
@@ -174,5 +176,29 @@ describe('Release API Route', () => {
     expect(data.receipt.cohortId).toBe('cohort-123');
     expect(data.receipt.destinationUrl).toBe('/play?cohort=cohort-123');
     expect(data.revision).toBe(5);
+  });
+
+  it('maps release errors by exact code, not by substring', async () => {
+    const post = () => POST(new Request(`https://test.local/api/cohort-builder/workspaces/${validWorkspaceId}/release`, {
+      method: 'POST', headers: { origin: 'https://test.local' }, body: '{}',
+    }), { params: Promise.resolve({ workspaceId: validWorkspaceId }) });
+    fake.releaseError = Object.assign(new Error('STALE_WORKSPACE: changed'), { code: 'STALE_WORKSPACE' });
+    expect((await post()).status).toBe(409);
+    fake.releaseError = new Error('WORKSPACE_ARCHIVED: archived');
+    expect((await post()).status).toBe(410);
+    fake.releaseError = Object.assign(new Error('Invalid snapshot'), { code: 'INVALID_WORKSPACE_DATA' });
+    expect((await post()).status).toBe(409);
+    // A message merely mentioning a code is not that code.
+    fake.releaseError = new Error('materialize failed near WORKSPACE_NOT_FOUND lookup');
+    const res = await post();
+    expect(res.status).toBe(500);
+    expect((await res.json()).code).toBe('RELEASE_FAILED');
+  });
+
+  it('reports an unparseable snapshot as a 409 data conflict on GET', async () => {
+    fake.findFirst.mockResolvedValue({ id: validWorkspaceId, revision: 1, snapshot: { broken: true } });
+    const res = await GET(new Request(`https://test.local/api/cohort-builder/workspaces/${validWorkspaceId}/release`),
+      { params: Promise.resolve({ workspaceId: validWorkspaceId }) });
+    expect(res.status).toBe(409);
   });
 });

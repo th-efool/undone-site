@@ -13,11 +13,12 @@ it('retains PDF submission identity after lost acknowledgement and uses canonica
   fake.view=cohortWorkspaceSchema.parse({schemaVersion:1,title:'Test',intent:'Learn',audience:'',dailyMinutes:20,lessons:[]});
   const fetch=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({pdf:true,web:true,youtube:false,youtubeUnavailableReason:'TRANSCRIPT_PROVIDER_REQUIRED',github:false,githubUnavailableReason:'GITHUB_CAPABILITY_DISABLED'})}).mockRejectedValueOnce(new Error('NETWORK')).mockResolvedValue({ok:true,json:async()=>({})});vi.stubGlobal('fetch',fetch);
   await act(async()=>{render(<ExternalSources/>);});
-  expect(screen.getByText(/YouTube transcript ingestion is currently unavailable \(TRANSCRIPT_PROVIDER_REQUIRED\)/)).toBeDefined();
-  expect(screen.getByText(/GitHub repository ingestion is currently unavailable \(GITHUB_CAPABILITY_DISABLED\)/)).toBeDefined();
-  fireEvent.change(screen.getByLabelText('PDF file (2 MiB maximum)'),{target:{files:[new File(['%PDF-1.4'],'notes.pdf',{type:'application/pdf'})]}});
+  expect(screen.getByText(/Adding YouTube videos is unavailable right now/)).toBeDefined();
+  expect(screen.getByText(/Adding GitHub projects is unavailable right now/)).toBeDefined();
+  fireEvent.change(screen.getByLabelText('PDF file (up to 2 MB)'),{target:{files:[new File(['%PDF-1.4'],'notes.pdf',{type:'application/pdf'})]}});
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Add PDF source'}));});
-  expect(screen.getByRole('alert').textContent).toContain('NETWORK');
+  expect(screen.getByRole('alert').textContent).toContain('couldn’t reach Undone');
+  expect(screen.getByRole('alert').textContent).not.toContain('NETWORK');
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Add PDF source'}));});
   expect(fetch.mock.calls[2][1].headers).toEqual(fetch.mock.calls[1][1].headers);
   fireEvent.change(screen.getByLabelText('Public HTTPS URL'),{target:{value:'https://docs.example.org/lesson'}});

@@ -62,7 +62,7 @@ describe('CentralInterface Source Text & Error Banner UI (ISSUE-25)', () => {
     expect(screen.queryByText('Previously attached text')).toBeNull();
   });
 
-  it('renders themed error banner with alert role, message, and dismiss button when intake throws error', async () => {
+  it('renders an inline alert with a plain message and a dismiss button when the server can’t be reached', async () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('Storage quota exceeded');
     });
@@ -78,15 +78,16 @@ describe('CentralInterface Source Text & Error Banner UI (ISSUE-25)', () => {
     await waitFor(() => {
       const alert = screen.getByRole('alert');
       expect(alert).toBeTruthy();
-      expect(screen.getByText('Storage quota exceeded')).toBeTruthy();
+      expect(alert.textContent).toContain('couldn’t reach Undone');
+      expect(alert.textContent).not.toContain('Storage quota exceeded');
     });
 
-    const dismissBtn = screen.getByRole('button', { name: /dismiss error/i });
+    const dismissBtn = screen.getByRole('button', { name: /dismiss message/i });
     expect(dismissBtn).toBeTruthy();
 
     fireEvent.click(dismissBtn);
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText('Storage quota exceeded')).toBeNull();
+
   });
 });

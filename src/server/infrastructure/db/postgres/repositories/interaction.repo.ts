@@ -5,7 +5,7 @@ import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
 import { textDriver } from '@/src/server/domain/cohort-builder/text-driver';
 import { reconcileTextAction } from '@/src/server/domain/cohort-builder/text-action-jobs';
 import { validateSourceAction } from '@/src/server/domain/cohort-builder/source-policy';
-import { admitPendingAssistantMessage } from '../assistant-queue';
+import { admitPendingAssistantMessage, logAdmissionFailure } from '../assistant-queue';
 import {
   checkUserConcurrency,
   reserveModelTurnBudget,
@@ -125,6 +125,9 @@ function mapProposal(row: {
     updatedAt: row.updatedAt,
   };
 }
+
+/** Claims allowed per assistant run (run.fence increments once per claim) before an expired lease fails it. */
+export const MAX_RUN_CLAIMS = 3;
 
 export function createPostgresInteractionRepository(prisma = defaultPrisma): InteractionRepository {
   return {
@@ -712,7 +715,7 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
         await checkUserConcurrency(tx, { userId: params.ownerId, workspaceId: params.workspaceId });
 
         if (!params.triggeringMessageId) {
-          const pending = await admitPendingAssistantMessage(tx, params.workspaceId).catch(() => null);
+          const pending = await admitPendingAssistantMessage(tx, params.workspaceId).catch(logAdmissionFailure(params.workspaceId));
           if (pending) return mapRun(pending);
         }
 
@@ -783,24 +786,56 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
       const leaseUntil = new Date(now.getTime() + params.leaseDurationMs);
 
       return prisma.$transaction(async tx => {
-        const candidates = params.workspaceId
-          ? await tx.$queryRaw<Array<{ id: string; workspaceId: string; status: string }>>`
-              SELECT r."id", r."workspaceId", r."status" FROM "interaction_runs" r
-              JOIN interaction_workspaces w ON w.id=r."workspaceId"
-              WHERE w.lifecycle='active' AND (r."status" = 'queued' OR (r."status" = 'running' AND r."leaseUntil" < ${now}))
-              AND r."workspaceId" = ${params.workspaceId}
-              ORDER BY r."createdAt" ASC
-              LIMIT 1
-              FOR UPDATE OF w SKIP LOCKED
-            `
-          : await tx.$queryRaw<Array<{ id: string; workspaceId: string; status: string }>>`
-              SELECT r."id", r."workspaceId", r."status" FROM "interaction_runs" r
-              JOIN interaction_workspaces w ON w.id=r."workspaceId"
-              WHERE w.lifecycle='active' AND (r."status" = 'queued' OR (r."status" = 'running' AND r."leaseUntil" < ${now}))
-              ORDER BY r."createdAt" ASC
-              LIMIT 1
-              FOR UPDATE OF w SKIP LOCKED
-            `;
+        const scope = params.workspaceId ? Prisma.sql`AND r."workspaceId" = ${params.workspaceId}` : Prisma.empty;
+        // fence counts claims (1 per claim); an expired run that used every claim fails visibly
+        // instead of being reclaimed forever.
+        const exhausted = await tx.$queryRaw<Array<{ id: string; workspaceId: string }>>`
+          SELECT r."id", r."workspaceId" FROM "interaction_runs" r
+          JOIN interaction_workspaces w ON w.id=r."workspaceId"
+          WHERE r."status" = 'running' AND r."leaseUntil" < ${now} AND r."fence" >= ${MAX_RUN_CLAIMS} ${scope}
+          ORDER BY r."createdAt" ASC
+          LIMIT 5
+          FOR UPDATE OF w, r SKIP LOCKED
+        `;
+        for (const stale of exhausted) {
+          const failed = await tx.interactionRun.update({
+            where: { id: stale.id },
+            data: { status: 'failed', error: 'RUN_LEASE_EXHAUSTED', leaseOwner: null, leaseToken: null, leaseUntil: null },
+          });
+          if (failed.budgetReservation && !failed.budgetActual) {
+            await tx.interactionRun.update({
+              where: { id: stale.id },
+              data: { budgetActual: settleModelTurnBudget({ reservation: failed.budgetReservation, error: 'RUN_LEASE_EXHAUSTED', now }) as never },
+            });
+          }
+          const workspace = await tx.interactionWorkspace.update({
+            where: { id: stale.workspaceId },
+            data: { sequence: { increment: 1 } },
+            select: { sequence: true },
+          });
+          await tx.interactionEvent.create({
+            data: {
+              id: crypto.randomUUID(),
+              workspaceId: stale.workspaceId,
+              sequence: workspace.sequence,
+              protocolVersion: 1,
+              type: 'run.changed',
+              revision: null,
+              payload: { run: mapRun(failed), error: 'RUN_LEASE_EXHAUSTED' } as never,
+            },
+          });
+        }
+
+        const candidates = await tx.$queryRaw<Array<{ id: string; workspaceId: string; status: string }>>`
+          SELECT r."id", r."workspaceId", r."status" FROM "interaction_runs" r
+          JOIN interaction_workspaces w ON w.id=r."workspaceId"
+          WHERE w.lifecycle='active' AND (r."status" = 'queued'
+            OR (r."status" = 'running' AND r."leaseUntil" < ${now} AND r."fence" < ${MAX_RUN_CLAIMS}))
+          ${scope}
+          ORDER BY r."createdAt" ASC
+          LIMIT 1
+          FOR UPDATE OF w SKIP LOCKED
+        `;
 
         if (candidates.length === 0) return null;
         const candidateId = candidates[0].id;
@@ -917,7 +952,7 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
           },
         });
 
-        await admitPendingAssistantMessage(tx, params.workspaceId).catch(() => null);
+        await admitPendingAssistantMessage(tx, params.workspaceId).catch(logAdmissionFailure(params.workspaceId));
         return true;
       });
     },
@@ -974,7 +1009,7 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
           });
         }
 
-        await admitPendingAssistantMessage(tx, run.workspaceId).catch(() => null);
+        await admitPendingAssistantMessage(tx, run.workspaceId).catch(logAdmissionFailure(run.workspaceId));
         return true;
       });
     },
@@ -1033,7 +1068,7 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
           });
         }
 
-        await admitPendingAssistantMessage(tx, run.workspaceId).catch(() => null);
+        await admitPendingAssistantMessage(tx, run.workspaceId).catch(logAdmissionFailure(run.workspaceId));
         return true;
       });
     },

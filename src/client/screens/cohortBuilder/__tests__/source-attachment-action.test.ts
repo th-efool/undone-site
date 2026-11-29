@@ -14,7 +14,9 @@ describe('canonical chat attachment actions', () => {
   });
   it('retains structured evidence for text and PDF', () => {
     expect(sourceAttachmentAction(base)).toMatchObject({ type: 'add_text_source', extraction: { locations: base.locations } });
-    expect(sourceAttachmentAction({ ...base, label: 'reference.pdf' })).toMatchObject({ type: 'add_pdf_source', sourceId: base.id });
+    expect(sourceAttachmentAction({ ...base, label: 'reference', provenance: { parserVersion: 'pdfjs-1', rawChecksum: 'a'.repeat(64), scope: 'selected_pages', pageCount: 3 } })).toMatchObject({ type: 'add_pdf_source', sourceId: base.id });
+    // A file name is a display label; it never decides the media type.
+    expect(sourceAttachmentAction({ ...base, label: 'reference.pdf' }).type).toBe('add_text_source');
   });
   it('does not classify a text document from URL words in its title', () => {
     expect(sourceAttachmentAction({ ...base, label: 'youtube.com debugging notes' }).type).toBe('add_text_source');

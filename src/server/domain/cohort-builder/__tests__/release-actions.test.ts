@@ -236,7 +236,7 @@ describe('Cohort release actions planning', () => {
 });
 
 describe('Cohort release AI tools registration', () => {
-  it('registers prepare_release and commit_release tools', async () => {
+  it('registers prepare_release but never exposes commit_release', async () => {
     const commitActionMock = vi.fn().mockResolvedValue({
       revision: 2,
       receipt: { summary: 'Prepared', changed: [] },
@@ -253,10 +253,12 @@ describe('Cohort release AI tools registration', () => {
       repo: mockRepo,
       domain: cohortDomain,
       observedRevision: 1,
+      stage: 'review',
     });
 
     expect(tools.prepare_release).toBeDefined();
-    expect(tools.commit_release).toBeDefined();
+    // Releasing is a user decision in the Release panel; the model never gets commit_release.
+    expect(tools.commit_release).toBeUndefined();
 
     // Test execute prepare_release
     const res = await (tools.prepare_release as any).execute({ mode: 'private_activation' });

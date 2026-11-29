@@ -22,7 +22,7 @@ const initial = () => cohortWorkspaceSchema.parse({
 
 async function setup() {
   const db = new PGlite();
-  await db.exec('CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY)');
+  await db.exec(`CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY, "lifecycle" TEXT NOT NULL DEFAULT 'active')`);
   await db.exec(migration);
   await db.exec(`INSERT INTO "interaction_workspaces" ("id") VALUES ('workspace-a')`);
   const sql: TextArtifactSql = { query: async (statement, parameters) => db.query<Record<string, unknown>>(statement, parameters) };

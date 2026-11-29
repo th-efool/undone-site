@@ -513,9 +513,11 @@ export function planCohortAction(state: CohortWorkspace, actionInput: unknown, c
     return navigationResult('Source processing requested.');
   }
   if (action.type === 'open_review') {
-    const current = requireStep('ready');
+    // From chat too: a finished build must always be one click from review ("Resume review").
+    const current = requireStep('ready', 'chat');
     if (!isBuildComplete(next)) {
-      throw new Error('ASSEMBLY_NOT_READY');
+      // A chat-only draft has no build to review yet; it goes through processing first.
+      throw new Error(current.step === 'chat' ? 'INVALID_JOURNEY_TRANSITION' : 'ASSEMBLY_NOT_READY');
     }
     current.step = 'review';
     return navigationResult('Curriculum review opened.');
@@ -796,6 +798,11 @@ export function planCohortAction(state: CohortWorkspace, actionInput: unknown, c
     next.lessons.push(newLesson);
     touch(newLesson);
     invalidated.push('curriculum');
+    // The first lesson drafted in chat opens review so the learner sees it. Later add_lesson calls
+    // find the step already at review (idempotent); never while a build is running.
+    const processingStatus = next.processing.status as string;
+    const building = processingStatus === 'queued' || processingStatus === 'processing' || processingStatus === 'running';
+    if (next.journey?.step === 'chat' && !building) next.journey.step = 'review';
     return { nextState: next, changed, invalidated, summary: `Added lesson: ${newLesson.title}`, undoable: true };
   }
 

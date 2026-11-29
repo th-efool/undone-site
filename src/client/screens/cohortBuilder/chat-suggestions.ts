@@ -1,5 +1,10 @@
 export type ChatSuggestion = { id: string; label: string; prompt: string };
 
+/**
+ * Chips are one-tap chat prompts. They must push the cohort forward, never repeat a
+ * button the current stage already shows, never use internal jargon and never perform
+ * a destructive action (cancel, delete) in one tap.
+ */
 export function planningSuggestions(input: {
   goal?: string;
   firstLessonTitle?: string;
@@ -13,26 +18,32 @@ export function planningSuggestions(input: {
           label: 'Refine objectives',
           prompt: `Refine the objectives for ${input.firstLessonTitle}`,
         }
+      : goal
+      ? {
+          id: 'draft_now',
+          label: 'Draft it now',
+          prompt: `Draft the cohort for ${goal} now`,
+        }
       : {
-          id: 'syllabus',
-          label: goal ? 'Draft a syllabus' : 'Choose a goal',
-          prompt: goal ? `Draft a deep-dive syllabus for ${goal}` : 'Help me choose a learning goal',
+          id: 'suggest_goal',
+          label: 'Suggest a goal',
+          prompt: 'Suggest a few learning goals I could start with',
         },
     input.asksAboutBackground || !goal
       ? {
-          id: 'background',
-          label: 'Assess my background',
-          prompt: `Help me assess my current background${goal ? ` for ${goal}` : ''}`,
+          id: 'beginner',
+          label: 'Make it beginner-friendly',
+          prompt: `I'm a beginner${goal ? ` in ${goal}` : ''}. Make it beginner-friendly.`,
         }
       : {
-          id: 'projects',
-          label: 'Add projects',
-          prompt: `Add hands-on projects for ${goal}`,
+          id: 'project',
+          label: 'Add a practice project',
+          prompt: `Add a hands-on practice project for ${goal}`,
         },
     {
-      id: 'pace',
-      label: 'Set my pace',
-      prompt: 'Help me choose a realistic daily study pace. Ask about my available time first.',
+      id: 'shorter_lessons',
+      label: 'Shorter lessons',
+      prompt: 'Keep each lesson short, about 15 minutes.',
     },
   ];
 }
@@ -46,57 +57,50 @@ export function stageSuggestions(
   }
 ): ChatSuggestion[] {
   if (step === 'chat' || step === 'review') {
-    return planningSuggestions(input).slice(0, 3);
+    return planningSuggestions(input);
   }
   if (step === 'recommendations') {
+    // "More advanced", "More practical" and "Create my own" are stage buttons already.
     return [
-      { id: 'advanced', label: 'Advanced options', prompt: 'Show more advanced ones' },
-      { id: 'practical', label: 'Practical options', prompt: 'I want something more practical' },
-      { id: 'create_own', label: 'Create my own', prompt: 'I’ll create my own instead' },
-    ].slice(0, 3);
+      { id: 'beginner_options', label: 'More beginner-friendly', prompt: 'Show options that are more beginner-friendly' },
+      { id: 'shorter_options', label: 'Shorter options', prompt: 'Show shorter options I can finish in a few weeks' },
+    ];
   }
   if (step === 'discovery') {
     return [
       { id: 'search_again', label: 'Search again', prompt: 'Search again' },
-      { id: 'own_sources', label: 'Provide my sources', prompt: 'I’ll provide my own sources instead' },
-    ].slice(0, 3);
+      { id: 'prefer_video', label: 'Prefer videos', prompt: 'Prefer video sources' },
+    ];
   }
   if (step === 'goal_setup') {
     return [
-      { id: 'daily_time', label: 'Set daily time', prompt: '30 minutes per day' },
-      { id: 'experience', label: 'Set experience', prompt: 'For intermediate developers' },
-    ].slice(0, 3);
+      { id: 'daily_time', label: '30 minutes a day', prompt: '30 minutes per day' },
+      { id: 'beginner', label: "I'm a beginner", prompt: "I'm a beginner" },
+    ];
   }
   if (step === 'starting_point' || step === 'material_input') {
-    return [
-      { id: 'playlist', label: 'Add a playlist', prompt: 'I have a YouTube playlist' },
-      { id: 'find_material', label: 'Find materials', prompt: 'Find material for me' },
-      { id: 'start_goal', label: 'Start with a goal', prompt: 'I just have a goal' },
-    ].slice(0, 3);
+    // The stage view already offers every starting choice as a button.
+    return [];
   }
   if (step === 'processing') {
-    return [
-      { id: 'view_progress', label: 'View progress', prompt: 'Show understanding progress' },
-      { id: 'how_it_works', label: 'How this works', prompt: 'How does curriculum building work?' },
-      { id: 'cancel_processing', label: 'Cancel processing', prompt: 'Cancel processing' },
-    ].slice(0, 3);
+    return [{ id: 'how_it_works', label: 'How this works', prompt: 'How does building my cohort work?' }];
   }
   if (step === 'ready') {
     return [
-      { id: 'open_experience', label: 'Open experience', prompt: 'Show my learning experience' },
-      { id: 'review_cohort', label: 'Review cohort', prompt: 'Review my cohort' },
-      { id: 'next_steps', label: 'Next steps', prompt: 'What happens next?' },
-    ].slice(0, 3);
+      { id: 'project', label: 'Add a practice project', prompt: 'Add a hands-on practice project' },
+      { id: 'shorter_lessons', label: 'Shorter lessons', prompt: 'Keep each lesson short, about 15 minutes.' },
+      { id: 'next_steps', label: 'What happens next?', prompt: 'What happens next?' },
+    ];
   }
   if (step === 'published') {
     return [
       { id: 'view_cohort', label: 'Open cohort', prompt: 'View cohort page' },
       { id: 'start_learning', label: 'Start learning in feed', prompt: 'Start learning in feed' },
-    ].slice(0, 3);
+    ];
   }
   return [
     { id: 'shorter_desc', label: 'Shorter description', prompt: 'Make the description shorter' },
     { id: 'clearer_title', label: 'Clearer title', prompt: 'Make the title clearer' },
     { id: 'clarify_obj', label: 'Clarify objectives', prompt: 'Clarify the learning objectives' },
-  ].slice(0, 3);
+  ];
 }

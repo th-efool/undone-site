@@ -1,10 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { Check, Link2, Play, Plus } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
-import type { PublicationReceipt } from '@/src/shared/cohort-creation/publication';
-import { PublicationSuccess } from '@/src/client/screens/cohortCreation/components/PublicationSuccess';
-import styles from '@/src/client/screens/cohortCreation/components/ReadyWorkspace.module.css';
+import { deriveCohortTitle } from '@/src/shared/cohort-builder/cohort-metadata';
+import { sanitizeHref } from '@/src/shared/cohort-builder/security';
+import { playUrlFor, publicUrlFor } from '../components/ReleasePanel';
+import styles from '../CohortBuilder.module.css';
 
 export interface PublicationStageViewProps {
   workspace: CohortWorkspace;
@@ -12,30 +14,81 @@ export interface PublicationStageViewProps {
   onNavigateToDestination?: (url: string) => void;
 }
 
-export function PublicationStageView({
-  workspace,
-}: PublicationStageViewProps) {
-  const cohortId = workspace.release?.cohortId ?? 'cohort-preview';
-  const mode = workspace.release?.mode ?? 'public_publish';
-  const receipt: PublicationReceipt = {
-    requestId: '00000000-0000-0000-0000-000000000000',
-    cohortId,
-    mode,
-    committedAt: workspace.release?.releasedAt ?? new Date().toISOString(),
-    snapshotHash: workspace.release?.candidateHash ?? '0'.repeat(64),
+/** Where "Create another" sends the learner: the home prompt where every new cohort starts. */
+export const CREATE_ANOTHER_URL = '/quest/start';
+
+export function PublicationStageView({ workspace, onNavigateToDestination }: PublicationStageViewProps) {
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const release = workspace.release;
+  const receipt = release?.status === 'released' ? release.receipt : undefined;
+  const cohortId = receipt?.cohortId ?? release?.cohortId;
+  const mode = receipt?.mode ?? release?.mode;
+  const releasedAt = receipt?.releasedAt ?? release?.releasedAt;
+  const isPublic = mode === 'public_publish';
+  const title = deriveCohortTitle(workspace);
+
+  if (!cohortId) {
+    return (
+      <section className={styles.statePanel} aria-label="Cohort launch" role="status">
+        <h2>Finishing your launch…</h2>
+        <p>This takes a moment. The page updates on its own when your cohort is live.</p>
+      </section>
+    );
+  }
+
+  const playUrl = playUrlFor(cohortId);
+  const shareUrl = publicUrlFor(cohortId);
+
+  const startLearning = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigateToDestination) return;
+    event.preventDefault();
+    onNavigateToDestination(playUrl);
+  };
+
+  const share = async () => {
+    const absolute = new URL(shareUrl, window.location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(absolute);
+      setShareState('copied');
+    } catch {
+      setShareState('failed');
+    }
   };
 
   return (
-    <div className={styles.workspace} aria-label="Cohort publication complete">
-      <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-        <p style={{ color: 'var(--creation-muted, #59677b)', fontSize: 15 }}>
-          Your cohort has been released.
-        </p>
+    <section className={styles.publication} aria-label="Cohort launch complete">
+      <div className={styles.publicationBadge} aria-hidden="true">
+        <Check size={28} />
       </div>
-      <PublicationSuccess
-        receipt={receipt}
-        title={workspace.title || workspace.intent || 'Your learning cohort'}
-      />
-    </div>
+      <p className={styles.publicationEyebrow}>{isPublic ? 'Published publicly' : 'Ready for you'}</p>
+      <h1>{title}</h1>
+      <p className={styles.publicationLead}>
+        {isPublic
+          ? 'Your cohort is live in Explore. Anyone with the link can join.'
+          : 'Your cohort is live and only you can see it.'}
+        {releasedAt ? ` Launched ${new Date(releasedAt).toLocaleString()}.` : ''}
+      </p>
+      <div className={styles.publicationActions}>
+        <a className={styles.releaseBtn} href={sanitizeHref(playUrl)} onClick={startLearning}>
+          <Play size={16} aria-hidden="true" /> Start learning
+        </a>
+        {isPublic && (
+          <button type="button" className={styles.destinationBtn} onClick={() => void share()}>
+            <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Share link'}
+          </button>
+        )}
+        <a className={styles.destinationBtn} href={CREATE_ANOTHER_URL}>
+          <Plus size={15} aria-hidden="true" /> Create another
+        </a>
+      </div>
+      <p className={styles.srOnly} role="status" aria-live="polite">
+        {shareState === 'copied' ? 'Share link copied to clipboard.' : ''}
+      </p>
+      {shareState === 'failed' && (
+        <p className={styles.disabledReason} role="alert">
+          Couldn’t copy automatically. Share this link: <a href={sanitizeHref(shareUrl)}>{shareUrl}</a>
+        </p>
+      )}
+    </section>
   );
 }

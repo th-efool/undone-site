@@ -10,17 +10,23 @@ vi.mock('@/src/client/interaction/hooks', () => ({
 }));
 vi.mock('../useAssistantActivity', () => ({ useAssistantActivity: () => ({ turns: [] }) }));
 vi.mock('@/src/client/hooks/useTheme', () => ({ useTheme: () => ({ isDark: false }) }));
+vi.mock('../stages/ProcessingChecklist', () => ({ ProcessingChecklist: () => <div data-testid="processing-checklist" /> }));
 import { ChatPane } from '../ChatPane';
 import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
 afterEach(() => { cleanup(); fake.view = null; });
-it('renders the four saved processing stages in the chat rail', () => {
-  fake.view = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Systems', intent: 'Learn systems', audience: 'Engineers', dailyMinutes: 20, lessons: [],
-    sources: [{ id: 's', version: 0, label: 'Notes', text: 'Quorums overlap.', checksum: null, state: 'processing' }],
-    journey: { version: 1, step: 'processing', branch: 'have_material', processingStarted: true, intentVersion: 0 },
-    processing: { status: 'processing', stage: 'chunking', generation: 1, sourceFingerprint: null, error: null } });
+const processingWorkspace = () => cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Systems', intent: 'Learn systems', audience: 'Engineers', dailyMinutes: 20, lessons: [],
+  sources: [{ id: 's', version: 0, label: 'Notes', text: 'Quorums overlap.', checksum: null, state: 'processing' }],
+  journey: { version: 1, step: 'processing', branch: 'have_material', processingStarted: true, intentVersion: 0 },
+  processing: { status: 'processing', stage: 'chunking', generation: 1, sourceFingerprint: null, error: null } });
+it('renders the processing checklist in the chat rail in centered layout', () => {
+  fake.view = processingWorkspace();
+  render(<ChatPane attachedEntity={null} onClearAttachedEntity={() => {}} layout="centered" />);
+  expect(screen.getByTestId('processing-checklist')).toBeTruthy();
+});
+it('leaves processing stages to the workspace stepper in split layout', () => {
+  fake.view = processingWorkspace();
   render(<ChatPane attachedEntity={null} onClearAttachedEntity={() => {}} />);
-  expect(screen.getByRole('list', { name: 'Saved processing stages' }).children).toHaveLength(4);
-  expect(screen.getByText('Chunking it into meaningful pieces')).toBeTruthy();
+  expect(screen.queryByTestId('processing-checklist')).toBeNull();
 });
 it('keeps chat writable during acknowledgement and preserves newly typed text', async () => {
   let acknowledge!: (value: boolean) => void;

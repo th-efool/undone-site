@@ -13,7 +13,6 @@ export const config = {
     '/play/:path*', 
     '/message/:path*', 
     '/studyroom/:path*', 
-    '/create-cohort/:path*',
     '/explore/:path*',
     '/cohort'
   ]

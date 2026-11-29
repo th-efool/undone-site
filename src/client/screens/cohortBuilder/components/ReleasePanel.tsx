@@ -1,30 +1,84 @@
 'use client';
-import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 
 import React, { useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  AlertCircle,
-  AlertTriangle,
-  Rocket,
-  Lock,
-  Globe,
-  ArrowRight,
-  ExternalLink,
-  Loader2,
-} from 'lucide-react';
-import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
+import { CheckCircle2, AlertCircle, AlertTriangle, Rocket, Globe, Play, Loader2, RotateCcw } from 'lucide-react';
+import type { CohortWorkspace, CohortReleaseReceipt } from '@/src/shared/cohort-builder/contracts';
 import { validateCohortReadiness } from '@/src/shared/cohort-builder/readiness';
-import { useDispatchAction } from '@/src/client/interaction/hooks';
 import { sanitizeHref } from '@/src/shared/cohort-builder/security';
 import styles from '../CohortBuilder.module.css';
+
+export type ReleaseMode = 'private_activation' | 'public_publish';
+
+export type ReleaseOutcome =
+  | { ok: true; receipt: CohortReleaseReceipt }
+  | { ok: false; message: string };
+
+/** Where a learner starts playing a released cohort. */
+export function playUrlFor(cohortId: string): string {
+  return `/play?cohort=${encodeURIComponent(cohortId)}`;
+}
+
+/** Public overview page of a publicly published cohort. */
+export function publicUrlFor(cohortId: string): string {
+  return `/cohort/${encodeURIComponent(cohortId)}`;
+}
+
+function friendlyReleaseError(status: number, data: { code?: string; report?: { blockers?: string[] } } | null): string {
+  const code = data?.code;
+  if (code === 'COHORT_NOT_READY' || data?.report?.blockers?.length) {
+    const blockers = data?.report?.blockers ?? [];
+    return blockers.length
+      ? `This cohort isn't ready yet: ${blockers.join(' ')}`
+      : "This cohort isn't ready yet. Check the lessons, then try again.";
+  }
+  if (code === 'STALE_WORKSPACE') return 'Your cohort changed a moment ago. Try again to launch the latest version.';
+  if (code === 'CANNOT_DOWNGRADE_PUBLIC_COHORT') return "This cohort is already public, so it can't be made private again.";
+  if (code === 'WORKSPACE_ARCHIVED') return "This cohort was archived, so it can't be launched.";
+  if (status === 401 || status === 403) return 'Your session ended. Sign in again, then try again.';
+  return 'Something went wrong while launching. Your cohort is safe. Please try again.';
+}
+
+/** Single release path for the builder UI: the server owns the commit; callers refresh the snapshot afterwards. */
+export async function requestCohortRelease(
+  workspaceId: string,
+  mode: ReleaseMode,
+  expectedRevision?: number
+): Promise<ReleaseOutcome> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/cohort-builder/workspaces/${workspaceId}/release`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        expectedRevision: typeof expectedRevision === 'number' ? expectedRevision : undefined,
+      }),
+    });
+  } catch {
+    return { ok: false, message: "We couldn't reach the server. Check your connection and try again." };
+  }
+  let data: { code?: string; receipt?: CohortReleaseReceipt; report?: { blockers?: string[] } } | null = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  if (!response.ok || !data?.receipt) {
+    console.warn('[cohort-release] release failed', { status: response.status, code: data?.code });
+    return { ok: false, message: friendlyReleaseError(response.status, data) };
+  }
+  return { ok: true, receipt: data.receipt };
+}
 
 export interface ReleasePanelProps {
   workspace: CohortWorkspace;
   workspaceId: string;
   revision?: number;
   onNavigateToDestination?: (url: string) => void;
-  initialMode?: 'private_activation' | 'public_publish';
+  /** Called after the server accepted the release, so the host can refresh the canonical snapshot. */
+  onReleased?: (receipt: CohortReleaseReceipt) => void;
+  /** Private is the default; public is an explicit opt-in. */
+  initialMode?: ReleaseMode;
 }
 
 export function ReleasePanel({
@@ -32,196 +86,106 @@ export function ReleasePanel({
   workspaceId,
   revision,
   onNavigateToDestination,
+  onReleased,
   initialMode,
 }: ReleasePanelProps) {
-  const dispatchAction = useDispatchAction<CohortAction>();
+  const released = workspace.release?.status === 'released';
+  const isPubliclyPublished = released && workspace.release?.mode === 'public_publish';
 
-  const isPubliclyPublished =
-    workspace.release?.status === 'released' &&
-    workspace.release?.mode === 'public_publish';
-
-  const [selectedMode, setSelectedMode] = useState<'private_activation' | 'public_publish'>(
+  const [selectedMode, setSelectedMode] = useState<ReleaseMode>(
     isPubliclyPublished ? 'public_publish' : (initialMode ?? 'private_activation')
   );
   const [isReleasing, setIsReleasing] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
-  useFailureToast(releaseError, 'Could not confirm release. Your draft and settings are kept. Check its status before retrying.', 'Release');
+  const [localReceipt, setLocalReceipt] = useState<CohortReleaseReceipt | null>(null);
 
-  // Synchronously compute readiness for current selection
-  const readiness = useMemo(
-    () => validateCohortReadiness(workspace, selectedMode),
-    [workspace, selectedMode]
-  );
+  const readiness = useMemo(() => validateCohortReadiness(workspace, selectedMode), [workspace, selectedMode]);
 
-  const existingReceipt = workspace.release?.status === 'released' ? workspace.release.receipt : null;
-  const destinationUrl = existingReceipt?.destinationUrl || (
-    workspace.release?.cohortId
-      ? workspace.release.mode === 'public_publish'
-        ? `/cohort/${workspace.release.cohortId}`
-        : `/play?cohort=${workspace.release.cohortId}`
-      : null
-  );
-
-  const handleModeChange = (mode: 'private_activation' | 'public_publish') => {
-    if (isPubliclyPublished && mode === 'private_activation') {
-      return; // Cannot downgrade a public cohort
-    }
-    setSelectedMode(mode);
-    setReleaseError(null);
-  };
+  const snapshotReceipt = released ? (workspace.release?.receipt ?? null) : null;
+  const receipt = localReceipt && (!snapshotReceipt || localReceipt.releasedAt >= snapshotReceipt.releasedAt)
+    ? localReceipt
+    : snapshotReceipt;
+  const cohortId = receipt?.cohortId ?? (released ? workspace.release?.cohortId : undefined);
+  const liveMode: ReleaseMode | undefined = receipt?.mode ?? (released ? workspace.release?.mode : undefined);
+  const isLive = Boolean(cohortId);
+  const isPublic = liveMode === 'public_publish';
+  // A live private cohort can still be upgraded to public; a live public one needs no further release.
+  const canRelease = !isLive || (!isPublic && selectedMode === 'public_publish');
 
   const handleRelease = async () => {
     if (!readiness.ready || isReleasing) return;
     setIsReleasing(true);
     setReleaseError(null);
-
-    try {
-      const expectedRevision = revision ?? (workspace as { revision?: number }).revision;
-      const response = await fetch(`/api/cohort-builder/workspaces/${workspaceId}/release`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: selectedMode,
-          expectedRevision: typeof expectedRevision === 'number' ? expectedRevision : undefined,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (data.report?.blockers?.length) {
-          setReleaseError(`Release blocked: ${data.report.blockers.join('; ')}`);
-        } else {
-          setReleaseError(data.message || `Release failed (status ${response.status})`);
-        }
-        setIsReleasing(false);
-        return;
-      }
-
-      if (data.receipt) {
-        // Dispatch local commit_release action to keep local store in sync
-        try {
-          await dispatchAction({
-            type: 'commit_release',
-            mode: selectedMode,
-            candidateHash: data.receipt.contentHash,
-            receipt: data.receipt,
-          });
-        } catch {
-          // Local action dispatch is optimistic/sync; ignore if server already committed
-        }
-
-        if (onNavigateToDestination && data.receipt.destinationUrl) {
-          onNavigateToDestination(data.receipt.destinationUrl);
-        }
-      }
-    } catch (err) {
-      setReleaseError((err as Error).message || 'Network error while attempting release.');
-    } finally {
-      setIsReleasing(false);
+    const expectedRevision = revision ?? (workspace as { revision?: number }).revision;
+    const outcome = await requestCohortRelease(workspaceId, selectedMode, expectedRevision);
+    setIsReleasing(false);
+    if (!outcome.ok) {
+      setReleaseError(outcome.message);
+      return;
+    }
+    setLocalReceipt(outcome.receipt);
+    onReleased?.(outcome.receipt);
+    if (outcome.receipt.mode === 'private_activation') {
+      onNavigateToDestination?.(playUrlFor(outcome.receipt.cohortId));
     }
   };
 
+  const releaseLabel = selectedMode === 'public_publish' ? 'Publish publicly' : 'Start learning';
+
   return (
-    <section
-      id="builder-release"
-      className={styles.releaseSection}
-      aria-label="Cohort Release and Learner Delivery"
-    >
+    <section id="builder-release" className={styles.releaseSection} aria-label="Launch your cohort">
       <div className={styles.releaseHeader}>
         <div className={styles.releaseTitleGroup}>
-          <Rocket size={20} className={styles.releaseIcon} />
-          <h3>Release & Learner Delivery</h3>
+          <Rocket size={20} className={styles.releaseIcon} aria-hidden="true" />
+          <h3>Launch your cohort</h3>
         </div>
-
-        {workspace.release?.status === 'released' ? (
+        {isLive ? (
           <span className={styles.badgeReleased} role="status">
-            <CheckCircle2 size={13} />
-            {workspace.release.mode === 'public_publish' ? 'Published Publicly' : 'Released (Private)'}
+            <CheckCircle2 size={13} aria-hidden="true" />
+            {isPublic ? 'Live and public' : 'Live (only you)'}
           </span>
         ) : readiness.ready ? (
           <span className={styles.badgeReady} role="status">
-            <CheckCircle2 size={13} />
-            Ready for Release
+            <CheckCircle2 size={13} aria-hidden="true" />
+            Ready to launch
           </span>
         ) : (
           <span className={styles.badgeBlocked} role="status">
-            <AlertCircle size={13} />
-            {readiness.blockers.length} Blocker{readiness.blockers.length === 1 ? '' : 's'}
+            <AlertCircle size={13} aria-hidden="true" />
+            {readiness.blockers.length} thing{readiness.blockers.length === 1 ? '' : 's'} to fix
           </span>
         )}
       </div>
 
-      {/* Mode Selector */}
-      <div className={styles.modeSelector} role="radiogroup" aria-label="Release mode">
-        <div
-          role="radio"
-          aria-checked={selectedMode === 'private_activation'}
-          aria-disabled={isPubliclyPublished}
-          tabIndex={isPubliclyPublished ? -1 : 0}
-          className={`${styles.modeCard} ${selectedMode === 'private_activation' ? styles.modeCardActive : ''} ${isPubliclyPublished ? styles.modeDisabled : ''}`}
-          onClick={() => !isPubliclyPublished && handleModeChange('private_activation')}
-          onKeyDown={(e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !isPubliclyPublished) {
-              e.preventDefault();
-              handleModeChange('private_activation');
-            }
-          }}
-        >
-          <div className={styles.modeCardHeader}>
-            <div className={styles.modeIconBadge}>
-              <Lock size={16} strokeWidth={2.4} />
-            </div>
-            <div className={styles.modeRadioRing}>
-              {selectedMode === 'private_activation' && <div className={styles.modeRadioDot} />}
-            </div>
-          </div>
-          <div className={styles.modeTitle}>Start as Learner (Private)</div>
-          <p className={styles.modeDescription}>
-            Activate this cohort privately in your personal account to test and complete quests immediately.
-          </p>
-        </div>
-
-        <div
-          role="radio"
-          aria-checked={selectedMode === 'public_publish'}
-          tabIndex={0}
-          className={`${styles.modeCard} ${selectedMode === 'public_publish' ? styles.modeCardActive : ''}`}
-          onClick={() => handleModeChange('public_publish')}
-          onKeyDown={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              e.preventDefault();
-              handleModeChange('public_publish');
-            }
-          }}
-        >
-          <div className={styles.modeCardHeader}>
-            <div className={styles.modeIconBadge}>
-              <Globe size={16} strokeWidth={2.4} />
-            </div>
-            <div className={styles.modeRadioRing}>
-              {selectedMode === 'public_publish' && <div className={styles.modeRadioDot} />}
-            </div>
-          </div>
-          <div className={styles.modeTitle}>Publish to Directory (Public)</div>
-          <p className={styles.modeDescription}>
-            Publish publicly to the Undone discovery directory with community features and open enrollment.
-          </p>
-        </div>
-      </div>
-
-      {isPubliclyPublished && (
-        <p className={styles.releaseSubnote}>
-          * This cohort has been published publicly. Downgrading public cohorts to private activation is not permitted.
-        </p>
+      {!isPublic && (
+        <label className={styles.publicOptIn}>
+          <input
+            type="checkbox"
+            checked={selectedMode === 'public_publish'}
+            onChange={event => {
+              setSelectedMode(event.target.checked ? 'public_publish' : 'private_activation');
+              setReleaseError(null);
+            }}
+          />
+          <span>
+            <strong>
+              <Globe size={14} aria-hidden="true" /> Also publish publicly
+            </strong>
+            <span>
+              {isLive
+                ? 'List it in Explore so anyone can find and join it.'
+                : 'Off: only you can see it. On: it is listed in Explore so anyone can join.'}{' '}
+              Public cohorts can’t be made private again.
+            </span>
+          </span>
+        </label>
       )}
 
-      {/* Blockers Display */}
       {readiness.blockers.length > 0 && (
         <div className={styles.blockersContainer} role="alert" aria-live="polite">
           <h4 className={styles.blockersTitle}>
-            <AlertCircle size={15} />
-            Readiness Blockers ({readiness.blockers.length})
+            <AlertCircle size={15} aria-hidden="true" />
+            Before you can launch
           </h4>
           <ul className={styles.blockersList}>
             {readiness.blockers.map((blocker, index) => (
@@ -231,12 +195,11 @@ export function ReleasePanel({
         </div>
       )}
 
-      {/* Warnings Display */}
       {readiness.warnings.length > 0 && (
         <div className={styles.warningsContainer} role="status">
           <h4 className={styles.warningsTitle}>
-            <AlertTriangle size={15} />
-            Warnings ({readiness.warnings.length})
+            <AlertTriangle size={15} aria-hidden="true" />
+            Worth a look
           </h4>
           <ul className={styles.warningsList}>
             {readiness.warnings.map((warning, index) => (
@@ -246,75 +209,56 @@ export function ReleasePanel({
         </div>
       )}
 
-      {/* Error Notice */}
-      {/* Existing Release Receipt Information */}
-      {existingReceipt && (
-        <div className={styles.receiptCard}>
-          <p>
-            <strong>Cohort ID:</strong> {existingReceipt.cohortId}
-          </p>
-          <p>
-            <strong>Status:</strong> Released as {existingReceipt.mode === 'public_publish' ? 'Public Cohort' : 'Private Cohort'}
-          </p>
-          <p>
-            <strong>Released At:</strong> {new Date(existingReceipt.releasedAt).toLocaleString()}
-          </p>
-          <p>
-            <strong>Content Hash:</strong> <code>{existingReceipt.contentHash.slice(0, 16)}…</code>
-          </p>
+      {releaseError && (
+        <div className={styles.inlineError} role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <p>{releaseError}</p>
+          <button type="button" onClick={() => void handleRelease()} disabled={isReleasing || !readiness.ready}>
+            <RotateCcw size={14} aria-hidden="true" /> Retry
+          </button>
         </div>
       )}
 
-      {/* Action Buttons */}
+      {receipt && (
+        <p className={styles.releaseSubnote} role="status">
+          Launched {new Date(receipt.releasedAt).toLocaleString()} as a {isPublic ? 'public' : 'private'} cohort.
+        </p>
+      )}
+
       <div className={styles.releaseActionsBar}>
-        <div>
-          {destinationUrl && (
-            <a
-              href={sanitizeHref(destinationUrl)}
-              className={styles.destinationBtn}
-              target="_self"
-              rel="noreferrer"
-            >
-              Enter Cohort ({selectedMode === 'public_publish' ? 'Public View' : '/play'})
-              <ExternalLink size={14} />
+        <div className={styles.releaseLinks}>
+          {cohortId && (
+            <a href={sanitizeHref(playUrlFor(cohortId))} className={styles.destinationBtn}>
+              <Play size={14} aria-hidden="true" /> Start learning
+            </a>
+          )}
+          {cohortId && isPublic && (
+            <a href={sanitizeHref(publicUrlFor(cohortId))} className={styles.destinationBtn}>
+              View public page
             </a>
           )}
         </div>
 
-        <button
-          className={styles.releaseBtn}
-          disabled={!readiness.ready || isReleasing}
-          onClick={() => void handleRelease()}
-          aria-label={
-            workspace.release?.status === 'released'
-              ? 'Update / Re-release Cohort'
-              : selectedMode === 'public_publish'
-              ? 'Publish Cohort'
-              : 'Release & Start Learning'
-          }
-        >
-          {isReleasing ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              Releasing...
-            </>
-          ) : workspace.release?.status === 'released' ? (
-            <>
-              Update / Re-release
-              <ArrowRight size={15} />
-            </>
-          ) : selectedMode === 'public_publish' ? (
-            <>
-              Publish Cohort
-              <Globe size={15} />
-            </>
-          ) : (
-            <>
-              Release & Start Learning
-              <Rocket size={15} />
-            </>
-          )}
-        </button>
+        {canRelease && (
+          <button
+            type="button"
+            className={styles.releaseBtn}
+            disabled={!readiness.ready || isReleasing}
+            onClick={() => void handleRelease()}
+          >
+            {isReleasing ? (
+              <>
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                {selectedMode === 'public_publish' ? 'Publishing…' : 'Starting…'}
+              </>
+            ) : (
+              <>
+                {releaseLabel}
+                {selectedMode === 'public_publish' ? <Globe size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+              </>
+            )}
+          </button>
+        )}
       </div>
     </section>
   );

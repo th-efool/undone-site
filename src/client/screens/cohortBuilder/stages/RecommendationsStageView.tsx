@@ -8,7 +8,6 @@ import { RecommendationResults } from '@/src/client/screens/cohortCreation/compo
 import { RecommendationPending } from '@/src/client/screens/cohortCreation/components/RecommendationPending';
 import { InkUnderline } from '@/src/client/screens/cohortCreation/components/InkUnderline';
 import styles from '@/src/client/screens/cohortCreation/components/RecommendationResults.module.css';
-import type { useCreation } from '@/src/client/screens/cohortCreation/hooks/useCreation';
 import type { EntityRef } from 'interaction-builder/core';
 
 export interface RecommendationsStageViewProps {
@@ -148,26 +147,11 @@ export function RecommendationsStageView({
     );
   }
 
-  // 3. Queued or running state (or initial state): render RecommendationPending and 'Create my own cohort'
-  const creationAdapter = {
-    snapshot: {
-      status: 'running' as const,
-      error: null,
-      query: workspace.intent,
-    },
-    cancel: () => {
-      void dispatchAction({ type: 'close_panel' });
-    },
-    runQuery: () => {},
-    queryPending: false,
-  } as unknown as ReturnType<typeof useCreation>;
-
+  // 3. Queued/running: the screen normally keeps the chat layout while searching, so this is only a
+  // fallback. Skipping ahead is the one way forward; there is no separate cancel.
   return (
     <div className={styles.results}>
-      <RecommendationPending
-        creation={creationAdapter}
-        initialQuery={workspace.intent}
-      />
+      <RecommendationPending query={workspace.intent} />
       <footer className={styles.create} style={{ marginTop: 24 }}>
         <span className={styles.compass}>
           <Compass size={26} strokeWidth={1.5} aria-hidden="true" />

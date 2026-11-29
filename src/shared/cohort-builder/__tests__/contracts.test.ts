@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cohortWorkspaceSchema, planCohortAction, type CohortWorkspace } from '../contracts';
+import { computeSourceEvidenceFingerprint } from '../creation-state';
 
 const workspaceId = '00000000-0000-4000-8000-000000000001';
 const base = (): CohortWorkspace => cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Draft', intent: 'Learn TypeScript', audience: 'Beginner', dailyMinutes: 20, lessons: [
@@ -126,20 +127,41 @@ describe('conversational co-design transitions', () => {
       expect(planCohortAction(chat(), { type: 'choose_starting_point', choice }, context).nextState.journey?.branch).toBe(expectedBranch);
     }
   });
-  it('preserves chat step when adding or drafting lessons and rejects open_review from chat', () => {
+  it('opens review on the first lesson drafted in chat and stays there for later lessons', () => {
     const action = { type: 'add_lesson' as const, title: 'Foundations', objective: 'Apply foundations' };
     const drafted = planCohortAction(chat(), action, context).nextState;
-    expect(drafted.journey?.step).toBe('chat');
+    expect(drafted.journey?.step).toBe('review');
     expect(drafted.lessons).toHaveLength(1);
     expect(drafted.processing.status).toBe('idle');
 
-    // open_review from chat is strictly forbidden (must go through material processing -> ready -> review)
-    expect(() => planCohortAction(drafted, { type: 'open_review' }, context)).toThrow(
-      'INVALID_JOURNEY_TRANSITION'
-    );
+    const second = planCohortAction(drafted, { type: 'add_lesson', title: 'Practice', objective: 'Apply practice' }, context).nextState;
+    expect(second.journey?.step).toBe('review');
+    expect(second.lessons.map(lesson => lesson.title)).toEqual(['Foundations', 'Practice']);
+
+    // A chat with no complete build still cannot jump to review through open_review.
     expect(() => planCohortAction(chat(), { type: 'open_review' }, context)).toThrow(
       'INVALID_JOURNEY_TRANSITION'
     );
+  });
+  it('keeps the chat step when a lesson is added while a build is running', () => {
+    const building = chat();
+    building.processing = { status: 'queued', stage: 'acquisition', generation: 1, sourceFingerprint: null, error: null };
+    const drafted = planCohortAction(building, { type: 'add_lesson', title: 'Foundations', objective: 'Apply foundations' }, context).nextState;
+    expect(drafted.journey?.step).toBe('chat');
+  });
+  it('opens review from chat once the build is complete (Resume review)', () => {
+    const built = cohortWorkspaceSchema.parse({
+      schemaVersion: 1, title: 'Systems', intent: 'Learn consensus', audience: '', dailyMinutes: 20,
+      sources: [{ id: 'source-1', version: 0, label: 'Notes', text: 'Quorums overlap.', checksum: 'a'.repeat(64), state: 'ready' }],
+      chunks: [{ id: 'chunk-1', sourceId: 'source-1', sourceVersion: 0, start: 0, end: 16, text: 'Quorums overlap.', checksum: 'b'.repeat(64) }],
+      lessons: [{ id: 'lesson-1', version: 0, title: 'Quorums', objective: 'Explain quorum overlap', sourceChunkIds: ['chunk-1'], pinned: false }],
+      processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: null, error: null },
+      journey: { version: 1, step: 'chat', branch: 'have_material', processingStarted: true, intentVersion: 0 },
+    });
+    built.processing.sourceFingerprint = computeSourceEvidenceFingerprint(built);
+    const opened = planCohortAction(built, { type: 'open_review' }, context).nextState;
+    expect(opened.journey?.step).toBe('review');
+    expect(opened.lessons).toEqual(built.lessons);
   });
   it.each(['chat', 'review'] as const)('generates a guide directly from %s', step => {
     const state: CohortWorkspace = chat(); state.journey!.step = step;

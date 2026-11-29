@@ -4,6 +4,7 @@ import { useSession } from 'next-auth/react';
 import { useDispatchAction, useInteractionState } from '@/src/client/interaction/hooks';
 import type { CohortAction, CohortSource, CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
 import { formatYoutubeTimestamp } from '@/src/shared/cohort-builder/youtube-transcript';
+import { INTAKE_LIMITS, describeIntakeError, formatBytes, intakeCodeForStatus } from '@/src/shared/cohort-builder/intake';
 import styles from './CohortBuilder.module.css';
 import { CohortDraftProvider, useCohortDrafts } from './draft-context';
 
@@ -26,8 +27,8 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
 
   async function upload() {
     if (!file || !ownerId || busy) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setError('PDF exceeds 2 MiB. Choose a smaller document.');
+    if (file.size > INTAKE_LIMITS.pdfUploadBytes) {
+      setError('PDF_SIZE_LIMIT');
       return;
     }
     const attempt = ticket.current ?? {
@@ -51,14 +52,15 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
         },
       });
       if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.code ?? 'UPLOAD_UNAVAILABLE');
+        const result = await response.json().catch(() => null);
+        throw new Error(typeof result?.code === 'string' ? result.code : intakeCodeForStatus(response.status));
       }
       ticket.current = null;
       setFile(null);
       setLabel('');
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'UPLOAD_UNAVAILABLE');
+      // Network failures surface as TypeError; codes come from the route.
+      setError(problem instanceof Error && /^[A-Z_]+$/.test(problem.message) ? problem.message : 'NETWORK');
     } finally {
       setBusy(false);
     }
@@ -78,7 +80,7 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
           }}
           maxLength={300}
         />
-        <label htmlFor="builder-pdf">PDF file (2 MiB maximum)</label>
+        <label htmlFor="builder-pdf">PDF file (up to {formatBytes(INTAKE_LIMITS.pdfUploadBytes)})</label>
         <input
           id="builder-pdf"
           type="file"
@@ -90,8 +92,8 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
           }}
         />
         <p>
-          Readable text only, up to 200 pages. No OCR. Scanned, encrypted, or partly unreadable
-          documents are rejected. Unacknowledged files stay here until you leave this page.
+          PDFs with selectable text, up to 200 pages. Scanned or password-protected PDFs can’t be
+          read; paste their text instead.
         </p>
         <button disabled={!file} onClick={() => void upload()}>
           {busy ? 'Uploading PDF…' : 'Add PDF source'}
@@ -100,15 +102,15 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
 
       {error && (
         <div role="alert">
-          <p>{error}. The selected file is retained; retry uses the same submission identity.</p>
+          <p>{describeIntakeError(error).message} Your file is still selected.</p>
           {error === 'STALE_WORKSPACE' && (
             <button
               onClick={() => {
                 ticket.current = null;
-                setError('Review current workspace, then submit the retained file again.');
+                setError('STALE_WORKSPACE_RESET');
               }}
             >
-              Use current revision for next attempt
+              Try again with the latest version
             </button>
           )}
         </div>
@@ -159,8 +161,7 @@ export const WebConnectorCard = memo(function WebConnectorCard({
         maxLength={2048}
       />
       <p>
-        Public HTTPS, UTF-8 HTML or text, at most 1 MiB. No logins, scripts, compressed
-        responses, or exhaustive article-coverage guarantee.
+        Public web pages that don’t need a login.
       </p>
       <button disabled={!url.trim()} onClick={handleAcquire}>
         Add web source
@@ -251,8 +252,8 @@ export const YoutubeConnectorCard = memo(function YoutubeConnectorCard({
         <option value="automatic">Auto-generated (automatic)</option>
       </select>
       <p>
-        Public individual YouTube videos with accessible caption tracks only, up to 4 hours.
-        No playlists, livestreams, or private videos.
+        Public YouTube videos with captions, up to 4 hours. Playlists, livestreams, and private
+        videos can’t be added here.
       </p>
       <button disabled={!url.trim()} onClick={handleAcquire}>
         Add YouTube source
@@ -346,8 +347,7 @@ export const GithubConnectorCard = memo(function GithubConnectorCard({
         placeholder="README.md&#10;src/index.ts"
       />
       <p>
-        Public HTTPS GitHub repositories only, up to 25 text/code files (max 500 KB per file, 2
-        MiB total). No binary files, archives, lockfiles, or private repositories.
+        Public GitHub projects. We read up to 25 text or code files (about 2 MB in total).
       </p>
       <button disabled={!url.trim()} onClick={handleAcquire}>
         Add GitHub source
@@ -439,7 +439,7 @@ function InnerExternalSources() {
       ) : capabilities.youtubeUnavailableReason ? (
         <div role="note" aria-label="YouTube unavailable">
           <p>
-            YouTube transcript ingestion is currently unavailable ({capabilities.youtubeUnavailableReason}).
+            Adding YouTube videos is unavailable right now.
           </p>
         </div>
       ) : null}
@@ -453,7 +453,7 @@ function InnerExternalSources() {
       ) : capabilities.githubUnavailableReason ? (
         <div role="note" aria-label="GitHub unavailable">
           <p>
-            GitHub repository ingestion is currently unavailable ({capabilities.githubUnavailableReason}).
+            Adding GitHub projects is unavailable right now.
           </p>
         </div>
       ) : null}

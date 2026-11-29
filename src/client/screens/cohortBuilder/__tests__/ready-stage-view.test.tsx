@@ -112,10 +112,12 @@ describe('ReadyStageView (Incident G2 Back repair and Action Gates)', () => {
     expect(screen.getByText('Build not complete')).toBeTruthy();
 
     // Primary action and review buttons are disabled
-    const feedBtn = screen.getByRole('button', { name: /Review and activate/i });
-    const reviewBtn = screen.getByRole('button', { name: /Review cohort/i });
+    const feedBtn = screen.getByRole('button', { name: /Start learning/i });
+    const reviewBtn = screen.getByRole('button', { name: /Review & polish/i });
     expect((feedBtn as HTMLButtonElement).disabled).toBe(true);
     expect((reviewBtn as HTMLButtonElement).disabled).toBe(true);
+    // A disabled primary action always says why.
+    expect(screen.getByText('Available when your cohort finishes building.')).toBeTruthy();
 
     // Back to material button is NOT disabled
     const backBtn = screen.getByRole('button', { name: /Back to material/i });
@@ -156,36 +158,23 @@ describe('ReadyStageView (Incident G2 Back repair and Action Gates)', () => {
     expect(dispatchedActions).toEqual([{ type: 'open_materials' }]);
   });
 
-  it('3. When ready is true, Review and Feed actions are enabled and dispatch expected actions', async () => {
+  it('3. When ready is true, Start learning and Review & polish are enabled; review dispatches open_review', async () => {
     const ws = createReadyWorkspace();
     render(<ReadyStageView workspace={ws} dispatchAction={mockDispatchAction} />);
 
     expect(screen.getByText('Processed')).toBeTruthy();
 
-    const feedBtn = screen.getByRole('button', { name: /Review and activate/i });
-    const reviewBtn = screen.getByRole('button', { name: /Review cohort/i });
+    const startBtn = screen.getByRole('button', { name: /Start learning/i });
+    const reviewBtn = screen.getByRole('button', { name: /Review & polish/i });
 
-    expect((feedBtn as HTMLButtonElement).disabled).toBe(false);
+    expect((startBtn as HTMLButtonElement).disabled).toBe(false);
     expect((reviewBtn as HTMLButtonElement).disabled).toBe(false);
 
-    // Test Review click
     await act(async () => {
       fireEvent.click(reviewBtn);
     });
 
-    expect(dispatchedActions).toContainEqual({ type: 'open_review' });
-
-    dispatchedActions = [];
-
-    // Test Feed click (prepare_release then open_review)
-    await act(async () => {
-      fireEvent.click(feedBtn);
-    });
-
-    expect(dispatchedActions).toEqual([
-      { type: 'prepare_release', mode: 'private_activation' },
-      { type: 'open_review' },
-    ]);
+    expect(dispatchedActions).toEqual([{ type: 'open_review' }]);
   });
 
   it('4. Header copy is truthful based on ready state', () => {
@@ -206,17 +195,52 @@ describe('ReadyStageView (Incident G2 Back repair and Action Gates)', () => {
     expect(screen.getByText('Your learning experience is ready')).toBeTruthy();
   });
 
-  it('5. Activation aborts open_review if prepare_release returns false', async () => {
-    actionResults['prepare_release'] = false;
-    const ws = createReadyWorkspace();
-    render(<ReadyStageView workspace={ws} dispatchAction={mockDispatchAction} />);
-
-    const feedBtn = screen.getByRole('button', { name: /Review and activate/i });
-    await act(async () => {
-      fireEvent.click(feedBtn);
+  it('5. Start learning shows an inline error with Retry when the release fails, and never dispatches journey actions', async () => {
+    const originalFetch = global.fetch;
+    const receipt = { effectKey: 'e'.repeat(64), cohortId: 'cohort-1', workspaceId: 'ws', contentHash: 'a'.repeat(64), mode: 'private_activation', releasedAt: '2026-11-29T00:00:00.000Z', destinationUrl: '/play?cohort=cohort-1' };
+    const responses = [
+      { ok: false, status: 409, body: { code: 'STALE_WORKSPACE', message: 'STALE_WORKSPACE: revision mismatch' } },
+      { ok: true, status: 200, body: { success: true, receipt, revision: 4 } },
+    ];
+    global.fetch = vi.fn(async () => {
+      const next = responses.shift()!;
+      return { ok: next.ok, status: next.status, json: async () => next.body } as Response;
     });
+    const navigate = vi.fn();
+    try {
+      render(<ReadyStageView workspace={createReadyWorkspace()} workspaceId="ws" dispatchAction={mockDispatchAction} onNavigateToDestination={navigate} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Start learning/i }));
+      });
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toContain('Your cohort changed a moment ago');
+      expect(alert.textContent).not.toContain('STALE_WORKSPACE');
+      expect(navigate).not.toHaveBeenCalled();
 
-    expect(dispatchedActions).toEqual([{ type: 'prepare_release', mode: 'private_activation' }]);
-    expect(dispatchedActions).not.toContainEqual({ type: 'open_review' });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+      });
+      expect(navigate).toHaveBeenCalledWith('/play?cohort=cohort-1');
+      expect(dispatchedActions).toEqual([]);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('6. Already released: Start learning goes straight to /play without another release', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn();
+    const navigate = vi.fn();
+    try {
+      const ws = createReadyWorkspace({ release: { status: 'released', mode: 'private_activation', cohortId: 'cohort-7' } });
+      render(<ReadyStageView workspace={ws} workspaceId="ws" dispatchAction={mockDispatchAction} onNavigateToDestination={navigate} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Start learning/i }));
+      });
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith('/play?cohort=cohort-7');
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

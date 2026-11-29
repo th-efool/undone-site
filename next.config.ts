@@ -31,7 +31,11 @@ const nextConfig: NextConfig = {
     : {}),
   serverExternalPackages: [],
   outputFileTracingIncludes: {
-    '/.well-known/workflow/**': ['./src/server/domain/cohort-creation/materials/pdf-parser.worker.mjs', './node_modules/pdfjs-dist/legacy/build/**'],
+    '/.well-known/workflow/**': [
+      './src/server/domain/cohort-creation/materials/pdf-parser.worker.mjs',
+      './node_modules/pdfjs-dist/legacy/build/**',
+      './src/server/domain/cohort-builder/source-web.worker.mjs',
+    ],
   },
   transpilePackages: ['es-toolkit'],
   experimental: {
@@ -46,6 +50,17 @@ const nextConfig: NextConfig = {
       '@radix-ui/react-dialog',
       '@radix-ui/react-tooltip',
     ],
+  },
+  async redirects() {
+    if (isMobileBuild) {
+      return [];
+    }
+    // Legacy cohort-creation entry points; the builder lives at /quest/start.
+    return [
+      { source: '/create-cohort/:path*', destination: '/quest/start', permanent: false },
+      { source: '/quest/new', destination: '/quest/start', permanent: false },
+      { source: '/quest/draft/:draftId', destination: '/quest/start', permanent: false },
+    ];
   },
   async headers() {
     if (isMobileBuild) {

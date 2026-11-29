@@ -1,4 +1,4 @@
-import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
+import { getCreationOwner, resolveCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { acceptCohortIntake } from '@/src/server/infrastructure/db/postgres/cohort-intake';
 import { cohortIntakeEnabled } from '@/src/shared/cohort-builder/intake';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
@@ -22,7 +22,12 @@ export async function POST(request: Request) {
     logger.warn(`Rejected intake POST: INVALID_ORIGIN (${request.headers.get('origin')})`);
     return reply({ code: 'INVALID_ORIGIN' }, 403);
   }
-  const ownerId = await getCreationOwner();
+  const owner = await resolveCreationOwner();
+  if (owner.status === 'unavailable') {
+    logger.warn('Rejected intake POST: account lookup unavailable');
+    return reply({ code: 'INTAKE_UNAVAILABLE' }, 503);
+  }
+  const ownerId = owner.status === 'ok' ? owner.ownerId : null;
   if (!ownerId) {
     logger.warn('Rejected intake POST: UNAUTHORIZED (missing creation owner)');
     devLogger.recordIssue({
@@ -36,6 +41,19 @@ export async function POST(request: Request) {
   if (!cohortIntakeEnabled(ownerId, process.env)) {
     logger.warn(`Rejected intake POST: INTAKE_DISABLED for ownerId=${ownerId}`);
     return reply({ code: 'INTAKE_DISABLED' }, 403);
+  }
+  // Per-owner creation budget (idempotent retries count too). Fails open if the limiter store is down.
+  try {
+    const { rateLimiterService } = await import('@/src/server/domain/messaging/rate-limiter.service');
+    const limit = await rateLimiterService.checkRateLimit(`ratelimit:cohort-intake:${ownerId}`, 12, 600);
+    if (!limit.allowed) {
+      return Response.json(
+        { code: 'RATE_LIMITED', error: 'You’re creating cohorts quickly. Try again in a minute.' },
+        { status: 429, headers: { 'Cache-Control': 'private, no-store', ...rateLimiterService.createHeaders(limit) } },
+      );
+    }
+  } catch (error) {
+    logger.warn('Intake rate limiter unavailable; allowing request', error);
   }
   const reader = request.body?.getReader();
   if (!reader) return reply({ code: 'INVALID_INPUT' }, 400);
@@ -59,7 +77,9 @@ export async function POST(request: Request) {
     const accepted = await acceptCohortIntake(ownerId, body);
     logger.timeEnd(`acceptIntake:${ownerId}`, 1500);
     logger.info(`Intake accepted successfully! Workspace ID: ${accepted.workspaceId}`);
-    await dispatchInteractionExecution();
+    // The intake is committed; a wake-up failure must not turn it into an error (recovery picks it up).
+    await dispatchInteractionExecution().catch(dispatchError =>
+      logger.error('Dispatch failed after intake commit', dispatchError));
     return reply(accepted, 202);
   }
   catch (error: any) {

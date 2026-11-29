@@ -1,4 +1,4 @@
-import type { Prisma } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { InteractionRepository } from 'interaction-builder/runtime';
 import { checkUserConcurrency, reserveModelTurnBudget } from '@/src/server/domain/cohort-builder/budget-policy';
 
@@ -41,4 +41,52 @@ export async function admitPendingAssistantMessage(tx: Prisma.TransactionClient,
     protocolVersion: 1, type: 'run.changed', revision: null,
     payload: { run: { id: run.id, workspaceId, triggeringMessageId: run.triggeringMessageId, status: run.status } } } });
   return run;
+}
+
+/**
+ * Admission inside another transaction is best-effort (budget or concurrency limits may refuse it).
+ * Log instead of silently swallowing so a stuck "pending" message is diagnosable; the stale sweep below retries.
+ */
+export function logAdmissionFailure(workspaceId: string) {
+  return (error: unknown) => {
+    const code = error instanceof Error ? error.message : String(error);
+    console.warn(`[assistant-queue] admission deferred for workspace ${workspaceId}: ${code}`);
+    return null;
+  };
+}
+
+/**
+ * Admits user messages that have waited longer than `olderThanMs` with no run while the workspace has no
+ * active run. Without this, a message refused at send time (budget/concurrency) would stay pending forever.
+ * Each workspace is admitted in its own transaction with SKIP LOCKED so busy workspaces are never blocked.
+ */
+export async function admitStalePendingMessages(
+  prisma: PrismaClient,
+  { olderThanMs = 15_000, limit = 10 }: { olderThanMs?: number; limit?: number } = {}
+): Promise<number> {
+  const cutoff = new Date(Date.now() - olderThanMs);
+  const candidates = await prisma.$queryRaw<Array<{ workspaceId: string }>>`
+    SELECT DISTINCT m."workspaceId" FROM interaction_messages m
+    JOIN interaction_workspaces w ON w.id = m."workspaceId" AND w.lifecycle = 'active'
+    WHERE m.role = 'user' AND m."createdAt" < ${cutoff}
+      AND NOT EXISTS (SELECT 1 FROM interaction_runs r WHERE r."workspaceId" = m."workspaceId" AND r."triggeringMessageId" = m.id)
+      AND NOT EXISTS (SELECT 1 FROM interaction_requests q WHERE q."workspaceId" = m."workspaceId"
+        AND q.operation = 'assistantSchedulingSuppressed' AND q."requestId" = m.id)
+      AND NOT EXISTS (SELECT 1 FROM interaction_runs a WHERE a."workspaceId" = m."workspaceId" AND a.status IN ('queued', 'running'))
+    LIMIT ${limit}`;
+  let admitted = 0;
+  for (const { workspaceId } of candidates) {
+    try {
+      const run = await prisma.$transaction(async tx => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM interaction_workspaces WHERE id = ${workspaceId} FOR UPDATE SKIP LOCKED`;
+        if (!locked[0]) return null;
+        return admitPendingAssistantMessage(tx, workspaceId);
+      });
+      if (run) admitted += 1;
+    } catch (error) {
+      logAdmissionFailure(workspaceId)(error);
+    }
+  }
+  return admitted;
 }

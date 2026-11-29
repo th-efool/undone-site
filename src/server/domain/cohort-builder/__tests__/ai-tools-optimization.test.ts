@@ -33,8 +33,11 @@ describe('AI Tools Optimization & Stage Filtering', () => {
     expect(keys).toContain('add_web_source');
     expect(keys).toContain('add_youtube_source');
     expect(keys).toContain('add_pdf_source');
-    expect(keys).not.toContain('draft_curriculum');
-    expect(keys).not.toContain('add_lesson');
+    expect(keys).toContain('draft_curriculum');
+    expect(keys).toContain('add_lesson');
+    expect(keys).toContain('edit_presentation');
+    expect(keys).not.toContain('begin_material_processing');
+    expect(keys).not.toContain('commit_release');
   });
 
   it('filters tools strictly for the material_input stage', () => {
@@ -81,13 +84,34 @@ describe('AI Tools Optimization & Stage Filtering', () => {
     expect(Object.keys(publishedTools)).not.toContain('commit_release');
   });
 
-  it('returns all tools when stage is undefined or unknown (backwards compatibility)', () => {
-    const tools = createCohortAiTools(baseDeps);
-    const keys = Object.keys(tools);
-    expect(keys.length).toBeGreaterThanOrEqual(25);
-    expect(keys).toContain('add_youtube_source');
-    expect(keys).toContain('edit_lesson');
-    expect(keys).toContain('commit_release');
+  it('falls back to a safe read-only (empty) tool set when stage is undefined or unknown', () => {
+    expect(Object.keys(createCohortAiTools(baseDeps))).toEqual([]);
+    expect(Object.keys(createCohortAiTools({ ...baseDeps, stage: 'not_a_stage' }))).toEqual([]);
+  });
+
+  it('never offers commit_release in any stage', () => {
+    for (const stage of ['chat', 'recommendations', 'starting_point', 'discovery', 'goal_setup', 'material_input', 'processing', 'ready', 'review', 'published']) {
+      expect(Object.keys(createCohortAiTools({ ...baseDeps, stage }))).not.toContain('commit_release');
+    }
+  });
+
+  it('lists only offered tools in the prompt', () => {
+    const chat = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'T', intent: 'Learn knitting', audience: '', dailyMinutes: 20, lessons: [],
+      journey: { version: 1, step: 'processing', branch: 'have_material', processingStarted: true, intentVersion: 0 } });
+    const prompt = cohortAssistantPrompt(chat, 1);
+    expect(prompt).toContain('- retry_text_job:');
+    expect(prompt).not.toContain('- draft_curriculum:');
+    expect(prompt).not.toContain('- start_search:');
+    expect(prompt).not.toContain('commit_release');
+  });
+
+  it('caps drafted lessons and objective length', () => {
+    const tools = createCohortAiTools({ ...baseDeps, stage: 'chat' }) as any;
+    const schema = tools.draft_curriculum.inputSchema;
+    const lesson = { title: 'Intro', objective: 'Do a thing.' };
+    expect(schema.safeParse({ lessons: Array.from({ length: 12 }, () => lesson) }).success).toBe(true);
+    expect(schema.safeParse({ lessons: Array.from({ length: 13 }, () => lesson) }).success).toBe(false);
+    expect(schema.safeParse({ lessons: [{ title: 'Intro', objective: 'x'.repeat(201) }] }).success).toBe(false);
   });
 
   it('limits source excerpt budget to 2000 chars in early stages and 240 chars after lessons are created', () => {

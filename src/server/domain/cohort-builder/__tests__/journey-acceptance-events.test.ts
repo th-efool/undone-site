@@ -248,7 +248,8 @@ describe('Checkpoint 1: Canonical Journey Acceptance and Events', () => {
       const claimed = await claimTextJob(sql, 'worker-fail-test', now, 10_000);
       expect(claimed).not.toBeNull();
 
-      const failed = await port.transaction(tx => failJourneyJob(tx, claimed!, 'AI_RATE_LIMIT', now));
+      // A terminal (non-transient) code; rate limits are requeued with backoff instead.
+      const failed = await port.transaction(tx => failJourneyJob(tx, claimed!, 'DISCOVERY_REJECTED', now));
       expect(failed).toBe(true);
 
       // Verify job is marked failed
@@ -257,7 +258,7 @@ describe('Checkpoint 1: Canonical Journey Acceptance and Events', () => {
         [claimed!.id]
       )).rows[0];
       expect(jobRow.status).toBe('failed');
-      expect(jobRow.errorCode).toBe('AI_RATE_LIMIT');
+      expect(jobRow.errorCode).toBe('DISCOVERY_REJECTED');
 
       // Verify workspace projection updated with status failed
       const wsRow = (await sql.query(
@@ -446,8 +447,13 @@ describe('Checkpoint 1: Canonical Journey Acceptance and Events', () => {
       );
       await enqueueJourneyJobPlan(port, workspaceId, state);
 
+      // Inactive workspaces are never claimed.
+      expect(await claimTextJob(sql, 'worker-inactive', now, 10_000)).toBeNull();
+      // A job claimed while active must still be rejected once the workspace becomes inactive.
+      await sql.query(`UPDATE "interaction_workspaces" SET "lifecycle" = 'active' WHERE "id" = $1`, [workspaceId]);
       const claimed = await claimTextJob(sql, 'worker-inactive', now, 10_000);
       expect(claimed).not.toBeNull();
+      await sql.query(`UPDATE "interaction_workspaces" SET "lifecycle" = 'paused' WHERE "id" = $1`, [workspaceId]);
 
       const items = [{ id: 'item-1', label: 'Item 1', url: 'https://undone.app/1' }];
       const artifact = await retainJourneyArtifact(sql, claimed!, items);

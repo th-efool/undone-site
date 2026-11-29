@@ -6,7 +6,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
 const render = (ui: React.ReactNode) => testingRender(<ToastProvider>{ui}</ToastProvider>);
 import { CohortIntakeScreen } from '../CohortIntakeScreen';
-import { saveIntakeDraft } from '../intake-draft';
+import { readIntakeDraft, saveIntakeDraft } from '../intake-draft';
 
 const draft = {
   requestId: '54103d7b-2709-4dd6-bb18-522f96b97241',
@@ -22,10 +22,7 @@ beforeEach(() => {
   assignMock = vi.fn();
   Object.defineProperty(window, 'location', {
     configurable: true,
-    value: {
-      href: 'http://localhost:3000/',
-      assign: assignMock,
-    },
+    value: { href: 'http://localhost:3000/', search: '', assign: assignMock },
     writable: true,
   });
 });
@@ -35,12 +32,13 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-it('submits valid intake and assigns location on success', async () => {
-  saveIntakeDraft(draft, 'owner-1');
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ workspaceId: 'ws-12345' }),
-  });
+const failWith = (code: string, status = 503) =>
+  vi.fn().mockResolvedValue({ ok: false, status, json: async () => ({ code }) });
+
+it('submits a submitted draft, navigates, and clears every stored copy of the intent', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
+  sessionStorage.setItem('undone:landing-query', 'stale landing query');
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ workspaceId: 'ws-12345' }) });
   global.fetch = fetchMock;
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
@@ -50,118 +48,125 @@ it('submits valid intake and assigns location on success', async () => {
       '/api/cohort-builder/intake',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...draft, expectedOwnerId: 'owner-1' }),
-      })
+        signal: expect.anything(),
+      }),
     );
     expect(assignMock).toHaveBeenCalledWith('/quest/build/ws-12345');
   });
+  expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
+  expect(sessionStorage.getItem('undone:landing-query')).toBeNull();
 });
 
-it('retains failed intake without sending the user to the legacy creator', async () => {
+it('does not auto-submit a half-typed draft; it pre-fills the prompt instead', async () => {
   saveIntakeDraft(draft, 'owner-1');
-  global.fetch = vi.fn().mockResolvedValue({
-    ok: false,
-    json: async () => ({ code: 'DURABLE_DRIVER_REQUIRED' }),
-  });
+  const fetchMock = vi.fn();
+  global.fetch = fetchMock;
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
 
   await waitFor(() => {
-    expect(screen.getByRole('alert').textContent).toContain('Could not confirm creation. Your saved input is kept; use Retry to check again.');
-    expect(screen.queryByRole('link', { name: /existing creator/i })).toBeNull();
+    const input = screen.getByRole('textbox', { name: 'What do you want to learn about?' }) as HTMLTextAreaElement;
+    expect(input.value).toBe('Learn distributed systems');
+  });
+  expect(fetchMock.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(0);
+  // Clean start page: no fake chat bubble, no pane tabs, no placeholder avatar.
+  expect(screen.queryByText(/I’m looking for something new to learn/)).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Builder views' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Open your account' })).toBeNull();
+});
+
+it('shows a plain-language error with Try again for retryable failures, never the raw code', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
+  global.fetch = failWith('DURABLE_DRIVER_REQUIRED');
+
+  render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
+
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Your words are saved');
+  expect(alert.textContent).not.toContain('DURABLE_DRIVER_REQUIRED');
+  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  expect(readIntakeDraft('owner-1')?.prompt).toBe('Learn distributed systems');
+});
+
+it('shows errors in plan mode too (not hidden behind the centered handoff)', async () => {
+  saveIntakeDraft({ ...draft, mode: 'plan' }, 'owner-1', { submitted: true });
+  global.fetch = failWith('INTAKE_UNAVAILABLE');
+
+  render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
+
+  expect((await screen.findByRole('alert')).textContent).toContain('try again');
+  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+});
+
+it('offers Edit instead of Retry for non-retryable codes and returns to the pre-filled prompt', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
+  global.fetch = failWith('SESSION_CHANGED', 409);
+
+  render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
+
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
+  await waitFor(() => {
+    const input = screen.getByRole('textbox', { name: 'What do you want to learn about?' }) as HTMLTextAreaElement;
+    expect(input.value).toBe('Learn distributed systems');
   });
 });
 
-it('displays error and does NOT offer legacy alternative when draft has source text', async () => {
-  const draftWithSource = {
-    ...draft,
-    source: {
-      label: 'Pasted text',
-      text: 'Specialized source text research notes',
-    },
-  };
-  saveIntakeDraft(draftWithSource, 'owner-1');
+it('survives an HTML 502 page without crashing', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
   global.fetch = vi.fn().mockResolvedValue({
     ok: false,
-    json: async () => ({ code: 'DURABLE_DRIVER_REQUIRED' }),
+    status: 502,
+    text: async () => '<html><body>Bad gateway</body></html>',
   });
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
 
-  await waitFor(() => {
-    expect(screen.getByRole('alert').textContent).toContain('Could not confirm creation. Your saved input is kept; use Retry to check again.');
-    expect(screen.getByText(/Retained text: Pasted text/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /continue with existing creator/i })).toBeNull();
-  });
+  expect((await screen.findByRole('alert')).textContent).toContain('Undone is having a moment');
 });
 
-it('displays disabled notice and preserved prompt without a legacy detour', () => {
-  saveIntakeDraft(draft, 'owner-1');
+it('times out into a retryable message', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
+  global.fetch = vi.fn().mockRejectedValue(new DOMException('The operation timed out', 'TimeoutError'));
 
-  render(<CohortIntakeScreen ownerId="owner-1" enabled={false} />);
+  render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
 
-  expect(
-    screen.getByText('New builder intake is unavailable. Existing workspaces remain accessible.')
-  ).toBeTruthy();
-  expect(screen.getAllByText('Learn distributed systems').some(el => el.closest('blockquote'))).toBe(true);
-  expect(screen.queryByRole('link', { name: /existing creator/i })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Return to landing' }).getAttribute('href')).toBe('/#explore');
+  expect((await screen.findByRole('alert')).textContent).toContain('taking longer than usual');
 });
 
-it('retains and displays pasted text label and character count, explains incompatibility, and does NOT offer legacy link when intake is disabled with source text', () => {
-  const draftWithSource = {
+it('disabled: keeps prompt and every attachment, offers Browse cohorts and Discard', () => {
+  saveIntakeDraft({
     ...draft,
-    source: {
-      label: 'Pasted text',
-      text: 'Detailed source text to preserve',
-    },
-  };
-  saveIntakeDraft(draftWithSource, 'owner-1');
+    source: { label: 'Pasted text', text: 'Detailed source text to preserve' },
+    sources: [{
+      id: 'link-1', version: 1, label: 'Intro lecture', text: 'Lecture text', checksum: 'a'.repeat(64), state: 'ready',
+      input: { kind: 'web', url: 'https://example.com/lecture' },
+    }],
+  }, 'owner-1');
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={false} />);
 
-  expect(
-    screen.getByText('New builder intake is unavailable. Existing workspaces remain accessible.')
-  ).toBeTruthy();
+  expect(screen.getByText('Creating new cohorts is paused')).toBeTruthy();
   expect(screen.getAllByText('Learn distributed systems').some(el => el.closest('blockquote'))).toBe(true);
+  expect(screen.getByText('Intro lecture')).toBeTruthy();
   expect(screen.getByText(/Retained text: Pasted text/)).toBeTruthy();
-  expect(
-    screen.getByText('Your input is retained for the new builder. Please retry when creation is available.')
-  ).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /continue with existing creator/i })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Return to landing' }).getAttribute('href')).toBe('/#explore');
+  expect(screen.getByRole('link', { name: /Browse cohorts/ }).getAttribute('href')).toBe('/explore');
+  expect(screen.queryByText(/intake/i)).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
+  expect(screen.getByRole('link', { name: /Browse cohorts/ })).toBeTruthy();
 });
 
-it('clears draft when discard is clicked in enabled state', async () => {
-  saveIntakeDraft(draft, 'owner-1');
-  global.fetch = vi.fn().mockResolvedValue({
-    ok: false,
-    json: async () => ({ code: 'DURABLE_DRIVER_REQUIRED' }),
-  });
+it('clears the draft when Discard is clicked after a failure', async () => {
+  saveIntakeDraft(draft, 'owner-1', { submitted: true });
+  global.fetch = failWith('DURABLE_DRIVER_REQUIRED');
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
 
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   expect(screen.getByRole('textbox', { name: 'What do you want to learn about?' })).toBeTruthy();
   expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
 });
-
-it('clears draft when discard is clicked in disabled state', () => {
-  saveIntakeDraft(draft, 'owner-1');
-
-  render(<CohortIntakeScreen ownerId="owner-1" enabled={false} />);
-
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-
-  expect(screen.getByText(/No pending input/)).toBeTruthy();
-  expect(sessionStorage.getItem('undone:cohort-intake')).toBeNull();
-});
-
-// Use the production notification boundary without changing any draft assertions.

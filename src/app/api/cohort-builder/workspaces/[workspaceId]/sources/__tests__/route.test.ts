@@ -31,6 +31,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
 }));
 
 vi.mock('@/src/server/domain/cohort-builder/source-policy', () => ({
+  PDF_SOURCE_BYTES: 2 * 1024 * 1024,
   assertSourceSchema: (...args: unknown[]) => fake.assertSourceSchema(...args),
   sourceCapability: vi.fn((kind: string) => fake.capabilities[kind] ?? false),
 }));

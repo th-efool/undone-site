@@ -7,30 +7,61 @@ export type AssistantTurnView = { messageId: string; runId: string | null; statu
 
 const FAST_POLL_INTERVAL_MS = 2000;
 const IDLE_POLL_INTERVAL_MS = 20000;
+/** A message the server has not admitted to a run for this long is reported as stalled. */
+export const PENDING_STALL_AFTER_MS = 30000;
+/** Polling backs off to this interval once the only outstanding work is a stalled pending message. */
+const STALLED_POLL_INTERVAL_MS = 10000;
+
+const isRunActive = (status: string) => status === 'running' || status === 'queued';
 
 /** Bounded run diagnostics only; the package store remains workspace authority. */
 export function useAssistantActivity() {
   const state = useInteractionState();
   const [turns, setTurns] = useState<AssistantTurnView[]>([]);
   const [unavailable, setUnavailable] = useState(false);
+  const [stalledMessageId, setStalledMessageId] = useState<string | null>(null);
   const etagRef = useRef<string | null>(null);
+  const turnsRef = useRef<AssistantTurnView[]>([]);
+  /** messageId -> first time (ms) this client saw it as `pending`. */
+  const pendingSinceRef = useRef(new Map<string, number>());
   const currentWorkspaceIdRef = useRef(state?.workspaceId);
-
-  // Reset ETag when switching workspaces
-  if (currentWorkspaceIdRef.current !== state?.workspaceId) {
-    currentWorkspaceIdRef.current = state?.workspaceId;
-    etagRef.current = null;
-  }
 
   useEffect(() => {
     if (!state?.workspaceId) {
       return;
     }
 
+    // Reset ETag and pending tracking when switching workspaces
+    if (currentWorkspaceIdRef.current !== state.workspaceId) {
+      currentWorkspaceIdRef.current = state.workspaceId;
+      etagRef.current = null;
+      turnsRef.current = [];
+      pendingSinceRef.current = new Map();
+    }
+
     const controller = new AbortController();
     let active = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let currentDelay = FAST_POLL_INTERVAL_MS;
+
+    /** Tracks pending age, publishes the stalled message and returns the next poll delay. */
+    const evaluate = (turns: AssistantTurnView[]) => {
+      const now = Date.now();
+      const since = pendingSinceRef.current;
+      const pendingIds = new Set(turns.filter(t => t.status === 'pending').map(t => t.messageId));
+      for (const id of [...since.keys()]) if (!pendingIds.has(id)) since.delete(id);
+      let stalled: string | null = null;
+      let freshPending = false;
+      for (const id of pendingIds) {
+        if (!since.has(id)) since.set(id, now);
+        if (now - since.get(id)! >= PENDING_STALL_AFTER_MS) stalled ??= id;
+        else freshPending = true;
+      }
+      setStalledMessageId(stalled);
+      if (turns.some(t => isRunActive(t.status)) || freshPending) return FAST_POLL_INTERVAL_MS;
+      if (stalled) return STALLED_POLL_INTERVAL_MS;
+      return IDLE_POLL_INTERVAL_MS;
+    };
 
     const scheduleNext = (delay: number) => {
       if (timer) {
@@ -73,6 +104,7 @@ export function useAssistantActivity() {
         if (response.status === 304) {
           if (!controller.signal.aborted) {
             setUnavailable(false);
+            currentDelay = evaluate(turnsRef.current);
             scheduleNext(currentDelay);
           }
           return;
@@ -89,13 +121,11 @@ export function useAssistantActivity() {
 
         const body = await response.json();
         if (!controller.signal.aborted) {
-          setTurns(body.turns ?? []);
+          const nextTurns: AssistantTurnView[] = body.turns ?? [];
+          turnsRef.current = nextTurns;
+          setTurns(nextTurns);
           setUnavailable(false);
-
-          const hasActiveRun = body.turns?.some(
-            (t: AssistantTurnView) => t.status === 'pending' || t.status === 'running' || t.status === 'queued'
-          );
-          currentDelay = hasActiveRun ? FAST_POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS;
+          currentDelay = evaluate(nextTurns);
           scheduleNext(currentDelay);
         }
       } catch {
@@ -137,5 +167,5 @@ export function useAssistantActivity() {
     };
   }, [state?.workspaceId, state?.sequence]);
 
-  return { turns, unavailable };
+  return { turns, unavailable, stalledMessageId };
 }

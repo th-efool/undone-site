@@ -4,7 +4,21 @@ import { cohortAssistantPrompt } from '@/src/server/domain/cohort-builder/contex
 it('responds to an initial topic without mandatory metadata tool calls', () => {
   const state = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Draft', intent: 'Data science', audience: '', dailyMinutes: 20, lessons: [] });
   const prompt = cohortAssistantPrompt(state, 0);
-  expect(prompt).toContain('The initial intent is already saved');
+  expect(prompt).toContain('The initial learning goal is already saved');
   expect(prompt).not.toContain('Update set_intent and edit_presentation immediately');
-  expect(prompt).toContain('YOU MUST EXECUTE THE APPROPRIATE TOOL CALL');
+  // No journey step: read-only fallback, so the prompt lists no tools.
+  expect(prompt).toContain('None this turn');
+});
+
+it('drafts decisively, asks at most one question and matches the user language in chat', () => {
+  const state = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Draft', intent: 'Watercolour for kids', audience: '', dailyMinutes: 20, lessons: [],
+    journey: { version: 1, step: 'chat', branch: null, processingStarted: false, intentVersion: 0 } });
+  const prompt = cohortAssistantPrompt(state, 0);
+  expect(prompt).toContain('call draft_curriculum with 6 to 10 lessons');
+  expect(prompt).toContain('ask at most ONE short question');
+  expect(prompt).toContain('Never interrogate');
+  expect(prompt).toContain('same language the user writes in');
+  expect(prompt).toContain('playful and concrete for kids');
+  expect(prompt).not.toContain('Never call add_lesson');
+  expect(prompt).not.toContain('commit_release');
 });

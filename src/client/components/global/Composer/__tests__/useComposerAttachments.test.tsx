@@ -36,7 +36,7 @@ describe('useComposerAttachments', () => {
 
     await waitFor(() => expect(result.current.isExtracting).toBe(false));
     expect(result.current.links.map((l) => l.status).sort()).toEqual(['error', 'ready']);
-    expect(result.current.errors.join()).toMatch(/Material limit/);
+    expect(result.current.errors.join()).toMatch(/no room left/);
   });
 
   it('ignores duplicate URLs and reports isExtracting while work is pending', async () => {

@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import dynamic from 'next/dynamic';
-import { Check, AlertCircle, ArrowLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import {
   useWorkspaceView,
   useDispatchAction,
@@ -12,6 +11,7 @@ import {
   cohortWorkspaceSchema,
   type CohortWorkspace,
   type CohortAction,
+  type CohortReleaseReceipt,
 } from '@/src/shared/cohort-builder/contracts';
 import {
   STEP_TO_STAGE_MAP,
@@ -42,12 +42,14 @@ import {
 } from './stage-selectors';
 
 import { ReadyStageView } from './stages/ReadyStageView';
+import { PublicationStageView } from './stages/PublicationStageView';
 
-const PublicationStageView = dynamic(
-  () =>
-    import('./stages/PublicationStageView').then(m => m.PublicationStageView),
-  { ssr: false }
-);
+/** Plain-language step names (the shared view model already uses learner-facing labels). */
+function stageDisplayLabel(stage: BuilderStage): string | undefined {
+  return (Object.keys(STEP_TO_STAGE_MAP) as Array<keyof typeof STEP_TO_STAGE_MAP>).find(
+    label => STEP_TO_STAGE_MAP[label] === stage
+  );
+}
 
 export type Stage = BuilderStage;
 export type { ProcessingStep, ProcessingProgress };
@@ -64,6 +66,10 @@ interface CohortWorkspacePaneProps {
   ownerId?: string;
   onSelectLessonForChat: (attached: { entity: EntityRef; label: string }) => void;
   onNavigateToDestination?: (url: string) => void;
+  /** Layout-only switch to the chat; never changes the cohort's journey. */
+  onReturnToChat?: () => void;
+  /** Called after the server accepted a release so the host can refresh the snapshot. */
+  onReleased?: (receipt: CohortReleaseReceipt) => void;
 }
 
 export function CohortWorkspacePane(props: CohortWorkspacePaneProps) {
@@ -82,6 +88,8 @@ function InnerCohortWorkspacePane({
   ownerId: propOwnerId,
   onSelectLessonForChat,
   onNavigateToDestination,
+  onReturnToChat,
+  onReleased,
 }: CohortWorkspacePaneProps) {
   const drafts = useCohortDrafts();
   const interactionState = useInteractionState<CohortWorkspace>();
@@ -98,24 +106,39 @@ function InnerCohortWorkspacePane({
 
   const [inspectedStage, setInspectedStage] = useState<Stage | null>(null);
 
-  if (!workspace) {
-    return <div className={styles.rightPane}>Loading workspace state...</div>;
+  const viewModel = workspace ? deriveCreationViewModel(workspace, inspectedStage, drafts) : null;
+  const violations = viewModel && !viewModel.invariants.valid ? viewModel.invariants.violations.join(', ') : '';
+
+  useEffect(() => {
+    // Technical details stay in the console; the learner sees a plain recovery message.
+    if (violations) console.warn('[cohort-builder] workspace invariants violated:', violations);
+  }, [violations]);
+
+  if (!workspace || !viewModel) {
+    return (
+      <div className={styles.rightPane}>
+        <div className={styles.statePanel} role="status" aria-live="polite">
+          <Loader2 size={22} className={styles.spin} aria-hidden="true" />
+          <h2>Loading your cohort…</h2>
+          <p>This usually takes a second.</p>
+        </div>
+      </div>
+    );
   }
 
-  const viewModel = deriveCreationViewModel(workspace, inspectedStage, drafts);
   const {
     progress,
     effectiveInspectedStage,
     effectiveStage,
     hideStepper,
   } = viewModel;
+  const isPublished = workspace.journey?.step === 'published';
 
   return (
     <main
       className={styles.rightPane}
-      aria-label="Cohort Curriculum Workspace"
+      aria-label="Cohort builder"
     >
-      {/* Workspace Invariant Discrepancy Banner */}
       {!viewModel.invariants.valid && (
         <div
           data-testid="workspace-invariant-banner"
@@ -125,19 +148,20 @@ function InnerCohortWorkspacePane({
           <div className={styles.invariantBannerContent}>
             <AlertCircle size={16} aria-hidden="true" />
             <span>
-              Workspace state discrepancy: {viewModel.invariants.violations.join(', ')}.
+              Something got out of sync while building your cohort. Your sources are safe. Open them to rebuild.
             </span>
           </div>
-          <button
-            type="button"
-            className={styles.resetStageBtn}
-            onClick={() => void dispatchAction({ type: 'close_panel' })}
-          >
-            Return to chat
-          </button>
+          {!isPublished && (
+            <button
+              type="button"
+              className={styles.resetStageBtn}
+              onClick={() => void dispatchAction({ type: 'open_materials' })}
+            >
+              Open sources
+            </button>
+          )}
         </div>
       )}
-      {/* Stepper Navigation */}
       {!hideStepper && (
         <div className={styles.stepperNav}>
           <ol
@@ -152,47 +176,52 @@ function InnerCohortWorkspacePane({
                 : step.isCurrent;
               const isAccessible =
                 step.isComplete || step.isCurrent || step.isFailed;
+              const label = step.label;
+              const status = step.isComplete
+                ? 'done'
+                : step.isFailed
+                  ? 'needs attention'
+                  : isAccessible
+                    ? 'in progress'
+                    : 'locked';
+              const hint = !isAccessible
+                ? `${label} unlocks when the earlier steps finish.`
+                : isInspected
+                  ? `Showing ${label}. Select again to go back to the current step.`
+                  : `Show ${label}`;
               return (
                 <li
                   key={step.label}
-                  role="button"
-                  tabIndex={isAccessible ? 0 : -1}
-                  aria-disabled={!isAccessible || undefined}
-                  data-disabled={!isAccessible || undefined}
                   aria-current={isCurrent ? 'step' : undefined}
                   data-complete={step.isComplete}
                   data-failed={step.isFailed || undefined}
                   data-inspected={isInspected || undefined}
-                  onClick={() => {
-                    if (!isAccessible) return;
-                    setInspectedStage(current =>
-                      current === stepStage ? null : stepStage
-                    );
-                  }}
-                  onKeyDown={e => {
-                    if (!isAccessible) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
+                  data-disabled={!isAccessible || undefined}
+                >
+                  <button
+                    type="button"
+                    className={styles.stepButton}
+                    aria-disabled={!isAccessible || undefined}
+                    title={hint}
+                    aria-label={`${label}, ${status}`}
+                    onClick={() => {
+                      if (!isAccessible) return;
                       setInspectedStage(current =>
                         current === stepStage ? null : stepStage
                       );
-                    }
-                  }}
-                  style={{
-                    cursor: isAccessible ? 'pointer' : 'not-allowed',
-                    opacity: isAccessible ? 1 : 0.45,
-                  }}
-                >
-                  <span>
-                    {step.isComplete ? (
-                      <Check size={13} aria-label="Complete" />
-                    ) : step.isFailed ? (
-                      <AlertCircle size={13} aria-label="Failed" />
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  {step.label}
+                    }}
+                  >
+                    <span aria-hidden="true">
+                      {step.isComplete ? (
+                        <Check size={13} />
+                      ) : step.isFailed ? (
+                        <AlertCircle size={13} />
+                      ) : (
+                        index + 1
+                      )}
+                    </span>
+                    {label}
+                  </button>
                 </li>
               );
             })}
@@ -200,7 +229,6 @@ function InnerCohortWorkspacePane({
         </div>
       )}
 
-      {/* Stage Inspection Banner */}
       {!hideStepper && inspectedStage && (
         <div
           data-testid="stage-inspection-banner"
@@ -208,33 +236,22 @@ function InnerCohortWorkspacePane({
           role="status"
         >
           <span>
-            Inspecting <strong>{inspectedStage}</strong> stage.
+            You’re looking back at <strong>{stageDisplayLabel(inspectedStage) ?? 'an earlier step'}</strong>. Nothing is rebuilt.
           </span>
           <button
             type="button"
             className={styles.resetStageBtn}
-            aria-label="Reset to active stage"
             onClick={() => setInspectedStage(null)}
           >
-            Return to active stage
+            Back to current step
           </button>
         </div>
       )}
 
-      {/* Top starting point tabs for material_input and discovery */}
       {(effectiveStage === 'material_input' ||
         effectiveStage === 'discovery' ||
         effectiveStage === 'goal_setup') && (
         <nav aria-label="Starting point" className={startingStyles.compact}>
-          <button
-            type="button"
-            onClick={() =>
-              void dispatchAction({ type: 'back_to_starting_point' })
-            }
-            aria-label="Back to starting point"
-          >
-            <ArrowLeft size={16} />
-          </button>
           {[
             {
               value: 'have_material' as const,
@@ -253,13 +270,9 @@ function InnerCohortWorkspacePane({
               key={choice.value}
               type="button"
               aria-pressed={choice.active}
-              onClick={async () => {
+              onClick={() => {
                 if (choice.active) return;
-                const backed = await dispatchAction({
-                  type: 'back_to_starting_point',
-                });
-                if (!backed) return;
-                await dispatchAction({
+                void dispatchAction({
                   type: 'choose_starting_point',
                   choice: choice.value,
                 });
@@ -337,6 +350,10 @@ function InnerCohortWorkspacePane({
         <ReadyStageView
           workspace={workspace}
           dispatchAction={dispatchAction}
+          workspaceId={workspaceId}
+          revision={interactionState?.revision}
+          onNavigateToDestination={onNavigateToDestination}
+          onReleased={onReleased}
         />
       )}
       {(effectiveStage === 'curriculum' || effectiveStage === 'review') && (
@@ -348,6 +365,8 @@ function InnerCohortWorkspacePane({
           dispatchAction={dispatchAction}
           onSelectLessonForChat={onSelectLessonForChat}
           onNavigateToDestination={onNavigateToDestination}
+          onReturnToChat={onReturnToChat}
+          onReleased={onReleased}
         />
       )}
       {effectiveStage === 'published' && (

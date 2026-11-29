@@ -11,6 +11,25 @@ export const dynamic = 'force-dynamic';
 
 const MAX_RELEASE_BODY = 64 * 1024;
 
+/** Exact status per release-service error code (never substring matching on messages). */
+const releaseErrorStatus: Record<string, number> = {
+  WORKSPACE_NOT_FOUND: 404,
+  UNAUTHORIZED_OWNER: 403,
+  WORKSPACE_ARCHIVED: 410,
+  STALE_WORKSPACE: 409,
+  CANNOT_DOWNGRADE_PUBLIC_COHORT: 409,
+  INVALID_WORKSPACE_DATA: 409,
+  EFFECT_HASH_MISMATCH: 409,
+};
+
+function releaseErrorCode(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  const coded = (error as Error & { code?: unknown }).code;
+  if (typeof coded === 'string' && coded) return coded;
+  // Domain errors are thrown as `CODE: detail`; take the exact leading code only.
+  return /^([A-Z][A-Z_]*)(?::|$)/.exec(error.message)?.[1] ?? null;
+}
+
 const releaseRequestSchema = z.object({
   mode: z.enum(['private_activation', 'public_publish']).default('private_activation'),
   operationId: z.string().optional(),
@@ -59,11 +78,9 @@ export async function GET(
       },
       { headers }
     );
-  } catch (error) {
-    return Response.json(
-      { code: 'INVALID_WORKSPACE_DATA', message: (error as Error).message },
-      { status: 500, headers }
-    );
+  } catch {
+    // A snapshot that no longer matches the contract is a data conflict, not a server crash.
+    return Response.json({ code: 'INVALID_WORKSPACE_DATA' }, { status: 409, headers });
   }
 }
 
@@ -157,23 +174,16 @@ export async function POST(
     }
 
     const message = (error as Error).message || String(error);
-
-    if (message.includes('WORKSPACE_NOT_FOUND')) {
-      return Response.json({ code: 'WORKSPACE_NOT_FOUND', message }, { status: 404, headers });
+    const code = releaseErrorCode(error);
+    const status = code ? releaseErrorStatus[code] : undefined;
+    if (code && status) {
+      return Response.json({ code, message }, { status, headers });
     }
-    if (message.includes('UNAUTHORIZED_OWNER')) {
-      return Response.json({ code: 'UNAUTHORIZED_OWNER', message }, { status: 403, headers });
-    }
-    if (message.includes('WORKSPACE_ARCHIVED')) {
-      return Response.json({ code: 'WORKSPACE_ARCHIVED', message }, { status: 410, headers });
-    }
-    if (message.includes('STALE_WORKSPACE')) {
-      return Response.json({ code: 'STALE_WORKSPACE', message }, { status: 409, headers });
-    }
-    if (message.includes('CANNOT_DOWNGRADE_PUBLIC_COHORT')) {
-      return Response.json({ code: 'CANNOT_DOWNGRADE_PUBLIC_COHORT', message }, { status: 409, headers });
+    if (error instanceof Error && error.name === 'ZodError') {
+      return Response.json({ code: 'INVALID_WORKSPACE_DATA' }, { status: 409, headers });
     }
 
+    console.error('Cohort release failed:', error);
     return Response.json(
       { code: 'RELEASE_FAILED', message },
       { status: 500, headers }

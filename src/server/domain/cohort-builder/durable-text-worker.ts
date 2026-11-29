@@ -7,6 +7,7 @@ import type { TextJobTransactionPort } from './text-job-scheduler';
 import { createTextAssemblyProcessor } from './text-assembly-processor';
 import { createTextSourceProcessor } from './text-source-processor';
 import { failCurrentTextJob } from './text-job-failure';
+import { projectTextJobStatus } from './text-job-status';
 import type { WebTransport } from '../cohort-creation/materials/web-fetch';
 import type { YoutubeTranscriptProvider } from './youtube-transcript';
 import type { GithubSourceProvider } from './github-source';
@@ -72,6 +73,13 @@ export function runDurableTextJobTick(input: {
   return runTextJobTick({
     sql: input.sql, workerId: input.workerId, leaseMs: input.leaseMs, now: input.now, renewLease: true,
     processTimeoutMs: 180_000,
+    onExhausted: async workspaceIds => {
+      for (const workspaceId of workspaceIds) {
+        // Best effort: the periodic recovery pass re-projects anything missed here.
+        await projectTextJobStatus(input.transaction, workspaceId, 'exhausted').catch(error =>
+          devLogger.warn('DurableTextWorker', `Could not project exhausted jobs for workspace ${workspaceId}`, error));
+      }
+    },
     process: async (job: ClaimedTextJob, signal?: AbortSignal) => {
       devLogger.info('DurableTextWorker', `▶️ Starting text job ${job.id} [${job.stage}] (workspace ${job.workspaceId}${job.sourceId ? `, source ${job.sourceId}` : ''})`);
       const startTime = Date.now();

@@ -1,0 +1,395 @@
+/* Shared Sources view (Material, Discovery, goal setup) and Intake helpers. */
+
+.view {
+  --sv-ink: var(--ud-color-text-primary, #08143d);
+  --sv-muted: var(--ud-color-text-secondary, #657085);
+  --sv-surface: var(--ud-color-surface, #fffcf7);
+  --sv-border: var(--ud-color-border-subtle, #e8dfd5);
+  --sv-brand: var(--ud-color-brand, #3037ff);
+
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--ud-space-6, 24px) var(--ud-space-6, 24px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ud-space-6, 24px);
+  color: var(--sv-ink);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ud-space-2, 8px);
+}
+
+.header h1 {
+  margin: 0;
+  font-family: var(--ud-font-serif-display, Georgia, serif);
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  font-weight: 600;
+  color: var(--sv-muted);
+  overflow-wrap: anywhere;
+}
+
+.help,
+.hint,
+.empty {
+  margin: 0;
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  line-height: 1.5;
+  color: var(--sv-muted);
+}
+
+.empty {
+  padding: var(--ud-space-4, 16px);
+  border: 1px dashed var(--sv-border);
+  border-radius: var(--ud-radius-lg, 12px);
+  text-align: center;
+}
+
+.view h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--ud-space-2, 8px);
+  margin: 0 0 var(--ud-space-3, 12px);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.count {
+  display: inline-flex;
+  min-width: 1.6em;
+  justify-content: center;
+  padding: 1px 8px;
+  border-radius: var(--ud-radius-pill, 999px);
+  background: var(--ud-color-surface-secondary, rgba(8, 20, 61, 0.06));
+  font-size: 0.8125rem;
+  color: var(--sv-muted);
+}
+
+/* Paste box ---------------------------------------------------------------- */
+
+.pastePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ud-space-3, 12px);
+  padding: var(--ud-space-5, 20px);
+  border: 1px solid var(--sv-border);
+  border-radius: var(--ud-radius-xl, 16px);
+  background: var(--sv-surface);
+  box-shadow: var(--ud-shadow-sm, 0 8px 24px rgba(8, 20, 61, 0.04));
+  transition: border-color var(--ud-duration-fast, 150ms) var(--ud-ease-standard, ease),
+    box-shadow var(--ud-duration-fast, 150ms) var(--ud-ease-standard, ease);
+}
+
+.pastePanel[data-dragging] {
+  border-color: var(--sv-brand);
+  border-style: dashed;
+  box-shadow: 0 0 0 4px var(--ud-color-brand-subtle, rgba(48, 55, 255, 0.12));
+}
+
+.pastePanel label {
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  font-weight: 600;
+}
+
+.pastePanel textarea,
+.searchRow input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--sv-ink);
+  background: var(--ud-color-background-elevated, #ffffff);
+  border: 1px solid var(--ud-color-border, #d8cec4);
+  border-radius: var(--ud-radius-md, 10px);
+}
+
+.pastePanel textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.pastePanel textarea:focus-visible,
+.searchRow input:focus-visible,
+.view button:focus-visible {
+  outline: 2px solid var(--ud-color-border-focus, #504cff);
+  outline-offset: 2px;
+}
+
+.pasteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ud-space-2, 8px);
+}
+
+.view button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.view button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.addSourceBtn,
+.primaryBtn,
+.secondaryBtn,
+.addBtn,
+.addedBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--ud-radius-pill, 999px);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--ud-duration-fast, 150ms) var(--ud-ease-standard, ease),
+    transform var(--ud-duration-fast, 150ms) var(--ud-ease-standard, ease);
+}
+
+.addSourceBtn,
+.primaryBtn {
+  border: 0;
+  background: var(--sv-ink);
+  color: var(--ud-color-text-inverse, #ffffff);
+}
+
+.addSourceBtn {
+  min-width: 96px;
+}
+
+.primaryBtn {
+  min-width: 180px;
+  font-size: 1rem;
+  box-shadow: var(--ud-shadow-md, 0 6px 18px rgba(8, 20, 61, 0.14));
+}
+
+.primaryBtn:hover:not(:disabled),
+.addSourceBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.secondaryBtn,
+.addBtn {
+  border: 1px solid var(--sv-border);
+  background: var(--ud-color-background-elevated, #ffffff);
+  color: var(--sv-ink);
+}
+
+.secondaryBtn:hover:not(:disabled),
+.addBtn:hover:not(:disabled) {
+  background: var(--ud-color-surface-hover, rgba(8, 20, 61, 0.04));
+}
+
+.addedBtn {
+  border: 1px solid transparent;
+  background: var(--ud-color-success-bg, #e8f7ee);
+  color: var(--ud-color-success, #17703c);
+}
+
+.addedBtn:hover:not(:disabled) {
+  background: var(--ud-color-error-bg, #fdecec);
+  color: var(--ud-color-error, #b91c1c);
+}
+
+.linkBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sv-brand);
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+  text-align: left;
+}
+
+.notice,
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--ud-radius-md, 10px);
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  line-height: 1.5;
+}
+
+.notice {
+  background: var(--ud-color-info-bg, #eef2ff);
+  color: var(--ud-color-text-primary, #08143d);
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.error {
+  background: var(--ud-color-error-bg, #fdecec);
+  color: var(--ud-color-error, #b91c1c);
+}
+
+/* Added + find ------------------------------------------------------------- */
+
+.added,
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ud-space-3, 12px);
+}
+
+.find h2,
+.added h2 {
+  margin: 0;
+}
+
+.searchRow {
+  display: flex;
+  gap: var(--ud-space-2, 8px);
+}
+
+.searchRow input {
+  flex: 1;
+}
+
+.resultFooter {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+.resultFooter .addBtn,
+.resultFooter .addedBtn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skeletonCard {
+  height: 200px;
+  border-radius: var(--ud-radius-xl, 16px);
+  background: linear-gradient(
+    90deg,
+    var(--ud-color-surface-secondary, #f1ece4) 0%,
+    var(--ud-color-surface-tertiary, #f8f4ee) 50%,
+    var(--ud-color-surface-secondary, #f1ece4) 100%
+  );
+  background-size: 200% 100%;
+  animation: sv-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes sv-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Footer ------------------------------------------------------------------- */
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ud-space-4, 16px);
+  margin: 0 calc(-1 * var(--ud-space-6, 24px));
+  padding: var(--ud-space-4, 16px) var(--ud-space-6, 24px);
+  border-top: 1px solid var(--sv-border);
+  background: var(--ud-color-background, #fbf7f0);
+  box-shadow: 0 -8px 24px rgba(8, 20, 61, 0.05);
+}
+
+.footerText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.footerReason {
+  margin: 0;
+  font-size: var(--ud-font-size-xs, 0.875rem);
+  line-height: 1.45;
+  color: var(--sv-muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .view {
+    padding: var(--ud-space-4, 16px) var(--ud-space-4, 16px) 0;
+    gap: var(--ud-space-5, 20px);
+  }
+
+  .pastePanel {
+    padding: var(--ud-space-4, 16px);
+  }
+
+  .pasteActions > button {
+    flex: 1 1 auto;
+  }
+
+  .searchRow {
+    flex-direction: column;
+  }
+
+  .footer {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 calc(-1 * var(--ud-space-4, 16px));
+    padding: var(--ud-space-3, 12px) var(--ud-space-4, 16px) calc(var(--ud-space-3, 12px) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .primaryBtn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCard {
+    animation: none;
+  }
+
+  .primaryBtn:hover:not(:disabled),
+  .addSourceBtn:hover:not(:disabled) {
+    transform: none;
+  }
+}

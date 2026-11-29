@@ -181,7 +181,6 @@ describe('Static Enforcement & Architecture Verification (Phase 7, Gate P7)', ()
       'src/client/screens/dashboard/explore/Explore.module.css',
       'src/client/screens/dashboard/home/Home.module.css',
       'src/client/screens/dashboard/message/Message.module.css',
-      'src/client/screens/dashboard/createCohort/CreateCohort.module.css',
       'src/client/screens/dashboard/notes/components/ShareDialog/ShareDialog.module.css',
       'src/client/screens/dashboard/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
     ];

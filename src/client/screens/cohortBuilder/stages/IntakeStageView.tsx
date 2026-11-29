@@ -1,36 +1,37 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import Image from 'next/image';
-import { Edit3, Plus, Upload, FileText, Globe, CircleCheck } from 'lucide-react';
+import { Edit3, FileText, CircleCheck, Globe } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
 import type { EntityRef } from 'interaction-builder/core';
 import { InkUnderline } from '@/src/client/screens/cohortCreation/components/InkUnderline';
 import styles from '../CohortBuilder.module.css';
+import sv from './SourcesView.module.css';
 import { BuilderDialog } from '../BuilderDialog';
-import { ExternalSources } from '../ExternalSources';
 import { useCohortDrafts } from '../draft-context';
-
-function YoutubeIcon({ size = 20, ...props }: React.SVGProps<SVGSVGElement> & { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" {...props}>
-      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-    </svg>
-  );
-}
-
-function GithubIcon({ size = 20, ...props }: React.SVGProps<SVGSVGElement> & { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" {...props}>
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-    </svg>
-  );
-}
+import { getSourceTypeBadge } from './SourceList';
+import {
+  FileUploadButton,
+  SourceMessages,
+  SourcesFooter,
+  addFilesSequentially,
+  useSourceRunner,
+} from './SourcesView';
+import { addLinkSource, parsePastedInput, MAX_SOURCES } from './sourceIntake';
 
 interface IntakeStageViewProps {
   workspace: CohortWorkspace;
   needsRebuild?: boolean;
   dispatchAction: (action: CohortAction, expected?: EntityRef[]) => Promise<boolean>;
+}
+
+const BEGIN_STEPS = ['goal_setup', 'material_input', 'chat', 'review', 'discovery'];
+
+function sourceStatus(source: CohortWorkspace['sources'][number]): string {
+  if (source.state === 'failed') return "Couldn't be read";
+  if (source.state === 'ready') return 'Ready';
+  return 'Waiting to be read';
 }
 
 export function IntakeStageView({ workspace, needsRebuild = false, dispatchAction }: IntakeStageViewProps) {
@@ -46,13 +47,11 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
     closeOverview,
     closeOverviewIfUnchanged,
   } = useCohortDrafts();
-
-  const [mode, setMode] = useState<'file' | 'paste' | 'url' | 'youtube' | 'github'>('paste');
-  const filePickerRef = useRef<HTMLInputElement>(null);
-
-  const handleOpenOverview = () => {
-    openOverview(workspace, 'intake');
-  };
+  const runner = useSourceRunner();
+  const [link, setLink] = useState('');
+  const linkId = useId();
+  const sources = workspace.sources ?? [];
+  const atCapacity = sources.length >= MAX_SOURCES;
 
   const handleSaveOverview = async () => {
     if (
@@ -82,32 +81,61 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
     });
   };
 
-  const handleAddSource = async () => {
-    const submittedLabel = sourceDraft.label.trim();
-    const submittedText = sourceDraft.text;
-    if (!submittedLabel || !submittedText.trim()) return;
+  const handleAddSource = () =>
+    runner.run(async () => {
+      const submittedLabel = sourceDraft.label.trim();
+      const submittedText = sourceDraft.text;
+      if (!submittedText.trim()) return { ok: false, error: 'Paste some text first.' };
+      if (!submittedLabel) return { ok: false, error: 'Give this text a short title so you can recognise it later.' };
 
-    if (sourceDraft.editingSourceId) {
-      const action: CohortAction = {
-        type: 'edit_text_source',
-        sourceId: sourceDraft.editingSourceId,
-        label: submittedLabel,
-        text: submittedText,
-      };
+      const action: CohortAction = sourceDraft.editingSourceId
+        ? { type: 'edit_text_source', sourceId: sourceDraft.editingSourceId, label: submittedLabel, text: submittedText }
+        : { type: 'add_text_source', label: submittedLabel, text: submittedText };
       if (await dispatchAction(action)) {
         clearSourceDraftIfUnchanged({ label: submittedLabel, text: submittedText });
+        return { ok: true };
       }
-    } else {
-      const action: CohortAction = {
-        type: 'add_text_source',
-        label: submittedLabel,
-        text: submittedText,
-      };
-      if (await dispatchAction(action)) {
-        clearSourceDraftIfUnchanged({ label: submittedLabel, text: submittedText });
+      return { ok: false, error: "We couldn't save that text. Your writing is still here — please try again." };
+    });
+
+  const handleAddLink = () =>
+    runner.run(async () => {
+      const parsed = parsePastedInput(link);
+      if (parsed.kind !== 'links' || parsed.links.length === 0) {
+        return { ok: false, error: 'Paste a public web link that starts with https://' };
       }
-    }
-  };
+      const notices: string[] = [];
+      let count = sources.length;
+      for (const url of parsed.links) {
+        const outcome = await addLinkSource(action => dispatchAction(action), url, count);
+        if (!outcome.ok) return outcome;
+        count += 1;
+        if (outcome.notice) notices.push(outcome.notice);
+      }
+      setLink('');
+      return { ok: true, notice: notices.join(' ') || undefined };
+    });
+
+  const addFiles = (files: File[]) => runner.run(() => addFilesSequentially(dispatchAction, files, sources.length));
+
+  const remove = (sourceId: string) =>
+    runner.run(async () =>
+      (await dispatchAction({ type: 'remove_source', sourceId }))
+        ? { ok: true }
+        : { ok: false, error: "We couldn't remove that. Please try again." }
+    );
+
+  const isBuilding = workspace.processing.status === 'queued' || workspace.processing.status === 'processing';
+  const journeyStep = workspace.journey?.step;
+  const buildAction: CohortAction =
+    journeyStep && BEGIN_STEPS.includes(journeyStep) ? { type: 'begin_material_processing' } : { type: 'retry_processing' };
+  const disabledReason = runner.busy
+    ? 'Just a moment — we’re finishing your last step.'
+    : sources.length === 0
+      ? 'Add at least one link, file, or piece of text to build your cohort.'
+      : isBuilding
+        ? 'Your cohort is being built from these sources right now.'
+        : null;
 
   const hasOverviewConflict =
     overviewDraft.isOpen &&
@@ -116,218 +144,151 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
       overviewDraft.baseDailyMinutes !== workspace.dailyMinutes);
 
   return (
-    <div style={{ position: 'relative', minHeight: '100%' }}>
-      {/* Editorial Heading matching legacy */}
+    <div className={sv.view} style={{ minHeight: '100%' }}>
       <header className={styles.materialHeading}>
-        <p className={styles.materialEyebrow}>Give me what you’ve got</p>
+        <p className={styles.materialEyebrow}>Your material</p>
         <h1>
           Paste a link, upload a file, <br />
-          or drop <span>your material<InkUnderline className={styles.materialUnderline} /></span> here.
+          or drop <span>your notes<InkUnderline className={styles.materialUnderline} /></span> here.
         </h1>
         <p className={styles.materialSubtitle}>
-          You can give me multiple sources — videos, PDFs, websites, code, or notes.<br />
-          I’ll understand them and turn them into a structured learning journey.
+          Add videos, PDFs, articles or your own notes. We’ll turn them into short lessons you can review.
         </p>
       </header>
 
-      {/* Blueprint summary bar */}
       <div className={styles.blueprintBar}>
-        <span>Learning Goal: <strong>{workspace.intent || 'Your learning journey'}</strong></span>
-        <button type="button" className={styles.editActionBtn} onClick={handleOpenOverview}>
-          <Edit3 size={14} /> Edit details
+        <span>
+          Goal: <strong>{workspace.intent || 'Not set yet'}</strong>
+        </span>
+        <button type="button" className={styles.editActionBtn} onClick={() => openOverview(workspace, 'intake')}>
+          <Edit3 size={14} aria-hidden="true" /> Edit details
         </button>
       </div>
 
-      {/* Input panel matching legacy TextMaterial */}
-      <section className={styles.materialInputPanel} aria-label="Grounded source text">
-        <div className={styles.materialCards} aria-label="Material input options">
-          <button
-            type="button"
-            aria-pressed={mode === 'file'}
-            onClick={() => setMode('file')}
-          >
-            <Upload size={22} aria-hidden="true" />
-            Upload a file
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'paste'}
-            onClick={() => setMode('paste')}
-          >
-            <FileText size={22} aria-hidden="true" />
-            Paste text
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'url'}
-            onClick={() => setMode('url')}
-          >
-            <Globe size={22} aria-hidden="true" />
-            Paste a link
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'youtube'}
-            onClick={() => setMode('youtube')}
-          >
-            <YoutubeIcon size={22} aria-hidden="true" />
-            YouTube
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'github'}
-            onClick={() => setMode('github')}
-          >
-            <GithubIcon size={22} aria-hidden="true" />
-            GitHub repository
-          </button>
-        </div>
-
-        {mode === 'file' ? (
-          <div
-            className={styles.materialDrop}
-            onDragOver={e => e.preventDefault()}
-            onDrop={e => {
-              e.preventDefault();
-              const files = e.dataTransfer.files;
-              if (files?.length) {
-                const f = files[0];
-                const reader = new FileReader();
-                reader.onload = () => {
-                  const textContent = typeof reader.result === 'string' ? reader.result : '';
-                  updateSourceDraft({ label: f.name.replace(/\.[^/.]+$/, ''), text: textContent }, 'intake');
-                  setMode('paste');
-                };
-                reader.readAsText(f);
-              }
-            }}
-          >
-            <button
-              type="button"
-              className={styles.materialPickFile}
-              aria-label="Choose a file"
-              onClick={() => filePickerRef.current?.click()}
-            >
-              <Plus size={32} />
-            </button>
-            <strong>Drop your material here</strong>
-            <button
-              type="button"
-              className={styles.materialPasteLink}
-              onClick={() => setMode('paste')}
-            >
-              or paste text
-            </button>
-            <label className={styles.srOnly} htmlFor="intake-material-file">
-              Choose or drop a PDF/text/Markdown file
-            </label>
+      <section
+        className={sv.pastePanel}
+        aria-label="Add material"
+        onDragOver={event => event.preventDefault()}
+        onDrop={event => {
+          event.preventDefault();
+          const files = Array.from(event.dataTransfer.files ?? []);
+          if (files.length) void addFiles(files);
+        }}
+      >
+        <form
+          className={styles.materialForm}
+          onSubmit={event => {
+            event.preventDefault();
+            void handleAddSource();
+          }}
+        >
+          <div className={styles.formField}>
+            <label htmlFor="cohort-source-title">Title</label>
             <input
-              ref={filePickerRef}
-              id="intake-material-file"
-              type="file"
-              className={styles.srOnly}
-              accept=".pdf,.md,.markdown,.txt"
-              onChange={e => {
-                const files = e.target.files;
-                if (files?.length) {
-                  const f = files[0];
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    const textContent = typeof reader.result === 'string' ? reader.result : '';
-                    updateSourceDraft({ label: f.name.replace(/\.[^/.]+$/, ''), text: textContent }, 'intake');
-                    setMode('paste');
-                  };
-                  reader.readAsText(f);
-                }
-              }}
+              id="cohort-source-title"
+              value={sourceDraft.label}
+              maxLength={300}
+              placeholder="e.g. Distributed systems notes"
+              onChange={event => updateSourceDraft({ label: event.target.value }, 'intake')}
             />
           </div>
-        ) : mode === 'url' || mode === 'youtube' || mode === 'github' ? (
-          <div className={styles.externalSourcesWrapper} style={{ order: 1 }}>
-            <ExternalSources />
+
+          <div className={styles.formField}>
+            <label htmlFor="cohort-source-text">Paste your notes or text</label>
+            <textarea
+              id="cohort-source-text"
+              rows={6}
+              maxLength={200_000}
+              value={sourceDraft.text}
+              onChange={event => updateSourceDraft({ text: event.target.value }, 'intake')}
+            />
           </div>
-        ) : (
-          <form className={styles.materialForm} onSubmit={e => { e.preventDefault(); void handleAddSource(); }}>
-            <div className={styles.formField}>
-              <label htmlFor="cohort-source-title">Source title</label>
-              <input
-                id="cohort-source-title"
-                value={sourceDraft.label}
-                placeholder="e.g. Distributed systems notes"
-                onChange={event => updateSourceDraft({ label: event.target.value }, 'intake')}
-              />
-            </div>
 
-            <div className={styles.formField}>
-              <label htmlFor="cohort-source-text">Paste text to retain and ground this curriculum</label>
-              <textarea
-                id="cohort-source-text"
-                rows={6}
-                maxLength={200_000}
-                value={sourceDraft.text}
-                onChange={event => updateSourceDraft({ text: event.target.value }, 'intake')}
-              />
-            </div>
-
-            <div className={styles.modalActions}>
-              <button
-                type="submit"
-                className={styles.saveBtn}
-              >
-                {sourceDraft.editingSourceId ? 'Save source changes' : 'Add text source'}
+          <div className={sv.pasteActions}>
+            <button type="submit" className={sv.addSourceBtn} disabled={runner.busy || (!sourceDraft.editingSourceId && atCapacity)}>
+              {sourceDraft.editingSourceId ? 'Save source changes' : 'Add text source'}
+            </button>
+            {sourceDraft.editingSourceId && (
+              <button type="button" className={sv.secondaryBtn} onClick={clearSourceDraft}>
+                Cancel edit
               </button>
-              {sourceDraft.editingSourceId && (
-                <button
-                  type="button"
-                  className={styles.editActionBtn}
-                  onClick={clearSourceDraft}
-                >
-                  Cancel edit
-                </button>
-              )}
-            </div>
-          </form>
-        )}
+            )}
+          </div>
+        </form>
+
+        <form
+          className={sv.searchRow}
+          onSubmit={event => {
+            event.preventDefault();
+            void handleAddLink();
+          }}
+        >
+          <label htmlFor={linkId} className={sv.srOnly}>
+            Paste a link
+          </label>
+          <input
+            id={linkId}
+            type="text"
+            inputMode="url"
+            value={link}
+            disabled={runner.busy || atCapacity}
+            placeholder="Or paste a link: YouTube video, playlist, or article"
+            onChange={event => setLink(event.target.value)}
+          />
+          <button type="submit" className={sv.secondaryBtn} disabled={runner.busy || atCapacity || !link.trim()}>
+            <Globe size={16} aria-hidden="true" />
+            Add link
+          </button>
+        </form>
+
+        <div className={sv.pasteActions}>
+          <FileUploadButton disabled={runner.busy || atCapacity} onFiles={files => void addFiles(files)} />
+        </div>
+        <p className={sv.hint}>PDFs and plain-text files work best. Scanned PDFs without selectable text can’t be read yet.</p>
+        <SourceMessages runner={runner} />
       </section>
 
-      {/* Added materials list */}
-      {workspace.sources.length > 0 && (
-        <section className={styles.addedMaterialSection}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <h2 className={styles.sourceHeading}>Added material</h2>
-            {needsRebuild && <span className={styles.statusPill}>rebuild needed</span>}
-          </div>
+      <section className={styles.addedMaterialSection} aria-label="Added material">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <h2 className={styles.sourceHeading}>Your sources</h2>
+          {needsRebuild && <span className={styles.statusPill}>Changes not built yet</span>}
+        </div>
+        {sources.length === 0 ? (
+          <p className={sv.empty}>Nothing added yet. Anything you add shows up here.</p>
+        ) : (
           <ul className={styles.materialSourcesList}>
-            {workspace.sources.map((source, index) => (
+            {sources.map(source => (
               <li key={source.id} className={styles.materialSourceItem}>
                 <div className={styles.sourceIconCol}>
                   {source.state === 'ready' ? (
-                    <CircleCheck size={24} className={styles.sourceReadyIcon} />
+                    <CircleCheck size={24} className={styles.sourceReadyIcon} aria-hidden="true" />
                   ) : (
-                    <FileText size={24} className={styles.sourcePendingIcon} />
+                    <FileText size={24} className={styles.sourcePendingIcon} aria-hidden="true" />
                   )}
                 </div>
                 <div className={styles.sourceDetailsCol}>
                   <h3 className={styles.materialSourceTitle}>{source.label}</h3>
                   <div className={styles.sourceProvenance}>
-                    <span>Source {index + 1} · {source.input?.kind ?? 'Text / Markdown'} · {source.text ? `${source.text.length} chars` : 'retained'}</span>
+                    <span>
+                      {getSourceTypeBadge(source)} · {sourceStatus(source)}
+                    </span>
                   </div>
                 </div>
                 <div className={styles.sourceActionsCol}>
+                  {!source.input && (
+                    <button
+                      type="button"
+                      className={styles.editActionBtn}
+                      onClick={() => openEditSource(source, 'intake')}
+                    >
+                      Edit
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={styles.editActionBtn}
-                    onClick={() => {
-                      openEditSource(source, 'intake');
-                      setMode('paste');
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.editActionBtn}
-                    onClick={() => void dispatchAction({ type: 'remove_source', sourceId: source.id })}
+                    disabled={runner.busy}
+                    onClick={() => void remove(source.id)}
                   >
                     Remove
                   </button>
@@ -335,10 +296,9 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
-      {/* Real collage paper decorations matching legacy */}
       <div className={styles.materialDecorations} aria-hidden="true">
         <span className={styles.materialPhoto}>
           <Image src="/images/hero-collage/real-cathedral.jpg" alt="" fill sizes="220px" />
@@ -349,21 +309,39 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
         </span>
       </div>
 
-      {/* Overview edit modal */}
+      <SourcesFooter
+        label={needsRebuild && workspace.lessons.length > 0 ? 'Rebuild my cohort' : 'Build my cohort'}
+        busy={runner.busy}
+        disabledReason={disabledReason}
+        onPrimary={() =>
+          void runner.run(async () =>
+            (await dispatchAction(buildAction))
+              ? { ok: true }
+              : { ok: false, error: "We couldn't start building. Please try again." }
+          )
+        }
+      />
+
       {overviewDraft.isOpen && (
         <div className={styles.modalBackdrop}>
-          <BuilderDialog label="Edit Cohort Overview" onClose={closeOverview}>
-            <h3>Edit Cohort Overview</h3>
+          <BuilderDialog label="Edit cohort details" onClose={closeOverview}>
+            <h3>Edit cohort details</h3>
             {hasOverviewConflict && (
               <div role="alert">
-                <p>Overview changed while you were editing. Current: {workspace.intent} · {workspace.audience} · {workspace.dailyMinutes} minutes.</p>
+                <p>
+                  These details changed while you were editing. Now: {workspace.intent} · {workspace.audience} ·{' '}
+                  {workspace.dailyMinutes} minutes a day.
+                </p>
                 <button
                   type="button"
                   onClick={() => {
                     updateOverviewDraft({
                       intent: overviewDraft.intent === overviewDraft.baseIntent ? workspace.intent : overviewDraft.intent,
                       audience: overviewDraft.audience === overviewDraft.baseAudience ? workspace.audience : overviewDraft.audience,
-                      dailyMinutes: overviewDraft.dailyMinutes === overviewDraft.baseDailyMinutes ? workspace.dailyMinutes : overviewDraft.dailyMinutes,
+                      dailyMinutes:
+                        overviewDraft.dailyMinutes === overviewDraft.baseDailyMinutes
+                          ? workspace.dailyMinutes
+                          : overviewDraft.dailyMinutes,
                       baseIntent: workspace.intent,
                       baseAudience: workspace.audience,
                       baseDailyMinutes: workspace.dailyMinutes,
@@ -376,8 +354,9 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
             )}
 
             <div className={styles.formField}>
-              <label>Learning Intent</label>
+              <label htmlFor="intake-overview-goal">What do you want to learn?</label>
               <textarea
+                id="intake-overview-goal"
                 aria-label="Learning intent"
                 rows={3}
                 value={overviewDraft.intent}
@@ -386,8 +365,9 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
             </div>
 
             <div className={styles.formField}>
-              <label>Target Audience</label>
+              <label htmlFor="intake-overview-audience">Who is it for?</label>
               <input
+                id="intake-overview-audience"
                 aria-label="Target audience"
                 type="text"
                 value={overviewDraft.audience}
@@ -396,16 +376,15 @@ export function IntakeStageView({ workspace, needsRebuild = false, dispatchActio
             </div>
 
             <div className={styles.formField}>
-              <label>Daily Minutes</label>
+              <label htmlFor="intake-overview-minutes">Minutes a day</label>
               <input
+                id="intake-overview-minutes"
                 aria-label="Daily minutes"
                 type="number"
                 min={1}
                 max={1440}
                 value={overviewDraft.dailyMinutes}
-                onChange={e =>
-                  updateOverviewDraft({ dailyMinutes: Number(e.target.value) || 20 })
-                }
+                onChange={e => updateOverviewDraft({ dailyMinutes: Number(e.target.value) || 20 })}
               />
             </div>
 

@@ -777,24 +777,24 @@ describe('stage-selectors', () => {
       expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
 
       // Click "Chunking" step
-      const chunkingStep = screen.getByText('Chunking');
+      const chunkingStep = screen.getByText('Key ideas');
       fireEvent.click(chunkingStep);
 
       // Banner appears indicating inspection
       const banner = screen.getByTestId('stage-inspection-banner');
-      expect(banner.textContent).toContain('chunking');
+      expect(banner.textContent).toContain('Key ideas');
 
       // Verify that this is 100% read-only presentation state: zero actions dispatched
       expect(fake.actions).toHaveLength(0);
 
       // Click "Analyzing" step
-      const analyzingStep = screen.getByText('Analyzing');
+      const analyzingStep = screen.getByText('Planning');
       fireEvent.click(analyzingStep);
-      expect(screen.getByTestId('stage-inspection-banner').textContent).toContain('analysis');
+      expect(screen.getByTestId('stage-inspection-banner').textContent).toContain('Planning');
       expect(fake.actions).toHaveLength(0);
 
       // Click reset button in the inspection banner
-      const resetBtn = screen.getByRole('button', { name: 'Reset to active stage' });
+      const resetBtn = screen.getByRole('button', { name: 'Back to current step' });
       fireEvent.click(resetBtn);
       expect(screen.queryByTestId('stage-inspection-banner')).toBeNull();
       expect(fake.actions).toHaveLength(0);
@@ -809,9 +809,9 @@ describe('stage-selectors', () => {
 
       render(React.createElement(CohortWorkspacePane, { onSelectLessonForChat: () => undefined }));
 
-      const understandingStep = screen.getByText('Understanding');
+      const understandingStep = screen.getByText('Reading');
       fireEvent.click(understandingStep);
-      expect(screen.getByTestId('stage-inspection-banner').textContent).toContain('understanding');
+      expect(screen.getByTestId('stage-inspection-banner').textContent).toContain('Reading');
 
       // Clicking again toggles off inspection
       fireEvent.click(understandingStep);

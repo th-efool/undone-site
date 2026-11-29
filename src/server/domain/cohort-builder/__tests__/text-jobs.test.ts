@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { putTextArtifact, type TextArtifactSql } from '../text-artifacts';
-import { acceptTextJob, claimTextJob, failTextJob, heartbeatTextJob, retryTextJob, supersedeTextSourceJobs } from '../text-jobs';
+import { acceptTextJob, claimTextJob, classifyTextJobError, failTextJob, heartbeatTextJob, retryTextJob, supersedeTextSourceJobs, TEXT_JOB_MAX_ATTEMPTS, textJobRetryDelayMs } from '../text-jobs';
 
 const migration = readFileSync(new URL('../../../../../prisma/sql/interaction/interaction-s3-storage.sql', import.meta.url), 'utf8');
 const start = new Date('2026-10-13T10:00:00.000Z');
@@ -10,7 +10,7 @@ const later = (ms: number) => new Date(start.getTime() + ms);
 
 async function setup() {
   const db = new PGlite();
-  await db.exec('CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY)');
+  await db.exec(`CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY, "lifecycle" TEXT NOT NULL DEFAULT 'active')`);
   await db.exec(migration);
   await db.exec(`INSERT INTO "interaction_workspaces" ("id") VALUES ('workspace-a'), ('workspace-b')`);
   const sql: TextArtifactSql = { query: async (statement, parameters) => db.query<Record<string, unknown>>(statement, parameters) };
@@ -97,14 +97,83 @@ describe('durable text job leases and dependencies', () => {
         const claim = await claimTextJob(sql, `worker-${offset}`, later(offset), 2_000);
         expect(claim?.id).toBe('job-crashing');
       }
-      expect(await claimTextJob(sql, 'worker-four', later(6_003), 2_000)).toBeNull();
+      const exhausted: string[][] = [];
+      expect(await claimTextJob(sql, 'worker-four', later(6_003), 2_000, { onExhausted: ids => { exhausted.push(ids); } })).toBeNull();
+      expect(exhausted).toEqual([['workspace-a']]);
       const row = (await db.query<{ status: string; errorCode: string; attempts: number }>(
         `SELECT "status", "errorCode", "attempts" FROM "cohort_text_jobs" WHERE "id" = 'job-crashing'`
       )).rows[0];
       expect(row).toEqual({ status: 'failed', errorCode: 'RETRY_EXHAUSTED', attempts: 3 });
-      expect(await retryTextJob(sql, 'workspace-a', 'job-crashing', later(6_100))).toBe(false);
+      // A manual retry is a user decision and restarts the automatic attempt budget.
+      expect(await retryTextJob(sql, 'workspace-a', 'job-crashing', later(6_100))).toBe(true);
+      expect((await claimTextJob(sql, 'worker-five', later(6_200), 2_000))?.attempts).toBe(1);
     } finally {
       await db.close();
     }
   }, 30_000);
+
+  it('counts each claim once: transient failures requeue with backoff, then fail visibly at the cap', async () => {
+    const { db, sql } = await setup();
+    try {
+      await db.exec(`INSERT INTO "cohort_text_jobs" ("id", "workspaceId", "jobKey", "stage", "dependencyFingerprint", "dueAt")
+        VALUES ('job-flaky', 'workspace-a', 'flaky', 'acquisition', 'fingerprint', '2020-01-01')`);
+      let at = 0;
+      for (let attempt = 1; attempt < TEXT_JOB_MAX_ATTEMPTS; attempt++) {
+        const claim = (await claimTextJob(sql, 'worker', later(at), 2_000))!;
+        expect(claim.attempts).toBe(attempt);
+        expect(await failTextJob(sql, claim, 'TRANSCRIPT_RATE_LIMIT', later(at + 10))).toBe(true);
+        const row = (await db.query<{ status: string; attempts: number; dueAt: string }>(
+          `SELECT "status", "attempts", "dueAt" FROM "cohort_text_jobs" WHERE "id" = 'job-flaky'`)).rows[0];
+        expect(row.status).toBe('queued');
+        expect(row.attempts).toBe(attempt);
+        // Not claimable before the backoff elapses.
+        expect(await claimTextJob(sql, 'worker', later(at + 20), 2_000)).toBeNull();
+        at += 10 + textJobRetryDelayMs(attempt);
+      }
+      const last = (await claimTextJob(sql, 'worker', later(at), 2_000))!;
+      expect(last.attempts).toBe(TEXT_JOB_MAX_ATTEMPTS);
+      expect(await failTextJob(sql, last, 'TRANSCRIPT_RATE_LIMIT', later(at + 10))).toBe(true);
+      const final = (await db.query<{ status: string; errorCode: string; attempts: number }>(
+        `SELECT "status", "errorCode", "attempts" FROM "cohort_text_jobs" WHERE "id" = 'job-flaky'`)).rows[0];
+      expect(final).toEqual({ status: 'failed', errorCode: 'TRANSCRIPT_RATE_LIMIT', attempts: TEXT_JOB_MAX_ATTEMPTS });
+      expect(await claimTextJob(sql, 'worker', later(at + 120_000), 2_000)).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it('supersedes stale jobs instead of failing them and never claims archived workspaces', async () => {
+    const { db, sql } = await setup();
+    try {
+      await db.exec(`INSERT INTO "cohort_text_jobs" ("id", "workspaceId", "jobKey", "stage", "dependencyFingerprint", "dueAt")
+        VALUES ('job-stale', 'workspace-a', 'stale', 'assembly', 'fingerprint', '2020-01-01'),
+               ('job-archived', 'workspace-b', 'archived', 'assembly', 'fingerprint', '2020-01-01')`);
+      await db.exec(`UPDATE "interaction_workspaces" SET "lifecycle" = 'archived' WHERE "id" = 'workspace-b'`);
+      const claim = (await claimTextJob(sql, 'worker', start, 2_000))!;
+      expect(claim.id).toBe('job-stale');
+      expect(await failTextJob(sql, claim, 'STALE_ASSEMBLY_JOB', later(10))).toBe(true);
+      expect((await db.query<{ status: string }>(`SELECT "status" FROM "cohort_text_jobs" WHERE "id" = 'job-stale'`)).rows[0].status).toBe('superseded');
+      expect(await claimTextJob(sql, 'worker', later(20), 2_000)).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+});
+
+describe('text job error classification', () => {
+  it('treats provider throttling and deadlines as transient, plan drift as stale, everything else as terminal', () => {
+    for (const code of ['TRANSCRIPT_RATE_LIMIT', 'TRANSCRIPT_DEADLINE', 'TRANSCRIPT_PROVIDER_FAILURE', 'PROCESSOR_DEADLINE',
+      'WEB_PARSE_DEADLINE', 'RATE_LIMITED', 'AI_UNAVAILABLE', 'VIDEO_OBSERVATION_DEADLINE', 'GITHUB_DEADLINE']) {
+      expect(classifyTextJobError(code)).toBe('transient');
+    }
+    expect(classifyTextJobError('STALE_SOURCE_JOB')).toBe('stale');
+    expect(classifyTextJobError('STALE_ASSEMBLY_JOB')).toBe('stale');
+    for (const code of ['PDF_UNREADABLE', 'PROCESSOR_FAILURE', 'TRANSCRIPT_UNAVAILABLE', 'STALE_SOURCE_PREREQUISITE']) {
+      expect(classifyTextJobError(code)).toBe('terminal');
+    }
+  });
+
+  it('backs off exponentially up to one minute', () => {
+    expect([1, 2, 3, 4, 5].map(textJobRetryDelayMs)).toEqual([10_000, 20_000, 40_000, 60_000, 60_000]);
+  });
 });

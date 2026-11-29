@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tool } from 'ai';
-import { deterministicUuid, type InteractionRepository, type DomainDefinition } from 'interaction-builder/runtime';
+import { deterministicUuid, describeToolFailure, isFatalRunError, type InteractionRepository, type DomainDefinition } from 'interaction-builder/runtime';
 import { publicSourceUrlSchema, type CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
 import { youtubeVideoUrlSchema, youtubeTrackSchema, youtubeTimeScopeSchema } from '@/src/shared/cohort-builder/youtube-transcript';
 import { githubRepoUrlSchema, githubRefSchema, githubPathsSchema } from '@/src/shared/cohort-builder/github-source';
@@ -22,53 +22,54 @@ export interface CohortAiToolsDeps {
   ) => Promise<unknown>;
 }
 
-const ALWAYS_TOOLS = ['start_search', 'set_intent'] as const;
+/** Draft caps keep a single turn bounded and lessons readable. */
+export const MAX_DRAFT_LESSONS = 12;
+export const MAX_DRAFT_TITLE_CHARS = 120;
+export const MAX_DRAFT_OBJECTIVE_CHARS = 200;
+
+const METADATA_TOOLS = ['set_intent', 'set_audience', 'set_daily_minutes', 'edit_presentation'] as const;
+const CURRICULUM_TOOLS = ['draft_curriculum', 'add_lesson', 'edit_lesson', 'remove_lesson', 'reorder_lessons', 'set_lesson_pin'] as const;
+const SOURCE_TOOLS = ['add_web_source', 'add_youtube_source', 'add_github_source', 'add_text_source', 'add_pdf_source'] as const;
 
 const CO_DESIGN_TOOLS = [
-  ...ALWAYS_TOOLS, 'set_audience', 'set_daily_minutes', 'edit_presentation',
-  'add_lesson', 'draft_curriculum', 'edit_lesson', 'remove_lesson', 'reorder_lessons', 'set_lesson_pin',
-  'start_goal_generation', 'add_web_source', 'add_youtube_source', 'add_github_source',
-  'add_text_source', 'add_pdf_source', 'begin_material_processing', 'start_discovery',
+  ...METADATA_TOOLS, ...CURRICULUM_TOOLS, ...SOURCE_TOOLS,
+  'start_goal_generation', 'begin_material_processing', 'start_discovery',
 ];
 
-const STAGE_TOOL_NAMES: Record<string, string[]> = {
+/**
+ * Tools offered to the model per journey step. `commit_release` is never offered:
+ * releasing is a user decision taken in the Release panel.
+ */
+const STAGE_TOOL_NAMES: Record<string, readonly string[]> = {
   chat: [
-    ...ALWAYS_TOOLS,
-    'set_audience',
-    'set_daily_minutes',
-    'edit_presentation',
-    'create_own_cohort',
-    'choose_starting_point',
-    'start_discovery',
-    'add_web_source',
-    'add_youtube_source',
-    'add_github_source',
-    'add_text_source',
-    'add_pdf_source',
+    'start_search', ...METADATA_TOOLS, ...CURRICULUM_TOOLS, ...SOURCE_TOOLS,
+    'create_own_cohort', 'choose_starting_point', 'start_discovery',
   ],
   review: [...CO_DESIGN_TOOLS, 'prepare_release'],
-  recommendations: [...ALWAYS_TOOLS, 'create_own_cohort', 'choose_starting_point'],
-  starting_point: [...ALWAYS_TOOLS, 'choose_starting_point', 'back_to_recommendations'],
-  discovery: [...ALWAYS_TOOLS, 'select_discovery_resources', 'start_discovery', 'back_to_starting_point', 'choose_starting_point'],
+  recommendations: ['start_search', 'set_intent', 'create_own_cohort', 'choose_starting_point'],
+  starting_point: ['set_intent', 'choose_starting_point', 'back_to_recommendations'],
+  discovery: ['set_intent', 'select_discovery_resources', 'start_discovery', 'back_to_starting_point', 'choose_starting_point'],
   goal_setup: [...CO_DESIGN_TOOLS, 'back_to_starting_point'],
   material_input: [
     ...CO_DESIGN_TOOLS,
     'set_pdf_pages', 'refresh_web_source', 'set_youtube_scope', 'set_github_scope',
-    'edit_text_source', 'remove_source', 'cancel_source_processing', 'back_to_starting_point'
+    'edit_text_source', 'remove_source', 'cancel_source_processing', 'back_to_starting_point',
   ],
   processing: ['cancel_text_processing', 'cancel_source_processing', 'retry_text_job'],
   ready: [
-    ...ALWAYS_TOOLS,
-    'edit_lesson', 'reorder_lessons', 'set_lesson_pin', 'add_lesson', 'remove_lesson',
-    'set_audience', 'set_daily_minutes', 'prepare_release',
-    'cancel_text_processing', 'retry_text_job'
+    ...METADATA_TOOLS, ...CURRICULUM_TOOLS,
+    'prepare_release', 'cancel_text_processing', 'retry_text_job',
   ],
-  published: [
-    ...ALWAYS_TOOLS,
-    'edit_lesson', 'reorder_lessons', 'set_lesson_pin', 'add_lesson', 'remove_lesson',
-    'set_audience', 'set_daily_minutes', 'prepare_release'
-  ],
+  published: [...METADATA_TOOLS, ...CURRICULUM_TOOLS, 'prepare_release'],
 };
+
+/**
+ * Tool names offered for a journey step. Unknown or missing steps get a safe
+ * read-only set (no workspace mutations); the model can still talk.
+ */
+export function cohortToolNamesForStage(stage: string | undefined | null): string[] {
+  return stage && STAGE_TOOL_NAMES[stage] ? [...STAGE_TOOL_NAMES[stage]] : [];
+}
 
 export function createCohortAiTools(deps: CohortAiToolsDeps) {
   const { workspaceId, ownerId, repo, domain } = deps;
@@ -98,7 +99,7 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
           normalizedAction = { ...action, lessonId };
         }
 
-        const expectedRevision = currentRevision;
+        const expectedRevision: number = currentRevision;
         const envelope = {
           actionId,
           workspaceId,
@@ -107,15 +108,28 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
           action: normalizedAction,
         };
 
-        const res = await repo.commitAction({
+        const commit = (revision: number) => repo.commitAction({
           workspaceId,
           ownerId,
-          expectedRevision,
-          envelope,
+          expectedRevision: revision,
+          envelope: { ...envelope, expectedRevision: revision },
           plan: domain.plan,
           runFence: deps.runFence,
           requestId: meta?.requestId,
         });
+
+        let res;
+        try {
+          res = await commit(expectedRevision);
+        } catch (err) {
+          // The user (or another tab) edited the cohort mid-turn. Reload and re-plan
+          // once against the latest revision; entity versions still guard lesson edits.
+          if (!(err instanceof Error) || err.message !== 'STALE_WORKSPACE') throw err;
+          const latest = await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId });
+          if (!latest) throw new Error('WORKSPACE_NOT_FOUND');
+          currentRevision = latest.revision;
+          res = await commit(latest.revision);
+        }
 
         // Advance this run's tracked revision strictly from the successful commit receipt
         currentRevision = res.revision;
@@ -307,18 +321,28 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
     }),
 
     draft_curriculum: tool({
-      description: 'Append tailored lessons to the existing curriculum. Existing lessons are retained.',
+      description: `Add a drafted list of lessons (up to ${MAX_DRAFT_LESSONS}) to the curriculum in order. Existing lessons are kept. Use it to turn a topic into a first draft right away.`,
       inputSchema: z.object({ lessons: z.array(z.object({
-        title: z.string().trim().min(1).max(2_000),
-        objective: z.string().trim().min(1).max(2_000),
-      })).min(1).max(40) }),
+        title: z.string().trim().min(1).max(MAX_DRAFT_TITLE_CHARS).describe('Short, concrete lesson title.'),
+        objective: z.string().trim().min(1).max(MAX_DRAFT_OBJECTIVE_CHARS).describe('One plain sentence: what the learner can do after this lesson.'),
+      })).min(1).max(MAX_DRAFT_LESSONS) }),
       execute: async ({ lessons }) => {
-        // shortcut: each lesson commits separately; use an atomic action if all-or-nothing drafting is needed.
-        const results = [];
+        // Each lesson commits separately (ordered, journaled). On a failure, report
+        // partial progress to the model instead of aborting the whole turn.
+        const added: Array<{ title: string; revision?: number }> = [];
         for (const lesson of lessons) {
-          results.push(await executeAction('add_lesson', lesson, { type: 'add_lesson', ...lesson }));
+          try {
+            const result = await executeAction('add_lesson', lesson, { type: 'add_lesson', ...lesson }) as { ok?: boolean; revision?: number; reason?: string } | undefined;
+            if (result && result.ok === false) {
+              return { ok: false, added: added.length, requested: lessons.length, reason: result.reason ?? 'A lesson could not be saved.' };
+            }
+            added.push({ title: lesson.title, revision: result?.revision });
+          } catch (err) {
+            if (isFatalRunError(err) || added.length === 0) throw err;
+            return { ok: false, added: added.length, requested: lessons.length, reason: describeToolFailure(err).reason };
+          }
         }
-        return results;
+        return { ok: true, added: added.length, summary: `Added ${added.length} lesson${added.length === 1 ? '' : 's'}.`, lessons: added };
       },
     }),
 
@@ -352,8 +376,8 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
     add_lesson: tool({
       description: 'Add a new lesson to the cohort curriculum.',
       inputSchema: z.object({
-        title: z.string().describe('Title of the lesson.'),
-        objective: z.string().describe('Clear learning objective of the lesson.'),
+        title: z.string().trim().min(1).max(MAX_DRAFT_TITLE_CHARS).describe('Title of the lesson.'),
+        objective: z.string().trim().min(1).max(MAX_DRAFT_OBJECTIVE_CHARS).describe('One plain sentence: what the learner can do after this lesson.'),
       }),
       execute: async ({ title, objective }: any) => executeAction('add_lesson', { title, objective }, { type: 'add_lesson', title, objective }),
     }),
@@ -374,24 +398,12 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
       execute: async (input: any) => executeAction('prepare_release', input, { type: 'prepare_release', mode: input.mode }),
     }),
 
-    commit_release: tool({
-      description: 'Commit an approved release for the cohort workspace using a validated release candidate hash. Final user confirmation via the Release Panel is recommended.',
-      inputSchema: z.object({
-        mode: z.enum(['private_activation', 'public_publish']).describe('Release mode.'),
-        candidateHash: z.string().describe('The validated candidate content hash to release.'),
-      }),
-      execute: async (input: any) => executeAction('commit_release', input, { type: 'commit_release', mode: input.mode, candidateHash: input.candidateHash }),
-    }),
   };
 
-  if (deps.stage && STAGE_TOOL_NAMES[deps.stage]) {
-    const allowed = new Set(STAGE_TOOL_NAMES[deps.stage]);
-    const filtered: Record<string, any> = {};
-    for (const [name, t] of Object.entries(allTools)) {
-      if (allowed.has(name)) filtered[name] = t;
-    }
-    return filtered;
+  const allowed = new Set(cohortToolNamesForStage(deps.stage));
+  const filtered: Record<string, any> = {};
+  for (const [name, t] of Object.entries(allTools)) {
+    if (allowed.has(name)) filtered[name] = t;
   }
-
-  return allTools;
+  return filtered;
 }

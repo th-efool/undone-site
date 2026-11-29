@@ -52,39 +52,12 @@ export function createCohortTransport(
         logger.info(`Action "${actionType}" committed successfully in ${duration.toFixed(0)}ms. New Revision: ${result.revision}`);
         actionAttempt = null;
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
         logger.timeEnd(`commit:${actionType}`);
 
-        if (error instanceof TransportError && error.status === 409) {
-          logger.warn(`Action "${actionType}" hit 409 CONFLICT (stale expectedRevision: ${input.expectedRevision}). Auto-resyncing...`);
-          logger.recordIssue({
-            severity: 'WARN',
-            title: `Optimistic revision conflict on action "${actionType}"`,
-            details: `Server rejected expectedRevision=${input.expectedRevision} with 409 STALE_WORKSPACE. Attempting auto-rebase.`,
-            error: error.message,
-            context: { actionType, expectedRevision: input.expectedRevision },
-          });
-
-          try {
-            // Fetch latest snapshot to obtain current database revision
-            const latest = await base.getWorkspace();
-            logger.info(`Re-synced workspace to Revision #${latest.revision}. Retrying action "${actionType}"...`);
-            const rebasedEnvelope = {
-              ...input,
-              expectedRevision: latest.revision,
-            };
-            const retryKey = `${key}-rebase-${Date.now()}`;
-            const retryResult = await base.commit(rebasedEnvelope, retryKey);
-            logger.info(`Auto-rebased action "${actionType}" succeeded! New Revision: ${retryResult.revision}`);
-            actionAttempt = null;
-            return retryResult;
-          } catch (rebaseError: any) {
-            logger.error(`Auto-rebase retry failed for "${actionType}":`, rebaseError);
-            actionAttempt = null;
-            throw rebaseError;
-          }
-        }
-
+        // 409 STALE_WORKSPACE is rebased by the package store (conflictResolution: 'rebase'),
+        // which re-plans the action against the fresh snapshot. Re-sending the same envelope
+        // here with only a newer revision could silently overwrite concurrent changes.
         if (error instanceof TransportError && error.status >= 400 && error.status < 500) {
           actionAttempt = null;
         }
@@ -95,7 +68,7 @@ export function createCohortTransport(
           title: `Action commit failed for "${actionType}"`,
           details: error instanceof Error ? error.message : String(error),
           error: String(error),
-          context: { actionType, status: error?.status, code: error?.code },
+          context: { actionType, status: (error as { status?: unknown })?.status, code: (error as { code?: unknown })?.code },
         });
 
         throw error;
@@ -114,7 +87,7 @@ export function createCohortTransport(
         logger.info(`Message sent successfully. Cursor: ${response.cursor}`);
         attempt = null;
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         logger.timeEnd(`sendMessage:${message.id}`);
         logger.error(`Failed to send message:`, err);
         logger.recordIssue({
@@ -131,13 +104,14 @@ export function createCohortTransport(
       logger.info(`Opening SSE event stream from cursor #${cursor}`);
       return base.openEvents(
         cursor,
-        (event: any) => {
+        (raw: unknown) => {
+          const event = raw as { type?: string; sequence?: number; revision?: number } | null;
           logger.debug(`SSE Event received: ${event?.type} (seq #${event?.sequence}, rev ${event?.revision ?? 'N/A'})`, event);
-          onEvent(event);
+          onEvent(raw);
         },
-        () => {
+        (info?: unknown) => {
           logger.warn(`SSE stream closed. Reconnection will follow.`);
-          onClose();
+          (onClose as (info?: unknown) => void)(info);
         }
       );
     },

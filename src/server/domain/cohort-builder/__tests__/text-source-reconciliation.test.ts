@@ -15,7 +15,7 @@ const makeState = () => cohortWorkspaceSchema.parse({ schemaVersion: 1, title: '
 describe('source edit and DAG reconciliation', () => {
   it('commits the new snapshot and supersedes only stale source work', async () => {
     const db = new PGlite();
-    await db.exec('CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY, "snapshot" JSONB NOT NULL, "revision" INTEGER NOT NULL DEFAULT 0)');
+    await db.exec(`CREATE TABLE "interaction_workspaces" ("id" TEXT PRIMARY KEY, "snapshot" JSONB NOT NULL, "revision" INTEGER NOT NULL DEFAULT 0, "lifecycle" TEXT NOT NULL DEFAULT 'active')`);
     await db.exec(migration);
     const sql: TextArtifactSql = { query: async (s, p) => db.query<Record<string, unknown>>(s, p) };
     const port: TextJobTransactionPort = { transaction: work => db.transaction(tx => work({ query: async (s, p) => tx.query<Record<string, unknown>>(s, p) })) };

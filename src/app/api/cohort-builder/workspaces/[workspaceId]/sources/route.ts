@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { assertSourceSchema, sourceCapability } from '@/src/server/domain/cohort-builder/source-policy';
+import { PDF_SOURCE_BYTES, assertSourceSchema, sourceCapability } from '@/src/server/domain/cohort-builder/source-policy';
 import { youtubeTranscriptReadiness } from '@/src/server/domain/cohort-builder/youtube-transcript-policy';
 import { youtubeVideoReadiness } from '@/src/server/domain/cohort-builder/youtube-video-policy';
 import { githubSourceReadiness } from '@/src/server/domain/cohort-builder/github-policy';
@@ -75,7 +75,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
     youtubeTranscript: ytTranscript.enabled,
     github: ready && sourceCapability('github'),
     githubUnavailableReason: github.code ?? 'GITHUB_CAPABILITY_DISABLED',
-    pdfBytes: 2 * 1024 * 1024,
+    pdfBytes: PDF_SOURCE_BYTES,
     webBytes: 1024 * 1024,
   };
 

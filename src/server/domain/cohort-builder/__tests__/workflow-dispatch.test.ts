@@ -42,3 +42,15 @@ it('releases an idle reservation under the same lock used by a new wake-up', asy
   expect(await executeInteractionSlice('current')).toBe(false);
   expect(fake.execute).toHaveBeenCalledTimes(2);
 });
+it('starts the durable workflow whenever the driver is durable, except on the local next dev server', async () => {
+  fake.query.mockResolvedValue([{ token: 'reserved' }]);
+  vi.stubEnv('VERCEL', ''); vi.stubEnv('NODE_ENV', 'production');
+  await dispatchInteractionExecution();
+  expect(fake.start).toHaveBeenCalledTimes(1);
+  vi.stubEnv('NODE_ENV', 'development');
+  await dispatchInteractionExecution();
+  expect(fake.start).toHaveBeenCalledTimes(1);
+  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('VERCEL', '1'); vi.stubEnv('INTERACTION_TEXT_DRIVER', 'snapshot');
+  await dispatchInteractionExecution();
+  expect(fake.start).toHaveBeenCalledTimes(1);
+});

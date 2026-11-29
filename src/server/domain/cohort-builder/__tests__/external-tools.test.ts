@@ -8,7 +8,7 @@ afterEach(()=>vi.unstubAllEnvs());
 
 it('source tools use canonical commits and deterministic replay identities',async()=>{
   const commitAction=vi.fn(async(_input:unknown)=>({revision:2,receipt:{summary:'accepted',changed:[]}}));
-  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,repo:{commitAction} as any,domain:{plan:()=>{}} as any,
+  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,stage:'material_input',repo:{commitAction} as any,domain:{plan:()=>{}} as any,
     onToolStep:async(_name,_input,commit)=>commit({ordinal:1,requestId:'retained-step'})});
   await tools.add_web_source.execute!({label:'Web',url:'https://docs.example.org/'},{} as any);
   const command=commitAction.mock.calls[0][0] as any;
@@ -18,7 +18,7 @@ it('source tools use canonical commits and deterministic replay identities',asyn
 
 it('youtube source tools use canonical commits and deterministic replay identities',async()=>{
   const commitAction=vi.fn(async(_input:unknown)=>({revision:2,receipt:{summary:'accepted',changed:[]}}));
-  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,repo:{commitAction} as any,domain:{plan:()=>{}} as any,
+  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,stage:'material_input',repo:{commitAction} as any,domain:{plan:()=>{}} as any,
     onToolStep:async(_name,_input,commit)=>commit({ordinal:1,requestId:'yt-step'})});
   await tools.add_youtube_source.execute!({
     label:'YouTube Lecture',
@@ -51,7 +51,7 @@ it('youtube source tools use canonical commits and deterministic replay identiti
 
 it('github source tools use canonical commits and deterministic replay identities',async()=>{
   const commitAction=vi.fn(async(_input:unknown)=>({revision:2,receipt:{summary:'accepted',changed:[]}}));
-  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,repo:{commitAction} as any,domain:{plan:()=>{}} as any,
+  const tools=createCohortAiTools({workspaceId:'workspace',ownerId:'owner',observedRevision:1,stage:'material_input',repo:{commitAction} as any,domain:{plan:()=>{}} as any,
     onToolStep:async(_name,_input,commit)=>commit({ordinal:1,requestId:'gh-step'})});
   await tools.add_github_source.execute!({
     label:'GitHub Repo',
@@ -134,8 +134,10 @@ it('bounds chat AI tools to conversational planning and studio starting-point tr
   expect(toolNames).toContain('edit_presentation');
   expect(toolNames).toContain('add_web_source');
   expect(toolNames).toContain('start_discovery');
-  expect(toolNames).not.toContain('add_lesson');
-  expect(toolNames).not.toContain('draft_curriculum');
+  // Chat drafts lessons directly; processing and release stay user-initiated.
+  expect(toolNames).toContain('add_lesson');
+  expect(toolNames).toContain('draft_curriculum');
+  expect(toolNames).not.toContain('commit_release');
   expect(toolNames).not.toContain('begin_material_processing');
   expect(toolNames).not.toContain('start_goal_generation');
 });
@@ -156,10 +158,10 @@ it.each(['review', 'goal_setup', 'material_input'])('exposes co-design tools in 
 
 it('grounds co-design in presentation and keeps search explicit', () => {
   const state = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Consensus', description: 'Distributed protocols', intent: 'Learn consensus', audience: 'Engineers', dailyMinutes: 30, lessons: [{ id: 'raft', version: 0, title: 'Raft', objective: 'Explain election safety', sourceChunkIds: [], pinned: false }] });
-  const prompt = cohortAssistantPrompt(state, 1);
+  const prompt = cohortAssistantPrompt({ ...state, journey: { version: 1, step: 'chat', branch: null, processingStarted: false, intentVersion: 0 } }, 1);
   expect(prompt).toContain('Distributed protocols');
   expect(prompt).toContain('Explain election safety');
-  expect(prompt).toContain('Only call start_search when the user explicitly asks');
+  expect(prompt).toContain('start_search: search existing community cohorts, only when the user explicitly asks');
   expect(prompt).not.toContain('IMMEDIATELY call the `start_search`');
 });
 

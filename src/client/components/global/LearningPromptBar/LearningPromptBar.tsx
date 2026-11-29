@@ -1,19 +1,30 @@
 'use client';
-import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 
-import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useId } from 'react';
+import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useId, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
 import {
-  Link as LinkIcon,
-  Lightbulb,
+  AlertCircle,
   ArrowRight,
+  ClipboardPaste,
+  Lightbulb,
+  Link as LinkIcon,
   Paperclip,
   Sparkles,
   X,
 } from 'lucide-react';
 import { TextBar } from '@/src/client/components/ui';
-import { saveIntakeDraft, readIntakeDraft } from '@/src/client/screens/cohortBuilder/intake-draft';
+import {
+  draftForContent,
+  fetchIntakeStatus,
+  persistTypingDraft,
+  readIntakeDraftRecord,
+  readLegacyPrompt,
+  saveIntakeDraft,
+  submitIntake,
+  type IntakeContent,
+  type IntakeStatus,
+} from '@/src/client/screens/cohortBuilder/intake-draft';
+import { INTAKE_LIMITS, describeIntakeError } from '@/src/shared/cohort-builder/intake';
 import {
   AttachmentTray,
   LinkRows,
@@ -21,55 +32,12 @@ import {
 } from '@/src/client/components/global/Composer';
 import styles from './LearningPromptBar.module.css';
 
-function useSafeSession() {
-  try {
-    return useSession();
-  } catch {
-    return { data: null, status: 'authenticated' as const };
-  }
-}
-
 function useSafeRouter() {
   try {
     return useRouter();
   } catch {
     return null;
   }
-}
-
-function persistPromptDraft(query: string, sourceText: string, showSource: boolean) {
-  if (typeof window === 'undefined') return;
-  try {
-    if (query) {
-      sessionStorage.setItem('sidequest_prompt_query_draft', query);
-      localStorage.setItem('sidequest_prompt_query_draft', query);
-      sessionStorage.setItem('undone:landing-query', query);
-    } else {
-      sessionStorage.removeItem('sidequest_prompt_query_draft');
-      localStorage.removeItem('sidequest_prompt_query_draft');
-    }
-
-    if (sourceText) {
-      sessionStorage.setItem('sidequest_prompt_source_draft', sourceText);
-      localStorage.setItem('sidequest_prompt_source_draft', sourceText);
-    } else {
-      sessionStorage.removeItem('sidequest_prompt_source_draft');
-      localStorage.removeItem('sidequest_prompt_source_draft');
-    }
-
-    sessionStorage.setItem('sidequest_prompt_source_visible', String(showSource));
-    localStorage.setItem('sidequest_prompt_source_visible', String(showSource));
-  } catch {}
-}
-
-function clearPromptDraft() {
-  if (typeof window === 'undefined') return;
-  try {
-    sessionStorage.removeItem('sidequest_prompt_query_draft');
-    localStorage.removeItem('sidequest_prompt_query_draft');
-    sessionStorage.removeItem('sidequest_prompt_source_draft');
-    localStorage.removeItem('sidequest_prompt_source_draft');
-  } catch {}
 }
 
 export interface LearningPromptBarHandle {
@@ -97,40 +65,63 @@ export interface LearningTemplate {
   prompt: string;
 }
 
+/** Starting points for anyone: everyday skills first, a couple of technical ones after. */
 export const HIGH_VALUE_TEMPLATES: LearningTemplate[] = [
   {
-    id: 'fullstack',
-    title: 'Full-Stack Web Architect',
-    category: 'Engineering',
-    tagline: 'Next.js 15, React 19, TypeScript, PostgreSQL & distributed systems',
-    prompt:
-      'Full-Stack Web Architect: Master modern Next.js 15, React Server Components, high-performance TypeScript patterns, relational schema design with PostgreSQL, and cloud deployments.',
+    id: 'guitar',
+    title: 'Learn guitar from scratch',
+    category: 'Music',
+    tagline: 'First chords, strumming, and a few songs you love',
+    prompt: 'I want to learn guitar from scratch. I have about 20 minutes a day and would love to play a few simple songs within a month.',
   },
   {
-    id: 'ml-research',
-    title: 'Deep Machine Learning Research',
-    category: 'AI & Data',
-    tagline: 'Transformer architectures, diffusion models & PyTorch implementations',
-    prompt:
-      'Deep Machine Learning Research: Rigorous exploration of transformer architectures, attention mechanisms, fine-tuning pipelines (LoRA/PEFT), diffusion models, and scalable PyTorch training.',
+    id: 'cooking',
+    title: 'Cooking basics',
+    category: 'Everyday',
+    tagline: 'Knife skills, simple meals, and cooking without a recipe',
+    prompt: 'Teach me the basics of home cooking: knife skills, a few go-to weeknight meals, and how to cook without following a recipe exactly.',
   },
   {
-    id: 'system-design',
-    title: 'System Design Mastery',
-    category: 'Architecture',
-    tagline: 'High-throughput microservices, fault tolerance, Kafka & caching',
-    prompt:
-      'System Design Mastery: Build resilient distributed systems, event-driven streaming with Apache Kafka, consensus protocols, horizontal sharding, and high-concurrency caching tiers.',
+    id: 'teach-class',
+    title: 'A class I teach',
+    category: 'Teaching',
+    tagline: 'Turn your notes or syllabus into a cohort for students',
+    prompt: 'I teach a class and want to turn my notes into a cohort for my students. I’ll attach my notes or syllabus.',
+  },
+  {
+    id: 'exam-prep',
+    title: 'Prepare for an exam',
+    category: 'Study',
+    tagline: 'A study plan with practice and review before the date',
+    prompt: 'Help me prepare for an upcoming exam with a day-by-day study plan, practice questions, and review sessions before the date.',
   },
   {
     id: 'language',
-    title: 'Accelerated Language Immersion',
+    title: 'Speak a new language',
     category: 'Language',
-    tagline: 'High-frequency idiomatic speech, contextual vocabulary & listening',
-    prompt:
-      'Accelerated Language Immersion: Conversational fluency through contextual roleplays, high-frequency core vocabulary, auditory comprehension drills, and real-world idiomatic mastery.',
+    tagline: 'Everyday conversation, listening, and useful vocabulary',
+    prompt: 'I want to hold everyday conversations in a new language: useful vocabulary, listening practice, and short speaking exercises.',
+  },
+  {
+    id: 'web-dev',
+    title: 'Build websites',
+    category: 'Tech',
+    tagline: 'HTML, CSS, JavaScript, then a real project',
+    prompt: 'I want to learn to build websites: HTML, CSS, and JavaScript, ending with a small project I can share.',
+  },
+  {
+    id: 'ai-basics',
+    title: 'Understand AI',
+    category: 'Tech',
+    tagline: 'How modern AI works, in plain language',
+    prompt: 'Explain how modern AI and machine learning work, in plain language, with small hands-on exercises.',
   },
 ];
+
+interface IntakeAlert {
+  message: string;
+  retryable: boolean;
+}
 
 export const LearningPromptBar = React.memo(
   forwardRef<LearningPromptBarHandle, LearningPromptBarProps>(
@@ -139,7 +130,7 @@ export const LearningPromptBar = React.memo(
       value: controlledValue,
       onChange: controlledOnChange,
       onSubmit: customOnSubmit,
-      placeholder = 'I want to learn about...',
+      placeholder = 'What do you want to learn? Try “guitar basics” or “my biology class”…',
       className,
       maxWidth,
       autoFocus = false,
@@ -152,50 +143,64 @@ export const LearningPromptBar = React.memo(
     const query = controlledValue !== undefined ? controlledValue : internalQuery;
 
     const linksRegionId = useId();
+    const pasteRegionId = useId();
+    const templateMenuId = useId();
+    const alertId = useId();
     const [showSource, setShowSource] = useState(false);
+    const [showPaste, setShowPaste] = useState(false);
+    const [pasteText, setPasteText] = useState('');
+    /** Text from an older draft format (`draft.source`); shown so it is never silently lost. */
     const [sourceText, setSourceText] = useState('');
-    const [intakeError, setIntakeError] = useState('');
+    const [intakeError, setIntakeError] = useState<IntakeAlert | null>(null);
+    const [droppedLabels, setDroppedLabels] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [showTemplates, setShowTemplates] = useState(false);
     const [selectedMode, setSelectedMode] = useState<'search' | 'plan'>('search');
     const [draftRestored, setDraftRestored] = useState(false);
+    const [intakeStatus, setIntakeStatus] = useState<IntakeStatus | null>(null);
     const restored = useRef(false);
 
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const templateMenuRef = useRef<HTMLDivElement>(null);
     const submitInFlight = useRef(false);
-    const intakeAttempt = useRef<{
-      fingerprint: string;
-      requestId: string;
-    } | null>(null);
-    const { data: session, status } = useSafeSession();
+    const statusRequest = useRef<Promise<IntakeStatus | null> | null>(null);
     const router = useSafeRouter();
 
-    // Client-device composer attachments (PDF offscreen canvas, batch YouTube, GitHub, Web DOM)
-    const composerAttachments = useComposerAttachments({
-      maxFiles: 10,
-      maxLinks: 20,
-      maxPdfSizeMb: 50,
-      maxTextSizeMb: 5,
-    });
+    // Client-device composer attachments (PDF, YouTube, GitHub, web pages, pasted notes).
+    const composerAttachments = useComposerAttachments({ maxFiles: 10, maxLinks: 20 });
     const { restoreSources } = composerAttachments;
 
+    /**
+     * Server-confirmed owner + availability. Fetched lazily (first interaction), never on
+     * mount, so the landing page costs nothing until someone starts typing.
+     */
+    const ensureStatus = useCallback(async (): Promise<IntakeStatus | null> => {
+      if (!statusRequest.current) {
+        statusRequest.current = fetchIntakeStatus().then((status) => {
+          if (!status) statusRequest.current = null; // allow a later retry
+          setIntakeStatus(status);
+          return status;
+        });
+      }
+      return statusRequest.current;
+    }, []);
+    const warmStatus = () => {
+      if (!customOnSubmit) void ensureStatus();
+    };
+
     useEffect(() => {
-      if (!showTemplates && !showSource) return;
+      if (!showTemplates && !showSource && !showPaste) return;
       const handleClickOutside = (e: MouseEvent | TouchEvent) => {
         if (showTemplates && templateMenuRef.current && !templateMenuRef.current.contains(e.target as Node)) {
           setShowTemplates(false);
         }
       };
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          if (showTemplates) {
-            setShowTemplates(false);
-          } else if (showSource) {
-            setShowSource(false);
-          }
-        }
+        if (e.key !== 'Escape') return;
+        if (showTemplates) setShowTemplates(false);
+        else if (showPaste) setShowPaste(false);
+        else if (showSource) setShowSource(false);
       };
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
@@ -203,11 +208,19 @@ export const LearningPromptBar = React.memo(
         document.removeEventListener('mousedown', handleClickOutside);
         document.removeEventListener('keydown', handleKeyDown);
       };
-    }, [showTemplates, showSource]);
+    }, [showTemplates, showSource, showPaste]);
+
+    const handleQueryChange = (val: string) => {
+      const capped = val.slice(0, INTAKE_LIMITS.promptChars);
+      if (controlledOnChange) controlledOnChange(capped);
+      else setInternalQuery(capped);
+      if (intakeError) setIntakeError(null);
+    };
 
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = e.target.files;
       if (!files || files.length === 0) return;
+      warmStatus();
       void composerAttachments.addFiles(files);
       e.target.value = '';
     };
@@ -215,6 +228,7 @@ export const LearningPromptBar = React.memo(
     const handleSelectTemplate = (template: LearningTemplate) => {
       handleQueryChange(template.prompt);
       setShowTemplates(false);
+      warmStatus();
       if (inputRef.current) {
         inputRef.current.focus();
         if ('setSelectionRange' in inputRef.current) {
@@ -224,17 +238,21 @@ export const LearningPromptBar = React.memo(
       }
     };
 
+    const handleAddPaste = () => {
+      if (composerAttachments.addText(pasteText)) {
+        setPasteText('');
+        setShowPaste(false);
+        warmStatus();
+      }
+    };
+
     useImperativeHandle(ref, () => ({
       setPrompt: (text: string) => {
-        if (controlledOnChange) {
-          controlledOnChange(text);
-        } else {
-          setInternalQuery(text);
-        }
+        handleQueryChange(text);
         if (inputRef.current) {
           inputRef.current.focus();
           if ('setSelectionRange' in inputRef.current) {
-            const len = text.length;
+            const len = Math.min(text.length, INTAKE_LIMITS.promptChars);
             inputRef.current.setSelectionRange(len, len);
           }
         }
@@ -244,219 +262,150 @@ export const LearningPromptBar = React.memo(
       },
     }));
 
+    // Mount-only restore after hydration (server HTML always renders the empty composer).
     useEffect(() => {
       if (restored.current) return;
       restored.current = true;
 
-      const read = (key: string) => {
-        try {
-          return sessionStorage.getItem(key) || localStorage.getItem(key);
-        } catch {
-          return null;
-        }
-      };
-      const params = new URLSearchParams(window.location.search);
-      let draft: ReturnType<typeof readIntakeDraft> = null;
+      let record: ReturnType<typeof readIntakeDraftRecord> = null;
       try {
-        draft = readIntakeDraft(session?.user?.id ?? null);
+        record = readIntakeDraftRecord();
       } catch {}
-      const text = read('sidequest_prompt_source_draft') || draft?.source?.text || '';
-      const prompt =
-        params.get('q') ||
-        read('sidequest_prompt_query_draft') ||
-        read('undone:landing-query') ||
-        draft?.prompt ||
-        '';
-      const urlMode = params.get('mode');
+      const draft = record?.draft ?? null;
+      let urlPrompt: string | null = null;
+      let urlMode: string | null = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        urlPrompt = params.get('q');
+        urlMode = params.get('mode');
+      } catch {}
+      const legacyPrompt = readLegacyPrompt();
+      const prompt = (urlPrompt || draft?.prompt || legacyPrompt || '').slice(0, INTAKE_LIMITS.promptChars);
 
       if (controlledValue === undefined) setInternalQuery(prompt);
-      setSourceText(text);
+      setSourceText(draft?.source?.text ?? '');
       setSelectedMode(urlMode === 'plan' || urlMode === 'search' ? urlMode : draft?.mode ?? 'search');
-      setShowSource(Boolean(text || draft?.sources?.length || read('sidequest_prompt_source_visible') === 'true'));
-      if (draft?.sources?.length) restoreSources(draft.sources);
-      setDraftRestored(true);
-    }, [controlledValue, restoreSources, session?.user?.id]);
-
-    // Continuously auto-persist unsubmitted prompt queries and pasted sources
-    useEffect(() => {
-      if (!draftRestored) return;
-      const timer = window.setTimeout(() => {
-        persistPromptDraft(query, sourceText, showSource);
-      }, 200);
-
-      return () => window.clearTimeout(timer);
-    }, [query, sourceText, showSource, draftRestored]);
-
-    // Flush immediately on accidental navigation or refresh before unload
-    useEffect(() => {
-      if (!draftRestored) return;
-      const handleBeforeUnload = () => {
-        persistPromptDraft(query, sourceText, showSource);
-      };
-
-      window.addEventListener('beforeunload', handleBeforeUnload);
-      return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [query, sourceText, showSource, draftRestored]);
-
-    const handleQueryChange = (val: string) => {
-      if (controlledOnChange) {
-        controlledOnChange(val);
-      } else {
-        setInternalQuery(val);
+      if (draft?.sources?.length) {
+        restoreSources(draft.sources);
+        setShowSource(draft.sources.some((s) => s.input?.kind !== 'pdf' && Boolean(s.input || /^https?:\/\//i.test(s.label))));
       }
-    };
+      if (record?.dropped?.length) setDroppedLabels(record.dropped);
+      setDraftRestored(true);
+    }, [controlledValue, restoreSources]);
 
-    const isBusy = !draftRestored || status === 'loading' || submitting || composerAttachments.isExtracting;
+    const readySources = composerAttachments.getReadySources();
+    const buildContent = useCallback(
+      (prompt: string, mode: 'plan' | 'search'): IntakeContent => ({
+        prompt,
+        mode,
+        ...(readySources.length > 0 ? { sources: readySources } : {}),
+        ...(sourceText.trim() ? { source: { label: 'Pasted text', text: sourceText.trim() } } : {}),
+      }),
+      [readySources, sourceText],
+    );
+
+    // Keep typing safe across refreshes (one storage key, sessionStorage only).
+    useEffect(() => {
+      if (!draftRestored || customOnSubmit) return;
+      const timer = window.setTimeout(() => {
+        persistTypingDraft(buildContent(query, selectedMode), intakeStatus?.ownerId ?? null);
+      }, 300);
+      return () => window.clearTimeout(timer);
+    }, [query, selectedMode, buildContent, draftRestored, customOnSubmit, intakeStatus?.ownerId]);
+
+    const isBusy = !draftRestored || submitting || composerAttachments.isExtracting;
+    const isDisabledByServer = intakeStatus?.enabled === false && !customOnSubmit;
     const effectivePlaceholder = selectedMode === 'plan'
-      ? 'Describe what you want to learn, your background, or paste links to plan...'
+      ? 'Tell us what you want to learn and a little about you. We’ll plan it together…'
       : placeholder;
+
+    const navigate = (href: string) => {
+      if (router) router.push(href);
+      else window.location.href = href;
+    };
 
     const handleSubmit = async (mode: 'plan' | 'search' = 'search', valOrEvent?: string | React.FormEvent) => {
       if (typeof valOrEvent === 'object' && valOrEvent && 'preventDefault' in valOrEvent) {
         valOrEvent.preventDefault();
       }
       const rawText = typeof valOrEvent === 'string' ? valOrEvent : query;
-      let textToSearch = rawText.trim();
+      let textToSearch = rawText.trim().slice(0, INTAKE_LIMITS.promptChars);
+      const ready = composerAttachments.getReadySources();
 
-      // If user submitted without text, but has attached sources or links, synthesize a default intent
-      if (!textToSearch && composerAttachments.totalCount > 0) {
-        const ready = composerAttachments.getReadySources();
-        if (ready.length > 0) {
-          textToSearch = `Study plan for ${ready[0].label}`;
-        } else {
-          textToSearch = 'Curriculum and study plan from reference materials';
-        }
+      // Attachments without words: name the goal after the first attachment.
+      if (!textToSearch && (ready.length > 0 || sourceText.trim())) {
+        textToSearch = ready.length > 0 ? `Study plan for ${ready[0].label}` : 'Study plan from my notes';
       }
 
-      if (!draftRestored || status === 'loading' || !textToSearch.trim() || submitInFlight.current || submitting || composerAttachments.isExtracting || composerAttachments.hasError) return;
+      if (!textToSearch) {
+        inputRef.current?.focus();
+        return;
+      }
+      if (!draftRestored || submitInFlight.current || submitting || composerAttachments.isExtracting) return;
 
       if (customOnSubmit) {
-        customOnSubmit(textToSearch.trim());
+        customOnSubmit(textToSearch);
         return;
       }
 
       submitInFlight.current = true;
       setSubmitting(true);
-      setIntakeError('');
-      try {
-        const ownerId: string | null = session?.user?.id ?? null;
-        const readySources = composerAttachments.getReadySources();
-
-        const contentPayload = {
-          ownerId,
-          prompt: textToSearch.trim(),
-          mode,
-          ...(readySources.length > 0 ? { sources: readySources } : {}),
-          ...(sourceText.trim() ? { source: { label: 'Pasted text', text: sourceText.trim() } } : {}),
-        };
-        const fingerprint = JSON.stringify(contentPayload);
-
-        if (!intakeAttempt.current) {
-          let saved: ReturnType<typeof readIntakeDraft> = null;
-          try {
-            saved = readIntakeDraft(ownerId);
-          } catch {}
-          if (saved) {
-            const savedContent = {
-              ownerId,
-              prompt: saved.prompt,
-              mode: saved.mode,
-              ...(saved.sources?.length ? { sources: saved.sources } : {}),
-              ...(saved.source ? { source: saved.source } : {}),
-            };
-            if (JSON.stringify(savedContent) === fingerprint) {
-              intakeAttempt.current = { fingerprint, requestId: saved.requestId };
-            }
-          }
-        }
-
-        let requestId: string;
-        if (intakeAttempt.current && intakeAttempt.current.fingerprint === fingerprint) {
-          requestId = intakeAttempt.current.requestId;
-        } else {
-          requestId = crypto.randomUUID();
-          intakeAttempt.current = { fingerprint, requestId };
-        }
-
-        const draftPayload = {
-          requestId,
-          prompt: textToSearch.trim(),
-          mode,
-          ...(readySources.length > 0 ? { sources: readySources } : {}),
-          ...(sourceText.trim() ? { source: { label: 'Pasted text', text: sourceText.trim() } } : {}),
-        };
-
-        sessionStorage.setItem('undone:landing-query', textToSearch.trim());
-        saveIntakeDraft(draftPayload, ownerId);
-        persistPromptDraft(textToSearch.trim(), sourceText.trim(), showSource);
-
-        if (!ownerId && status === 'unauthenticated') {
-          submitInFlight.current = false;
-          setSubmitting(false);
-          const returnUrl = '/quest/start';
-          const authHref = `/auth?returnTo=${encodeURIComponent(returnUrl)}`;
-          if (router) router.push(authHref);
-          else window.location.href = authHref;
-          return;
-        }
-
-        try {
-          const createRes = await fetch('/api/cohort-builder/intake', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...draftPayload, ...(ownerId ? { expectedOwnerId: ownerId } : {}) }),
-            signal: AbortSignal.timeout(15_000),
-          });
-
-          if (createRes.ok) {
-            const created = await createRes.json();
-            if (created?.workspaceId) {
-              clearPromptDraft();
-              composerAttachments.clearAll();
-              intakeAttempt.current = null;
-              const buildHref = `/quest/build/${created.workspaceId}`;
-              if (router) router.push(buildHref);
-              else window.location.href = buildHref;
-              return;
-            }
-          }
-
-          const errBody = await createRes.json().catch(() => ({}));
-          const code = errBody?.code;
-          submitInFlight.current = false;
-          setSubmitting(false);
-
-          if (createRes.status === 413 || code === 'INPUT_TOO_LARGE') {
-            setIntakeError('Reference material exceeds the 3.5MB server limit. Please remove an attachment.');
-            return;
-          }
-          if (createRes.status === 400 || code === 'INVALID_INPUT') {
-            setIntakeError('Please provide a valid learning topic or curriculum intent.');
-            return;
-          }
-          if (code) {
-            setIntakeError(`Could not initialize cohort (${code}). Please retry.`);
-            return;
-          }
-          setIntakeError('Could not confirm your request. Retry to continue.');
-        } catch {
-          submitInFlight.current = false;
-          setSubmitting(false);
-          setIntakeError('Could not confirm your request. Retry to continue.');
-        }
-      } catch (error) {
+      setIntakeError(null);
+      const fail = (alert: IntakeAlert) => {
         submitInFlight.current = false;
         setSubmitting(false);
-        setIntakeError(error instanceof Error ? error.message : 'Intake unavailable');
+        setIntakeError(alert);
+      };
+
+      try {
+        const status = await ensureStatus();
+        const content = buildContent(textToSearch, mode);
+        if (!status) {
+          // Keep the words even when we can't reach the server.
+          try {
+            saveIntakeDraft(draftForContent(content, null), null);
+          } catch {}
+          return fail(describeIntakeError('NETWORK'));
+        }
+        const draft = draftForContent(content, status.ownerId);
+
+        if (!status.ownerId) {
+          // Signed out: keep the intent, sign in, and /quest/start finishes the job.
+          saveIntakeDraft(draft, null, { submitted: true });
+          submitInFlight.current = false;
+          setSubmitting(false);
+          navigate(`/auth?returnTo=${encodeURIComponent('/quest/start')}`);
+          return;
+        }
+        if (!status.enabled) {
+          saveIntakeDraft(draft, status.ownerId);
+          return fail(describeIntakeError('INTAKE_DISABLED'));
+        }
+
+        const result = await submitIntake(draft, status.ownerId);
+        if (result.ok) {
+          composerAttachments.clearAll();
+          setSourceText('');
+          navigate(`/quest/build/${result.workspaceId}`);
+          return;
+        }
+        if (result.code === 'SESSION_CHANGED' || result.code === 'UNAUTHORIZED') statusRequest.current = null;
+        fail({ message: result.message, retryable: result.retryable });
+      } catch {
+        fail(describeIntakeError('INTAKE_UNAVAILABLE'));
       }
     };
 
-    const latestComposerError =
-      composerAttachments.errors.length > 0
-        ? composerAttachments.errors[composerAttachments.errors.length - 1]
-        : '';
-    const displayedError = intakeError || latestComposerError;
-    useFailureToast(displayedError, 'Could not complete your request. Your input is kept. Review attachments or retry.', 'LearningPromptBar');
+    const failed = composerAttachments.failed;
+    const failedLinks = failed.filter((f) => f.kind === 'link').length;
+    const failedFiles = failed.length - failedLinks;
+    const skippedNote = [
+      failedLinks ? `${failedLinks} link${failedLinks === 1 ? '' : 's'}` : '',
+      failedFiles ? `${failedFiles} file${failedFiles === 1 ? '' : 's'}` : '',
+    ].filter(Boolean).join(' and ');
+    const composerErrors = composerAttachments.errorEntries;
+    const promptLength = query.length;
+    const showCounter = promptLength >= INTAKE_LIMITS.promptCounterThreshold;
 
     return (
       <div
@@ -479,21 +428,20 @@ export const LearningPromptBar = React.memo(
           multiline
           minRows={1}
           maxRows={{ base: 4, sm: 5, md: 6, lg: 8 }}
-          submitOnEnter={false}
           value={query}
+          maxLength={INTAKE_LIMITS.promptChars}
           autoFocus={autoFocus}
-          onChange={(e) => handleQueryChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
-              e.preventDefault();
-              void handleSubmit('plan');
-            }
+          onFocus={warmStatus}
+          onChange={(e) => {
+            handleQueryChange(e.target.value);
+            warmStatus();
           }}
           onSubmit={() => void handleSubmit(selectedMode)}
           placeholder={effectivePlaceholder}
           className={styles.inputCard}
           inputClassName={styles.textInput}
           aria-label={ariaLabel || ariaLabelAlt || 'What do you want to learn about?'}
+          aria-describedby={intakeError ? alertId : undefined}
           bottomBar={
             <>
               <div className={styles.promptToolbar}>
@@ -526,7 +474,7 @@ export const LearningPromptBar = React.memo(
                     type="button"
                     className={styles.promptPill}
                     onClick={() => fileInputRef.current?.click()}
-                    title="Upload reference files (.pdf, .txt, .md, .json)"
+                    title="Add a PDF or text file"
                     aria-label="Upload reference material"
                   >
                     <Paperclip size={15} strokeWidth={1.8} />
@@ -535,29 +483,42 @@ export const LearningPromptBar = React.memo(
                     </span>
                   </button>
 
+                  <button
+                    type="button"
+                    className={`${styles.promptPill} ${showPaste ? styles.promptPillActive : ''}`}
+                    onClick={() => setShowPaste((prev) => !prev)}
+                    aria-expanded={showPaste}
+                    aria-controls={pasteRegionId}
+                    title="Paste notes, a syllabus, or any text"
+                  >
+                    <ClipboardPaste size={15} strokeWidth={1.8} />
+                    <span>Paste text</span>
+                  </button>
+
                   <div className={styles.templateWrapper} ref={templateMenuRef}>
                     <button
                       type="button"
                       className={`${styles.promptPill} ${showTemplates ? styles.promptPillActive : ''}`}
                       onClick={() => setShowTemplates((prev) => !prev)}
                       aria-expanded={showTemplates}
-                      aria-haspopup="dialog"
-                      title="Choose a curated learning template"
+                      aria-controls={templateMenuId}
+                      title="Start from an idea"
                     >
                       <Sparkles size={15} strokeWidth={1.8} />
-                      <span>Use a template</span>
+                      <span>Ideas</span>
                     </button>
 
                     {showTemplates && (
                       <div
+                        id={templateMenuId}
                         className={styles.templateMenu}
-                        role="menu"
-                        aria-label="Curated learning templates"
+                        role="group"
+                        aria-label="Ideas to start from"
                       >
                         <div className={styles.templateMenuHeader}>
-                          <span className={styles.templateMenuTitle}>Curated Pathways</span>
+                          <span className={styles.templateMenuTitle}>Need a starting point?</span>
                           <span className={styles.templateMenuSubtitle}>
-                            Select a pathway to pre-fill your prompt
+                            Pick one and make it your own
                           </span>
                         </div>
                         <div className={styles.templateList}>
@@ -567,7 +528,6 @@ export const LearningPromptBar = React.memo(
                               type="button"
                               className={styles.templateItem}
                               onClick={() => handleSelectTemplate(tmpl)}
-                              role="menuitem"
                             >
                               <div className={styles.templateItemTop}>
                                 <span className={styles.templateBadge}>{tmpl.category}</span>
@@ -586,16 +546,16 @@ export const LearningPromptBar = React.memo(
                   <button
                     type="button"
                     className={`${styles.promptPlanBtn} ${selectedMode === 'plan' ? styles.promptPlanBtnActive : ''}`}
-                    disabled={isBusy}
+                    disabled={!draftRestored || submitting}
                     aria-pressed={selectedMode === 'plan'}
                     onClick={() => {
                       setSelectedMode(current => current === 'plan' ? 'search' : 'plan');
                       inputRef.current?.focus();
                     }}
-                    title="Plan collaboratively with AI in conversational chat"
+                    title="Talk it through with Undone before building"
                   >
                     <Lightbulb size={16} strokeWidth={selectedMode === 'plan' ? 2.2 : 1.8} />
-                    <span>{composerAttachments.isExtracting ? 'Reading…' : 'Plan'}</span>
+                    <span>Plan</span>
                     {selectedMode === 'plan' && (
                       <span className={styles.activePlanBadge} aria-hidden="true">✓</span>
                     )}
@@ -606,13 +566,16 @@ export const LearningPromptBar = React.memo(
                   <button
                     type="button"
                     className={`${styles.promptBeginBtn} ${selectedMode === 'plan' ? styles.promptBeginBtnPlan : ''}`}
-                    disabled={isBusy || composerAttachments.hasError}
+                    disabled={isBusy || isDisabledByServer}
+                    aria-busy={submitting || composerAttachments.isExtracting}
                     onClick={(e) => void handleSubmit(selectedMode, e)}
-                    title={selectedMode === 'plan' ? 'Plan your cohort with AI assistant' : 'Search matching cohorts and begin your journey'}
+                    title={selectedMode === 'plan' ? 'Plan your cohort together' : 'Find or build a cohort for this'}
                   >
                     <span>
                       {composerAttachments.isExtracting
                         ? 'Reading files…'
+                        : submitting
+                        ? 'Starting…'
                         : selectedMode === 'plan'
                         ? 'Start planning'
                         : 'Begin journey'}
@@ -622,6 +585,12 @@ export const LearningPromptBar = React.memo(
                 </div>
               </div>
 
+              {showCounter && (
+                <p className={styles.promptCounter} aria-live="polite">
+                  {promptLength.toLocaleString('en-US')} / {INTAKE_LIMITS.promptChars.toLocaleString('en-US')} characters
+                </p>
+              )}
+
               {showSource && (
                 <div
                   id={linksRegionId}
@@ -630,7 +599,7 @@ export const LearningPromptBar = React.memo(
                   aria-label="Attached links"
                 >
                   <div className={styles.inlineLinksHeader}>
-                    <span>Links</span>
+                    <span>Links: web pages, YouTube videos, or GitHub projects</span>
                     <button
                       type="button"
                       className={styles.inlineLinksClose}
@@ -647,10 +616,56 @@ export const LearningPromptBar = React.memo(
                   >
                     <LinkRows
                       links={composerAttachments.links}
-                      onAddLink={composerAttachments.addLink}
+                      onAddLink={(url) => {
+                        warmStatus();
+                        void composerAttachments.addLink(url);
+                      }}
                       onRemoveLink={composerAttachments.removeLink}
                       disabled={submitting}
                     />
+                  </div>
+                </div>
+              )}
+
+              {showPaste && (
+                <div
+                  id={pasteRegionId}
+                  className={styles.inlineLinks}
+                  role="region"
+                  aria-label="Paste text"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.stopPropagation();
+                  }}
+                >
+                  <div className={styles.inlineLinksHeader}>
+                    <span>Paste notes, a syllabus, or anything you want included</span>
+                    <button
+                      type="button"
+                      className={styles.inlineLinksClose}
+                      onClick={() => setShowPaste(false)}
+                      aria-label="Close paste text"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <textarea
+                    className={styles.pasteTextarea}
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder="Paste your text here…"
+                    aria-label="Text to add"
+                    rows={4}
+                    maxLength={INTAKE_LIMITS.pastedTextChars}
+                  />
+                  <div className={styles.pasteActions}>
+                    <button
+                      type="button"
+                      className={styles.promptPill}
+                      onClick={handleAddPaste}
+                      disabled={!pasteText.trim() || submitting}
+                    >
+                      Add text
+                    </button>
                   </div>
                 </div>
               )}
@@ -678,6 +693,63 @@ export const LearningPromptBar = React.memo(
           }
         />
 
+        {isDisabledByServer && (
+          <div className={styles.intakeNotice} role="status">
+            <span>
+              Creating new cohorts is paused right now. Your words are saved here.{' '}
+              <a href="/explore" className={styles.intakeNoticeLink}>Browse cohorts</a>
+            </span>
+          </div>
+        )}
+
+        {intakeError && !isDisabledByServer && (
+          <div id={alertId} className={styles.intakeErrorBanner} role="alert">
+            <AlertCircle size={16} className={styles.intakeErrorIcon} aria-hidden="true" />
+            <span className={styles.intakeErrorText}>{intakeError.message}</span>
+            <button
+              type="button"
+              className={styles.intakeErrorDismiss}
+              onClick={() => setIntakeError(null)}
+              aria-label="Dismiss message"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {composerErrors.length > 0 && (
+          <div className={styles.intakeErrorBanner} role="alert">
+            <AlertCircle size={16} className={styles.intakeErrorIcon} aria-hidden="true" />
+            <ul className={styles.intakeErrorList}>
+              {composerErrors.map((entry, index) => (
+                <li key={`${entry.id ?? 'general'}-${index}`}>{entry.message}</li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className={styles.intakeErrorDismiss}
+              onClick={composerAttachments.dismissErrors}
+              aria-label="Dismiss attachment messages"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {skippedNote && (
+          <p className={styles.skippedNote} role="status">
+            {skippedNote} couldn’t be read and will be skipped. You can still begin, or remove {failed.length === 1 ? 'it' : 'them'}.
+          </p>
+        )}
+
+        {droppedLabels.length > 0 && (
+          <p className={styles.skippedNote} role="status">
+            Please re-attach: {droppedLabels.join(', ')}. Your browser ran out of space to keep {droppedLabels.length === 1 ? 'it' : 'them'}.
+            <button type="button" className={styles.skippedDismiss} onClick={() => setDroppedLabels([])}>
+              OK
+            </button>
+          </p>
+        )}
       </div>
     );
   },

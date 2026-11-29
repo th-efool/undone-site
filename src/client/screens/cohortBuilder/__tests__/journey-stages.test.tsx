@@ -224,10 +224,9 @@ describe('Checkpoint 2: Journey Stages & Selectors', () => {
         screen.getByText('Searching for matching cohorts and creators right now…')
       ).toBeDefined();
 
-      // Cancel button in pending view dispatches create_own_cohort
-      const cancelBtn = screen.getByRole('button', { name: 'Cancel' });
-      fireEvent.click(cancelBtn);
-      expect(dispatchAction).toHaveBeenCalledWith({ type: 'close_panel' });
+      // No journey-wiping cancel: the only way forward is skipping ahead.
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+      expect(dispatchAction).not.toHaveBeenCalledWith({ type: 'close_panel' });
 
       // Bottom CTA also dispatches create_own_cohort
       const createOwnBtn = screen.getByRole('button', { name: /Create my own cohort/i });
@@ -379,15 +378,16 @@ describe('Checkpoint 2: Journey Stages & Selectors', () => {
 
       render(<ChatPane attachedEntity={null} onClearAttachedEntity={() => {}} />);
 
-      expect(screen.getByRole('button', { name: 'Advanced options' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Practical options' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Create my own' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'More beginner-friendly' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Shorter options' })).toBeDefined();
+      // Stage buttons already offer "Create my own"; chips must not duplicate it.
+      expect(screen.queryByRole('button', { name: 'Create my own' })).toBeNull();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Advanced options' }));
-      expect(fake.sendMessage).toHaveBeenCalledWith('Show more advanced ones', expect.anything());
+      fireEvent.click(screen.getByRole('button', { name: 'More beginner-friendly' }));
+      expect(fake.sendMessage).toHaveBeenCalledWith('Show options that are more beginner-friendly', expect.anything());
     });
 
-    it('displays starting_point suggestions when in starting_point step', () => {
+    it('shows no starting_point chips because the stage buttons already cover every choice', () => {
       fake.state = createWorkspace({
         journey: {
           version: 1,
@@ -400,12 +400,7 @@ describe('Checkpoint 2: Journey Stages & Selectors', () => {
 
       render(<ChatPane attachedEntity={null} onClearAttachedEntity={() => {}} />);
 
-      expect(screen.getByRole('button', { name: 'Add a playlist' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Find materials' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Start with a goal' })).toBeDefined();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Add a playlist' }));
-      expect(fake.sendMessage).toHaveBeenCalledWith('I have a YouTube playlist', expect.anything());
+      expect(screen.queryByRole('group', { name: 'Suggested next steps' })).toBeNull();
     });
 
     it('chat rail textarea remains fully writable', () => {

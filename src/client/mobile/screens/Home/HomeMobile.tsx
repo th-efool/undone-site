@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import Link from 'next/link';
+import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar';
 import { ActiveCohorts } from '@/src/client/screens/dashboard/home/components/ActiveCohorts/ActiveCohorts';
 import { ChannelHub } from '@/src/client/screens/dashboard/home/components/ChannelHub/ChannelHub';
 import { RecentlyCompleted } from '@/src/client/screens/dashboard/home/components/RecentlyCompleted/RecentlyCompleted';
@@ -52,7 +52,9 @@ export function HomeMobile({ model: home }: HomeMobileProps) {
         </div>
       </header>
 
-      <Link href="/quest/start" className={styles.createQuest}>Start a new quest</Link>
+      <section aria-label="Create a cohort">
+        <LearningPromptBar aria-label="What do you want to learn about?" />
+      </section>
       <ChannelHub />
 
 
