@@ -43,6 +43,11 @@
     ".vercel",
     "dist-worker",
     "android",
-    "packages"
+    "packages",
+    ".agents",
+    "motion-studio",
+    "motion-studio-trailer",
+    "research",
+    "temp"
   ]
 }

@@ -16,5 +16,6 @@ docs/undone-architecture-book.md
 docs/undone-deep-system-architecture-and-code-manual.md
 plans/
 public/media/
+public/videos/
 *.tsbuildinfo
 package-lock.json
