@@ -156,8 +156,8 @@ export function FaqClosingSection({
         {/* Undone App Icon Mark */}
         <div className={styles.appIconMark} aria-hidden="true">
           <svg
-            width="64"
-            height="64"
+            width="72"
+            height="72"
             viewBox="0 0 1248 1248"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"

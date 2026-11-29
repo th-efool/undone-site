@@ -16,17 +16,24 @@
 
 .header {
   text-align: center;
-  max-width: 820px;
+  max-width: none;
   margin: 0 auto;
 }
 
 .heading {
   margin: 0;
-  font-size: 48px;
+  font-size: 46px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.025em;
   color: #0F1117;
+  text-wrap: nowrap;
+}
+
+@media (min-width: 1180px) {
+  .heading {
+    white-space: nowrap;
+  }
 }
 
 .highlightWrap {
@@ -86,9 +93,9 @@
   background-color: #FFFFFF;
   border: 1px solid #E5E1D9;
   border-radius: 18px;
-  padding: 18px;
+  padding: 16px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 232px;
+  grid-template-columns: minmax(0, 1fr) 258px;
   gap: 16px;
   align-items: stretch;
   box-sizing: border-box;
@@ -141,10 +148,10 @@
 }
 
 .cardTitle {
-  margin: 22px 0 0;
-  font-size: 17px;
+  margin: 18px 0 0;
+  font-size: 19.5px;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.28;
   letter-spacing: -0.015em;
   color: #0F1117;
 }
@@ -152,8 +159,8 @@
 .visualPanel {
   border: 1px solid #EBE8E2;
   border-radius: 14px;
-  padding: 14px 12px 12px;
-  min-height: 196px;
+  padding: 12px 12px 10px;
+  min-height: 174px;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -344,12 +351,12 @@
 @media (min-width: 1024px) {
   .section {
     min-height: 810px;
-    padding: 102px 24px 46px;
+    padding: 96px 24px 40px;
   }
 
   .tray {
     max-width: 1154px;
-    margin: 52px auto 0;
+    margin: 44px auto 0;
   }
 }
 
@@ -361,6 +368,7 @@
 
   .heading {
     font-size: 38px;
+    text-wrap: balance;
   }
 
   .subheading {

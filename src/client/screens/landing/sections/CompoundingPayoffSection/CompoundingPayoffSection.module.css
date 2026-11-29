@@ -81,12 +81,12 @@
 .stage {
   width: 100%;
   max-width: 1264px;
-  min-height: 344px;
+  min-height: 332px;
   background: #101218;
   border-radius: 28px;
   border: 1px solid #262936;
-  margin-top: 52px;
-  padding: 48px 44px 36px;
+  margin-top: 46px;
+  padding: 44px 42px 34px;
   position: relative;
   overflow: hidden;
   box-sizing: border-box;
@@ -98,10 +98,10 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 340px 180px at 81% 56%,
-    rgba(245, 158, 11, 0.22) 0%,
-    rgba(245, 158, 11, 0.06) 45%,
-    rgba(245, 158, 11, 0) 72%
+    ellipse 360px 190px at 81% 56%,
+    rgba(245, 158, 11, 0.28) 0%,
+    rgba(245, 158, 11, 0.08) 48%,
+    rgba(245, 158, 11, 0) 75%
   );
 }
 

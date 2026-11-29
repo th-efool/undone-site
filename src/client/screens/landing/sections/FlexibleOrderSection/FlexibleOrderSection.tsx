@@ -147,14 +147,14 @@ function JumpArcSvg() {
       aria-hidden="true"
     >
       <path
-        d="M3 56C46 6 205 2 271 34"
+        d="M3 56C56 4 210 2 276 36"
         stroke="#5324F6"
         strokeWidth="2.5"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
       <path
-        d="M262.5 34.5L272.5 35L267.5 26"
+        d="M267.5 36.5L277.5 37L272.5 28"
         stroke="#5324F6"
         strokeWidth="2.5"
         strokeLinecap="round"

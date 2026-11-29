@@ -1,37 +1,22 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
-import { Hero } from '@/src/client/screens/landing';
+import {
+  Hero,
+  CoreFlipSection,
+  PlayerShowcaseSection,
+  SmartSegmentsSection,
+  WhyFeedMattersSection,
+  FlexibleOrderSection,
+  EverydayMomentsSection,
+  CompoundingPayoffSection,
+  FaqClosingSection,
+} from '@/src/client/screens/landing';
 
 const VideoExplainer = dynamic(
   () => import('@/src/client/screens/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
   {
     loading: () => <div style={{ minHeight: '100vh', backgroundColor: '#0E1738' }} />,
   }
-);
-
-const CoreFlipSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.CoreFlipSection)
-);
-const PlayerShowcaseSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.PlayerShowcaseSection)
-);
-const SmartSegmentsSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.SmartSegmentsSection)
-);
-const WhyFeedMattersSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.WhyFeedMattersSection)
-);
-const FlexibleOrderSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.FlexibleOrderSection)
-);
-const EverydayMomentsSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.EverydayMomentsSection)
-);
-const CompoundingPayoffSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.CompoundingPayoffSection)
-);
-const FaqClosingSection = dynamic(() =>
-  import('@/src/client/screens/landing/sections').then((mod) => mod.FaqClosingSection)
 );
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';

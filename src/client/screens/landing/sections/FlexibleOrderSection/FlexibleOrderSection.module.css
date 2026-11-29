@@ -118,6 +118,8 @@
 }
 
 .stalledPill {
+  flex: 1 1 0;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -232,13 +234,13 @@
 
 .jumpArc {
   position: absolute;
-  left: -12px;
-  width: calc(100% + 28px);
+  left: -14px;
+  width: calc(100% + 44px);
   top: -34px;
   height: 62px;
   overflow: visible;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
 .skippedPill {
@@ -256,6 +258,8 @@
 }
 
 .playingPill {
+  flex: 1 1 0;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: 9px;
