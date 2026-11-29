@@ -4,10 +4,10 @@ import React from 'react';
 import { Compass, ArrowRight, RotateCcw } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
 import type { RecommendationResult } from '@/src/shared/cohort-creation/contracts';
-import { RecommendationResults } from '@/src/client/screens/cohortCreation/components/RecommendationResults';
-import { RecommendationPending } from '@/src/client/screens/cohortCreation/components/RecommendationPending';
-import { InkUnderline } from '@/src/client/screens/cohortCreation/components/InkUnderline';
-import styles from '@/src/client/screens/cohortCreation/components/RecommendationResults.module.css';
+import { RecommendationResults } from '../components/RecommendationResults';
+import { RecommendationPending } from '../components/RecommendationPending';
+import { InkUnderline } from '../components/InkUnderline';
+import styles from '../components/RecommendationResults.module.css';
 import type { EntityRef } from 'interaction-builder/core';
 
 export interface RecommendationsStageViewProps {

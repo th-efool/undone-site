@@ -8,8 +8,7 @@ import { LearningPromptBar } from '@/src/client/components/global/LearningPrompt
 import type { CohortIntake } from '@/src/shared/cohort-builder/intake';
 import { useTheme } from '@/src/client/hooks/useTheme';
 import { ThemeToggle } from '@/src/client/screens/landing/Hero/components/ThemeToggle';
-import { RecommendationPending } from '@/src/client/screens/cohortCreation/components/RecommendationPending';
-import type { useCreation } from '@/src/client/screens/cohortCreation/hooks/useCreation';
+import { RecommendationPending } from './components/RecommendationPending';
 import { clearIntakeDraft, readIntakeDraftRecord, saveIntakeDraft, submitIntake } from './intake-draft';
 import styles from './CohortIntakeScreen.module.css';
 
@@ -143,17 +142,6 @@ export function CohortIntakeScreen({ ownerId, enabled }: { ownerId: string; enab
     setFailure(null);
   };
 
-  const creationAdapter = {
-    snapshot: {
-      status: 'running' as const,
-      error: null,
-      query: draft?.prompt ?? '',
-    },
-    cancel: () => {},
-    runQuery: () => {},
-    queryPending: false,
-  } as unknown as ReturnType<typeof useCreation>;
-
   if (!enabled) {
     return (
       <IntakeShell>
@@ -205,7 +193,7 @@ export function CohortIntakeScreen({ ownerId, enabled }: { ownerId: string; enab
               </div>
             </div>
           ) : (
-            <RecommendationPending creation={creationAdapter} initialQuery={draft.prompt} />
+            <RecommendationPending query={draft.prompt} />
           )}
         </div>
       </IntakeShell>

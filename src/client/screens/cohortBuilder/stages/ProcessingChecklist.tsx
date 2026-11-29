@@ -10,7 +10,7 @@ import {
 } from '../stage-selectors';
 import { BUILD_STEP_LABELS } from '@/src/shared/cohort-builder/creation-view';
 import { CREATION_STAGES } from '@/src/shared/cohort-builder/creation-progress';
-import styles from '@/src/client/screens/cohortCreation/components/ProcessingChecklist.module.css';
+import styles from '../components/ProcessingChecklist.module.css';
 
 export interface ProcessingChecklistProps {
   workspace?: CohortWorkspace;

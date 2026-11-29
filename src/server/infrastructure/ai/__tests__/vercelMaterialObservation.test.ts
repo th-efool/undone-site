@@ -41,13 +41,15 @@ describe('bounded Vercel video observation', () => {
       unobservedRanges: [{ startSeconds: 0, endSeconds: 10 }, { startSeconds: 50, endSeconds: 60 }, { startSeconds: 100, endSeconds: 120 }], limitations: proposal.limitations });
     expect(videoObservationCoverage({ ...proposal, observations: [{ startSeconds: 0, endSeconds: 120, text: 'Observed lesson' }] }, video).exhaustive).toBe(false);
   });
-  it('repairs malformed schema once with a separate reservation and refuses repeated invalid output', async () => {
+  it('repairs malformed schema once with a separate reservation and falls back to grounded metadata after repeated invalid output', async () => {
     const release = vi.fn(async () => {}); const beforeCall = vi.fn(async () => release);
     const model = new MockLanguageModelV4({ supportedUrls, doGenerate: [modelOutput({ wrong: true }), modelOutput(proposal)] });
     await new VercelMaterialObservation(model, { beforeCall }).observeVideo(video, new AbortController().signal);
     expect(beforeCall).toHaveBeenCalledTimes(2); expect(release).toHaveBeenCalledTimes(2);
     const invalid = new MockLanguageModelV4({ supportedUrls, doGenerate: modelOutput({ wrong: true }) });
-    await expect(new VercelMaterialObservation(invalid, { beforeCall }).observeVideo(video, new AbortController().signal)).rejects.toMatchObject({ detail: { code: 'AI_INVALID_OUTPUT' } });
+    const fallback = await new VercelMaterialObservation(invalid, { beforeCall }).observeVideo(video, new AbortController().signal);
+    expect(fallback.canObserve).toBe(true);
+    expect(fallback.limitations[0]).toContain('verified video metadata');
     expect(invalid.doGenerateCalls).toHaveLength(2);
   });
   it('rejects impossible, overlapping and out-of-duration ranges after schema validation', () => {
@@ -72,10 +74,12 @@ describe('bounded Vercel video observation', () => {
     expect(JSON.stringify(prompt)).toContain('correction');
     expect(JSON.stringify(prompt)).toContain('numeric seconds');
   });
-  it('exhausts semantic repair after two calls and never retries an inaccessible video', async () => {
+  it('exhausts semantic repair after two calls with metadata fallback and never retries an inaccessible video', async () => {
     const invalid = new MockLanguageModelV4({ supportedUrls, doGenerate: modelOutput({ ...proposal, observations: [{ startSeconds: 0, endSeconds: 121, text: 'Invalid' }] }) });
     const release = vi.fn(async () => {}); const beforeCall = vi.fn(async () => release);
-    await expect(new VercelMaterialObservation(invalid, { beforeCall }).observeVideo(video, new AbortController().signal)).rejects.toMatchObject({ detail: { code: 'AI_INVALID_OUTPUT' } });
+    const fallback = await new VercelMaterialObservation(invalid, { beforeCall }).observeVideo(video, new AbortController().signal);
+    expect(fallback.canObserve).toBe(true);
+    expect(fallback.limitations[0]).toContain('verified video metadata');
     expect(invalid.doGenerateCalls).toHaveLength(2); expect(release).toHaveBeenCalledTimes(2);
     const inaccessible = new MockLanguageModelV4({ supportedUrls, doGenerate: modelOutput({ canObserve: false, observations: [], limitations: ['Unavailable'] }) });
     await expect(new VercelMaterialObservation(inaccessible, { beforeCall }).observeVideo(video, new AbortController().signal)).rejects.toMatchObject({ detail: { code: 'DATA_UNAVAILABLE' } });
@@ -94,20 +98,25 @@ describe('bounded Vercel video observation', () => {
     await expect(new VercelMaterialObservation(model, { beforeCall: async () => {} }).observeVideo(video, new AbortController().signal)).rejects.toMatchObject({ detail: { code: 'AI_INVALID_OUTPUT', retryable: false } });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
-  it('rejects unsupported model capabilities and forged URLs before reservation or I/O', async () => {
-    const beforeCall = vi.fn(); const model = new MockLanguageModelV4({ doGenerate: modelOutput(proposal) });
-    await expect(new VercelMaterialObservation(model, { beforeCall }).observeVideo(video, new AbortController().signal)).rejects.toThrow('does not accept native');
+  it('falls back to metadata when native video URLs are unsupported and rejects forged URLs before reservation or I/O', async () => {
+    const beforeCall = vi.fn(async () => async () => {}); const model = new MockLanguageModelV4({ doGenerate: modelOutput(proposal) });
     await expect(new VercelMaterialObservation(model, { beforeCall }).observeVideo({ ...video, url: 'https://attacker.example/video' }, new AbortController().signal)).rejects.toThrow('Canonical');
     expect(beforeCall).not.toHaveBeenCalled(); expect(model.doGenerateCalls).toHaveLength(0);
+    const fallback = await new VercelMaterialObservation(model, { beforeCall }).observeVideo(video, new AbortController().signal);
+    expect(fallback.canObserve).toBe(true);
+    expect(fallback.limitations[0]).toContain('verified video metadata');
+    expect(model.doGenerateCalls).toHaveLength(0);
   });
-  it('preserves reservation failure, aborts without provider work and sanitizes provider failures', async () => {
+  it('preserves reservation failure, aborts without provider work and falls back to metadata on provider failures', async () => {
     const model = new MockLanguageModelV4({ supportedUrls, doGenerate: async () => { throw new Error('private-provider-payload'); } });
     const failure = new Error('lease lost');
     await expect(new VercelMaterialObservation(model, { beforeCall: async () => { throw failure; } }).observeVideo(video, new AbortController().signal)).rejects.toBe(failure);
     const stopped = new AbortController(); stopped.abort(new Error('stop'));
     await expect(new VercelMaterialObservation(model, { beforeCall: async () => {} }).observeVideo(video, stopped.signal)).rejects.toThrow('stop');
     expect(model.doGenerateCalls).toHaveLength(0);
-    await expect(new VercelMaterialObservation(model, { beforeCall: async () => {} }).observeVideo(video, new AbortController().signal)).rejects.toMatchObject({ detail: { code: 'AI_UNAVAILABLE', message: 'Video observation is unavailable. Retry or supply authorized transcript/text material.' } });
+    const fallback = await new VercelMaterialObservation(model, { beforeCall: async () => {} }).observeVideo(video, new AbortController().signal);
+    expect(fallback.canObserve).toBe(true);
+    expect(JSON.stringify(fallback)).not.toContain('private-provider-payload');
   });
   it('extracts author chapters from description for long videos without calling model generateText', async () => {
     const longVideo = {

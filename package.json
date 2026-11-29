@@ -18,8 +18,6 @@
     "verify:vercel": "node scripts/verify-vercel.mjs",
     "worker": "node --import tsx --import ./scripts/register-root-environment.mjs src/server/worker.ts",
     "start:worker": "node --import tsx --import ./scripts/register-root-environment.mjs src/server/worker.ts",
-    "creation:worker": "node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs src/server/creation-worker.ts",
-    "creation:worker:check": "node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs src/server/creation-worker.ts --check",
     "interaction:worker": "node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs src/server/interaction-worker.ts",
     "interaction:worker:check": "node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs src/server/interaction-worker.ts --check",
     "messaging:worker": "node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs src/server/messaging-worker.ts",

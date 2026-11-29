@@ -1,0 +1,21 @@
+# Exclude generated, archive, binary, and scratch directories from default ripgrep / AI search scans
+.tmp/
+generated/
+.vercel/
+.swc/
+.agents/skills/
+.agents/teamwork/
+motion-studio/
+motion-studio-trailer/
+research/
+temp/
+packages/*/dist/
+packages/*/node_modules/
+src/app/.well-known/workflow/
+docs/*.pdf
+docs/undone-architecture-book.md
+docs/undone-deep-system-architecture-and-code-manual.md
+plans/
+public/media/
+*.tsbuildinfo
+package-lock.json

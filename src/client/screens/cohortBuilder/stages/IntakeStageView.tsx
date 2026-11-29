@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Edit3, FileText, CircleCheck, Globe } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
 import type { EntityRef } from 'interaction-builder/core';
-import { InkUnderline } from '@/src/client/screens/cohortCreation/components/InkUnderline';
+import { InkUnderline } from '../components/InkUnderline';
 import styles from '../CohortBuilder.module.css';
 import sv from './SourcesView.module.css';
 import { BuilderDialog } from '../BuilderDialog';

@@ -22,7 +22,7 @@ import {
 } from '@/src/shared/cohort-builder/creation-view';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
-import startingStyles from '@/src/client/screens/cohortCreation/components/StartingPoint.module.css';
+import startingStyles from './components/StartingPoint.module.css';
 
 import { UnderstandingStageView } from './stages/UnderstandingStageView';
 import { ChunkingStageView } from './stages/ChunkingStageView';

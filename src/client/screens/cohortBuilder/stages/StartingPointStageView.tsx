@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { CohortWorkspace, CohortAction } from '@/src/shared/cohort-builder/contracts';
-import { StartingPoint } from '@/src/client/screens/cohortCreation/components/StartingPoint';
+import { StartingPoint } from '../components/StartingPoint';
 import type { EntityRef } from 'interaction-builder/core';
 
 export interface StartingPointStageViewProps {

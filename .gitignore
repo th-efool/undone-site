@@ -90,3 +90,10 @@ packages/notes-board/dist/
 # duplicate or unused binary assets kept out of git
 /assets/fonts/
 /public/icons/512/
+
+# local side-projects, research scratchpads, and generated workflow routes
+/motion-studio/
+/motion-studio-trailer/
+/research/
+/temp/
+/src/app/.well-known/workflow/

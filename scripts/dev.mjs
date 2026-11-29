@@ -26,14 +26,6 @@ const nextProcess = spawn(nextCmd, ["next", "dev", "--webpack"], {
   shell: true,
 });
 
-// Durable creation requests are queued by Next and need their own polling process.
-const creationWorker = spawn(process.execPath, ["--conditions=react-server", "--import", "tsx",
-  "--import", "./scripts/register-root-environment.mjs", "src/server/creation-worker.ts"], { cwd: projectRoot, stdio: "inherit" });
-creationWorker.on("error", () => console.error("[creation-worker] Could not start. Creation searches will time out until the worker is available."));
-creationWorker.on("exit", code => {
-  if (code !== 0 && code !== null) console.error("[creation-worker] Stopped unexpectedly. Restart npm run dev to resume durable creation work.");
-});
-
 const interactionWorker = spawn(process.execPath, ["--conditions=react-server", "--import", "tsx",
   "--import", "./scripts/register-root-environment.mjs", "src/server/interaction-worker.ts"], { cwd: projectRoot, stdio: "inherit" });
 interactionWorker.on("error", () => console.error("[interaction-worker] Could not start. New builder jobs will remain queued."));
@@ -115,7 +107,6 @@ function killProcessTree(proc) {
 
 // 4. Handle clean termination
 function cleanup() {
-  killProcessTree(creationWorker);
   killProcessTree(interactionWorker);
   killProcessTree(domshiftProcess);
   killProcessTree(nextProcess);
@@ -126,7 +117,6 @@ process.on("SIGINT", cleanup);
 process.on("SIGTERM", cleanup);
 
 nextProcess.on("exit", (code) => {
-  killProcessTree(creationWorker);
   killProcessTree(interactionWorker);
   killProcessTree(domshiftProcess);
   process.exit(code ?? 0);
