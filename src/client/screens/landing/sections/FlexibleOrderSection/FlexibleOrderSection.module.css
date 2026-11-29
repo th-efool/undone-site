@@ -1,0 +1,405 @@
+.section {
+  background-color: #faf6f2;
+  color: #0f1117;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  font-family: var(--ud-font-sans);
+}
+
+.container {
+  max-width: 1312px;
+  margin: 0 auto;
+}
+
+.header {
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #0f1117;
+}
+
+.highlightWrap {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.highlight {
+  font-style: italic;
+  font-weight: 800;
+  color: #542cf6;
+  padding-right: 0.04em;
+}
+
+.brushUnderline {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  bottom: -7px;
+  width: 104%;
+  height: 15px;
+  pointer-events: none;
+}
+
+.subheading {
+  margin: 14px auto 0;
+  font-size: 19.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #57544f;
+}
+
+.board {
+  background-color: #ffffff;
+  border: 1px solid #e3dfd7;
+  border-radius: 26px;
+  padding: 36px 40px 28px;
+  margin-top: 42px;
+  box-shadow:
+    0 12px 36px rgba(15, 17, 23, 0.045),
+    0 2px 8px rgba(15, 17, 23, 0.025);
+}
+
+/* Top Lane */
+.linearLane {
+  background-color: #f1efea;
+  border: 1px solid #dfdcd4;
+  border-radius: 18px;
+  padding: 22px 26px;
+}
+
+.linearHeader {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #5f5d58;
+}
+
+.flowRow {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.whitePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: #ffffff;
+  border: 1px solid #d9d5cc;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1d1f24;
+  box-shadow: 0 1px 3px rgba(15, 17, 23, 0.04);
+  white-space: nowrap;
+}
+
+.darkCheck {
+  color: #1d1f24;
+  flex-shrink: 0;
+}
+
+.arrow {
+  color: #4b4944;
+  flex-shrink: 0;
+}
+
+.stalledPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #fbe9e9;
+  border: 1.5px solid #e49a9a;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #9f1d20;
+}
+
+.stalledClose {
+  color: #9f1d20;
+  flex-shrink: 0;
+}
+
+.dashedArrow {
+  color: #5f5d58;
+  flex-shrink: 0;
+}
+
+.fadedPill {
+  display: inline-flex;
+  align-items: center;
+  background-color: #eae8e3;
+  border: 1px solid #dcd9d0;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #a4a099;
+  white-space: nowrap;
+}
+
+.fadedArrow {
+  color: #c2beb5;
+  flex-shrink: 0;
+}
+
+/* Bottom Lane */
+.undoneLane {
+  background-color: #f8f6ff;
+  border: 1.5px solid #bfb0fa;
+  border-radius: 18px;
+  padding: 26px 26px 24px;
+  margin-top: 22px;
+  position: relative;
+}
+
+.undoneHeader {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #4d1df5;
+}
+
+.undoneFlowRow {
+  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  flex-wrap: wrap;
+}
+
+.lavenderPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: #ffffff;
+  border: 1px solid #d3c9fb;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1d1f24;
+  box-shadow: 0 1px 3px rgba(84, 39, 246, 0.05);
+  white-space: nowrap;
+}
+
+.purpleCheck {
+  color: #5324f6;
+  flex-shrink: 0;
+}
+
+.partTwoPill {
+  position: relative;
+}
+
+.jumpOriginDot {
+  position: absolute;
+  right: -5.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #5324f6;
+  z-index: 2;
+}
+
+.skippedSlot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.jumpArc {
+  position: absolute;
+  left: -12px;
+  width: calc(100% + 28px);
+  top: -34px;
+  height: 62px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.skippedPill {
+  display: inline-flex;
+  align-items: center;
+  background-color: #eceaf6;
+  border: 1.5px dashed #bdb4e4;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #75708f;
+  white-space: nowrap;
+}
+
+.playingPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background-color: #5427f6;
+  border: 1px solid #5427f6;
+  border-radius: 12px;
+  padding: 12px 22px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(84, 39, 246, 0.35);
+  white-space: nowrap;
+}
+
+.playIcon {
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.nextPill {
+  display: inline-flex;
+  align-items: center;
+  background-color: #ffffff;
+  border: 1.5px solid #b7aaf7;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1d1f24;
+  white-space: nowrap;
+}
+
+/* Bottom Divider & Takeaways */
+.takeaways {
+  border-top: 1px solid #ece8df;
+  margin-top: 28px;
+  padding-top: 22px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.takeawayItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #2a2c32;
+}
+
+.takeawayCheck {
+  color: #5324f6;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  .section {
+    min-height: 810px;
+    padding: 96px 24px 42px;
+  }
+}
+
+/* Tablet */
+@media (max-width: 1023px) {
+  .section {
+    min-height: auto;
+    padding: 4.5rem 2rem;
+  }
+
+  .heading {
+    font-size: 40px;
+  }
+
+  .board {
+    padding: 28px 24px 24px;
+  }
+
+  .jumpArc,
+  .jumpOriginDot {
+    display: none;
+  }
+
+  .undoneFlowRow {
+    margin-top: 16px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+  .section {
+    min-height: auto;
+    padding: 3.5rem 1.25rem;
+  }
+
+  .heading {
+    font-size: 31px;
+  }
+
+  .subheading {
+    font-size: 16.5px;
+  }
+
+  .board {
+    padding: 20px 16px;
+    margin-top: 28px;
+    border-radius: 20px;
+  }
+
+  .linearLane,
+  .undoneLane {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+
+  .whitePill,
+  .lavenderPill,
+  .stalledPill,
+  .fadedPill,
+  .skippedPill,
+  .playingPill,
+  .nextPill {
+    font-size: 14px;
+    padding: 10px 14px;
+    white-space: normal;
+  }
+
+  .takeaways {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding-top: 18px;
+    margin-top: 22px;
+  }
+
+  .takeawayItem {
+    font-size: 15px;
+  }
+}

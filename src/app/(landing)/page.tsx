@@ -9,8 +9,29 @@ const VideoExplainer = dynamic(
   }
 );
 
-const Ikigai = dynamic(
-  () => import('@/src/client/screens/landing/Ikigai').then((mod) => mod.Ikigai)
+const CoreFlipSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.CoreFlipSection)
+);
+const PlayerShowcaseSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.PlayerShowcaseSection)
+);
+const SmartSegmentsSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.SmartSegmentsSection)
+);
+const WhyFeedMattersSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.WhyFeedMattersSection)
+);
+const FlexibleOrderSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.FlexibleOrderSection)
+);
+const EverydayMomentsSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.EverydayMomentsSection)
+);
+const CompoundingPayoffSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.CompoundingPayoffSection)
+);
+const FaqClosingSection = dynamic(() =>
+  import('@/src/client/screens/landing/sections').then((mod) => mod.FaqClosingSection)
 );
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';
@@ -150,50 +171,42 @@ export default function LandingPage() {
         mainEntity: [
           {
             '@type': 'Question',
-            name: 'What is Undone and how does it work?',
+            name: 'Do courses need to be designed as microlearning first?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Undone is a modern microlearning platform designed to turn long-form educational content—such as 2-hour YouTube tutorials, recorded lectures, and articles—into interactive, 5-minute learning quests. You simply enter a topic or paste a media link, and our AI organizes it into a structured, daily learning path.',
+              text: 'No. Bring any full-length lecture, tutorial, or playlist — Undone automatically breaks long-form material into situation-matched segments without losing depth.',
             },
           },
           {
             '@type': 'Question',
-            name: 'How does Undone convert YouTube videos into bite-sized courses?',
+            name: 'Can I paste any normal YouTube video or playlist?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Undone extracts transcripts and media timestamps, analyzing cognitive load and conceptual breakpoints. Our pedagogical vector engine then sections the video into 5- to 10-minute micro-lessons complete with key takeaways, automated notes, and interactive checkpoints.',
+              text: 'Yes. Paste any public YouTube video, recorded lecture, or saved playlist URL and Undone turns it into a structured, distraction-free learning feed.',
             },
           },
           {
             '@type': 'Question',
-            name: 'What is interstitial time learning?',
+            name: 'Do I have to watch chapters in strict order?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Interstitial time refers to the natural 5- to 15-minute pockets throughout your day—waiting for coffee, commuting, waiting between meetings, or unwinding before bed. Instead of doomscrolling algorithmic feeds, Undone helps you leverage these brief windows to build compound knowledge.',
+              text: 'No. When a heavy chapter would stall your momentum, Undone routes you to an audio-friendly, lighter, or exploratory segment that fits your moment and saves dense theory for when you are sharp.',
             },
           },
           {
             '@type': 'Question',
-            name: 'How is Undone different from traditional online course platforms?',
+            name: 'How is Undone different from 2-minute summary apps?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Traditional platforms suffer from an 85%+ abandonment rate because 60-minute lectures are overwhelming. Undone removes video distraction, eliminates YouTube recommendations, slices lessons into high-retention chunks, and pairs you with cohorts and streaks for real accountability.',
+              text: 'Summary apps strip out the real depth of a course. Undone keeps 100% of the original material you chose and adapts how it is served to your time and energy.',
             },
           },
           {
             '@type': 'Question',
-            name: 'Is Undone free to use?',
+            name: 'Is Undone free to start?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Yes! Undone offers a robust free tier allowing anyone to explore featured cohorts, import educational playlists, track daily learning streaks, and use the distraction-free focus player.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Can I study with friends or join learning cohorts?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Absolutely. Undone includes synchronized cohorts and global study rooms where participants progress through curriculum seasons together, compare notes, and stay accountable.',
+              text: 'Yes. You can start for free with your saved playlists, use the distraction-free adaptive player, and build daily momentum right away.',
             },
           },
         ],
@@ -246,10 +259,17 @@ export default function LandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <main>
+      <main id="main-content">
         <Hero />
         <VideoExplainer />
-        <Ikigai />
+        <CoreFlipSection />
+        <PlayerShowcaseSection />
+        <SmartSegmentsSection />
+        <WhyFeedMattersSection />
+        <FlexibleOrderSection />
+        <EverydayMomentsSection />
+        <CompoundingPayoffSection />
+        <FaqClosingSection />
       </main>
     </>
   );

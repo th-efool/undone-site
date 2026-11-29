@@ -1,0 +1,506 @@
+.section {
+  background-color: #FAF6F2;
+  color: #0F1117;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
+}
+
+.container {
+  max-width: 1272px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  text-align: center;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+  color: #0F1117;
+}
+
+.headingAccent {
+  position: relative;
+  display: inline-block;
+  font-family: var(--ud-font-serif-display), Georgia, serif;
+  font-weight: 700;
+  font-style: italic;
+  color: #5123F5;
+  white-space: nowrap;
+}
+
+.brushUnderline {
+  position: absolute;
+  left: -2%;
+  bottom: -6px;
+  width: 104%;
+  height: 11px;
+  pointer-events: none;
+  display: block;
+}
+
+.subtitle {
+  margin: 14px 0 0;
+  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 19.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #57544F;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 46px;
+  align-items: stretch;
+}
+
+.card {
+  min-height: 460px;
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  background-color: #F3EFE8;
+  border: 1px solid #E2DDD3;
+}
+
+.cardFeatured {
+  background-color: #FFFFFF;
+  border: 2px solid #5528F6;
+  box-shadow: 0 22px 54px rgba(85, 40, 246, 0.14);
+}
+
+.pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 6px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.pillRigid {
+  background-color: #E2DDD3;
+  color: #4A4742;
+}
+
+.pillSummary {
+  background-color: #F5DFBA;
+  color: #7A4910;
+}
+
+.pillUndone {
+  background-color: #5222F6;
+  color: #FFFFFF;
+}
+
+.cardCaption {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #14161D;
+  text-align: center;
+  letter-spacing: -0.015em;
+}
+
+/* --- Card 1: 2-Hour Rigid Courses --- */
+.rigidBox {
+  flex: 1;
+  margin: 16px 0 18px;
+  background-color: #FAF8F5;
+  border: 1px solid #E4DFD5;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.slideGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.slideThumb {
+  background-color: #E6E7EA;
+  border: 1px solid #D7D8DD;
+  border-radius: 5px;
+  aspect-ratio: 16 / 10;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.slideLines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.slideLineLong {
+  width: 58%;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: #C7C9CF;
+}
+
+.slideLineShort {
+  width: 38%;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: #C7C9CF;
+}
+
+.slideIconRow {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+
+.stalledPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FADCD9;
+  border: 1px solid #EAB5B0;
+  color: #991B1B;
+  border-radius: 9999px;
+  padding: 6px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.playerBar {
+  width: 100%;
+  background-color: #EFECE6;
+  border: 1px solid #DFDBD2;
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.playerIcons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #14161D;
+  flex-shrink: 0;
+}
+
+.playerTrack {
+  flex: 1;
+  height: 6px;
+  background-color: #D6D2CA;
+  border-radius: 9999px;
+  position: relative;
+}
+
+.playerFill {
+  width: 4%;
+  height: 100%;
+  background-color: #5528F6;
+  border-radius: 9999px;
+}
+
+.playerDot {
+  position: absolute;
+  left: 3%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: #5528F6;
+}
+
+.playerTime {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4A4742;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* --- Card 2: 2-Minute Summary Apps --- */
+.summaryBox {
+  flex: 1;
+  margin: 16px 0 18px;
+  background-color: #FAF8F5;
+  border: 1px solid #E4DFD5;
+  border-radius: 14px;
+  padding: 18px 18px 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cutGuide {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 28px;
+}
+
+.scissorsIcon {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  color: #854D0E;
+}
+
+.cutLine {
+  position: absolute;
+  top: 22px;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  border-left: 2px dashed #854D0E;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.depthBars {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  position: relative;
+  z-index: 1;
+}
+
+.depthBarRow {
+  display: flex;
+  width: 100%;
+  height: 31px;
+}
+
+.depthBarLeft {
+  width: 50%;
+  background-color: #E6E0D4;
+  border-radius: 6px 0 0 6px;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #57544F;
+  box-sizing: border-box;
+}
+
+.depthBarRight {
+  width: 50%;
+  background-color: #F5F2EC;
+  border: 1.5px dashed #DDD6C8;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  box-sizing: border-box;
+}
+
+.scrapsCluster {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+
+.triviaPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #F9ECCF;
+  border: 1px solid #E7CE98;
+  color: #7A4910;
+  border-radius: 9999px;
+  padding: 6px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* --- Card 3: Undone Adaptive Feed --- */
+.undoneBox {
+  flex: 1;
+  margin: 16px 0 18px;
+  background-color: #F7F5FE;
+  border: 1px solid #E7E1FC;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.playlistCard {
+  width: 100%;
+  background-color: #FFFFFF;
+  border: 1px solid #D9D0FB;
+  border-radius: 12px;
+  padding: 13px 14px 14px;
+  box-sizing: border-box;
+}
+
+.playlistTitle {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #14161D;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+
+.playlistBars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.playlistBar {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #AA94FB 0%, #8568F8 100%);
+}
+
+.stemConnector {
+  width: 2px;
+  height: 20px;
+  background-color: #6B42F6;
+}
+
+.matchedPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #EFEAFE;
+  border: 1.5px solid #8568F8;
+  color: #4A18D9;
+  border-radius: 9999px;
+  padding: 5px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.branchSvg {
+  width: 100%;
+  height: 36px;
+  display: block;
+}
+
+.durationRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.durationCard {
+  background-color: #FFFFFF;
+  border: 1px solid #DDD6FC;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #14161D;
+  box-sizing: border-box;
+}
+
+@media (min-width: 1024px) {
+  .section {
+    min-height: 810px;
+    padding: 102px 24px 74px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .section {
+    min-height: auto;
+    padding: 4.5rem 2rem;
+  }
+
+  .heading {
+    font-size: 38px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+    margin-top: 38px;
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    min-height: auto;
+    padding: 3.5rem 1.25rem;
+  }
+
+  .heading {
+    font-size: 30px;
+  }
+
+  .subtitle {
+    font-size: 16.5px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    max-width: 100%;
+    gap: 18px;
+    margin-top: 30px;
+  }
+
+  .card {
+    min-height: auto;
+    padding: 18px;
+  }
+
+  .rigidBox,
+  .summaryBox,
+  .undoneBox {
+    padding: 16px;
+  }
+}

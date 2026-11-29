@@ -1,0 +1,449 @@
+.section {
+  background-color: #FAF6F2;
+  color: #0F1117;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  font-family: var(--ud-font-sans, 'Manrope', sans-serif);
+}
+
+@media (min-width: 1024px) {
+  .section {
+    min-height: 810px;
+    padding: 60px 24px 52px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .section {
+    min-height: auto;
+    padding: 4.5rem 2rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    min-height: auto;
+    padding: 3.5rem 1.25rem;
+  }
+}
+
+.container {
+  max-width: 1264px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #EAE4FD;
+  border: 1px solid #C8B8FA;
+  color: #4D15F8;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: 999px;
+  padding: 7px 18px;
+  line-height: 1;
+}
+
+.heading {
+  margin: 16px 0 0;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: #0F1117;
+  text-align: center;
+}
+
+.headingLine {
+  display: block;
+}
+
+.accentWrap {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 6px;
+}
+
+.accent {
+  color: #4D15F8;
+  font-weight: 800;
+  font-style: italic;
+}
+
+.brushUnderline {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  bottom: -2px;
+  width: 104%;
+  height: 12px;
+  pointer-events: none;
+}
+
+.subtitle {
+  margin: 14px 0 0;
+  font-size: 19.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #57544F;
+  text-align: center;
+  max-width: 680px;
+}
+
+/* Main Dot-Grid White Board */
+.board {
+  width: 100%;
+  max-width: 1264px;
+  min-height: 432px;
+  background-color: #FDFCFA;
+  background-image: radial-gradient(#DCD7CE 1.15px, transparent 1.15px);
+  background-size: 18px 18px;
+  border: 1px solid #E5E0D6;
+  border-radius: 26px;
+  margin-top: 38px;
+  padding: 40px 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 18px 48px rgba(15, 17, 23, 0.04);
+}
+
+/* Left Dark Course Card */
+.courseCard {
+  position: relative;
+  width: 390px;
+  height: 310px;
+  flex-shrink: 0;
+  background-color: #12141B;
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 18px 40px rgba(15, 17, 23, 0.14);
+}
+
+.cardTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courseBadge {
+  display: inline-flex;
+  align-items: center;
+  background-color: #242733;
+  color: #E6E8EE;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.youtubeBadge {
+  width: 38px;
+  height: 27px;
+  background-color: #FF0000;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.previewBox {
+  background-color: #1D202B;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
+  padding: 20px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.diagramRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagramBox {
+  width: 54px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1.8px solid #D3D7E4;
+  flex-shrink: 0;
+}
+
+.diagramConnector {
+  flex: 1;
+  height: 2px;
+  background-color: #9CA3B8;
+}
+
+.diagramCenterNode {
+  width: 68px;
+  height: 50px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #E2DAFF 0%, #CBBDFC 100%);
+  box-shadow: 0 0 24px rgba(140, 108, 252, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.progressTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #2D3140;
+  overflow: hidden;
+}
+
+.progressFill {
+  width: 54%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6E3CF8 0%, #9668FF 100%);
+}
+
+.courseTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: #FFFFFF;
+}
+
+.courseMetaPill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  background-color: #232632;
+  color: #9FA4B2;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 13px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+/* Center Bezier Fan-Out SVG */
+.fanOutWrap {
+  position: relative;
+  flex: 1;
+  min-width: 140px;
+  height: 322px;
+}
+
+.fanOutSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.originDot {
+  position: absolute;
+  left: 0;
+  top: 178px;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background-color: #5222F6;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(82, 34, 246, 0.2), 0 4px 12px rgba(82, 34, 246, 0.35);
+  box-sizing: content-box;
+  pointer-events: none;
+}
+
+.targetDot {
+  position: absolute;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  transform: translate(50%, -50%);
+  border-radius: 50%;
+  background-color: #8B6EF9;
+  pointer-events: none;
+}
+
+.targetDotActive {
+  width: 12px;
+  height: 12px;
+  background-color: #5222F6;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(82, 34, 246, 0.18);
+  box-sizing: content-box;
+}
+
+/* Right 4 Situation Capsules */
+.capsulesList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 470px;
+  flex-shrink: 0;
+}
+
+.capsule {
+  height: 70px;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+  border: 1px solid #E2DDD4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 22px 0 11px;
+  box-sizing: border-box;
+  box-shadow: 0 4px 14px rgba(15, 17, 23, 0.03);
+}
+
+.capsuleHighlighted {
+  border: 2px solid #5B32F6;
+  box-shadow: 0 10px 28px rgba(91, 50, 246, 0.14);
+}
+
+.iconBadge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #0B0D12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.capsuleText {
+  font-size: 15.5px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.capsuleLead {
+  font-weight: 700;
+  color: #111319;
+}
+
+.capsuleMeta {
+  font-weight: 500;
+  color: #57544F;
+}
+
+.capsuleMetaAccent {
+  font-weight: 600;
+  color: #4D15F8;
+}
+
+/* Keep 140px+ Bezier fan-out room on 1024px-1200px screens */
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .board {
+    padding: 36px 32px;
+  }
+
+  .courseCard {
+    width: 344px;
+  }
+
+  .capsulesList {
+    width: 416px;
+  }
+
+  .capsuleText {
+    font-size: 14.5px;
+  }
+}
+
+/* Tablet */
+@media (max-width: 1023px) {
+  .heading {
+    font-size: clamp(2rem, 4.6vw, 2.75rem);
+  }
+
+  .subtitle {
+    font-size: 17.5px;
+  }
+
+  .board {
+    flex-direction: column;
+    gap: 28px;
+    padding: 32px 24px;
+    min-height: auto;
+  }
+
+  .fanOutWrap {
+    display: none;
+  }
+
+  .courseCard {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .capsulesList {
+    width: 100%;
+    max-width: 470px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+  .heading {
+    font-size: 30px;
+    line-height: 1.15;
+  }
+
+  .subtitle {
+    font-size: 16px;
+  }
+
+  .board {
+    margin-top: 28px;
+    padding: 22px 16px;
+    border-radius: 22px;
+    gap: 22px;
+  }
+
+  .courseCard {
+    height: auto;
+    min-height: 276px;
+    padding: 18px;
+    gap: 16px;
+  }
+
+  .courseTitle {
+    font-size: 18px;
+  }
+
+  .capsule {
+    height: auto;
+    min-height: 64px;
+    padding: 9px 16px 9px 10px;
+    gap: 12px;
+  }
+
+  .iconBadge {
+    width: 44px;
+    height: 44px;
+  }
+
+  .capsuleText {
+    font-size: 14px;
+  }
+}
