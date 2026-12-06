@@ -64,6 +64,25 @@ function resolveMonotonicUpdatedAt(existingUpdatedAt?: string, incomingUpdatedAt
   return incomingUpdatedAt > existingUpdatedAt ? incomingUpdatedAt : now;
 }
 
+function mergeByUpdatedAt<T extends { id: string; updatedAt?: string }>(local: T[], remote: T[]): T[] {
+  const byId = new Map(local.map((item) => [item.id, item]));
+  for (const item of remote ?? []) {
+    const existing = byId.get(item.id);
+    if (!existing || (item.updatedAt && existing.updatedAt && item.updatedAt > existing.updatedAt)) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export function mergeLegacySnapshot(local: NotesStateEntity, remote: NotesStateEntity): NotesStateEntity {
+  return {
+    ...local,
+    notebooks: mergeByUpdatedAt(local.notebooks, remote?.notebooks ?? []),
+    notes: mergeByUpdatedAt(local.notes, remote?.notes ?? []),
+  };
+}
+
 export class NotesRepository {
   private getCacheKey(userId?: string | null): string {
     return `${NOTES_CACHE_PREFIX}${userId || 'anon'}`;
@@ -108,7 +127,11 @@ export class NotesRepository {
         return localState || this.getInitialState(userId);
       }
       if (!response.ok) throw new Error('Failed to fetch notes');
-      const loaded = (await response.json()) as NotesStateEntity;
+      const remote = (await response.json()) as NotesStateEntity;
+      // IndexedDB is authoritative. The legacy API snapshot may be stale (a failed PATCH,
+      // another device, an older tab), so it only fills in records that are missing
+      // locally or strictly newer than the local copy. It never replaces newer local edits.
+      const loaded = localState ? mergeLegacySnapshot(localState, remote) : remote;
       memoryNotesStateByUser.set(memoryKey, loaded);
       if (process.env.NODE_ENV !== 'test') {
         try {

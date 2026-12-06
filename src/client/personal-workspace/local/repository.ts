@@ -234,6 +234,7 @@ export class PersonalWorkspaceRepository {
   private saveErrorListeners: Array<(event: SaveErrorEvent) => void> = [];
   private memoryEditorBuffers = new Map<string, UnsavedEditorBuffer>();
   private currentGeneration = 0;
+  private generationSeed: Promise<void> | null = null;
 
   constructor(userId: string, options: PersonalWorkspaceRepoOptions = {}) {
     if (!userId || userId.trim() === '') {
@@ -247,6 +248,35 @@ export class PersonalWorkspaceRepository {
 
   getLockCoordinator(): TabLockCoordinator {
     return this.lockCoordinator;
+  }
+
+  /**
+   * Outbox generations must keep increasing across page loads, otherwise
+   * acknowledgeOutboxUpTo() could acknowledge new mutations that reuse old numbers.
+   */
+  private seedGeneration(): Promise<void> {
+    if (!this.generationSeed) {
+      this.generationSeed = this.engine
+        .runTransaction(['outbox'], 'readonly', (ctx) => {
+          let max = 0;
+          for (const entry of ctx.getAll<OutboxEntry>('outbox')) {
+            if (typeof entry.generation === 'number' && entry.generation > max) max = entry.generation;
+          }
+          return max;
+        })
+        .then((max) => {
+          this.currentGeneration = Math.max(this.currentGeneration, max);
+        })
+        .catch((err) => {
+          this.generationSeed = null;
+          throw err;
+        });
+    }
+    return this.generationSeed;
+  }
+
+  getPersistenceError(): Error | null {
+    return this.engine.getPersistenceError();
   }
 
   getDatabase(): PersonalWorkspaceDatabase {
@@ -304,6 +334,7 @@ export class PersonalWorkspaceRepository {
     notebook: T,
     mutationType: MutationType = 'create',
   ): Promise<SaveResult> {
+    await this.seedGeneration();
     const timestamp = new Date().toISOString();
     const outboxId = `outbox-nb-${notebook.id}-${Date.now()}`;
     const outboxEntry: OutboxEntry = {
@@ -407,6 +438,7 @@ export class PersonalWorkspaceRepository {
     assets: TAsset[] = [],
     mutationType: MutationType = 'create',
   ): Promise<SaveResult> {
+    await this.seedGeneration();
     const timestamp = new Date().toISOString();
     const outboxId = `outbox-canvas-${note.id}-${Date.now()}`;
 
@@ -572,6 +604,7 @@ export class PersonalWorkspaceRepository {
     note: T,
     mutationType: MutationType = 'create',
   ): Promise<SaveResult> {
+    await this.seedGeneration();
     const timestamp = new Date().toISOString();
     const outboxId = `outbox-kanban-${note.id}-${Date.now()}`;
 
@@ -725,6 +758,7 @@ export class PersonalWorkspaceRepository {
     task: ScheduleTaskRecord,
     mutationType: MutationType = 'create',
   ): Promise<SaveResult> {
+    await this.seedGeneration();
     const timestamp = new Date().toISOString();
     const outboxId = `outbox-sched-${task.id}-${Date.now()}`;
     const outboxEntry: OutboxEntry = {
@@ -842,6 +876,7 @@ export class PersonalWorkspaceRepository {
     entityType: EntityType,
     entityId: string,
   ): Promise<SaveResult> {
+    await this.seedGeneration();
     const timestamp = new Date().toISOString();
     const outboxId = `outbox-del-${entityId}-${Date.now()}`;
     const targetStore: StoreName =

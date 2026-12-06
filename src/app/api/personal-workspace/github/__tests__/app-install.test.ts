@@ -139,114 +139,25 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     expect(res.cookies.get('undone_gh_app_state')?.httpOnly).toBe(true);
   });
 
-  it('discovers existing installations via App JWT without throwing HTTP 500 when clientSecret is missing (Gap 2 Fix)', async () => {
+  it('refuses to guess installations when the App client secret is missing', async () => {
     process.env.GITHUB_APP_ID = '12345';
     process.env.GITHUB_APP_CLIENT_ID = 'IvTest123';
     delete process.env.GITHUB_APP_CLIENT_SECRET;
     process.env.GITHUB_APP_PRIVATE_KEY_BASE64 = base64Key;
 
-    const listSpy = vi.spyOn(configMod, 'listAppInstallations').mockResolvedValue([
-      { id: '175771206', appId: '12345', accountId: '99', accountLogin: 'octocat', accountType: 'User' },
-    ]);
-    const reposSpy = vi.spyOn(configMod, 'getInstallationRepos').mockResolvedValue([
-      { fullName: 'octocat/undone-notes', isPrivate: true, defaultBranch: 'main' },
-    ]);
-    const tokenSpy = vi.spyOn(configMod, 'getInstallationToken').mockResolvedValue({
-      token: 'ghs_installed',
-      expiresAt: '2026-10-27T22:00:00Z',
-    });
-    const upsertSpy = vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'upsert').mockResolvedValue({} as never);
-
+    const listSpy = vi.spyOn(configMod, 'listAppInstallations');
     const req = new NextRequest('https://undone.example/api/personal-workspace/github/app/install?format=json', {
       headers: { 'x-test-user-id': 'user-test-01' },
     });
 
     const res = await getAppInstall(req);
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data).toMatchObject({
-      connected: true,
-      repoFullName: 'octocat/undone-notes',
-    });
-
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'github_app_misconfigured' });
+    expect(listSpy).not.toHaveBeenCalled();
     listSpy.mockRestore();
-    reposSpy.mockRestore();
-    tokenSpy.mockRestore();
-    upsertSpy.mockRestore();
   });
 
-  it('renders in-popup resolver and preserves resumeInstallationId in cookie when repos is 0 in App-JWT mode', async () => {
-    process.env.GITHUB_APP_ID = '12345';
-    process.env.GITHUB_APP_CLIENT_ID = 'IvTest123';
-    delete process.env.GITHUB_APP_CLIENT_SECRET;
-    process.env.GITHUB_APP_PRIVATE_KEY_BASE64 = base64Key;
-
-    const listSpy = vi.spyOn(configMod, 'listAppInstallations').mockResolvedValue([
-      { id: '175771206', appId: '12345', accountId: '99', accountLogin: 'octocat', accountType: 'User' },
-    ]);
-    const reposSpy = vi.spyOn(configMod, 'getInstallationRepos').mockResolvedValue([]);
-
-    const req = new NextRequest('https://undone.example/api/personal-workspace/github/app/install', {
-      headers: { 'x-test-user-id': 'user-test-01' },
-    });
-
-    const res = await getAppInstall(req);
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain('Existing Installation Detected');
-    expect(html).toContain('@octocat');
-
-    // Cookie must contain resumeInstallationId and githubUser
-    const cookie = res.cookies.get('undone_gh_app_state')?.value;
-    expect(cookie).toBeDefined();
-    const decrypted = JSON.parse(await decryptToken(cookie!, 'user-test-01'));
-    expect(decrypted.resumeInstallationId).toBe('175771206');
-    expect(decrypted.githubUser).toEqual({ id: '99', login: 'octocat' });
-
-    listSpy.mockRestore();
-    reposSpy.mockRestore();
-  });
-
-  it('prioritizes user existing DB connection when multiple installations exist in App-JWT mode', async () => {
-    process.env.GITHUB_APP_ID = '12345';
-    process.env.GITHUB_APP_CLIENT_ID = 'IvTest123';
-    delete process.env.GITHUB_APP_CLIENT_SECRET;
-    process.env.GITHUB_APP_PRIVATE_KEY_BASE64 = base64Key;
-
-    const listSpy = vi.spyOn(configMod, 'listAppInstallations').mockResolvedValue([
-      { id: 'inst-1', appId: '12345', accountId: '101', accountLogin: 'other-org', accountType: 'Organization' },
-      { id: 'inst-2', appId: '12345', accountId: '102', accountLogin: 'user-bound', accountType: 'User' },
-    ]);
-    const dbSpy = vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue({
-      installationId: 'inst-2',
-    } as never);
-    const reposSpy = vi.spyOn(configMod, 'getInstallationRepos').mockImplementation(async (id) => {
-      if (id === 'inst-2') return [{ fullName: 'user-bound/undone-notes', isPrivate: true, defaultBranch: 'main' }];
-      return [];
-    });
-    const tokenSpy = vi.spyOn(configMod, 'getInstallationToken').mockResolvedValue({
-      token: 'ghs_bound',
-      expiresAt: '2026-10-27T22:00:00Z',
-    });
-    const upsertSpy = vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'upsert').mockResolvedValue({} as never);
-
-    const req = new NextRequest('https://undone.example/api/personal-workspace/github/app/install?format=json', {
-      headers: { 'x-test-user-id': 'user-test-01' },
-    });
-
-    const res = await getAppInstall(req);
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.repoFullName).toBe('user-bound/undone-notes');
-
-    listSpy.mockRestore();
-    dbSpy.mockRestore();
-    reposSpy.mockRestore();
-    tokenSpy.mockRestore();
-    upsertSpy.mockRestore();
-  });
-
-  it('successfully completes resume in App-JWT mode without 401 session_expired', async () => {
+  it('rejects resume without a verified GitHub user session', async () => {
     process.env.GITHUB_APP_ID = '12345';
     process.env.GITHUB_APP_CLIENT_ID = 'IvTest123';
     delete process.env.GITHUB_APP_CLIENT_SECRET;
@@ -261,17 +172,6 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     };
     const { encryptToken } = await import('@/src/server/infrastructure/github/personal-workspace');
     const stateCookie = await encryptToken(JSON.stringify(state), state.userId);
-
-    const listSpy = vi.spyOn(configMod, 'listAppInstallations').mockResolvedValue([
-      { id: '175771206', appId: '12345', accountId: '99', accountLogin: 'octocat', accountType: 'User' },
-    ]);
-    const reposSpy = vi.spyOn(configMod, 'getInstallationRepos').mockResolvedValue([
-      { fullName: 'octocat/undone-notes', isPrivate: true, defaultBranch: 'main' },
-    ]);
-    const tokenSpy = vi.spyOn(configMod, 'getInstallationToken').mockResolvedValue({
-      token: 'ghs_resumed',
-      expiresAt: '2026-10-27T22:00:00Z',
-    });
     const upsertSpy = vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'upsert').mockResolvedValue({} as never);
 
     const req = new NextRequest(
@@ -285,16 +185,8 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     );
 
     const res = await callbackRoute(req);
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data).toMatchObject({
-      success: true,
-      repoFullName: 'octocat/undone-notes',
-    });
-
-    listSpy.mockRestore();
-    reposSpy.mockRestore();
-    tokenSpy.mockRestore();
+    expect(res.status).toBe(401);
+    expect(upsertSpy).not.toHaveBeenCalled();
     upsertSpy.mockRestore();
   });
 });

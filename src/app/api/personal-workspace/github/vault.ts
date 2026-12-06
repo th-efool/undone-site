@@ -47,16 +47,18 @@ export interface AuthenticatedUser {
  * Supports x-test-unauthorized: 'true' to simulate 401 scenarios.
  */
 export async function resolveAuthUser(req: NextRequest): Promise<AuthenticatedUser | null> {
-  if (req.headers.get('x-test-unauthorized') === 'true') {
-    return null;
-  }
-
-  const explicitTestUserId = req.headers.get('x-test-user-id');
-  if (explicitTestUserId) {
-    if (explicitTestUserId === 'none' || explicitTestUserId === 'unauthorized') {
+  // Test-only identity overrides. Never honored outside the test runner.
+  if (process.env.NODE_ENV === 'test') {
+    if (req.headers.get('x-test-unauthorized') === 'true') {
       return null;
     }
-    return { id: explicitTestUserId };
+    const explicitTestUserId = req.headers.get('x-test-user-id');
+    if (explicitTestUserId) {
+      if (explicitTestUserId === 'none' || explicitTestUserId === 'unauthorized') {
+        return null;
+      }
+      return { id: explicitTestUserId };
+    }
   }
 
   try {
@@ -64,21 +66,21 @@ export async function resolveAuthUser(req: NextRequest): Promise<AuthenticatedUs
     if (user?.id) {
       return { id: user.id };
     }
-  } catch {
-    // In test or non-session environment, continue to fallback check
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[personal-workspace] Session lookup failed', error);
+      return null;
+    }
   }
 
   if (process.env.NODE_ENV === 'test') {
     return { id: 'user-test-01' };
   }
 
-  const localId = req.cookies.get('undone_local_user_id')?.value;
-  if (localId) {
-    return { id: localId };
-  }
-
+  // Unsigned client cookie identity is a development convenience only.
   if (process.env.NODE_ENV !== 'production') {
-    return { id: 'local-user' };
+    const localId = req.cookies.get('undone_local_user_id')?.value;
+    return { id: localId || 'local-user' };
   }
 
   return null;
@@ -234,55 +236,6 @@ export async function resolveCredentials(
     }
   }
 
-  // 5. Persistent Database bridge: check if user previously linked GitHub account in PostgreSQL
-  const shouldQueryAccount = Boolean(
-    prisma?.account &&
-    userId &&
-    (process.env.NODE_ENV !== 'test' || !userId.startsWith('user-test-') || (prisma.account.findFirst as any)?._isMockFunction)
-  );
-
-  if (shouldQueryAccount) {
-    try {
-      // Respect explicit disconnect on personalWorkspaceGitHubConnection
-      if (prisma?.personalWorkspaceGitHubConnection) {
-        const conn = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } }).catch(() => null);
-        if (conn?.disconnectedAt) return null;
-      }
-
-      const account = await prisma.account.findFirst({
-        where: {
-          userId,
-          provider: 'github',
-        },
-      });
-
-      if (account?.access_token) {
-        // Query user handle to form default repoFullName
-        const userGhRes = await fetch('https://api.github.com/user', {
-          headers: {
-            Authorization: `Bearer ${account.access_token}`,
-            Accept: 'application/vnd.github+json',
-            'User-Agent': 'undone-personal-workspace',
-          },
-        }).catch(() => null);
-
-        if (userGhRes && userGhRes.ok) {
-          const ghData = (await userGhRes.json()) as { login?: string };
-          if (ghData?.login) {
-            return {
-              token: account.access_token,
-              repoFullName: `${ghData.login}/undone-notes`,
-              defaultBranch: 'main',
-              isPrivate: true,
-            };
-          }
-        }
-      }
-    } catch {
-      // Database not available or network error
-    }
-  }
-
   // Dev/Test fallback: in automated tests or when explicit dev mock is opted into
   if (
     (process.env.NODE_ENV === 'test' || process.env.USE_TEST_GITHUB_REPO_IN_DEV === 'true') &&
@@ -364,22 +317,6 @@ export async function clearGitHubAppConnection(userId: string): Promise<void> {
     } catch (err) {
       console.warn('[clearGitHubAppConnection] Failed to update disconnectedAt in DB:', err);
       throw err;
-    }
-  }
-
-  const shouldQueryAccount = Boolean(
-    prisma?.account &&
-    (process.env.NODE_ENV !== 'test' || !userId.startsWith('user-test-') || (prisma.account.updateMany as any)?._isMockFunction)
-  );
-
-  if (shouldQueryAccount) {
-    try {
-      await prisma.account.updateMany({
-        where: { userId, provider: 'github' },
-        data: { access_token: null, refresh_token: null },
-      });
-    } catch {
-      // Non-fatal if account table is not available
     }
   }
 }

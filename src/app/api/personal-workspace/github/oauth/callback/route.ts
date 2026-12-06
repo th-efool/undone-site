@@ -4,7 +4,6 @@ import {
   GitHubGitDataClient,
 } from '@/src/server/infrastructure/github/personal-workspace';
 import { secureTimingSafeEqual } from '@/src/shared/personal-workspace/serialization';
-import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { resolveAuthUser, setVaultCookie } from '../../vault';
 import {
   getOAuthClientCredentials,
@@ -248,37 +247,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     });
   }
 
-  // 5. Persist credentials to PostgreSQL database if Prisma is available
-  try {
-    if (prisma?.account && user.id && process.env.NODE_ENV !== 'test' && !user.id.startsWith('user-')) {
-      await prisma.account.upsert({
-        where: {
-          provider_providerAccountId: {
-            provider: 'github',
-            providerAccountId: String(ghUser.id),
-          },
-        },
-        update: {
-          access_token: accessToken,
-          scope: tokenData.scope || 'repo',
-          token_type: tokenData.token_type || 'bearer',
-        },
-        create: {
-          userId: user.id,
-          type: 'oauth',
-          provider: 'github',
-          providerAccountId: String(ghUser.id),
-          access_token: accessToken,
-          scope: tokenData.scope || 'repo',
-          token_type: tokenData.token_type || 'bearer',
-        },
-      }).catch(() => {
-        // Safe fallback if database table not yet initialized or in mock test mode
-      });
-    }
-  } catch {
-    // Ignore database errors, cookie fallback guarantees operation
-  }
+  // Workspace tokens are never written into the NextAuth `account` table: that row
+  // belongs to the login provider and may be linked to a different Undone user.
 
   // 6. Build success HTML response and set 1-year encrypted vault cookie
   const successHtml = renderOAuthSuccessHtml({

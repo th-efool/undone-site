@@ -16,6 +16,7 @@ import {
   ManifestCanvasEntry,
   ManifestAssetEntry,
   ManifestScheduleEntry,
+  workspaceManifestSchema,
 } from '@/src/shared/personal-workspace/contracts';
 import {
   canonicalJsonStringify,
@@ -242,7 +243,47 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       });
     }
 
-    // 5. Build manifest.json blob
+    // 5. Merge with the previous manifest. A publishing client may hold a stale view
+    //    (another tab or device created records it has not loaded yet), so records absent
+    //    from the payload are preserved. Only explicit delete mutations remove records.
+    const deletedIds = collectExplicitDeletes(body.mutations);
+    const removedPaths: string[] = [];
+    if (baseTreeSha) {
+      const previous = await readPreviousManifest(client, baseTreeSha);
+      if (previous) {
+        const keepNotebookIds = new Set(manifestNotebooks.map((entry) => entry.id));
+        for (const entry of previous.notebooks) {
+          if (keepNotebookIds.has(entry.id)) continue;
+          if (deletedIds.notebook.has(entry.id)) removedPaths.push(entry.path);
+          else manifestNotebooks.push(entry);
+        }
+        const keepNoteIds = new Set(manifestNotes.map((entry) => entry.id));
+        for (const entry of previous.notes) {
+          if (keepNoteIds.has(entry.id)) continue;
+          if (deletedIds.note.has(entry.id)) {
+            removedPaths.push(entry.path);
+          } else {
+            manifestNotes.push(entry);
+            const canvas = previous.canvases?.find((item) => item.noteId === entry.id);
+            if (canvas) manifestCanvases.push(canvas);
+          }
+        }
+        // Assets are content-addressed and may be shared; keep previous entries. Orphaned
+        // asset blobs are harmless and can be garbage-collected in a later phase.
+        const keepAssetPaths = new Set(manifestAssets.map((entry) => entry.path));
+        for (const entry of previous.assets) {
+          if (!keepAssetPaths.has(entry.path)) manifestAssets.push(entry);
+        }
+        if (manifestSchedules.length === 0 && previous.schedules?.length) {
+          if (deletedIds.schedule.size > 0) {
+            removedPaths.push(...previous.schedules.map((entry) => entry.path));
+          } else {
+            manifestSchedules.push(...previous.schedules);
+          }
+        }
+      }
+    }
+
     const manifest: WorkspaceManifest = {
       manifestVersion: 1,
       workspaceId: user.id,
@@ -264,33 +305,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       sha: manifestSha,
     });
 
-    // 6. Remove deleted undone/* blobs from baseTreeSha so zombie files never remain in the Git tree
-    if (baseTreeSha) {
-      try {
-        const existingTreeItems = await client.getTree(baseTreeSha, true);
-        if (existingTreeItems && existingTreeItems.length > 0) {
-          const activePaths = new Set(treeEntries.map((entry) => entry.path));
-          for (const item of existingTreeItems) {
-            if (
-              item.type === 'blob' &&
-              (item.path.startsWith('undone/notebooks/') ||
-                item.path.startsWith('undone/notes/') ||
-                item.path.startsWith('undone/assets/') ||
-                item.path.startsWith('undone/schedules/')) &&
-              !activePaths.has(item.path)
-            ) {
-              treeEntries.push({
-                path: item.path,
-                mode: '100644',
-                type: 'blob',
-                sha: null,
-              });
-            }
-          }
-        }
-      } catch (treeErr) {
-        console.warn('[publish] Non-fatal error inspecting baseTreeSha for deleted files:', treeErr);
-      }
+    // 6. Remove only the files of explicitly deleted records from the base tree.
+    const writtenPaths = new Set(treeEntries.map((entry) => entry.path));
+    for (const path of new Set(removedPaths)) {
+      if (writtenPaths.has(path)) continue;
+      treeEntries.push({ path, mode: '100644', type: 'blob', sha: null });
     }
 
     // 7. Create tree
@@ -353,4 +372,36 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 500 }
     );
   }
+}
+
+type ExplicitDeletes = Record<'notebook' | 'note' | 'asset' | 'schedule', Set<string>>;
+
+function collectExplicitDeletes(mutations: OutboxMutation[] | undefined): ExplicitDeletes {
+  const result: ExplicitDeletes = {
+    notebook: new Set(),
+    note: new Set(),
+    asset: new Set(),
+    schedule: new Set(),
+  };
+  for (const mutation of mutations ?? []) {
+    if (mutation.mutationType === 'delete') result[mutation.entityType]?.add(mutation.entityId);
+  }
+  return result;
+}
+
+async function readPreviousManifest(
+  client: GitHubGitDataClient,
+  baseTreeSha: string,
+): Promise<WorkspaceManifest | null> {
+  // Failures here must abort the publish: guessing would either resurrect or drop records.
+  const items = await client.getTree(baseTreeSha, true);
+  const manifestItem = items?.find((item) => item.path === 'undone/manifest.json');
+  if (!manifestItem) return null;
+  const blob = await client.getBlob(manifestItem.sha);
+  if (!blob?.contentBase64) throw new Error('Previous workspace manifest blob is missing');
+  const parsed = workspaceManifestSchema.safeParse(
+    JSON.parse(Buffer.from(blob.contentBase64, 'base64').toString('utf-8')),
+  );
+  if (!parsed.success) throw new Error('Previous workspace manifest is invalid');
+  return parsed.data;
 }

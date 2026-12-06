@@ -75,7 +75,7 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
       expect(clearedCookie?.maxAge).toBe(0);
     });
 
-    it('clears OAuth access token in prisma.account on disconnect', async () => {
+    it('never touches NextAuth prisma.account tokens on disconnect', async () => {
       const updateConn = vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'updateMany').mockResolvedValueOnce({ count: 1 } as never);
       const updateAccount = vi.spyOn(prisma.account, 'updateMany').mockResolvedValueOnce({ count: 1 } as never);
 
@@ -85,10 +85,8 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
         where: { userId: 'oauth-user-123' },
         data: expect.objectContaining({ disconnectedAt: expect.any(Date) }),
       }));
-      expect(updateAccount).toHaveBeenCalledWith(expect.objectContaining({
-        where: { userId: 'oauth-user-123', provider: 'github' },
-        data: { access_token: null, refresh_token: null },
-      }));
+      expect(updateAccount).not.toHaveBeenCalled();
+      updateAccount.mockRestore();
     });
   });
 

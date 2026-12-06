@@ -44,6 +44,8 @@ export function NotesDesktop({ model: notes }: NotesDesktopProps) {
   const {
     initialScene,
     loading: canvasLoading,
+    loadFailed: canvasLoadFailed,
+    retryLoad: retryCanvasLoad,
     canvasState,
     setCanvasState,
     handleSceneChange,
@@ -99,6 +101,8 @@ export function NotesDesktop({ model: notes }: NotesDesktopProps) {
         canvasState={canvasState}
         initialScene={initialScene}
         handleSceneChange={handleSceneChange}
+        canvasLoadFailed={canvasLoadFailed}
+        onRetryCanvasLoad={retryCanvasLoad}
       />
 
       {shareOpen && selected && (

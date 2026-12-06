@@ -23,6 +23,10 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
   const triggerRef = useRef(0);
   // Track the noteId that sceneRef currently belongs to, for cleanup saves
   const activeNoteIdRef = useRef<string | null>(null);
+  // When loading fails we must not let an empty editor overwrite the stored scene.
+  const loadFailedRef = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoad = useCallback(() => setLoadAttempt((n) => n + 1), []);
 
   // Used to notify useCanvasPersistence without re-rendering the whole tree
   const [saveTrigger, setSaveTrigger] = useState(0);
@@ -44,6 +48,7 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     }
 
     activeNoteIdRef.current = noteId;
+    loadFailedRef.current = false;
 
     let isMounted = true;
     setLoading(true);
@@ -67,14 +72,29 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
       isDirtyRef.current = false;
       setInitialScene(data);
       setLoading(false);
+    }).catch((err: unknown) => {
+      if (!isMounted) return;
+      console.error('[useCanvasScene] Failed to load canvas', err);
+      loadFailedRef.current = true;
+      sceneRef.current = null;
+      isDirtyRef.current = false;
+      setInitialScene(null);
+      setLoading(false);
+      setCanvasState((s) => ({
+        ...s,
+        status: 'error',
+        isDirty: false,
+        errorMessage: 'This canvas could not be loaded. Your saved copy is untouched. Try again.',
+      }));
     });
 
     return () => {
       isMounted = false;
     };
-  }, [noteId]);
+  }, [noteId, loadAttempt]);
 
   const handleSceneChange = useCallback((scene: CanvasSceneData) => {
+    if (loadFailedRef.current) return;
     sceneRef.current = scene;
 
     // Ignore no-op Excalidraw mount/hover/resize/cursor callbacks where no durable content changed
@@ -107,6 +127,8 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     initialScene,
     setInitialScene,
     loading,
+    loadFailed: canvasState.status === 'error' && initialScene === null && !loading,
+    retryLoad,
     canvasState,
     setCanvasState,
     handleSceneChange,

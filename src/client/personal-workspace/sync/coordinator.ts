@@ -95,6 +95,8 @@ export interface RemotePublishResponse {
 
 export interface IWorkspaceSyncRepository {
   userId?: string;
+  /** Non-null when local persistence is broken; syncing would publish an incomplete state. */
+  getPersistenceError?(): Error | null;
   storageName?: string;
   getPendingOutbox?(): Promise<OutboxEntry[]>;
   getPendingOutboxMutations?(): Promise<OutboxEntry[]>;
@@ -469,6 +471,14 @@ export class SyncCoordinator {
   }
 
   private async executeSync(casRetry = 0): Promise<SyncResult> {
+    const persistenceError = this.repo.getPersistenceError?.() ?? null;
+    if (persistenceError) {
+      this.status = 'error';
+      this.errorMessage = `Local save failed: ${persistenceError.message} Export a backup before reloading.`;
+      await this.broadcastUpdate();
+      return { ok: false, status: this.status, error: this.errorMessage };
+    }
+
     try {
       // 2. Check connection status via GET /api/personal-workspace/github/status
       const statusUrl = `${this.baseUrl}/api/personal-workspace/github/status`;

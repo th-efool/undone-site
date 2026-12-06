@@ -45,6 +45,8 @@ interface NotesWorkspaceProps {
   canvasState: CanvasState;
   initialScene: CanvasSceneData | null;
   handleSceneChange: (scene: CanvasSceneData) => void;
+  canvasLoadFailed?: boolean;
+  onRetryCanvasLoad?: () => void;
 }
 
 export function NotesWorkspace({
@@ -61,6 +63,8 @@ export function NotesWorkspace({
   canvasState,
   initialScene,
   handleSceneChange,
+  canvasLoadFailed = false,
+  onRetryCanvasLoad,
 }: NotesWorkspaceProps) {
   const { mobileView, setMobileView, isNavigationExpanded, setIsNavigationExpanded, isWorkspaceExpanded, setIsWorkspaceExpanded } = navigation;
   const hasSelectedNotebook = !!notes.data?.selectedNotebook?.id;
@@ -208,6 +212,15 @@ export function NotesWorkspace({
         <article className={styles.canvas}>
           {canvasLoading ? (
             <div className={styles.loadingScene}>Loading canvas...</div>
+          ) : canvasLoadFailed ? (
+            <div className={styles.loadingScene} role="alert">
+              <p>{canvasState.errorMessage ?? 'This canvas could not be loaded.'}</p>
+              {onRetryCanvasLoad && (
+                <button type="button" onClick={onRetryCanvasLoad}>
+                  Try again
+                </button>
+              )}
+            </div>
           ) : (
             <NotesCanvas
               key={selected.id}

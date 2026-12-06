@@ -10,7 +10,6 @@ import {
   getInstallationToken,
   getManageInstallationUrl,
   getUserAppInstallations,
-  listAppInstallations,
   GITHUB_APP_INSTALLATION_COOKIE_NAME,
   renderAppErrorHtml,
   renderAppExistingInstallationAccessHtml,
@@ -114,15 +113,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
     installation = installations.find((item) => item.id === installationId);
     identity = state.githubUser;
-  } else if (!appCredentials.clientSecret) {
-    // App-JWT mode: verify installation exists for this app
-    const installations = await listAppInstallations(appCredentials);
-    installation = installations.find((item) => item.id === installationId);
-    if (installation) {
-      identity = state.githubUser || { id: installation.accountId, login: installation.accountLogin };
-    } else {
-      return errorResponse('installation_not_authorized', 'The selected GitHub account does not have access to this Undone App installation.');
-    }
   } else {
     return errorResponse('invalid_state', 'GitHub connection expired or could not be verified. Start Connect GitHub again.');
   }

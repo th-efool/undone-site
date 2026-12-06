@@ -170,6 +170,17 @@ export class QuotaExceededError extends Error {
   }
 }
 
+/**
+ * IndexedDB is unavailable or failed to persist. Writes are rejected instead of being
+ * accepted into memory, so the UI never reports "saved" for data that would vanish on reload.
+ */
+export class LocalPersistenceError extends Error {
+  constructor(message: string, readonly cause?: unknown) {
+    super(message);
+    this.name = 'LocalPersistenceError';
+  }
+}
+
 export class LockAcquisitionTimeoutError extends Error {
   constructor(message = 'Timed out acquiring cross-tab lock') {
     super(message);
@@ -229,6 +240,7 @@ export class PersonalWorkspaceDatabase {
   private useMemory: boolean;
   private idb: IDBDatabase | null = null;
   private isInitialized = false;
+  private persistenceError: LocalPersistenceError | null = null;
   private transactionQueue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -294,8 +306,11 @@ export class PersonalWorkspaceDatabase {
         request.onsuccess = (event) => {
           this.idb = (event.target as IDBOpenDBRequest).result;
           this.idb.onversionchange = () => {
+            // Another tab is upgrading the schema: release the handle and reopen lazily
+            // on the next transaction instead of silently dropping writes.
             this.idb?.close();
             this.idb = null;
+            this.isInitialized = false;
           };
 
           this.hydrateFromIndexedDB()
@@ -304,21 +319,23 @@ export class PersonalWorkspaceDatabase {
               resolve();
             })
             .catch((err) => {
-              console.warn(`IndexedDB hydration warning for ${this.dbName}:`, err);
+              // A partial hydration must never be mistaken for the real workspace: it
+              // would let sync publish an empty or truncated state.
+              console.error(`IndexedDB hydration failed for ${this.dbName}:`, err);
+              this.persistenceError = new LocalPersistenceError('Local notes could not be loaded from this browser.', err);
               this.isInitialized = true;
               resolve();
             });
         };
 
         request.onerror = () => {
-          // Graceful fallback to in-memory mode if browser IndexedDB is blocked
-          console.warn(`IndexedDB open failed for ${this.dbName}, continuing in memory mode`);
-          this.useMemory = true;
+          console.error(`IndexedDB open failed for ${this.dbName}`, request.error);
+          this.persistenceError = new LocalPersistenceError('Browser storage is unavailable, so notes cannot be saved.', request.error);
           this.isInitialized = true;
           resolve();
         };
-      } catch {
-        this.useMemory = true;
+      } catch (err) {
+        this.persistenceError = new LocalPersistenceError('Browser storage is unavailable, so notes cannot be saved.', err);
         this.isInitialized = true;
         resolve();
       }
@@ -410,6 +427,10 @@ export class PersonalWorkspaceDatabase {
   ): Promise<R> {
     if (!this.isInitialized && !this.useMemory && typeof indexedDB !== 'undefined') {
       await this.initialize();
+    }
+
+    if (this.persistenceError && mode === 'readwrite') {
+      throw this.persistenceError;
     }
 
     if (this.simulateFailure) {
@@ -526,7 +547,10 @@ export class PersonalWorkspaceDatabase {
       }
 
       // If active IndexedDB connection exists, atomically flush staged mutations to disk
-      if (this.idb && !this.useMemory) {
+      if (!this.useMemory) {
+        if (!this.idb) {
+          throw this.persistenceError ?? new LocalPersistenceError('Browser storage is not open.');
+        }
         const flushToIdb = (dbInstance: IDBDatabase) =>
           new Promise<void>((resolve, reject) => {
             try {
@@ -568,16 +592,14 @@ export class PersonalWorkspaceDatabase {
             this.idb = null;
             this.isInitialized = false;
             await this.initialize();
-            if (this.idb) {
-              await flushToIdb(this.idb);
+            if (!this.idb) {
+              throw this.persistenceError ?? new LocalPersistenceError('Browser storage could not be reopened.');
             }
+            await flushToIdb(this.idb);
           } catch (retryErr) {
-            console.warn(
-              '[PersonalWorkspaceDatabase] IndexedDB flush failed after reconnect attempt; falling back to in-memory persistence:',
-              retryErr,
-            );
-            this.idb = null;
-            this.useMemory = true;
+            console.error('[PersonalWorkspaceDatabase] IndexedDB flush failed after reconnect attempt:', retryErr);
+            if (retryErr instanceof LocalPersistenceError) throw retryErr;
+            throw new LocalPersistenceError('Your latest change could not be saved in this browser.', retryErr);
           }
         }
       }
@@ -589,6 +611,11 @@ export class PersonalWorkspaceDatabase {
     }
 
     return result;
+  }
+
+  /** Non-null when local persistence is unusable; sync must not run in that state. */
+  getPersistenceError(): LocalPersistenceError | null {
+    return this.persistenceError;
   }
 
   async clear(): Promise<void> {

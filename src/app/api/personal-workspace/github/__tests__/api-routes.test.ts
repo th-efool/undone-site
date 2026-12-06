@@ -988,7 +988,7 @@ describe('Personal Workspace GitHub API Routes', () => {
   });
 
   describe('Zombie blob deletion & manifest-scoped pull resilience', () => {
-    it('emits sha: null for deleted undone/* files when baseTreeSha has removed blobs', async () => {
+    it('deletes only explicitly deleted records and preserves records missing from a stale payload', async () => {
       const cookie = await createCookieHeader();
       vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('parent-sha-zombie');
       vi.spyOn(GitHubGitDataClient.prototype, 'getCommit').mockResolvedValue({
@@ -999,13 +999,28 @@ describe('Personal Workspace GitHub API Routes', () => {
         committedAt: '2026-10-27T10:00:00.000Z',
       });
 
-      // Old base tree has a deleted note blob
+      const previousManifest: WorkspaceManifest = {
+        manifestVersion: 1,
+        workspaceId: testUserId,
+        notebooks: [],
+        notes: [
+          { id: 'old-deleted-note', path: 'undone/notes/old-deleted-note.json', hash: 'a'.repeat(64), contentType: 'markdown' },
+          { id: 'other-tab-note', path: 'undone/notes/other-tab-note.json', hash: 'b'.repeat(64), contentType: 'markdown' },
+        ],
+        assets: [],
+      };
       vi.spyOn(GitHubGitDataClient.prototype, 'getTree').mockResolvedValue([
         { path: 'undone/manifest.json', mode: '100644', type: 'blob', sha: 'manifest-sha-old' },
         { path: 'undone/notes/old-deleted-note.json', mode: '100644', type: 'blob', sha: 'old-note-sha' },
+        { path: 'undone/notes/other-tab-note.json', mode: '100644', type: 'blob', sha: 'other-note-sha' },
       ]);
+      vi.spyOn(GitHubGitDataClient.prototype, 'getBlob').mockResolvedValue({
+        sha: 'manifest-sha-old',
+        byteLength: 1,
+        contentBase64: Buffer.from(JSON.stringify(previousManifest), 'utf-8').toString('base64'),
+      });
 
-      vi.spyOn(GitHubGitDataClient.prototype, 'createBlob').mockResolvedValue('new-blob-sha');
+      const createBlobSpy = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob').mockResolvedValue('new-blob-sha');
       const createTreeSpy = vi
         .spyOn(GitHubGitDataClient.prototype, 'createTree')
         .mockResolvedValue('new-tree-sha');
@@ -1017,28 +1032,39 @@ describe('Personal Workspace GitHub API Routes', () => {
         headers: { cookie },
         body: JSON.stringify({
           expectedRemoteCommitSha: 'parent-sha-zombie',
-          state: {
-            notebooks: [],
-            notes: [],
-            assets: [],
-          },
+          state: { notebooks: [], notes: [], assets: [] },
+          mutations: [
+            {
+              id: 'm-del',
+              clientTimestamp: '2026-10-27T10:00:00.000Z',
+              mutationType: 'delete',
+              entityType: 'note',
+              entityId: 'old-deleted-note',
+              payload: null,
+              status: 'in_flight',
+              retryCount: 0,
+              generation: 1,
+            },
+          ],
         }),
       });
 
       const res = await postPublish(req);
       expect(res.status).toBe(200);
 
-      expect(createTreeSpy).toHaveBeenCalledWith(
-        'base-tree-zombie',
-        expect.arrayContaining([
-          {
-            path: 'undone/notes/old-deleted-note.json',
-            mode: '100644',
-            type: 'blob',
-            sha: null,
-          },
-        ]),
-      );
+      const entries = createTreeSpy.mock.calls[0][1];
+      expect(entries).toContainEqual({
+        path: 'undone/notes/old-deleted-note.json',
+        mode: '100644',
+        type: 'blob',
+        sha: null,
+      });
+      expect(entries.some((entry) => entry.path === 'undone/notes/other-tab-note.json')).toBe(false);
+
+      const manifestCall = createBlobSpy.mock.calls
+        .map(([content]) => JSON.parse(Buffer.from(content, 'base64').toString('utf-8')))
+        .find((parsed) => parsed && parsed.manifestVersion === 1);
+      expect(manifestCall.notes.map((note: { id: string }) => note.id)).toEqual(['other-tab-note']);
     });
 
     it('ignores zombie blobs in Git tree not referenced in remote manifest during pull', async () => {

@@ -12,7 +12,6 @@ import {
   getInstallationRepos,
   getInstallationToken,
   getUserAppInstallations,
-  listAppInstallations,
 } from './config';
 import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity } from './config';
 
@@ -118,26 +117,8 @@ export async function handleResumeInstallation({
     const installations = await getUserAppInstallations(state.githubAccessToken, appCredentials.appId);
     targetInstallation = installations?.find((i) => i.id === installationId);
     identity = state.githubUser;
-  } else if (!appCredentials.clientSecret) {
-    // App-JWT mode: no clientSecret configured
-    const installations = await listAppInstallations(appCredentials);
-    targetInstallation = installations?.find((i) => i.id === installationId);
-
-    // If a resumeInstallationId was bound in the cookie, verify it matches
-    if (state.resumeInstallationId && state.resumeInstallationId !== installationId) {
-      targetInstallation = undefined;
-    }
-
-    if (targetInstallation) {
-      identity = state.githubUser || {
-        id: targetInstallation.accountId,
-        login: targetInstallation.accountLogin,
-      };
-    } else {
-      identity = { id: '', login: '' };
-    }
   } else {
-    // Neither valid OAuth session nor App-JWT mode
+    // No verified GitHub user session
     if (isJson) {
       return NextResponse.json(
         { success: false, error: 'session_expired', message: 'GitHub session expired. Please connect again.' },
