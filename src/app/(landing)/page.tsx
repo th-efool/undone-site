@@ -11,11 +11,13 @@ import {
   CompoundingPayoffSection,
   FaqClosingSection,
 } from '@/src/client/screens/landing';
+import { DaySky } from '@/src/client/screens/landing/system';
+import { FAQ_ITEMS } from '@/src/client/screens/landing/sections/FaqClosingSection/faqItems';
 
 const VideoExplainer = dynamic(
   () => import('@/src/client/screens/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
   {
-    loading: () => <div style={{ minHeight: '100vh', backgroundColor: '#0E1738' }} />,
+    loading: () => <div style={{ minHeight: '100vh' }} data-sky="night" />,
   }
 );
 
@@ -134,13 +136,6 @@ export default function LandingPage() {
           price: '0',
           priceCurrency: 'USD',
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          reviewCount: '1280',
-          bestRating: '5',
-          worstRating: '1',
-        },
         featureList: [
           'Convert YouTube playlists into interactive courses',
           '5-minute bite-sized microlearning chunks',
@@ -153,48 +148,11 @@ export default function LandingPage() {
       {
         '@type': 'FAQPage',
         '@id': `${siteUrl}/#faq`,
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'Do courses need to be designed as microlearning first?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'No. Bring any full-length lecture, tutorial, or playlist — Undone automatically breaks long-form material into situation-matched segments without losing depth.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Can I paste any normal YouTube video or playlist?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes. Paste any public YouTube video, recorded lecture, or saved playlist URL and Undone turns it into a structured, distraction-free learning feed.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Do I have to watch chapters in strict order?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'No. When a heavy chapter would stall your momentum, Undone routes you to an audio-friendly, lighter, or exploratory segment that fits your moment and saves dense theory for when you are sharp.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'How is Undone different from 2-minute summary apps?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Summary apps strip out the real depth of a course. Undone keeps 100% of the original material you chose and adapts how it is served to your time and energy.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Is Undone free to start?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes. You can start for free with your saved playlists, use the distraction-free adaptive player, and build daily momentum right away.',
-            },
-          },
-        ],
+        mainEntity: FAQ_ITEMS.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
       },
       {
         '@type': 'HowTo',
@@ -244,18 +202,22 @@ export default function LandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <main id="main-content">
-        <Hero />
-        <VideoExplainer />
-        <CoreFlipSection />
-        <PlayerShowcaseSection />
-        <SmartSegmentsSection />
-        <WhyFeedMattersSection />
-        <FlexibleOrderSection />
-        <EverydayMomentsSection />
-        <CompoundingPayoffSection />
-        <FaqClosingSection />
-      </main>
+      <div className="lx-root" data-sky="dawn">
+        <DaySky />
+        <div className="lx-grain" aria-hidden="true" />
+        <main id="main-content">
+          <Hero />
+          <VideoExplainer />
+          <CoreFlipSection />
+          <WhyFeedMattersSection />
+          <SmartSegmentsSection />
+          <PlayerShowcaseSection />
+          <FlexibleOrderSection />
+          <EverydayMomentsSection />
+          <CompoundingPayoffSection />
+          <FaqClosingSection />
+        </main>
+      </div>
     </>
   );
 }

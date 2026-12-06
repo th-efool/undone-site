@@ -1,4 +1,9 @@
+'use client';
+
+import React, { useEffect, useRef } from 'react';
 import clsx from 'clsx';
+import { m, useMotionValueEvent, useTransform, type MotionValue } from 'framer-motion';
+import { Reveal, useInViewOnce, useMinWidth, useReducedMotionPref, useSceneProgress, mapRange } from '../../system';
 import styles from './SmartSegmentsSection.module.css';
 
 export interface SmartSegmentsSectionProps {
@@ -10,254 +15,303 @@ interface SituationCapsule {
   id: string;
   title: string;
   detail: string;
-  duration: string;
+  minutes: number;
   highlighted?: boolean;
   icon: 'headphones' | 'bolt' | 'plane' | 'moon';
+  /** Vertical anchor of the capsule inside the 322px routing board. */
   targetY: number;
 }
 
 const SITUATION_CAPSULES: SituationCapsule[] = [
-  {
-    id: 'bus',
-    title: 'On a bus',
-    detail: 'Audio-friendly part',
-    duration: '8m',
-    icon: 'headphones',
-    targetY: 35,
-  },
+  { id: 'bus', title: 'On a bus', detail: 'Audio-friendly part', minutes: 8, icon: 'headphones', targetY: 35 },
   {
     id: 'break',
     title: 'Have 10 minutes',
     detail: 'Fits your break',
-    duration: '6m',
+    minutes: 6,
     highlighted: true,
     icon: 'bolt',
     targetY: 119,
   },
-  {
-    id: 'curious',
-    title: 'Feeling curious',
-    detail: 'Exploratory part',
-    duration: '7m',
-    icon: 'plane',
-    targetY: 203,
-  },
-  {
-    id: 'tired',
-    title: 'Tired tonight',
-    detail: 'Lighter intuition',
-    duration: '5m',
-    icon: 'moon',
-    targetY: 287,
-  },
+  { id: 'curious', title: 'Feeling curious', detail: 'Exploratory part', minutes: 7, icon: 'plane', targetY: 203 },
+  { id: 'tired', title: 'Tired tonight', detail: 'Lighter intuition', minutes: 5, icon: 'moon', targetY: 287 },
 ];
+
+/** Routing curves from the deck (origin y=161) to each capsule anchor. */
+const ROUTE_PATHS = SITUATION_CAPSULES.map(
+  (capsule) => `M 0 161 C 100 161, 112 ${capsule.targetY}, 220 ${capsule.targetY}`
+);
+
+/** 17 video cards sit behind the front course card: 18 videos in total. */
+const BACK_CARDS = Array.from({ length: 17 }, (_, index) => index);
+
+// Scene timeline (fractions of the pinned scroll distance)
+const FAN_END = 0.32;
+const ROUTE_START = 0.36;
+const ROUTE_END = 0.62;
+const CAPSULE_START = 0.5;
+const CAPSULE_STEP = 0.08;
 
 function CapsuleIcon({ icon }: { icon: SituationCapsule['icon'] }) {
   switch (icon) {
     case 'headphones':
       return (
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M4 13V12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12V13"
-            stroke="#FFFFFF"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <rect x="3.5" y="13" width="4.5" height="7" rx="2.25" fill="#FFFFFF" />
-          <rect x="16" y="13" width="4.5" height="7" rx="2.25" fill="#FFFFFF" />
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 13V12a8 8 0 0 1 16 0v1" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="3.5" y="13" width="4.5" height="7" rx="2.25" fill="currentColor" />
+          <rect x="16" y="13" width="4.5" height="7" rx="2.25" fill="currentColor" />
         </svg>
       );
     case 'bolt':
       return (
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M13.5 2.5L5.5 13.5H12L10.5 21.5L18.5 10.5H12L13.5 2.5Z"
-            fill="#FBBF24"
-          />
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M13.5 2.5L5.5 13.5H12L10.5 21.5L18.5 10.5H12L13.5 2.5Z" fill="currentColor" />
         </svg>
       );
     case 'plane':
       return (
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M21 3L3 10.5L10.2 13.4L13.1 20.6L21 3Z"
-            fill="#FFFFFF"
-          />
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 3L3 10.5L10.2 13.4L13.1 20.6L21 3Z" fill="currentColor" />
         </svg>
       );
     case 'moon':
+    default:
       return (
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
-            d="M19.5 14.5C18.2 15.1 16.7 15.4 15.1 15.3C10.5 14.9 7.1 10.9 7.5 6.3C7.6 5.1 8 4 8.6 3C5.1 4.1 2.7 7.4 2.7 11.3C2.7 16.1 6.6 20 11.4 20C15 20 18.1 17.7 19.5 14.5Z"
-            fill="#FFFFFF"
+            d="M19.5 14.5A8.4 8.4 0 0 1 8.6 3 8.4 8.4 0 1 0 19.5 14.5Z"
+            fill="currentColor"
           />
         </svg>
       );
   }
 }
 
-export function SmartSegmentsSection({
-  id = 'how-it-works',
-  className,
-}: SmartSegmentsSectionProps) {
+/** One thin video card behind the course card; fans out like a hand of cards, then routes away. */
+function DeckCard({ index, progress, animate }: { index: number; progress: MotionValue<number>; animate: boolean }) {
+  const depth = index + 1;
+  const spread = (index - 8) / 8; // -1 … 1
+  const rotate = useTransform(progress, (v: number) => mapRange(v, [0, FAN_END, ROUTE_START + 0.1], [0, spread * 26, spread * 6]));
+  const x = useTransform(progress, (v: number) => mapRange(v, [0, FAN_END, ROUTE_START + 0.1], [0, spread * 120, 150 + depth * 4]));
+  const y = useTransform(progress, (v: number) => mapRange(v, [0, FAN_END], [-depth * 3, -Math.abs(spread) * 18 - 12]));
+  const opacity = useTransform(progress, (v: number) => mapRange(v, [0, ROUTE_START, ROUTE_START + 0.14], [1, 1, 0]));
+
+  return (
+    <m.span
+      className={styles.deckCard}
+      style={
+        animate
+          ? { rotate, x, y, opacity, zIndex: 17 - index, z: -depth * 6 }
+          : { zIndex: 17 - index, rotate: 0, x: 0, y: -depth * 3, z: -depth * 6, opacity: 1 }
+      }
+      aria-hidden="true"
+    >
+      <span className={styles.deckCardThumb} />
+      <span className={styles.deckCardLine} />
+    </m.span>
+  );
+}
+
+function RoutePath({
+  d,
+  index,
+  highlighted,
+  progress,
+  animate,
+}: {
+  d: string;
+  index: number;
+  highlighted?: boolean;
+  progress: MotionValue<number>;
+  animate: boolean;
+}) {
+  const start = ROUTE_START + index * 0.03;
+  const pathLength = useTransform(progress, (v: number) => mapRange(v, [start, start + (ROUTE_END - ROUTE_START) * 0.7], [0, 1]));
+  const dotRef = useRef<SVGCircleElement>(null);
+  const pathRef = useRef<SVGPathElement>(null);
+
+  useMotionValueEvent(pathLength, 'change', (value) => {
+    const path = pathRef.current;
+    const dot = dotRef.current;
+    if (!animate || !path || !dot || typeof path.getTotalLength !== 'function') return;
+    const point = path.getPointAtLength(path.getTotalLength() * value);
+    dot.setAttribute('cx', point.x.toFixed(1));
+    dot.setAttribute('cy', point.y.toFixed(1));
+    dot.style.opacity = value > 0.02 && value < 0.98 ? '1' : '0';
+  });
+
+  return (
+    <g>
+      <path d={d} className={styles.routeGhost} />
+      <m.path
+        ref={pathRef}
+        d={d}
+        className={clsx(styles.route, highlighted && styles.routeHighlighted)}
+        style={{ pathLength: animate ? pathLength : 1 }}
+      />
+      <circle ref={dotRef} r="5" cx="0" cy="161" className={styles.routeDot} style={{ opacity: 0 }} />
+    </g>
+  );
+}
+
+function Capsule({
+  capsule,
+  index,
+  progress,
+  animate,
+}: {
+  capsule: SituationCapsule;
+  index: number;
+  progress: MotionValue<number>;
+  animate: boolean;
+}) {
+  const start = CAPSULE_START + index * CAPSULE_STEP;
+  const opacity = useTransform(progress, (v: number) => mapRange(v, [start, start + 0.06], [0, 1]));
+  const x = useTransform(progress, (v: number) => mapRange(v, [start, start + 0.08], [-28, 0]));
+  const minutesRef = useRef<HTMLSpanElement>(null);
+  const tick = useTransform(progress, (v: number) => mapRange(v, [start, start + 0.12], [0, capsule.minutes]));
+
+  useMotionValueEvent(tick, 'change', (value) => {
+    if (!animate || !minutesRef.current) return;
+    minutesRef.current.textContent = `${Math.round(value)}m`;
+  });
+
+  return (
+    <m.li
+      className={clsx(styles.capsule, capsule.highlighted && styles.capsuleHighlighted)}
+      style={{ ['--y' as string]: `${capsule.targetY}px`, ...(animate ? { opacity, x } : { opacity: 1, x: 0 }) }}
+    >
+      <span className={styles.capsuleIcon}>
+        <CapsuleIcon icon={capsule.icon} />
+      </span>
+      <span className={styles.capsuleText}>
+        <strong className={styles.capsuleTitle}>{capsule.title}</strong>
+        <span className={styles.capsuleDetail}>{capsule.detail}</span>
+      </span>
+      <span ref={minutesRef} data-minutes={capsule.minutes} className={clsx('lx-mono', styles.capsuleMinutes)}>
+        {capsule.minutes}m
+      </span>
+    </m.li>
+  );
+}
+
+/** "Undone makes it fit." squeezes from wide to condensed until it sits inside its bracket. */
+function FitLine() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInViewOnce(ref, { threshold: 0.6 });
+  return (
+    <span ref={ref} className={styles.fitLine} data-in={inView ? 'true' : 'false'}>
+      <span className={styles.fitGhost} aria-hidden="true">
+        Undone makes it fit.
+      </span>
+      <span className={styles.fitText}>Undone makes it fit.</span>
+      <span className={clsx(styles.fitCorner, styles.fitCornerStart)} aria-hidden="true" />
+      <span className={clsx(styles.fitCorner, styles.fitCornerEnd)} aria-hidden="true" />
+    </span>
+  );
+}
+
+export function SmartSegmentsSection({ id = 'how-it-works', className }: SmartSegmentsSectionProps) {
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const progress = useSceneProgress(sceneRef);
+  const reduced = useReducedMotionPref();
+  const desktop = useMinWidth(1024);
+  const animate = desktop && !reduced;
+
+  // Front card leans back as the deck fans, then settles.
+  const frontRotateY = useTransform(progress, (v: number) => mapRange(v, [0, FAN_END, ROUTE_START + 0.1], [-14, -4, 0]));
+  const frontRotateX = useTransform(progress, (v: number) => mapRange(v, [0, FAN_END], [8, 2]));
+  const hintOpacity = useTransform(progress, (v: number) => mapRange(v, [0, 0.08], [1, 0]));
+
+  // Keep minutes text at its final value whenever the scene is static.
+  useEffect(() => {
+    if (animate || !sceneRef.current) return;
+    sceneRef.current.querySelectorAll<HTMLElement>('[data-minutes]').forEach((node) => {
+      node.textContent = `${node.dataset.minutes}m`;
+    });
+  }, [animate]);
+
   return (
     <section
       id={id}
       className={clsx(styles.section, className)}
+      data-sky="day"
       aria-labelledby={`${id}-heading`}
     >
-      <div className={styles.container}>
-        <span className={styles.eyebrow}>HOW IT WORKS</span>
-
-        <h2 id={`${id}-heading`} className={styles.heading}>
-          <span className={styles.headingLine}>
-            Your material doesn&apos;t need to be short.
-          </span>
-          <span className={styles.headingLine}>
-            Undone{' '}
-            <span className={styles.accentWrap}>
-              <span className={styles.accent}>makes it fit.</span>
-              <svg
-                className={styles.brushUnderline}
-                viewBox="0 0 280 14"
-                fill="none"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3 10.5C68 4.2 192 2.6 277 5.8"
-                  stroke="#4D15F8"
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </span>
+      <div className={clsx('lx-container', styles.header)}>
+        <Reveal as="p" className="lx-eyebrow">
+          HOW IT WORKS
+        </Reveal>
+        <h2 id={`${id}-heading`} className={clsx('lx-h2', styles.heading)}>
+          <span className={styles.headingLine}>Your material doesn&apos;t need to be short.</span>
+          <FitLine />
         </h2>
-
-        <p className={styles.subtitle}>
+        <Reveal as="p" index={1} className="lx-lede">
           Paste any normal YouTube video, lecture, or playlist you already saved.
-        </p>
+        </Reveal>
+      </div>
 
-        <div className={styles.board}>
-          <div className={styles.courseCard}>
-            <div className={styles.cardTopRow}>
-              <span className={styles.courseBadge}>Normal Long-Form Course</span>
-              <span className={styles.youtubeBadge} aria-label="YouTube">
-                <svg width="14" height="12" viewBox="0 0 14 12" fill="none" aria-hidden="true">
-                  <path d="M12.2 6L3.2 10.8V1.2L12.2 6Z" fill="#FFFFFF" />
-                </svg>
-              </span>
+      <div ref={sceneRef} className={clsx(styles.scene, animate && styles.sceneAnimated)}>
+        <div className={styles.stage}>
+          <div className={clsx('lx-container', styles.board)}>
+            <div className={styles.deckWrap}>
+              <div className={styles.deck}>
+                {BACK_CARDS.map((index) => (
+                  <DeckCard key={index} index={index} progress={progress} animate={animate} />
+                ))}
+
+                <m.article
+                  className={clsx('lx-card', styles.courseCard)}
+                  style={animate ? { rotateY: frontRotateY, rotateX: frontRotateX } : { rotateY: 0, rotateX: 0 }}
+                >
+                  <div className={styles.cardTopRow}>
+                    <span className={styles.courseBadge}>Normal Long-Form Course</span>
+                    <span className={styles.youtubeBadge} aria-label="YouTube">
+                      <svg width="12" height="12" viewBox="0 0 14 12" fill="none" aria-hidden="true">
+                        <path d="M12.2 6L3.2 10.8V1.2L12.2 6Z" fill="#FFFFFF" />
+                      </svg>
+                    </span>
+                  </div>
+
+                  <div className={styles.preview} aria-hidden="true">
+                    <span className={styles.previewPlay} />
+                    <span className={styles.previewTrack}>
+                      <span className={styles.previewFill} />
+                    </span>
+                  </div>
+
+                  <h3 className={styles.courseTitle}>Distributed Systems Full Course</h3>
+                  <span className={clsx('lx-pill', 'lx-mono', styles.courseMeta)}>2h 14m &bull; 18 Videos</span>
+                </m.article>
+              </div>
+              {animate && (
+                <m.span className={clsx('lx-note', styles.scrollHint)} style={{ opacity: hintOpacity }} aria-hidden="true">
+                  18 videos, one long evening…
+                </m.span>
+              )}
             </div>
 
-            <div className={styles.previewBox} aria-hidden="true">
-              <div className={styles.diagramRow}>
-                <div className={styles.diagramBox} />
-                <div className={styles.diagramConnector} />
-                <div className={styles.diagramCenterNode}>
-                  <svg width="30" height="28" viewBox="0 0 30 28" fill="none">
-                    <circle cx="15" cy="6.5" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
-                    <circle cx="8" cy="21" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
-                    <circle cx="22" cy="21" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
-                    <path
-                      d="M13.4 9.3L9.4 18.1M16.6 9.3L20.6 18.1"
-                      stroke="#4D15F8"
-                      strokeWidth="2.1"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-                <div className={styles.diagramConnector} />
-                <div className={styles.diagramBox} />
-              </div>
+            <div className={styles.routing}>
+              <svg className={styles.routeSvg} viewBox="0 0 220 322" aria-hidden="true">
+                {ROUTE_PATHS.map((d, index) => (
+                  <RoutePath
+                    key={SITUATION_CAPSULES[index].id}
+                    d={d}
+                    index={index}
+                    highlighted={SITUATION_CAPSULES[index].highlighted}
+                    progress={progress}
+                    animate={animate}
+                  />
+                ))}
+                <circle cx="0" cy="161" r="6" className={styles.routeOrigin} />
+              </svg>
 
-              <div className={styles.progressTrack}>
-                <div className={styles.progressFill} />
-              </div>
+              <ul className={styles.capsules} aria-label="Parts matched to your situation">
+                {SITUATION_CAPSULES.map((capsule, index) => (
+                  <Capsule key={capsule.id} capsule={capsule} index={index} progress={progress} animate={animate} />
+                ))}
+              </ul>
             </div>
-
-            <h3 className={styles.courseTitle}>Distributed Systems Full Course</h3>
-
-            <span className={styles.courseMetaPill}>2h 14m &bull; 18 Videos</span>
-          </div>
-
-          <div className={styles.fanOutWrap} aria-hidden="true">
-            <svg
-              className={styles.fanOutSvg}
-              viewBox="0 0 220 322"
-              preserveAspectRatio="none"
-            >
-              <path
-                d="M 0 178 C 96 178, 108 35, 220 35"
-                fill="none"
-                stroke="#8B6EF9"
-                strokeWidth="1.8"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path
-                d="M 0 178 C 98 178, 114 119, 220 119"
-                fill="none"
-                stroke="#5222F6"
-                strokeWidth="3.2"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path
-                d="M 0 178 C 98 178, 114 203, 220 203"
-                fill="none"
-                stroke="#8B6EF9"
-                strokeWidth="1.8"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path
-                d="M 0 178 C 96 178, 108 287, 220 287"
-                fill="none"
-                stroke="#8B6EF9"
-                strokeWidth="1.8"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-
-            <span className={styles.originDot} />
-
-            {SITUATION_CAPSULES.map((capsule) => (
-              <span
-                key={capsule.id}
-                className={clsx(
-                  styles.targetDot,
-                  capsule.highlighted && styles.targetDotActive
-                )}
-                style={{ top: `${capsule.targetY}px` }}
-              />
-            ))}
-          </div>
-
-          <div className={styles.capsulesList}>
-            {SITUATION_CAPSULES.map((capsule) => (
-              <div
-                key={capsule.id}
-                className={clsx(
-                  styles.capsule,
-                  capsule.highlighted && styles.capsuleHighlighted
-                )}
-              >
-                <span className={styles.iconBadge}>
-                  <CapsuleIcon icon={capsule.icon} />
-                </span>
-                <span className={styles.capsuleText}>
-                  <strong className={styles.capsuleLead}>{capsule.title}</strong>{' '}
-                  <span
-                    className={
-                      capsule.highlighted
-                        ? styles.capsuleMetaAccent
-                        : styles.capsuleMeta
-                    }
-                  >
-                    &middot; {capsule.detail} &middot; {capsule.duration}
-                  </span>
-                </span>
-              </div>
-            ))}
           </div>
         </div>
       </div>

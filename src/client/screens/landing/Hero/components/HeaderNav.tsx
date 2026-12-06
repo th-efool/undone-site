@@ -44,13 +44,13 @@ export function HeaderNav() {
         <Link href="#explore" className={styles.navLink}>
           Explore
         </Link>
-        <Link href="#features" className={styles.navLink}>
+        <Link href="#how-it-works" className={styles.navLink}>
           Features
         </Link>
         <Link href="#community" className={styles.navLink}>
           Community
         </Link>
-        <Link href="#pricing" className={styles.navLink}>
+        <Link href="#faq" className={styles.navLink}>
           Pricing
         </Link>
       </nav>

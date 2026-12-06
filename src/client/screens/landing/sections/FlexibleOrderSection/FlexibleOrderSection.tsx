@@ -1,4 +1,14 @@
+'use client';
+
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
+import { useMotionValueEvent } from 'framer-motion';
+import {
+  useInViewOnce,
+  useMinWidth,
+  useReducedMotionPref,
+  useSceneProgress,
+} from '@/src/client/screens/landing/system';
 import styles from './FlexibleOrderSection.module.css';
 
 export interface FlexibleOrderSectionProps {
@@ -6,273 +16,330 @@ export interface FlexibleOrderSectionProps {
   className?: string;
 }
 
+/* Scroll thresholds (scene progress 0 → 1) for each playhead step. */
+const LINEAR_STEPS = [0.05, 0.18, 0.32, 0.46] as const; // start, P1, P2, stall at P3
+const FEED_STEPS = [0.07, 0.21, 0.36, 0.56, 0.74] as const; // start, P1, P2, jump → P4, P6
+const TAKEAWAY_STEP = 0.82;
+
+const LINEAR_FINAL = LINEAR_STEPS.length;
+const FEED_FINAL = FEED_STEPS.length;
+
+function stepFor(progress: number, thresholds: readonly number[]): number {
+  let step = 0;
+  for (const threshold of thresholds) if (progress >= threshold) step += 1;
+  return step;
+}
+
 function CheckIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M3.2 8.4L6.4 11.6L12.8 4.4"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 8.4L6.6 11.4L12.5 4.8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function ArrowIcon({ className }: { className?: string }) {
+function ChevronIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      width="22"
-      height="14"
-      viewBox="0 0 22 14"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M2 7H19.5M19.5 7L14.5 2M19.5 7L14.5 12"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function DashedArrowIcon({ className }: { className?: string }) {
+function CrossIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      width="28"
-      height="14"
-      viewBox="0 0 28 14"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M2 7H24"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeDasharray="3.5 3.5"
-      />
-      <path
-        d="M20 2.5L25.5 7L20 11.5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M3.2 3.2L10.8 10.8M10.8 3.2L3.2 10.8"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+    <svg className={className} width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
 
 function PlayIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      width="12"
-      height="13"
-      viewBox="0 0 12 13"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M2 1.8C2 1.35 2.49 1.07 2.88 1.3L10.58 5.98C10.95 6.21 10.95 6.79 10.58 7.02L2.88 11.7C2.49 11.93 2 11.65 2 11.2V1.8Z"
-        fill="currentColor"
-      />
+    <svg className={className} width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4.5 2.8L13 8L4.5 13.2V2.8Z" fill="currentColor" />
     </svg>
   );
 }
 
-function BrushUnderlineSvg() {
+function BookmarkRibbon({ className }: { className?: string }) {
   return (
-    <svg
-      className={styles.brushUnderline}
-      viewBox="0 0 360 18"
-      fill="none"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M4 14.2C88 8.4 222 4.6 354 7.8C356.5 7.9 357 9.4 353.5 9.8C234 8.2 104 11.2 7.5 16.5C3.5 16.7 1.2 14.4 4 14.2Z"
-        fill="#542CF6"
-      />
-      <path
-        d="M24 15.6C125 10.6 244 8.1 339 9.7"
-        stroke="#7C5DFA"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.65"
-      />
+    <svg className={className} width="16" height="22" viewBox="0 0 16 22" fill="none" aria-hidden="true">
+      <path d="M1.5 1.5H14.5V20L8 15.2L1.5 20V1.5Z" fill="#FFB000" stroke="#C98A00" strokeWidth="1.2" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function JumpArcSvg() {
-  return (
-    <svg
-      className={styles.jumpArc}
-      viewBox="0 0 280 62"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M3 56C56 4 210 2 276 36"
-        stroke="#5324F6"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d="M267.5 36.5L277.5 37L272.5 28"
-        stroke="#5324F6"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
+const TAKEAWAYS = ['Zero lost momentum', 'Pulls across all your playlists', "Heavy parts wait until you're sharp"] as const;
+
+interface Stops {
+  linear: number[]; // fractions of the lane row width: [0, P1, P2, P3-entry]
+  feed: number[]; // [0, P1, P2, P4, P6]
+  feedGap: [number, number]; // skipped span: from P2 to P4 (no trail drawn)
 }
 
-export function FlexibleOrderSection({
-  id = 'flexible-order',
-  className,
-}: FlexibleOrderSectionProps) {
+const EMPTY_STOPS: Stops = { linear: [0, 0, 0, 0], feed: [0, 0, 0, 0, 0], feedGap: [0, 0] };
+
+export function FlexibleOrderSection({ id = 'flexible-order', className }: FlexibleOrderSectionProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const linearRowRef = useRef<HTMLDivElement>(null);
+  const feedRowRef = useRef<HTMLDivElement>(null);
+  const linearPills = useRef<(HTMLElement | null)[]>([]);
+  const feedPills = useRef<(HTMLElement | null)[]>([]);
+
+  const reduced = useReducedMotionPref();
+  const isDesktop = useMinWidth(768);
+  const staticMode = reduced || !isDesktop;
+
+  const headingIn = useInViewOnce(headingRef, { threshold: 0.5 });
+  const progress = useSceneProgress(sectionRef);
+
+  const [linearStep, setLinearStep] = useState(0);
+  const [feedStep, setFeedStep] = useState(0);
+  const [takeawaysIn, setTakeawaysIn] = useState(false);
+  const [stops, setStops] = useState<Stops>(EMPTY_STOPS);
+
+  useMotionValueEvent(progress, 'change', (value) => {
+    if (staticMode) return;
+    setLinearStep(stepFor(value, LINEAR_STEPS));
+    setFeedStep(stepFor(value, FEED_STEPS));
+    setTakeawaysIn(value >= TAKEAWAY_STEP);
+  });
+
+  const measure = useCallback(() => {
+    const linearRow = linearRowRef.current;
+    const feedRow = feedRowRef.current;
+    if (!linearRow || !feedRow) return;
+    const lr = linearRow.getBoundingClientRect();
+    const fr = feedRow.getBoundingClientRect();
+    if (!lr.width || !fr.width) return;
+
+    const center = (node: HTMLElement | null | undefined, row: DOMRect) => {
+      if (!node) return 0;
+      const rect = node.getBoundingClientRect();
+      return (rect.left + rect.width / 2 - row.left) / row.width;
+    };
+    const entry = (node: HTMLElement | null | undefined, row: DOMRect) => {
+      if (!node) return 0;
+      const rect = node.getBoundingClientRect();
+      return (rect.left + 18 - row.left) / row.width;
+    };
+
+    const [l1, l2, l3] = linearPills.current;
+    const [f1, f2, f4, f6] = feedPills.current;
+    const p2 = center(f2, fr);
+    const p4 = center(f4, fr);
+    setStops({
+      linear: [0, center(l1, lr), center(l2, lr), entry(l3, lr)],
+      feed: [0, center(f1, fr), p2, p4, center(f6, fr)],
+      feedGap: [p2, p4],
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => measure());
+    if (linearRowRef.current) observer.observe(linearRowRef.current);
+    if (feedRowRef.current) observer.observe(feedRowRef.current);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const lStep = staticMode ? LINEAR_FINAL : linearStep;
+  const fStep = staticMode ? FEED_FINAL : feedStep;
+  const showTakeaways = staticMode || takeawaysIn;
+
+  const linearPos = lStep === 0 ? 0 : stops.linear[Math.min(lStep, LINEAR_FINAL) - 1] ?? 0;
+  const feedPos = fStep === 0 ? 0 : stops.feed[Math.min(fStep, FEED_FINAL) - 1] ?? 0;
+
+  const linearVisited = (index: number) => lStep >= index + 2; // P1 visited at step 2, P2 at step 3
+  const stalled = lStep >= LINEAR_FINAL;
+  const feedVisited = (index: number) => fStep >= index + 2;
+  const jumped = fStep >= 4;
+  const reachedPartSix = fStep >= FEED_FINAL;
+
+  // Feed trail is drawn in two pieces so the skipped Part 3 never gets a trail.
+  const [gapStart, gapEnd] = stops.feedGap;
+  const trailA = gapStart > 0 ? Math.min(feedPos, gapStart) / gapStart : 0;
+  const trailB = jumped && gapEnd < 1 ? (feedPos - gapEnd) / (1 - gapEnd) : 0;
+
   return (
-    <section id={id} className={clsx(styles.section, className)}>
-      <div className={styles.container}>
-        <header className={styles.header}>
-          <h2 className={styles.heading}>
-            Never stall out on a{' '}
-            <span className={styles.highlightWrap}>
-              <span className={styles.highlight}>heavy chapter</span>
-              <BrushUnderlineSvg />
-            </span>{' '}
-            again.
-          </h2>
-          <p className={styles.subheading}>
-            If you watched strictly in order, one dense lecture would stop you cold.
-          </p>
-        </header>
+    <section
+      ref={sectionRef}
+      id={id}
+      data-sky="day"
+      className={clsx(styles.section, staticMode && styles.static, className)}
+    >
+      <div className={styles.stage}>
+        <div className="lx-container">
+          <header className={styles.header}>
+            <p className="lx-eyebrow">Afternoon</p>
+            <h2 ref={headingRef} className={clsx('lx-h2', styles.heading)} data-in={headingIn ? 'true' : 'false'}>
+              Never stall out on a <span className={styles.heavy}>heavy chapter</span> again.
+            </h2>
+            <p className="lx-lede">If you watched strictly in order, one dense lecture would stop you cold.</p>
+          </header>
 
-        <div className={styles.board}>
-          {/* Top Lane: Normal Video Player */}
-          <div className={styles.linearLane}>
-            <h3 className={styles.linearHeader}>
-              Normal Video Player · Strict Linear Order
-            </h3>
-            <div className={styles.flowRow}>
-              <div className={styles.whitePill}>
-                <span>Part 1</span>
-                <CheckIcon className={styles.darkCheck} />
+          <div className={clsx('lx-card', styles.board)}>
+            {/* Lane 1: strict linear order */}
+            <div className={clsx(styles.lane, styles.laneLinear)}>
+              <h3 className={styles.laneTitle}>
+                <span className={styles.laneDot} aria-hidden="true" />
+                Normal Video Player · Strict Linear Order
+              </h3>
+              <div ref={linearRowRef} className={styles.row} data-stalled={stalled ? 'true' : 'false'}>
+                <div className={styles.track} aria-hidden="true">
+                  <span className={styles.trackFill} style={{ transform: `scaleX(${linearPos})` }} />
+                  <span
+                    className={styles.playheadRail}
+                    style={{ transform: `translate3d(${(linearPos - 1) * 100}%, 0, 0)` }}
+                  >
+                    <span className={clsx(styles.playhead, stalled && styles.playheadStalled)} />
+                  </span>
+                </div>
+
+                <div
+                  ref={(node) => {
+                    linearPills.current[0] = node;
+                  }}
+                  className={styles.pill}
+                  data-visited={linearVisited(0) ? 'true' : 'false'}
+                >
+                  <span>Part 1</span>
+                  <CheckIcon className={styles.check} />
+                </div>
+                <ChevronIcon className={styles.chevron} />
+                <div
+                  ref={(node) => {
+                    linearPills.current[1] = node;
+                  }}
+                  className={styles.pill}
+                  data-visited={linearVisited(1) ? 'true' : 'false'}
+                >
+                  <span>Part 2</span>
+                  <CheckIcon className={styles.check} />
+                </div>
+                <ChevronIcon className={styles.chevron} />
+                <div
+                  ref={(node) => {
+                    linearPills.current[2] = node;
+                  }}
+                  className={clsx(styles.pill, styles.pillHeavy)}
+                  data-stalled={stalled ? 'true' : 'false'}
+                >
+                  <span>
+                    Part 3 · 45m Heavy Theory
+                    <span className={styles.stallNote}> — Brain too tired, stalled here</span>
+                  </span>
+                  <CrossIcon className={styles.cross} />
+                </div>
+                <span className={styles.dashed} aria-hidden="true" />
+                <div className={clsx(styles.pill, styles.pillFaded)}>Part 4</div>
+                <ChevronIcon className={clsx(styles.chevron, styles.chevronFaded)} />
+                <div className={clsx(styles.pill, styles.pillFaded)}>Part 5</div>
               </div>
-
-              <ArrowIcon className={styles.arrow} />
-
-              <div className={styles.whitePill}>
-                <span>Part 2</span>
-                <CheckIcon className={styles.darkCheck} />
-              </div>
-
-              <ArrowIcon className={styles.arrow} />
-
-              <div className={styles.stalledPill}>
-                <span>Part 3 · 45m Heavy Theory — Brain too tired, stalled here</span>
-                <CloseIcon className={styles.stalledClose} />
-              </div>
-
-              <DashedArrowIcon className={styles.dashedArrow} />
-
-              <div className={styles.fadedPill}>Part 4</div>
-
-              <ArrowIcon className={styles.fadedArrow} />
-
-              <div className={styles.fadedPill}>Part 5</div>
             </div>
-          </div>
 
-          {/* Bottom Lane: Undone Feed */}
-          <div className={styles.undoneLane}>
-            <h3 className={styles.undoneHeader}>
-              Undone Feed · Adapts Across Your Playlists
-            </h3>
-            <div className={styles.undoneFlowRow}>
-              <div className={styles.lavenderPill}>
-                <span>Part 1</span>
-                <CheckIcon className={styles.purpleCheck} />
-              </div>
+            {/* Lane 2: Undone feed */}
+            <div className={clsx(styles.lane, styles.laneFeed)}>
+              <h3 className={styles.laneTitle}>
+                <span className={clsx(styles.laneDot, styles.laneDotFeed)} aria-hidden="true" />
+                Undone Feed · Adapts Across Your Playlists
+              </h3>
+              <div ref={feedRowRef} className={styles.row} data-jumped={jumped ? 'true' : 'false'}>
+                <div className={styles.track} aria-hidden="true">
+                  <span
+                    className={styles.trackFill}
+                    style={{ width: `${gapStart * 100}%`, transform: `scaleX(${trailA})` }}
+                  />
+                  <span
+                    className={styles.trackFill}
+                    style={{
+                      left: `${gapEnd * 100}%`,
+                      width: `${(1 - gapEnd) * 100}%`,
+                      transform: `scaleX(${Math.max(0, trailB)})`,
+                    }}
+                  />
+                  <span
+                    className={styles.playheadRail}
+                    style={{ transform: `translate3d(${(feedPos - 1) * 100}%, 0, 0)` }}
+                  >
+                    <span className={clsx(styles.playhead, styles.playheadFeed)} />
+                  </span>
+                </div>
 
-              <ArrowIcon className={styles.arrow} />
+                <div
+                  ref={(node) => {
+                    feedPills.current[0] = node;
+                  }}
+                  className={clsx(styles.pill, styles.pillFeed)}
+                  data-visited={feedVisited(0) ? 'true' : 'false'}
+                >
+                  <span>Part 1</span>
+                  <CheckIcon className={styles.check} />
+                </div>
+                <ChevronIcon className={styles.chevron} />
+                <div
+                  ref={(node) => {
+                    feedPills.current[1] = node;
+                  }}
+                  className={clsx(styles.pill, styles.pillFeed)}
+                  data-visited={feedVisited(1) ? 'true' : 'false'}
+                >
+                  <span>Part 2</span>
+                  <CheckIcon className={styles.check} />
+                </div>
 
-              <div className={clsx(styles.lavenderPill, styles.partTwoPill)}>
-                <span>Part 2</span>
-                <CheckIcon className={styles.purpleCheck} />
-                <span className={styles.jumpOriginDot} aria-hidden="true" />
-              </div>
+                <div className={styles.skipSlot}>
+                  <svg className={styles.jumpArc} viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true">
+                    <path pathLength={1} d="M2 46 C 40 2, 160 2, 198 46" />
+                  </svg>
+                  <div className={clsx(styles.pill, styles.pillSkipped)} data-jumped={jumped ? 'true' : 'false'}>
+                    <BookmarkRibbon className={styles.ribbon} />
+                    Part 3 · Saved for fresh focus
+                  </div>
+                </div>
 
-              <div className={styles.skippedSlot}>
-                <JumpArcSvg />
-                <div className={styles.skippedPill}>
-                  Part 3 · Saved for fresh focus
+                <div
+                  ref={(node) => {
+                    feedPills.current[2] = node;
+                  }}
+                  className={clsx(styles.pill, styles.pillPlaying)}
+                  data-playing={jumped ? 'true' : 'false'}
+                >
+                  <span className={styles.eq} aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span>Part 4 · Lighter Intuition · 6m — Playing now</span>
+                  <PlayIcon className={styles.play} />
+                </div>
+                <ChevronIcon className={styles.chevron} />
+                <div
+                  ref={(node) => {
+                    feedPills.current[3] = node;
+                  }}
+                  className={clsx(styles.pill, styles.pillFeed)}
+                  data-visited={reachedPartSix ? 'true' : 'false'}
+                >
+                  <span>Part 6 · Audio · 8m</span>
                 </div>
               </div>
-
-              <div className={styles.playingPill}>
-                <span>Part 4 · Lighter Intuition · 6m — Playing now</span>
-                <PlayIcon className={styles.playIcon} />
-              </div>
-
-              <ArrowIcon className={styles.arrow} />
-
-              <div className={styles.nextPill}>Part 6 · Audio · 8m</div>
             </div>
-          </div>
 
-          {/* Bottom Divider & Takeaways */}
-          <div className={styles.takeaways}>
-            <div className={styles.takeawayItem}>
-              <CheckIcon className={styles.takeawayCheck} />
-              <span>Zero lost momentum</span>
-            </div>
-            <div className={styles.takeawayItem}>
-              <CheckIcon className={styles.takeawayCheck} />
-              <span>Pulls across all your playlists</span>
-            </div>
-            <div className={styles.takeawayItem}>
-              <CheckIcon className={styles.takeawayCheck} />
-              <span>Heavy parts wait until you&apos;re sharp</span>
-            </div>
+            <ul className={styles.takeaways} data-in={showTakeaways ? 'true' : 'false'}>
+              {TAKEAWAYS.map((text, index) => (
+                <li key={text} className={styles.takeaway} style={{ ['--i' as string]: index }}>
+                  <span className={styles.takeawayCheck}>
+                    <CheckIcon />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

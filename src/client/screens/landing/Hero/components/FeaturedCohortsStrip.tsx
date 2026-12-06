@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { CohortCard, type CohortCardItem } from '@/src/client/components/global/CohortCard';
 import { InfiniteScroller } from '@/src/client/components/global/InfiniteScroller';
 import { getAvatar } from '@/src/client/mock/avatars';
+import { useReducedMotionPref } from '@/src/client/screens/landing/system';
 import styles from '../Hero.module.css';
 
 export interface FeaturedCohortWithCategories extends CohortCardItem {
@@ -116,14 +117,36 @@ export function FeaturedCohortsStrip({ selectedCategory = 'SideQuests' }: Featur
     return matching.length > 0 ? matching : FEATURED_COHORTS;
   }, [selectedCategory]);
 
+  const reducedMotion = useReducedMotionPref();
+  const [hasFocus, setHasFocus] = useState(false);
+
+  // Tilt the hovered card toward the cursor (CSS reads --tx/--ty on the card link).
+  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const card = (event.target as HTMLElement).closest<HTMLElement>('a');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--tx', (((event.clientX - rect.left) / rect.width) * 2 - 1).toFixed(3));
+    card.style.setProperty('--ty', (((event.clientY - rect.top) / rect.height) * 2 - 1).toFixed(3));
+  }, []);
+
   return (
-    <div className={styles.cohortsStripContainer} aria-label="Featured Cohorts">
+    <div
+      id="community"
+      className={styles.cohortsStripContainer}
+      aria-label="Featured Cohorts"
+      onPointerMove={handlePointerMove}
+      onFocus={() => setHasFocus(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHasFocus(false);
+      }}
+    >
       <InfiniteScroller
         key={selectedCategory}
         loop={true}
         panable={true}
         showArrows={false}
-        autoScroll={true}
+        autoScroll={!reducedMotion && !hasFocus}
         autoScrollSpeed={0.35}
         scrollAmount={280}
         className={styles.cohortsInfiniteScroller}
