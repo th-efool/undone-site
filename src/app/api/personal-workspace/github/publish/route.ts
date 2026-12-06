@@ -26,7 +26,12 @@ import {
   validateWorkspaceAssetDependencies,
 } from '@/src/shared/personal-workspace/serialization';
 import { getExtensionForMimeType } from '@/src/shared/personal-workspace/media';
-import { resolveAuthUser, resolveCredentials } from '../vault';
+import {
+  GitHubCredentialsUnavailableError,
+  githubUnavailableResponse,
+  resolveAuthUser,
+  resolveCredentials,
+} from '../vault';
 import { buildPublishCommitMessage } from './commit-message';
 
 interface PublishRequestBody {
@@ -40,13 +45,21 @@ interface PublishRequestBody {
   };
 }
 
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const user = await resolveAuthUser(req);
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const credentials = await resolveCredentials(req, user.id);
+  let credentials: Awaited<ReturnType<typeof resolveCredentials>>;
+  try {
+    credentials = await resolveCredentials(req, user.id);
+  } catch (err) {
+    if (err instanceof GitHubCredentialsUnavailableError) return githubUnavailableResponse(err);
+    throw err;
+  }
   if (!credentials) {
     return NextResponse.json(
       { error: 'Not connected to GitHub personal workspace' },

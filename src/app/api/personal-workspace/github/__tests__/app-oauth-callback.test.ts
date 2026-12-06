@@ -25,8 +25,9 @@ vi.mock('../app/config', () => ({
   getInstallationRepos: mocks.repos,
   getInstallationToken: mocks.token,
   getInstallationUrl: mocks.installUrl,
+  pickWorkspaceRepo: (repos: Array<{ fullName: string }>) =>
+    repos.find((r) => r.fullName.toLowerCase().endsWith('/undone-notes')) ?? repos[0],
   getManageInstallationUrl: (id: string) => `https://github.com/settings/installations/${id}`,
-  tryCreateUserRepo: mocks.createRepo,
   GITHUB_APP_INSTALLATION_COOKIE_NAME: 'undone_gh_app_state',
   GITHUB_APP_INSTALLATION_COOKIE_OPTIONS: { httpOnly: true, path: '/api/personal-workspace/github/app', maxAge: 600 },
   renderAppErrorHtml: (error: string, description: string) => `${error}:${description}`,
@@ -80,6 +81,40 @@ describe('GitHub App OAuth callback', () => {
       { fullName: 'learner/undone-notes', isPrivate: true, defaultBranch: 'main' },
       { token: 'ghs-token', expiresAt: '2026-10-27T19:00:00Z' },
     );
+  });
+
+  it('reports GitHub as unavailable instead of "no repositories" when a lookup fails', async () => {
+    mocks.repos.mockRejectedValue(new Error('timeout'));
+    const state = { stateNonce: 'nonce', userId: 'user-test-01', createdAt: Date.now() };
+    const stateCookie = await encryptToken(JSON.stringify(state), state.userId);
+    const req = new NextRequest(
+      'https://undone.example/api/personal-workspace/github/app/oauth/callback?code=oauth-code&state=nonce',
+      { headers: { 'x-test-user-id': state.userId, cookie: `undone_gh_app_state=${encodeURIComponent(stateCookie)}` } },
+    );
+
+    const response = await oauthCallback(req);
+    const body = await response.text();
+
+    expect(body).toContain('github_unavailable');
+    expect(body).not.toContain('Existing Installation Detected');
+    expect(mocks.finish).not.toHaveBeenCalled();
+  });
+
+  it('prefers the personal installation over an organization installation', async () => {
+    mocks.installations.mockResolvedValue([
+      { id: 'org-install', appId: '42', accountId: 'org-1', accountLogin: 'acme', accountType: 'Organization' },
+      { id: 'installation-12', appId: '42', accountId: 'gh-user-7', accountLogin: 'learner', accountType: 'User' },
+    ]);
+    const state = { stateNonce: 'nonce', userId: 'user-test-01', createdAt: Date.now() };
+    const stateCookie = await encryptToken(JSON.stringify(state), state.userId);
+    const req = new NextRequest(
+      'https://undone.example/api/personal-workspace/github/app/oauth/callback?code=oauth-code&state=nonce',
+      { headers: { 'x-test-user-id': state.userId, cookie: `undone_gh_app_state=${encodeURIComponent(stateCookie)}` } },
+    );
+
+    await oauthCallback(req);
+
+    expect(mocks.finish.mock.calls[0][2].id).toBe('installation-12');
   });
 
   it('renders existing installation resolver instead of redirecting to /installations/new when 0 repos are accessible (Gap 1 Fix)', async () => {

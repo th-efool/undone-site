@@ -14,7 +14,12 @@ import {
   validateWorkspaceAssetDependencies,
 } from '@/src/shared/personal-workspace/serialization';
 import { workspaceManifestSchema } from '@/src/shared/personal-workspace/contracts';
-import { resolveAuthUser, resolveCredentials } from '../vault';
+import {
+  GitHubCredentialsUnavailableError,
+  githubUnavailableResponse,
+  resolveAuthUser,
+  resolveCredentials,
+} from '../vault';
 
 async function pMap<T, R>(
   items: T[],
@@ -39,7 +44,13 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const credentials = await resolveCredentials(req, user.id);
+  let credentials: Awaited<ReturnType<typeof resolveCredentials>>;
+  try {
+    credentials = await resolveCredentials(req, user.id);
+  } catch (err) {
+    if (err instanceof GitHubCredentialsUnavailableError) return githubUnavailableResponse(err);
+    throw err;
+  }
   if (!credentials) {
     return NextResponse.json(
       { error: 'Not connected to GitHub personal workspace' },
@@ -211,6 +222,8 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
     );
   }
 }
+
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   return handlePull(req);

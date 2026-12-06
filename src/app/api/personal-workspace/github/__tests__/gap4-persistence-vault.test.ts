@@ -3,7 +3,12 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { encryptToken } from '@/src/server/infrastructure/github/personal-workspace';
 import { finishGitHubAppConnection } from '../app/flow';
-import { resolveCredentials, VAULT_COOKIE_NAME, clearGitHubAppConnection } from '../vault';
+import {
+  resolveCredentials,
+  VAULT_COOKIE_NAME,
+  clearGitHubAppConnection,
+  GitHubCredentialsUnavailableError,
+} from '../vault';
 import { POST as postDisconnect } from '../disconnect/route';
 import { GET as getStatus } from '../status/route';
 import * as configMod from '../app/config';
@@ -119,6 +124,37 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
       const creds = await resolveCredentials(req, 'user-refresh-test');
       expect(creds?.token).toBe('ghs_fresh_minted_token');
       expect(mintSpy).toHaveBeenCalledWith('inst-refresh', expect.anything());
+      expect(creds?.refreshed).toBe(true);
+    });
+
+    it('reports GitHub as unavailable (503) instead of reusing an expired token when minting fails', async () => {
+      const encryptedToken = await encryptToken('ghs_expired_token', 'user-outage-test');
+      const payload = {
+        encryptedToken,
+        repoFullName: 'octocat/notes',
+        defaultBranch: 'main',
+        isPrivate: true,
+        installationId: 'inst-outage',
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      };
+      vi.spyOn(configMod, 'getGitHubAppCredentials').mockReturnValue({
+        appId: '1', clientId: 'c1', clientSecret: 's1', privateKeyPem: 'pem',
+      });
+      vi.spyOn(configMod, 'getInstallationToken').mockResolvedValue(null);
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue(null);
+
+      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status', {
+        headers: {
+          cookie: `${VAULT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(payload))}`,
+          'x-test-user-id': 'user-outage-test',
+        },
+      });
+
+      await expect(resolveCredentials(req, 'user-outage-test')).rejects.toBeInstanceOf(GitHubCredentialsUnavailableError);
+      const res = await getStatus(req);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ error: 'github_unavailable' });
+      expect(clientMocks.verifyRepository).not.toHaveBeenCalled();
     });
   });
 

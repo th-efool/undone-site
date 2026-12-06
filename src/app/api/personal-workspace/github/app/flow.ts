@@ -12,8 +12,9 @@ import {
   getInstallationRepos,
   getInstallationToken,
   getUserAppInstallations,
+  pickWorkspaceRepo,
 } from './config';
-import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity } from './config';
+import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity, InstallationRepo } from './config';
 
 export interface AppFlowState {
   stateNonce: string;
@@ -59,6 +60,12 @@ export async function finishGitHubAppConnection(
       },
     });
   } catch (dbErr: any) {
+    // In production a cookie-only connection is silently lost on other devices or when
+    // cookies are cleared, so fail the connect and let the user retry instead.
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[GitHubApp] Failed to persist connection in DB:', dbErr);
+      throw dbErr;
+    }
     if (dbErr?.code === 'P2003') {
       console.warn(`[GitHubApp] User '${userId}' does not exist in users table (P2003 FK violation). Continuing with vault cookie only.`);
     } else {
@@ -149,7 +156,20 @@ export async function handleResumeInstallation({
   }
 
   // Check repositories accessible to this installation
-  const repos = await getInstallationRepos(installationId, appCredentials);
+  let repos: InstallationRepo[];
+  try {
+    repos = await getInstallationRepos(installationId, appCredentials);
+  } catch (err) {
+    console.error('[github-app/resume] Listing repositories failed', err);
+    const message = 'GitHub is not responding right now. Your notes are safe in this browser. Try connecting again in a minute.';
+    if (isJson) {
+      return NextResponse.json({ success: false, error: 'github_unavailable', message }, { status: 503 });
+    }
+    return new NextResponse(renderAppErrorHtml('github_unavailable', message), {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  }
   if (!repos.length) {
     if (isJson) {
       return NextResponse.json({
@@ -176,8 +196,7 @@ export async function handleResumeInstallation({
     );
   }
 
-  const repo = repos.find((item) => item.fullName.endsWith('/undone-notes')) ||
-    repos.find((item) => item.fullName.toLowerCase().includes('undone')) || repos[0];
+  const repo = pickWorkspaceRepo(repos);
   const tokenResult = await getInstallationToken(installationId, appCredentials);
   if (!tokenResult) {
     if (isJson) {
@@ -194,7 +213,19 @@ export async function handleResumeInstallation({
     return response;
   }
 
-  const htmlRes = await finishGitHubAppConnection(user.id, identity, targetInstallation, repo, tokenResult);
+  let htmlRes: NextResponse;
+  try {
+    htmlRes = await finishGitHubAppConnection(user.id, identity, targetInstallation, repo, tokenResult);
+  } catch {
+    const message = 'GitHub is connected, but Undone could not save this connection. Try again.';
+    if (isJson) {
+      return NextResponse.json({ success: false, error: 'connection_storage_failed', message }, { status: 500 });
+    }
+    return new NextResponse(renderAppErrorHtml('connection_storage_failed', message), {
+      status: 500,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  }
   if (isJson) {
     const jsonRes = NextResponse.json({
       success: true,

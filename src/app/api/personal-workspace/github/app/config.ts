@@ -1,6 +1,5 @@
 import fs from 'fs';
 import crypto from 'node:crypto';
-import https from 'node:https';
 import { NextRequest } from 'next/server';
 
 export const GITHUB_APP_INSTALLATION_COOKIE_NAME = 'undone_gh_app_state';
@@ -11,6 +10,39 @@ export const GITHUB_APP_INSTALLATION_COOKIE_OPTIONS = {
   path: '/api/personal-workspace/github/app',
   maxAge: 60 * 10, // 10 minutes
 };
+
+/**
+ * Browser script shared by every connect result page. It reports the result to the app
+ * window through postMessage (when the opener is still reachable) and a BroadcastChannel
+ * (when GitHub's cross-origin navigation severed window.opener), then closes the popup.
+ * In full-page mode (popup blocked) closing fails, so it navigates back to the app.
+ */
+export const CONNECT_RESULT_NOTIFY_JS = `
+  function notifyUndoneConnectResult(payload, fallbackUrl) {
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage(payload, window.location.origin);
+      }
+    } catch (e) {}
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        var channel = new BroadcastChannel('undone-gh-connect');
+        channel.postMessage(payload);
+        channel.close();
+      }
+    } catch (e) {}
+    var isError = payload && payload.type === 'UNDONE_GITHUB_AUTH_ERROR';
+    setTimeout(function() {
+      window.close();
+      setTimeout(function() {
+        // Full-page mode: success returns to the app; errors stay readable with a back link.
+        if (!window.closed && fallbackUrl) {
+          window.location.href = fallbackUrl;
+        }
+      }, 400);
+    }, isError ? 4000 : 800);
+  }
+`;
 
 export interface GitHubAppCredentials {
   appId: string;
@@ -83,7 +115,10 @@ export function getGitHubAppCredentials(): GitHubAppCredentials | null {
     }
   }
 
-  if (!privateKeyPem || !privateKeyPem.includes('BEGIN')) return null;
+  if (!privateKeyPem || !privateKeyPem.includes('BEGIN')) {
+    console.error('[GitHubApp] GITHUB_APP_ID is set but no valid private key was found (expected a PEM containing "BEGIN"). Check GITHUB_APP_PRIVATE_KEY_BASE64.');
+    return null;
+  }
 
   return {
     appId,
@@ -142,7 +177,8 @@ export function getAppOAuthAuthorizeUrl(state: string, redirectUri: string, clie
 }
 
 export function getInstallationUrl(state: string): string {
-  return `https://github.com/apps/undone-notes/installations/new?state=${encodeURIComponent(state)}`;
+  const slug = (process.env.GITHUB_APP_SLUG || 'undone-notes').trim();
+  return `https://github.com/apps/${encodeURIComponent(slug)}/installations/new?state=${encodeURIComponent(state)}`;
 }
 
 export function getManageInstallationUrl(
@@ -154,33 +190,6 @@ export function getManageInstallationUrl(
     return `https://github.com/organizations/${encodeURIComponent(accountLogin)}/settings/installations/${encodeURIComponent(installationId)}`;
   }
   return `https://github.com/settings/installations/${encodeURIComponent(installationId)}`;
-}
-
-export async function tryCreateUserRepo(
-  userToken: string,
-  name: string = 'undone-notes',
-  description: string = 'Personal workspace notes and canvas data',
-): Promise<boolean> {
-  try {
-    const res = await fetch('https://api.github.com/user/repos', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${userToken}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'undone-notes-app',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        name,
-        description,
-        private: true,
-        auto_init: true,
-      }),
-    });
-    return res.status === 201 || res.status === 422;
-  } catch {
-    return false;
-  }
 }
 
 export async function exchangeGitHubAppUserCode(
@@ -203,6 +212,7 @@ export async function exchangeGitHubAppUserCode(
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) return { error: `http_${response.status}` };
     const data = (await response.json()) as { access_token?: string; error?: string };
@@ -292,52 +302,65 @@ export async function getUserAppInstallations(
   return installations;
 }
 
-function httpsRequest<T>(
-  options: https.RequestOptions,
+/** Transient GitHub failure (timeout, network, 5xx, rate limit). Callers should offer "retry", never "grant access". */
+export class GitHubUnavailableError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+    this.name = 'GitHubUnavailableError';
+  }
+}
+
+const GITHUB_REQUEST_TIMEOUT_MS = 6000;
+
+/**
+ * Single GitHub HTTP helper for the connect flow. Every request is bounded by a timeout so
+ * one slow call cannot consume the serverless budget. Only idempotent GETs are retried
+ * (once, on network errors, 5xx and rate limits); POSTs such as token minting never are.
+ */
+async function httpsRequest<T>(
+  options: { hostname: string; path: string; method: string; headers: Record<string, string> },
   postData?: string,
-  retries = 3
 ): Promise<{ status: number; data: T | null }> {
-  return new Promise((resolve, reject) => {
-    function attempt(remaining: number) {
-      const mergedOptions: https.RequestOptions = {
-        family: 4,
-        timeout: 8000,
-        ...options,
-      };
-
-      const req = https.request(mergedOptions, (res) => {
-        let body = '';
-        res.on('data', (chunk) => (body += chunk));
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(body) as T;
-            resolve({ status: res.statusCode || 200, data: parsed });
-          } catch {
-            resolve({ status: res.statusCode || 200, data: null });
-          }
-        });
+  const url = `https://${options.hostname}${options.path}`;
+  const maxAttempts = options.method === 'GET' ? 2 : 1;
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method: options.method,
+        headers: options.headers,
+        body: postData,
+        signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
+        cache: 'no-store',
       });
-
-      req.on('timeout', () => {
-        req.destroy(new Error('GitHub API request timed out'));
-      });
-
-      req.on('error', (err) => {
-        if (remaining > 1) {
-          setTimeout(() => attempt(remaining - 1), 600);
-        } else {
-          reject(err);
-        }
-      });
-
-      if (postData) {
-        req.write(postData);
+      const isRateLimited =
+        response.status === 429 ||
+        (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0');
+      if ((response.status >= 500 || isRateLimited) && attempt < maxAttempts) {
+        const retryAfter = Number(response.headers.get('retry-after'));
+        await new Promise((r) => setTimeout(r, Math.min(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500, 2000)));
+        continue;
       }
-      req.end();
+      if (response.status >= 500 || isRateLimited) {
+        throw new GitHubUnavailableError(`GitHub responded ${response.status}`, response.status);
+      }
+      const text = await response.text();
+      let data: T | null = null;
+      try {
+        data = text ? (JSON.parse(text) as T) : null;
+      } catch {
+        data = null;
+      }
+      return { status: response.status, data };
+    } catch (err) {
+      if (err instanceof GitHubUnavailableError) throw err;
+      lastError = err;
+      if (attempt >= maxAttempts) break;
     }
-
-    attempt(retries);
-  });
+  }
+  throw new GitHubUnavailableError(
+    lastError instanceof Error ? `GitHub request failed: ${lastError.message}` : 'GitHub request failed',
+  );
 }
 
 /**
@@ -381,50 +404,65 @@ export async function getInstallationToken(
   return null;
 }
 
+export interface InstallationRepo {
+  fullName: string;
+  isPrivate: boolean;
+  defaultBranch: string;
+}
+
 /**
- * Fetches the list of repositories the installation has access to.
+ * Lists every repository the installation can access (paginated).
+ * Returns [] only when GitHub confirms there are none; throws GitHubUnavailableError
+ * on transient failures so callers never mistake an outage for "no repositories".
  */
 export async function getInstallationRepos(
   installationId: string,
   credentials: GitHubAppCredentials,
-): Promise<Array<{ fullName: string; isPrivate: boolean; defaultBranch: string }>> {
+): Promise<InstallationRepo[]> {
   let tokenResult = await getInstallationToken(installationId, credentials);
-  if (!tokenResult) return [];
+  if (!tokenResult) throw new GitHubUnavailableError('Could not create a GitHub installation token');
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const { status, data } = await httpsRequest<{
-        repositories?: Array<{ full_name: string; private: boolean; default_branch: string }>;
-      }>({
-        hostname: 'api.github.com',
-        path: '/installation/repositories?per_page=100',
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${tokenResult.token}`,
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'undone-notes-app',
-        },
-      });
+  const repos: InstallationRepo[] = [];
+  let refreshed = false;
+  for (let page = 1; page <= 20; page++) {
+    const { status, data } = await httpsRequest<{
+      repositories?: Array<{ full_name: string; private: boolean; default_branch: string }>;
+    }>({
+      hostname: 'api.github.com',
+      path: `/installation/repositories?per_page=100&page=${page}`,
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${tokenResult.token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'undone-notes-app',
+      },
+    });
 
-      if (status === 401 && attempt === 0) {
-        tokenResult = await getInstallationToken(installationId, credentials, true);
-        if (tokenResult) continue;
-      }
-      if (status >= 200 && status < 300 && Array.isArray(data?.repositories)) {
-        return data.repositories.map((r) => ({
-          fullName: r.full_name,
-          isPrivate: r.private,
-          defaultBranch: r.default_branch,
-        }));
-      }
-      break;
-    } catch (err) {
-      console.warn('[GitHubApp] Failed to fetch installation repos:', err);
-      break;
+    if (status === 401 && !refreshed) {
+      refreshed = true;
+      tokenResult = await getInstallationToken(installationId, credentials, true);
+      if (!tokenResult) throw new GitHubUnavailableError('Could not refresh the GitHub installation token');
+      page--;
+      continue;
     }
+    if (status < 200 || status >= 300 || !Array.isArray(data?.repositories)) {
+      throw new GitHubUnavailableError(`Listing installation repositories failed (${status})`, status);
+    }
+    for (const r of data.repositories) {
+      repos.push({ fullName: r.full_name, isPrivate: r.private, defaultBranch: r.default_branch });
+    }
+    if (data.repositories.length < 100) break;
   }
+  return repos;
+}
 
-  return [];
+/** Prefers the dedicated undone-notes repository, then any undone repo, then the first one. */
+export function pickWorkspaceRepo(repos: InstallationRepo[]): InstallationRepo {
+  return (
+    repos.find((item) => item.fullName.toLowerCase().endsWith('/undone-notes')) ||
+    repos.find((item) => item.fullName.toLowerCase().includes('undone')) ||
+    repos[0]
+  );
 }
 
 /**
@@ -522,12 +560,8 @@ export function renderAppSuccessHtml(data: {
           defaultBranch: '${safeBranch}',
           isPrivate: ${data.isPrivate ?? true}
         };
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(payload, window.location.origin);
-          setTimeout(function() { window.close(); }, 800);
-        } else {
-          setTimeout(function() { window.location.href = '/notes?github_connected=true'; }, 1200);
-        }
+        ${CONNECT_RESULT_NOTIFY_JS}
+        notifyUndoneConnectResult(payload, '/notes?github_connected=true');
       })();
     </script>
   </body>
@@ -555,14 +589,13 @@ export function renderAppErrorHtml(error: string, description?: string): string 
       <h1>Connection Failed</h1>
       <p>${safeDesc}</p>
       <p style="margin-top:1rem;font-size:0.75rem;color:#71717a">Error: ${safeError}</p>
+      <p style="margin-top:1.25rem"><a href="/notes" style="color:#a78bfa">Back to notes</a></p>
     </div>
     <script>
       (function() {
         var payload = { type: 'UNDONE_GITHUB_AUTH_ERROR', error: '${safeError}', description: '${safeDesc}' };
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(payload, window.location.origin);
-          setTimeout(function() { window.close(); }, 2000);
-        }
+        ${CONNECT_RESULT_NOTIFY_JS}
+        notifyUndoneConnectResult(payload, null);
       })();
     </script>
   </body>
@@ -636,6 +669,7 @@ export function renderAppExistingInstallationAccessHtml(data: {
     </div>
 
     <script>
+      ${CONNECT_RESULT_NOTIFY_JS}
       var isChecking = false;
       function checkAccess() {
         if (isChecking) return;
@@ -665,12 +699,7 @@ export function renderAppExistingInstallationAccessHtml(data: {
               defaultBranch: data.defaultBranch || 'main',
               isPrivate: data.isPrivate ?? true
             };
-            if (window.opener && !window.opener.closed) {
-              window.opener.postMessage(payload, window.location.origin);
-              setTimeout(function() { window.close(); }, 800);
-            } else {
-              window.location.href = '/notes?github_connected=true';
-            }
+            notifyUndoneConnectResult(payload, '/notes?github_connected=true');
           } else {
             if (btn) btn.innerText = "I've Updated Access — Resume Connection";
             if (statusMsg) {

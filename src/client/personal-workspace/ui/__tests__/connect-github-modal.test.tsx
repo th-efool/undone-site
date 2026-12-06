@@ -342,7 +342,7 @@ describe('ConnectGitHubModal', () => {
     expect(mockOpen).toHaveBeenCalled();
     const [openedUrl, targetName] = mockOpen.mock.calls[0];
     expect(openedUrl).toContain('/api/personal-workspace/github/oauth/authorize');
-    expect(targetName).toBe('UndoneGitHubOAuth');
+    expect(targetName).toBe('UndoneGitHubConnect');
   });
 
   it('handles successful OAuth postMessage event and transitions to connected state', async () => {

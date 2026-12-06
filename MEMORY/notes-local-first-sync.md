@@ -106,3 +106,13 @@
 - **Self-Healing Local Persistence:** `PersonalWorkspaceDatabase.runTransactionExclusive` automatically re-opens invalidated IndexedDB handles and falls back to in-memory transaction commits on browser I/O anomalies; `LocalWorkspace` uses non-throwing `normalizeNotebookRecord` and `normalizeNoteRecord` to sanitize field anomalies before save, and validates canvas assets with `{ isChunked: true }` so local saves never fail on benign user inputs or direct HTTP limits.
 - **Accurate Sync Status & Icon-Only Bounds:** `SyncStatusBadge` guards inline action buttons with `!iconOnly` to eliminate top-bar button overflow in 30x30 icon mode. Remote errors (such as network unavailability or remote sync retry backoff) are labeled `Sync delayed (saved locally)` while preserving `Local save failed` solely for genuine local storage persistence failures.
 - **Canvas Selection Auto-Collapse & Nav Pin Lock:** Selecting or creating any note, board, or canvas item in the workspace column, task list, or CanvasSwitcher automatically collapses the leftmost navigation column (`isNavigationExpanded = false`) to maximize canvas workspace area, unless locked. A pin lock toggle button (`Lock`/`Unlock`) in the navigation top bar allows users to pin the navigation open; preference persists in `localStorage` under `undone_notes_nav_locked`.
+
+## Refactor (2026-12) — reliability hardening
+- Plan: `plans/notes-sync/notes-refactor-plan-2026-12.md`. Handoff / status: `plans/notes-sync/continue-here.md` (read first).
+- Identity: `vault.resolveAuthUser` honors `x-test-*` headers only under `NODE_ENV=test`; the `undone_local_user_id` cookie only outside production. Workspace tokens never use the NextAuth `account` table.
+- GitHub App flow requires `GITHUB_APP_CLIENT_SECRET`; installations are always verified via `/user/installations` (App-JWT discovery removed). Optional `GITHUB_APP_SLUG`.
+- Transient GitHub failures are typed: `GitHubUnavailableError` (connect flow) and `GitHubCredentialsUnavailableError` (vault). Routes answer 503 `github_unavailable`; never "disconnected" or "0 repos".
+- Popup results: `src/client/personal-workspace/github/connect-popup.ts` + `CONNECT_RESULT_NOTIFY_JS` (postMessage + BroadcastChannel `undone-gh-connect`).
+- Publish deletes only records named by explicit delete mutations and merges the previous manifest (stale tabs can't delete others' notes).
+- Local DB: no silent in-memory fallback; `LocalPersistenceError` + `getPersistenceError()` blocks sync. Outbox generations are seeded from stored entries.
+- Correction to earlier sections: PKCE and multi-tab single-writer sync are **not** implemented yet (Phase 1B / Phase 3).

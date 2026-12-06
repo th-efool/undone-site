@@ -13,8 +13,9 @@ import {
   GITHUB_APP_INSTALLATION_COOKIE_NAME,
   renderAppErrorHtml,
   renderAppExistingInstallationAccessHtml,
+  pickWorkspaceRepo,
 } from '../config';
-import type { GitHubAppInstallation, GitHubUserIdentity } from '../config';
+import type { GitHubAppInstallation, GitHubUserIdentity, InstallationRepo } from '../config';
 import {
   clearAppFlowCookie,
   finishGitHubAppConnection,
@@ -121,7 +122,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return errorResponse('installation_not_authorized', 'The selected GitHub account does not have access to this Undone App installation.');
   }
 
-  const repos = await getInstallationRepos(installation.id, appCredentials);
+  let repos: InstallationRepo[];
+  try {
+    repos = await getInstallationRepos(installation.id, appCredentials);
+  } catch (err) {
+    console.error('[github-app/callback] Listing repositories failed', err);
+    return errorResponse('github_unavailable', 'GitHub is not responding right now. Your notes are safe in this browser. Try connecting again in a minute.');
+  }
   if (!repos.length) {
     const manageUrl = getManageInstallationUrl(
       installation.id,
@@ -141,8 +148,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const repo = repos.find((item) => item.fullName.endsWith('/undone-notes')) ||
-    repos.find((item) => item.fullName.toLowerCase().includes('undone')) || repos[0];
+  const repo = pickWorkspaceRepo(repos);
   const tokenResult = await getInstallationToken(installation.id, appCredentials);
   if (!tokenResult) {
     return errorResponse('token_exchange_failed', 'Could not create a GitHub installation token. Check the App installation and reconnect.');

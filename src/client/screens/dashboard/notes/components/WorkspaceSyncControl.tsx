@@ -6,6 +6,7 @@ import { SyncStatusBadge } from '@/src/client/personal-workspace/ui/sync-status-
 import { ConnectGitHubModal, Github } from '@/src/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/client/personal-workspace/local/facade';
 import { SyncCoordinator } from '@/src/client/personal-workspace/sync/coordinator';
+import { openGitHubConnectPopup } from '@/src/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/shared/personal-workspace/contracts';
 import { notesRepository } from '../repositories/notes.repository';
 import { canvasRepository } from '../repositories/canvas.repository';
@@ -42,6 +43,8 @@ export function WorkspaceSyncControl({
     (window as unknown as Record<string, unknown>).__UNDONE_ACTIVE_USER_ID__ = activeUserId;
   }
   const [githubStatus, setGithubStatus] = useState<GitHubStatusInfo | null>(null);
+  const githubStatusRef = useRef<GitHubStatusInfo | null>(null);
+  githubStatusRef.current = githubStatus;
   const [syncSummary, setSyncSummary] = useState<SyncSummary>(DEFAULT_SYNC_SUMMARY);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isOAuthLoading, setIsOAuthLoading] = useState(false);
@@ -294,63 +297,31 @@ export function WorkspaceSyncControl({
     setIsOAuthLoading(true);
     setOauthError(null);
 
-    const width = 1024;
-    const height = 800;
-    const left = typeof window !== 'undefined' ? window.screenX + (window.outerWidth - width) / 2 : 0;
-    const top = typeof window !== 'undefined' ? window.screenY + (window.outerHeight - height) / 2 : 0;
-
-    const authUrl = '/api/personal-workspace/github/app/install';
-    const popup =
-      typeof window !== 'undefined' && window.open
-        ? window.open(
-            authUrl,
-            'UndoneGitHubApp',
-            `width=${width},height=${height},left=${left},top=${top},status=no,toolbar=no,menubar=no`,
-          )
-        : null;
-
-    if (!popup) {
-      if (typeof window !== 'undefined') {
-        window.location.href = authUrl;
-      }
-      return;
-    }
-
-    const handleMessage = (event: MessageEvent) => {
-      if (typeof window !== 'undefined' && event.origin !== window.location.origin) return;
-      if (event.data?.type === 'UNDONE_GITHUB_AUTH_SUCCESS') {
-        const resolvedRepo = event.data.repoFullName || 'undone-notes';
+    openGitHubConnectPopup('/api/personal-workspace/github/app/install', {
+      onSuccess: (message) => {
+        const resolvedRepo = message.repoFullName || 'undone-notes';
         setGithubStatus({ connected: true, repoFullName: resolvedRepo });
         setIsOAuthLoading(false);
         setOauthError(null);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
-
         void handleNewGitHubConnection({ repoFullName: resolvedRepo });
-      } else if (event.data?.type === 'UNDONE_GITHUB_AUTH_ERROR') {
-        setOauthError(event.data.description || event.data.error || 'GitHub authorization failed');
+      },
+      onError: (message) => {
+        setOauthError(message.description || message.error || 'GitHub authorization failed');
         setIsOAuthLoading(false);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
-      }
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('message', handleMessage);
-    }
-
-    const checkClosed = setInterval(() => {
-      if (popup?.closed) {
-        clearInterval(checkClosed);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
-        setIsOAuthLoading(false);
-        fetchStatus();
-      }
-    }, 1000);
+      },
+      onClosedWithoutResult: () => {
+        // The result message can be lost when GitHub severs window.opener. Ask the server:
+        // if the connection was saved, finish the same post-connect steps as a success.
+        void (async () => {
+          const wasConnected = githubStatusRef.current?.connected === true;
+          const status = await fetchStatus();
+          setIsOAuthLoading(false);
+          if (status.connected && !wasConnected && status.repoFullName) {
+            void handleNewGitHubConnection({ repoFullName: status.repoFullName });
+          }
+        })();
+      },
+    });
   }, [fetchStatus, handleNewGitHubConnection]);
 
   // Export recovery backup bundle

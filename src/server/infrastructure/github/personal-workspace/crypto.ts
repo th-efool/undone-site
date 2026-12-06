@@ -2,14 +2,20 @@ import crypto from 'node:crypto';
 
 /**
  * Retrieves the root encryption secret for personal workspace tokens.
- * Priority: WORKSPACE_ENCRYPTION_SECRET -> NEXTAUTH_SECRET -> development fallback.
+ * Priority: WORKSPACE_ENCRYPTION_SECRET -> NEXTAUTH_SECRET -> AUTH_SECRET.
+ * The public development fallback is never used in production: encrypting tokens with a
+ * key that is in the source code would make every vault cookie readable.
  */
 function getEncryptionSecret(): string {
-  return (
+  const secret =
     process.env.WORKSPACE_ENCRYPTION_SECRET ||
     process.env.NEXTAUTH_SECRET ||
-    'undone-dev-secret-key-32-bytes-long!!'
-  );
+    process.env.AUTH_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('WORKSPACE_ENCRYPTION_SECRET (or NEXTAUTH_SECRET / AUTH_SECRET) must be set in production');
+  }
+  return 'undone-dev-secret-key-32-bytes-long!!';
 }
 
 /**

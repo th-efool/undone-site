@@ -35,6 +35,24 @@ export interface WorkspaceCredentials {
   defaultBranch: string;
   isPrivate: boolean;
   installationId?: string;
+  /** Expiry of a token minted during this request. */
+  tokenExpiresAt?: string;
+  /** True when the token was minted during this request and the vault cookie should be updated. */
+  refreshed?: boolean;
+  /** Original connection time from the cookie, preserved when the cookie is rewritten. */
+  connectedAt?: number;
+}
+
+/** The connection exists but GitHub could not issue a token right now. Respond 503, never "disconnected". */
+export class GitHubCredentialsUnavailableError extends Error {
+  constructor(message = 'GitHub is temporarily unavailable. Your notes are saved locally and will sync when it recovers.') {
+    super(message);
+    this.name = 'GitHubCredentialsUnavailableError';
+  }
+}
+
+export function githubUnavailableResponse(err: GitHubCredentialsUnavailableError): NextResponse {
+  return NextResponse.json({ ok: false, error: 'github_unavailable', message: err.message }, { status: 503 });
 }
 
 export interface AuthenticatedUser {
@@ -173,23 +191,16 @@ export async function resolveCredentials(
                 defaultBranch: effectiveDefaultBranch,
                 isPrivate: effectiveIsPrivate,
                 installationId: effectiveInstallationId,
+                tokenExpiresAt: refreshed.expiresAt,
+                refreshed: true,
+                connectedAt: parsed.connectedAt,
               };
             }
           }
 
-          // Fallback: if minting failed (network outage / rate limit), try decrypted cookie token as last-ditch
-          try {
-            const fallbackToken = await decryptToken(parsed.encryptedToken, userId);
-            return {
-              token: fallbackToken,
-              repoFullName: effectiveRepoFullName,
-              defaultBranch: effectiveDefaultBranch,
-              isPrivate: effectiveIsPrivate,
-              installationId: effectiveInstallationId,
-            };
-          } catch {
-            // Fallback failed
-          }
+          // Minting failed (outage, rate limit, slow GitHub). Reusing the expired cookie token
+          // would only produce a 401 that looks like "disconnected", so report it as transient.
+          throw new GitHubCredentialsUnavailableError();
         }
 
         // 3. Handle standard OAuth tokens (long-lived)
@@ -201,7 +212,8 @@ export async function resolveCredentials(
           isPrivate: parsed.isPrivate ?? true,
         };
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof GitHubCredentialsUnavailableError) throw err;
       // Corrupt, tampered, or invalid cookie
     }
   }
@@ -222,7 +234,7 @@ export async function resolveCredentials(
         const tokenResult = appCredentials
           ? await getInstallationToken(connection.installationId, appCredentials)
           : null;
-        if (!tokenResult) return null;
+        if (!tokenResult) throw new GitHubCredentialsUnavailableError();
         return {
           token: tokenResult.token,
           repoFullName: connection.repoFullName,
@@ -231,8 +243,9 @@ export async function resolveCredentials(
           installationId: connection.installationId,
         };
       }
-    } catch {
-      // Continue to legacy OAuth and test fallbacks if the connection table is unavailable.
+    } catch (err) {
+      if (err instanceof GitHubCredentialsUnavailableError) throw err;
+      // Continue to test fallbacks if the connection table is unavailable.
     }
   }
 
@@ -300,8 +313,13 @@ export function clearVaultCookie(res: NextResponse): void {
 export async function clearGitHubAppConnection(userId: string): Promise<void> {
   if (!userId) return;
 
-  // Invalidate in-memory installation token cache
-  invalidateInstallationToken();
+  // Invalidate only this user's installation token, never the cache for every user.
+  try {
+    const connection = await prisma?.personalWorkspaceGitHubConnection?.findUnique({ where: { userId } });
+    if (connection?.installationId) invalidateInstallationToken(connection.installationId);
+  } catch {
+    // Best effort: the cached token expires on its own within the hour.
+  }
 
   const shouldQueryDb = Boolean(
     prisma?.personalWorkspaceGitHubConnection &&

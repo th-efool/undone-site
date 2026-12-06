@@ -3,7 +3,33 @@ import {
   GitHubGitDataClient,
   GitHubApiError,
 } from '@/src/server/infrastructure/github/personal-workspace';
-import { resolveAuthUser, resolveCredentials, setVaultCookie, VAULT_COOKIE_NAME } from '../vault';
+import {
+  GitHubCredentialsUnavailableError,
+  githubUnavailableResponse,
+  resolveAuthUser,
+  resolveCredentials,
+  setVaultCookie,
+  VAULT_COOKIE_NAME,
+  type WorkspaceCredentials,
+} from '../vault';
+
+export const maxDuration = 30;
+
+async function persistCookieIfNeeded(
+  req: NextRequest,
+  response: NextResponse,
+  userId: string,
+  credentials: WorkspaceCredentials,
+): Promise<void> {
+  // Write the cookie when it is missing, or when the token was re-minted, so the next
+  // request does not have to mint again on a cold serverless instance.
+  if (!req.cookies.get(VAULT_COOKIE_NAME)?.value || credentials.refreshed) {
+    await setVaultCookie(response, userId, {
+      ...credentials,
+      expiresAt: credentials.tokenExpiresAt,
+    });
+  }
+}
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const user = await resolveAuthUser(req);
@@ -11,7 +37,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const credentials = await resolveCredentials(req, user.id);
+  let credentials: WorkspaceCredentials | null;
+  try {
+    credentials = await resolveCredentials(req, user.id);
+  } catch (err) {
+    if (err instanceof GitHubCredentialsUnavailableError) return githubUnavailableResponse(err);
+    throw err;
+  }
   if (!credentials) {
     return NextResponse.json({ connected: false });
   }
@@ -35,9 +67,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       responseData.manageUrl = `https://github.com/settings/installations/${credentials.installationId}`;
     }
     const response = NextResponse.json(responseData);
-    if (!req.cookies.get(VAULT_COOKIE_NAME)?.value) {
-      await setVaultCookie(response, user.id, credentials);
-    }
+    await persistCookieIfNeeded(req, response, user.id, credentials);
     return response;
   } catch (err) {
     if (err instanceof GitHubApiError && (err.status === 401 || err.status === 404)) {
@@ -60,9 +90,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       cachedData.manageUrl = `https://github.com/settings/installations/${credentials.installationId}`;
     }
     const response = NextResponse.json(cachedData);
-    if (!req.cookies.get(VAULT_COOKIE_NAME)?.value) {
-      await setVaultCookie(response, user.id, credentials);
-    }
+    await persistCookieIfNeeded(req, response, user.id, credentials);
     return response;
   }
 }

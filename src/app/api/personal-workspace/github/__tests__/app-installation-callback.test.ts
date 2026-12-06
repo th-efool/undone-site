@@ -25,6 +25,8 @@ vi.mock('../app/config', () => ({
   exchangeGitHubAppUserCode: mocks.exchange,
   getGitHubUserIdentity: mocks.identity,
   getAppOAuthRedirectUri: mocks.getRedirectUri,
+  pickWorkspaceRepo: (repos: Array<{ fullName: string }>) =>
+    repos.find((r) => r.fullName.toLowerCase().endsWith('/undone-notes')) ?? repos[0],
   getManageInstallationUrl: (id: string) => `https://github.com/settings/installations/${id}`,
   GITHUB_APP_INSTALLATION_COOKIE_NAME: 'undone_gh_app_state',
   renderAppErrorHtml: (error: string, description: string) => `${error}:${description}`,

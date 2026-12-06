@@ -506,7 +506,10 @@ export class SyncCoordinator {
 
       if (!statusRes.ok) {
         this.status = 'error';
-        this.errorMessage = `Status check returned HTTP ${statusRes.status}`;
+        this.errorMessage =
+          statusRes.status === 503
+            ? 'GitHub is temporarily unavailable. Changes are saved locally and will sync automatically.'
+            : `Status check returned HTTP ${statusRes.status}`;
         await this.broadcastUpdate();
         return { ok: false, status: this.status, error: 'Not connected' };
       }

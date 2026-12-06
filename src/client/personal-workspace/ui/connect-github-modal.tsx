@@ -1,6 +1,7 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
+import { openGitHubConnectPopup } from '../github/connect-popup';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Lock,
@@ -107,64 +108,26 @@ export function ConnectGitHubModal({
     setIsOAuthLoading(true);
     setError(null);
 
-    const width = 1024;
-    const height = 800;    const left = typeof window !== 'undefined' ? window.screenX + (window.outerWidth - width) / 2 : 0;
-    const top = typeof window !== 'undefined' ? window.screenY + (window.outerHeight - height) / 2 : 0;
-
-    const authUrl = `${baseUrl}/api/personal-workspace/github/oauth/authorize`;
-    const popup =
-      typeof window !== 'undefined' && window.open
-        ? window.open(
-            authUrl,
-            'UndoneGitHubOAuth',
-            `width=${width},height=${height},left=${left},top=${top},status=no,toolbar=no,menubar=no`,
-          )
-        : null;
-
-    if (!popup) {
-      if (typeof window !== 'undefined') {
-        window.location.href = authUrl;
-      }
-      return;
-    }
-
-    const handleMessage = (event: MessageEvent) => {
-      if (typeof window !== 'undefined' && event.origin !== window.location.origin) return;
-      if (event.data?.type === 'UNDONE_GITHUB_AUTH_SUCCESS') {
-        const resolvedRepo = event.data.repoFullName || 'undone-notes';
+    openGitHubConnectPopup(`${baseUrl}/api/personal-workspace/github/oauth/authorize`, {
+      onSuccess: (message) => {
+        const resolvedRepo = message.repoFullName || 'undone-notes';
         setConnected(true);
         setConnectedRepo(resolvedRepo);
         setIsOAuthLoading(false);
         setError(null);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
         onConnected?.({
           repoFullName: resolvedRepo,
-          defaultBranch: event.data.defaultBranch || 'main',
+          defaultBranch: message.defaultBranch || 'main',
         });
-      } else if (event.data?.type === 'UNDONE_GITHUB_AUTH_ERROR') {
-        setError(event.data.description || event.data.error || 'GitHub authorization failed');
+      },
+      onError: (message) => {
+        setError(message.description || message.error || 'GitHub authorization failed');
         setIsOAuthLoading(false);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
-      }
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('message', handleMessage);
-    }
-
-    const checkClosed = setInterval(() => {
-      if (popup?.closed) {
-        clearInterval(checkClosed);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', handleMessage);
-        }
+      },
+      onClosedWithoutResult: () => {
         setIsOAuthLoading(false);
-      }
-    }, 1000);
+      },
+    });
   };
 
   // Handle escape key

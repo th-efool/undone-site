@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { CONNECT_RESULT_NOTIFY_JS } from '../app/config';
 
 export const OAUTH_STATE_COOKIE_NAME = 'undone_gh_oauth_state';
 
@@ -132,12 +133,8 @@ export function renderOAuthSuccessHtml(data: {
           defaultBranch: '${safeBranch}',
           isPrivate: true
         };
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(payload, window.location.origin);
-          setTimeout(function() { window.close(); }, 800);
-        } else {
-          setTimeout(function() { window.location.href = '/notes?github_connected=true'; }, 1200);
-        }
+        ${CONNECT_RESULT_NOTIFY_JS}
+        notifyUndoneConnectResult(payload, '/notes?github_connected=true');
       })();
     </script>
   </body>
@@ -205,6 +202,7 @@ export function renderOAuthErrorHtml(error: string, description?: string): strin
       <h1>Connection Failed</h1>
       <p>${safeDesc}</p>
       <p style="margin-top: 1rem; font-size: 0.75rem; color: #71717a;">Error code: ${safeError}</p>
+      <p style="margin-top: 1.25rem;"><a href="/notes" style="color: #a78bfa;">Back to notes</a></p>
     </div>
     <script>
       (function() {
@@ -213,10 +211,8 @@ export function renderOAuthErrorHtml(error: string, description?: string): strin
           error: '${safeError}',
           description: '${safeDesc}'
         };
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(payload, window.location.origin);
-          setTimeout(function() { window.close(); }, 2000);
-        }
+        ${CONNECT_RESULT_NOTIFY_JS}
+        notifyUndoneConnectResult(payload, null);
       })();
     </script>
   </body>
