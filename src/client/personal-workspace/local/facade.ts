@@ -51,6 +51,7 @@ import {
   type MutationType,
   type EntityType,
   type ImportBundleResult,
+  type RecoverableRecordConflict,
 } from './repository';
 
 // ============================================================================
@@ -761,6 +762,24 @@ export class LocalWorkspace {
     return this.repo.getAllScheduleTasks();
   }
 
+  /** Recovered sync conflicts awaiting a keep-local / keep-remote / keep-both choice (S10). */
+  async listConflicts(): Promise<RecoverableRecordConflict[]> {
+    return this.repo.listConflicts();
+  }
+
+  async resolveConflict(
+    conflictId: string,
+    choice: 'keep_local' | 'keep_remote' | 'keep_both',
+  ): Promise<LocalReceipt> {
+    const result = await this.repo.resolveConflict(conflictId, choice);
+    if (result.ok) {
+      this.generation++;
+      await this.refreshStateFromRepo();
+    }
+    this.notifySubscribers();
+    return result;
+  }
+
   /**
    * Returns current sync summary indicating outbox depth and local/remote status.
    */
@@ -769,10 +788,7 @@ export class LocalWorkspace {
     let conflictCount = 0;
 
     try {
-      const conflicts = await this.repo.getDatabase().runTransaction(['conflicts'], 'readonly', (ctx) => {
-        return ctx.getAll<{ needsUserAction?: boolean }>('conflicts');
-      });
-      conflictCount = conflicts.filter((conflict) => conflict.needsUserAction === true).length;
+      conflictCount = (await this.repo.listConflicts()).length;
     } catch {
       conflictCount = 0;
     }

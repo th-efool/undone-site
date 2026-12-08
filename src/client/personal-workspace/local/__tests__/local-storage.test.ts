@@ -179,6 +179,47 @@ describe('Production Personal Workspace Local Storage Engine & Repository', () =
     expect((await repo1.getDatabase().runTransaction(['conflicts'], 'readonly', (ctx) => ctx.getAll('conflicts')))).toHaveLength(1);
   });
 
+  describe('conflict resolution (S10)', () => {
+    const makeConflict = async () => {
+      const baseNote = FIXTURE_CANVAS_NOTE as unknown as NoteRecord;
+      await repo1.applyRemoteSnapshot({
+        notebooks: [FIXTURE_NOTEBOOK], notes: [baseNote], assets: [], schedules: [],
+      }, 'base-sha');
+      await repo1.saveNoteAtomic({ ...baseNote, title: 'Local edit' }, 'update');
+      await repo1.applyRemoteSnapshot({
+        notebooks: [FIXTURE_NOTEBOOK], notes: [{ ...baseNote, title: 'Remote edit' }], assets: [], schedules: [],
+      }, 'remote-sha');
+      const [conflict] = await repo1.listConflicts();
+      return { baseNote, conflict };
+    };
+
+    it('keep_local drops the record and leaves the local version queued', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      const pending = await repo1.getPendingOutbox();
+      expect((await repo1.resolveConflict(conflict.id, 'keep_local')).ok).toBe(true);
+      expect(await repo1.listConflicts()).toHaveLength(0);
+      expect((await repo1.getNote<{ title: string }>(baseNote.id))?.title).toBe('Local edit');
+      expect(await repo1.getPendingOutbox()).toEqual(pending);
+    });
+
+    it('keep_remote replaces local and queues the remote version', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      await repo1.resolveConflict(conflict.id, 'keep_remote');
+      expect((await repo1.getNote<{ title: string }>(baseNote.id))?.title).toBe('Remote edit');
+      const pending = (await repo1.getPendingOutbox()).filter((entry) => entry.entityId === baseNote.id);
+      expect(pending).toHaveLength(1);
+      expect((pending[0].payload as { title: string }).title).toBe('Remote edit');
+    });
+
+    it('keep_both saves the remote version as a new note', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      await repo1.resolveConflict(conflict.id, 'keep_both');
+      const notes = await repo1.getAllNotes<{ id: string; title: string }>();
+      expect(notes.find((note) => note.id === baseNote.id)?.title).toBe('Local edit');
+      expect(notes.some((note) => note.title === 'Remote edit (other device)')).toBe(true);
+    });
+  });
+
   describe('2. Atomic Multi-Store Transactions & Outbox Commit', () => {
     it('atomically commits notebook and queues outbox mutation with monotonic generation', async () => {
       let eventPayload: SaveSuccessEvent | null = null;

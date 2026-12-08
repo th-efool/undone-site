@@ -9,6 +9,8 @@ import { SyncCoordinator } from '@/src/client/personal-workspace/sync/coordinato
 import { acquireSyncLeadership } from '@/src/client/personal-workspace/sync/leader';
 import { describeConnectError, openGitHubConnectPopup } from '@/src/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/shared/personal-workspace/contracts';
+import { ConflictPanel, type ConflictChoice } from '@/src/client/personal-workspace/ui/conflict-panel';
+import type { RecoverableRecordConflict } from '@/src/client/personal-workspace/local/repository';
 import { notesRepository } from '../repositories/notes.repository';
 import type { NotesStateEntity } from '../models/notes.models';
 
@@ -51,6 +53,16 @@ export function WorkspaceSyncControl({
   const commitSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bootstrapPromiseRef = useRef<Promise<void> | null>(null);
   const leadershipReleaseRef = useRef<(() => void) | null>(null);
+  const [conflicts, setConflicts] = useState<RecoverableRecordConflict[]>([]);
+
+  const handleResolveConflict = useCallback(
+    async (conflictId: string, choice: ConflictChoice) => {
+      const facade = getLocalWorkspace(activeUserId);
+      await facade.resolveConflict(conflictId, choice);
+      setConflicts(await facade.listConflicts());
+    },
+    [activeUserId],
+  );
 
   // 1. Fetch remote GitHub connection status
   const fetchStatus = useCallback(async () => {
@@ -230,7 +242,11 @@ export function WorkspaceSyncControl({
         if (!isMounted) return;
 
         const localSummary = await facade.getSyncSummary();
-        if (isMounted) setSyncSummary(localSummary);
+        const initialConflicts = await facade.listConflicts();
+        if (isMounted) {
+          setSyncSummary(localSummary);
+          setConflicts(initialConflicts);
+        }
 
         // Check remote GitHub status
         const remote = await fetchStatus();
@@ -276,8 +292,10 @@ export function WorkspaceSyncControl({
         const summary = coordinatorRef.current
           ? await coordinatorRef.current.getSummary()
           : await facade.getSyncSummary();
+        const nextConflicts = await facade.listConflicts();
         if (isMounted) {
           setSyncSummary(summary);
+          setConflicts(nextConflicts);
         }
       } catch {}
     });
@@ -397,6 +415,8 @@ export function WorkspaceSyncControl({
           - When connected: Always rendered as a single pure icon button for GitHub + sync status.
           - When disconnected: Rendered as pure icon button if there are queued changes, saving activity, or errors.
       */}
+      <ConflictPanel conflicts={conflicts} onResolve={handleResolveConflict} />
+
       {(isConnected || syncSummary.pendingMutations > 0 || isSavingLocal || syncSummary.status === 'saving_locally') && (
         <SyncStatusBadge
           summary={syncSummary}
