@@ -3,7 +3,7 @@ import { emitRoomChange } from './room-change';
 import { lockRooms, lockUser, hasRoomAccess } from './room-access';
 import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
+import { studyroomPolicy, inviteCodeMatches, type RoomEntity } from './studyroom.policy';
 import {
   type RoomRole,
   RoomNotFoundError,
@@ -293,6 +293,8 @@ export const studyRoomService = {
     tabId?: string;
     requestId?: string;
     publicGoal?: string | null;
+    /** Invite code for PRIVATE rooms; a valid code records a durable admission. */
+    inviteCode?: string | null;
   }): Promise<JoinRoomResult> {
     const { userId, roomId } = params;
     const tabId = params.tabId || `tab-${randomUUID()}`;
@@ -360,7 +362,8 @@ export const studyRoomService = {
         const eligibility = await studyroomPolicy.resolveRoomEligibility(
           targetRoom as unknown as RoomEntity,
           userId,
-          isAlreadyInTarget, tx
+          isAlreadyInTarget, tx,
+          { inviteCode: params.inviteCode }
         );
         if (!eligibility.eligible) {
           if (eligibility.reason === 'ROOM_FULL') {
@@ -381,11 +384,23 @@ export const studyRoomService = {
           if (eligibility.reason === 'DRAFT_RESTRICTED') {
             throw new RoomForbiddenError('Room is currently in draft');
           }
+          if (eligibility.reason === 'INVITE_REQUIRED') {
+            throw new RoomForbiddenError('An invite link is required to join this private room');
+          }
           if (eligibility.reason === 'GUEST_RESTRICTED') {
             throw new RoomForbiddenError('Guest accounts cannot join study rooms');
           }
           throw new RoomForbiddenError(`Cannot join room: ${eligibility.reason}`);
         }
+      }
+
+      // Joining a PRIVATE room with a valid invite records a durable admission (survives code rotation)
+      if (targetRoom.listing === 'PRIVATE' && inviteCodeMatches(targetRoom, params.inviteCode) && tx.roomAdmission?.upsert) {
+        await tx.roomAdmission.upsert({
+          where: { studyRoomId_userId: { studyRoomId: targetRoom.id, userId } },
+          create: { studyRoomId: targetRoom.id, userId },
+          update: {},
+        });
       }
 
       // Query historical highest generation to guarantee monotonically increasing assignment epochs
@@ -476,6 +491,7 @@ export const studyRoomService = {
                 data: {
                   streamId: oldStream.id,
                   sequence: oldStream.eventCounter,
+                  id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
                   eventId: leftEventId,
                   schemaVersion: 1,
                   type: 'room.participant.left',
@@ -586,6 +602,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: joinEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: joinEventId,
               schemaVersion: 1,
               type: isSwitch ? 'room.assignment.changed' : 'room.participant.joined',
@@ -803,6 +820,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: leftEventId,
               schemaVersion: 1,
               type: 'room.participant.left',
@@ -907,6 +925,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: eventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId,
               schemaVersion: 1,
               type: 'room.participant.updated',

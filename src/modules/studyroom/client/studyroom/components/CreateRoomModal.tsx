@@ -216,6 +216,7 @@ export function CreateRoomModal({ isOpen, onClose, onRoomCreated }: CreateRoomMo
               >
                 <option value="LISTED">Listed in Directory</option>
                 <option value="UNLISTED">Unlisted (Direct link only)</option>
+                <option value="PRIVATE">Private (Invite link only)</option>
               </select>
             </div>
           </div>

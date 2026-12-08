@@ -15,6 +15,7 @@ vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.policy', () => ({
     resolveRoomEligibility: vi.fn().mockResolvedValue({ eligible: true, reason: 'ELIGIBLE' }),
     validateRoomSlug: vi.fn((slug: string) => slug),
   },
+  inviteCodeMatches: (room: { inviteCode?: string | null }, code?: string | null) => Boolean(code) && code === room.inviteCode,
 }));
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
@@ -163,6 +164,34 @@ describe('Phase 8: Study Room Membership & Lease Domain Service', () => {
 
       const secondCall = await studyRoomService.getRoomCatalog(etag);
       expect(secondCall.notModified).toBe(true);
+    });
+  });
+
+  describe('joinRoom private-room admission (SR-10)', () => {
+    it.each([
+      ['valid invite', 'CODE-1', true],
+      ['wrong invite', 'NOPE', false],
+      ['no invite', undefined, false],
+    ])('%s -> admission recorded=%s', async (_label, inviteCode, recorded) => {
+      const roomAdmission = { upsert: vi.fn() };
+      (prisma as any).roomAdmission = roomAdmission;
+      const orig = vi.mocked(prisma.$transaction).getMockImplementation() as any;
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (cb: any) => orig(async (tx: any) => cb({ ...tx, roomAdmission }))) as any);
+      vi.mocked(prisma.studyRoom.findUnique).mockResolvedValueOnce({ id: 'room-p', listing: 'PRIVATE', inviteCode: 'CODE-1' } as any);
+      vi.mocked(prisma.roomParticipant.findUnique).mockResolvedValueOnce(null);
+      vi.mocked(prisma.roomParticipant.upsert).mockResolvedValueOnce({ userId: 'user-9', studyRoomId: 'room-p', generation: 1 } as any);
+      vi.mocked(prisma.roomLease.upsert).mockResolvedValueOnce({
+        id: 'l', userId: 'user-9', studyRoomId: 'room-p', tabId: 't', generation: 1, expiresAt: new Date(Date.now() + 90000),
+      } as any);
+      vi.mocked(prisma.roomLease.groupBy).mockResolvedValueOnce([{ userId: 'user-9' }] as any);
+      await studyRoomService.joinRoom({ userId: 'user-9', roomId: 'room-p', tabId: 't', inviteCode });
+      if (recorded) {
+        expect((prisma as any).roomAdmission.upsert).toHaveBeenCalledWith(expect.objectContaining({
+          where: { studyRoomId_userId: { studyRoomId: 'room-p', userId: 'user-9' } },
+        }));
+      } else {
+        expect((prisma as any).roomAdmission.upsert).not.toHaveBeenCalled();
+      }
     });
   });
 

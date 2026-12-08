@@ -141,10 +141,13 @@ export function useRoomOrchestration({
     });
 
     try {
-      // 1. Fetch Room Bootstrap
+      // 1. Fetch Room Bootstrap (private-room invite links carry ?invite=)
+      const inviteCode = readInviteCode();
       let bootstrapData: RoomBootstrapResponse;
       try {
-        bootstrapData = await studyRoomRepository.getBootstrap(roomSlug);
+        bootstrapData = inviteCode
+          ? await studyRoomRepository.getBootstrap(roomSlug, inviteCode)
+          : await studyRoomRepository.getBootstrap(roomSlug);
       } catch (bootErr: unknown) {
         if (currentRunId !== runIdRef.current) return;
         const err = bootErr as { status?: number; data?: { error?: string }; message?: string };
@@ -177,7 +180,10 @@ export function useRoomOrchestration({
       const currentTabId = getTabId();
       const actualRoomId = bootstrapData.room?.id || roomSlug;
 
-      const joinResult = await studyRoomRepository.joinRoom(actualRoomId, currentTabId);
+      const joinResult = inviteCode
+        ? await studyRoomRepository.joinRoom(actualRoomId, currentTabId, inviteCode)
+        : await studyRoomRepository.joinRoom(actualRoomId, currentTabId);
+      if (inviteCode) clearInviteCodeFromUrl();
       if (currentRunId !== runIdRef.current) return;
 
       generationRef.current = joinResult.generation;
@@ -517,4 +523,18 @@ export function useRoomOrchestration({
     rejoin,
     refreshBootstrap,
   };
+}
+
+/** Invite code from a private-room link (`/studyroom/<slug>?invite=<code>`). */
+function readInviteCode(): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get('invite')?.slice(0, 64) || null;
+}
+
+/** Once admitted, drop the code from the address bar so it is not re-shared by accident. */
+function clearInviteCodeFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('invite');
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
 }

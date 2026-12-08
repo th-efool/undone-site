@@ -36,6 +36,7 @@ async function emitSprintOutboxEvent(
         data: {
           streamId: stream.id,
           sequence: stream.eventCounter,
+          id: eventId, // RealtimeDelivery.eventId references RealtimeEvent.id
           eventId,
           schemaVersion: 1,
           type: 'room.sprint.updated',

@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import type { RoomParticipantView } from '../../types';
+import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import ParticipantRow from './ParticipantRow';
 import DemoDataNote from './DemoDataNote';
 import styles from './ParticipantPanel.module.css';
@@ -12,6 +13,8 @@ export interface ParticipantPanelProps {
   roomSlug?: string;
   canManageRoles?: boolean;
   canManageParticipants?: boolean;
+  capabilities?: RoomCapabilities;
+  roomRevision?: number;
   onNotify?: (text: string) => void;
   onRosterMutated?: () => void;
 }
@@ -22,6 +25,8 @@ export function ParticipantPanel({
   roomSlug,
   canManageRoles = false,
   canManageParticipants = false,
+  capabilities,
+  roomRevision,
   onNotify,
   onRosterMutated,
 }: ParticipantPanelProps) {
@@ -53,6 +58,8 @@ export function ParticipantPanel({
             roomSlug={roomSlug}
             canManageRoles={canManageRoles}
             canManageParticipants={canManageParticipants}
+            capabilities={capabilities}
+            roomRevision={roomRevision}
             onNotify={onNotify}
             onRosterMutated={onRosterMutated}
           />

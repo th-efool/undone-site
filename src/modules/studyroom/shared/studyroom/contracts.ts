@@ -8,7 +8,9 @@
  * ───────────────────────────────────────────────────────────────── */
 
 export type RoomStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED';
-export type RoomListing = 'LISTED' | 'UNLISTED';
+/** LISTED: in the directory. UNLISTED: anyone with the link. PRIVATE: invite link or admission required. */
+export type RoomListing = 'LISTED' | 'UNLISTED' | 'PRIVATE';
+export const ROOM_LISTINGS: readonly RoomListing[] = ['LISTED', 'UNLISTED', 'PRIVATE'];
 export type RoomScopeKind = 'STANDALONE' | 'COHORT';
 
 export type RoomRole = 'OWNER' | 'MODERATOR' | 'HOST' | 'PARTICIPANT' | 'VIEWER';
@@ -23,7 +25,8 @@ export type RoomEligibilityReason =
   | 'USER_KICKED_COOLDOWN'
   | 'NOT_AUTHENTICATED'
   | 'DRAFT_RESTRICTED'
-  | 'GUEST_RESTRICTED';
+  | 'GUEST_RESTRICTED'
+  | 'INVITE_REQUIRED';
 
 export type RestrictionAction = 'REMOVE' | 'BAN';
 export type TransferStatus = 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
@@ -73,6 +76,16 @@ export interface RoomCapabilities {
   canTransferOwnership: boolean;
   canChangeLifecycle: boolean;
   canManageRoles: boolean;
+  /** Grant / revoke HOST (owner, moderator). */
+  canAssignHost?: boolean;
+  /** Grant / revoke MODERATOR (owner). */
+  canAssignModerator?: boolean;
+  /** View and rotate private-room invite links (owner, moderator). */
+  canManageInvites?: boolean;
+  /** View audit log and controller list (owner, moderator). */
+  canViewAudit?: boolean;
+  /** Durable owner may hand ownership to a successor and step down. */
+  canStepDown?: boolean;
   eligibilityReason: RoomEligibilityReason;
 }
 
@@ -420,7 +433,9 @@ export type RoomAuditAction =
   | 'PARTICIPANT_UNBANNED'
   | 'OWNERSHIP_TRANSFER_PROPOSED'
   | 'OWNERSHIP_TRANSFER_ACCEPTED'
-  | 'OWNERSHIP_TRANSFER_CANCELLED';
+  | 'OWNERSHIP_TRANSFER_CANCELLED'
+  | 'OWNERSHIP_SUCCEEDED'
+  | 'INVITE_ROTATED';
 
 export interface RoomAuditEntryDTO {
   id: string;
@@ -573,4 +588,18 @@ export class RoomStaleGenerationError extends StudyRoomError {
   constructor(message = 'Lease renewal rejected due to stale room generation') {
     super({ message, code: 'ROOM_STALE_GENERATION', status: 409 });
   }
+}
+
+/* ─────────────────────────────────────────────────────────────────
+ * PRIVATE ROOM INVITES (GET/POST /api/studyroom/[roomSlug]/invite)
+ * ───────────────────────────────────────────────────────────────── */
+
+export interface RoomInviteDTO {
+  inviteCode: string;
+  /** App-relative invite path, e.g. /studyroom/my-room?invite=abc */
+  path: string;
+}
+
+export function buildRoomInvitePath(slug: string, inviteCode: string): string {
+  return `/studyroom/${encodeURIComponent(slug)}?invite=${encodeURIComponent(inviteCode)}`;
 }
