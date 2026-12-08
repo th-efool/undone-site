@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useState, useEffect } from 'react';
-import { canvasRepository } from './repositories/canvas.repository';
+import { useState } from 'react';
 import type { UseNotesResult } from './hooks/useNotes';
 import { useNotesNavigation } from './hooks/useNotesNavigation';
 import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
@@ -19,14 +18,6 @@ interface NotesDesktopProps {
 
 export function NotesDesktop({ model: notes }: NotesDesktopProps) {
   const navigation = useNotesNavigation(notes, false);
-
-  useEffect(() => {
-    const activeId = notes.userId || 'local-user';
-    canvasRepository.setActiveUserId(activeId);
-    if (typeof window !== 'undefined') {
-      (window as any).__UNDONE_ACTIVE_USER_ID__ = activeId;
-    }
-  }, [notes.userId]);
   const [menu, setMenu] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [canvasSwitcherOpen, setCanvasSwitcherOpen] = useState(false);
@@ -54,18 +45,13 @@ export function NotesDesktop({ model: notes }: NotesDesktopProps) {
     saveTrigger,
   } = useCanvasScene(selected?.id ?? null, notes.userId);
 
-  const handleSaveNote = useCallback(() => {
-    // Canvas persistence already commits directly to LocalWorkspace IndexedDB & outbox.
-  }, [selected, notes.actions]);
-
+  // Canvas persistence commits directly to the LocalWorkspace IndexedDB record and outbox.
   useCanvasPersistence(
     selected?.id ?? null,
     sceneRef,
     isDirtyRef,
     setCanvasState,
     saveTrigger,
-    handleSaveNote,
-    notes.userId
   );
 
   return (

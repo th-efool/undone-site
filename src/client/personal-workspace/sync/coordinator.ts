@@ -155,6 +155,8 @@ export class SyncCoordinator {
   public lastRemoteCommitSha: string | null = null;
   private lastPulledSnapshot: Required<RemotePullState> | null = null;
   private lastPulledHasManifest = true;
+  /** Head commit whose snapshot this session applied locally; enables the 304 pull path. */
+  private appliedSnapshotSha: string | null = null;
   public isSyncing = false;
   public conflictCount = 0;
   public errorMessage?: string;
@@ -352,11 +354,19 @@ export class SyncCoordinator {
     await this.repo.applyRemoteSnapshot(verified.snapshot, verified.commitSha);
     this.lastPulledSnapshot = verified.snapshot;
     this.lastRemoteCommitSha = verified.commitSha;
+    this.appliedSnapshotSha = verified.commitSha;
     return this.lastRemoteCommitSha;
   }
 
   private async pullAndApplyRemoteSnapshot(): Promise<string | null> {
-    const response = await this.fetchFn(`${this.baseUrl}/api/personal-workspace/github/pull`, {
+    // S4: when this session already applied the snapshot at the current head, ask the server
+    // to answer 304 if the branch has not moved, instead of downloading the whole repository.
+    const since =
+      this.lastPulledSnapshot && this.appliedSnapshotSha && this.appliedSnapshotSha === this.lastRemoteCommitSha
+        ? this.appliedSnapshotSha
+        : null;
+    const pullUrl = `${this.baseUrl}/api/personal-workspace/github/pull${since ? `?since=${encodeURIComponent(since)}` : ''}`;
+    const response = await this.fetchFn(pullUrl, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -364,7 +374,11 @@ export class SyncCoordinator {
       throw new ReconnectRequiredError('GitHub authorization expired or was revoked');
     }
     if (!response.ok) throw new Error(`Remote pull returned HTTP ${response.status}`);
-    const verified = this.verifyRemotePullData((await response.json()) as RemotePullResponse);
+    const body = (await response.json()) as RemotePullResponse & { unchanged?: boolean; commitSha?: string | null };
+    if (since && body.unchanged === true && body.commitSha === since) {
+      return this.lastRemoteCommitSha;
+    }
+    const verified = this.verifyRemotePullData(body);
     return this.applyVerifiedRemoteSnapshot(verified);
   }
 
@@ -460,9 +474,14 @@ export class SyncCoordinator {
     }
   }
 
+  /**
+   * Capped exponential backoff with full jitter (S7). It never gives up: after an outage the
+   * queued edits must still sync without a reload. Online/focus events reset the attempt count.
+   */
   private scheduleRetry(): void {
-    if (this.retryTimer || this.retryAttempt >= 5) return;
-    const delay = Math.min(1000 * 2 ** this.retryAttempt, 30000);
+    if (this.retryTimer) return;
+    const ceiling = Math.min(1000 * 2 ** Math.min(this.retryAttempt, 6), 60000);
+    const delay = Math.max(500, Math.floor(Math.random() * ceiling));
     this.retryAttempt += 1;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -470,7 +489,7 @@ export class SyncCoordinator {
     }, delay);
   }
 
-  private async executeSync(casRetry = 0): Promise<SyncResult> {
+  private async executeSync(casRetry = 0, alreadyPulled = false): Promise<SyncResult> {
     const persistenceError = this.repo.getPersistenceError?.() ?? null;
     if (persistenceError) {
       this.status = 'error';
@@ -530,8 +549,9 @@ export class SyncCoordinator {
         this.lastRemoteCommitSha = await this.repo.getRemoteBaseCommitSha();
       }
 
-      // Pull every cycle, including empty-outbox cycles, so remote-only changes appear without reload.
-      await this.pullAndApplyRemoteSnapshot();
+      // Pull every cycle, including empty-outbox cycles, so remote-only changes appear without
+      // reload. A stale-head retry has just pulled, so it does not pull twice (S8).
+      if (!alreadyPulled) await this.pullAndApplyRemoteSnapshot();
       const snapshot = await this.getLocalSnapshot();
       const mutations = snapshot.outbox;
 
@@ -666,8 +686,10 @@ export class SyncCoordinator {
       return { ok: false, status: 'error', error: this.errorMessage };
     }
     try {
+      // Jittered pause so racing writers (other devices) do not collide again immediately.
+      await new Promise((resolve) => setTimeout(resolve, 250 + Math.floor(Math.random() * 750)));
       await this.pullAndApplyRemoteSnapshot();
-      return await this.executeSync(attempt + 1);
+      return await this.executeSync(attempt + 1, true);
     } catch (error) {
       this.status = error instanceof ReconnectRequiredError ? 'reconnect_required' : 'error';
       this.errorMessage = error instanceof Error ? error.message : String(error);
@@ -685,6 +707,7 @@ export class SyncCoordinator {
       this.onlineHandler = () => {
         if (this.retryTimer) clearTimeout(this.retryTimer);
         this.retryTimer = null;
+        this.retryAttempt = 0;
         if (this.status === 'offline') {
           this.status = 'idle';
           void this.broadcastUpdate();
@@ -703,13 +726,20 @@ export class SyncCoordinator {
       this.visibilityHandler = () => {
         if (document.visibilityState === 'visible') void this.syncNow();
       };
-      this.focusHandler = () => void this.syncNow();
+      this.focusHandler = () => {
+        this.retryAttempt = 0;
+        void this.syncNow();
+      };
       document.addEventListener('visibilitychange', this.visibilityHandler);
       window.addEventListener('focus', this.focusHandler);
     }
 
     this.autoSyncTimer = setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return;
+      }
+      // Paused while hidden; becoming visible triggers a sync through the visibility handler.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
       void this.syncNow();

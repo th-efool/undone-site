@@ -169,7 +169,6 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
     }, TEST_USER);
 
     expect(result.localSaved).toBe(false);
-    expect(result.remoteSaved).toBe(false);
     expect(result.error).toContain('quota');
     expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
@@ -348,5 +347,70 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
     const savedAfter = await workspace.getRepository().getNote('note-pika');
     expect(savedAfter?.updatedAt).toBe(savedBefore?.updatedAt);
     expect((savedAfter as { canvasData?: { appState?: Record<string, unknown> } })?.canvasData?.appState?.width).toBeUndefined();
+  });
+
+  describe('baseline (delta) saves across tabs', () => {
+    const now = () => new Date().toISOString();
+    const notebook = (id: string, title: string) => ({
+      id, title, description: '', color: '#000000', favorite: false, shared: false,
+      archived: false, collapsed: false, order: 0, createdAt: now(), updatedAt: now(),
+    });
+    const stateWith = (notebooks: NotesStateEntity['notebooks']): NotesStateEntity => ({
+      notebooks, notes: [], selectedNotebookId: null, selectedNoteId: null,
+      notebookSort: 'manual', noteSort: 'manual', filter: 'all',
+    });
+
+    it('never deletes records the saving tab has not seen', async () => {
+      const user = 'delta-user-1';
+      const workspace = LocalWorkspace.getLocalWorkspace(user);
+      await workspace.open({ userId: user });
+      const shared = notebook('nb-shared', 'Shared');
+      const baseline = stateWith([shared]);
+      expect((await notesRepository.save(baseline, user)).localSaved).toBe(true);
+
+      // "Tab A" creates a notebook that this tab's baseline does not contain.
+      expect((await workspace.saveNotebook(notebook('nb-from-tab-a', 'From tab A'))).ok).toBe(true);
+
+      // This tab only renames its own notebook.
+      const renamed = { ...shared, title: 'Shared (renamed)', updatedAt: now() };
+      const result = await notesRepository.save(stateWith([renamed]), user, baseline);
+
+      expect(result.localSaved).toBe(true);
+      expect(await workspace.getRepository().getNotebook('nb-from-tab-a')).toBeTruthy();
+      expect((await workspace.getRepository().getNotebook<{ title: string }>('nb-shared'))?.title).toBe('Shared (renamed)');
+    });
+
+    it('does not overwrite another tab\'s newer edit of a record this tab did not change', async () => {
+      const user = 'delta-user-2';
+      const workspace = LocalWorkspace.getLocalWorkspace(user);
+      await workspace.open({ userId: user });
+      const first = notebook('nb-1', 'One');
+      const second = notebook('nb-2', 'Two');
+      const baseline = stateWith([first, second]);
+      await notesRepository.save(baseline, user);
+
+      // Another tab edits nb-2.
+      await workspace.saveNotebook({ ...second, title: 'Two (edited in tab A)', updatedAt: now() });
+
+      // This tab (stale copy of nb-2) edits only nb-1.
+      await notesRepository.save(stateWith([{ ...first, title: 'One (edited here)', updatedAt: now() }, second]), user, baseline);
+
+      expect((await workspace.getRepository().getNotebook<{ title: string }>('nb-2'))?.title).toBe('Two (edited in tab A)');
+    });
+
+    it('deletes a record this tab removed', async () => {
+      const user = 'delta-user-3';
+      const workspace = LocalWorkspace.getLocalWorkspace(user);
+      await workspace.open({ userId: user });
+      const keep = notebook('nb-keep', 'Keep');
+      const drop = notebook('nb-drop', 'Drop');
+      const baseline = stateWith([keep, drop]);
+      await notesRepository.save(baseline, user);
+
+      await notesRepository.save(stateWith([keep]), user, baseline);
+
+      expect(await workspace.getRepository().getNotebook('nb-drop')).toBeFalsy();
+      expect(await workspace.getRepository().getNotebook('nb-keep')).toBeTruthy();
+    });
   });
 });

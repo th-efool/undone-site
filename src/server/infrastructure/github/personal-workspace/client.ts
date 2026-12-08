@@ -104,6 +104,7 @@ interface RawGitHubTree {
     sha: string;
     size?: number;
   }>;
+  truncated?: boolean;
 }
 
 interface RawGitHubCommit {
@@ -402,6 +403,12 @@ export class GitHubGitDataClient {
         `/repos/${this.owner}/${this.repo}/git/trees/${encodeURIComponent(treeSha)}${query}`
       );
 
+      // S12: GitHub truncates large recursive listings. A partial listing would look like
+      // missing (deleted) notes, so walk the workspace subtree level by level instead.
+      if (recursive && data.truncated) {
+        return await this.walkTree(treeSha, '', (path) => path === 'undone' || path.startsWith('undone/'));
+      }
+
       return data.tree.map((entry) => ({
         path: entry.path,
         mode: entry.mode,
@@ -415,6 +422,36 @@ export class GitHubGitDataClient {
       }
       throw err;
     }
+  }
+
+  /** Non-recursive walk of the tree, limited to paths accepted by `include`. */
+  private async walkTree(
+    treeSha: string,
+    prefix: string,
+    include: (path: string) => boolean,
+  ): Promise<GitHubTreeItem[]> {
+    const { data } = await this.request<RawGitHubTree>(
+      `/repos/${this.owner}/${this.repo}/git/trees/${encodeURIComponent(treeSha)}`
+    );
+    if (data.truncated) {
+      throw new Error(`Git tree ${prefix || '/'} is too large to list`);
+    }
+    const items: GitHubTreeItem[] = [];
+    for (const entry of data.tree) {
+      const path = prefix ? `${prefix}/${entry.path}` : entry.path;
+      if (!include(path)) continue;
+      items.push({
+        path,
+        mode: entry.mode,
+        type: entry.type,
+        sha: entry.sha,
+        ...(typeof entry.size === 'number' ? { size: entry.size } : {}),
+      });
+      if (entry.type === 'tree') {
+        items.push(...(await this.walkTree(entry.sha, path, include)));
+      }
+    }
+    return items;
   }
 
   /**

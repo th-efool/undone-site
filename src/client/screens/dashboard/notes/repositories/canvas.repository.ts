@@ -14,8 +14,13 @@ export type SaveResult =
   | { ok: true; trimmed: true; droppedFileIds: string[]; reason: string }
   | { ok: false; error: string };
 
+/** Minimum interval between crash-buffer writes for one note. */
+const EDITOR_BUFFER_THROTTLE_MS = 1000;
+
 export class CanvasRepository {
   private activeUserId: string | null = null;
+  private pendingBuffers = new Map<string, { userId: string; scene: CanvasSceneData }>();
+  private bufferTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   setActiveUserId(userId: string | null): void {
     this.activeUserId = userId;
@@ -85,11 +90,7 @@ export class CanvasRepository {
   }
 
   private getEffectiveUserId(): string {
-    if (this.activeUserId) return this.activeUserId;
-    if (typeof window !== 'undefined' && (window as any).__UNDONE_ACTIVE_USER_ID__) {
-      return (window as any).__UNDONE_ACTIVE_USER_ID__;
-    }
-    return 'local-user';
+    return this.activeUserId || 'local-user';
   }
 
   async load(noteId: string): Promise<CanvasDocument | null> {
@@ -122,11 +123,26 @@ export class CanvasRepository {
               }
             }
 
-            const rehydratedScene: CanvasSceneData = {
+            let rehydratedScene: CanvasSceneData = {
               elements: rawCanvasData.elements || [],
               appState: rawCanvasData.appState || {},
               files,
             };
+
+            // Crash recovery: an editor buffer newer than the committed note holds edits made
+            // after the last commit (tab closed or crashed inside the save debounce).
+            const buffer = await workspace.getRepository().getPersistedEditorBuffer(noteId).catch(() => null);
+            const buffered = buffer?.bufferPayload as Partial<CanvasSceneData> | undefined;
+            if (
+              buffer?.isDirty && Array.isArray(buffered?.elements) &&
+              (!note.updatedAt || buffer.lastKeystrokeAt > note.updatedAt)
+            ) {
+              rehydratedScene = {
+                elements: buffered.elements,
+                appState: buffered.appState || rehydratedScene.appState,
+                files: { ...files, ...(buffered.files || {}) },
+              };
+            }
 
             return {
               noteId,
@@ -193,7 +209,10 @@ export class CanvasRepository {
         } catch {
           sceneObj = { elements: [], appState: {}, files: {} };
         }
-        await workspace.saveCanvasScene(doc.noteId, sceneObj, meta);
+        const receipt = await workspace.saveCanvasScene(doc.noteId, sceneObj, meta);
+        if (receipt.ok) this.clearBackup(doc.noteId);
+      } else {
+        this.clearBackup(doc.noteId);
       }
     } catch (e) {
       console.warn('[canvas] Legacy migration notice:', e);
@@ -226,14 +245,8 @@ export class CanvasRepository {
         const receipt = await workspace.saveCanvasScene(doc.noteId, sceneObj, meta);
 
         if (receipt.ok) {
-          // Maintain a lightweight, non-bloated emergency backup in localStorage
-          try {
-            const strippedFiles: Record<string, unknown> = {};
-            const sceneCopy = { ...sceneObj, files: strippedFiles };
-            const backupDoc = { ...doc, scene: JSON.stringify(sceneCopy) };
-            window.localStorage.setItem(this.getBackupKey(doc.noteId), JSON.stringify(backupDoc));
-          } catch {}
-
+          // The commit also cleared the IndexedDB editor buffer; drop retired localStorage copies.
+          this.clearBackup(doc.noteId);
           return { ok: true, trimmed: false };
         }
         return { ok: false, error: receipt.error || 'Canvas could not be committed to local storage' };
@@ -268,33 +281,40 @@ export class CanvasRepository {
    * and updates live in-memory editor buffer in LocalWorkspace.
    * NEVER throws.
    */
-  saveImmediate(noteId: string, scene: CanvasSceneData, schemaVersion: number): void {
+  saveImmediate(noteId: string, scene: CanvasSceneData, _schemaVersion?: number, flush = false): void {
     if (typeof window === 'undefined') return;
-
-    const userId = this.getEffectiveUserId();
-    if (userId) {
-      try {
-        const workspace = LocalWorkspace.getLocalWorkspace(userId);
-        workspace.updateCanvasEditorBuffer(noteId, scene);
-      } catch {}
+    // The IndexedDB editor buffer is the crash buffer (U9). Writes are throttled so large
+    // scenes with images are not cloned and stored on every pointer move.
+    this.pendingBuffers.set(noteId, { userId: this.getEffectiveUserId(), scene });
+    if (flush) {
+      this.writeBuffer(noteId);
+      return;
     }
-
-    try {
-      const doc: CanvasDocument = {
-        noteId,
-        scene: JSON.stringify(scene),
-        schemaVersion,
-        savedAt: new Date().toISOString(),
-      };
-      window.localStorage.setItem(this.getBackupKey(noteId), JSON.stringify(doc));
-    } catch {}
+    if (!this.bufferTimers.has(noteId)) {
+      this.bufferTimers.set(noteId, setTimeout(() => this.writeBuffer(noteId), EDITOR_BUFFER_THROTTLE_MS));
+    }
   }
 
-  /** Remove emergency backup after a successful primary save (cleanup). */
+  private writeBuffer(noteId: string): void {
+    const timer = this.bufferTimers.get(noteId);
+    if (timer) clearTimeout(timer);
+    this.bufferTimers.delete(noteId);
+    const pending = this.pendingBuffers.get(noteId);
+    this.pendingBuffers.delete(noteId);
+    if (!pending) return;
+    try {
+      LocalWorkspace.getLocalWorkspace(pending.userId).updateCanvasEditorBuffer(noteId, pending.scene);
+    } catch (error) {
+      console.warn('[canvas] Could not stage the editor buffer:', error);
+    }
+  }
+
+  /** Removes the retired localStorage scene copies for a note once IndexedDB has it. */
   clearBackup(noteId: string): void {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.removeItem(this.getBackupKey(noteId));
+      window.localStorage.removeItem(this.getKey(noteId));
     } catch {
       // ignore
     }

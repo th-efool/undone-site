@@ -242,6 +242,8 @@ export class PersonalWorkspaceDatabase {
   private isInitialized = false;
   private persistenceError: LocalPersistenceError | null = null;
   private transactionQueue: Promise<void> = Promise.resolve();
+  private byteSizes = new Map<StoreName, Map<string, number>>();
+  private totalBytes: number | null = null;
 
   constructor(
     userIdOrDbName: string,
@@ -303,7 +305,23 @@ export class PersonalWorkspaceDatabase {
           }
         };
 
+        // S16: an older tab holding the previous schema version blocks the upgrade. Fail
+        // visibly after a grace period instead of leaving the app loading forever.
+        let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+        request.onblocked = () => {
+          console.warn(`IndexedDB upgrade for ${this.dbName} is blocked by another open tab`);
+          blockedTimer = setTimeout(() => {
+            if (this.isInitialized) return;
+            this.persistenceError = new LocalPersistenceError(
+              'Another Undone tab is blocking a storage update. Close other Undone tabs and reload this page.',
+            );
+            this.isInitialized = true;
+            resolve();
+          }, 10_000);
+        };
+
         request.onsuccess = (event) => {
+          if (blockedTimer) clearTimeout(blockedTimer);
           this.idb = (event.target as IDBOpenDBRequest).result;
           this.idb.onversionchange = () => {
             // Another tab is upgrading the schema: release the handle and reopen lazily
@@ -315,6 +333,7 @@ export class PersonalWorkspaceDatabase {
 
           this.hydrateFromIndexedDB()
             .then(() => {
+              this.totalBytes = null; // stores changed: rebuild the byte index lazily
               this.isInitialized = true;
               resolve();
             })
@@ -374,6 +393,55 @@ export class PersonalWorkspaceDatabase {
     });
   }
 
+  /**
+   * Re-reads every store from IndexedDB after another tab committed changes (S1). Without
+   * this each tab keeps the copy it hydrated at startup and works on stale data. Runs in the
+   * transaction queue and swaps the stores only after a complete read.
+   */
+  async rehydrate(): Promise<void> {
+    if (this.useMemory || !this.idb) return;
+    await this.runExclusive(async () => {
+      const idb = this.idb;
+      if (!idb) return;
+      const names = (Array.from(idb.objectStoreNames) as StoreName[]).filter((name) => ALL_STORE_NAMES.includes(name));
+      if (!names.length) return;
+      const fresh = new Map<StoreName, Map<string, unknown>>();
+      await new Promise<void>((resolve, reject) => {
+        const tx = idb.transaction(names, 'readonly');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Rehydration error'));
+        tx.onabort = () => reject(new Error('Rehydration aborted'));
+        for (const name of names) {
+          const map = new Map<string, unknown>();
+          fresh.set(name, map);
+          tx.objectStore(name).openCursor().onsuccess = (event) => {
+            const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
+            if (cursor) {
+              map.set(String(cursor.key), cursor.value);
+              cursor.continue();
+            }
+          };
+        }
+      });
+      for (const [name, map] of fresh) this.stores.set(name, map);
+      this.totalBytes = null;
+    });
+  }
+
+  private async runExclusive<R>(fn: () => Promise<R>): Promise<R> {
+    const previous = this.transactionQueue;
+    let release!: () => void;
+    this.transactionQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
   setQuotaBytes(bytes: number) {
     this.maxQuotaBytes = bytes;
   }
@@ -388,13 +456,28 @@ export class PersonalWorkspaceDatabase {
   }
 
   calculateStorageBytes(): number {
-    let bytes = 0;
-    for (const [, store] of this.stores) {
-      for (const [, val] of store) {
-        bytes += calculateObjectBytes(val);
+    return this.ensureByteIndex();
+  }
+
+  /**
+   * Byte size per record, built once and then updated per committed key (S13). The quota
+   * check used to serialize the whole workspace on every write, making saves O(workspace).
+   */
+  private ensureByteIndex(): number {
+    if (this.totalBytes !== null) return this.totalBytes;
+    let total = 0;
+    this.byteSizes = new Map();
+    for (const [name, store] of this.stores) {
+      const sizes = new Map<string, number>();
+      for (const [key, val] of store) {
+        const bytes = calculateObjectBytes(val);
+        sizes.set(key, bytes);
+        total += bytes;
       }
+      this.byteSizes.set(name, sizes);
     }
-    return bytes;
+    this.totalBytes = total;
+    return total;
   }
 
   /**
@@ -407,17 +490,7 @@ export class PersonalWorkspaceDatabase {
     mode: 'readonly' | 'readwrite',
     fn: (ctx: TransactionContext) => Promise<R> | R,
   ): Promise<R> {
-    const previous = this.transactionQueue;
-    let release!: () => void;
-    this.transactionQueue = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
-    try {
-      return await this.runTransactionExclusive(storeNames, mode, fn);
-    } finally {
-      release();
-    }
+    return this.runExclusive(() => this.runTransactionExclusive(storeNames, mode, fn));
   }
 
   private async runTransactionExclusive<R>(
@@ -528,11 +601,19 @@ export class PersonalWorkspaceDatabase {
     }
 
     if (mode === 'readwrite') {
-      let stagedTotalBytes = 0;
-      for (const [sName, store] of this.stores) {
-        const stagedStore = staging.get(sName) || store;
-        for (const [, val] of stagedStore) {
-          stagedTotalBytes += calculateObjectBytes(val);
+      // Incremental quota accounting: only the keys this transaction touches are measured.
+      let stagedTotalBytes = this.ensureByteIndex();
+      const sizeUpdates: Array<{ store: StoreName; key: string; bytes: number | null }> = [];
+      for (const sName of storeNames) {
+        const sizes = this.byteSizes.get(sName) ?? new Map<string, number>();
+        for (const key of stagedDeletions.get(sName) ?? []) {
+          stagedTotalBytes -= sizes.get(key) ?? 0;
+          sizeUpdates.push({ store: sName, key, bytes: null });
+        }
+        for (const [key, val] of stagedPuts.get(sName) ?? []) {
+          const bytes = calculateObjectBytes(val);
+          stagedTotalBytes += bytes - (sizes.get(key) ?? 0);
+          sizeUpdates.push({ store: sName, key, bytes });
         }
       }
 
@@ -608,6 +689,16 @@ export class PersonalWorkspaceDatabase {
       for (const [name, stagedStore] of staging) {
         this.stores.set(name, stagedStore);
       }
+      for (const update of sizeUpdates) {
+        let sizes = this.byteSizes.get(update.store);
+        if (!sizes) {
+          sizes = new Map();
+          this.byteSizes.set(update.store, sizes);
+        }
+        if (update.bytes === null) sizes.delete(update.key);
+        else sizes.set(update.key, update.bytes);
+      }
+      this.totalBytes = stagedTotalBytes;
     }
 
     return result;

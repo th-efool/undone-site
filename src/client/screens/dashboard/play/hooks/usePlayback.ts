@@ -1262,27 +1262,13 @@ export function usePlayback() {
   const saveNotes = useCallback(async (notes: string) => {
     if (!activeChunkId) return;
     setNotesText(notes);
+    // Lesson notes are stored per chunk in this browser. They are deliberately not sent to
+    // /api/workspace/notes: that endpoint stores the whole /notes workspace snapshot, and
+    // a lesson-note body there overwrote the user's notebooks.
     if (typeof window !== 'undefined') {
       localStorage.setItem(`sidequest_note_${activeChunkId}`, notes);
     }
-
-    // Sync to workspace notes API in background
-    try {
-      await fetch('/api/workspace/notes', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chunkId: activeChunkId,
-          lessonTitle: activeItem?.lessonTitle,
-          content: notes,
-          updatedAt: new Date().toISOString(),
-        }),
-      });
-    } catch (err) {
-      // Graceful offline fallback
-      console.warn('Notes saved locally; cloud sync failed', err);
-    }
-  }, [activeChunkId, activeItem?.lessonTitle]);
+  }, [activeChunkId]);
 
   const timelineProgress = Math.min(100, Math.max(0, (currentTimeSeconds / Math.max(1, chunkDurationSeconds)) * 100));
   const hasNext = currentIndex < feedItems.length - 1;

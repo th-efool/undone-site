@@ -48,6 +48,7 @@ function createMockNotesModel(overrides?: Partial<UseNotesResult>): UseNotesResu
 
   return {
     userId: null,
+    sessionReady: true,
     state: {
       notebooks: [notebook],
       notes: [],

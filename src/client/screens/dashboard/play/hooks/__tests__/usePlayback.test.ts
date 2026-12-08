@@ -539,9 +539,9 @@ describe('persisted player notes and bookmarks (ISSUE-4)', () => {
     expect(result.current.notesText).toBe('Notes on chunk A');
     expect(localStorage.getItem('sidequest_note_chunk-A')).toBe('Notes on chunk A');
 
-    // Verify background workspace notes PATCH API call
+    // Lesson notes never overwrite the /notes workspace snapshot.
     const notesPatchCalls = fetchMock.mock.calls.filter((c: any[]) => typeof c[0] === 'string' && c[0].includes('/api/workspace/notes'));
-    expect(notesPatchCalls).toHaveLength(1);
+    expect(notesPatchCalls).toHaveLength(0);
 
     // Navigate to chunk B
     await act(async () => {

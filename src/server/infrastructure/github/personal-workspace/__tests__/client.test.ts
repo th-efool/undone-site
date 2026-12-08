@@ -406,6 +406,41 @@ describe('GitHubGitDataClient', () => {
       const result = await client.getTree('missing_tree');
       expect(result).toBeNull();
     });
+
+    it('walks the undone/ subtree when the recursive listing is truncated (S12)', async () => {
+      const client = new GitHubGitDataClient({ repoFullName: 'user/repo', token: 'token' });
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+
+      mockFetch
+        // Recursive listing: truncated, only part of the repository.
+        .mockResolvedValueOnce(json({ sha: 'root', truncated: true, tree: [
+          { path: 'README.md', mode: '100644', type: 'blob', sha: 'r1' },
+        ] }))
+        // Root, non-recursive.
+        .mockResolvedValueOnce(json({ sha: 'root', tree: [
+          { path: 'README.md', mode: '100644', type: 'blob', sha: 'r1' },
+          { path: 'undone', mode: '040000', type: 'tree', sha: 'undone-tree' },
+          { path: 'big-unrelated', mode: '040000', type: 'tree', sha: 'other-tree' },
+        ] }))
+        // undone/
+        .mockResolvedValueOnce(json({ sha: 'undone-tree', tree: [
+          { path: 'manifest.json', mode: '100644', type: 'blob', sha: 'm1', size: 10 },
+          { path: 'notes', mode: '040000', type: 'tree', sha: 'notes-tree' },
+        ] }))
+        // undone/notes/
+        .mockResolvedValueOnce(json({ sha: 'notes-tree', tree: [
+          { path: 'n1.json', mode: '100644', type: 'blob', sha: 'n1', size: 20 },
+        ] }));
+
+      const items = await client.getTree('root', true);
+
+      expect(items?.map((item) => item.path)).toEqual([
+        'undone', 'undone/manifest.json', 'undone/notes', 'undone/notes/n1.json',
+      ]);
+      // The unrelated subtree is never listed.
+      expect(mockFetch).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe('Commit operations (createCommit, getCommit)', () => {

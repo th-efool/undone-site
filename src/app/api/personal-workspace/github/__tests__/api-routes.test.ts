@@ -757,6 +757,23 @@ describe('Personal Workspace GitHub API Routes', () => {
       expect(data.notebooks).toEqual([]);
     });
 
+    it('answers unchanged without reading the tree when the head equals ?since (S4)', async () => {
+      const cookie = await createCookieHeader();
+      vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('head-unchanged-sha');
+      const commitSpy = vi.spyOn(GitHubGitDataClient.prototype, 'getCommit');
+      const treeSpy = vi.spyOn(GitHubGitDataClient.prototype, 'getTree');
+
+      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/pull?since=head-unchanged-sha', {
+        headers: { cookie },
+      });
+      const res = await getPull(req);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, unchanged: true, commitSha: 'head-unchanged-sha' });
+      expect(commitSpy).not.toHaveBeenCalled();
+      expect(treeSpy).not.toHaveBeenCalled();
+    });
+
     it('successfully pulls and reconstructs manifest, notebooks, notes, and assets', async () => {
       const cookie = await createCookieHeader();
 

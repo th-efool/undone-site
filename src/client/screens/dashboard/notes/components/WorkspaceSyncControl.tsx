@@ -6,10 +6,10 @@ import { SyncStatusBadge } from '@/src/client/personal-workspace/ui/sync-status-
 import { ConnectGitHubModal, Github } from '@/src/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/client/personal-workspace/local/facade';
 import { SyncCoordinator } from '@/src/client/personal-workspace/sync/coordinator';
-import { openGitHubConnectPopup } from '@/src/client/personal-workspace/github/connect-popup';
+import { acquireSyncLeadership } from '@/src/client/personal-workspace/sync/leader';
+import { describeConnectError, openGitHubConnectPopup } from '@/src/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/shared/personal-workspace/contracts';
 import { notesRepository } from '../repositories/notes.repository';
-import { canvasRepository } from '../repositories/canvas.repository';
 import type { NotesStateEntity } from '../models/notes.models';
 
 interface GitHubStatusInfo {
@@ -38,10 +38,6 @@ export function WorkspaceSyncControl({
   isSavingLocal?: boolean;
 }) {
   const activeUserId = userId || 'local-user';
-  canvasRepository.setActiveUserId(activeUserId);
-  if (typeof window !== 'undefined') {
-    (window as unknown as Record<string, unknown>).__UNDONE_ACTIVE_USER_ID__ = activeUserId;
-  }
   const [githubStatus, setGithubStatus] = useState<GitHubStatusInfo | null>(null);
   const githubStatusRef = useRef<GitHubStatusInfo | null>(null);
   githubStatusRef.current = githubStatus;
@@ -54,6 +50,7 @@ export function WorkspaceSyncControl({
   const localCommitUnsubscribeRef = useRef<(() => void) | null>(null);
   const commitSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bootstrapPromiseRef = useRef<Promise<void> | null>(null);
+  const leadershipReleaseRef = useRef<(() => void) | null>(null);
 
   // 1. Fetch remote GitHub connection status
   const fetchStatus = useCallback(async () => {
@@ -78,18 +75,8 @@ export function WorkspaceSyncControl({
   const bootstrapWorkspace = useCallback((facade: ReturnType<typeof getLocalWorkspace>) => {
     if (!bootstrapPromiseRef.current) {
       bootstrapPromiseRef.current = (async () => {
+        // notesRepository.load() performs the one-time legacy import into IndexedDB.
         await facade.open({ userId: activeUserId });
-        const localSnapshot = await facade.getRepository().getSyncSnapshot();
-        if (
-          localSnapshot.notebooks.length === 0 && localSnapshot.notes.length === 0 &&
-          localSnapshot.assets.length === 0 && localSnapshot.schedules.length === 0 &&
-          localSnapshot.outbox.length === 0
-        ) {
-          const initialState = notesRepository.getInitialState(activeUserId);
-          if (initialState.notes.length > 0 || initialState.notebooks.length > 0) {
-            await notesRepository.migrateLegacyState(initialState, activeUserId);
-          }
-        }
       })().catch((error) => {
         bootstrapPromiseRef.current = null;
         throw error;
@@ -100,22 +87,34 @@ export function WorkspaceSyncControl({
 
   const startCoordinator = useCallback((facade: ReturnType<typeof getLocalWorkspace>) => {
     if (coordinatorRef.current) return coordinatorRef.current;
-    const coordinator = new SyncCoordinator(facade.getRepository(), { autoSyncIntervalMs: 20000 });
+    const coordinator = new SyncCoordinator(facade.getRepository(), { autoSyncIntervalMs: 60000 });
     coordinatorRef.current = coordinator;
     coordinatorUnsubscribeRef.current = coordinator.subscribe((summary) => setSyncSummary(summary));
-    localCommitUnsubscribeRef.current = facade.getRepository().onSaveSuccess(() => {
-      if (commitSyncTimerRef.current) clearTimeout(commitSyncTimerRef.current);
-      commitSyncTimerRef.current = setTimeout(() => {
-        commitSyncTimerRef.current = null;
-        void coordinator.syncNow();
-      }, 150);
+    // Only the leader tab syncs automatically (S9). Follower commits reach it through the
+    // workspace channel as external changes.
+    leadershipReleaseRef.current = acquireSyncLeadership(activeUserId, () => {
+      const requestSync = () => {
+        if (commitSyncTimerRef.current) clearTimeout(commitSyncTimerRef.current);
+        commitSyncTimerRef.current = setTimeout(() => {
+          commitSyncTimerRef.current = null;
+          void coordinator.syncNow();
+        }, 1500);
+      };
+      const unsubscribeSave = facade.getRepository().onSaveSuccess(requestSync);
+      const unsubscribeExternal = facade.onExternalChange(requestSync);
+      localCommitUnsubscribeRef.current = () => {
+        unsubscribeSave();
+        unsubscribeExternal();
+      };
+      coordinator.startAutoSync();
+      void coordinator.syncNow();
     });
-    coordinator.startAutoSync();
-    void coordinator.syncNow();
     return coordinator;
-  }, []);
+  }, [activeUserId]);
 
   const stopCoordinator = useCallback(() => {
+    leadershipReleaseRef.current?.();
+    leadershipReleaseRef.current = null;
     coordinatorUnsubscribeRef.current?.();
     coordinatorUnsubscribeRef.current = null;
     localCommitUnsubscribeRef.current?.();
@@ -250,8 +249,12 @@ export function WorkspaceSyncControl({
         console.warn('[WorkspaceSyncControl] Local workspace error:', err);
       });
 
-    // Handle return from redirect OAuth flow (?github_connected=true)
-    if (typeof window !== 'undefined' && window.location.search.includes('github_connected=true')) {
+    // Handle return from the full-page connect flow (?github_connected=true) or a GitHub
+    // settings visit (?github=reconnect). Status is fetched on mount, so only tidy the URL.
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('github_connected=true') || window.location.search.includes('github='))
+    ) {
       const newUrl = window.location.pathname;
       window.history.replaceState({}, '', newUrl);
     }
@@ -306,7 +309,7 @@ export function WorkspaceSyncControl({
         void handleNewGitHubConnection({ repoFullName: resolvedRepo });
       },
       onError: (message) => {
-        setOauthError(message.description || message.error || 'GitHub authorization failed');
+        setOauthError(describeConnectError(message.error));
         setIsOAuthLoading(false);
       },
       onClosedWithoutResult: () => {
