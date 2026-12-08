@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { GitHubApiError, GitHubGitDataClient } from '@/src/server/infrastructure/github/personal-workspace';
+import { validateAssetRecord } from '@/src/shared/personal-workspace/serialization';
+import {
+  GitHubCredentialsUnavailableError,
+  githubUnavailableResponse,
+  resolveAuthUser,
+  resolveCredentials,
+} from '../vault';
+
+export const maxDuration = 30;
+
+/**
+ * S6: uploads one asset as a Git blob so publish requests stay small.
+ * The returned blob SHA is passed to `publish` as an `assetRefs` entry.
+ */
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const user = await resolveAuthUser(req);
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  let credentials: Awaited<ReturnType<typeof resolveCredentials>>;
+  try {
+    credentials = await resolveCredentials(req, user.id);
+  } catch (err) {
+    if (err instanceof GitHubCredentialsUnavailableError) return githubUnavailableResponse(err);
+    throw err;
+  }
+  if (!credentials) {
+    return NextResponse.json({ error: 'Not connected to GitHub personal workspace' }, { status: 400 });
+  }
+
+  let asset;
+  try {
+    const body = (await req.json()) as { asset?: unknown };
+    asset = validateAssetRecord(body?.asset, { isChunked: true });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : 'Invalid asset' },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const client = new GitHubGitDataClient({ token: credentials.token, repoFullName: credentials.repoFullName });
+    let gitSha: string;
+    try {
+      gitSha = await client.createBlob(asset.base64Data);
+    } catch (err) {
+      // An empty repository rejects blob creation until it has a first commit.
+      if (!(err instanceof GitHubApiError) || err.status !== 409) throw err;
+      await client.bootstrapEmptyRepo();
+      gitSha = await client.createBlob(asset.base64Data);
+    }
+    return NextResponse.json({ ok: true, id: asset.id, hash: asset.hash, gitSha });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : 'Failed to upload asset' },
+      { status: 502 },
+    );
+  }
+}

@@ -33,6 +33,7 @@ import {
   canonicalJsonStringify,
   computeSha256,
   MAX_GITHUB_PUBLISH_BODY_BYTES,
+  collectReferencedAssetIds,
   validateAssetRecord,
   validateWorkspaceAssetDependencies,
 } from '@/src/shared/personal-workspace/serialization';
@@ -199,6 +200,57 @@ export class SyncCoordinator {
       return (await this.repo.getPendingOutbox()) as OutboxMutation[];
     }
     return [];
+  }
+
+  /**
+   * S5: publish only records named by the outbox (the server keeps everything else from the
+   * previous manifest). A first publish, or one without a known remote manifest, sends everything.
+   * Assets already on the remote (by content hash) are never re-sent.
+   */
+  private buildPublishDelta(
+    snapshot: Awaited<ReturnType<SyncCoordinator['getLocalSnapshot']>>,
+    mutations: OutboxMutation[],
+    fullPublish: boolean,
+  ) {
+    const remoteAssetHashes = new Set((this.lastPulledSnapshot?.assets ?? []).map((asset) => asset.hash));
+    const full = fullPublish || !this.lastPulledSnapshot;
+    const changed = { notebook: new Set<string>(), note: new Set<string>(), asset: new Set<string>(), schedule: new Set<string>() };
+    let scheduleTouched = false;
+    for (const mutation of mutations) {
+      if (mutation.entityType === 'schedule') scheduleTouched = true;
+      if (mutation.mutationType !== 'delete') changed[mutation.entityType]?.add(mutation.entityId);
+    }
+    const notebooks = full ? snapshot.notebooks : snapshot.notebooks.filter((nb) => changed.notebook.has(nb.id));
+    const notes = full ? snapshot.notes : snapshot.notes.filter((note) => changed.note.has(note.id));
+    // Schedules are stored in one file, so any schedule change re-sends the whole list.
+    const schedules = full || scheduleTouched ? snapshot.schedules : [];
+    const neededAssetIds = new Set(changed.asset);
+    for (const note of notes) for (const ref of collectReferencedAssetIds(note)) neededAssetIds.add(ref);
+    const assets = snapshot.assets.filter(
+      (asset) =>
+        (full || neededAssetIds.has(asset.id) || neededAssetIds.has(asset.hash)) &&
+        !remoteAssetHashes.has(asset.hash),
+    );
+    return { notebooks, notes, schedules, assets };
+  }
+
+  /** S6: each asset goes up in its own request, so publish bodies stay small. */
+  private async uploadAssets(assets: AssetRecord[]) {
+    const refs: Array<{ id: string; hash: string; mimeType: AssetRecord['mimeType']; gitSha: string }> = [];
+    for (const asset of assets) {
+      const res = await this.fetchFn(`${this.baseUrl}/api/personal-workspace/github/assets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ asset }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; gitSha?: string; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.gitSha) {
+        if (res.status === 400) throw new NonRetryableSyncError(data?.error || 'An image could not be uploaded.');
+        throw new Error(data?.error || `Asset upload failed (${res.status})`);
+      }
+      refs.push({ id: asset.id, hash: asset.hash, mimeType: asset.mimeType, gitSha: data.gitSha });
+    }
+    return refs;
   }
 
   private async getLocalSnapshot() {
@@ -580,14 +632,17 @@ export class SyncCoordinator {
       }
 
       const publishUrl = `${this.baseUrl}/api/personal-workspace/github/publish`;
+      const delta = this.buildPublishDelta(snapshot, mutations, needsInitialPublish);
+      const assetRefs = await this.uploadAssets(delta.assets);
       const publishPayload = {
         expectedRemoteCommitSha: this.lastRemoteCommitSha,
         mutations,
+        assetRefs,
         state: {
-          notebooks: snapshot.notebooks,
-          notes: snapshot.notes,
-          assets: snapshot.assets,
-          schedules: snapshot.schedules,
+          notebooks: delta.notebooks,
+          notes: delta.notes,
+          assets: [],
+          schedules: delta.schedules,
         },
       };
       const publishBody = JSON.stringify(publishPayload);

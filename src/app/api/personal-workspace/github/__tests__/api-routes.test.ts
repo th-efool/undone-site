@@ -610,6 +610,47 @@ describe('Personal Workspace GitHub API Routes', () => {
       expect(commitSpy).not.toHaveBeenCalled();
     });
 
+    it('reuses unchanged blobs and uploaded asset refs instead of creating blobs (S5/S6)', async () => {
+      const cookie = await createCookieHeader();
+      const notebookContent = canonicalJsonStringify(sampleNotebook);
+      const previousManifest = {
+        manifestVersion: 1, workspaceId: testUserId,
+        notebooks: [{ id: sampleNotebook.id, path: `undone/notebooks/${sampleNotebook.id}.json`, hash: computeSha256(notebookContent) }],
+        notes: [], assets: [],
+      };
+      vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('head-sha');
+      vi.spyOn(GitHubGitDataClient.prototype, 'getCommit').mockResolvedValue({
+        sha: 'head-sha', treeSha: 'base-tree', parentShas: [], message: 'm', committedAt: '2026-10-27T10:00:00.000Z',
+      });
+      vi.spyOn(GitHubGitDataClient.prototype, 'getTree').mockResolvedValue([
+        { path: 'undone/manifest.json', mode: '100644', type: 'blob', sha: 'sha-manifest' },
+      ]);
+      vi.spyOn(GitHubGitDataClient.prototype, 'getBlob').mockResolvedValue({
+        sha: 'sha-manifest', byteLength: 1,
+        contentBase64: Buffer.from(JSON.stringify(previousManifest)).toString('base64'),
+      });
+      const createBlob = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob').mockResolvedValue('blob-sha');
+      const createTree = vi.spyOn(GitHubGitDataClient.prototype, 'createTree').mockResolvedValue('new-tree');
+      vi.spyOn(GitHubGitDataClient.prototype, 'createCommit').mockResolvedValue('new-commit');
+      vi.spyOn(GitHubGitDataClient.prototype, 'updateRef').mockResolvedValue({ ok: true, status: 200 });
+
+      const res = await postPublish(new NextRequest('http://localhost:3000/api/personal-workspace/github/publish', {
+        method: 'POST', headers: { cookie },
+        body: JSON.stringify({
+          expectedRemoteCommitSha: 'head-sha',
+          assetRefs: [{ id: sampleAsset.id, hash: sampleAsset.hash, mimeType: 'image/png', gitSha: 'd'.repeat(40) }],
+          state: { notebooks: [sampleNotebook], notes: [], assets: [] },
+        }),
+      }));
+
+      expect(res.status).toBe(200);
+      // Only the manifest blob is created: the notebook is unchanged and the asset was pre-uploaded.
+      expect(createBlob).toHaveBeenCalledTimes(1);
+      const entries = createTree.mock.calls[0][1] as Array<{ path: string; sha: string | null }>;
+      expect(entries.some((entry) => entry.path.startsWith('undone/notebooks/'))).toBe(false);
+      expect(entries.find((entry) => entry.path.startsWith('undone/assets/'))?.sha).toBe('d'.repeat(40));
+    });
+
     it('rejects a canvas with a missing asset before creating Git objects', async () => {
       const cookie = await createCookieHeader();
       const createBlob = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob');

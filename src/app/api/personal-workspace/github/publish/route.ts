@@ -34,9 +34,18 @@ import {
 } from '../vault';
 import { buildPublishCommitMessage } from './commit-message';
 
+/** An asset already uploaded as a Git blob via `POST /assets` (S6). */
+interface PublishAssetRef {
+  id: string;
+  hash: string;
+  mimeType: AssetRecord['mimeType'];
+  gitSha: string;
+}
+
 interface PublishRequestBody {
   expectedRemoteCommitSha?: string | null;
   mutations?: OutboxMutation[];
+  assetRefs?: PublishAssetRef[];
   state?: {
     notebooks?: NotebookRecord[];
     notes?: NoteRecord[];
@@ -94,6 +103,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const notebooks = body.state.notebooks || [];
   const notes = body.state.notes || [];
   const assets = body.state.assets || [];
+  const assetRefs = (body.assetRefs || []).filter(
+    (ref) => ref && typeof ref.id === 'string' && /^[0-9a-f]{64}$/.test(ref.hash) && /^[0-9a-f]{40}$/.test(ref.gitSha),
+  );
   try {
     let assetBytes = 0;
     for (const asset of assets) {
@@ -103,7 +115,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (assetBytes > MAX_PUBLICATION_GROUP_BYTES) {
       return NextResponse.json({ ok: false, error: 'Workspace assets exceed the supported publication size; local edits remain available.' }, { status: 413 });
     }
-    validateWorkspaceAssetDependencies(notes, assets);
+    // With no previous commit every referenced asset must be in this request.
+    if (!body.expectedRemoteCommitSha) {
+      validateWorkspaceAssetDependencies(notes, [
+        ...assets,
+        ...assetRefs.map((ref) => ({ id: ref.id, hash: ref.hash }) as AssetRecord),
+      ]);
+    }
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Workspace assets failed validation' },
@@ -138,6 +156,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       baseTreeSha = parentCommit.treeSha;
     }
 
+    // The client sends only changed records (S5); unchanged ones come from the previous manifest.
+    const previous = baseTreeSha ? await readPreviousManifest(client, baseTreeSha) : null;
+    try {
+      const available = [
+        ...assets,
+        ...assetRefs.map((ref) => ({ id: ref.id, hash: ref.hash })),
+        ...(previous?.assets ?? []).map((entry) => ({ id: entry.id, hash: entry.sha256 })),
+      ] as AssetRecord[];
+      validateWorkspaceAssetDependencies(notes, available);
+    } catch (err) {
+      return NextResponse.json(
+        { ok: false, error: err instanceof Error ? err.message : 'Workspace assets failed validation' },
+        { status: 400 },
+      );
+    }
+    const previousAssetPaths = new Set((previous?.assets ?? []).map((entry) => entry.path));
+    const previousNotebookHash = new Map((previous?.notebooks ?? []).map((entry) => [entry.id, entry]));
+    const previousNoteHash = new Map((previous?.notes ?? []).map((entry) => [entry.id, entry]));
+    // Bootstrapping an empty repository must happen once, so blobs are created serially until a head exists.
+    const blobConcurrency = effectiveExpectedHead ? 4 : 1;
+
     const createBlobSafe = async (contentBase64: string): Promise<string> => {
       try {
         return await client.createBlob(contentBase64);
@@ -160,79 +199,55 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const manifestAssets: ManifestAssetEntry[] = [];
     const manifestSchedules: ManifestScheduleEntry[] = [];
 
-    // 1. Upload new asset blobs
-    for (const asset of assets) {
-      const ext = getExtensionForMimeType(asset.mimeType);
-      const path = `undone/assets/${asset.hash}.${ext}`;
+    // 1. Assets are content-addressed: skip any already in the previous manifest; reuse
+    //    blobs uploaded through `POST /assets`; upload the rest inline.
+    const assetPath = (hash: string, mimeType: AssetRecord['mimeType']) =>
+      `undone/assets/${hash}.${getExtensionForMimeType(mimeType)}`;
+    for (const ref of assetRefs) {
+      const path = assetPath(ref.hash, ref.mimeType);
+      if (previousAssetPaths.has(path)) continue;
+      treeEntries.push({ path, mode: '100644', type: 'blob', sha: ref.gitSha });
+      manifestAssets.push({ id: ref.id, path, sha256: ref.hash, gitSha: ref.gitSha, mimeType: ref.mimeType });
+    }
+    const inlineAssets = assets.filter((asset) => !previousAssetPaths.has(assetPath(asset.hash, asset.mimeType)));
+    await mapWithConcurrency(inlineAssets, blobConcurrency, async (asset) => {
+      const path = assetPath(asset.hash, asset.mimeType);
       const sha = await createBlobSafe(asset.base64Data);
+      treeEntries.push({ path, mode: '100644', type: 'blob', sha });
+      manifestAssets.push({ id: asset.id, path, sha256: asset.hash, gitSha: sha, mimeType: asset.mimeType });
+    });
 
-      treeEntries.push({
-        path,
-        mode: '100644',
-        type: 'blob',
-        sha,
-      });
-
-      manifestAssets.push({
-        id: asset.id,
-        path,
-        sha256: asset.hash,
-        gitSha: sha,
-        mimeType: asset.mimeType,
-      });
-    }
-
-    // 2. Build notebook JSON files & blobs
-    for (const nb of notebooks) {
+    // 2. Notebook JSON files; unchanged ones keep their existing blob in the base tree.
+    await mapWithConcurrency(notebooks, blobConcurrency, async (nb) => {
       const content = canonicalJsonStringify(nb);
-      const base64Data = Buffer.from(content, 'utf-8').toString('base64');
-      const sha = await createBlobSafe(base64Data);
-      const path = `undone/notebooks/${nb.id}.json`;
-
-      treeEntries.push({
-        path,
-        mode: '100644',
-        type: 'blob',
-        sha,
-      });
-
-      manifestNotebooks.push({
-        id: nb.id,
-        path,
-        hash: computeSha256(content),
-      });
-    }
-
-    // 3. Build note JSON files & blobs
-    for (const note of notes) {
-      const content = canonicalJsonStringify(note);
-      const base64Data = Buffer.from(content, 'utf-8').toString('base64');
-      const sha = await createBlobSafe(base64Data);
-      const path = `undone/notes/${note.id}.json`;
-
-      treeEntries.push({
-        path,
-        mode: '100644',
-        type: 'blob',
-        sha,
-      });
-
       const hash = computeSha256(content);
-      manifestNotes.push({
-        id: note.id,
-        path,
-        hash,
-        contentType: note.contentType,
-      });
-
-      if (note.contentType === 'canvas') {
-        manifestCanvases.push({
-          noteId: note.id,
-          path,
-          hash,
-        });
+      const path = `undone/notebooks/${nb.id}.json`;
+      const prior = previousNotebookHash.get(nb.id);
+      if (!prior || prior.hash !== hash || prior.path !== path) {
+        const sha = await createBlobSafe(Buffer.from(content, 'utf-8').toString('base64'));
+        treeEntries.push({ path, mode: '100644', type: 'blob', sha });
       }
-    }
+      manifestNotebooks.push({ id: nb.id, path, hash });
+    });
+
+    // 3. Note JSON files; unchanged ones keep their existing blob in the base tree.
+    await mapWithConcurrency(notes, blobConcurrency, async (note) => {
+      const content = canonicalJsonStringify(note);
+      const hash = computeSha256(content);
+      const path = `undone/notes/${note.id}.json`;
+      const prior = previousNoteHash.get(note.id);
+      if (!prior || prior.hash !== hash || prior.path !== path) {
+        const sha = await createBlobSafe(Buffer.from(content, 'utf-8').toString('base64'));
+        treeEntries.push({ path, mode: '100644', type: 'blob', sha });
+      }
+      manifestNotes.push({ id: note.id, path, hash, contentType: note.contentType });
+      if (note.contentType === 'canvas') manifestCanvases.push({ noteId: note.id, path, hash });
+    });
+    // Parallel creation finishes out of order; keep manifests deterministic.
+    manifestNotebooks.sort((a, b) => a.id.localeCompare(b.id));
+    manifestNotes.sort((a, b) => a.id.localeCompare(b.id));
+    manifestCanvases.sort((a, b) => a.noteId.localeCompare(b.noteId));
+    manifestAssets.sort((a, b) => a.path.localeCompare(b.path));
 
     // 4. Build schedule tasks JSON blob
     const schedules = body.state.schedules || [];
@@ -261,8 +276,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     //    from the payload are preserved. Only explicit delete mutations remove records.
     const deletedIds = collectExplicitDeletes(body.mutations);
     const removedPaths: string[] = [];
-    if (baseTreeSha) {
-      const previous = await readPreviousManifest(client, baseTreeSha);
+    {
       if (previous) {
         const keepNotebookIds = new Set(manifestNotebooks.map((entry) => entry.id));
         for (const entry of previous.notebooks) {
@@ -387,7 +401,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-type ExplicitDeletes = Record<'notebook' | 'note' | 'asset' | 'schedule', Set<string>>;
+async function mapWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await worker(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+}
+
+type ExplicitDeletes =Record<'notebook' | 'note' | 'asset' | 'schedule', Set<string>>;
 
 function collectExplicitDeletes(mutations: OutboxMutation[] | undefined): ExplicitDeletes {
   const result: ExplicitDeletes = {
