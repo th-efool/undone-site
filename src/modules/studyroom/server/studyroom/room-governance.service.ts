@@ -2,6 +2,7 @@ import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
 import { roleCan, outranks, roleActionFor, effectiveRoomRole } from '@/src/modules/studyroom/shared/studyroom/permissions';
 import { lockRooms, lockUser } from './room-access';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { emitRoomChange } from './room-change';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
@@ -727,6 +728,62 @@ export const roomGovernanceService = {
   },
 
   /**
+   * Durable owner hands ownership to a successor immediately and steps down (SR-07/08).
+   * Successor: explicit `successorUserId`, else auto-pick (moderator → host → longest-present live participant).
+   * The former owner stays MODERATOR unless `leaving` (then no delegated role is kept).
+   */
+  async stepDownAsOwner(
+    roomId: string,
+    actorUserId: string,
+    options: { successorUserId?: string | null; leaving?: boolean } = {}
+  ): Promise<{ newOwnerId: string }> {
+    return prisma.$transaction(async (tx) => {
+      await lockRooms(tx, [roomId]);
+      const room = await tx.studyRoom.findUnique({ where: { id: roomId } });
+      if (!room) throw new RoomNotFoundError();
+      if (room.ownerId !== actorUserId) {
+        throw new RoomForbiddenError('Only the durable room owner can step down');
+      }
+
+      const successorId = options.successorUserId
+        ? await assertEligibleSuccessor(tx, room, options.successorUserId, actorUserId)
+        : await pickSuccessor(tx, room, actorUserId);
+      if (!successorId) {
+        throw new RoomConflictError('No eligible successor is available. Close the room instead.');
+      }
+
+      await tx.studyRoom.update({
+        where: { id: roomId },
+        data: { ownerId: successorId, revision: { increment: 1 } },
+      });
+      await reassignOwnerRoles(tx, roomId, actorUserId, successorId, actorUserId, !options.leaving);
+      await tx.roomOwnershipTransfer.updateMany({
+        where: { studyRoomId: roomId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+      await tx.roomAuditLog.create({
+        data: {
+          studyRoomId: roomId,
+          actorId: actorUserId,
+          action: 'OWNERSHIP_SUCCEEDED',
+          targetUserId: successorId,
+          details: {
+            previousOwnerId: actorUserId,
+            newOwnerId: successorId,
+            selection: options.successorUserId ? 'EXPLICIT' : 'AUTO',
+          },
+        },
+      });
+      await emitRoomChange(tx, roomId, 'room.governance.changed', {
+        roomId,
+        kind: 'OWNERSHIP_SUCCEEDED',
+        newOwnerId: successorId,
+      });
+      return { newOwnerId: successorId };
+    });
+  },
+
+  /**
    * Cancels a pending ownership transfer proposal.
    */
   async cancelOwnershipTransfer(
@@ -906,4 +963,70 @@ async function reassignOwnerRoles(
     create: { studyRoomId: roomId, userId: formerOwnerId, role: 'MODERATOR', assignedByUserId: actorUserId },
     update: { role: 'MODERATOR', assignedByUserId: actorUserId, updatedAt: new Date() },
   });
+}
+
+type SuccessionRoom = { id: string; cohortId: string | null };
+
+async function isEligibleSuccessor(db: Prisma.TransactionClient, room: SuccessionRoom, userId: string): Promise<boolean> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, username: true } });
+  if (!user || isSharedGuestAccount(user)) return false;
+  const restriction = await db.roomRestriction.findUnique({
+    where: { studyRoomId_userId: { studyRoomId: room.id, userId } },
+  });
+  if (restriction?.action === 'BAN' && (!restriction.expiresAt || restriction.expiresAt > new Date())) return false;
+  if (room.cohortId) {
+    const membership = await db.cohortMember.findUnique({
+      where: { cohortId_userId: { cohortId: room.cohortId, userId } },
+    });
+    if (!membership) return false;
+  }
+  return true;
+}
+
+async function assertEligibleSuccessor(
+  db: Prisma.TransactionClient,
+  room: SuccessionRoom,
+  successorId: string,
+  actorUserId: string
+): Promise<string> {
+  if (successorId === actorUserId) throw new RoomValidationError('Choose someone else as the new owner');
+  if (!(await isEligibleSuccessor(db, room, successorId))) {
+    throw new RoomValidationError('That user cannot become the owner of this room');
+  }
+  return successorId;
+}
+
+/** Moderators (oldest first), then hosts, then live participants by join time. */
+export async function pickSuccessor(
+  db: Prisma.TransactionClient,
+  room: SuccessionRoom,
+  excludeUserId: string
+): Promise<string | null> {
+  const controllers = await db.roomController.findMany({
+    where: { studyRoomId: room.id, userId: { not: excludeUserId } },
+    orderBy: { createdAt: 'asc' },
+    select: { userId: true, role: true },
+  });
+  const ordered = [
+    ...controllers.filter((c) => c.role === 'MODERATOR'),
+    ...controllers.filter((c) => c.role === 'HOST'),
+  ].map((c) => c.userId);
+
+  const liveLeases = await db.roomLease.findMany({
+    where: { studyRoomId: room.id, expiresAt: { gt: new Date() }, userId: { not: excludeUserId } },
+    select: { userId: true },
+  });
+  const live = liveLeases.length
+    ? await db.roomParticipant.findMany({
+        where: { studyRoomId: room.id, userId: { in: [...new Set(liveLeases.map((l) => l.userId))] } },
+        orderBy: { joinedAt: 'asc' },
+        select: { userId: true },
+      })
+    : [];
+  for (const p of live) if (!ordered.includes(p.userId)) ordered.push(p.userId);
+
+  for (const candidate of ordered) {
+    if (await isEligibleSuccessor(db, room, candidate)) return candidate;
+  }
+  return null;
 }
