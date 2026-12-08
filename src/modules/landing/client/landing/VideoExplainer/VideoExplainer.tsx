@@ -9,6 +9,7 @@ import { VideoControls } from './components/VideoControls';
 import styles from './VideoExplainer.module.css';
 
 const DEFAULT_HLS_SRC = process.env.NEXT_PUBLIC_EXPLAINER_VIDEO_HLS_URL || '/videos/hls/explainer.m3u8';
+const DEFAULT_POSTER = '/images/hero-poster.webp';
 const DEFAULT_FALLBACK_SRC = process.env.NEXT_PUBLIC_EXPLAINER_VIDEO_MP4_URL || '/videos/undone-investor-film.mp4';
 
 export interface VideoExplainerProps {
@@ -109,7 +110,7 @@ export function VideoExplainer({
   };
 
   return (
-    <section id={id} ref={containerRef} className={styles.sectionContainer}>
+    <section id={id} ref={containerRef} className={styles.sectionContainer} data-sky="night">
       <div className={styles.stickyViewport}>
         <m.div
           style={{ clipPath, opacity }}
@@ -119,6 +120,7 @@ export function VideoExplainer({
             videoRef={videoRef}
             hlsSupported={hlsSupported}
             fallbackSrc={fallbackSrc}
+            poster={DEFAULT_POSTER}
             onWaiting={() => setIsLoading(true)}
             onCanPlay={() => setIsLoading(false)}
             onPlaying={() => {

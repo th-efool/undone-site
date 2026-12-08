@@ -55,8 +55,10 @@ export function LearningSearchBox() {
         A little curiosity goes a long way.
       </p>
 
-      {/* Global Learning Prompt Bar */}
-      <LearningPromptBar ref={promptBarRef} />
+      {/* Global Learning Prompt Bar (stage carries the calm focus glow) */}
+      <div className={styles.promptStage}>
+        <LearningPromptBar ref={promptBarRef} />
+      </div>
 
       {/* Suggestion Prompt Cards Row (Unfinished pursuits) */}
       <SuggestionPromptRow onSelectPrompt={handleSelectPrompt} />
