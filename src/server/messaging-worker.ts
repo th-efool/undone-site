@@ -3,7 +3,7 @@ import { studyRoomService } from '../modules/studyroom/server/studyroom/studyroo
 import { randomUUID } from 'node:crypto';
 import { prisma } from './infrastructure/db/postgres/client';
 import { MessagingOutboxDispatcher } from './infrastructure/realtime/dispatcher';
-import { defaultRealtimeTransport, type RealtimeTransport } from './infrastructure/realtime/transport';
+import { defaultRealtimeTransport, getRealtimeTransport, type RealtimeTransport } from './infrastructure/realtime/transport';
 
 export interface MessagingWorkerOptions {
   workerId?: string;
@@ -24,7 +24,7 @@ export async function runMessagingWorkerLoop(
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15_000;
   const leaseDurationMs = options.leaseDurationMs ?? 30_000;
   const batchSize = options.batchSize ?? 20;
-  const transport = options.transport ?? defaultRealtimeTransport;
+  const transport = options.transport ?? getRealtimeTransport();
 
   const dispatcher = new MessagingOutboxDispatcher({
     workerId,

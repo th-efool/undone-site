@@ -32,13 +32,13 @@ describe('Centrifugo v6 Configuration and Ingress Hardening', () => {
     expect(configJson.websocket?.message_size_limit).toBeLessThanOrEqual(65536);
 
     // Proxy endpoints defined
-    expect(configJson.proxy?.subscribe?.endpoint).toBeTruthy();
-    expect(configJson.proxy?.sub_refresh?.endpoint).toBeTruthy();
-    expect(configJson.proxy?.subscribe?.http_static_headers?.['X-Centrifugo-Proxy-Key']).toBeTruthy();
+    expect(configJson.channel?.proxy?.subscribe?.endpoint).toBeTruthy();
+    expect(configJson.channel?.proxy?.sub_refresh?.endpoint).toBeTruthy();
+    expect(configJson.channel?.proxy?.subscribe?.http?.static_headers?.['X-Centrifugo-Proxy-Key']).toBeTruthy();
   });
 
   it('enforces strict namespace policies across all 7 real-time scopes', () => {
-    const namespaces = configJson.namespaces as Array<any>;
+    const namespaces = configJson.channel?.namespaces as Array<any>;
     expect(namespaces).toBeInstanceOf(Array);
 
     const expectedNamespaces = ['user', 'dm', 'group', 'community', 'room', 'roomchat', 'signal'];

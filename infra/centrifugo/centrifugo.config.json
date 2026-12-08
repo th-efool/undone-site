@@ -7,6 +7,8 @@
     },
     "allowed_origins": [
       "http://localhost:3000",
+      "https://undone.one",
+      "https://www.undone.one",
       "capacitor://localhost",
       "http://localhost"
     ],
@@ -39,77 +41,83 @@
   "debug": {
     "enabled": false
   },
-  "proxy": {
-    "subscribe": {
-      "endpoint": "http://host.docker.internal:3000/api/internal/realtime/subscribe",
-      "timeout": "2s",
-      "http_static_headers": {
-        "X-Centrifugo-Proxy-Key": "replace_with_random_proxy_callback_static_key"
+  "channel": {
+    "proxy": {
+      "subscribe": {
+        "endpoint": "http://host.docker.internal:3000/api/internal/realtime/subscribe",
+        "timeout": "5s",
+        "http": {
+          "static_headers": {
+            "X-Centrifugo-Proxy-Key": "replace_with_random_proxy_callback_static_key"
+          }
+        }
+      },
+      "sub_refresh": {
+        "endpoint": "http://host.docker.internal:3000/api/internal/realtime/sub-refresh",
+        "timeout": "5s",
+        "http": {
+          "static_headers": {
+            "X-Centrifugo-Proxy-Key": "replace_with_random_proxy_callback_static_key"
+          }
+        }
       }
     },
-    "sub_refresh": {
-      "endpoint": "http://host.docker.internal:3000/api/internal/realtime/sub-refresh",
-      "timeout": "2s",
-      "http_static_headers": {
-        "X-Centrifugo-Proxy-Key": "replace_with_random_proxy_callback_static_key"
+    "namespaces": [
+      {
+        "name": "user",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true
+      },
+      {
+        "name": "dm",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true
+      },
+      {
+        "name": "group",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true
+      },
+      {
+        "name": "community",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true
+      },
+      {
+        "name": "room",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true,
+        "presence": true,
+        "join_leave": true
+      },
+      {
+        "name": "roomchat",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true,
+        "history_size": 100,
+        "history_ttl": "300s",
+        "force_recovery": true
+      },
+      {
+        "name": "signal",
+        "subscribe_proxy_enabled": true,
+        "sub_refresh_proxy_enabled": true
       }
-    }
-  },
-  "namespaces": [
-    {
-      "name": "user",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true
-    },
-    {
-      "name": "dm",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true
-    },
-    {
-      "name": "group",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true
-    },
-    {
-      "name": "community",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true
-    },
-    {
-      "name": "room",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true,
-      "presence": true,
-      "join_leave": true
-    },
-    {
-      "name": "roomchat",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true,
-      "history_size": 100,
-      "history_ttl": "300s",
-      "force_recovery": true
-    },
-    {
-      "name": "signal",
-      "subscribe_proxy_enabled": true,
-      "sub_refresh_proxy_enabled": true
-    }
-  ]
+    ]
+  }
 }

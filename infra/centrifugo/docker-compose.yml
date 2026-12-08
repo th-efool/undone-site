@@ -13,8 +13,10 @@ services:
     environment:
       - CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=${CENTRIFUGO_TOKEN_HMAC_SECRET_KEY:-replace_with_random_32_character_secret_for_jwt}
       - CENTRIFUGO_HTTP_API_KEY=${CENTRIFUGO_API_KEY:-replace_with_random_server_api_key}
-      - CENTRIFUGO_PROXY_SUBSCRIBE_HTTP_STATIC_HEADERS_X_CENTRIFUGO_PROXY_KEY=${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}
-      - CENTRIFUGO_PROXY_SUB_REFRESH_HTTP_STATIC_HEADERS_X_CENTRIFUGO_PROXY_KEY=${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}
+      - CENTRIFUGO_CHANNEL_PROXY_SUBSCRIBE_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}"}
+      - CENTRIFUGO_CHANNEL_PROXY_SUB_REFRESH_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}"}
+      - CENTRIFUGO_CHANNEL_PROXY_SUBSCRIBE_ENDPOINT=${CENTRIFUGO_PROXY_URL:-http://host.docker.internal:3000}/api/internal/realtime/subscribe
+      - CENTRIFUGO_CHANNEL_PROXY_SUB_REFRESH_ENDPOINT=${CENTRIFUGO_PROXY_URL:-http://host.docker.internal:3000}/api/internal/realtime/sub-refresh
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1"]
       interval: 10s
