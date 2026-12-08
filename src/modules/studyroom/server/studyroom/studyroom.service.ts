@@ -491,6 +491,7 @@ export const studyRoomService = {
                 data: {
                   streamId: oldStream.id,
                   sequence: oldStream.eventCounter,
+                  id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
                   eventId: leftEventId,
                   schemaVersion: 1,
                   type: 'room.participant.left',
@@ -601,6 +602,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: joinEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: joinEventId,
               schemaVersion: 1,
               type: isSwitch ? 'room.assignment.changed' : 'room.participant.joined',
@@ -818,6 +820,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: leftEventId,
               schemaVersion: 1,
               type: 'room.participant.left',
@@ -922,6 +925,7 @@ export const studyRoomService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: eventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId,
               schemaVersion: 1,
               type: 'room.participant.updated',

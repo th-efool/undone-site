@@ -291,6 +291,7 @@ export const roomGovernanceService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: leftEventId,
               schemaVersion: 1,
               type: 'room.participant.left',
@@ -433,6 +434,7 @@ export const roomGovernanceService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: leftEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: leftEventId,
               schemaVersion: 1,
               type: 'room.participant.left',

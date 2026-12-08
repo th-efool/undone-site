@@ -510,6 +510,7 @@ export const roomManagementService = {
             data: {
               streamId: stream.id,
               sequence: stream.eventCounter,
+              id: lifecycleEventId, // RealtimeDelivery.eventId references RealtimeEvent.id
               eventId: lifecycleEventId,
               schemaVersion: 1,
               type: 'room.lifecycle.changed',
