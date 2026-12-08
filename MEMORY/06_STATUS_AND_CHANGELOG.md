@@ -1,7 +1,7 @@
 # Undone — Status & Changelog
 
 ## 1. Current Status
-- **Phase**: modular layout, notes-sync refactor (PR 40) and landing redesign all merged on `master`.
+- **Phase**: modular layout and notes-sync refactor (PR 40) on `master`. Landing redesign ("A Day, Undone") lives on branch `landing-redesign`, already ported to the module layout; master keeps the old landing page.
 - **Last verified**: 2026-12-08: `tsc` clean. Vitest has no new failures vs baseline (5 files known failing, see 05 §2).
 - **Known broken / blocked**: ~45 cross-module boundary warnings; notes-sync refactor in progress (`plans/notes-sync/`).
 - **Next up**: clear boundary warnings module by module, then flip the rule to `error`.
@@ -15,4 +15,4 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 - 2026-12-08 — Moved 29 feature dirs into 8 modules under `src/modules/`, added module CLAUDE.md, boundary lint (warn) and read-deny settings — verified by tsc + vitest
 - 2026-12-08 — MEMORY bootstrapped by idiot-memory: numbered index, feature memories moved to module `MEMORY.md`, meta-issue/chat dumps archived
-- 2026-12-08 — Merged PR 40 (notes sync reliability) and landing-redesign into the module layout (`src/modules/notes`, `src/modules/landing`) — verified by tsc + vitest + landing page render
+- 2026-12-08 — Merged PR 40 (notes sync reliability) into `src/modules/notes`; landing redesign merged then reverted on master (kept on `landing-redesign`; to bring it back, revert commit 53bdbdc5) — verified by tsc + vitest
