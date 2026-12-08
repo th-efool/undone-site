@@ -79,4 +79,3 @@ Tailwind CSS v4 replaces old Tailwind v3 plugins. Phantom classes that emit 0 CS
 - Production Build: `npm run build` (Prisma code generation, webpack compile, static page generation).
 
 - `src/modules/landing/client/landing/Hero/Hero.module.css`: hero creates an isolated clipped stacking context; central wrapper must not create a higher stacking context around the carousel. Interactive content layers at 10, collages at 6 and featured strip at 2. This lets edge cards pass behind collage papers while the composer stays usable. Keep banner within the outer collage column to avoid suggestion-card overlap.
-- `src/modules/landing/client/landing/system/landing.css`: landing-only `--lx-*` token scope under `.lx-root` (separate from `--ud-*`); see `src/modules/landing/MEMORY.md`.

@@ -1,387 +1,433 @@
-/* S7 EverydayMomentsSection: one day, four openings, each with the next part waiting.
-   Pinned horizontal photo timeline on desktop; designed static grid/column otherwise. */
-
 .section {
-  position: relative;
-  z-index: 1;
-  height: 300vh;
-}
-
-/* Invisible vertical bands that drive the fixed sky (day → dusk → night). */
-.skyBand {
-  position: absolute;
-  left: 0;
-  width: 1px;
-  pointer-events: none;
-}
-
-.stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  min-height: 680px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(1.25rem, 3.5vh, 2.5rem);
-  overflow: hidden;
+  background-color: #FAF6F2;
+  color: #0F1117;
+  width: 100%;
   box-sizing: border-box;
-  padding-block: clamp(3.5rem, 8vh, 5.5rem) clamp(1.5rem, 4vh, 2.5rem);
+  position: relative;
+  font-family: var(--ud-font-sans);
+  padding: 5.5rem 1.5rem 3rem;
+}
+
+.inner {
+  width: 100%;
+  max-width: 1154px;
+  margin: 0 auto;
 }
 
 .header {
-  padding-inline: var(--lx-gutter);
-  box-sizing: border-box;
+  text-align: center;
+  max-width: none;
+  margin: 0 auto;
 }
 
 .heading {
-  max-width: 18ch;
-}
-.headingSoft {
-  color: var(--lx-fg-soft);
-  transition: color var(--lx-sky-dur) var(--lx-ease-in-out);
-}
-.lede {
-  max-width: 42ch;
-  margin-top: 0.85rem;
-  color: var(--lx-fg-soft);
-  transition: color var(--lx-sky-dur) var(--lx-ease-in-out);
+  margin: 0;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #0F1117;
+  text-wrap: nowrap;
 }
 
-/* ---------- Track ---------- */
-.track {
-  --slot: clamp(320px, 28vw, 410px);
-  --track-pad: max(var(--lx-gutter), calc((100vw - var(--lx-max)) / 2 + var(--lx-gutter)));
+@media (min-width: 1180px) {
+  .heading {
+    white-space: nowrap;
+  }
+}
+
+.highlightWrap {
   position: relative;
-  display: flex;
-  gap: clamp(3rem, 6vw, 6rem);
-  width: max-content;
-  padding-inline: var(--track-pad);
-  padding-top: 3.5rem;
-  will-change: transform;
-}
-
-.timeline {
-  position: absolute;
-  left: var(--track-pad);
-  right: var(--track-pad);
-  top: 1.15rem;
-  height: 2px;
-  background: var(--lx-hairline);
-  border-radius: 2px;
-}
-.timelineFill {
-  position: absolute;
-  inset: 0;
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--lx-marigold) 55%, transparent), var(--lx-marigold));
-  transform-origin: left center;
-  transform: scaleX(0);
-}
-
-.slot {
-  position: relative;
-  flex: 0 0 var(--slot);
-  width: var(--slot);
-  opacity: 0.45;
-  transform: scale(0.94);
-  transform-origin: 50% 60%;
-  transition:
-    opacity var(--lx-slow) var(--lx-ease-out),
-    transform var(--lx-slow) var(--lx-ease-out);
-}
-.slot[data-active='true'] {
-  opacity: 1;
-  transform: none;
-}
-
-.time {
-  position: absolute;
-  top: -3.5rem;
-  left: 0;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  padding-top: 1.95rem;
-  font-size: 0.8rem;
-  color: var(--lx-fg-faint);
+  display: inline-block;
+  font-style: italic;
+  font-weight: 800;
+  color: #4D1DF5;
   white-space: nowrap;
-  transition: color var(--lx-sky-dur) var(--lx-ease-in-out);
 }
-.time :global(.lx-mono) {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.place {
-  font-weight: 500;
-}
-.timeDot {
+
+.brushUnderline {
   position: absolute;
-  left: -1px;
-  top: calc(1.15rem - 5px);
-  width: 12px;
+  left: -2%;
+  bottom: -6px;
+  width: 104%;
   height: 12px;
-  border-radius: 50%;
-  background: var(--lx-paper);
-  border: 2px solid var(--lx-fg-faint);
-  box-sizing: border-box;
-  transition:
-    background-color var(--lx-base) var(--lx-ease-out),
-    border-color var(--lx-base) var(--lx-ease-out),
-    transform var(--lx-base) var(--lx-ease-out);
-}
-.slot[data-active='true'] .time {
-  color: var(--lx-fg);
-}
-.slot[data-active='true'] .timeDot {
-  background: var(--lx-marigold);
-  border-color: var(--lx-marigold);
-  transform: scale(1.25);
+  pointer-events: none;
+  overflow: visible;
 }
 
-/* ---------- Scene: photo print + "Up next" card ---------- */
-.scene {
+.subheading {
+  margin: 14px auto 0;
+  font-size: 19.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #57544F;
+}
+
+.tray {
   position: relative;
-  padding: 1.25rem 0 0.5rem;
-  min-height: 25rem;
-}
-
-.print {
-  position: relative;
-  width: 64%;
-  aspect-ratio: 4 / 5;
-  max-height: 40vh;
-  padding: 10px 10px 30px;
+  background-color: #F1EDE5;
+  border: 1px solid #DFDAD0;
+  border-radius: 26px;
+  padding: 24px;
+  margin-top: 52px;
   box-sizing: border-box;
-  background: #fffdf8;
-  box-shadow:
-    0 1px 2px rgb(14 23 56 / 0.08),
-    0 24px 44px -20px rgb(14 23 56 / 0.5);
-  transform: rotate(-3deg) translateY(8px);
-  transition: transform 900ms var(--lx-ease-out);
-}
-.print > img {
-  /* next/image fill: inset by the print border */
-  inset: 10px 10px 30px !important;
-  width: calc(100% - 20px) !important;
-  height: calc(100% - 40px) !important;
-  object-fit: cover;
-  filter: saturate(0.9) contrast(1.02);
-}
-.slot:nth-child(odd) .print {
-  transform: rotate(2.5deg) translateY(8px);
-}
-.slot[data-active='true'] .print {
-  transform: rotate(-4deg);
-}
-.slot:nth-child(odd)[data-active='true'] .print {
-  transform: rotate(3.5deg);
 }
 
-/* Phone-sized "Up next" card, overlapping the print's lower right. */
-.card {
+.crowMascot {
   position: absolute;
+  left: 24px;
+  top: -48px;
+  width: 92px;
+  height: 58px;
+  pointer-events: none;
   z-index: 2;
-  right: 0;
-  bottom: 0;
-  width: 60%;
-  padding: 0.7rem 0.7rem 0.8rem;
-  box-sizing: border-box;
-  border-radius: 18px;
-  background: var(--lx-card);
-  color: var(--lx-ink);
-  box-shadow:
-    0 0 0 1px rgb(14 23 56 / 0.08),
-    0 26px 48px -22px rgb(14 23 56 / 0.6);
-  transform: translateY(14px);
-  transition: transform var(--lx-slow) var(--lx-ease-out) 120ms;
-}
-.slot[data-active='true'] .card {
-  transform: none;
 }
 
-.cardTop {
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.card {
+  background-color: #FFFFFF;
+  border: 1px solid #E5E1D9;
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 258px;
+  gap: 16px;
+  align-items: stretch;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px rgba(15, 17, 23, 0.025);
+}
+
+.copyCol {
   display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 4px 0 4px 2px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.pillIcon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.pillTired {
+  background-color: #F2ECFC;
+  color: #36256B;
+}
+
+.pillBus {
+  background-color: #E6EFFD;
+  color: #1D3258;
+}
+
+.pillTenMin {
+  background-color: #EEF3EC;
+  color: #2B3E27;
+}
+
+.pillExplore {
+  background-color: #FCEBF3;
+  color: #5A2440;
+}
+
+.cardTitle {
+  margin: 18px 0 0;
+  font-size: 19.5px;
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: #0F1117;
+}
+
+.visualPanel {
+  border: 1px solid #EBE8E2;
+  border-radius: 14px;
+  padding: 12px 12px 10px;
+  min-height: 174px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.55rem;
+  box-sizing: border-box;
 }
-.upNext {
+
+.panelTired {
+  background-color: #F8F6FE;
+}
+
+.panelBus {
+  background-color: #F8F9FC;
+}
+
+.panelTenMin {
+  background-color: #F7F5F0;
+  justify-content: center;
+  padding: 12px;
+}
+
+.panelExplore {
+  background-color: #FBF6F9;
+}
+
+.bottomPill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.72rem;
+  justify-content: center;
+  background-color: #FFFFFF;
+  border: 1px solid #DDD7F0;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--lx-ink);
-}
-.upNextDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--lx-marigold);
-  box-shadow: 0 0 0 3px var(--lx-marigold-soft);
-}
-.length {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--lx-ink-faint);
-}
-
-.frame {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--lx-paper-deep);
-}
-.frame > img {
-  object-fit: cover;
-}
-
-.partTitle {
-  margin: 0.6rem 0 0.15rem;
-  font-family: var(--lx-font-display);
-  font-size: 0.95rem;
-  font-weight: 650;
   line-height: 1.2;
-  color: var(--lx-ink);
-}
-.partMeta {
-  margin: 0;
-  font-size: 0.72rem;
-  color: var(--lx-ink-faint);
+  color: #261E54;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 17, 23, 0.04);
+  z-index: 1;
 }
 
-.crow {
-  position: absolute;
-  z-index: 3;
-  top: -1.2rem;
-  right: 14%;
-  opacity: 0;
-  transform: translateY(12px);
-  /* Light rim keeps the black crow legible on dusk and night skies. */
-  filter: drop-shadow(0 0 0.6px rgb(246 241 231 / 0.95)) drop-shadow(0 0 6px rgb(246 241 231 / 0.25));
-  transition:
-    opacity var(--lx-base) var(--lx-ease-out) 200ms,
-    transform var(--lx-slow) var(--lx-ease-out) 200ms;
-}
-.slot[data-active='true'] .crow {
-  opacity: 1;
-  transform: none;
-}
-
-/* ---------- Static layouts (tablet reduced motion, mobile) ---------- */
-.static {
-  height: auto;
-}
-.static .stage {
-  position: relative;
-  height: auto;
-  min-height: 0;
-  overflow: visible;
-  padding-block: clamp(5rem, 11vw, 9.5rem);
-}
-.static .track {
+/* Card 1: Top-left (Tired) */
+.segmentBars {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   width: 100%;
+  padding: 0 4px;
   box-sizing: border-box;
-  max-width: var(--lx-max);
-  margin-inline: auto;
-  padding-inline: var(--lx-gutter);
-  gap: 3rem 2rem;
-  transform: none !important;
-}
-.static .slot {
-  width: auto;
-  opacity: 1;
-  transform: none;
-}
-.static .print {
-  max-height: none;
-}
-.static .timeline {
-  left: var(--lx-gutter);
-  right: var(--lx-gutter);
-}
-.static .timelineFill {
-  transform: scaleX(1);
-}
-.static .card {
-  width: 72%;
-}
-.static .scene {
-  min-height: 0;
-  padding-bottom: 4.5rem;
 }
 
-@media (min-width: 768px) and (max-width: 1100px) {
-  .static .track {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4.5rem 3rem;
+.segmentBar {
+  height: 6px;
+  border-radius: 999px;
+  background-color: #D8D1FA;
+}
+
+.segmentBarActive {
+  background-color: #542CF6;
+}
+
+.orbsGraphic {
+  width: 100%;
+  max-width: 196px;
+  height: 82px;
+  display: block;
+}
+
+/* Card 2: Top-right (Bus) */
+.earbudsGraphic {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 52px;
+  height: 44px;
+  pointer-events: none;
+}
+
+.waveform {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 88px;
+  margin-top: 28px;
+}
+
+.waveBar {
+  width: 4.5px;
+  border-radius: 999px;
+  background-color: #4F20F5;
+  flex-shrink: 0;
+}
+
+/* Card 3: Bottom-left (10 minutes) */
+.ringWrap {
+  position: relative;
+  width: 154px;
+  height: 154px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+  width: 154px;
+  height: 154px;
+}
+
+.ringCenter {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.ringPillPrimary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: #FFFFFF;
+  border: 1px solid #E2DDD5;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #181A22;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 17, 23, 0.05);
+}
+
+.ringPillSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFFFF;
+  border: 1px solid #DFD9F2;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2B2258;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 17, 23, 0.04);
+}
+
+/* Card 4: Bottom-right (Explore) */
+.exploreStage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.exploreArrow {
+  width: 98px;
+  height: 54px;
+  flex-shrink: 0;
+}
+
+.exploreTile {
+  width: 88px;
+  height: 88px;
+  border-radius: 18px;
+  background-color: #FFFFFF;
+  border: 1px solid #EDE7EF;
+  box-shadow: 0 6px 18px rgba(80, 29, 245, 0.08), 0 2px 5px rgba(15, 17, 23, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.compassStarSvg {
+  width: 56px;
+  height: 56px;
+}
+
+@media (min-width: 1024px) {
+  .section {
+    min-height: 810px;
+    padding: 96px 24px 40px;
   }
-  .static .timeline {
-    display: none;
+
+  .tray {
+    max-width: 1154px;
+    margin: 44px auto 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .section {
+    min-height: auto;
+    padding: 4.5rem 2rem;
+  }
+
+  .heading {
+    font-size: 38px;
+    text-wrap: balance;
+  }
+
+  .subheading {
+    font-size: 18px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr) 240px;
   }
 }
 
 @media (max-width: 767px) {
   .section {
-    height: auto;
+    min-height: auto;
+    padding: 3.5rem 1.25rem;
   }
-  .stage {
-    position: relative;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-    padding-block: 4.5rem;
-  }
-  .track,
-  .static .track {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    box-sizing: border-box;
-    padding-inline: var(--lx-gutter);
-    padding-top: 0;
-    gap: 0;
-    transform: none !important;
-  }
-  /* Slots carry the spacing themselves so consecutive data-sky areas touch (no sky gaps). */
-  .slot {
-    flex: none;
-    width: auto;
-    max-width: 26rem;
-    padding-top: 4rem;
-    opacity: 1;
-    transform: none;
-  }
-  .timeline {
-    display: none;
-  }
-  .time {
-    top: 1.75rem;
-    padding-top: 0;
-    align-items: center;
-  }
-  .timeDot {
-    position: relative;
-    left: auto;
-    top: auto;
-  }
-  .print {
-    width: 66%;
-    max-height: none;
-  }
-  .static .card {
-    width: 64%;
-  }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .section {
-    height: auto;
+  .heading {
+    font-size: 30px;
+  }
+
+  .subheading {
+    font-size: 16.5px;
+  }
+
+  .tray {
+    padding: 16px;
+    border-radius: 22px;
+    margin-top: 44px;
+  }
+
+  .crowMascot {
+    left: 18px;
+    top: -45px;
+    width: 84px;
+    height: 54px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .card {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .cardTitle {
+    margin-top: 14px;
+  }
+
+  .visualPanel {
+    min-height: 184px;
   }
 }

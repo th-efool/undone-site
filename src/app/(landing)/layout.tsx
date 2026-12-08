@@ -1,16 +1,6 @@
 import { Metadata } from 'next';
-import { Bricolage_Grotesque } from 'next/font/google';
-import '@/src/modules/landing/client/landing/system/landing.css';
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';
-
-// Landing-only display face. Variable axes (opsz, wdth, wght) drive the kinetic headlines.
-const bricolage = Bricolage_Grotesque({
-  variable: '--font-bricolage',
-  subsets: ['latin'],
-  axes: ['opsz', 'wdth'],
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'For a more curious you',
@@ -37,7 +27,82 @@ export const metadata: Metadata = {
   },
 };
 
-// Structured data lives in page.tsx only; emitting it here as well duplicated the @graph nodes.
 export default function LandingLayout({ children }: { children: React.ReactNode }) {
-  return <div className={bricolage.variable}>{children}</div>;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        url: siteUrl,
+        name: 'Undone',
+        description:
+          'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life.',
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${siteUrl}/quest/new?q={search_term_string}`,
+          },
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: 'Undone',
+        url: siteUrl,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${siteUrl}/undone-logo-transparent.svg`,
+          width: 512,
+          height: 512,
+        },
+        sameAs: [
+          'https://x.com/undone',
+          'https://github.com/th-efool/undone-site',
+        ],
+      },
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${siteUrl}/#app`,
+        name: 'Undone',
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web, iOS, Android',
+        url: siteUrl,
+        description:
+          'AI-powered microlearning platform converting long-form video into bite-sized daily lessons with streak tracking and cohorts.',
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: '4.9',
+          reviewCount: '1280',
+          bestRating: '5',
+          worstRating: '1',
+        },
+        featureList: [
+          'Convert YouTube playlists into interactive courses',
+          '5-minute bite-sized microlearning chunks',
+          'Distraction-free focus media player',
+          '12D pedagogical vector learning engine',
+          'Daily streak and habit consistency tracking',
+          'Collaborative cohort study rooms',
+        ],
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      {children}
+    </>
+  );
 }

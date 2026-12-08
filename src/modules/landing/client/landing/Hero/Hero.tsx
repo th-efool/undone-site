@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React from 'react';
 import Image from 'next/image';
 import { useTheme } from '@/src/client/hooks/useTheme';
 import styles from './Hero.module.css';
@@ -8,19 +8,14 @@ import { HeaderNav } from './components/HeaderNav';
 import { CentralInterface } from './components/CentralInterface';
 import { CollageLeft } from './components/CollageLeft';
 import { CollageRight } from './components/CollageRight';
-import { useCollageParallax } from './useCollageParallax';
 
 export function Hero() {
   const { theme } = useTheme();
-  const rootRef = useRef<HTMLDivElement>(null);
-  useCollageParallax(rootRef);
 
   return (
     <div
-      ref={rootRef}
       className={styles.heroWrapper}
       data-theme={theme}
-      data-sky="dawn"
     >
       {/* Real Paper Texture Background Grain (Subtle in light, hidden in pure black dark) */}
       <div

@@ -1,16 +1,5 @@
-'use client';
-
-import React, { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import React from 'react';
 import clsx from 'clsx';
-import {
-  Crow,
-  Reveal,
-  useInViewOnce,
-  useIsClient,
-  useMinWidth,
-  useReducedMotionPref,
-} from '@/src/modules/landing/client/landing/system';
 import styles from './CompoundingPayoffSection.module.css';
 
 export interface CompoundingPayoffSectionProps {
@@ -18,165 +7,182 @@ export interface CompoundingPayoffSectionProps {
   className?: string;
 }
 
-/* The saved playlist: 2h 14m, 3% watched (4 of 134 minutes) before Undone. */
-const COURSE_MINUTES = 134;
-const START_MINUTES = 4;
-
-/* One week of short sessions that finish the remaining 130 minutes. */
-const WEEK = [
-  { short: 'Mon', long: 'Monday', minutes: 18 },
-  { short: 'Tue', long: 'Tuesday', minutes: 12 },
-  { short: 'Wed', long: 'Wednesday', minutes: 22 },
-  { short: 'Thu', long: 'Thursday', minutes: 15 },
-  { short: 'Fri', long: 'Friday', minutes: 20 },
-  { short: 'Sat', long: 'Saturday', minutes: 25 },
-  { short: 'Sun', long: 'Sunday', minutes: 18 },
-] as const;
-
-const MAX_MINUTES = Math.max(...WEEK.map((day) => day.minutes));
-
-/** Percent watched after `days` sessions (0 = before the week). */
-function percentAfter(days: number): number {
-  const watched = START_MINUTES + WEEK.slice(0, days).reduce((sum, day) => sum + day.minutes, 0);
-  return Math.round((Math.min(watched, COURSE_MINUTES) / COURSE_MINUTES) * 100);
-}
-
-const FIGURE_LABEL = `Distributed Systems, Full Course goes from 3% to 100% watched in one week of short sessions: ${WEEK.map(
-  (day) => `${day.long} ${day.minutes} minutes`
-).join(', ')}. Then it shows as completed.`;
-
-/** Step 0 = 3% before the week; 1–7 = Mon–Sun watched; 8 = "Completed" shown. */
-const FINAL_STEP = WEEK.length + 1;
-/** Scroll progress thresholds (pinned desktop scene) for steps 1..8. */
-const STEP_THRESHOLDS = [0.08, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.8];
-
-function stepForProgress(progress: number): number {
-  let step = 0;
-  for (const threshold of STEP_THRESHOLDS) if (progress >= threshold) step += 1;
-  return step;
-}
-
-export function CompoundingPayoffSection({ id = 'compounding-payoff', className }: CompoundingPayoffSectionProps) {
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotionPref();
-  const wide = useMinWidth(768);
-  const pinned = wide && !reduced;
-  const stageInView = useInViewOnce(stageRef, { threshold: 0.35 });
-
-  // SSR, no-JS and reduced motion render the finished state.
-  const hydrated = useIsClient();
-  const [scrollStep, setScrollStep] = useState(FINAL_STEP);
-  const [playStep, setPlayStep] = useState(0);
-
-  // Desktop: scroll position drives the step (reversible). setState only runs in the rAF callback.
-  useEffect(() => {
-    if (!hydrated || !pinned) return;
-    const scene = sceneRef.current;
-    if (!scene) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const rect = scene.getBoundingClientRect();
-      const travel = Math.max(1, rect.height - window.innerHeight);
-      const value = Math.min(1, Math.max(0, -rect.top / travel));
-      setScrollStep(stepForProgress(value));
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(measure);
-    };
-    schedule();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [hydrated, pinned]);
-
-  // Small screens: no pin; the week plays once when the stage enters view (setState in timers only).
-  useEffect(() => {
-    if (!hydrated || pinned || reduced || !stageInView) return;
-    const timers = Array.from({ length: FINAL_STEP }, (_, index) =>
-      window.setTimeout(() => setPlayStep(index + 1), 300 + index * 320)
-    );
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [hydrated, pinned, reduced, stageInView]);
-
-  const step = !hydrated || reduced ? FINAL_STEP : pinned ? scrollStep : stageInView ? playStep : 0;
-  const daysDone = Math.min(step, WEEK.length);
-  const percent = percentAfter(daysDone);
-  const completed = step >= FINAL_STEP;
-
+function HeadphonesIcon() {
   return (
-    <section id={id} className={clsx(styles.section, className)} data-sky="night">
-      <div ref={sceneRef} className={clsx(styles.scene, pinned && styles.scenePinned)}>
-        <div className={styles.sticky}>
-          <div className={clsx('lx-container', styles.inner)}>
-            <header className={styles.header}>
-              <Reveal as="h2" className={clsx('lx-h2', styles.headline)}>
-                The course you abandoned, finished.
-              </Reveal>
-              <Reveal as="p" index={1} className={clsx('lx-lede', styles.lede)}>
-                A few minutes a day, whenever you open it. By Sunday, the playlist you gave up on is done.
-              </Reveal>
-            </header>
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4 13V12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12V13"
+        stroke="#FFFFFF"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <rect x="3" y="13" width="4.5" height="7" rx="2.25" fill="#FFFFFF" />
+      <rect x="16.5" y="13" width="4.5" height="7" rx="2.25" fill="#FFFFFF" />
+    </svg>
+  );
+}
 
-            <div ref={stageRef} className={styles.stage} data-step={step}>
-              <div className={styles.course} aria-hidden="true">
-                <div className={styles.thumb}>
-                  <Image
-                    src="/images/landing/player/lecture-intro.jpg"
-                    alt=""
-                    fill
-                    sizes="(min-width: 768px) 160px, 34vw"
-                    loading="lazy"
-                  />
-                </div>
-                <div className={styles.courseText}>
-                  <p className={styles.courseTitle}>Distributed Systems — Full Course</p>
-                  <p className={styles.courseMeta}>18 videos · 2h 14m · Saved 3 months ago</p>
-                </div>
-              </div>
+function LightningIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M13.5 2.5L5.5 13.5H11.5L10.5 21.5L18.5 10.5H12.5L13.5 2.5Z"
+        fill="#FBBF24"
+      />
+    </svg>
+  );
+}
 
-              <div className={styles.meterRow}>
-                <div
-                  className={styles.track}
-                  role="progressbar"
-                  aria-valuenow={percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="Distributed Systems course watched"
-                >
-                  <span className={styles.fill} style={{ transform: `scaleX(${percent / 100})` }} />
-                </div>
-                <span className={clsx('lx-mono', styles.counter)} aria-hidden="true">
-                  <span className={styles.counterValue}>{percent}%</span>
-                  <span className={styles.counterUnit}>watched</span>
-                </span>
-              </div>
+function MoonIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M19.5 14.5C18.2 15.1 16.7 15.3 15.2 15C11.4 14.3 8.8 10.6 9.5 6.8C9.8 5.3 10.6 4 11.7 3C7.3 3.4 3.8 7.1 3.8 11.7C3.8 16.6 7.7 20.5 12.6 20.5C15.8 20.5 18.6 18.7 20.1 16C19.9 15.5 19.7 15 19.5 14.5Z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
 
-              <ol className={styles.week} role="img" aria-label={FIGURE_LABEL}>
-                {WEEK.map((day, index) => (
-                  <li key={day.short} aria-hidden="true" className={styles.day} data-on={step > index ? 'true' : 'false'}>
-                    <span className={clsx('lx-mono', styles.dayMinutes)}>{day.minutes} min</span>
-                    <span className={styles.dayBarWell}>
-                      <span
-                        className={styles.dayBar}
-                        style={{ ['--h' as string]: `${(day.minutes / MAX_MINUTES) * 100}%` }}
-                      />
+function CompassIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" stroke="#FFFFFF" strokeWidth="2" />
+      <path
+        d="M15.4 8.6L13.5 13.5L8.6 15.4L10.5 10.5L15.4 8.6Z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
+const SESSION_PILLS = [
+  { label: 'Tue Bus · +8m', icon: <HeadphonesIcon /> },
+  { label: 'Wed Break · +10m', icon: <LightningIcon /> },
+  { label: 'Thu Couch · +6m', icon: <MoonIcon /> },
+  { label: 'Fri Walk · +9m', icon: <CompassIcon /> },
+];
+
+export function CompoundingPayoffSection({
+  id = 'compounding-payoff',
+  className,
+}: CompoundingPayoffSectionProps) {
+  return (
+    <section id={id} className={clsx(styles.section, className)}>
+      <div className={styles.container}>
+        <header className={styles.header}>
+          <h2 className={styles.headline}>
+            Finish courses you put off{' '}
+            <span className={styles.headlineAccent}>
+              for months.
+              <svg
+                className={styles.brushUnderline}
+                viewBox="0 0 280 18"
+                fill="none"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 13.5C68 5.5 178 3.5 277 11.5C228 9.2 114 9.5 18 15.5"
+                  stroke="#481BF5"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </h2>
+          <p className={styles.subheadline}>
+            Wasted pockets of time quietly stack into finished goals.
+          </p>
+        </header>
+
+        <div className={styles.stage}>
+          <div className={styles.stageGlowAmber} aria-hidden="true" />
+          <div className={styles.stageGlowViolet} aria-hidden="true" />
+
+          <div className={styles.stageInner}>
+            <div className={styles.topRow}>
+              {SESSION_PILLS.map((pill, index) => (
+                <React.Fragment key={pill.label}>
+                  <div className={styles.pillSlot}>
+                    <div className={styles.pill}>
+                      <span className={styles.pillIcon}>{pill.icon}</span>
+                      <span>{pill.label}</span>
+                    </div>
+                    <div className={styles.tick} aria-hidden="true" />
+                  </div>
+                  {index < SESSION_PILLS.length - 1 && (
+                    <span className={styles.plusSign} aria-hidden="true">
+                      +
                     </span>
-                    <span className={styles.dayName}>{day.short}</span>
-                  </li>
-                ))}
-              </ol>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
 
-              <div className={styles.payoffRow} data-on={completed ? 'true' : 'false'} aria-hidden="true">
-                <span className={styles.badge}>Completed ✓</span>
-                <span className={styles.payoffText}>Distributed Systems — Full Course · Completed</span>
-                <Crow pose="cheer" width={52} className={styles.crow} />
+            <div className={styles.middleRow}>
+              <div
+                className={styles.progressTrack}
+                role="progressbar"
+                aria-valuenow={100}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Course completion progress"
+              >
+                <span
+                  className={clsx(styles.segmentDivider, styles.divider25)}
+                  aria-hidden="true"
+                />
+                <span
+                  className={clsx(styles.segmentDivider, styles.divider50)}
+                  aria-hidden="true"
+                />
+                <span
+                  className={clsx(styles.segmentDivider, styles.divider75)}
+                  aria-hidden="true"
+                />
               </div>
+
+              <div className={styles.completionBadge}>
+                100% — Procrastinated Course Finished ✓
+              </div>
+            </div>
+
+            <div className={styles.bottomRow}>
+              <span>Zero two-hour study blocks</span>
+              <span className={styles.dot} aria-hidden="true">
+                •
+              </span>
+              <span>Zero weekend cramming</span>
+              <span className={styles.dot} aria-hidden="true">
+                •
+              </span>
+              <span>Real courses completed naturally</span>
             </div>
           </div>
         </div>

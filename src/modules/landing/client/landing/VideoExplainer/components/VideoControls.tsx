@@ -74,9 +74,6 @@ export function VideoControls({
         >
           <Play className={styles.playIcon} fill="currentColor" />
         </button>
-        <span className={styles.playHint} aria-hidden="true">
-          Tap for sound
-        </span>
       </div>
 
       {/* Unobtrusive Corner Spinner while loading/buffering (Never blocks the video with a dark screen overlay) */}
