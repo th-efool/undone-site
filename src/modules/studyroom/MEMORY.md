@@ -79,3 +79,7 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
    - `npm run build`: Production Next.js build clean (52/52 static pages).
 4. **Remaining original release gates**:
    - V2/V3 PostgreSQL gates, V4–V6 multi-user live stack gates, and V7 monetary rate acceptance remain unchanged and pending deployment infrastructure.
+
+## Completion work (branch `studyroom-complete`, plan `plans/studyroom/studyroom-complete-plan-2026-12-08.md`)
+
+- **P1 permission matrix (SR-01..06).** `shared/studyroom/permissions.ts` is the single authority table (`ROOM_PERMISSION_MATRIX`, `roleCan`, `outranks`, `effectiveRoomRole`): platform admin = OWNER, cohort governor ≥ MODERATOR. `studyroomPolicy.evaluateCapabilities` derives every flag from it (new: `canAssignHost`, `canAssignModerator`, `canManageInvites`, `canViewAudit`, `canStepDown`). Governance: moderators grant/revoke HOST; MODERATOR only by owner; strict rank on revoke; banned/cooling-down targets rejected; ban deletes the target's `RoomController` row and cancels PENDING transfers to them; accepting a transfer drops the recipient's controller row and keeps the former owner as MODERATOR; `getControllers` managers only. Tests: `shared/studyroom/__tests__/permissions.test.ts`, `server/studyroom/__tests__/governance-role-matrix.test.ts`.

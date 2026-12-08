@@ -1,4 +1,6 @@
 import 'server-only';
+import type { Prisma } from '@/generated/prisma/client';
+import { roleCan, outranks, roleActionFor, effectiveRoomRole } from '@/src/modules/studyroom/shared/studyroom/permissions';
 import { lockRooms, lockUser } from './room-access';
 import { emitRoomChange } from './room-change';
 import { randomUUID } from 'crypto';
@@ -34,8 +36,9 @@ export const roomGovernanceService = {
       throw new RoomNotFoundError();
     }
 
-    if (actorUserId) {
-      await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
+    const actorRole = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
+    if (!roleCan(effectiveRoomRole(actorRole), 'controllers.view')) {
+      throw new RoomForbiddenError('Only room owner or moderators can view controllers');
     }
 
     const controllers = await prisma.roomController.findMany({
@@ -74,15 +77,11 @@ export const roomGovernanceService = {
       throw new RoomNotFoundError();
     }
 
-    // Owner only check
-    const roleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
-    if (!roleRes.isOwner && !roleRes.isPlatformAdmin) {
-      throw new RoomForbiddenError('Only room owner can assign delegated roles');
-    }
-
     if (targetUserId === room.ownerId) {
       throw new RoomValidationError('Cannot assign delegated controller role to room owner');
     }
+
+    await assertCanChangeDelegatedRole(prisma, room as unknown as RoomEntity, actorUserId, targetUserId, role);
 
     if (!['MODERATOR', 'HOST'].includes(role)) {
       throw new RoomValidationError('Delegated role must be MODERATOR or HOST');
@@ -110,6 +109,8 @@ export const roomGovernanceService = {
       await lockRooms(tx,[roomId]);
       const locked = await tx.studyRoom.findUniqueOrThrow({where:{id:roomId}});
       if (locked.ownerId !== room.ownerId) throw new RoomConflictError();
+      await assertCanChangeDelegatedRole(tx, locked as unknown as RoomEntity, actorUserId, targetUserId, role);
+      await assertTargetNotRestricted(tx, roomId, targetUserId);
       await emitRoomChange(tx,roomId,'room.governance.changed',{roomId});
       await tx.roomController.upsert({
         where: {
@@ -155,15 +156,13 @@ export const roomGovernanceService = {
       throw new RoomNotFoundError();
     }
 
-    const roleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
-    if (!roleRes.isOwner && !roleRes.isPlatformAdmin) {
-      throw new RoomForbiddenError('Only room owner can revoke delegated roles');
-    }
+    await assertCanChangeDelegatedRole(prisma, room as unknown as RoomEntity, actorUserId, targetUserId, null);
 
     await prisma.$transaction(async (tx) => {
       await lockRooms(tx,[roomId]);
       const locked = await tx.studyRoom.findUniqueOrThrow({where:{id:roomId}});
       if (locked.ownerId !== room.ownerId) throw new RoomConflictError();
+      await assertCanChangeDelegatedRole(tx, locked as unknown as RoomEntity, actorUserId, targetUserId, null);
       await emitRoomChange(tx,roomId,'room.governance.changed',{roomId});
       await tx.roomController.deleteMany({
         where: {
@@ -203,7 +202,7 @@ export const roomGovernanceService = {
     const actorRoleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
     const targetRoleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, targetUserId);
 
-    studyroomPolicy.assertTargetHierarchy(actorRoleRes.isPlatformAdmin ? 'OWNER' : actorRoleRes.role, targetRoleRes.role);
+    studyroomPolicy.assertTargetHierarchy(effectiveRoomRole(actorRoleRes), effectiveRoomRole(targetRoleRes));
 
     const now = new Date();
     const cooldownExpiresAt = new Date(now.getTime() + STUDY_ROOM_LIMITS.KICK_COOLDOWN_MS);
@@ -214,7 +213,7 @@ export const roomGovernanceService = {
       const currentRoom = await tx.studyRoom.findUniqueOrThrow({where:{id:roomId}});
       const currentActor = await studyroomPolicy.resolveUserRoomRole(currentRoom,actorUserId,undefined,tx);
       const currentTarget = await studyroomPolicy.resolveUserRoomRole(currentRoom,targetUserId,undefined,tx);
-      studyroomPolicy.assertTargetHierarchy(currentActor.isPlatformAdmin ? 'OWNER' : currentActor.role,currentTarget.role);
+      studyroomPolicy.assertTargetHierarchy(effectiveRoomRole(currentActor), effectiveRoomRole(currentTarget));
       // 1. Invalidate active leases and participant presence
       await tx.roomLease.deleteMany({
         where: { studyRoomId: roomId, userId: targetUserId },
@@ -336,7 +335,7 @@ export const roomGovernanceService = {
     const actorRoleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, actorUserId);
     const targetRoleRes = await studyroomPolicy.resolveUserRoomRole(room as unknown as RoomEntity, targetUserId);
 
-    studyroomPolicy.assertTargetHierarchy(actorRoleRes.isPlatformAdmin ? 'OWNER' : actorRoleRes.role, targetRoleRes.role);
+    studyroomPolicy.assertTargetHierarchy(effectiveRoomRole(actorRoleRes), effectiveRoomRole(targetRoleRes));
 
     const now = new Date();
     const expiresAt = durationMinutes ? new Date(now.getTime() + durationMinutes * 60 * 1000) : null;
@@ -347,7 +346,7 @@ export const roomGovernanceService = {
       const currentRoom = await tx.studyRoom.findUniqueOrThrow({where:{id:roomId}});
       const currentActor = await studyroomPolicy.resolveUserRoomRole(currentRoom,actorUserId,undefined,tx);
       const currentTarget = await studyroomPolicy.resolveUserRoomRole(currentRoom,targetUserId,undefined,tx);
-      studyroomPolicy.assertTargetHierarchy(currentActor.isPlatformAdmin ? 'OWNER' : currentActor.role,currentTarget.role);
+      studyroomPolicy.assertTargetHierarchy(effectiveRoomRole(currentActor), effectiveRoomRole(currentTarget));
       // 1. Invalidate leases and presence
       await tx.roomLease.deleteMany({
         where: { studyRoomId: roomId, userId: targetUserId },
@@ -379,6 +378,13 @@ export const roomGovernanceService = {
           expiresAt,
           updatedAt: now,
         },
+      });
+
+      // 2b. A ban strips delegated authority and voids any ownership offer to the target (SR-04)
+      await tx.roomController.deleteMany({ where: { studyRoomId: roomId, userId: targetUserId } });
+      await tx.roomOwnershipTransfer.updateMany({
+        where: { studyRoomId: roomId, recipientId: targetUserId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
       });
 
       // 3. Recalculate online count
@@ -696,6 +702,9 @@ export const roomGovernanceService = {
         },
       });
 
+      // 1b. New owner needs no delegated row; former owner keeps authority as MODERATOR (SR-05)
+      await reassignOwnerRoles(tx, roomId, transfer.senderId, recipientUserId, recipientUserId);
+
       // 2. Mark transfer ACCEPTED
       await tx.roomOwnershipTransfer.update({
         where: { id: transferId },
@@ -827,3 +836,74 @@ export const roomGovernanceService = {
     };
   },
 };
+
+
+/**
+ * Grant (role) or revoke (role = null) a delegated role. Rules (see shared permissions matrix):
+ * HOST is managed by owner + moderators; MODERATOR only by the owner; nobody targets an equal or higher rank.
+ */
+async function assertCanChangeDelegatedRole(
+  db: Prisma.TransactionClient,
+  room: RoomEntity,
+  actorUserId: string,
+  targetUserId: string,
+  role: DelegatedRoomRole | null
+): Promise<void> {
+  if (role !== null && role !== 'HOST' && role !== 'MODERATOR') {
+    throw new RoomValidationError('Delegated role must be MODERATOR or HOST');
+  }
+  if (actorUserId === targetUserId) {
+    throw new RoomForbiddenError('You cannot change your own room role');
+  }
+  const actor = effectiveRoomRole(
+    await studyroomPolicy.resolveUserRoomRole(room, actorUserId, undefined, db)
+  );
+  const current = await db.roomController.findUnique({
+    where: { studyRoomId_userId: { studyRoomId: room.id, userId: targetUserId } },
+    select: { role: true },
+  });
+  const currentRole: DelegatedRoomRole | null =
+    current?.role === 'MODERATOR' || current?.role === 'HOST' ? current.role : null;
+  if (!roleCan(actor, 'role.assignHost')) {
+    throw new RoomForbiddenError(`A ${actor} cannot manage room roles`);
+  }
+  for (const affected of [role, currentRole]) {
+    if (affected && !roleCan(actor, roleActionFor(affected))) {
+      throw new RoomForbiddenError(`A ${actor} cannot grant or revoke the ${affected} role`);
+    }
+  }
+  if (currentRole && !outranks(actor, currentRole)) {
+    throw new RoomForbiddenError(`A ${actor} cannot change the role of a ${currentRole}`);
+  }
+}
+
+/** Banned or cooling-down users cannot receive delegated authority (SR-03). */
+async function assertTargetNotRestricted(db: Prisma.TransactionClient, roomId: string, userId: string): Promise<void> {
+  const restriction = await db.roomRestriction.findUnique({
+    where: { studyRoomId_userId: { studyRoomId: roomId, userId } },
+  });
+  if (restriction && (!restriction.expiresAt || restriction.expiresAt > new Date())) {
+    throw new RoomValidationError('Target user is currently restricted from this room');
+  }
+}
+
+/** After an ownership change: drop the new owner's delegated row, keep the former owner as MODERATOR. */
+async function reassignOwnerRoles(
+  db: Prisma.TransactionClient,
+  roomId: string,
+  formerOwnerId: string,
+  newOwnerId: string,
+  actorUserId: string,
+  keepFormerOwnerAsModerator = true
+): Promise<void> {
+  await db.roomController.deleteMany({ where: { studyRoomId: roomId, userId: newOwnerId } });
+  if (!keepFormerOwnerAsModerator) {
+    await db.roomController.deleteMany({ where: { studyRoomId: roomId, userId: formerOwnerId } });
+    return;
+  }
+  await db.roomController.upsert({
+    where: { studyRoomId_userId: { studyRoomId: roomId, userId: formerOwnerId } },
+    create: { studyRoomId: roomId, userId: formerOwnerId, role: 'MODERATOR', assignedByUserId: actorUserId },
+    update: { role: 'MODERATOR', assignedByUserId: actorUserId, updatedAt: new Date() },
+  });
+}

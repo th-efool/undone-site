@@ -35,11 +35,13 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
       findUnique: vi.fn(),
     },
     roomController: {
+      findUnique: vi.fn(async () => null),
       findMany: vi.fn(),
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
     roomRestriction: {
+      findUnique: vi.fn(async () => null),
       findMany: vi.fn(),
       upsert: vi.fn(),
       deleteMany: vi.fn(),

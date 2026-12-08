@@ -73,6 +73,16 @@ export interface RoomCapabilities {
   canTransferOwnership: boolean;
   canChangeLifecycle: boolean;
   canManageRoles: boolean;
+  /** Grant / revoke HOST (owner, moderator). */
+  canAssignHost?: boolean;
+  /** Grant / revoke MODERATOR (owner). */
+  canAssignModerator?: boolean;
+  /** View and rotate private-room invite links (owner, moderator). */
+  canManageInvites?: boolean;
+  /** View audit log and controller list (owner, moderator). */
+  canViewAudit?: boolean;
+  /** Durable owner may hand ownership to a successor and step down. */
+  canStepDown?: boolean;
   eligibilityReason: RoomEligibilityReason;
 }
 

@@ -12,6 +12,7 @@ import {
   RoomValidationError,
   RoomQuotaExceededError,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { roleCan, outranks, effectiveRoomRole, type RoomAction } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 export interface RoomEntity {
   id: string;
@@ -333,26 +334,42 @@ export const studyroomPolicy = {
     const roleResolution = await this.resolveUserRoomRole(room, userId, platformRole,client);
     const eligibility = await this.resolveRoomEligibility(room, userId, hasActiveLease,client);
 
-    const isOwner = roleResolution.isOwner || roleResolution.isPlatformAdmin;
-    const isManager = isOwner || roleResolution.role === 'MODERATOR';
-
-    // Environment and Sprint control require live active lease in addition to role
-    const canControlEnvironment =
-      (isOwner || roleResolution.role === 'MODERATOR' || roleResolution.role === 'HOST') &&
-      hasActiveLease;
-
-    const canJoin = eligibility.eligible;
+    const role = effectiveRoomRole(roleResolution);
+    const can = (action: RoomAction) => roleCan(role, action);
 
     return {
-      canJoin,
-      canEditRoom: isOwner,
-      canControlEnvironment,
-      canManageParticipants: isManager,
+      canJoin: eligibility.eligible,
+      canEditRoom: can('room.edit'),
+      // Host powers require a live lease in addition to role
+      canControlEnvironment: can('environment.control') && hasActiveLease,
+      canManageParticipants: can('participant.remove'),
       canTransferOwnership: roleResolution.isOwner, // strictly durable owner
-      canChangeLifecycle: isOwner,
-      canManageRoles: isOwner,
+      canChangeLifecycle: can('room.lifecycle'),
+      canManageRoles: can('role.assignModerator'),
+      canAssignHost: can('role.assignHost'),
+      canAssignModerator: can('role.assignModerator'),
+      canManageInvites: can('invite.manage'),
+      canViewAudit: can('audit.view'),
+      canStepDown: roleResolution.isOwner,
       eligibilityReason: eligibility.reason,
     };
+  },
+
+  /**
+   * Role used for permission checks: platform admins act as OWNER,
+   * cohort governors act as at least MODERATOR.
+   */
+  effectiveRole(resolved: ResolvedRoomRole): RoomRole {
+    return effectiveRoomRole(resolved);
+  },
+
+  /** Throws RoomForbiddenError unless the resolved actor may perform `action`; returns the effective role. */
+  assertRoleCan(resolved: ResolvedRoomRole, action: RoomAction, message?: string): RoomRole {
+    const role = this.effectiveRole(resolved);
+    if (!roleCan(role, action)) {
+      throw new RoomForbiddenError(message ?? `A ${role} cannot perform ${action}`);
+    }
+    return role;
   },
 
   /**
@@ -409,19 +426,11 @@ export const studyroomPolicy = {
    * Only OWNER and MODERATOR have moderation permissions.
    */
   assertTargetHierarchy(actorRole: RoomRole, targetRole: RoomRole): void {
-    if (actorRole !== 'OWNER' && actorRole !== 'MODERATOR') {
+    if (!roleCan(actorRole, 'participant.remove')) {
       throw new RoomForbiddenError(`A ${actorRole} does not have moderation authority`);
     }
 
-    const hierarchyRank: Record<RoomRole, number> = {
-      OWNER: 4,
-      MODERATOR: 3,
-      HOST: 2,
-      PARTICIPANT: 1,
-      VIEWER: 1,
-    };
-
-    if (hierarchyRank[actorRole] <= hierarchyRank[targetRole]) {
+    if (!outranks(actorRole, targetRole)) {
       throw new RoomForbiddenError(`A ${actorRole} cannot take action against a ${targetRole}`);
     }
   },
