@@ -218,6 +218,7 @@ export async function POST(req: Request) {
           tabId: body.tabId as string | undefined,
           requestId: body.requestId as string | undefined,
           publicGoal: body.publicGoal as string | undefined,
+          ...(typeof body.inviteCode === 'string' && body.inviteCode ? { inviteCode: body.inviteCode.slice(0, 64) } : {}),
         });
         studyRoomMetricsService.recordJoinLatency(Date.now() - startJoin);
 

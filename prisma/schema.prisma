@@ -830,6 +830,8 @@ model StudyRoom {
   closedAt       DateTime?
   archivedAt     DateTime?
   onlineCount    Int       @default(0)
+  /// Invite-link secret for PRIVATE rooms (rotatable). Null for LISTED/UNLISTED.
+  inviteCode     String?   @unique
 
   createdAt      DateTime                @default(now())
   updatedAt      DateTime                @updatedAt
@@ -840,6 +842,7 @@ model StudyRoom {
   channel        Channel?
   realtimeStream RealtimeStream?
   leases         RoomLease[]
+  admissions     RoomAdmission[]
   studySessions  StudySession[]
   sprints        RoomSprint[]
   environment    RoomEnvironment?
@@ -870,6 +873,21 @@ model RoomParticipant {
   @@index([userId])
   @@index([userId, studyRoomId])
   @@map("room_participants")
+}
+
+/// Durable admission to a PRIVATE room, granted by joining with a valid invite code.
+/// Survives invite rotation; removed by kick or ban.
+model RoomAdmission {
+  studyRoomId String
+  userId      String
+  grantedById String?
+  createdAt   DateTime  @default(now())
+
+  room        StudyRoom @relation(fields: [studyRoomId], references: [id], onDelete: Cascade)
+
+  @@id([studyRoomId, userId])
+  @@index([userId])
+  @@map("room_admissions")
 }
 
 model RoomLease {

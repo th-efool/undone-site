@@ -3,6 +3,7 @@ import { lockRooms, lockUser } from './room-access';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
+import { generateInviteCode, normalizeListing } from './room-invite.service';
 import {
   type CreateRoomInput,
   type CreateRoomResponse,
@@ -199,7 +200,8 @@ export const roomManagementService = {
             thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/library.webp',
             ownerId: userId,
             cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
-            listing,
+            listing: normalizeListing(listing),
+            inviteCode: normalizeListing(listing) === 'PRIVATE' ? generateInviteCode() : null,
             capacity,
             rules: rules?.trim() || null,
             tags,
@@ -321,12 +323,14 @@ export const roomManagementService = {
       await lockRooms(tx, [room.id]);
       const current = await tx.studyRoom.findUniqueOrThrow({ where: { id: room.id } });
       if (current.revision !== expectedRevision || current.ownerId !== room.ownerId) throw new RoomConflictError();
+      const nextListing = listing !== undefined ? normalizeListing(listing) : undefined;
       const res = await tx.studyRoom.update({
         where: { id: room.id },
         data: {
           title: title !== undefined ? title.trim() : undefined,
           description: description !== undefined ? (description ? description.trim() : null) : undefined,
-          listing: listing !== undefined ? listing : undefined,
+          listing: nextListing,
+          inviteCode: nextListing === undefined ? undefined : nextListing === 'PRIVATE' ? current.inviteCode ?? generateInviteCode() : null,
           capacity: capacity !== undefined ? capacity : undefined,
           rules: rules !== undefined ? (rules ? rules.trim() : null) : undefined,
           tags: tags !== undefined ? tags : undefined,
@@ -545,7 +549,7 @@ export const roomManagementService = {
   /**
    * Room preview/bootstrap safe metadata and capabilities.
    */
-  async getRoomBootstrap(roomSlugOrId: string, userId: string | null): Promise<RoomBootstrapResponse> {
+  async getRoomBootstrap(roomSlugOrId: string, userId: string | null, inviteCode?: string | null): Promise<RoomBootstrapResponse> {
     const room = await prisma.studyRoom.findFirst({
       where: {
         OR: [{ id: roomSlugOrId }, { slug: roomSlugOrId }],
@@ -589,13 +593,15 @@ export const roomManagementService = {
       room as unknown as RoomEntity,
       userId,
       null,
-      Boolean(activeLease)
+      Boolean(activeLease),
+      undefined,
+      { inviteCode }
     );
 
     const admitted = Boolean(activeLease) && capabilities.canJoin;
     const managing = capabilities.canEditRoom;
     if (!managing && !capabilities.canJoin &&
-        (room.listing === 'UNLISTED' || room.cohortId || room.status !== 'OPEN')) {
+        (room.listing === 'UNLISTED' || room.listing === 'PRIVATE' || room.cohortId || room.status !== 'OPEN')) {
       throw new RoomNotFoundError();
     }
 

@@ -6,14 +6,17 @@ import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contrac
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ roomSlug: string }> }
 ) {
   try {
     const user = await getUser();
     const { roomSlug } = await params;
 
-    const bootstrap = await roomManagementService.getRoomBootstrap(roomSlug, user?.id || null);
+    const inviteCode = new URL(req.url).searchParams.get('invite')?.slice(0, 64) || null;
+    const bootstrap = inviteCode
+      ? await roomManagementService.getRoomBootstrap(roomSlug, user?.id || null, inviteCode)
+      : await roomManagementService.getRoomBootstrap(roomSlug, user?.id || null);
 
     return NextResponse.json(bootstrap, {
       status: 200,

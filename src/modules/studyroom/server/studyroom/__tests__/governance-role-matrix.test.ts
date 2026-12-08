@@ -145,7 +145,9 @@ describe('roomGovernanceService delegated-role matrix (SR-02..05)', () => {
 
   it('ban strips the target controller row and cancels transfers addressed to them', async () => {
     vi.mocked(prisma.roomLease.groupBy).mockResolvedValue([] as any);
+    (prisma as any).roomAdmission = { deleteMany: vi.fn() };
     await roomGovernanceService.banParticipant('room-1', 'host', 'spam', undefined, 'owner');
+    expect((prisma as any).roomAdmission.deleteMany).toHaveBeenCalledWith({ where: { studyRoomId: 'room-1', userId: 'host' } });
     expect(prisma.roomController.deleteMany).toHaveBeenCalledWith({ where: { studyRoomId: 'room-1', userId: 'host' } });
     expect(prisma.roomOwnershipTransfer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ recipientId: 'host', status: 'PENDING' }) })

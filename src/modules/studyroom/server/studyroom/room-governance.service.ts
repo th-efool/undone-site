@@ -222,6 +222,8 @@ export const roomGovernanceService = {
       await tx.roomParticipant.deleteMany({
         where: { studyRoomId: roomId, userId: targetUserId },
       });
+      // Kick and ban revoke private-room admission (SR-11)
+      await tx.roomAdmission?.deleteMany({ where: { studyRoomId: roomId, userId: targetUserId } });
 
       // 2. Set cooldown restriction
       await tx.roomRestriction.upsert({
@@ -355,6 +357,8 @@ export const roomGovernanceService = {
       await tx.roomParticipant.deleteMany({
         where: { studyRoomId: roomId, userId: targetUserId },
       });
+      // Kick and ban revoke private-room admission (SR-11)
+      await tx.roomAdmission?.deleteMany({ where: { studyRoomId: roomId, userId: targetUserId } });
 
       // 2. Upsert ban restriction
       await tx.roomRestriction.upsert({

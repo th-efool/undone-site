@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import 'server-only';
+import { timingSafeEqual } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import {
@@ -24,6 +25,7 @@ export interface RoomEntity {
   listing: string;
   capacity: number;
   revision: number;
+  inviteCode?: string | null;
 }
 
 export interface UserContext {
@@ -195,7 +197,8 @@ export const studyroomPolicy = {
     room: RoomEntity,
     userId: string | null,
     hasActiveLease = false,
-    client: Prisma.TransactionClient = prisma
+    client: Prisma.TransactionClient = prisma,
+    options: RoomAccessOptions = {}
   ): Promise<{
     eligible: boolean;
     reason: RoomEligibilityReason;
@@ -275,6 +278,11 @@ export const studyroomPolicy = {
       }
     }
 
+    // 2b. Private (invite-only) rooms: owner, delegated controllers, admitted users or a valid invite code
+    if ((room.listing || '').toUpperCase() === 'PRIVATE' && !(await hasPrivateRoomAccess(client, room, userId, options.inviteCode))) {
+      return { eligible: false, reason: 'INVITE_REQUIRED' };
+    }
+
     // 3. Cohort Scope & Membership Check
     if (room.cohortId && db.cohortMember?.findUnique) {
       const membership = await db.cohortMember.findUnique({
@@ -329,10 +337,11 @@ export const studyroomPolicy = {
     userId: string | null,
     platformRole?: string | null,
     hasActiveLease = false,
-    client: Prisma.TransactionClient = prisma
+    client: Prisma.TransactionClient = prisma,
+    options: RoomAccessOptions = {}
   ): Promise<RoomCapabilities> {
     const roleResolution = await this.resolveUserRoomRole(room, userId, platformRole,client);
-    const eligibility = await this.resolveRoomEligibility(room, userId, hasActiveLease,client);
+    const eligibility = await this.resolveRoomEligibility(room, userId, hasActiveLease, client, options);
 
     const role = effectiveRoomRole(roleResolution);
     const can = (action: RoomAction) => roleCan(role, action);
@@ -480,3 +489,43 @@ export const studyroomPolicy = {
     }
   },
 };
+
+export interface RoomAccessOptions {
+  /** Invite code presented with the request (PRIVATE rooms). */
+  inviteCode?: string | null;
+}
+
+export function inviteCodeMatches(room: Pick<RoomEntity, 'inviteCode'>, inviteCode?: string | null): boolean {
+  if (!inviteCode || !room.inviteCode) return false;
+  const a = Buffer.from(inviteCode);
+  const b = Buffer.from(room.inviteCode);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Owner, delegated controller, cohort governor, durable admission, or a matching invite code. */
+export async function hasPrivateRoomAccess(
+  client: Prisma.TransactionClient,
+  room: RoomEntity,
+  userId: string,
+  inviteCode?: string | null
+): Promise<boolean> {
+  if (room.ownerId === userId || inviteCodeMatches(room, inviteCode)) return true;
+  const controller = await client.roomController.findUnique({
+    where: { studyRoomId_userId: { studyRoomId: room.id, userId } },
+    select: { role: true },
+  });
+  if (controller) return true;
+  if (room.cohortId) {
+    const cohort = await client.cohort.findUnique({ where: { id: room.cohortId }, select: { creatorId: true } });
+    if (cohort?.creatorId === userId) return true;
+    const membership = await client.cohortMember.findUnique({
+      where: { cohortId_userId: { cohortId: room.cohortId, userId } },
+      select: { role: true },
+    });
+    if (membership?.role === 'CREATOR' || membership?.role === 'MODERATOR') return true;
+  }
+  const admission = await client.roomAdmission.findUnique({
+    where: { studyRoomId_userId: { studyRoomId: room.id, userId } },
+  });
+  return Boolean(admission);
+}
