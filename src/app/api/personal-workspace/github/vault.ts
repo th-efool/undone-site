@@ -11,7 +11,8 @@ export const VAULT_COOKIE_NAME = 'undone_gh_vault';
 
 export const VAULT_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  // Secure everywhere except local `next dev` over plain http (G21).
+  secure: process.env.NODE_ENV !== 'development',
   sameSite: 'lax' as const,
   path: '/api/personal-workspace/github',
   maxAge: 60 * 60 * 24 * 365, // 1 year
@@ -41,6 +42,28 @@ export interface WorkspaceCredentials {
   refreshed?: boolean;
   /** Original connection time from the cookie, preserved when the cookie is rewritten. */
   connectedAt?: number;
+  /** GitHub account that owns the installation (user or organization). */
+  githubAccountLogin?: string;
+  /** True when the installation belongs to an organization rather than the authorizing user. */
+  isOrgInstallation?: boolean;
+}
+
+/** Account details for the installation, derived from the connection row without a GitHub call. */
+function installationAccount(connection: {
+  githubAccountId?: string;
+  githubAccountLogin?: string;
+  authorizedGitHubUserId?: string;
+} | null): Pick<WorkspaceCredentials, 'githubAccountLogin' | 'isOrgInstallation'> {
+  if (!connection?.githubAccountLogin) return {};
+  return {
+    githubAccountLogin: connection.githubAccountLogin,
+    // GitHub Apps can only be installed on the user's own account or on organizations.
+    isOrgInstallation: Boolean(
+      connection.githubAccountId &&
+        connection.authorizedGitHubUserId &&
+        connection.githubAccountId !== connection.authorizedGitHubUserId,
+    ),
+  };
 }
 
 /** The connection exists but GitHub could not issue a token right now. Respond 503, never "disconnected". */
@@ -128,6 +151,9 @@ export async function resolveCredentials(
           repoFullName: string;
           defaultBranch: string;
           isPrivate: boolean;
+          githubAccountId?: string;
+          githubAccountLogin?: string;
+          authorizedGitHubUserId?: string;
         } | null = null;
 
         const shouldCheckDbConnection = Boolean(
@@ -174,6 +200,7 @@ export async function resolveCredentials(
                 defaultBranch: effectiveDefaultBranch,
                 isPrivate: effectiveIsPrivate,
                 installationId: effectiveInstallationId,
+                ...installationAccount(connection),
               };
             } catch {
               // Decryption failed, proceed to on-demand minting
@@ -194,6 +221,7 @@ export async function resolveCredentials(
                 tokenExpiresAt: refreshed.expiresAt,
                 refreshed: true,
                 connectedAt: parsed.connectedAt,
+                ...installationAccount(connection),
               };
             }
           }
@@ -241,6 +269,7 @@ export async function resolveCredentials(
           defaultBranch: connection.defaultBranch,
           isPrivate: connection.isPrivate,
           installationId: connection.installationId,
+          ...installationAccount(connection),
         };
       }
     } catch (err) {

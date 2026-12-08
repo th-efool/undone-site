@@ -75,28 +75,7 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     expect(creds).toBeNull();
   });
 
-  it('seamlessly falls back to OAuth (/oauth/authorize) when App private key is missing but OAuth is configured', async () => {
-    // No GitHub App private key
-    delete process.env.GITHUB_APP_ID;
-    delete process.env.GITHUB_APP_PRIVATE_KEY;
-    delete process.env.GITHUB_APP_PRIVATE_KEY_BASE64;
-
-    // Standard OAuth configured
-    process.env.AUTH_GITHUB_ID = 'client_123';
-    process.env.AUTH_GITHUB_SECRET = 'secret_456';
-
-    const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/app/install?repo=my-notes', {
-      headers: { 'x-test-user-id': 'user-test-01' },
-    });
-
-    const res = await getAppInstall(req);
-    expect(res.status).toBe(307); // NextResponse.redirect
-    const location = res.headers.get('location') || '';
-    expect(location).toContain('/api/personal-workspace/github/oauth/authorize');
-    expect(location).toContain('repo=my-notes');
-  });
-
-  it('returns 500 with descriptive error only when neither App nor OAuth credentials exist', async () => {
+  it('returns 503 github_app_misconfigured when the GitHub App is not configured', async () => {
     delete process.env.GITHUB_APP_ID;
     delete process.env.GITHUB_APP_CLIENT_ID;
     delete process.env.GITHUB_APP_PRIVATE_KEY_BASE64;
@@ -111,9 +90,9 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     });
 
     const res = await getAppInstall(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(503);
     const data = await res.json();
-    expect(data.error).toContain('GitHub credentials not configured');
+    expect(data.error).toBe('github_app_misconfigured');
   });
 
   it('starts GitHub App user authorization before the installation flow', async () => {
@@ -136,7 +115,28 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     expect(authorizeUrl.searchParams.get('client_id')).toBe('IvTest123');
     expect(authorizeUrl.searchParams.get('redirect_uri')).toBe(process.env.GITHUB_APP_OAUTH_REDIRECT_URI);
     expect(authorizeUrl.searchParams.get('state')).toBe(data.state);
-    expect(res.cookies.get('undone_gh_app_state')?.httpOnly).toBe(true);
+    // PKCE (G14): S256 challenge on the authorize URL.
+    expect(authorizeUrl.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(authorizeUrl.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // Per-attempt state cookie (G14), keyed by the nonce, with a 30-minute lifetime.
+    const cookie = res.cookies.get(configMod.appFlowCookieName(data.state));
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.maxAge).toBe(30 * 60);
+  });
+
+  it('keeps concurrent connect attempts in separate state cookies', async () => {
+    process.env.GITHUB_APP_ID = '12345';
+    process.env.GITHUB_APP_CLIENT_ID = 'IvTest123';
+    process.env.GITHUB_APP_CLIENT_SECRET = 'app-secret';
+    process.env.GITHUB_APP_PRIVATE_KEY_BASE64 = base64Key;
+    const makeReq = () => new NextRequest('https://undone.example/api/personal-workspace/github/app/install?format=json', {
+      headers: { 'x-test-user-id': 'user-test-01' },
+    });
+    const first = await getAppInstall(makeReq());
+    const second = await getAppInstall(makeReq());
+    const firstState = ((await first.json()) as { state: string }).state;
+    const secondState = ((await second.json()) as { state: string }).state;
+    expect(configMod.appFlowCookieName(firstState)).not.toBe(configMod.appFlowCookieName(secondState));
   });
 
   it('refuses to guess installations when the App client secret is missing', async () => {
@@ -179,7 +179,7 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
       {
         headers: {
           'x-test-user-id': 'user-test-01',
-          cookie: `undone_gh_app_state=${encodeURIComponent(stateCookie)}`,
+          cookie: `${configMod.appFlowCookieName('nonce-jwt')}=${encodeURIComponent(stateCookie)}`,
         },
       },
     );
@@ -188,5 +188,15 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     expect(res.status).toBe(401);
     expect(upsertSpy).not.toHaveBeenCalled();
     upsertSpy.mockRestore();
+  });
+
+  it('sends stateless Setup-URL visits from GitHub settings back to /notes (G15)', async () => {
+    const req = new NextRequest(
+      'https://undone.example/api/personal-workspace/github/app/callback?installation_id=175771206&setup_action=update',
+      { headers: { 'x-test-user-id': 'user-test-01' } },
+    );
+    const res = await callbackRoute(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe('https://undone.example/notes?github=reconnect');
   });
 });

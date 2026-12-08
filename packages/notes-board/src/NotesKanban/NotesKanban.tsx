@@ -39,24 +39,44 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
     Array.isArray(note?.kanbanCards) ? note.kanbanCards : INITIAL_CARDS
   );
 
-  const setColumns = (updater: any) => {
-    _setColumns(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (typeof window !== 'undefined' && notes?.actions?.patchNote) {
-        queueMicrotask(() => { notes.actions.patchNote(noteId, { kanbanColumns: next }); });
-      }
-      return next;
-    });
+  // Latest values for event handlers registered once per SVAR api instance (U4): reading
+  // them through refs means a handler never writes to a previous note or stale actions.
+  const columnsRef = useRef(columns);
+  const cardsRef = useRef(cards);
+  const noteIdRef = useRef(noteId);
+  const patchNoteRef = useRef(notes?.actions?.patchNote);
+  columnsRef.current = columns;
+  cardsRef.current = cards;
+  noteIdRef.current = noteId;
+  patchNoteRef.current = notes?.actions?.patchNote;
+
+  // Values this board last sent to the parent; the parent echoes them back via `note` (U6).
+  const lastAppliedRef = useRef<{ columns: unknown; cards: unknown }>({
+    columns: note?.kanbanColumns,
+    cards: note?.kanbanCards,
+  });
+
+  /** Updates local state, then the parent. Never calls the parent inside a state updater (U5). */
+  const commit = useCallback((patch: { kanbanColumns?: Column[]; kanbanCards?: any[] }) => {
+    if (patch.kanbanColumns) {
+      columnsRef.current = patch.kanbanColumns;
+      lastAppliedRef.current.columns = patch.kanbanColumns;
+      _setColumns(patch.kanbanColumns);
+    }
+    if (patch.kanbanCards) {
+      cardsRef.current = patch.kanbanCards;
+      lastAppliedRef.current.cards = patch.kanbanCards;
+      _setCards(patch.kanbanCards);
+    }
+    patchNoteRef.current?.(noteIdRef.current, patch);
+  }, []);
+
+  const setColumns = (updater: Column[] | ((prev: Column[]) => Column[])) => {
+    commit({ kanbanColumns: typeof updater === 'function' ? updater(columnsRef.current) : updater });
   };
 
-  const setCards = (updater: any) => {
-    _setCards(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (typeof window !== 'undefined' && notes?.actions?.patchNote) {
-        queueMicrotask(() => { notes.actions.patchNote(noteId, { kanbanCards: next }); });
-      }
-      return next;
-    });
+  const setCards = (updater: any[] | ((prev: any[]) => any[])) => {
+    commit({ kanbanCards: typeof updater === 'function' ? updater(cardsRef.current) : updater });
   };
 
   const [editingColId, setEditingColId] = useState<string | null>(null);
@@ -66,39 +86,36 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<any>(null);
 
-  // Sync state if another client updates the note (e.g. from Sidebar or another tab)
+  // Adopt changes made elsewhere (sidebar, another tab, a sync pull), ignoring the echo of
+  // this board's own last commit so in-between local edits are not dropped.
   useEffect(() => {
-    if (note) {
-      if (note.kanbanColumns && note.kanbanColumns !== columns) _setColumns(note.kanbanColumns);
-      if (Array.isArray(note.kanbanCards) && note.kanbanCards !== cards) _setCards(note.kanbanCards);
+    if (!note) return;
+    if (note.kanbanColumns && note.kanbanColumns !== lastAppliedRef.current.columns) {
+      lastAppliedRef.current.columns = note.kanbanColumns;
+      columnsRef.current = note.kanbanColumns;
+      _setColumns(note.kanbanColumns);
+    }
+    if (Array.isArray(note.kanbanCards) && note.kanbanCards !== lastAppliedRef.current.cards) {
+      lastAppliedRef.current.cards = note.kanbanCards;
+      cardsRef.current = note.kanbanCards;
+      _setCards(note.kanbanCards);
     }
   }, [note?.kanbanColumns, note?.kanbanCards]);
 
   /* ── Listen to SVAR internal drag-and-drop / sort events to persist them ── */
+  const registeredApis = useRef(new WeakSet<object>());
   useEffect(() => {
-    if (!api) return;
-    
-    const syncState = () => {
-      const state = api.getState();
-      const currentCards = api.getCards();
-      
-      // We check if the internal state actually differs to prevent infinite loops
-      // since our setCards will trigger a patchNote which might trigger a re-render
-      _setCards(prev => {
-        if (JSON.stringify(prev) !== JSON.stringify(currentCards)) {
-           if (notes?.actions?.patchNote) notes.actions.patchNote(noteId, { kanbanCards: currentCards });
-           return currentCards;
-        }
-        return prev;
-      });
+    if (!api || registeredApis.current.has(api)) return;
+    // SVAR offers no handler removal, so register exactly once per api instance (U4).
+    registeredApis.current.add(api);
 
-      _setColumns(prev => {
-        if (JSON.stringify(prev) !== JSON.stringify(state.columns)) {
-           if (notes?.actions?.patchNote) notes.actions.patchNote(noteId, { kanbanColumns: state.columns });
-           return state.columns;
-        }
-        return prev;
-      });
+    const syncState = () => {
+      const currentCards = api.getCards();
+      const currentColumns = api.getState().columns;
+      const patch: { kanbanColumns?: Column[]; kanbanCards?: any[] } = {};
+      if (JSON.stringify(cardsRef.current) !== JSON.stringify(currentCards)) patch.kanbanCards = currentCards;
+      if (JSON.stringify(columnsRef.current) !== JSON.stringify(currentColumns)) patch.kanbanColumns = currentColumns;
+      if (patch.kanbanCards || patch.kanbanColumns) commit(patch);
     };
 
     api.on('move-card', syncState);
@@ -106,11 +123,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
     api.on('add-card', syncState);
     api.on('delete-card', syncState);
     api.on('update-column', syncState);
-
-    return () => {
-      // Detach listeners if possible, though setting api handles it usually.
-    };
-  }, [api, noteId, notes?.actions]);
+  }, [api, commit]);
 
   /* ── Intercept double-click (desktop) + double-tap (mobile) for rename ── */
   useEffect(() => {
@@ -237,7 +250,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
       <WillowDark>
         <div className="sqhq-board-row">
           {/* Inject data-col-id on each column for our dblclick handler and custom add button */}
-          <ColIdInjector columns={columns} onAddCard={addCard} />
+          <ColIdInjector columns={columns} onAddCard={addCard} root={wrapperRef} />
 
           <Kanban
             init={setApi}
@@ -298,10 +311,21 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
  * Injects `data-col-id` attributes onto SVAR column DOM nodes
  * and a custom Add button to bypass SVAR native card addition.
  */
-export function ColIdInjector({ columns, onAddCard }: { columns: Column[]; onAddCard: (colId: string) => void }) {
+export function ColIdInjector({
+  columns,
+  onAddCard,
+  root,
+}: {
+  columns: Column[];
+  onAddCard: (colId: string) => void;
+  /** This board's wrapper; without it two open boards would cross-wire their columns (U7). */
+  root?: React.RefObject<HTMLElement | null>;
+}) {
   useEffect(() => {
     const cleanups: Array<() => void> = [];
-    const colEls = document.querySelectorAll<HTMLElement>('.sqhq-kanban-wrapper .wx-column');
+    const colEls = root?.current
+      ? root.current.querySelectorAll<HTMLElement>('.wx-column')
+      : document.querySelectorAll<HTMLElement>('.sqhq-kanban-wrapper .wx-column');
 
     colEls.forEach((el, idx) => {
       const col = columns[idx];
@@ -344,7 +368,7 @@ export function ColIdInjector({ columns, onAddCard }: { columns: Column[]; onAdd
     return () => {
       cleanups.forEach((cleanup) => cleanup());
     };
-  }, [columns, onAddCard]);
+  }, [columns, onAddCard, root]);
 
   return null;
 }

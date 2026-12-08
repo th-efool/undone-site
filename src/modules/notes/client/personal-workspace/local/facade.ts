@@ -51,6 +51,7 @@ import {
   type MutationType,
   type EntityType,
   type ImportBundleResult,
+  type RecoverableRecordConflict,
 } from './repository';
 
 // ============================================================================
@@ -310,12 +311,23 @@ export class LocalWorkspace {
     }
 
     // Subscribe to cross-tab broadcast notifications
-    const channel = this.repo.getLockCoordinator().getChannel();
+    const lockCoordinator = this.repo.getLockCoordinator();
+    const channel = lockCoordinator.getChannel();
     if (channel) {
       channel.onmessage = (event) => {
-        if (event.data?.type === 'WORKSPACE_MUTATED') {
-          this.refreshAndNotify();
-        }
+        if (event.data?.type !== 'WORKSPACE_MUTATED' || event.data.tabId === lockCoordinator.tabId) return;
+        // Another tab committed: re-read IndexedDB first, otherwise this tab keeps (and
+        // later saves or publishes) its stale in-memory copy (S1).
+        void this.repo.getDatabase().rehydrate()
+          .then(() => this.refreshStateFromRepo())
+          .then(() => {
+            this.notifySubscribers();
+            for (const listener of this.externalChangeListeners) listener();
+          })
+          .catch((err: unknown) => {
+            this.lastError = err instanceof Error ? err : new Error(String(err));
+            this.notifySubscribers();
+          });
       };
     }
 
@@ -350,6 +362,16 @@ export class LocalWorkspace {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  }
+
+  private externalChangeListeners = new Set<() => void>();
+
+  /** Fires only after another tab changed the workspace and this tab re-read it. */
+  onExternalChange(listener: () => void): () => void {
+    this.externalChangeListeners.add(listener);
+    return () => {
+      this.externalChangeListeners.delete(listener);
     };
   }
 
@@ -740,6 +762,24 @@ export class LocalWorkspace {
     return this.repo.getAllScheduleTasks();
   }
 
+  /** Recovered sync conflicts awaiting a keep-local / keep-remote / keep-both choice (S10). */
+  async listConflicts(): Promise<RecoverableRecordConflict[]> {
+    return this.repo.listConflicts();
+  }
+
+  async resolveConflict(
+    conflictId: string,
+    choice: 'keep_local' | 'keep_remote' | 'keep_both',
+  ): Promise<LocalReceipt> {
+    const result = await this.repo.resolveConflict(conflictId, choice);
+    if (result.ok) {
+      this.generation++;
+      await this.refreshStateFromRepo();
+    }
+    this.notifySubscribers();
+    return result;
+  }
+
   /**
    * Returns current sync summary indicating outbox depth and local/remote status.
    */
@@ -748,10 +788,7 @@ export class LocalWorkspace {
     let conflictCount = 0;
 
     try {
-      const conflicts = await this.repo.getDatabase().runTransaction(['conflicts'], 'readonly', (ctx) => {
-        return ctx.getAll<{ needsUserAction?: boolean }>('conflicts');
-      });
-      conflictCount = conflicts.filter((conflict) => conflict.needsUserAction === true).length;
+      conflictCount = (await this.repo.listConflicts()).length;
     } catch {
       conflictCount = 0;
     }

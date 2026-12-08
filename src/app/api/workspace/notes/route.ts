@@ -42,17 +42,14 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: Request) {
-  try {
-    const user = await getUser();
-    if (!user || !user.id) return new NextResponse('Unauthorized', { status: 401 });
-
-    const body = await request.json();
-    await WorkspaceRepository.saveNotesState(user.id, body);
-    
-    return NextResponse.json(body);
-  } catch (error) {
-    console.error('Error in PATCH /api/workspace/notes:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-  }
+/**
+ * Retired (U3). The legacy snapshot is read-only and used only by the one-time import into the
+ * browser's IndexedDB workspace. It previously stored any unvalidated body, so a stale tab or an
+ * unrelated caller could overwrite every notebook.
+ */
+export async function PATCH() {
+  return NextResponse.json(
+    { error: 'gone', message: 'Notes are stored locally and synced through GitHub.' },
+    { status: 410 },
+  );
 }

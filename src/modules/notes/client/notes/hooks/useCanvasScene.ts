@@ -28,6 +28,18 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryLoad = useCallback(() => setLoadAttempt((n) => n + 1), []);
 
+  // Flush the crash buffer when the page is hidden or closed (the throttle may be pending).
+  useEffect(() => {
+    const flush = () => {
+      const id = activeNoteIdRef.current;
+      if (id && isDirtyRef.current && sceneRef.current) {
+        canvasRepository.saveImmediate(id, sceneRef.current, CANVAS_SCHEMA_VERSION, true);
+      }
+    };
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, []);
+
   // Used to notify useCanvasPersistence without re-rendering the whole tree
   const [saveTrigger, setSaveTrigger] = useState(0);
 
@@ -40,11 +52,11 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     }
 
     // ─── Emergency flush before loading a new note ───────────────────────────
-    // If we're switching away from a dirty note, write its scene to localStorage
-    // immediately (synchronous) before we reset state for the incoming note.
+    // If we're switching away from a dirty note, stage its scene in the IndexedDB crash
+    // buffer right away before we reset state for the incoming note.
     const previousNoteId = activeNoteIdRef.current;
     if (previousNoteId && previousNoteId !== noteId && isDirtyRef.current && sceneRef.current) {
-      canvasRepository.saveImmediate(previousNoteId, sceneRef.current, CANVAS_SCHEMA_VERSION);
+      canvasRepository.saveImmediate(previousNoteId, sceneRef.current, CANVAS_SCHEMA_VERSION, true);
     }
 
     activeNoteIdRef.current = noteId;
@@ -106,9 +118,9 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
 
     triggerRef.current += 1;
 
-    // ─── SAFETY NET: write to localStorage immediately, every change ──────────
-    // This is the emergency backup. Even if the debounced save below never fires
-    // (e.g. user switches notes within 1s), this snapshot is always retrievable.
+    // ─── SAFETY NET: throttled IndexedDB crash buffer ─────────────────────────
+    // Even if the debounced save below never fires (tab closed or crashed), the
+    // latest scene is recovered from the editor buffer on the next load.
     if (noteId) {
       canvasRepository.saveImmediate(noteId, scene, CANVAS_SCHEMA_VERSION);
     }

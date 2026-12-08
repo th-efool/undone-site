@@ -10,7 +10,6 @@ export function useCanvasPersistence(
   setCanvasState: React.Dispatch<React.SetStateAction<CanvasState>>,
   saveTrigger: number,
   onSaveComplete?: () => void,
-  userId?: string | null
 ) {
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousNoteId = useRef(noteId);
@@ -19,10 +18,6 @@ export function useCanvasPersistence(
   useEffect(() => {
     latest.current = { noteId, saveTrigger, onSaveComplete };
   }, [noteId, saveTrigger, onSaveComplete]);
-
-  useEffect(() => {
-    canvasRepository.setActiveUserId(userId || 'local-user');
-  }, [userId]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -53,21 +48,8 @@ export function useCanvasPersistence(
 
     const stillCurrent =
       latest.current.noteId === targetNoteId && latest.current.saveTrigger === trigger;
+    // IndexedDB plus its outbox is the only write path (U12): no legacy MongoDB mirror.
     if (result.ok) {
-      // Keep the legacy API as a mirror, but only after the local record and outbox commit.
-      void fetch('/api/workspace/canvas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: targetNoteId,
-          elements: snapshot.elements,
-          appState: snapshot.appState,
-          files: snapshot.files,
-        }),
-      }).then((response) => {
-        if (!response.ok) console.warn('[canvas] Legacy mirror save failed:', response.status);
-      }).catch((error) => console.warn('[canvas] Legacy mirror save failed:', error));
-
       if (updateUi && stillCurrent) {
         isDirtyRef.current = false;
         setCanvasState((state) => ({
@@ -110,7 +92,15 @@ export function useCanvasPersistence(
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
     const scene = sceneRef.current;
     if (noteId && isDirtyRef.current && scene) {
-      void persist(noteId, scene, latest.current.saveTrigger, false);
+      // Flush on note switch/unmount. Failures must be visible, never an unhandled rejection (U11).
+      persist(noteId, scene, latest.current.saveTrigger, false).catch((error) => {
+        console.error('[canvas] Saving the previous note failed:', error);
+        setCanvasState((state) => ({
+          ...state,
+          status: 'error',
+          errorMessage: 'The previous canvas could not be saved. Reopen it to retry.',
+        }));
+      });
     }
-  }, [noteId, sceneRef, isDirtyRef, persist]);
+  }, [noteId, sceneRef, isDirtyRef, persist, setCanvasState]);
 }

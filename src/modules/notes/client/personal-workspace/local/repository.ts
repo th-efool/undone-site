@@ -90,7 +90,6 @@ export {
   FROZEN_OFFLINE_CAPABILITY_PROMISES,
   TransactionAbortError,
   QuotaExceededError,
-  LockAcquisitionTimeoutError,
 } from './database';
 
 export interface PersonalWorkspaceRepoOptions extends PersonalWorkspaceDatabaseOptions {
@@ -1195,6 +1194,106 @@ export class PersonalWorkspaceRepository {
     );
     for (const listener of this.remoteSnapshotListeners) listener();
     return conflicts;
+  }
+
+  async listConflicts(): Promise<RecoverableRecordConflict[]> {
+    const all = await this.engine.runTransaction(['conflicts'], 'readonly', (ctx) =>
+      ctx.getAll<RecoverableRecordConflict>('conflicts'),
+    );
+    return all
+      .filter((conflict) => conflict && typeof conflict.entityId === 'string')
+      .sort((a, b) => String(b.detectedAt).localeCompare(String(a.detectedAt)));
+  }
+
+  /**
+   * Resolves a recovered sync conflict (S10).
+   * - keep_local: local version stays (it is already queued); the record is dropped.
+   * - keep_remote: the remote version replaces local and is queued so every device converges.
+   * - keep_both: notes only; the remote version is saved as a new note next to the local one.
+   */
+  async resolveConflict(
+    conflictId: string,
+    choice: 'keep_local' | 'keep_remote' | 'keep_both',
+  ): Promise<SaveResult> {
+    await this.seedGeneration();
+    const timestamp = new Date().toISOString();
+    const storeByType: Record<EntityType, StoreName> = {
+      notebook: 'notebooks', note: 'notes', asset: 'assets', schedule: 'schedules',
+    };
+    try {
+      const result = await this.engine.runTransaction(
+        ['notebooks', 'notes', 'assets', 'schedules', 'outbox', 'conflicts'],
+        'readwrite',
+        (ctx) => {
+          const conflict = ctx.get<RecoverableRecordConflict>('conflicts', conflictId);
+          if (!conflict) return { outboxEntryId: null as string | null, entityId: '', entityType: 'note' as EntityType };
+          const store = storeByType[conflict.entityType];
+          let outboxEntryId: string | null = null;
+          let entityId = conflict.entityId;
+          const enqueue = (id: string, mutationType: MutationType, payload: unknown) => {
+            outboxEntryId = `outbox-resolve-${id}-${Date.now()}`;
+            const entry: OutboxEntry = {
+              id: outboxEntryId,
+              clientTimestamp: timestamp,
+              mutationType,
+              entityType: conflict.entityType,
+              entityId: id,
+              payload: payload === null ? null : structuredClone(payload),
+              status: 'pending',
+              retryCount: 0,
+              generation: ++this.currentGeneration,
+            };
+            ctx.put('outbox', outboxEntryId, entry);
+          };
+
+          if (choice === 'keep_remote') {
+            for (const entry of ctx.getAll<OutboxEntry>('outbox')) {
+              if (entry.entityId === conflict.entityId && entry.status === 'pending') {
+                ctx.delete('outbox', entry.id);
+              }
+            }
+            const remote = conflict.remoteVersion as { id: string } | null;
+            if (remote) {
+              const next = { ...remote, updatedAt: timestamp };
+              ctx.put(store, conflict.entityId, next);
+              enqueue(conflict.entityId, 'update', next);
+            } else {
+              ctx.delete(store, conflict.entityId);
+              enqueue(conflict.entityId, 'delete', null);
+            }
+          } else if (choice === 'keep_both' && conflict.entityType === 'note' && conflict.remoteVersion) {
+            const remote = conflict.remoteVersion as { id: string; title?: string };
+            entityId = `${remote.id}-copy-${Date.now().toString(36)}`;
+            const copy = {
+              ...remote,
+              id: entityId,
+              title: `${remote.title || 'Untitled'} (other device)`,
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            };
+            ctx.put('notes', entityId, copy);
+            enqueue(entityId, 'create', copy);
+          }
+
+          ctx.delete('conflicts', conflictId);
+          return { outboxEntryId, entityId, entityType: conflict.entityType };
+        },
+      );
+
+      if (result.entityId) {
+        this.lockCoordinator.broadcast({
+          type: 'WORKSPACE_MUTATED',
+          tabId: this.lockCoordinator.tabId,
+          entityType: result.entityType,
+          entityId: result.entityId,
+        });
+        for (const listener of this.remoteSnapshotListeners) listener();
+      }
+      return { ok: true, committedAt: timestamp, outboxEntryId: result.outboxEntryId };
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      return { ok: false, committedAt: null, outboxEntryId: null, error: error.message };
+    }
   }
 
   /**

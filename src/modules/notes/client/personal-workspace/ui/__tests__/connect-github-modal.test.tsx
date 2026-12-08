@@ -17,149 +17,14 @@ describe('ConnectGitHubModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders all required form elements and warning when isOpen is true', () => {
+  it('offers only the GitHub App connect button when not connected', () => {
     render(<ConnectGitHubModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByRole('dialog')).toBeDefined();
     expect(screen.getByText('Connect GitHub')).toBeDefined();
-    expect(screen.getAllByTestId('icon-github').length).toBeGreaterThan(0);
-
-    // Form inputs
-    expect(screen.getByLabelText(/Repository Name/i)).toBeDefined();
-    expect(screen.getByLabelText(/Personal Access Token/i)).toBeDefined();
-    expect(screen.getByLabelText(/Allow Public Repository/i)).toBeDefined();
-
-    // Public repo warning
-    expect(screen.getByTestId('public-repo-warning')).toBeDefined();
-    expect(
-      screen.getByText(/Undone workspace notes may contain private information/i),
-    ).toBeDefined();
-
-    // Buttons
-    expect(screen.getByTestId('btn-connect')).toBeDefined();
+    expect(screen.getByTestId('btn-oauth-connect')).toBeDefined();
     expect(screen.getByTestId('btn-close')).toBeDefined();
-  });
-
-  it('validates repository name and token fields', () => {
-    render(<ConnectGitHubModal isOpen={true} onClose={vi.fn()} />);
-
-    const connectBtn = screen.getByTestId('btn-connect') as HTMLButtonElement;
-    expect(connectBtn.disabled).toBe(true);
-
-    const repoInput = screen.getByLabelText(/Repository Name/i);
-    const tokenInput = screen.getByLabelText(/Personal Access Token/i);
-
-    // Type invalid repo format
-    fireEvent.change(repoInput, { target: { value: 'invalid-repo-without-slash' } });
-    fireEvent.blur(repoInput);
-    expect(
-      screen.getByText(/Please enter a valid repository in 'owner\/repo' format/i),
-    ).toBeDefined();
-    expect(connectBtn.disabled).toBe(true);
-
-    // Type valid repo format
-    fireEvent.change(repoInput, { target: { value: 'octocat/hello-world' } });
-    expect(
-      screen.queryByText(/Please enter a valid repository in 'owner\/repo' format/i),
-    ).toBeNull();
-    // Still disabled because token is empty
-    expect(connectBtn.disabled).toBe(true);
-
-    // Type valid token
-    fireEvent.change(tokenInput, { target: { value: 'ghp_secrettoken123' } });
-    expect(connectBtn.disabled).toBe(false);
-  });
-
-  it('handles successful repository connection and calls onConnected', async () => {
-    const onConnected = vi.fn();
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        ok: true,
-        connected: true,
-        repoFullName: 'octocat/notes',
-        defaultBranch: 'main',
-      }),
-    });
-
-    render(
-      <ConnectGitHubModal
-        isOpen={true}
-        onClose={vi.fn()}
-        onConnected={onConnected}
-        fetchFn={mockFetch}
-      />,
-    );
-
-    const repoInput = screen.getByLabelText(/Repository Name/i);
-    const tokenInput = screen.getByLabelText(/Personal Access Token/i);
-    const publicCheckbox = screen.getByLabelText(/Allow Public Repository/i);
-    const connectBtn = screen.getByTestId('btn-connect');
-
-    fireEvent.change(repoInput, { target: { value: 'octocat/notes' } });
-    fireEvent.change(tokenInput, { target: { value: 'ghp_123456789' } });
-    fireEvent.click(publicCheckbox);
-
-    fireEvent.click(connectBtn);
-
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith('/api/personal-workspace/github/connect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          repoFullName: 'octocat/notes',
-          token: 'ghp_123456789',
-          allowPublic: true,
-        }),
-      });
-    });
-
-    await waitFor(() => {
-      expect(onConnected).toHaveBeenCalledWith({
-        repoFullName: 'octocat/notes',
-        defaultBranch: 'main',
-      });
-      expect(screen.getByTestId('connected-banner')).toBeDefined();
-      expect(screen.getByTestId('btn-disconnect')).toBeDefined();
-    });
-  });
-
-  it('displays error banner when connection fails', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 404,
-      json: async () => ({
-        ok: false,
-        error: 'Repository octocat/private-notes does not exist or token lacks permission',
-      }),
-    });
-
-    render(
-      <ConnectGitHubModal
-        isOpen={true}
-        onClose={vi.fn()}
-        fetchFn={mockFetch}
-      />,
-    );
-
-    const repoInput = screen.getByLabelText(/Repository Name/i);
-    const tokenInput = screen.getByLabelText(/Personal Access Token/i);
-    const connectBtn = screen.getByTestId('btn-connect');
-
-    fireEvent.change(repoInput, { target: { value: 'octocat/private-notes' } });
-    fireEvent.change(tokenInput, { target: { value: 'ghp_badtoken' } });
-
-    fireEvent.click(connectBtn);
-
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeDefined();
-      expect(
-        screen.getByText(
-          'Could not complete the repository connection. Your notes remain on this device.',
-        ),
-      ).toBeDefined();
-    });
+    expect(screen.queryByLabelText(/Personal Access Token/i)).toBeNull();
   });
 
   it('handles disconnect action with confirmation prompt and calls onDisconnected', async () => {
@@ -341,7 +206,7 @@ describe('ConnectGitHubModal', () => {
     fireEvent.click(oauthBtn);
     expect(mockOpen).toHaveBeenCalled();
     const [openedUrl, targetName] = mockOpen.mock.calls[0];
-    expect(openedUrl).toContain('/api/personal-workspace/github/oauth/authorize');
+    expect(openedUrl).toContain('/api/personal-workspace/github/app/install');
     expect(targetName).toBe('UndoneGitHubConnect');
   });
 

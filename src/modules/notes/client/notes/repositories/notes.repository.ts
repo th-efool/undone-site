@@ -13,13 +13,12 @@ const EMPTY_NOTES_STATE: NotesStateEntity = {
   filter: 'all',
 };
 
-const NOTES_CACHE_PREFIX = 'sidequest_notes_state_v1:';
+const LEGACY_NOTES_CACHE_PREFIX = 'sidequest_notes_state_v1:';
 const memoryNotesStateByUser = new Map<string, NotesStateEntity>();
 
 export interface NotesSaveResult {
   ok: boolean;
   localSaved: boolean;
-  remoteSaved: boolean;
   data: NotesStateEntity;
   error?: string;
 }
@@ -83,126 +82,150 @@ export function mergeLegacySnapshot(local: NotesStateEntity, remote: NotesStateE
   };
 }
 
-export class NotesRepository {
-  private getCacheKey(userId?: string | null): string {
-    return `${NOTES_CACHE_PREFIX}${userId || 'anon'}`;
-  }
+function isNotesState(value: unknown): value is NotesStateEntity {
+  return Boolean(
+    value && typeof value === 'object' &&
+      Array.isArray((value as NotesStateEntity).notebooks) &&
+      Array.isArray((value as NotesStateEntity).notes),
+  );
+}
 
-  getInitialState(userId?: string | null): NotesStateEntity {
-    const memoryKey = userId || 'anon';
-    const memory = memoryNotesStateByUser.get(memoryKey);
-    if (memory) return structuredClone(memory);
-    if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
-      try {
-        const raw = localStorage.getItem(this.getCacheKey(userId));
-        if (raw) {
-          const parsed = JSON.parse(raw) as NotesStateEntity;
-          if (parsed && Array.isArray(parsed.notebooks) && Array.isArray(parsed.notes)) {
-            memoryNotesStateByUser.set(memoryKey, parsed);
-            return structuredClone(parsed);
-          }
-        }
-      } catch {}
+function readLegacyNotesCache(userId?: string | null): NotesStateEntity | null {
+  try {
+    const raw = localStorage.getItem(`${LEGACY_NOTES_CACHE_PREFIX}${userId || 'anon'}`);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return isNotesState(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Read-only legacy MongoDB snapshot, used only for the one-time import. */
+async function fetchLegacyServerState(): Promise<NotesStateEntity | null> {
+  try {
+    const response = await fetch('/api/workspace/notes');
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return isNotesState(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Removes the retired localStorage notes cache (U19). IndexedDB is the only local store. */
+function dropLegacyNotesCache(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(LEGACY_NOTES_CACHE_PREFIX)) localStorage.removeItem(key);
     }
-    return structuredClone(EMPTY_NOTES_STATE);
+  } catch {
+    // Storage unavailable: nothing to clean up.
+  }
+}
+
+export class NotesRepository {
+  /** Subscribes to workspace changes made by another tab (already re-read from IndexedDB). */
+  onExternalChange(userId: string | null | undefined, listener: () => void): () => void {
+    if (typeof window === 'undefined') return () => undefined;
+    return LocalWorkspace.getLocalWorkspace(userId || 'local-user').onExternalChange(listener);
   }
 
+  /** Last state loaded or saved in this tab, used to render instantly on remount. */
+  getInitialState(userId?: string | null): NotesStateEntity {
+    const memory = memoryNotesStateByUser.get(userId || 'anon');
+    return structuredClone(memory ?? EMPTY_NOTES_STATE);
+  }
+
+  /**
+   * Loads notes from IndexedDB, the single local source of truth (U1). The legacy MongoDB
+   * snapshot is no longer read here; it is only imported once by the migration preflight.
+   */
   async load(userId?: string | null): Promise<NotesStateEntity> {
     if (typeof window === 'undefined') return structuredClone(EMPTY_NOTES_STATE);
-    const memoryKey = userId || 'anon';
-    let localState: NotesStateEntity | null = null;
-    try {
-      const targetUserId = userId || 'local-user';
-      const snapshot = await LocalWorkspace.getLocalWorkspace(targetUserId).open({ userId: targetUserId });
-      localState = snapshot.notesState;
-      if (snapshot.pendingOutbox.length > 0) {
-        memoryNotesStateByUser.set(memoryKey, localState);
-        return localState;
-      }
-    } catch {}
+    const targetUserId = userId || 'local-user';
+    const workspace = LocalWorkspace.getLocalWorkspace(targetUserId);
+    let snapshot = await workspace.open({ userId: targetUserId });
+    if (await this.importLegacyStateOnce(snapshot.notesState, targetUserId, userId)) {
+      snapshot = await workspace.open({ userId: targetUserId });
+    }
+    // Drop the old cache only once IndexedDB holds the data, so a failed import keeps its source.
+    if (snapshot.notesState.notebooks.length || snapshot.notesState.notes.length) dropLegacyNotesCache();
+    memoryNotesStateByUser.set(userId || 'anon', snapshot.notesState);
+    return snapshot.notesState;
+  }
 
+  /**
+   * One-time import for a device whose IndexedDB workspace is empty and has never been
+   * migrated: the old localStorage cache first, otherwise the legacy server snapshot.
+   * Returns true when records were imported. A receipt prevents any later re-import.
+   */
+  private async importLegacyStateOnce(
+    local: NotesStateEntity,
+    targetUserId: string,
+    userId?: string | null,
+  ): Promise<boolean> {
+    if (local.notebooks.length || local.notes.length) return false;
+    const repository = LocalWorkspace.getLocalWorkspace(targetUserId).getRepository();
+    const receipt = await repository.getDatabase().runTransaction(['metadata'], 'readonly', (ctx) =>
+      ctx.get('metadata', 'legacyMigrationReceipt'),
+    );
+    if (receipt) return false;
+
+    const source = readLegacyNotesCache(userId) ?? (userId ? await fetchLegacyServerState() : null);
+    if (!source || (!source.notebooks.length && !source.notes.length)) return false;
     try {
-      const response = await fetch('/api/workspace/notes');
-      if (response.status === 401) {
-        return localState || this.getInitialState(userId);
-      }
-      if (!response.ok) throw new Error('Failed to fetch notes');
-      const remote = (await response.json()) as NotesStateEntity;
-      // IndexedDB is authoritative. The legacy API snapshot may be stale (a failed PATCH,
-      // another device, an older tab), so it only fills in records that are missing
-      // locally or strictly newer than the local copy. It never replaces newer local edits.
-      const loaded = localState ? mergeLegacySnapshot(localState, remote) : remote;
-      memoryNotesStateByUser.set(memoryKey, loaded);
-      if (process.env.NODE_ENV !== 'test') {
-        try {
-          localStorage.setItem(this.getCacheKey(userId), JSON.stringify(loaded));
-        } catch {}
-      }
-      return loaded;
-    } catch {
-      return localState || this.getInitialState(userId);
+      await this.migrateLegacyState(source, targetUserId);
+      return true;
+    } catch (error) {
+      // Another tab may have imported first (the workspace is no longer empty).
+      console.warn('[notes] Legacy import skipped:', error);
+      return false;
     }
   }
 
+  /**
+   * Persists the difference between `baseline` (the state this tab last loaded or saved) and
+   * `state`. Only records this tab changed are written and only records it removed are
+   * deleted, so a tab with an older view never overwrites or deletes another tab's newer
+   * notes (S1/U2). Without a baseline every differing record is written (imports only).
+   */
   async save(
     state: NotesStateEntity,
     userId?: string | null,
+    baseline?: NotesStateEntity | null,
   ): Promise<NotesSaveResult> {
     const memoryKey = userId || 'anon';
     if (typeof window === 'undefined') {
       return {
         ok: false,
         localSaved: false,
-        remoteSaved: false,
         data: state,
         error: 'Notes cannot be persisted during server rendering',
       };
     }
 
     try {
-      await this.syncWithLocalWorkspace(state, userId);
+      await this.syncWithLocalWorkspace(state, userId, baseline);
     } catch (err) {
       return {
         ok: false,
         localSaved: false,
-        remoteSaved: false,
         data: state,
         error: err instanceof Error ? err.message : String(err),
       };
     }
 
+    // No full-state PATCH to the legacy API (U2/U3): GitHub sync runs from the IndexedDB outbox.
     memoryNotesStateByUser.set(memoryKey, state);
-    if (process.env.NODE_ENV !== 'test') {
-      try {
-        localStorage.setItem(this.getCacheKey(userId), JSON.stringify(state));
-      } catch {}
-    }
-
-    try {
-      const response = await fetch('/api/workspace/notes', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state),
-      });
-      if (!response.ok) {
-        return { ok: false, localSaved: true, remoteSaved: false, data: state };
-      }
-
-      const saved = (await response.json()) as NotesStateEntity;
-      memoryNotesStateByUser.set(memoryKey, saved);
-      return { ok: true, localSaved: true, remoteSaved: true, data: saved };
-    } catch (err) {
-      return {
-        ok: false,
-        localSaved: true,
-        remoteSaved: false,
-        data: state,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
+    return { ok: true, localSaved: true, data: state };
   }
 
-  async syncWithLocalWorkspace(state: NotesStateEntity, userId?: string | null): Promise<void> {
+  async syncWithLocalWorkspace(
+    state: NotesStateEntity,
+    userId?: string | null,
+    baseline?: NotesStateEntity | null,
+  ): Promise<void> {
     if (typeof window === 'undefined') return;
     const targetUserId = userId || 'local-user';
     const workspace = LocalWorkspace.getLocalWorkspace(targetUserId);
@@ -212,8 +235,18 @@ export class NotesRepository {
       if (!receipt.ok) throw new Error(receipt.error || 'Local workspace transaction failed');
     };
 
+    // State updates are immutable, so an unchanged record keeps its object identity.
+    const baselineNotebooks = new Map(baseline?.notebooks.map((nb) => [nb.id, nb]));
+    const baselineNotes = new Map(baseline?.notes.map((note) => [note.id, note]));
+    const changedNotebooks = baseline
+      ? state.notebooks.filter((nb) => baselineNotebooks.get(nb.id) !== nb)
+      : state.notebooks;
+    const changedNotes = baseline
+      ? state.notes.filter((note) => baselineNotes.get(note.id) !== note)
+      : state.notes;
+
     // 1. Sync notebooks (only write when new or semantically changed)
-    for (const nb of state.notebooks) {
+    for (const nb of changedNotebooks) {
       const existingNb = await repo.getNotebook<Record<string, unknown>>(nb.id);
       if (existingNb && isNotebookUnchanged(existingNb, nb)) {
         continue;
@@ -235,7 +268,7 @@ export class NotesRepository {
     }
 
     // 2. Sync notes (only write when new or semantically changed)
-    for (const note of state.notes) {
+    for (const note of changedNotes) {
       if (note.contentType === 'canvas') {
         const existingNote = await repo.getNote(note.id);
         if (existingNote && existingNote.contentType === 'canvas') {
@@ -318,19 +351,18 @@ export class NotesRepository {
       }
     }
 
-    // 3. Remove deleted notebooks
-    const existingNotebooks = await repo.getAllNotebooks();
+    // 3–4. Remove deleted notebooks and notes. With a baseline only records this tab removed
+    // are deleted; records it never saw (created in another tab or pulled) are left alone.
     const stateNotebookIds = new Set(state.notebooks.map((nb) => nb.id));
-    for (const existing of existingNotebooks) {
+    const stateNoteIds = new Set(state.notes.map((n) => n.id));
+    const notebookCandidates = baseline ? baseline.notebooks : await repo.getAllNotebooks();
+    const noteCandidates = baseline ? baseline.notes : await repo.getAllNotes();
+    for (const existing of notebookCandidates) {
       if (!stateNotebookIds.has(existing.id)) {
         requireSaved(await workspace.deleteEntity('notebook', existing.id));
       }
     }
-
-    // 4. Remove deleted notes
-    const existingNotes = await repo.getAllNotes();
-    const stateNoteIds = new Set(state.notes.map((n) => n.id));
-    for (const existing of existingNotes) {
+    for (const existing of noteCandidates) {
       if (!stateNoteIds.has(existing.id)) {
         requireSaved(await workspace.deleteEntity('note', existing.id));
       }

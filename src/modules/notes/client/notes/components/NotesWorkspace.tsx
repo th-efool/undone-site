@@ -151,10 +151,12 @@ export function NotesWorkspace({
           />
         </div>
         <div className={styles.actions}>
-          <WorkspaceSyncControl 
-            userId={notes.userId} 
-            isSavingLocal={canvasState?.status === 'saving' || notes.syncStatus === 'saving'}
-          />
+          {notes.sessionReady !== false && (
+            <WorkspaceSyncControl
+              userId={notes.userId}
+              isSavingLocal={canvasState?.status === 'saving' || notes.syncStatus === 'saving'}
+            />
+          )}
           <Tooltip content={<>Share <kbd className={styles.kbd}>O</kbd></>} placement="bottom">
             <button
               className={styles.topbarBtn}

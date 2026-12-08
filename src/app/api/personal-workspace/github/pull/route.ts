@@ -65,6 +65,12 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
     });
 
     const headCommitSha = await client.getRef(`refs/heads/${credentials.defaultBranch}`);
+    // S4 fast path: the client already has this head applied, so skip the tree and blob reads.
+    const since = req.nextUrl.searchParams.get('since');
+    // (A 200 body rather than a bare 304: fetch/proxies handle unconditional 304s inconsistently.)
+    if (since && headCommitSha && since === headCommitSha) {
+      return NextResponse.json({ ok: true, unchanged: true, commitSha: headCommitSha });
+    }
     if (!headCommitSha) {
       return NextResponse.json({
         ok: true,

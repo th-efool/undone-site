@@ -1,12 +1,10 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import { openGitHubConnectPopup } from '../github/connect-popup';
+import { describeConnectError, openGitHubConnectPopup } from '../github/connect-popup';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Lock,
-  Key,
-  AlertTriangle,
   Loader2,
   X,
   ExternalLink,
@@ -55,7 +53,6 @@ export function Github({ className = 'w-5 h-5' }: { className?: string }) {
 
 export const GithubIcon = Github;
 
-const REPO_REGEX = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
 
 export function ConnectGitHubModal({
   isOpen,
@@ -76,8 +73,6 @@ export function ConnectGitHubModal({
   onCheckAccess,
 }: ConnectGitHubModalProps) {
   const [repoFullName, setRepoFullName] = useState(initialRepo);
-  const [token, setToken] = useState('');
-  const [allowPublic, setAllowPublic] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isOAuthLoading, setIsOAuthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +81,6 @@ export function ConnectGitHubModal({
   const [connectedRepo, setConnectedRepo] = useState<string | null>(
     isConnected ? initialRepo || null : null,
   );
-  const [touched, setTouched] = useState({ repo: false, token: false });
   const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
   const [isCheckingAccess, setIsCheckingAccess] = useState(false);
 
@@ -108,7 +102,7 @@ export function ConnectGitHubModal({
     setIsOAuthLoading(true);
     setError(null);
 
-    openGitHubConnectPopup(`${baseUrl}/api/personal-workspace/github/oauth/authorize`, {
+    openGitHubConnectPopup(`${baseUrl}/api/personal-workspace/github/app/install`, {
       onSuccess: (message) => {
         const resolvedRepo = message.repoFullName || 'undone-notes';
         setConnected(true);
@@ -121,7 +115,7 @@ export function ConnectGitHubModal({
         });
       },
       onError: (message) => {
-        setError(message.description || message.error || 'GitHub authorization failed');
+        setError(describeConnectError(message.error));
         setIsOAuthLoading(false);
       },
       onClosedWithoutResult: () => {
@@ -149,66 +143,6 @@ export function ConnectGitHubModal({
 
   if (!isOpen) return null;
 
-  const isRepoValid = REPO_REGEX.test(repoFullName.trim());
-  const isTokenValid = token.trim().length > 0;
-  const showRepoError = touched.repo && !isRepoValid;
-  const showTokenError = touched.token && !isTokenValid;
-
-  const canConnect = isRepoValid && isTokenValid && !isLoading;
-
-  const handleConnect = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setTouched({ repo: true, token: true });
-
-    if (!isRepoValid || !isTokenValid) {
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const url = `${baseUrl}/api/personal-workspace/github/connect`;
-      const res = await effectiveFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          repoFullName: repoFullName.trim(),
-          token: token.trim(),
-          allowPublic,
-        }),
-      });
-
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        connected?: boolean;
-        repoFullName?: string;
-        defaultBranch?: string;
-        error?: string;
-      };
-
-      if (res.ok && data.ok) {
-        const resolvedRepo = data.repoFullName || repoFullName.trim();
-        setConnected(true);
-        setConnectedRepo(resolvedRepo);
-        setToken('');
-        setError(null);
-        onConnected?.({
-          repoFullName: resolvedRepo,
-          defaultBranch: data.defaultBranch || 'main',
-        });
-      } else {
-        setError(data.error || `Connection failed (HTTP ${res.status})`);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Network error occurred while connecting to GitHub',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleDisconnect = async () => {
     setIsLoading(true);
     setError(null);
@@ -228,7 +162,6 @@ export function ConnectGitHubModal({
       if (res.ok && data.ok !== false) {
         setConnected(false);
         setConnectedRepo(null);
-        setToken('');
         setError(null);
         onDisconnected?.();
       } else {
@@ -492,34 +425,24 @@ export function ConnectGitHubModal({
             </div>
           </div>
         ) : (
-          /* VIEW 2: Connect Flow (1-Click Primary + Manual Custom Fallback) */
-          <form onSubmit={handleConnect} className="p-6 space-y-4">
-
-
-            {/* 1-Click GitHub Authorization Card (HERO) */}
+          /* VIEW 2: Connect through the GitHub App (the only supported connection method). */
+          <div className="p-6 space-y-4">
             <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50/70 via-zinc-50 to-zinc-100 dark:from-indigo-950/30 dark:via-zinc-800/60 dark:to-zinc-800/30 border border-indigo-200/60 dark:border-indigo-800/40 space-y-3.5 shadow-xs">
               <div className="flex items-start gap-3">
                 <div className="p-2.5 rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shrink-0 shadow-xs">
                   <Github className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    1-Click GitHub Authorization
-                  </h3>
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Connect with GitHub</h3>
                   <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                    Authorize once to automatically create and sync with your private repository (
-                    <span className="font-mono text-zinc-800 dark:text-zinc-200 font-semibold">
-                      undone-notes
-                    </span>
-                    ). Zero manual tokens or typing required.
+                    Install the Undone GitHub App on one private repository. Your notes sync there; no tokens to copy.
                   </p>
                 </div>
               </div>
-
               <button
                 type="button"
                 onClick={handleOAuthConnect}
-                disabled={isLoading || isOAuthLoading}
+                disabled={isOAuthLoading}
                 data-testid="btn-oauth-connect"
                 className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
@@ -531,165 +454,22 @@ export function ConnectGitHubModal({
                 ) : (
                   <>
                     <Github className="w-4 h-4" />
-                    <span>Connect with GitHub (1-Click)</span>
+                    <span>Connect with GitHub</span>
                   </>
                 )}
               </button>
             </div>
-
-            {/* Divider */}
-            <div className="relative my-2">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
-              </div>
-              <div className="relative flex justify-center text-[10px] uppercase font-medium">
-                <span className="bg-white dark:bg-zinc-900 px-2 text-zinc-400 dark:text-zinc-500">
-                  or custom repository &amp; token
-                </span>
-              </div>
-            </div>
-
-            {/* Repository Name Input */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="repo-name"
-                className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-              >
-                Repository Name
-              </label>
-              <div className="relative">
-                <input
-                  id="repo-name"
-                  name="repoFullName"
-                  type="text"
-                  placeholder="username/undone-notes"
-                  value={repoFullName}
-                  onChange={(e) => {
-                    setRepoFullName(e.target.value);
-                    setError(null);
-                  }}
-                  onBlur={() => setTouched((prev) => ({ ...prev, repo: true }))}
-                  disabled={isLoading}
-                  aria-invalid={showRepoError}
-                  aria-describedby={showRepoError ? 'repo-error' : 'repo-hint'}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/80 focus:border-zinc-400 dark:focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-400 font-mono placeholder:font-sans placeholder:text-zinc-400 disabled:opacity-60"
-                />
-              </div>
-              {showRepoError ? (
-                <p id="repo-error" className="text-xs text-rose-600 dark:text-rose-400">
-                  Please enter a valid repository in &apos;owner/repo&apos; format.
-                </p>
-              ) : (
-                <p id="repo-hint" className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Format: <span className="font-mono">owner/repo</span> (e.g. username/undone-notes)
-                </p>
-              )}
-            </div>
-
-            {/* Personal Access Token Input */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="github-token"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                >
-                  <Key className="w-3.5 h-3.5 text-zinc-400" />
-                  Personal Access Token
-                </label>
-              </div>
-              <div className="relative">
-                <input
-                  id="github-token"
-                  name="token"
-                  type="password"
-                  placeholder="ghp_... or fine-grained PAT"
-                  value={token}
-                  onChange={(e) => {
-                    setToken(e.target.value);
-                    setError(null);
-                  }}
-                  onBlur={() => setTouched((prev) => ({ ...prev, token: true }))}
-                  disabled={isLoading}
-                  aria-invalid={showTokenError}
-                  aria-describedby={showTokenError ? 'token-error' : 'token-hint'}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/80 focus:border-zinc-400 dark:focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-400 font-mono placeholder:font-sans placeholder:text-zinc-400 disabled:opacity-60"
-                />
-              </div>
-              {showTokenError ? (
-                <p id="token-error" className="text-xs text-rose-600 dark:text-rose-400">
-                  Personal access token is required to authenticate.
-                </p>
-              ) : (
-                <p id="token-hint" className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Must include <span className="font-mono">repo</span> scope or Contents read/write.
-                </p>
-              )}
-            </div>
-
-            {/* Allow Public Repository Checkbox & Warning */}
-            <div className="pt-1 space-y-2">
-              <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  id="allow-public-repo"
-                  name="allowPublic"
-                  checked={allowPublic}
-                  onChange={(e) => setAllowPublic(e.target.checked)}
-                  disabled={isLoading}
-                  className="mt-0.5 w-[18px] h-[18px] p-0 shrink-0 rounded border-zinc-300 dark:border-zinc-700 text-zinc-900 focus:ring-zinc-500"
-                />
-                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Allow Public Repository
-                </span>
-              </label>
-
-              <div
-                className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 text-amber-800 dark:text-amber-300 text-xs"
-                data-testid="public-repo-warning"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <p className="leading-snug">
-                  <strong>Warning:</strong> Undone workspace notes may contain private information.
-                  Public repositories make all notes and uploaded files publicly accessible.
-                </p>
-              </div>
-            </div>
-
-            {/* Security Assurance */}
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-              <Lock className="w-3 h-3" />
-              <span>Tokens are stored securely and encrypted at rest in your session.</span>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center justify-end pt-3 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 type="button"
                 onClick={onClose}
-                disabled={isLoading}
                 data-testid="btn-close"
-                className="px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer"
               >
                 Close
               </button>
-
-              <button
-                type="submit"
-                disabled={!canConnect}
-                data-testid="btn-connect"
-                className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" data-testid="spinner-loading" />
-                    <span>Connecting...</span>
-                  </>
-                ) : (
-                  <span>Connect Repository</span>
-                )}
-              </button>
             </div>
-          </form>
+          </div>
         )}
       </div>
     </div>

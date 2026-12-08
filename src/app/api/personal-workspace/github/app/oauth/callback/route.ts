@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { decryptToken, encryptToken } from '@/src/server/infrastructure/github/personal-workspace';
 import { resolveAuthUser } from '../../../vault';
 import {
   exchangeGitHubAppUserCode,
@@ -9,8 +8,6 @@ import {
   getInstallationToken,
   getInstallationRepos,
   getUserAppInstallations,
-  GITHUB_APP_INSTALLATION_COOKIE_NAME,
-  GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
   getInstallationUrl,
   getManageInstallationUrl,
   renderAppErrorHtml,
@@ -22,21 +19,23 @@ import {
   clearAppFlowCookie,
   finishGitHubAppConnection,
   handleResumeInstallation,
-  isFreshAppFlowState,
+  readAppFlowState,
+  setAppFlowCookie,
 } from '../../flow';
 import type { AppFlowState } from '../../flow';
 
-function errorResponse(error: string, description: string, clearCookie = true): NextResponse {
-  const response = new NextResponse(renderAppErrorHtml(error, description), {
-    status: 400,
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
-  });
-  if (clearCookie) clearAppFlowCookie(response);
-  return response;
-}
-
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const params = req.nextUrl.searchParams;
+  const stateNonce = params.get('state');
+  const errorResponse = (error: string, description: string): NextResponse => {
+    const response = new NextResponse(renderAppErrorHtml(error, description), {
+      status: 400,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+    clearAppFlowCookie(response, stateNonce);
+    return response;
+  };
+
   if (params.has('error')) {
     return errorResponse(
       params.get('error') || 'github_authorization_failed',
@@ -45,21 +44,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   const user = await resolveAuthUser(req);
-  const stateNonce = params.get('state');
   const code = params.get('code');
   const resumeInstallationId = params.get('resume_installation_id');
-  const stateCookie = req.cookies.get(GITHUB_APP_INSTALLATION_COOKIE_NAME)?.value;
-  if (!user || !stateNonce || !stateCookie) {
+  if (!user || !stateNonce) {
     return errorResponse('invalid_state', 'GitHub connection expired. Start Connect GitHub again.');
   }
 
-  let state: AppFlowState;
-  try {
-    state = JSON.parse(await decryptToken(stateCookie, user.id)) as AppFlowState;
-  } catch {
-    return errorResponse('invalid_state', 'GitHub connection could not be verified. Start Connect GitHub again.');
-  }
-  if (!isFreshAppFlowState(state, stateNonce, user.id)) {
+  const state = await readAppFlowState(req, stateNonce, user.id);
+  if (!state) {
     return errorResponse('invalid_state', 'GitHub connection expired or could not be verified. Start Connect GitHub again.');
   }
 
@@ -88,6 +80,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     code,
     redirectUri,
     appCredentials,
+    state.codeVerifier,
   );
   if (!userToken) {
     return errorResponse('oauth_exchange_failed', 'GitHub did not authorize the account. Start Connect GitHub again.');
@@ -123,7 +116,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const tokenResult = await getInstallationToken(probe.installation.id, appCredentials);
     if (!tokenResult) continue;
     try {
-      return await finishGitHubAppConnection(user.id, identity, probe.installation, repo, tokenResult);
+      return await finishGitHubAppConnection(user.id, identity, probe.installation, repo, tokenResult, stateNonce);
     } catch {
       return errorResponse('connection_storage_failed', 'GitHub is connected, but Undone could not save this connection. Try again.');
     }
@@ -172,11 +165,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
 
-    response.cookies.set(
-      GITHUB_APP_INSTALLATION_COOKIE_NAME,
-      await encryptToken(JSON.stringify(nextState), user.id),
-      GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
-    );
+    await setAppFlowCookie(response, nextState);
     return response;
   }
 
@@ -188,10 +177,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     githubUser: identity,
   };
   const response = NextResponse.redirect(getInstallationUrl(stateNonce));
-  response.cookies.set(
-    GITHUB_APP_INSTALLATION_COOKIE_NAME,
-    await encryptToken(JSON.stringify(nextState), user.id),
-    GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
-  );
+  await setAppFlowCookie(response, nextState);
   return response;
 }

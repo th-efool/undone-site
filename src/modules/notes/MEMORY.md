@@ -29,7 +29,7 @@
   - `sync/coordinator.ts`: Background synchronizer orchestrating local outbox drain, remote pull, CAS 422 conflict branching, and online/offline event handling.
   - `hooks/useLocalWorkspace.ts`: React 19 hook providing reactive state (`notebooks`, `notes`, `activeNote`, `syncSummary`, `commands`).
   - `ui/sync-status-badge.tsx`: Accessible visual badge representing 11 sync states (`saved_locally`, `syncing`, `synced`, `conflict`, `offline`, etc.).
-  - `ui/connect-github-modal.tsx`: GitHub App connection dialog with PAT/OAuth token entry, repository picker, and encrypted token transmission.
+  - `ui/connect-github-modal.tsx`: GitHub connection dialog: one "Connect with GitHub" button that opens the GitHub App flow (`app/install`) in a popup, plus connected-state settings.
 - **Server Infrastructure & Security (`src/server/infrastructure/github/personal-workspace/`):**
   - `crypto.ts`: AES-256-GCM symmetric encryption with HKDF key derivation using `WORKSPACE_ENCRYPTION_SECRET` and `userId` salt.
   - `client.ts`: GitHub REST Git Data API client interacting with low-level Git objects (blobs, trees, commits, refs) and Contents API for empty repository bootstrap.
@@ -39,7 +39,7 @@
   - `disconnect/route.ts`: Session vault clearing.
   - `publish/route.ts`: 4-step Git Data API push with Compare-And-Swap (CAS) 422 conflict detection.
   - `pull/route.ts`: Remote snapshot manifest and object hydration.
-  - `oauth/authorize/route.ts`: 1-Click OAuth authorization initiation with encrypted state nonce cookie.
+  - Legacy `oauth/*` and PAT `connect` routes were deleted (D4); `app/install` answers 503 `github_app_misconfigured` when the App is not configured.
   - `oauth/callback/route.ts`: OAuth code exchange, auto-creation of private repository (`undone-notes`), and postMessage HTML response.
   - `oauth/config.ts`: OAuth client credentials resolution, redirect URI helper, and HTML templates.
   - `vault.ts`: HTTP-only encrypted cookie parser, PostgreSQL database bridge (`prisma.account`), and environment fallback.
@@ -119,4 +119,10 @@
 - Popup results: `src/modules/notes/client/personal-workspace/github/connect-popup.ts` + `CONNECT_RESULT_NOTIFY_JS` (postMessage + BroadcastChannel `undone-gh-connect`).
 - Publish deletes only records named by explicit delete mutations and merges the previous manifest (stale tabs can't delete others' notes).
 - Local DB: no silent in-memory fallback; `LocalPersistenceError` + `getPersistenceError()` blocks sync. Outbox generations are seeded from stored entries.
-- Correction to earlier sections: PKCE and multi-tab single-writer sync are **not** implemented yet (Phase 1B / Phase 3).
+- GitHub App connect (Phase 1B): per-nonce state cookie (`appFlowCookieName(nonce)`, 30 min TTL), PKCE S256 for App user OAuth, Setup-URL visits without `state` redirect to `/notes?github=reconnect`, org-aware `manageUrl`, `configHealth` (missing env names) in `status` when disconnected, cookies `secure` outside development, friendly error copy via `describeConnectError`.
+- **Supersedes the Phase 2 / "Self-Healing" bullets above:** IndexedDB is the single source of truth. `NotesRepository.load()` reads IndexedDB only; legacy localStorage/Mongo data is imported once (`legacyMigrationReceipt`). The notes PATCH and canvas POST API routes return 410; there is no Mongo mirror. Saves are deltas against a reference baseline (only changed objects written, only baseline-missing ids deleted).
+- Canvas: the editor buffer lives in IndexedDB (throttled 1s, flushed on pagehide/note switch); legacy localStorage canvas keys are removed on clear.
+- Multi-tab: `WORKSPACE_MUTATED` BroadcastChannel → other tabs `rehydrate()` and reload when they have no unsaved edits. Only the Web Locks leader tab (`sync/leader.ts`) runs auto-sync. Coordinator backoff is jittered, capped at 60s, never gives up; pull sends `?since=` and accepts `{unchanged:true}`. Truncated Git trees are walked under `undone/` only.
+- Kanban: `NotesKanban` commits via refs outside state updaters, ignores its own echoes (`lastAppliedRef`), and registers SVAR handlers once per api instance.
+- Conflicts (S10): `ConflictPanel` lets the user keep mine / take other / keep both; `resolveConflict` queues the chosen version. Publish is a delta (S5): only outbox-named records plus `assetRefs` for assets uploaded via `POST github/assets` (S6); the server reuses unchanged blobs and merges the previous manifest. `TabLockCoordinator` is broadcast-only (D1).
+- Not done: worker hashing (S14), component splits (U18). See `plans/notes-sync/continue-here.md`.

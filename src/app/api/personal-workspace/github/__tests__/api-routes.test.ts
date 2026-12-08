@@ -14,7 +14,6 @@ import {
 import { canonicalJsonStringify, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import { VAULT_COOKIE_NAME, VaultCookiePayload } from '../vault';
 import { GET as getStatus } from '../status/route';
-import { POST as postConnect } from '../connect/route';
 import { POST as postDisconnect } from '../disconnect/route';
 import { POST as postPublish } from '../publish/route';
 import { buildPublishCommitMessage } from '../publish/commit-message';
@@ -80,15 +79,6 @@ describe('Personal Workspace GitHub API Routes', () => {
       const jsonStatus = (await resStatus.json()) as { error: string };
       expect(jsonStatus.error).toBe('Unauthorized');
 
-      const resConnect = await postConnect(
-        new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ repoFullName: testRepo }),
-        })
-      );
-      expect(resConnect.status).toBe(401);
-
       const resDisconnect = await postDisconnect(
         new NextRequest('http://localhost:3000/api/personal-workspace/github/disconnect', {
           method: 'POST',
@@ -121,8 +111,10 @@ describe('Personal Workspace GitHub API Routes', () => {
       const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status');
       const res = await getStatus(req);
       expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean };
-      expect(data).toEqual({ connected: false });
+      const data = (await res.json()) as { connected: boolean; configHealth?: { missing: string[] } };
+      expect(data).toMatchObject({ connected: false });
+      // Config health lists only missing setting names, never values.
+      if (data.configHealth) expect(data.configHealth.missing.every((name: string) => name.startsWith('GITHUB_APP_'))).toBe(true);
     });
 
     it('returns connected: true and repository info when vault cookie exists', async () => {
@@ -205,145 +197,6 @@ describe('Personal Workspace GitHub API Routes', () => {
       const data = (await res.json()) as { connected: boolean; repoFullName?: string };
       expect(data.connected).toBe(true);
       expect(data.repoFullName).toBe(testRepo);
-    });
-  });
-
-  // ==========================================================================
-  // 3. POST /connect Route
-  // ==========================================================================
-  describe('POST /api/personal-workspace/github/connect', () => {
-    it('returns 400 when body is invalid JSON', async () => {
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: 'invalid-json',
-      });
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toContain('JSON');
-    });
-
-    it('returns 400 when repoFullName is missing or format is invalid', async () => {
-      const req1 = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ token: testToken }),
-      });
-      const res1 = await postConnect(req1);
-      expect(res1.status).toBe(400);
-
-      const req2 = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ token: testToken, repoFullName: 'invalid-no-slash' }),
-      });
-      const res2 = await postConnect(req2);
-      expect(res2.status).toBe(400);
-    });
-
-    it('returns 400 when token is missing and no test env token exists', async () => {
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ repoFullName: testRepo }),
-      });
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toContain('token');
-    });
-
-    it('rejects public repository with 400 PUBLIC_REPO_VIOLATION when allowPublic is not set', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: false,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-          allowPublic: false,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string; code: string };
-      expect(data.code).toBe('PUBLIC_REPO_VIOLATION');
-      expect(data.error).toContain('Public repositories not allowed');
-    });
-
-    it('allows public repository when allowPublic is true', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: false,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-          allowPublic: true,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean; isPrivate: boolean };
-      expect(data.connected).toBe(true);
-      expect(data.isPrivate).toBe(false);
-    });
-
-    it('successfully connects a private repository and sets HTTP-only vault cookie', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: true,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean; repoFullName: string };
-      expect(data.connected).toBe(true);
-      expect(data.repoFullName).toBe(testRepo);
-
-      const cookie = res.cookies.get(VAULT_COOKIE_NAME);
-      expect(cookie).toBeDefined();
-      expect(cookie?.httpOnly).toBe(true);
-      expect(cookie?.path).toBe('/api/personal-workspace/github');
-
-      const parsedPayload = JSON.parse(cookie!.value) as VaultCookiePayload;
-      expect(parsedPayload.repoFullName).toBe(testRepo);
-      expect(parsedPayload.encryptedToken).toMatch(/^v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/);
-    });
-
-    it('returns error with appropriate status when verifyRepository fails', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockRejectedValueOnce(
-        new GitHubApiError('Repository not found', 404)
-      );
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(404);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toBe('Repository not found');
     });
   });
 
@@ -608,6 +461,47 @@ describe('Personal Workspace GitHub API Routes', () => {
       expect(commitSpy).not.toHaveBeenCalled();
     });
 
+    it('reuses unchanged blobs and uploaded asset refs instead of creating blobs (S5/S6)', async () => {
+      const cookie = await createCookieHeader();
+      const notebookContent = canonicalJsonStringify(sampleNotebook);
+      const previousManifest = {
+        manifestVersion: 1, workspaceId: testUserId,
+        notebooks: [{ id: sampleNotebook.id, path: `undone/notebooks/${sampleNotebook.id}.json`, hash: computeSha256(notebookContent) }],
+        notes: [], assets: [],
+      };
+      vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('head-sha');
+      vi.spyOn(GitHubGitDataClient.prototype, 'getCommit').mockResolvedValue({
+        sha: 'head-sha', treeSha: 'base-tree', parentShas: [], message: 'm', committedAt: '2026-10-27T10:00:00.000Z',
+      });
+      vi.spyOn(GitHubGitDataClient.prototype, 'getTree').mockResolvedValue([
+        { path: 'undone/manifest.json', mode: '100644', type: 'blob', sha: 'sha-manifest' },
+      ]);
+      vi.spyOn(GitHubGitDataClient.prototype, 'getBlob').mockResolvedValue({
+        sha: 'sha-manifest', byteLength: 1,
+        contentBase64: Buffer.from(JSON.stringify(previousManifest)).toString('base64'),
+      });
+      const createBlob = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob').mockResolvedValue('blob-sha');
+      const createTree = vi.spyOn(GitHubGitDataClient.prototype, 'createTree').mockResolvedValue('new-tree');
+      vi.spyOn(GitHubGitDataClient.prototype, 'createCommit').mockResolvedValue('new-commit');
+      vi.spyOn(GitHubGitDataClient.prototype, 'updateRef').mockResolvedValue({ ok: true, status: 200 });
+
+      const res = await postPublish(new NextRequest('http://localhost:3000/api/personal-workspace/github/publish', {
+        method: 'POST', headers: { cookie },
+        body: JSON.stringify({
+          expectedRemoteCommitSha: 'head-sha',
+          assetRefs: [{ id: sampleAsset.id, hash: sampleAsset.hash, mimeType: 'image/png', gitSha: 'd'.repeat(40) }],
+          state: { notebooks: [sampleNotebook], notes: [], assets: [] },
+        }),
+      }));
+
+      expect(res.status).toBe(200);
+      // Only the manifest blob is created: the notebook is unchanged and the asset was pre-uploaded.
+      expect(createBlob).toHaveBeenCalledTimes(1);
+      const entries = createTree.mock.calls[0][1] as Array<{ path: string; sha: string | null }>;
+      expect(entries.some((entry) => entry.path.startsWith('undone/notebooks/'))).toBe(false);
+      expect(entries.find((entry) => entry.path.startsWith('undone/assets/'))?.sha).toBe('d'.repeat(40));
+    });
+
     it('rejects a canvas with a missing asset before creating Git objects', async () => {
       const cookie = await createCookieHeader();
       const createBlob = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob');
@@ -753,6 +647,23 @@ describe('Personal Workspace GitHub API Routes', () => {
       expect(data.ok).toBe(true);
       expect(data.commitSha).toBeNull();
       expect(data.notebooks).toEqual([]);
+    });
+
+    it('answers unchanged without reading the tree when the head equals ?since (S4)', async () => {
+      const cookie = await createCookieHeader();
+      vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('head-unchanged-sha');
+      const commitSpy = vi.spyOn(GitHubGitDataClient.prototype, 'getCommit');
+      const treeSpy = vi.spyOn(GitHubGitDataClient.prototype, 'getTree');
+
+      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/pull?since=head-unchanged-sha', {
+        headers: { cookie },
+      });
+      const res = await getPull(req);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, unchanged: true, commitSha: 'head-unchanged-sha' });
+      expect(commitSpy).not.toHaveBeenCalled();
+      expect(treeSpy).not.toHaveBeenCalled();
     });
 
     it('successfully pulls and reconstructs manifest, notebooks, notes, and assets', async () => {

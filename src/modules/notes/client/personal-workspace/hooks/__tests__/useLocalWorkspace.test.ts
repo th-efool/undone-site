@@ -14,14 +14,25 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { LocalReceipt } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import { useLocalWorkspace } from '../useLocalWorkspace';
 import { LocalWorkspace } from '../../local/facade';
-import { TabLockCoordinator } from '../../local/database';
-import { FIXTURE_NOTEBOOK } from '@/src/modules/notes/client/notes/validation/fixtures';
+const FIXTURE_NOTEBOOK = {
+  id: 'nb-synthetic-01',
+  title: 'Systems Architecture',
+  description: 'Local-first sync validation notebook',
+  color: '#4f46e5',
+  icon: 'cpu',
+  favorite: true,
+  shared: false,
+  archived: false,
+  collapsed: false,
+  order: 0,
+  createdAt: '2026-10-27T08:00:00.000Z',
+  updatedAt: '2026-10-27T08:00:00.000Z',
+};
 
 describe('useLocalWorkspace Hook', () => {
   const TEST_USER = 'user-hook-test';
 
   beforeEach(async () => {
-    TabLockCoordinator.resetAllLocks();
     LocalWorkspace.resetAllInstances();
     const ws = new LocalWorkspace(TEST_USER, { useMemory: true });
     await ws.getRepository().clearAll();
@@ -30,7 +41,6 @@ describe('useLocalWorkspace Hook', () => {
 
   afterEach(async () => {
     LocalWorkspace.resetAllInstances();
-    TabLockCoordinator.resetAllLocks();
   });
 
   it('returns idle state and null data when userId is null', () => {

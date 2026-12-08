@@ -1,13 +1,12 @@
 /**
- * Production Transactional IndexedDB Engine & Multi-Tab Lock Coordinator
+ * Production Transactional IndexedDB Engine & Cross-Tab Broadcast Channel
  *
  * Conforms to Evidence Artifact E4 (Frozen Local-First & GitHub Sync Contracts):
  * - Account-scoped database: `workspace_${userId}` (rejects empty / whitespace userId)
  * - Atomic multi-store transactions: runTransaction(stores, mode, callback) with complete rollback on failure
  * - Store names: `notebooks`, `notes`, `assets`, `outbox`, `editor_buffers`, `metadata`, `conflicts`
  * - In-memory fallback for SSR/test environments or simulated quota/failure testing
- * - Single-writer TabLockCoordinator with Web Locks API (`navigator.locks.request`) and BroadcastChannel,
- *   with tested queue fallback and acquisition timeout.
+ * - TabLockCoordinator: BroadcastChannel for WORKSPACE_MUTATED notifications (sync leader: sync/leader.ts)
  */
 
 // ============================================================================
@@ -181,12 +180,6 @@ export class LocalPersistenceError extends Error {
   }
 }
 
-export class LockAcquisitionTimeoutError extends Error {
-  constructor(message = 'Timed out acquiring cross-tab lock') {
-    super(message);
-    this.name = 'LockAcquisitionTimeoutError';
-  }
-}
 
 // ============================================================================
 // Cryptographic & Byte Length Utilities
@@ -242,6 +235,8 @@ export class PersonalWorkspaceDatabase {
   private isInitialized = false;
   private persistenceError: LocalPersistenceError | null = null;
   private transactionQueue: Promise<void> = Promise.resolve();
+  private byteSizes = new Map<StoreName, Map<string, number>>();
+  private totalBytes: number | null = null;
 
   constructor(
     userIdOrDbName: string,
@@ -303,7 +298,23 @@ export class PersonalWorkspaceDatabase {
           }
         };
 
+        // S16: an older tab holding the previous schema version blocks the upgrade. Fail
+        // visibly after a grace period instead of leaving the app loading forever.
+        let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+        request.onblocked = () => {
+          console.warn(`IndexedDB upgrade for ${this.dbName} is blocked by another open tab`);
+          blockedTimer = setTimeout(() => {
+            if (this.isInitialized) return;
+            this.persistenceError = new LocalPersistenceError(
+              'Another Undone tab is blocking a storage update. Close other Undone tabs and reload this page.',
+            );
+            this.isInitialized = true;
+            resolve();
+          }, 10_000);
+        };
+
         request.onsuccess = (event) => {
+          if (blockedTimer) clearTimeout(blockedTimer);
           this.idb = (event.target as IDBOpenDBRequest).result;
           this.idb.onversionchange = () => {
             // Another tab is upgrading the schema: release the handle and reopen lazily
@@ -315,6 +326,7 @@ export class PersonalWorkspaceDatabase {
 
           this.hydrateFromIndexedDB()
             .then(() => {
+              this.totalBytes = null; // stores changed: rebuild the byte index lazily
               this.isInitialized = true;
               resolve();
             })
@@ -374,6 +386,55 @@ export class PersonalWorkspaceDatabase {
     });
   }
 
+  /**
+   * Re-reads every store from IndexedDB after another tab committed changes (S1). Without
+   * this each tab keeps the copy it hydrated at startup and works on stale data. Runs in the
+   * transaction queue and swaps the stores only after a complete read.
+   */
+  async rehydrate(): Promise<void> {
+    if (this.useMemory || !this.idb) return;
+    await this.runExclusive(async () => {
+      const idb = this.idb;
+      if (!idb) return;
+      const names = (Array.from(idb.objectStoreNames) as StoreName[]).filter((name) => ALL_STORE_NAMES.includes(name));
+      if (!names.length) return;
+      const fresh = new Map<StoreName, Map<string, unknown>>();
+      await new Promise<void>((resolve, reject) => {
+        const tx = idb.transaction(names, 'readonly');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Rehydration error'));
+        tx.onabort = () => reject(new Error('Rehydration aborted'));
+        for (const name of names) {
+          const map = new Map<string, unknown>();
+          fresh.set(name, map);
+          tx.objectStore(name).openCursor().onsuccess = (event) => {
+            const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
+            if (cursor) {
+              map.set(String(cursor.key), cursor.value);
+              cursor.continue();
+            }
+          };
+        }
+      });
+      for (const [name, map] of fresh) this.stores.set(name, map);
+      this.totalBytes = null;
+    });
+  }
+
+  private async runExclusive<R>(fn: () => Promise<R>): Promise<R> {
+    const previous = this.transactionQueue;
+    let release!: () => void;
+    this.transactionQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
   setQuotaBytes(bytes: number) {
     this.maxQuotaBytes = bytes;
   }
@@ -388,13 +449,28 @@ export class PersonalWorkspaceDatabase {
   }
 
   calculateStorageBytes(): number {
-    let bytes = 0;
-    for (const [, store] of this.stores) {
-      for (const [, val] of store) {
-        bytes += calculateObjectBytes(val);
+    return this.ensureByteIndex();
+  }
+
+  /**
+   * Byte size per record, built once and then updated per committed key (S13). The quota
+   * check used to serialize the whole workspace on every write, making saves O(workspace).
+   */
+  private ensureByteIndex(): number {
+    if (this.totalBytes !== null) return this.totalBytes;
+    let total = 0;
+    this.byteSizes = new Map();
+    for (const [name, store] of this.stores) {
+      const sizes = new Map<string, number>();
+      for (const [key, val] of store) {
+        const bytes = calculateObjectBytes(val);
+        sizes.set(key, bytes);
+        total += bytes;
       }
+      this.byteSizes.set(name, sizes);
     }
-    return bytes;
+    this.totalBytes = total;
+    return total;
   }
 
   /**
@@ -407,17 +483,7 @@ export class PersonalWorkspaceDatabase {
     mode: 'readonly' | 'readwrite',
     fn: (ctx: TransactionContext) => Promise<R> | R,
   ): Promise<R> {
-    const previous = this.transactionQueue;
-    let release!: () => void;
-    this.transactionQueue = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
-    try {
-      return await this.runTransactionExclusive(storeNames, mode, fn);
-    } finally {
-      release();
-    }
+    return this.runExclusive(() => this.runTransactionExclusive(storeNames, mode, fn));
   }
 
   private async runTransactionExclusive<R>(
@@ -528,11 +594,19 @@ export class PersonalWorkspaceDatabase {
     }
 
     if (mode === 'readwrite') {
-      let stagedTotalBytes = 0;
-      for (const [sName, store] of this.stores) {
-        const stagedStore = staging.get(sName) || store;
-        for (const [, val] of stagedStore) {
-          stagedTotalBytes += calculateObjectBytes(val);
+      // Incremental quota accounting: only the keys this transaction touches are measured.
+      let stagedTotalBytes = this.ensureByteIndex();
+      const sizeUpdates: Array<{ store: StoreName; key: string; bytes: number | null }> = [];
+      for (const sName of storeNames) {
+        const sizes = this.byteSizes.get(sName) ?? new Map<string, number>();
+        for (const key of stagedDeletions.get(sName) ?? []) {
+          stagedTotalBytes -= sizes.get(key) ?? 0;
+          sizeUpdates.push({ store: sName, key, bytes: null });
+        }
+        for (const [key, val] of stagedPuts.get(sName) ?? []) {
+          const bytes = calculateObjectBytes(val);
+          stagedTotalBytes += bytes - (sizes.get(key) ?? 0);
+          sizeUpdates.push({ store: sName, key, bytes });
         }
       }
 
@@ -608,6 +682,16 @@ export class PersonalWorkspaceDatabase {
       for (const [name, stagedStore] of staging) {
         this.stores.set(name, stagedStore);
       }
+      for (const update of sizeUpdates) {
+        let sizes = this.byteSizes.get(update.store);
+        if (!sizes) {
+          sizes = new Map();
+          this.byteSizes.set(update.store, sizes);
+        }
+        if (update.bytes === null) sizes.delete(update.key);
+        else sizes.set(update.key, update.bytes);
+      }
+      this.totalBytes = stagedTotalBytes;
     }
 
     return result;
@@ -641,38 +725,19 @@ export class PersonalWorkspaceDatabase {
 export { PersonalWorkspaceDatabase as TransactionalStoreEngine };
 
 // ============================================================================
-// Cross-Tab Lock Coordinator (Web Locks & BroadcastChannel)
+// Cross-Tab Broadcast Channel
 // ============================================================================
 
-export interface LockOptions {
-  timeoutMs?: number;
-  ifAvailable?: boolean;
-}
-
-export type LockNotification =
-  | { type: 'WRITER_ELECTED'; tabId: string; lockName: string; timestamp: string }
-  | { type: 'LOCK_RELEASED'; tabId: string; lockName: string; timestamp: string }
-  | { type: 'WORKSPACE_MUTATED'; tabId: string; entityType: EntityType; entityId: string };
+export type LockNotification = { type: 'WORKSPACE_MUTATED'; tabId: string; entityType: EntityType; entityId: string };
 
 /**
- * Cross-tab Web Lock coordinator for serializing active writers across tabs.
- * Uses W3C Web Locks API (`navigator.locks.request`) when available with BroadcastChannel,
- * backed by a robust queue fallback and acquisition timeout.
+ * Per-tab BroadcastChannel used to tell other tabs the workspace changed.
+ * Single-writer sync election lives in `sync/leader.ts` (Web Locks).
  */
 export class TabLockCoordinator {
   readonly tabId: string;
   readonly scope: string;
   private channel: BroadcastChannel | null = null;
-  private static activeLocks = new Map<string, { tabId: string; heldSince: number }>();
-  private static waitingQueues = new Map<
-    string,
-    Array<{
-      tabId: string;
-      resolve: () => void;
-      reject: (e: Error) => void;
-      timer?: ReturnType<typeof setTimeout>;
-    }>
-  >();
 
   constructor(scope: string, tabId = `tab-${Math.random().toString(36).substring(2, 8)}`) {
     this.scope = scope;
@@ -707,189 +772,5 @@ export class TabLockCoordinator {
       } catch {}
       this.channel = null;
     }
-  }
-
-  async requestLock<T>(
-    lockName: string,
-    options: LockOptions,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const fullLockName = `${this.scope}:${lockName}`;
-    const timeoutMs = options.timeoutMs ?? 5000;
-
-    // Use Web Locks API if available in browser
-    const hasWebLocks =
-      typeof navigator !== 'undefined' &&
-      typeof navigator.locks?.request === 'function';
-
-    if (hasWebLocks) {
-      return this.requestWebLock(fullLockName, options, timeoutMs, callback);
-    }
-
-    return this.requestQueueLock(fullLockName, options, timeoutMs, callback);
-  }
-
-  private async requestWebLock<T>(
-    fullLockName: string,
-    options: LockOptions,
-    timeoutMs: number,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const currentHolder = TabLockCoordinator.activeLocks.get(fullLockName);
-    if (currentHolder && currentHolder.tabId !== this.tabId) {
-      if (options.ifAvailable) {
-        throw new Error(`Lock ${fullLockName} currently held by ${currentHolder.tabId}`);
-      }
-    }
-
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (timeoutMs > 0) {
-      timer = setTimeout(() => {
-        controller.abort();
-      }, timeoutMs);
-    }
-
-    try {
-      return await navigator.locks.request(
-        fullLockName,
-        {
-          mode: 'exclusive',
-          ifAvailable: options.ifAvailable,
-          signal: controller.signal,
-        },
-        async (lock) => {
-          if (timer) clearTimeout(timer);
-          if (!lock) {
-            const holder = TabLockCoordinator.activeLocks.get(fullLockName);
-            const holderMsg = holder ? ` by ${holder.tabId}` : '';
-            throw new Error(`Lock ${fullLockName} currently held${holderMsg}`);
-          }
-
-          TabLockCoordinator.activeLocks.set(fullLockName, {
-            tabId: this.tabId,
-            heldSince: Date.now(),
-          });
-          this.broadcast({
-            type: 'WRITER_ELECTED',
-            tabId: this.tabId,
-            lockName: fullLockName,
-            timestamp: new Date().toISOString(),
-          });
-
-          try {
-            return await callback();
-          } finally {
-            TabLockCoordinator.activeLocks.delete(fullLockName);
-            this.broadcast({
-              type: 'LOCK_RELEASED',
-              tabId: this.tabId,
-              lockName: fullLockName,
-              timestamp: new Date().toISOString(),
-            });
-          }
-        },
-      );
-    } catch (err: unknown) {
-      if (timer) clearTimeout(timer);
-      const errorObj = err as { name?: string } | undefined;
-      if (errorObj?.name === 'AbortError') {
-        throw new LockAcquisitionTimeoutError(
-          `Timeout of ${timeoutMs}ms exceeded waiting for lock ${fullLockName}`,
-        );
-      }
-      throw err;
-    }
-  }
-
-  private async requestQueueLock<T>(
-    fullLockName: string,
-    options: LockOptions,
-    timeoutMs: number,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const currentHolder = TabLockCoordinator.activeLocks.get(fullLockName);
-    if (currentHolder && currentHolder.tabId !== this.tabId) {
-      if (options.ifAvailable) {
-        throw new Error(`Lock ${fullLockName} currently held by ${currentHolder.tabId}`);
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const queueItem: {
-          tabId: string;
-          resolve: () => void;
-          reject: (err: Error) => void;
-          timer?: ReturnType<typeof setTimeout>;
-        } = { tabId: this.tabId, resolve, reject };
-
-        if (timeoutMs > 0) {
-          timer = setTimeout(() => {
-            const queue = TabLockCoordinator.waitingQueues.get(fullLockName) || [];
-            TabLockCoordinator.waitingQueues.set(
-              fullLockName,
-              queue.filter((q) => q !== queueItem),
-            );
-            reject(
-              new LockAcquisitionTimeoutError(
-                `Timeout of ${timeoutMs}ms exceeded waiting for lock ${fullLockName}`,
-              ),
-            );
-          }, timeoutMs);
-          queueItem.timer = timer;
-        }
-
-        const queue = TabLockCoordinator.waitingQueues.get(fullLockName) || [];
-        queue.push(queueItem);
-        TabLockCoordinator.waitingQueues.set(fullLockName, queue);
-      });
-    }
-
-    TabLockCoordinator.activeLocks.set(fullLockName, {
-      tabId: this.tabId,
-      heldSince: Date.now(),
-    });
-
-    this.broadcast({
-      type: 'WRITER_ELECTED',
-      tabId: this.tabId,
-      lockName: fullLockName,
-      timestamp: new Date().toISOString(),
-    });
-
-    try {
-      return await callback();
-    } finally {
-      TabLockCoordinator.activeLocks.delete(fullLockName);
-      this.broadcast({
-        type: 'LOCK_RELEASED',
-        tabId: this.tabId,
-        lockName: fullLockName,
-        timestamp: new Date().toISOString(),
-      });
-
-      const queue = TabLockCoordinator.waitingQueues.get(fullLockName);
-      if (queue && queue.length > 0) {
-        const next = queue.shift()!;
-        if (next.timer) clearTimeout(next.timer);
-        next.resolve();
-      }
-    }
-  }
-
-  isLockHeld(lockName: string): boolean {
-    const fullLockName = `${this.scope}:${lockName}`;
-    return TabLockCoordinator.activeLocks.has(fullLockName);
-  }
-
-  static resetAllLocks() {
-    TabLockCoordinator.activeLocks.clear();
-    for (const queue of TabLockCoordinator.waitingQueues.values()) {
-      for (const item of queue) {
-        if (item.timer) clearTimeout(item.timer);
-        item.reject(new Error('Lock manager reset'));
-      }
-    }
-    TabLockCoordinator.waitingQueues.clear();
   }
 }

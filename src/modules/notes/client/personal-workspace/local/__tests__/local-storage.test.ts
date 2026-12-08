@@ -8,9 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   PersonalWorkspaceDatabase,
-  TabLockCoordinator,
   TransactionAbortError,
-  LockAcquisitionTimeoutError,
   FROZEN_OFFLINE_CAPABILITY_PROMISES,
   ALL_STORE_NAMES,
   type SaveSuccessEvent,
@@ -23,7 +21,7 @@ import {
   FIXTURE_CANVAS_ASSET,
   FIXTURE_KANBAN_NOTE,
   SYNTHETIC_ASSET_HASH,
-} from '@/src/modules/notes/client/notes/validation/fixtures';
+} from './fixtures';
 
 describe('Production Personal Workspace Local Storage Engine & Repository', () => {
   const TEST_USER_1 = 'user-alice-prod';
@@ -31,14 +29,12 @@ describe('Production Personal Workspace Local Storage Engine & Repository', () =
   let repo1: PersonalWorkspaceRepository;
 
   beforeEach(async () => {
-    TabLockCoordinator.resetAllLocks();
     repo1 = new PersonalWorkspaceRepository(TEST_USER_1, { useMemory: true });
     await repo1.clearAll();
   });
 
   afterEach(async () => {
     await repo1.clearAll();
-    TabLockCoordinator.resetAllLocks();
   });
 
   describe('1. Store Names & Account Isolation', () => {
@@ -181,6 +177,47 @@ describe('Production Personal Workspace Local Storage Engine & Repository', () =
     }, 'remote-diverged-sha');
     expect(repeated).toHaveLength(0);
     expect((await repo1.getDatabase().runTransaction(['conflicts'], 'readonly', (ctx) => ctx.getAll('conflicts')))).toHaveLength(1);
+  });
+
+  describe('conflict resolution (S10)', () => {
+    const makeConflict = async () => {
+      const baseNote = FIXTURE_CANVAS_NOTE as unknown as NoteRecord;
+      await repo1.applyRemoteSnapshot({
+        notebooks: [FIXTURE_NOTEBOOK], notes: [baseNote], assets: [], schedules: [],
+      }, 'base-sha');
+      await repo1.saveNoteAtomic({ ...baseNote, title: 'Local edit' }, 'update');
+      await repo1.applyRemoteSnapshot({
+        notebooks: [FIXTURE_NOTEBOOK], notes: [{ ...baseNote, title: 'Remote edit' }], assets: [], schedules: [],
+      }, 'remote-sha');
+      const [conflict] = await repo1.listConflicts();
+      return { baseNote, conflict };
+    };
+
+    it('keep_local drops the record and leaves the local version queued', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      const pending = await repo1.getPendingOutbox();
+      expect((await repo1.resolveConflict(conflict.id, 'keep_local')).ok).toBe(true);
+      expect(await repo1.listConflicts()).toHaveLength(0);
+      expect((await repo1.getNote<{ title: string }>(baseNote.id))?.title).toBe('Local edit');
+      expect(await repo1.getPendingOutbox()).toEqual(pending);
+    });
+
+    it('keep_remote replaces local and queues the remote version', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      await repo1.resolveConflict(conflict.id, 'keep_remote');
+      expect((await repo1.getNote<{ title: string }>(baseNote.id))?.title).toBe('Remote edit');
+      const pending = (await repo1.getPendingOutbox()).filter((entry) => entry.entityId === baseNote.id);
+      expect(pending).toHaveLength(1);
+      expect((pending[0].payload as { title: string }).title).toBe('Remote edit');
+    });
+
+    it('keep_both saves the remote version as a new note', async () => {
+      const { baseNote, conflict } = await makeConflict();
+      await repo1.resolveConflict(conflict.id, 'keep_both');
+      const notes = await repo1.getAllNotes<{ id: string; title: string }>();
+      expect(notes.find((note) => note.id === baseNote.id)?.title).toBe('Local edit');
+      expect(notes.some((note) => note.title === 'Remote edit (other device)')).toBe(true);
+    });
   });
 
   describe('2. Atomic Multi-Store Transactions & Outbox Commit', () => {
@@ -443,74 +480,4 @@ describe('Production Personal Workspace Local Storage Engine & Repository', () =
     });
   });
 
-  describe('6. Cross-Tab Lock Coordinator', () => {
-    it('serializes writers across simulated tabs with timeout and ifAvailable controls', async () => {
-      const coord1 = new TabLockCoordinator(repo1.storageName, 'tab-1');
-      const coord2 = new TabLockCoordinator(repo1.storageName, 'tab-2');
-
-      const executionOrder: string[] = [];
-
-      const p1 = coord1.requestLock('workspace-writer', { timeoutMs: 2000 }, async () => {
-        executionOrder.push('t1-start');
-        await new Promise((r) => setTimeout(r, 50));
-        executionOrder.push('t1-end');
-        return 't1-done';
-      });
-
-      await new Promise((r) => setTimeout(r, 5));
-
-      // Immediate acquisition fails if currently held
-      await expect(
-        coord2.requestLock('workspace-writer', { ifAvailable: true }, async () => 't2-immediate'),
-      ).rejects.toThrow(/currently held by tab-1/);
-
-      // Queues up and executes after tab 1 finishes
-      const p2 = coord2.requestLock('workspace-writer', { timeoutMs: 2000 }, async () => {
-        executionOrder.push('t2-start');
-        await new Promise((r) => setTimeout(r, 10));
-        executionOrder.push('t2-end');
-        return 't2-done';
-      });
-
-      const [res1, res2] = await Promise.all([p1, p2]);
-      expect(res1).toBe('t1-done');
-      expect(res2).toBe('t2-done');
-
-      expect(executionOrder).toEqual(['t1-start', 't1-end', 't2-start', 't2-end']);
-
-      coord1.close();
-      coord2.close();
-    });
-
-    it('throws LockAcquisitionTimeoutError when acquisition deadline is exceeded', async () => {
-      const coord1 = new TabLockCoordinator(repo1.storageName, 'tab-slow');
-      const coord2 = new TabLockCoordinator(repo1.storageName, 'tab-timeout');
-
-      // Tab 1 holds lock for 200ms
-      const p1 = coord1.requestLock('writer-lock', { timeoutMs: 2000 }, async () => {
-        await new Promise((r) => setTimeout(r, 200));
-      });
-
-      await new Promise((r) => setTimeout(r, 5));
-
-      // Tab 2 has a timeout of only 30ms
-      await expect(
-        coord2.requestLock('writer-lock', { timeoutMs: 30 }, async () => 'tab2'),
-      ).rejects.toThrowError(LockAcquisitionTimeoutError);
-
-      await p1;
-      coord1.close();
-      coord2.close();
-    });
-  });
-
-  describe('7. Frozen Capability Promises Table', () => {
-    it('verifies all 3 frozen capability promises match E4 contracts', () => {
-      const p = FROZEN_OFFLINE_CAPABILITY_PROMISES;
-      expect(p.OFFLINE_EDITING.tier).toBe('R1_MANDATORY');
-      expect(p.OFFLINE_EDITING.status).toBe('PROVEN');
-      expect(p.OFFLINE_REOPENING.tier).toBe('R1_TARGET');
-      expect(p.CROSS_DEVICE_RECOVERY.tier).toBe('R2_DEFERRED');
-    });
-  });
 });

@@ -16,14 +16,6 @@ import { notesRepository } from '../repositories/notes.repository';
 const stamp = () => new Date().toISOString();
 const id = (p: string) => `${p}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-function getPersistentStateFingerprint(s: NotesStateEntity | null): string {
-  if (!s) return '';
-  return JSON.stringify({
-    notebooks: s.notebooks,
-    notes: s.notes,
-  });
-}
-
 function useSafeSession() {
   try {
     return useSession();
@@ -35,8 +27,11 @@ function useSafeSession() {
 export type NotesSyncStatus = 'saved' | 'saving' | 'offline' | 'error';
 
 export function useNotes() {
-  const { data: session } = useSafeSession();
+  const { data: session, status: sessionStatus } = useSafeSession();
   const userId = session?.user?.id ?? null;
+  // Wait for the session before touching storage so a signed-in user's edits are never
+  // written to the anonymous 'local-user' workspace first (U17).
+  const sessionReady = sessionStatus !== 'loading';
   const [state, setState] = useState<NotesStateEntity | null>(() => notesRepository.getInitialState(userId));
   const [hasLoadedRemote, setHasLoadedRemote] = useState(false);
   const [syncStatus, setSyncStatus] = useState<NotesSyncStatus>('saved');
@@ -48,21 +43,39 @@ export function useNotes() {
     notes: NoteDocument[];
     notebooks: NotesStateEntity['notebooks'];
   } | null>(null);
-  const lastSavedFingerprintRef = useRef<string>(getPersistentStateFingerprint(state));
+  // The state as last loaded from or saved to IndexedDB. Saves persist only the difference
+  // from it, and dirtiness is a reference check instead of serializing the workspace (U2).
+  const baselineRef = useRef<NotesStateEntity | null>(state);
   const [prevUserId, setPrevUserId] = useState(userId);
   if (prevUserId !== userId) {
     setPrevUserId(userId);
     const initial = notesRepository.getInitialState(userId);
     setState(initial);
-    lastSavedFingerprintRef.current = getPersistentStateFingerprint(initial);
+    baselineRef.current = initial;
     setHasLoadedRemote(false);
   }
 
+  const reload = useCallback(() => {
+    return notesRepository.load(userId).then((loaded) => {
+      baselineRef.current = loaded;
+      setState((current) => current && {
+        ...loaded,
+        // Keep this tab's selection and view preferences.
+        selectedNotebookId: current.selectedNotebookId ?? loaded.selectedNotebookId,
+        selectedNoteId: current.selectedNoteId ?? loaded.selectedNoteId,
+        notebookSort: current.notebookSort,
+        noteSort: current.noteSort,
+        filter: current.filter,
+      });
+    });
+  }, [userId]);
+
   useEffect(() => {
+    if (!sessionReady) return;
     let active = true;
     notesRepository.load(userId).then((loaded) => {
       if (!active) return;
-      lastSavedFingerprintRef.current = getPersistentStateFingerprint(loaded);
+      baselineRef.current = loaded;
       setState(loaded);
       setHasLoadedRemote(true);
       setSyncStatus('saved');
@@ -70,25 +83,41 @@ export function useNotes() {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, sessionReady]);
 
   useEffect(() => {
     if (!state || !hasLoadedRemote) return;
-    const nextFingerprint = getPersistentStateFingerprint(state);
-    if (nextFingerprint === lastSavedFingerprintRef.current) {
-      return;
-    }
+    const base = baselineRef.current;
+    if (base && base.notes === state.notes && base.notebooks === state.notebooks) return;
     const t = setTimeout(async () => {
+      baselineRef.current = state;
       try {
-        lastSavedFingerprintRef.current = nextFingerprint;
-        const res = await notesRepository.save(state, userId);
-        setSyncStatus(!res.localSaved ? 'error' : res.remoteSaved ? 'saved' : 'offline');
+        const res = await notesRepository.save(state, userId, base);
+        if (!res.localSaved) baselineRef.current = base; // retry the same diff next time
+        setSyncStatus(res.localSaved ? 'saved' : 'error');
       } catch {
+        baselineRef.current = base;
         setSyncStatus('error');
       }
     }, 1000);
     return () => clearTimeout(t);
   }, [state, hasLoadedRemote, userId]);
+
+  // Another tab (or a sync pull) changed the workspace: re-read it when this tab has no
+  // unsaved edits, so this tab never keeps editing an outdated copy (S1).
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useEffect(() => {
+    if (!sessionReady || !hasLoadedRemote) return;
+    return notesRepository.onExternalChange(userId, () => {
+      const current = stateRef.current;
+      const base = baselineRef.current;
+      const hasUnsavedEdits = Boolean(
+        current && base && (current.notes !== base.notes || current.notebooks !== base.notebooks),
+      );
+      if (!hasUnsavedEdits) void reload().catch(() => undefined);
+    });
+  }, [userId, sessionReady, hasLoadedRemote, reload]);
 
   useEffect(() => {
     if (toast) {
@@ -399,6 +428,7 @@ export function useNotes() {
 
   return {
     userId,
+    sessionReady,
     state,
     data,
     notebookQuery,

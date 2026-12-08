@@ -18,7 +18,7 @@ Keep this file current: update "Status" and "Next steps" whenever you finish a c
 ## 3. Key paths
 | Area | Path |
 |---|---|
-| GitHub BFF routes | `src/app/api/personal-workspace/github/**` (`app/*` = GitHub App flow, `oauth/*` = legacy OAuth, `connect` = PAT, `vault.ts` = identity + credentials) |
+| GitHub BFF routes | `src/app/api/personal-workspace/github/**` (`app/*` = GitHub App flow, the only connect path; `vault.ts` = identity + credentials) |
 | GitHub server client | `src/server/infrastructure/github/personal-workspace/{client,crypto}.ts` |
 | Local DB / sync | `src/client/personal-workspace/{local,sync,hooks,ui}` |
 | Notes UI | `src/client/screens/dashboard/notes/**`, `src/app/(dashboard)/notes/**` |
@@ -88,7 +88,24 @@ See "Next steps" below. Items finished in Phase 1 are listed under "Phase 1 prog
   - **Blocked on the repo owner:** the GitHub App registration's callback/setup URLs must be updated first. Ask the user before deleting routes.
   - The modal's "OAuth" button still uses the legacy `oauth/authorize` flow.
 
-## 6. Next steps
+### Phase 1 part B — DONE (`fe208e29`): G14, G15, G19, G21, G9 configHealth, G22. D4 still blocked (see above).
+### Phases 2–3 — DONE (`2fef7a54`): IndexedDB single source of truth, legacy import-once, Mongo mirrors removed (410), delta saves, cross-tab rehydrate, Web Locks sync leader, jittered backoff, `since`/unchanged pull, truncated-tree walk.
+### Phase 4 — DONE (`52087f13`): kanban commit/echo/handler fixes, canvas mousemove listener (U16).
+### D4 — DONE: `oauth/*` and PAT `connect` routes deleted, modal is App-only, `app/install` returns 503 when unconfigured. The GitHub App callback/setup URLs (`app/callback`, `app/oauth/callback`) were unchanged, so no registration update was needed. Existing PAT/OAuth vault connections keep working until disconnected. The env test-token fallback in `vault.ts` stays (tests and local dev use it).
+### Phase 5 — DONE except U18. Baseline: 302 tests passing, tsc clean.
+- D5 MEMORY updated. D2: `validation/` deleted; fixtures live in `src/client/personal-workspace/local/__tests__/fixtures.ts`.
+- D1: `TabLockCoordinator` is now only the `WORKSPACE_MUTATED` BroadcastChannel; leader election is `sync/leader.ts`.
+- S10: `ConflictPanel` (`personal-workspace/ui/conflict-panel.tsx`) beside the sync icon; `repository.resolveConflict(id, keep_local|keep_remote|keep_both)`; summary counts every stored conflict.
+- S5/S6: coordinator sends only outbox-named records (all schedules if any changed; everything on first publish); new assets go through `POST github/assets` first and publish takes `assetRefs`. Publish reuses blobs whose manifest hash is unchanged, skips assets already in the manifest, creates blobs 4 at a time.
+- S14 (partial): hashing only runs on pulls whose head changed (`since`) and the pull check is O(n). No worker: transaction code hashes synchronously and reads return clones, so a worker or identity cache needs an async repository rewrite.
+
+### Deferred / remaining (next agent)
+- **U18** NotesStore + component splits (`NotesSidebar`, `WorkspaceSyncControl`, `sync-status-badge`) — pure refactor, no behavior change; do with UI tests in place.
+- **S14** worker hashing (see above).
+- **U13/U14** skeletons skipped: conflicts with the existing "no skeletons" product decision (Issue 4 tests).
+- Push to `origin` returns 403 for `pikachu-monkey`; branch `notes-refactor` is local until someone with write access pushes.
+
+## 6. Next steps (original)
 1. Finish Phase 1 part B (list above). Original recommended order, for reference:
    1. `githubFetch` with timeouts (G5);
    2. a result type for installation repos with pagination (G6);

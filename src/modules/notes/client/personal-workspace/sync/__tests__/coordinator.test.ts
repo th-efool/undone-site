@@ -265,6 +265,40 @@ describe('SyncCoordinator', () => {
     expect(body.mutations.map((mutation: OutboxMutation) => mutation.id)).toContain('outbox-during-pull');
   });
 
+  it('publishes only changed records and uploads new assets separately (S5/S6)', async () => {
+    const assetHash = '709e80c88487a2411e1ee4dfb9f22a861492d20c4765150c0c794abd70f8147c';
+    const otherNote = { ...mockNotes[0], id: 'note-2', title: 'Untouched' };
+    const editedNote = { ...mockNotes[0], title: 'Edited', canvasData: { elements: [], appState: {}, assetFileIds: [assetHash] } } as NoteRecord;
+    mockNotes = [editedNote, otherNote];
+    mockAssets = [{ id: assetHash, hash: assetHash, mimeType: 'image/png', byteLength: 3, base64Data: 'AAAA' } as AssetRecord];
+    mockOutbox = [{
+      id: 'outbox-delta', clientTimestamp: new Date().toISOString(), mutationType: 'update',
+      entityType: 'note', entityId: 'note-1', payload: editedNote, status: 'pending', retryCount: 0, generation: 1,
+    }, {
+      id: 'outbox-asset', clientTimestamp: new Date().toISOString(), mutationType: 'create',
+      entityType: 'asset', entityId: assetHash, payload: mockAssets[0], status: 'pending', retryCount: 0, generation: 2,
+    }];
+
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/pull')) {
+        return { ok: true, status: 200, json: async () => makePullResponse('sha-base', { assets: [], notes: [otherNote, { ...otherNote, id: 'note-1', title: 'Old' }] }) };
+      }
+      if (url.includes('/status')) return { ok: true, status: 200, json: async () => ({ ok: true, connected: true }) };
+      if (url.includes('/assets')) return { ok: true, status: 200, json: async () => ({ ok: true, gitSha: 'c'.repeat(40) }) };
+      if (url.includes('/publish')) return { ok: true, status: 200, json: async () => ({ ok: true, newCommitSha: 'sha-new' }) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    const result = await new SyncCoordinator(mockRepo, { fetchFn: mockFetch }).syncNow();
+    const body = JSON.parse(mockFetch.mock.calls.find((call) => String(call[0]).includes('/publish'))![1].body);
+
+    expect(result.ok).toBe(true);
+    expect(body.state.notes.map((note: NoteRecord) => note.id)).toEqual(['note-1']);
+    expect(body.state.assets).toEqual([]);
+    expect(body.assetRefs).toEqual([{ id: assetHash, hash: assetHash, mimeType: 'image/png', gitSha: 'c'.repeat(40) }]);
+    expect(mockFetch.mock.calls.filter((call) => String(call[0]).includes('/assets'))).toHaveLength(1);
+  });
+
   it('successfully publishes pending outbox mutations, acknowledges batch, and advances commit sha', async () => {
     mockOutbox = [
       {

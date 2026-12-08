@@ -12,8 +12,17 @@ import {
   VAULT_COOKIE_NAME,
   type WorkspaceCredentials,
 } from '../vault';
+import { getGitHubAppConfigHealth, getManageInstallationUrl } from '../app/config';
 
 export const maxDuration = 30;
+
+function manageUrlFor(credentials: WorkspaceCredentials): string {
+  return getManageInstallationUrl(
+    credentials.installationId!,
+    credentials.githubAccountLogin,
+    credentials.isOrgInstallation ? 'Organization' : 'User',
+  );
+}
 
 async function persistCookieIfNeeded(
   req: NextRequest,
@@ -45,7 +54,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     throw err;
   }
   if (!credentials) {
-    return NextResponse.json({ connected: false });
+    // Only names of missing settings are exposed, never values (G9).
+    const configHealth = getGitHubAppConfigHealth();
+    return NextResponse.json(configHealth.ok ? { connected: false } : { connected: false, configHealth });
   }
 
   try {
@@ -64,7 +75,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     };
     if (credentials.installationId) {
       responseData.installationId = credentials.installationId;
-      responseData.manageUrl = `https://github.com/settings/installations/${credentials.installationId}`;
+      responseData.manageUrl = manageUrlFor(credentials);
     }
     const response = NextResponse.json(responseData);
     await persistCookieIfNeeded(req, response, user.id, credentials);
@@ -87,7 +98,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     };
     if (credentials.installationId) {
       cachedData.installationId = credentials.installationId;
-      cachedData.manageUrl = `https://github.com/settings/installations/${credentials.installationId}`;
+      cachedData.manageUrl = manageUrlFor(credentials);
     }
     const response = NextResponse.json(cachedData);
     await persistCookieIfNeeded(req, response, user.id, credentials);
