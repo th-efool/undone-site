@@ -36,6 +36,22 @@ vi.mock('../app/config', () => ({
 }));
 vi.mock('../app/flow', () => ({
   clearAppFlowCookie: mocks.clear,
+  readAppFlowState: async (req: NextRequest, nonce: string | null, userId: string) => {
+    const raw = req.cookies.get("undone_gh_app_state")?.value;
+    if (!raw || !nonce) return null;
+    try {
+      const { decryptToken: decrypt } = await import("@/src/server/infrastructure/github/personal-workspace");
+      const state = JSON.parse(await decrypt(raw, userId));
+      return mocks.fresh(state, nonce, userId) ? state : null;
+    } catch {
+      return null;
+    }
+  },
+  setAppFlowCookie: async (res: NextResponse, state: { userId: string }) => {
+    const { encryptToken: encrypt } = await import("@/src/server/infrastructure/github/personal-workspace");
+    res.cookies.set("undone_gh_app_state", await encrypt(JSON.stringify(state), state.userId));
+  },
+
   finishGitHubAppConnection: mocks.finish,
   handleResumeInstallation: mocks.handleResume,
   isFreshAppFlowState: mocks.fresh,
@@ -80,6 +96,7 @@ describe('GitHub App OAuth callback', () => {
       { id: 'installation-12', appId: '42', accountId: 'gh-user-7', accountLogin: 'learner', accountType: 'User' },
       { fullName: 'learner/undone-notes', isPrivate: true, defaultBranch: 'main' },
       { token: 'ghs-token', expiresAt: '2026-10-27T19:00:00Z' },
+      'nonce',
     );
   });
 
@@ -208,6 +225,7 @@ describe('GitHub App OAuth callback', () => {
       'oauth-code',
       customRedirectUri,
       expect.anything(),
+      undefined,
     );
   });
 });

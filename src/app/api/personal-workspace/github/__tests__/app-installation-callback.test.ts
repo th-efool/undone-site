@@ -35,6 +35,22 @@ vi.mock('../app/config', () => ({
 }));
 vi.mock('../app/flow', () => ({
   clearAppFlowCookie: mocks.clear,
+  readAppFlowState: async (req: NextRequest, nonce: string | null, userId: string) => {
+    const raw = req.cookies.get("undone_gh_app_state")?.value;
+    if (!raw || !nonce) return null;
+    try {
+      const { decryptToken: decrypt } = await import("@/src/server/infrastructure/github/personal-workspace");
+      const state = JSON.parse(await decrypt(raw, userId));
+      return mocks.freshState(state, nonce, userId) ? state : null;
+    } catch {
+      return null;
+    }
+  },
+  setAppFlowCookie: async (res: NextResponse, state: { userId: string }) => {
+    const { encryptToken: encrypt } = await import("@/src/server/infrastructure/github/personal-workspace");
+    res.cookies.set("undone_gh_app_state", await encrypt(JSON.stringify(state), state.userId));
+  },
+
   finishGitHubAppConnection: mocks.finish,
   handleResumeInstallation: mocks.handleResume,
   isFreshAppFlowState: mocks.freshState,
@@ -157,6 +173,7 @@ describe('GitHub App installation callback', () => {
       'dual-flow-code',
       'https://undone.example/api/personal-workspace/github/app/oauth/callback',
       expect.anything(),
+      undefined,
     );
     expect(mocks.identity).toHaveBeenCalledWith('exchanged-user-token');
     expect(mocks.getInstallations).toHaveBeenCalledWith('exchanged-user-token', '42');
@@ -166,6 +183,7 @@ describe('GitHub App installation callback', () => {
       { id: '789', appId: '42', accountId: 'gh-user-99', accountLogin: 'dual-installer', accountType: 'User' },
       { fullName: 'dual-installer/undone-notes', isPrivate: true, defaultBranch: 'main' },
       { token: 'ghs-installation-token', expiresAt: '2026-10-27T22:00:00Z' },
+      'state-nonce',
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ connected: true });

@@ -24,6 +24,29 @@ export interface ConnectErrorMessage {
   description?: string;
 }
 
+/** Friendly copy for connect error codes (G22). Raw GitHub responses are never shown to users. */
+const CONNECT_ERROR_COPY: Record<string, string> = {
+  access_denied: 'GitHub access was cancelled. Connect again whenever you are ready.',
+  invalid_state: 'The connection attempt expired. Please try connecting again.',
+  invalid_callback: 'GitHub could not confirm the connection. Please try connecting again.',
+  session_expired: 'Your GitHub session expired. Please try connecting again.',
+  github_unavailable: 'GitHub is not responding right now. Your notes are safe here; try again in a minute.',
+  github_app_misconfigured: 'GitHub sync is not available right now. Please try again later.',
+  server_misconfigured: 'GitHub sync is not available right now. Please try again later.',
+  oauth_exchange_failed: 'GitHub did not authorize the account. Please try connecting again.',
+  github_identity_failed: 'Could not verify your GitHub account. Please try connecting again.',
+  installations_lookup_failed: 'GitHub could not list your Undone installations. Please try again.',
+  installation_not_found: 'That GitHub installation is not available to your account.',
+  installation_not_authorized: 'Your GitHub account does not have access to that installation.',
+  token_exchange_failed: 'GitHub did not issue an access token. Please try again.',
+  connection_storage_failed: 'GitHub connected, but Undone could not save the connection. Please try again.',
+  no_repositories: 'Undone cannot see any repositories yet. Select a repository in GitHub and save.',
+};
+
+export function describeConnectError(error?: string | null): string {
+  return (error && CONNECT_ERROR_COPY[error]) || 'Connecting to GitHub failed. Please try again.';
+}
+
 export interface ConnectPopupHandlers {
   onSuccess: (message: ConnectSuccessMessage) => void;
   onError: (message: ConnectErrorMessage) => void;

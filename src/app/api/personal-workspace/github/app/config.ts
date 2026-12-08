@@ -2,14 +2,32 @@ import fs from 'fs';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 
-export const GITHUB_APP_INSTALLATION_COOKIE_NAME = 'undone_gh_app_state';
+/** Prefix of the per-flow state cookie. Each connect attempt gets its own cookie keyed by nonce. */
+export const GITHUB_APP_INSTALLATION_COOKIE_NAME = 'undone_gh_state';
+/** Lifetime of one connect attempt (users may spend a while choosing repositories on GitHub). */
+export const GITHUB_APP_FLOW_TTL_MS = 30 * 60 * 1000;
 export const GITHUB_APP_INSTALLATION_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  // Secure everywhere except local `next dev` over plain http (G21).
+  secure: process.env.NODE_ENV !== 'development',
   sameSite: 'lax' as const,
   path: '/api/personal-workspace/github/app',
-  maxAge: 60 * 10, // 10 minutes
+  maxAge: GITHUB_APP_FLOW_TTL_MS / 1000,
 };
+
+/**
+ * Cookie name for one connect attempt. Keyed by a hash of the nonce so concurrent attempts
+ * (double click, two tabs) never overwrite each other's state.
+ */
+export function appFlowCookieName(stateNonce: string): string {
+  const key = crypto.createHash('sha256').update(stateNonce).digest('base64url').slice(0, 16);
+  return `${GITHUB_APP_INSTALLATION_COOKIE_NAME}_${key}`;
+}
+
+/** PKCE (RFC 7636) S256 challenge for a verifier. */
+export function pkceChallenge(verifier: string): string {
+  return crypto.createHash('sha256').update(verifier).digest('base64url');
+}
 
 /**
  * Browser script shared by every connect result page. It reports the result to the app
@@ -72,6 +90,29 @@ export function invalidateInstallationToken(installationId?: string): void {
   } else {
     installationTokenCache.clear();
   }
+}
+
+export interface GitHubAppConfigHealth {
+  ok: boolean;
+  /** Names of missing or invalid settings. Never contains values. */
+  missing: string[];
+}
+
+/** Reports which GitHub App settings are missing or invalid, without exposing any values (G9). */
+export function getGitHubAppConfigHealth(): GitHubAppConfigHealth {
+  const missing: string[] = [];
+  for (const key of ['GITHUB_APP_ID', 'GITHUB_APP_CLIENT_ID', 'GITHUB_APP_CLIENT_SECRET'] as const) {
+    if (!process.env[key]?.trim()) missing.push(key);
+  }
+  const hasKeySource = Boolean(
+    process.env.GITHUB_APP_PRIVATE_KEY_BASE64 || process.env.GITHUB_APP_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY_PATH,
+  );
+  if (!hasKeySource) {
+    missing.push('GITHUB_APP_PRIVATE_KEY_BASE64');
+  } else if (!missing.includes('GITHUB_APP_ID') && !missing.includes('GITHUB_APP_CLIENT_ID') && !getGitHubAppCredentials()) {
+    missing.push('GITHUB_APP_PRIVATE_KEY_BASE64 (invalid PEM)');
+  }
+  return { ok: missing.length === 0, missing };
 }
 
 /**
@@ -168,11 +209,20 @@ export function getAppOAuthRedirectUri(req: NextRequest, preferredPath?: string)
   return `${proto}://${host}${path}`;
 }
 
-export function getAppOAuthAuthorizeUrl(state: string, redirectUri: string, clientId: string): string {
+export function getAppOAuthAuthorizeUrl(
+  state: string,
+  redirectUri: string,
+  clientId: string,
+  codeChallenge?: string,
+): string {
   const url = new URL('https://github.com/login/oauth/authorize');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
   url.searchParams.set('state', state);
+  if (codeChallenge) {
+    url.searchParams.set('code_challenge', codeChallenge);
+    url.searchParams.set('code_challenge_method', 'S256');
+  }
   return url.toString();
 }
 
@@ -196,6 +246,7 @@ export async function exchangeGitHubAppUserCode(
   code: string,
   redirectUri: string | undefined,
   credentials: GitHubAppCredentials,
+  codeVerifier?: string,
 ): Promise<string | null> {
   if (!credentials.clientSecret) return null;
 
@@ -205,6 +256,7 @@ export async function exchangeGitHubAppUserCode(
       client_secret: credentials.clientSecret,
       code,
     };
+    if (codeVerifier) payload.code_verifier = codeVerifier;
     if (uri) {
       payload.redirect_uri = uri;
     }

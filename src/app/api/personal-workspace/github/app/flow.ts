@@ -2,8 +2,10 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { setVaultCookie } from '../vault';
+import { decryptToken, encryptToken } from '@/src/server/infrastructure/github/personal-workspace';
 import {
-  GITHUB_APP_INSTALLATION_COOKIE_NAME,
+  appFlowCookieName,
+  GITHUB_APP_FLOW_TTL_MS,
   GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
   renderAppSuccessHtml,
   renderAppErrorHtml,
@@ -24,6 +26,8 @@ export interface AppFlowState {
   githubAccessToken?: string;
   githubUser?: { id: string; login: string };
   resumeInstallationId?: string;
+  /** PKCE verifier for the GitHub user OAuth code exchange. */
+  codeVerifier?: string;
 }
 
 export async function finishGitHubAppConnection(
@@ -32,6 +36,7 @@ export async function finishGitHubAppConnection(
   installation: GitHubAppInstallation,
   repo: { fullName: string; isPrivate: boolean; defaultBranch: string },
   tokenResult: { token: string; expiresAt: string },
+  stateNonce?: string | null,
 ): Promise<NextResponse> {
   try {
     await prisma.personalWorkspaceGitHubConnection.upsert({
@@ -82,10 +87,7 @@ export async function finishGitHubAppConnection(
     }),
     { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
   );
-  response.cookies.set(GITHUB_APP_INSTALLATION_COOKIE_NAME, '', {
-    ...GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
-    maxAge: 0,
-  });
+  clearAppFlowCookie(response, stateNonce);
   await setVaultCookie(response, userId, {
     token: tokenResult.token,
     repoFullName: repo.fullName,
@@ -136,7 +138,7 @@ export async function handleResumeInstallation({
       status: 401,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
-    clearAppFlowCookie(response);
+    clearAppFlowCookie(response, state.stateNonce);
     return response;
   }
 
@@ -151,7 +153,7 @@ export async function handleResumeInstallation({
       status: 404,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
-    clearAppFlowCookie(response);
+    clearAppFlowCookie(response, state.stateNonce);
     return response;
   }
 
@@ -209,13 +211,13 @@ export async function handleResumeInstallation({
       status: 500,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
-    clearAppFlowCookie(response);
+    clearAppFlowCookie(response, state.stateNonce);
     return response;
   }
 
   let htmlRes: NextResponse;
   try {
-    htmlRes = await finishGitHubAppConnection(user.id, identity, targetInstallation, repo, tokenResult);
+    htmlRes = await finishGitHubAppConnection(user.id, identity, targetInstallation, repo, tokenResult, state.stateNonce);
   } catch {
     const message = 'GitHub is connected, but Undone could not save this connection. Try again.';
     if (isJson) {
@@ -247,6 +249,7 @@ export function createAppFlowState(userId: string, stateNonce: string, redirectU
     stateNonce,
     userId,
     createdAt: Date.now(),
+    codeVerifier: crypto.randomBytes(48).toString('base64url'),
     ...(redirectUri ? { redirectUri } : {}),
   };
 }
@@ -272,15 +275,43 @@ export function isFreshAppFlowState(
       value.userId === userId &&
       typeof value.createdAt === 'number' &&
       value.createdAt <= now + 30_000 &&
-      now - value.createdAt <= 10 * 60 * 1000,
+      now - value.createdAt <= GITHUB_APP_FLOW_TTL_MS,
   );
 }
 
-export function clearAppFlowCookie(response: NextResponse): void {
-  response.cookies.set(GITHUB_APP_INSTALLATION_COOKIE_NAME, '', {
+export function clearAppFlowCookie(response: NextResponse, stateNonce?: string | null): void {
+  if (!stateNonce) return;
+  response.cookies.set(appFlowCookieName(stateNonce), '', {
     ...GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
     maxAge: 0,
   });
+}
+
+/** Encrypts the flow state into its own per-nonce cookie. */
+export async function setAppFlowCookie(response: NextResponse, state: AppFlowState): Promise<void> {
+  response.cookies.set(
+    appFlowCookieName(state.stateNonce),
+    await encryptToken(JSON.stringify(state), state.userId),
+    GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
+  );
+}
+
+/** Reads and validates the flow state for a nonce. Returns null when missing, tampered or expired. */
+export async function readAppFlowState(
+  req: NextRequest,
+  stateNonce: string | null,
+  userId: string,
+): Promise<AppFlowState | null> {
+  if (!stateNonce) return null;
+  const cookie = req.cookies.get(appFlowCookieName(stateNonce))?.value;
+  if (!cookie) return null;
+  let state: AppFlowState;
+  try {
+    state = JSON.parse(await decryptToken(cookie, userId)) as AppFlowState;
+  } catch {
+    return null;
+  }
+  return isFreshAppFlowState(state, stateNonce, userId) ? state : null;
 }
 
 export function createFlowStateNonce(): string {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import { openGitHubConnectPopup } from '../github/connect-popup';
+import { describeConnectError, openGitHubConnectPopup } from '../github/connect-popup';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Lock,
@@ -121,7 +121,7 @@ export function ConnectGitHubModal({
         });
       },
       onError: (message) => {
-        setError(message.description || message.error || 'GitHub authorization failed');
+        setError(describeConnectError(message.error));
         setIsOAuthLoading(false);
       },
       onClosedWithoutResult: () => {

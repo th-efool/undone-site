@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { encryptToken } from '@/src/server/infrastructure/github/personal-workspace';
 import { resolveAuthUser } from '../../vault';
 import {
   getAppOAuthAuthorizeUrl,
   getAppOAuthRedirectUri,
   getGitHubAppCredentials,
-  GITHUB_APP_INSTALLATION_COOKIE_NAME,
-  GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
+  pkceChallenge,
 } from '../config';
 import { getOAuthClientCredentials } from '../../oauth/config';
-import { createFlowStateNonce, createAppFlowState } from '../flow';
+import { createFlowStateNonce, createAppFlowState, setAppFlowCookie } from '../flow';
 
 /**
  * GET /api/personal-workspace/github/app/install
@@ -65,25 +63,17 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const statePayload = JSON.stringify(createAppFlowState(user.id, stateNonce, redirectUri));
-  const encryptedState = await encryptToken(statePayload, user.id);
-  const authorizeUrl = getAppOAuthAuthorizeUrl(stateNonce, redirectUri, credentials.clientId);
-
-  if (format === 'json') {
-    const res = NextResponse.json({ authorizeUrl, state: stateNonce });
-    res.cookies.set(
-      GITHUB_APP_INSTALLATION_COOKIE_NAME,
-      encryptedState,
-      GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
-    );
-    return res;
-  }
-
-  const res = NextResponse.redirect(authorizeUrl);
-  res.cookies.set(
-    GITHUB_APP_INSTALLATION_COOKIE_NAME,
-    encryptedState,
-    GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
+  const state = createAppFlowState(user.id, stateNonce, redirectUri);
+  const authorizeUrl = getAppOAuthAuthorizeUrl(
+    stateNonce,
+    redirectUri,
+    credentials.clientId,
+    state.codeVerifier ? pkceChallenge(state.codeVerifier) : undefined,
   );
+
+  const res = format === 'json'
+    ? NextResponse.json({ authorizeUrl, state: stateNonce })
+    : NextResponse.redirect(authorizeUrl);
+  await setAppFlowCookie(res, state);
   return res;
 }

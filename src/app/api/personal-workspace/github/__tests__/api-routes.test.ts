@@ -122,7 +122,9 @@ describe('Personal Workspace GitHub API Routes', () => {
       const res = await getStatus(req);
       expect(res.status).toBe(200);
       const data = (await res.json()) as { connected: boolean };
-      expect(data).toEqual({ connected: false });
+      expect(data).toMatchObject({ connected: false });
+      // Config health lists only missing setting names, never values.
+      if (data.configHealth) expect(data.configHealth.missing.every((name: string) => name.startsWith('GITHUB_APP_'))).toBe(true);
     });
 
     it('returns connected: true and repository info when vault cookie exists', async () => {

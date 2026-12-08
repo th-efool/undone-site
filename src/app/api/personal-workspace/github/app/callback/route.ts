@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { decryptToken } from '@/src/server/infrastructure/github/personal-workspace';
 import { resolveAuthUser } from '../../vault';
 import {
   exchangeGitHubAppUserCode,
@@ -10,7 +9,6 @@ import {
   getInstallationToken,
   getManageInstallationUrl,
   getUserAppInstallations,
-  GITHUB_APP_INSTALLATION_COOKIE_NAME,
   renderAppErrorHtml,
   renderAppExistingInstallationAccessHtml,
   pickWorkspaceRepo,
@@ -20,17 +18,16 @@ import {
   clearAppFlowCookie,
   finishGitHubAppConnection,
   handleResumeInstallation,
-  isFreshAppFlowState,
+  readAppFlowState,
 } from '../flow';
-import type { AppFlowState } from '../flow';
 import { GET as oauthCallback } from '../oauth/callback/route';
 
-function errorResponse(error: string, description: string): NextResponse {
+function errorResponse(error: string, description: string, stateNonce?: string | null): NextResponse {
   const response = new NextResponse(renderAppErrorHtml(error, description), {
     status: 400,
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
-  clearAppFlowCookie(response);
+  clearAppFlowCookie(response, stateNonce);
   return response;
 }
 
@@ -52,21 +49,23 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const installationId = params.get('installation_id') || resumeInstallationId;
   const setupAction = params.get('setup_action');
   const code = params.get('code');
-  const stateCookie = req.cookies.get(GITHUB_APP_INSTALLATION_COOKIE_NAME)?.value;
 
-  if (!user || !stateNonce || !stateCookie || !installationId || !/^\d+$/.test(installationId)) {
-    return errorResponse('invalid_callback', 'GitHub installation could not be verified. Start Connect GitHub again.');
+  // Setup-URL visits that GitHub sends after the user changes the installation in GitHub
+  // settings carry no state. They are not part of a connect attempt, so send the user back
+  // to the app, which re-checks the connection status.
+  if (!stateNonce && installationId) {
+    const target = new URL('/notes', req.url);
+    target.searchParams.set('github', user ? 'reconnect' : 'signin');
+    return NextResponse.redirect(target);
   }
 
-  let state: AppFlowState;
-  try {
-    state = JSON.parse(await decryptToken(stateCookie, user.id)) as AppFlowState;
-  } catch {
-    return errorResponse('invalid_state', 'GitHub connection could not be verified. Start Connect GitHub again.');
+  if (!user || !stateNonce || !installationId || !/^\d+$/.test(installationId)) {
+    return errorResponse('invalid_callback', 'GitHub installation could not be verified. Start Connect GitHub again.', stateNonce);
   }
 
-  if (!isFreshAppFlowState(state, stateNonce, user.id)) {
-    return errorResponse('invalid_state', 'GitHub connection expired or could not be verified. Start Connect GitHub again.');
+  const state = await readAppFlowState(req, stateNonce, user.id);
+  if (!state) {
+    return errorResponse('invalid_state', 'GitHub connection expired or could not be verified. Start Connect GitHub again.', stateNonce);
   }
 
   const appCredentials = getGitHubAppCredentials();
@@ -89,7 +88,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // exchange the code for a user access token if not already in state.
   if (code && !state.githubAccessToken && appCredentials.clientSecret) {
     const redirectUri = state.redirectUri || getAppOAuthRedirectUri(req, req.nextUrl.pathname);
-    const userToken = await exchangeGitHubAppUserCode(code, redirectUri, appCredentials);
+    const userToken = await exchangeGitHubAppUserCode(code, redirectUri, appCredentials, state.codeVerifier);
     if (userToken) {
       const identity = await getGitHubUserIdentity(userToken);
       if (identity) {
@@ -155,7 +154,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    return await finishGitHubAppConnection(user.id, identity, installation, repo, tokenResult);
+    return await finishGitHubAppConnection(user.id, identity, installation, repo, tokenResult, stateNonce);
   } catch {
     return errorResponse('connection_storage_failed', 'GitHub authorized the connection, but Undone could not save it. Try again.');
   }

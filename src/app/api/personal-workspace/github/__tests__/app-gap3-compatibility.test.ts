@@ -164,11 +164,11 @@ describe('Gap 3: Callback Compatibility & Redirect URI Robustness', () => {
       expect(isFreshAppFlowState(state, null, 'user-1')).toBe(false);
     });
 
-    it('rejects state expired by more than 10 minutes', () => {
+    it('rejects state expired by more than 30 minutes', () => {
       const state = {
         stateNonce: 'nonce-123',
         userId: 'user-1',
-        createdAt: Date.now() - 11 * 60 * 1000,
+        createdAt: Date.now() - 31 * 60 * 1000,
       };
       expect(isFreshAppFlowState(state, 'nonce-123', 'user-1')).toBe(false);
     });
