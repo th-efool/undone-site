@@ -90,7 +90,6 @@ export {
   FROZEN_OFFLINE_CAPABILITY_PROMISES,
   TransactionAbortError,
   QuotaExceededError,
-  LockAcquisitionTimeoutError,
 } from './database';
 
 export interface PersonalWorkspaceRepoOptions extends PersonalWorkspaceDatabaseOptions {

@@ -18,13 +18,12 @@ import {
   extractAssetsFromSceneFiles,
   type WorkspaceCommand,
 } from '../facade';
-import { TabLockCoordinator } from '../database';
 import {
   FIXTURE_NOTEBOOK,
   SYNTHETIC_PNG_BASE64,
   SYNTHETIC_ASSET_HASH,
   SYNTHETIC_ASSET_BYTES,
-} from '@/src/client/screens/dashboard/notes/validation/fixtures';
+} from './fixtures';
 import type { NotebookRecord } from '@/src/shared/personal-workspace/contracts';
 
 describe('LocalWorkspace Facade & Hook Integration', () => {
@@ -33,7 +32,6 @@ describe('LocalWorkspace Facade & Hook Integration', () => {
   let workspace: LocalWorkspace;
 
   beforeEach(async () => {
-    TabLockCoordinator.resetAllLocks();
     LocalWorkspace.resetAllInstances();
     workspace = new LocalWorkspace(TEST_USER_1, { useMemory: true });
     await workspace.getRepository().clearAll();
@@ -42,7 +40,6 @@ describe('LocalWorkspace Facade & Hook Integration', () => {
   afterEach(async () => {
     await workspace.close();
     LocalWorkspace.resetAllInstances();
-    TabLockCoordinator.resetAllLocks();
   });
 
   describe('1. Workspace Opening, Scope & Account Isolation', () => {

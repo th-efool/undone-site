@@ -12,7 +12,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { exportRecoveryBundle, importRecoveryBundle } from '../recovery';
 import { PersonalWorkspaceRepository } from '../repository';
-import { TabLockCoordinator } from '../database';
 import type {
   WorkspaceScope,
   NotebookRecord,
@@ -28,7 +27,7 @@ import {
   SYNTHETIC_PNG_BASE64,
   SYNTHETIC_ASSET_HASH,
   SYNTHETIC_ASSET_BYTES,
-} from '@/src/client/screens/dashboard/notes/validation/fixtures';
+} from './fixtures';
 
 describe('Offline Recovery Export & Import Engine', () => {
   const TEST_USER = 'user-recovery-engineer-01';
@@ -90,14 +89,12 @@ describe('Offline Recovery Export & Import Engine', () => {
   };
 
   beforeEach(async () => {
-    TabLockCoordinator.resetAllLocks();
     repo = new PersonalWorkspaceRepository(TEST_USER, { useMemory: true });
     await repo.clearAll();
   });
 
   afterEach(async () => {
     await repo.clearAll();
-    TabLockCoordinator.resetAllLocks();
   });
 
   describe('1. Full Roundtrip State Export and Reconstitution', () => {

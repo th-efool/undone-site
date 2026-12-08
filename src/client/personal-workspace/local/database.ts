@@ -1,13 +1,12 @@
 /**
- * Production Transactional IndexedDB Engine & Multi-Tab Lock Coordinator
+ * Production Transactional IndexedDB Engine & Cross-Tab Broadcast Channel
  *
  * Conforms to Evidence Artifact E4 (Frozen Local-First & GitHub Sync Contracts):
  * - Account-scoped database: `workspace_${userId}` (rejects empty / whitespace userId)
  * - Atomic multi-store transactions: runTransaction(stores, mode, callback) with complete rollback on failure
  * - Store names: `notebooks`, `notes`, `assets`, `outbox`, `editor_buffers`, `metadata`, `conflicts`
  * - In-memory fallback for SSR/test environments or simulated quota/failure testing
- * - Single-writer TabLockCoordinator with Web Locks API (`navigator.locks.request`) and BroadcastChannel,
- *   with tested queue fallback and acquisition timeout.
+ * - TabLockCoordinator: BroadcastChannel for WORKSPACE_MUTATED notifications (sync leader: sync/leader.ts)
  */
 
 // ============================================================================
@@ -181,12 +180,6 @@ export class LocalPersistenceError extends Error {
   }
 }
 
-export class LockAcquisitionTimeoutError extends Error {
-  constructor(message = 'Timed out acquiring cross-tab lock') {
-    super(message);
-    this.name = 'LockAcquisitionTimeoutError';
-  }
-}
 
 // ============================================================================
 // Cryptographic & Byte Length Utilities
@@ -732,38 +725,19 @@ export class PersonalWorkspaceDatabase {
 export { PersonalWorkspaceDatabase as TransactionalStoreEngine };
 
 // ============================================================================
-// Cross-Tab Lock Coordinator (Web Locks & BroadcastChannel)
+// Cross-Tab Broadcast Channel
 // ============================================================================
 
-export interface LockOptions {
-  timeoutMs?: number;
-  ifAvailable?: boolean;
-}
-
-export type LockNotification =
-  | { type: 'WRITER_ELECTED'; tabId: string; lockName: string; timestamp: string }
-  | { type: 'LOCK_RELEASED'; tabId: string; lockName: string; timestamp: string }
-  | { type: 'WORKSPACE_MUTATED'; tabId: string; entityType: EntityType; entityId: string };
+export type LockNotification = { type: 'WORKSPACE_MUTATED'; tabId: string; entityType: EntityType; entityId: string };
 
 /**
- * Cross-tab Web Lock coordinator for serializing active writers across tabs.
- * Uses W3C Web Locks API (`navigator.locks.request`) when available with BroadcastChannel,
- * backed by a robust queue fallback and acquisition timeout.
+ * Per-tab BroadcastChannel used to tell other tabs the workspace changed.
+ * Single-writer sync election lives in `sync/leader.ts` (Web Locks).
  */
 export class TabLockCoordinator {
   readonly tabId: string;
   readonly scope: string;
   private channel: BroadcastChannel | null = null;
-  private static activeLocks = new Map<string, { tabId: string; heldSince: number }>();
-  private static waitingQueues = new Map<
-    string,
-    Array<{
-      tabId: string;
-      resolve: () => void;
-      reject: (e: Error) => void;
-      timer?: ReturnType<typeof setTimeout>;
-    }>
-  >();
 
   constructor(scope: string, tabId = `tab-${Math.random().toString(36).substring(2, 8)}`) {
     this.scope = scope;
@@ -798,189 +772,5 @@ export class TabLockCoordinator {
       } catch {}
       this.channel = null;
     }
-  }
-
-  async requestLock<T>(
-    lockName: string,
-    options: LockOptions,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const fullLockName = `${this.scope}:${lockName}`;
-    const timeoutMs = options.timeoutMs ?? 5000;
-
-    // Use Web Locks API if available in browser
-    const hasWebLocks =
-      typeof navigator !== 'undefined' &&
-      typeof navigator.locks?.request === 'function';
-
-    if (hasWebLocks) {
-      return this.requestWebLock(fullLockName, options, timeoutMs, callback);
-    }
-
-    return this.requestQueueLock(fullLockName, options, timeoutMs, callback);
-  }
-
-  private async requestWebLock<T>(
-    fullLockName: string,
-    options: LockOptions,
-    timeoutMs: number,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const currentHolder = TabLockCoordinator.activeLocks.get(fullLockName);
-    if (currentHolder && currentHolder.tabId !== this.tabId) {
-      if (options.ifAvailable) {
-        throw new Error(`Lock ${fullLockName} currently held by ${currentHolder.tabId}`);
-      }
-    }
-
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (timeoutMs > 0) {
-      timer = setTimeout(() => {
-        controller.abort();
-      }, timeoutMs);
-    }
-
-    try {
-      return await navigator.locks.request(
-        fullLockName,
-        {
-          mode: 'exclusive',
-          ifAvailable: options.ifAvailable,
-          signal: controller.signal,
-        },
-        async (lock) => {
-          if (timer) clearTimeout(timer);
-          if (!lock) {
-            const holder = TabLockCoordinator.activeLocks.get(fullLockName);
-            const holderMsg = holder ? ` by ${holder.tabId}` : '';
-            throw new Error(`Lock ${fullLockName} currently held${holderMsg}`);
-          }
-
-          TabLockCoordinator.activeLocks.set(fullLockName, {
-            tabId: this.tabId,
-            heldSince: Date.now(),
-          });
-          this.broadcast({
-            type: 'WRITER_ELECTED',
-            tabId: this.tabId,
-            lockName: fullLockName,
-            timestamp: new Date().toISOString(),
-          });
-
-          try {
-            return await callback();
-          } finally {
-            TabLockCoordinator.activeLocks.delete(fullLockName);
-            this.broadcast({
-              type: 'LOCK_RELEASED',
-              tabId: this.tabId,
-              lockName: fullLockName,
-              timestamp: new Date().toISOString(),
-            });
-          }
-        },
-      );
-    } catch (err: unknown) {
-      if (timer) clearTimeout(timer);
-      const errorObj = err as { name?: string } | undefined;
-      if (errorObj?.name === 'AbortError') {
-        throw new LockAcquisitionTimeoutError(
-          `Timeout of ${timeoutMs}ms exceeded waiting for lock ${fullLockName}`,
-        );
-      }
-      throw err;
-    }
-  }
-
-  private async requestQueueLock<T>(
-    fullLockName: string,
-    options: LockOptions,
-    timeoutMs: number,
-    callback: () => Promise<T> | T,
-  ): Promise<T> {
-    const currentHolder = TabLockCoordinator.activeLocks.get(fullLockName);
-    if (currentHolder && currentHolder.tabId !== this.tabId) {
-      if (options.ifAvailable) {
-        throw new Error(`Lock ${fullLockName} currently held by ${currentHolder.tabId}`);
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const queueItem: {
-          tabId: string;
-          resolve: () => void;
-          reject: (err: Error) => void;
-          timer?: ReturnType<typeof setTimeout>;
-        } = { tabId: this.tabId, resolve, reject };
-
-        if (timeoutMs > 0) {
-          timer = setTimeout(() => {
-            const queue = TabLockCoordinator.waitingQueues.get(fullLockName) || [];
-            TabLockCoordinator.waitingQueues.set(
-              fullLockName,
-              queue.filter((q) => q !== queueItem),
-            );
-            reject(
-              new LockAcquisitionTimeoutError(
-                `Timeout of ${timeoutMs}ms exceeded waiting for lock ${fullLockName}`,
-              ),
-            );
-          }, timeoutMs);
-          queueItem.timer = timer;
-        }
-
-        const queue = TabLockCoordinator.waitingQueues.get(fullLockName) || [];
-        queue.push(queueItem);
-        TabLockCoordinator.waitingQueues.set(fullLockName, queue);
-      });
-    }
-
-    TabLockCoordinator.activeLocks.set(fullLockName, {
-      tabId: this.tabId,
-      heldSince: Date.now(),
-    });
-
-    this.broadcast({
-      type: 'WRITER_ELECTED',
-      tabId: this.tabId,
-      lockName: fullLockName,
-      timestamp: new Date().toISOString(),
-    });
-
-    try {
-      return await callback();
-    } finally {
-      TabLockCoordinator.activeLocks.delete(fullLockName);
-      this.broadcast({
-        type: 'LOCK_RELEASED',
-        tabId: this.tabId,
-        lockName: fullLockName,
-        timestamp: new Date().toISOString(),
-      });
-
-      const queue = TabLockCoordinator.waitingQueues.get(fullLockName);
-      if (queue && queue.length > 0) {
-        const next = queue.shift()!;
-        if (next.timer) clearTimeout(next.timer);
-        next.resolve();
-      }
-    }
-  }
-
-  isLockHeld(lockName: string): boolean {
-    const fullLockName = `${this.scope}:${lockName}`;
-    return TabLockCoordinator.activeLocks.has(fullLockName);
-  }
-
-  static resetAllLocks() {
-    TabLockCoordinator.activeLocks.clear();
-    for (const queue of TabLockCoordinator.waitingQueues.values()) {
-      for (const item of queue) {
-        if (item.timer) clearTimeout(item.timer);
-        item.reject(new Error('Lock manager reset'));
-      }
-    }
-    TabLockCoordinator.waitingQueues.clear();
   }
 }
