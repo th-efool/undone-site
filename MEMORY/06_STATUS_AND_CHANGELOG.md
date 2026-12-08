@@ -16,3 +16,4 @@
 - 2026-12-08 — Moved 29 feature dirs into 8 modules under `src/modules/`, added module CLAUDE.md, boundary lint (warn) and read-deny settings — verified by tsc + vitest
 - 2026-12-08 — MEMORY bootstrapped by idiot-memory: numbered index, feature memories moved to module `MEMORY.md`, meta-issue/chat dumps archived
 - 2026-12-08 — Merged PR 40 (notes sync reliability) into `src/modules/notes`; landing redesign merged then reverted on master (kept on `landing-redesign`; to bring it back, revert commit 53bdbdc5) — verified by tsc + vitest
+- 2026-12-08 — Study rooms completion (branch `studyroom-complete`): shared permission matrix, owner step-down with successor selection, PRIVATE rooms with rotatable invite links (`room_admissions`, SQL `studyroom-private-invites.sql`, still to be applied), role-gated roster UI. Verified by tsc and vitest (studyroom + routes + messaging + client: 992 tests); not run live.
