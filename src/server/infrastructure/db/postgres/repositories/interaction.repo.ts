@@ -1,16 +1,16 @@
 import 'server-only';
 import { prisma as defaultPrisma } from '../client';
 import { Prisma } from '@/generated/prisma/client';
-import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
-import { textDriver } from '@/src/server/domain/cohort-builder/text-driver';
-import { reconcileTextAction } from '@/src/server/domain/cohort-builder/text-action-jobs';
-import { validateSourceAction } from '@/src/server/domain/cohort-builder/source-policy';
+import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { textDriver } from '@/src/modules/cohort-builder/server/cohort-builder/text-driver';
+import { reconcileTextAction } from '@/src/modules/cohort-builder/server/cohort-builder/text-action-jobs';
+import { validateSourceAction } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
 import { admitPendingAssistantMessage, logAdmissionFailure } from '../assistant-queue';
 import {
   checkUserConcurrency,
   reserveModelTurnBudget,
   settleModelTurnBudget,
-} from '@/src/server/domain/cohort-builder/budget-policy';
+} from '@/src/modules/cohort-builder/server/cohort-builder/budget-policy';
 import {
   type ActionCommitInput,
   type ActionCommitSuccess,

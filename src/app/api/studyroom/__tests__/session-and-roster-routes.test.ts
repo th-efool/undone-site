@@ -5,8 +5,8 @@ import { GET as getSession, POST as postSession, PATCH as patchSession } from '.
 import { GET as getHistory } from '../session/history/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
-import { sessionService, SessionConflictError } from '@/src/server/domain/studyroom/session.service';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
+import { sessionService, SessionConflictError } from '@/src/modules/studyroom/server/studyroom/session.service';
 
 vi.mock('server-only', () => ({}));
 
@@ -18,13 +18,13 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/studyroom/studyroom.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.service', () => ({
   studyRoomService: {
     getRoomRoster: vi.fn(),
   },
 }));
 
-vi.mock('@/src/server/domain/studyroom/session.service', () => {
+vi.mock('@/src/modules/studyroom/server/studyroom/session.service', () => {
   class MockSessionConflictError extends Error {
     readonly status = 409;
     constructor(msg = 'Session version conflict') {

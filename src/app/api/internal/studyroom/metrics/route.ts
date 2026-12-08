@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
-import { verifyProxyStaticKey, CENTRIFUGO_PROXY_KEY_HEADER } from '@/src/server/domain/messaging/proxy-auth.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
+import { verifyProxyStaticKey, CENTRIFUGO_PROXY_KEY_HEADER } from '@/src/modules/messaging/server/messaging/proxy-auth.service';
 
 export const dynamic = 'force-dynamic';
 

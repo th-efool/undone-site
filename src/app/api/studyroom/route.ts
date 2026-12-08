@@ -4,12 +4,12 @@ import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { studyRoomRepo } from '@/src/server/infrastructure/db/postgres/repositories/studyRoom.repo';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { roomDiscoveryService } from '@/src/server/domain/studyroom/room-discovery.service';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
-import { type DiscoveryTab, StudyRoomError } from '@/src/shared/studyroom/contracts';
+import { roomDiscoveryService } from '@/src/modules/studyroom/server/studyroom/room-discovery.service';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
+import { type DiscoveryTab, StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomCache } from './cache';
-import { rateLimiterService } from '@/src/server/domain/messaging/rate-limiter.service';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
+import { rateLimiterService } from '@/src/modules/messaging/server/messaging/rate-limiter.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
 import { validateMutationOrigin, parseJsonWithLimit, validateBoundedString } from './security';
 
 export async function GET(req: Request): Promise<Response>;

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
-import { cohortAssistantPrompt } from '@/src/server/domain/cohort-builder/context';
+import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { cohortAssistantPrompt } from '@/src/modules/cohort-builder/server/cohort-builder/context';
 it('responds to an initial topic without mandatory metadata tool calls', () => {
   const state = cohortWorkspaceSchema.parse({ schemaVersion: 1, title: 'Draft', intent: 'Data science', audience: '', dailyMinutes: 20, lessons: [] });
   const prompt = cohortAssistantPrompt(state, 0);

@@ -2,10 +2,10 @@ import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { z } from 'zod';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
-import { creationSignInUrl } from '@/src/shared/auth/returnTo';
+import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { postgresInteractionRepo } from '@/src/server/infrastructure/db/postgres/repositories/interaction.repo';
-import { CohortInteractionScreen } from '@/src/client/screens/cohortBuilder/CohortInteractionScreen';
-import type { CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
+import { CohortInteractionScreen } from '@/src/modules/cohort-builder/client/cohortBuilder/CohortInteractionScreen';
+import type { CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import type { Metadata } from 'next';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
 

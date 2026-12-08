@@ -2,22 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MoreHorizontal } from 'lucide-react';
-import type { UseNotesResult } from '@/src/client/screens/dashboard/notes/hooks/useNotes';
-import { useCanvasScene } from '@/src/client/screens/dashboard/notes/hooks/useCanvasScene';
-import { useCanvasPersistence } from '@/src/client/screens/dashboard/notes/hooks/useCanvasPersistence';
+import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
+import { useCanvasScene } from '@/src/modules/notes/client/notes/hooks/useCanvasScene';
+import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/useCanvasPersistence';
 import dynamic from 'next/dynamic';
-import { NotesSaveStatus } from '@/src/client/screens/dashboard/notes/components/NotesSaveStatus/NotesSaveStatus';
+import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
 
 const NotesCanvas = dynamic(
-  () => import('@/src/client/screens/dashboard/notes/components/CanvasEditorWrapper'),
+  () => import('@/src/modules/notes/client/notes/components/CanvasEditorWrapper'),
   { ssr: false, loading: () => <div style={{ color: '#a1a1aa', padding: 20 }}>Loading canvas…</div> },
 );
 
 const NotesKanban = dynamic(
-  () => import('@/src/client/screens/dashboard/notes/components/KanbanEditorWrapper'),
+  () => import('@/src/modules/notes/client/notes/components/KanbanEditorWrapper'),
   { ssr: false, loading: () => <div style={{ color: '#a1a1aa', padding: 20 }}>Loading kanban…</div> },
 );
-import type { NoteDocument } from '@/src/client/screens/dashboard/notes/models/notes.models';
+import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
 import styles from '../NotesMobile.module.css';
 
 interface CanvasScreenProps {

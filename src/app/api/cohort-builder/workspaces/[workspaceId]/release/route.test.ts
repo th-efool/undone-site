@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CohortReadinessError } from '@/src/shared/cohort-builder/readiness';
+import { CohortReadinessError } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
 
 vi.mock('server-only', () => ({}));
 
@@ -22,7 +22,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/cohort-builder/release-service', () => ({
+vi.mock('@/src/modules/cohort-builder/server/cohort-builder/release-service', () => ({
   releaseWorkspace: async () => {
     if (fake.releaseError) throw fake.releaseError;
     return fake.releaseResult;

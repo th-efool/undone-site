@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateFeed } from '@/src/shared/feed/feedEngine';
+import { generateFeed } from '@/src/modules/feed-home/shared/feed/feedEngine';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
-import type { ChannelId } from '@/src/shared/curriculum/pedagogicalVector.types';
-import { ChunkProgressService } from '@/src/server/domain/progress/chunkProgress.service';
-import type { ChunkProgress, CohortLearnerState } from '@/src/shared/feed/feedEngine.types';
+import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
+import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
+import type { ChunkProgress, CohortLearnerState } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import { compactPayload } from '@/src/shared/lib/compactPayload';
 import {
   getFeedVectorsCache,
   MONGO_VECTORS_TTL_MS,
 } from '@/src/server/infrastructure/cache/feedServerCache';
-import { loadAuthorizedFeedCatalog } from '@/src/server/domain/feed/feedCatalog';
-import { normalizeCohortId } from '@/src/server/domain/home/cohortOrder.service';
+import { loadAuthorizedFeedCatalog } from '@/src/modules/feed-home/server/feed/feedCatalog';
+import { normalizeCohortId } from '@/src/modules/feed-home/server/home/cohortOrder.service';
 import {
   feedRequestSchema,
   MAX_FEED_BODY_BYTES,
   type FeedRequest,
-} from '@/src/shared/feed/feedRequest';
+} from '@/src/modules/feed-home/shared/feed/feedRequest';
 
 function parseChannelPrefsObject(
   rawPrefs: Record<string, string> | undefined,

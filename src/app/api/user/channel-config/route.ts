@@ -8,7 +8,7 @@ import {
 import {
   VALID_CHANNEL_IDS,
   validatePrefEntry,
-} from '@/src/shared/feed/channelPreferences';
+} from '@/src/modules/feed-home/shared/feed/channelPreferences';
 
 export async function GET() {
   try {

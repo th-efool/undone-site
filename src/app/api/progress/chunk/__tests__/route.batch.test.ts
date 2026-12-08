@@ -35,7 +35,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/progress/chunkProgress.service', () => ({
+vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ProgressStorageError: f.ProgressStorageError,
   ChunkProgressService: {
     recordProgress: (...args: unknown[]) => f.recordProgress(...args),

@@ -15,7 +15,7 @@ import {
   normalizeCohortId,
   getUserAuthorizedCohortIds,
   executeCohortStateChange,
-} from '@/src/server/domain/home/cohortOrder.service';
+} from '@/src/modules/feed-home/server/home/cohortOrder.service';
 
 export async function GET() {
   try {

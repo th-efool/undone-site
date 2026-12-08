@@ -20,9 +20,9 @@ import { cpus, totalmem, freemem, platform, arch } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import pg from 'pg';
-import { initialCohort } from '@/src/shared/cohort-builder/intake';
-import type { CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
-import { cohortDomain } from '@/src/server/domain/cohort-builder/domain';
+import { initialCohort } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+import type { CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { cohortDomain } from '@/src/modules/cohort-builder/server/cohort-builder/domain';
 import {
   MemoryInteractionRepository,
   createInteractionHandlers,

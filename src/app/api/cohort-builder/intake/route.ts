@@ -1,6 +1,6 @@
 import { getCreationOwner, resolveCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { acceptCohortIntake } from '@/src/server/infrastructure/db/postgres/cohort-intake';
-import { cohortIntakeEnabled } from '@/src/shared/cohort-builder/intake';
+import { cohortIntakeEnabled } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
   // Per-owner creation budget (idempotent retries count too). Fails open if the limiter store is down.
   try {
-    const { rateLimiterService } = await import('@/src/server/domain/messaging/rate-limiter.service');
+    const { rateLimiterService } = await import('@/src/modules/messaging/server/messaging/rate-limiter.service');
     const limit = await rateLimiterService.checkRateLimit(`ratelimit:cohort-intake:${ownerId}`, 12, 600);
     if (!limit.allowed) {
       return Response.json(

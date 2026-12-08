@@ -17,15 +17,15 @@ import { DELETE as cancelTransferRoute } from '../[roomSlug]/ownership-transfers
 import { GET as getAuditRoute } from '../[roomSlug]/audit/route';
 
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { roomManagementService } from '@/src/server/domain/studyroom/room-management.service';
-import { roomGovernanceService } from '@/src/server/domain/studyroom/room-governance.service';
-import { sprintService } from '@/src/server/domain/studyroom/sprint.service';
+import { roomManagementService } from '@/src/modules/studyroom/server/studyroom/room-management.service';
+import { roomGovernanceService } from '@/src/modules/studyroom/server/studyroom/room-governance.service';
+import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
 
 vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/studyroom/room-management.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/room-management.service', () => ({
   roomManagementService: {
     createRoom: vi.fn(),
     getRoomBootstrap: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock('@/src/server/domain/studyroom/room-management.service', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/studyroom/room-governance.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/room-governance.service', () => ({
   roomGovernanceService: {
     getControllers: vi.fn(),
     setController: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock('@/src/server/domain/studyroom/room-governance.service', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/studyroom/sprint.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/sprint.service', () => ({
   sprintService: {
     resolveRoom: vi.fn(),
   },

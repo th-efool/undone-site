@@ -3,7 +3,7 @@ vi.mock('server-only', () => ({}));
 const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { cohort: { findMany } } }));
 import { creationRecommendationRepo } from '../creationRecommendation.repo';
-import { candidate, intent } from '@/src/shared/cohort-creation/__tests__/fixtures';
+import { candidate, intent } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
 
 describe('creation candidate database policy', () => {
   it('filters public/published records, bounds retrieval and derives actual counts', async () => {

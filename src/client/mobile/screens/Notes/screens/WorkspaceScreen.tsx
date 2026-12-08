@@ -2,8 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { ArrowLeft, Plus, LayoutGrid, CheckSquare, FileText, Search, Layout, SquarePen, FolderPlus, ChevronDown, ChevronRight, X, Calendar as CalendarIcon, MoreHorizontal, Circle, CheckCircle2 } from 'lucide-react';
-import type { UseNotesResult } from '@/src/client/screens/dashboard/notes/hooks/useNotes';
-import { useRecentlyClosedNotes } from '@/src/client/screens/dashboard/notes/hooks/useRecentlyClosedNotes';
+import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
+import { useRecentlyClosedNotes } from '@/src/modules/notes/client/notes/hooks/useRecentlyClosedNotes';
 import { Calendar } from '@/src/client/components/ui/Calendar';
 import styles from '../NotesMobile.module.css';
 

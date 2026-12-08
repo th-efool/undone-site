@@ -4,7 +4,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import HomeLoading from '../loading';
 import HomeError from '../error';
-import { ActiveCohorts } from '@/src/client/screens/dashboard/home/components/ActiveCohorts/ActiveCohorts';
+import { ActiveCohorts } from '@/src/modules/feed-home/client/home/components/ActiveCohorts/ActiveCohorts';
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({

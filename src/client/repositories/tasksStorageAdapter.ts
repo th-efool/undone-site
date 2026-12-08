@@ -527,7 +527,7 @@ if (typeof window !== 'undefined') {
 function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
   if (!userId || typeof window === 'undefined') return;
   try {
-    const { LocalWorkspace } = require('@/src/client/personal-workspace/local/facade');
+    const { LocalWorkspace } = require('@/src/modules/notes/client/personal-workspace/local/facade');
     const workspace = LocalWorkspace.getLocalWorkspace(userId);
     const dateStr =
       task.dateStr ||
@@ -550,7 +550,7 @@ function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
 function removeTaskFromLocalWorkspace(taskId: string, userId: string | null) {
   if (!userId || typeof window === 'undefined') return;
   try {
-    const { LocalWorkspace } = require('@/src/client/personal-workspace/local/facade');
+    const { LocalWorkspace } = require('@/src/modules/notes/client/personal-workspace/local/facade');
     const workspace = LocalWorkspace.getLocalWorkspace(userId);
     workspace.deleteScheduleTask(taskId).catch(() => {});
   } catch {}

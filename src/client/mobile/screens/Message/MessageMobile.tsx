@@ -1,6 +1,6 @@
 'use client';
 
-import type { UseMessageResult } from '@/src/client/screens/dashboard/message/hooks/useMessage';
+import type { UseMessageResult } from '@/src/modules/messaging/client/message/hooks/useMessage';
 import styles from './MessageMobile.module.css';
 
 interface MessageMobileProps {

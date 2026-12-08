@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SourceKind } from '@/src/shared/cohort-builder/source-kind';
+import type { SourceKind } from '@/src/modules/cohort-builder/shared/cohort-builder/source-kind';
 
 export type SourceIconKind = SourceKind | 'text';
 

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { start } from 'workflow/api';
 import { prisma } from './infrastructure/db/postgres/client';
 import { runDurableInteractionQueue } from './interaction.workflow';
-import { textDriver } from './domain/cohort-builder/text-driver';
+import { textDriver } from '../modules/cohort-builder/server/cohort-builder/text-driver';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 /** Upper bound for the post-response assistant drain; long text jobs never run here. */

@@ -9,7 +9,7 @@ import {
   MessagingConflictError,
   buildDestinationChannel,
   computeMessagePayloadHash,
-} from '@/src/server/domain/messaging/contracts';
+} from '@/src/modules/messaging/server/messaging/contracts';
 
 function formatMessagePayload(msg: {
   id: string;

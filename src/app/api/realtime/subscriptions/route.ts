@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { manifestService } from '@/src/server/domain/messaging/manifest.service';
+import { manifestService } from '@/src/modules/messaging/server/messaging/manifest.service';
 
 export const dynamic = 'force-dynamic';
 

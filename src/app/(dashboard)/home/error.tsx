@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import styles from '@/src/client/screens/dashboard/home/Home.module.css';
+import styles from '@/src/modules/feed-home/client/home/Home.module.css';
 
 export default function HomeError({
   reset,

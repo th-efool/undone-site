@@ -18,7 +18,7 @@ vi.mock('next-auth/react', () => ({
 }));
 
 import { LearningPromptBar } from '../LearningPromptBar';
-import { readIntakeDraft, saveIntakeDraft } from '@/src/client/screens/cohortBuilder/intake-draft';
+import { readIntakeDraft, saveIntakeDraft } from '@/src/modules/cohort-builder/client/cohortBuilder/intake-draft';
 
 describe('LearningPromptBar Component (Unit B)', () => {
   let fetchMock: ReturnType<typeof vi.fn>;

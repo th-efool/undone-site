@@ -1,5 +1,5 @@
 ﻿import { NextRequest } from 'next/server';
-import { openWebSource, webSourceUrl } from '@/src/server/domain/cohort-creation/materials/web-fetch';
+import { openWebSource, webSourceUrl } from '@/src/modules/cohort-builder/server/cohort-creation/materials/web-fetch';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 export const runtime = 'nodejs';

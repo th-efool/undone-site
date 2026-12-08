@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { sessionService } from '@/src/server/domain/studyroom/session.service';
+import { sessionService } from '@/src/modules/studyroom/server/studyroom/session.service';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { sprintService } from '@/src/server/domain/studyroom/sprint.service';
-import { roomGovernanceService } from '@/src/server/domain/studyroom/room-governance.service';
-import { StudyRoomError, RoomValidationError } from '@/src/shared/studyroom/contracts';
+import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
+import { roomGovernanceService } from '@/src/modules/studyroom/server/studyroom/room-governance.service';
+import { StudyRoomError, RoomValidationError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 export const dynamic = 'force-dynamic';
 

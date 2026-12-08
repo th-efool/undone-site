@@ -1,10 +1,10 @@
 import 'server-only';
 import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, type LanguageModel } from 'ai';
 import { z } from 'zod';
-import { learningIntentSchema, type LearningIntent } from '@/src/shared/cohort-creation/contracts';
-import { generatedGuideProposalSchema } from '@/src/shared/cohort-creation/generated-guide';
-import type { CreationGuideAuthor } from '@/src/server/domain/cohort-creation/generated-guide';
-import { CreationFailure, creationFailure } from '@/src/server/domain/cohort-creation/errors';
+import { learningIntentSchema, type LearningIntent } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
+import { generatedGuideProposalSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/generated-guide';
+import type { CreationGuideAuthor } from '@/src/modules/cohort-builder/server/cohort-creation/generated-guide';
+import { CreationFailure, creationFailure } from '@/src/modules/cohort-builder/server/cohort-creation/errors';
 import { creationOutputSchema } from './creationOutputSchema';
 
 const instructions = `Write a bounded introductory learning guide for this learner's intent, explicitly as AI-authored educational material.

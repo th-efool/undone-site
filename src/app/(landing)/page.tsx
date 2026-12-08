@@ -10,10 +10,10 @@ import {
   EverydayMomentsSection,
   CompoundingPayoffSection,
   FaqClosingSection,
-} from '@/src/client/screens/landing';
+} from '@/src/modules/landing/client/landing';
 
 const VideoExplainer = dynamic(
-  () => import('@/src/client/screens/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
+  () => import('@/src/modules/landing/client/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
   {
     loading: () => <div style={{ minHeight: '100vh', backgroundColor: '#0E1738' }} />,
   }

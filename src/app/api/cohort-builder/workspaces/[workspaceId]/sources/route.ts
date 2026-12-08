@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { PDF_SOURCE_BYTES, assertSourceSchema, sourceCapability } from '@/src/server/domain/cohort-builder/source-policy';
-import { youtubeTranscriptReadiness } from '@/src/server/domain/cohort-builder/youtube-transcript-policy';
-import { youtubeVideoReadiness } from '@/src/server/domain/cohort-builder/youtube-video-policy';
-import { githubSourceReadiness } from '@/src/server/domain/cohort-builder/github-policy';
+import { PDF_SOURCE_BYTES, assertSourceSchema, sourceCapability } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
+import { youtubeTranscriptReadiness } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript-policy';
+import { youtubeVideoReadiness } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-video-policy';
+import { githubSourceReadiness } from '@/src/modules/cohort-builder/server/cohort-builder/github-policy';
 
 export const dynamic = 'force-dynamic';
 

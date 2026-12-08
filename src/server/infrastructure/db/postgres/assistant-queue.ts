@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { InteractionRepository } from 'interaction-builder/runtime';
-import { checkUserConcurrency, reserveModelTurnBudget } from '@/src/server/domain/cohort-builder/budget-policy';
+import { checkUserConcurrency, reserveModelTurnBudget } from '@/src/modules/cohort-builder/server/cohort-builder/budget-policy';
 
 /** Host repository consumes this additional fence inside the append transaction. */
 export function bindAssistantLease(repo: InteractionRepository, runId: string, leaseToken: string): InteractionRepository {

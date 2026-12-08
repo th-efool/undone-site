@@ -6,7 +6,7 @@ import {
   parseChannelString,
   proxyAuthService,
   CENTRIFUGO_PROXY_KEY_HEADER,
-} from '@/src/server/domain/messaging/proxy-auth.service';
+} from '@/src/modules/messaging/server/messaging/proxy-auth.service';
 import { POST as subscribeHandler } from '@/src/app/api/internal/realtime/subscribe/route';
 import { POST as subRefreshHandler } from '@/src/app/api/internal/realtime/sub-refresh/route';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';

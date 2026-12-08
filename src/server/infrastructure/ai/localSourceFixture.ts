@@ -1,7 +1,7 @@
-import type { WebTransport } from '@/src/server/domain/cohort-creation/materials/web-fetch';
-import type { YoutubeTranscriptProvider } from '@/src/server/domain/cohort-builder/youtube-transcript';
-import type { GithubSourceProvider } from '@/src/server/domain/cohort-builder/github-source';
-import { YOUTUBE_TRANSCRIPT_VERSION } from '@/src/shared/cohort-builder/youtube-transcript';
+import type { WebTransport } from '@/src/modules/cohort-builder/server/cohort-creation/materials/web-fetch';
+import type { YoutubeTranscriptProvider } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript';
+import type { GithubSourceProvider } from '@/src/modules/cohort-builder/server/cohort-builder/github-source';
+import { YOUTUBE_TRANSCRIPT_VERSION } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
 
 function assertFixtureSafe() {
   const database = new URL(process.env.DATABASE_URL ?? '');

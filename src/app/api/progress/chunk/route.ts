@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accessibleCohortWhere } from '@/src/server/domain/cohort/cohortAccessPolicy';
+import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
@@ -8,7 +8,7 @@ import {
   ProgressStorageError,
   type ChunkStatus,
   type UpdateChunkProgressInput,
-} from '@/src/server/domain/progress/chunkProgress.service';
+} from '@/src/modules/cohort/server/progress/chunkProgress.service';
 
 const idSchema = z.union([z.string(), z.number()])
   .transform(val => String(val).trim())

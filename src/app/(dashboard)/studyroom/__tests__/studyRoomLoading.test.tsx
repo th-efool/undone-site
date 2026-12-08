@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import StudyRoomLoading from '../loading';
-import StudyRoomScreen from '@/src/client/screens/dashboard/studyroom/StudyRoomScreen';
+import StudyRoomScreen from '@/src/modules/studyroom/client/studyroom/StudyRoomScreen';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({

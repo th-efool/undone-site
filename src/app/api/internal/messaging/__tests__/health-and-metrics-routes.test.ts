@@ -2,16 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as getHealth } from '../health/route';
 import { GET as getMetrics } from '../metrics/route';
-import { messagingMetricsService } from '@/src/server/domain/messaging/metrics.service';
+import { messagingMetricsService } from '@/src/modules/messaging/server/messaging/metrics.service';
 
-vi.mock('@/src/server/domain/messaging/metrics.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/metrics.service', () => ({
   messagingMetricsService: {
     getMetricsSummary: vi.fn(),
     getPrometheusFormat: vi.fn(),
   },
 }));
 
-vi.mock('@/src/server/domain/messaging/proxy-auth.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/proxy-auth.service', () => ({
   verifyProxyStaticKey: vi.fn((key) => key === 'valid-proxy-key'),
   CENTRIFUGO_PROXY_KEY_HEADER: 'x-centrifugo-proxy-key',
 }));

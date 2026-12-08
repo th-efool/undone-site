@@ -3,9 +3,9 @@ import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import NotesLoading from '../loading';
-import { NotesDesktop } from '@/src/client/screens/dashboard/notes/NotesDesktop';
+import { NotesDesktop } from '@/src/modules/notes/client/notes/NotesDesktop';
 import { NotesMobile } from '@/src/client/mobile/screens/Notes/NotesMobile';
-import type { UseNotesResult } from '@/src/client/screens/dashboard/notes/hooks/useNotes';
+import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 
 // Mock next-auth safely
 vi.mock('next-auth/react', () => ({

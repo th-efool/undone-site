@@ -178,11 +178,11 @@ describe('Static Enforcement & Architecture Verification (Phase 7, Gate P7)', ()
       'src/client/components/global/CommandPalette/CommandPalette.module.css',
       'src/client/mobile/components/navigation/MobileNav/MobileNav.module.css',
       'src/client/components/global/Navbar/Navbar.module.css',
-      'src/client/screens/dashboard/explore/Explore.module.css',
-      'src/client/screens/dashboard/home/Home.module.css',
-      'src/client/screens/dashboard/message/Message.module.css',
-      'src/client/screens/dashboard/notes/components/ShareDialog/ShareDialog.module.css',
-      'src/client/screens/dashboard/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
+      'src/modules/feed-home/client/explore/Explore.module.css',
+      'src/modules/feed-home/client/home/Home.module.css',
+      'src/modules/messaging/client/message/Message.module.css',
+      'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.module.css',
+      'src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
     ];
 
     it('verifies all migrated CSS module files exist and contain valid CSS', () => {
@@ -197,11 +197,11 @@ describe('Static Enforcement & Architecture Verification (Phase 7, Gate P7)', ()
     it('verifies that WorkspaceSyncControl and ShareDialog have zero phantom Tailwind animation classes', () => {
       const workspaceSyncControlPath = path.resolve(
         rootDir,
-        'src/client/screens/dashboard/notes/components/WorkspaceSyncControl.tsx',
+        'src/modules/notes/client/notes/components/WorkspaceSyncControl.tsx',
       );
       const shareDialogPath = path.resolve(
         rootDir,
-        'src/client/screens/dashboard/notes/components/ShareDialog/ShareDialog.tsx',
+        'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.tsx',
       );
 
       const syncContent = fs.readFileSync(workspaceSyncControlPath, 'utf8');

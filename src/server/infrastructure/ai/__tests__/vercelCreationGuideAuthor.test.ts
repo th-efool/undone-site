@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
-import { intent, modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
-import { JobBudgetExceeded } from '@/src/server/domain/cohort-creation/durable-job';
+import { intent, modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
+import { JobBudgetExceeded } from '@/src/modules/cohort-builder/server/cohort-creation/durable-job';
 import { VercelCreationGuideAuthor } from '../vercelCreationGuideAuthor';
 const proposal = { title: 'Light transport', sections: [{ heading: 'Experiment', text: 'Move a light and compare surface shading.' }], limitations: ['A short introduction, not verified external evidence.'] };
 describe('structured Vercel guide author', () => {

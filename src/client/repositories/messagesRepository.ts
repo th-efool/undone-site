@@ -1,5 +1,5 @@
 import { apiUrl } from '@/src/shared/api/apiUrl';
-import type { CanonicalMessagePayload } from '@/src/server/domain/messaging/contracts';
+import type { CanonicalMessagePayload } from '@/src/modules/messaging/server/messaging/contracts';
 
 export interface EnrolledCommunityDTO {
   cohortId: string;

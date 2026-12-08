@@ -1,8 +1,8 @@
-import { StudyRoomError } from '@/src/shared/studyroom/contracts';
+import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
 
 export const dynamic = 'force-dynamic';
 

@@ -6,7 +6,7 @@ import {
 } from '../youtubeClientExtractor';
 import { parseGithubUrl } from '../githubClientExtractor';
 import { parseIsoDurationMs } from '@/src/app/api/import/youtube/metadata/route';
-import { clientSourceExtractionSchema } from '@/src/shared/cohort-builder/contracts';
+import { clientSourceExtractionSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 
 describe('sourceExtractors', () => {
   describe('youtubeClientExtractor', () => {

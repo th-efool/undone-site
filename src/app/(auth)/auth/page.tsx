@@ -1,10 +1,10 @@
 import { Metadata } from 'next';
-import { Auth } from '@/src/client/screens/auth';
-import { authReturnTo } from '@/src/shared/auth/returnTo';
+import { Auth } from '@/src/modules/auth-user/client/auth';
+import { authReturnTo } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { headers } from 'next/headers';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
-import { signInErrorMessage } from '@/src/shared/auth/signInError';
+import { signInErrorMessage } from '@/src/modules/auth-user/shared/auth/signInError';
 
 export const metadata: Metadata = {
   title: 'Sign In',

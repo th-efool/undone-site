@@ -30,21 +30,21 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/cohort-builder/source-policy', () => ({
+vi.mock('@/src/modules/cohort-builder/server/cohort-builder/source-policy', () => ({
   PDF_SOURCE_BYTES: 2 * 1024 * 1024,
   assertSourceSchema: (...args: unknown[]) => fake.assertSourceSchema(...args),
   sourceCapability: vi.fn((kind: string) => fake.capabilities[kind] ?? false),
 }));
 
-vi.mock('@/src/server/domain/cohort-builder/youtube-transcript-policy', () => ({
+vi.mock('@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript-policy', () => ({
   youtubeTranscriptReadiness: vi.fn(() => fake.youtubeTranscript),
 }));
 
-vi.mock('@/src/server/domain/cohort-builder/youtube-video-policy', () => ({
+vi.mock('@/src/modules/cohort-builder/server/cohort-builder/youtube-video-policy', () => ({
   youtubeVideoReadiness: vi.fn(() => fake.youtubeVideo),
 }));
 
-vi.mock('@/src/server/domain/cohort-builder/github-policy', () => ({
+vi.mock('@/src/modules/cohort-builder/server/cohort-builder/github-policy', () => ({
   githubSourceReadiness: vi.fn(() => fake.github),
 }));
 

@@ -1,6 +1,6 @@
 import type { Cohort as DbCohort, Season, Lesson } from '@/generated/prisma';
-import { SeasonStatus, LessonStatus, LessonType, type Cohort as UiCohort } from '@/src/client/screens/cohort/models';
-import { getTopicCoverImage } from '@/src/shared/cohort-builder/delivery';
+import { SeasonStatus, LessonStatus, LessonType, type Cohort as UiCohort } from '@/src/modules/cohort/client/cohort/models';
+import { getTopicCoverImage } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 import { extractVideoId } from '@/src/server/imports/youtube/youtube-url';
 
 function formatTime(seconds: number): string {

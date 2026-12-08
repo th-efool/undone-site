@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
-import { intent, modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
-import { PEDAGOGICAL_DIMENSIONS } from '@/src/shared/curriculum/pedagogicalVector.types';
-import { analysisCheckpointSchema, analysisProposalSchema } from '@/src/shared/cohort-creation/analysis';
-import { partitionProcessingInput } from '@/src/server/domain/cohort-creation/processing-input';
-import { groundChunkBoundaries } from '@/src/server/domain/cohort-creation/chunking';
-import { groundAnalysis, validateChunkAnalysis, analysisSourceContext } from '@/src/server/domain/cohort-creation/analysis';
-import { JobBudgetExceeded } from '@/src/server/domain/cohort-creation/durable-job';
+import { intent, modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
+import { PEDAGOGICAL_DIMENSIONS } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
+import { analysisCheckpointSchema, analysisProposalSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/analysis';
+import { partitionProcessingInput } from '@/src/modules/cohort-builder/server/cohort-creation/processing-input';
+import { groundChunkBoundaries } from '@/src/modules/cohort-builder/server/cohort-creation/chunking';
+import { groundAnalysis, validateChunkAnalysis, analysisSourceContext } from '@/src/modules/cohort-builder/server/cohort-creation/analysis';
+import { JobBudgetExceeded } from '@/src/modules/cohort-builder/server/cohort-creation/durable-job';
 import { VercelCreationAnalysis } from '../vercelCreationAnalysis';
 
 function fixture() {

@@ -6,7 +6,7 @@ import {
   CentrifugoNetworkError,
   CentrifugoTimeoutError,
 } from '../centrifugo-transport';
-import { type RealtimeEventEnvelope } from '@/src/server/domain/messaging/contracts';
+import { type RealtimeEventEnvelope } from '@/src/modules/messaging/server/messaging/contracts';
 
 const sampleEnvelope: RealtimeEventEnvelope = {
   eventId: 'evt-test-1',

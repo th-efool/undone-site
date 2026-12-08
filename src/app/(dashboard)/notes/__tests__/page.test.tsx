@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import NotesPage from '../page';
 
 // Mock dynamic import of Notes
-vi.mock('@/src/client/screens/dashboard/notes', () => ({
+vi.mock('@/src/modules/notes/client/notes', () => ({
   Notes: () => <div data-testid="notes-component">Notes Screen</div>,
 }));
 

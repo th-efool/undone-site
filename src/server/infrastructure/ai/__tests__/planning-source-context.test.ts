@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { initialCohort } from '@/src/shared/cohort-builder/intake';
-import { cohortAssistantPrompt } from '@/src/server/domain/cohort-builder/context';
+import { initialCohort } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+import { cohortAssistantPrompt } from '@/src/modules/cohort-builder/server/cohort-builder/context';
 
 it('keeps legacy source text and chunk evidence out of planning context', () => {
   const state = initialCohort('Learn venture capital', { mode: 'plan', sources: [{

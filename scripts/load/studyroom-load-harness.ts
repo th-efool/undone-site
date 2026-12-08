@@ -16,7 +16,7 @@ import {
   assertSafeLoadEnvironment,
   type StudyRoomLoadConfig,
   type StudyRoomLoadResults,
-} from '../../src/server/domain/studyroom/load/studyroom-benchmark-engine';
+} from '../../src/modules/studyroom/server/studyroom/load/studyroom-benchmark-engine';
 
 export function formatStudyRoomLoadReportMarkdown(results: StudyRoomLoadResults): string {
   return [

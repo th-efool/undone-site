@@ -24,8 +24,8 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
     cohort: { findMany: (...args: unknown[]) => mocks.cohortFindMany(...args) },
   },
 }));
-vi.mock('@/src/server/domain/home/cohortOrder.service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/server/domain/home/cohortOrder.service')>();
+vi.mock('@/src/modules/feed-home/server/home/cohortOrder.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/modules/feed-home/server/home/cohortOrder.service')>();
   return {
     ...actual,
     executeCohortStateChange: mocks.executeCohortStateChange,

@@ -2,7 +2,7 @@ import styles from './TrendingContentCard.module.css';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Bookmark, CirclePlus } from 'lucide-react';
-import type { AvatarPreview, SideQuest } from '@/src/client/screens/dashboard/explore/models';
+import type { AvatarPreview, SideQuest } from '@/src/modules/feed-home/client/explore/models';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 
 export interface TrendingCourseCardItem {

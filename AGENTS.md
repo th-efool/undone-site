@@ -5,11 +5,14 @@
 - **Data**: PostgreSQL via Prisma 7 (`prisma/`, `src/server/infrastructure/db/postgres`) and MongoDB via Mongoose (`src/server/infrastructure/db/mongo`).
 - **Workspace Packages**: `packages/interaction-builder` (durable interactive runtime/store) and `packages/notes-board` (canvas/kanban UI).
 
+## Modules (start here, keep context small)
+Feature code lives in `src/modules/<name>/` (see `src/modules/README.md`). For a feature task, read only that module's `CLAUDE.md` and work inside it; don't explore the whole repo.
+- Cross-module imports only through the other module's `shared/` layer.
+- Shared platform code: `src/server/infrastructure`, `src/client/components`, `src/shared/lib`, `src/shared/api`.
+- Routes stay in `src/app` and stay thin.
+
 ## Repository Memory (`MEMORY/`)
-`MEMORY/` is the repository's operational index. Before broad exploration, cross-cutting changes, or work on a documented subsystem:
-1. Read `MEMORY/README.md` and the relevant `MEMORY/*.md` file first to locate authoritative contracts, routes, runtime boundaries, and focused checks.
-2. Verify the exact source files being modified.
-3. Update or add the relevant `MEMORY/*.md` file when a cross-cutting workflow, dependency, ownership boundary, or entry point materially changes. Keep entries terse and path-first; never store secrets, copied logs, or transient output.
+Read `MEMORY/README.md` (a short index) only for cross-cutting work, then open just the one relevant file. Update it when a cross-cutting contract or entry point changes. Terse, path-first, no secrets or logs.
 
 ## Planning & File Organization
 - **Plan before structural changes**: Never create loose markdown files (`*plan*.md`, `*guide*.md`, `*assessment*.md`) in the repository root.

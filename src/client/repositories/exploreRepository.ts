@@ -1,4 +1,4 @@
-import type { ExploreModel, TrendingCourse } from '@/src/client/screens/dashboard/explore/models';
+import type { ExploreModel, TrendingCourse } from '@/src/modules/feed-home/client/explore/models';
 import { isNativeApp } from '@/src/client/utils/isNative';
 import { cohortRepository } from './cohortRepository';
 import { getAvatarSlice } from '@/src/client/mock/avatars';

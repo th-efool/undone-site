@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { sessionService, SessionConflictError } from '@/src/server/domain/studyroom/session.service';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
+import { sessionService, SessionConflictError } from '@/src/modules/studyroom/server/studyroom/session.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
 import { validateMutationOrigin, parseJsonWithLimit } from '@/src/app/api/studyroom/security';
 
 export const dynamic = 'force-dynamic';

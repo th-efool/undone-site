@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { attachmentService } from '@/src/server/domain/attachments/attachment.service';
+import { attachmentService } from '@/src/modules/messaging/server/attachments/attachment.service';
 
 export const dynamic = 'force-dynamic';
 

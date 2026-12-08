@@ -1,18 +1,18 @@
-import { hasRoomAccess } from '@/src/server/domain/studyroom/room-access';
+import { hasRoomAccess } from '@/src/modules/studyroom/server/studyroom/room-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { sprintService } from '@/src/server/domain/studyroom/sprint.service';
-import { environmentService } from '@/src/server/domain/studyroom/environment.service';
-import { rateLimiterService } from '@/src/server/domain/messaging/rate-limiter.service';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
+import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
+import { environmentService } from '@/src/modules/studyroom/server/studyroom/environment.service';
+import { rateLimiterService } from '@/src/modules/messaging/server/messaging/rate-limiter.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
 import { validateMutationOrigin, parseJsonWithLimit } from '@/src/app/api/studyroom/security';
 import {
   MessagingConflictError,
   MessagingForbiddenError,
   MessagingNotFoundError,
   MessagingValidationError,
-} from '@/src/server/domain/messaging/contracts';
+} from '@/src/modules/messaging/server/messaging/contracts';
 
 export const dynamic = 'force-dynamic';
 

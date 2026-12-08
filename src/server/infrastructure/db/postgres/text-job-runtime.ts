@@ -1,10 +1,10 @@
 import { Pool } from 'pg';
-import type { TextArtifactSql } from '@/src/server/domain/cohort-builder/text-artifacts';
-import { assertTextJobSchema, ensureJourneyStageSchema } from '@/src/server/domain/cohort-builder/text-schema-readiness';
-import { runDurableTextJobTick } from '@/src/server/domain/cohort-builder/durable-text-worker';
-import { recoverTextWorkspace } from '@/src/server/domain/cohort-builder/text-job-recovery';
-import type { TextJobTransactionPort } from '@/src/server/domain/cohort-builder/text-job-scheduler';
-import { assertSourceSchema } from '@/src/server/domain/cohort-builder/source-policy';
+import type { TextArtifactSql } from '@/src/modules/cohort-builder/server/cohort-builder/text-artifacts';
+import { assertTextJobSchema, ensureJourneyStageSchema } from '@/src/modules/cohort-builder/server/cohort-builder/text-schema-readiness';
+import { runDurableTextJobTick } from '@/src/modules/cohort-builder/server/cohort-builder/durable-text-worker';
+import { recoverTextWorkspace } from '@/src/modules/cohort-builder/server/cohort-builder/text-job-recovery';
+import type { TextJobTransactionPort } from '@/src/modules/cohort-builder/server/cohort-builder/text-job-scheduler';
+import { assertSourceSchema } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
 import {
   localSourceFixture,
   localYoutubeFixture,
@@ -13,12 +13,12 @@ import {
   localVideoObservationFixture,
   localGuideAuthorFixture,
 } from '@/src/server/infrastructure/ai/localSourceFixture';
-import type { YoutubeTranscriptProvider } from '@/src/server/domain/cohort-builder/youtube-transcript';
-import type { GithubSourceProvider } from '@/src/server/domain/cohort-builder/github-source';
-import { youtubeTranscriptReadiness } from '@/src/server/domain/cohort-builder/youtube-transcript-policy';
-import { LiveYoutubeTranscriptProvider } from '@/src/server/domain/cohort-builder/youtube-transcript-live';
-import { githubSourceReadiness } from '@/src/server/domain/cohort-builder/github-policy';
-import { LiveGithubSourceProvider } from '@/src/server/domain/cohort-builder/github-source-live';
+import type { YoutubeTranscriptProvider } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript';
+import type { GithubSourceProvider } from '@/src/modules/cohort-builder/server/cohort-builder/github-source';
+import { youtubeTranscriptReadiness } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript-policy';
+import { LiveYoutubeTranscriptProvider } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript-live';
+import { githubSourceReadiness } from '@/src/modules/cohort-builder/server/cohort-builder/github-policy';
+import { LiveGithubSourceProvider } from '@/src/modules/cohort-builder/server/cohort-builder/github-source-live';
 
 /** Same database as canonical commits; one checked-out connection per acceptance transaction. */
 let sharedPool: Pool | null = null;

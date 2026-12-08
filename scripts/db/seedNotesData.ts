@@ -1,7 +1,7 @@
 import { prisma } from '../../src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '../../src/server/infrastructure/db/mongodb/client';
 import { UserWorkspace } from '../../src/server/infrastructure/db/mongodb/models/UserWorkspace';
-import { seedNotesState } from '../../src/client/screens/dashboard/notes/mock/notes.seed';
+import { seedNotesState } from '../../src/modules/notes/client/notes/mock/notes.seed';
 
 const INITIAL_COLUMNS = [
   { id: 'todo',       label: 'To Do'       },

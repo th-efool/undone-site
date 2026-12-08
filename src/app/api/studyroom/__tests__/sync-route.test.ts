@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from '../[roomSlug]/sync/route';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { RoomForbiddenError } from '@/src/shared/studyroom/contracts';
+import { RoomForbiddenError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 vi.mock('server-only', () => ({}));
 
@@ -11,7 +11,7 @@ vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/studyroom/studyroom.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.service', () => ({
   studyRoomService: {
     syncRoomEvents: vi.fn(),
   },

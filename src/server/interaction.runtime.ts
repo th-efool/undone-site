@@ -3,7 +3,7 @@ import { createInteractionHandlers } from 'interaction-builder/runtime';
 import { dispatchInteraction } from 'interaction-builder/adapters/http';
 import { postgresInteractionRepo } from './infrastructure/db/postgres/repositories/interaction.repo';
 import { getCreationOwner } from './infrastructure/auth/getCreationOwner';
-import { cohortDomain } from './domain/cohort-builder/domain';
+import { cohortDomain } from '../modules/cohort-builder/server/cohort-builder/domain';
 import { dispatchInteractionExecution } from './interaction-dispatch.runtime';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 

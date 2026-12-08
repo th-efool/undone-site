@@ -1,4 +1,4 @@
-import type { Cohort } from '@/src/client/screens/cohort/models';
+import type { Cohort } from '@/src/modules/cohort/client/cohort/models';
 import { cohortStore } from './cohortStore';
 
 const cohortNavigationItems = [

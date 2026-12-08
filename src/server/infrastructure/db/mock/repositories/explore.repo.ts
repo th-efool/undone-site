@@ -1,4 +1,4 @@
-import type { ExploreModel } from '@/src/client/screens/dashboard/explore/models';
+import type { ExploreModel } from '@/src/modules/feed-home/client/explore/models';
 import { getAvatar } from '@/src/client/mock/avatars';
 
 const exploreMock: ExploreModel = {

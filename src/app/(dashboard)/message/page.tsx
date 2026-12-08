@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense } from 'react';
-import { Message } from '@/src/client/screens/dashboard/message';
+import { Message } from '@/src/modules/messaging/client/message';
 
 export default function MessagePage() {
   const jsonLd = {

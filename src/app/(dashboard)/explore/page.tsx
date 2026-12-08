@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import React, { Suspense } from 'react';
-import { Explore } from '@/src/client/screens/dashboard/explore';
+import { Explore } from '@/src/modules/feed-home/client/explore';
 
 export const metadata: Metadata = {
   title: 'Explore',

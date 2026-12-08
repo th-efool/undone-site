@@ -1,6 +1,6 @@
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
-import { CohortViewerBoundary } from '@/src/client/screens/cohort/CohortViewerBoundary';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
+import { CohortViewerBoundary } from '@/src/modules/cohort/client/cohort/CohortViewerBoundary';
 import { PrivateCohortLayout } from './PrivateCohortLayout';
 
 export const revalidate = 3600;

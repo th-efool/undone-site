@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Plus, Search, Star, ChevronRight, BookOpen } from 'lucide-react';
-import type { UseNotesResult } from '@/src/client/screens/dashboard/notes/hooks/useNotes';
+import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import styles from '../NotesMobile.module.css';
 
 interface NotebooksScreenProps {

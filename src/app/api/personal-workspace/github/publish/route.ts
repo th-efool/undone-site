@@ -17,15 +17,15 @@ import {
   ManifestAssetEntry,
   ManifestScheduleEntry,
   workspaceManifestSchema,
-} from '@/src/shared/personal-workspace/contracts';
+} from '@/src/modules/notes/shared/personal-workspace/contracts';
 import {
   canonicalJsonStringify,
   computeSha256,
   MAX_PUBLICATION_GROUP_BYTES,
   validateAssetRecord,
   validateWorkspaceAssetDependencies,
-} from '@/src/shared/personal-workspace/serialization';
-import { getExtensionForMimeType } from '@/src/shared/personal-workspace/media';
+} from '@/src/modules/notes/shared/personal-workspace/serialization';
+import { getExtensionForMimeType } from '@/src/modules/notes/shared/personal-workspace/media';
 import {
   GitHubCredentialsUnavailableError,
   githubUnavailableResponse,

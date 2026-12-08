@@ -1,4 +1,4 @@
-import { LiveYoutubeTranscriptProvider, normalizeTranscriptPayload } from '@/src/server/domain/cohort-builder/youtube-transcript-live';
+import { LiveYoutubeTranscriptProvider, normalizeTranscriptPayload } from '@/src/modules/cohort-builder/server/cohort-builder/youtube-transcript-live';
 
 export const maxDuration = 30;
 

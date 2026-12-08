@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import CohortPage, { generateMetadata } from '../page';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 import { redirect } from 'next/navigation';
 
-vi.mock('@/src/server/domain/cohort/public-cohort', () => ({
+vi.mock('@/src/modules/cohort/server/cohort/public-cohort', () => ({
   getPublicCohort: vi.fn(),
 }));
 

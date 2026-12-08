@@ -6,10 +6,10 @@ import { UserCohortConfig } from '@/src/server/database/mongo/models/UserCohortC
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
 import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
 import { setCachedCohortMember } from '@/src/server/infrastructure/auth/permissionsCache';
-import { canEnrollCohort } from '@/src/server/domain/cohort/cohortAccessPolicy';
+import { canEnrollCohort } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { acceptCohortInvitation } from '@/src/server/domain/cohort/cohortInvitation.service';
-import { syncEnrollmentMongoPreferences } from '@/src/server/domain/messaging/enrollment-effects.service';
+import { acceptCohortInvitation } from '@/src/modules/cohort/server/cohort/cohortInvitation.service';
+import { syncEnrollmentMongoPreferences } from '@/src/modules/messaging/server/messaging/enrollment-effects.service';
 
 export async function POST(
   request: Request,

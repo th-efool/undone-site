@@ -1,5 +1,5 @@
 import React from 'react';
-import { Overview } from '@/src/client/screens/cohort';
+import { Overview } from '@/src/modules/cohort/client/cohort';
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
 import { notFound } from 'next/navigation';
 import { getPrivateCohortContext } from '../privateCohortCache';

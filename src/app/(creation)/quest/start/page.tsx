@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { resolveCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
-import { creationSignInUrl } from '@/src/shared/auth/returnTo';
-import { cohortIntakeEnabled } from '@/src/shared/cohort-builder/intake';
-import { CohortIntakeScreen, CohortStartUnavailable } from '@/src/client/screens/cohortBuilder/CohortIntakeScreen';
+import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
+import { cohortIntakeEnabled } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+import { CohortIntakeScreen, CohortStartUnavailable } from '@/src/modules/cohort-builder/client/cohortBuilder/CohortIntakeScreen';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {

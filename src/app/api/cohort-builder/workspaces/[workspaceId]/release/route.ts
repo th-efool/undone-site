@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { cohortWorkspaceSchema } from '@/src/shared/cohort-builder/contracts';
-import { validateCohortReadiness, CohortReadinessError } from '@/src/shared/cohort-builder/readiness';
-import { releaseWorkspace } from '@/src/server/domain/cohort-builder/release-service';
-import { cohortTag } from '@/src/server/domain/cohort/public-cohort';
+import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { validateCohortReadiness, CohortReadinessError } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
+import { releaseWorkspace } from '@/src/modules/cohort-builder/server/cohort-builder/release-service';
+import { cohortTag } from '@/src/modules/cohort/server/cohort/public-cohort';
 
 export const dynamic = 'force-dynamic';
 

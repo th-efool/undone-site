@@ -5,7 +5,7 @@ import { PUT as uploadFile } from '../[id]/upload/route';
 import { GET as downloadFile } from '../[id]/download/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { attachmentService } from '@/src/server/domain/attachments/attachment.service';
+import { attachmentService } from '@/src/modules/messaging/server/attachments/attachment.service';
 
 vi.mock('server-only', () => ({}));
 
@@ -17,7 +17,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/attachments/attachment.service', () => ({
+vi.mock('@/src/modules/messaging/server/attachments/attachment.service', () => ({
   attachmentService: {
     reserveUpload: vi.fn(),
     uploadFile: vi.fn(),

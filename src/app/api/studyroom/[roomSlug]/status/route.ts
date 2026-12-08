@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
-import { rateLimiterService } from '@/src/server/domain/messaging/rate-limiter.service';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
-import { StudyRoomError } from '@/src/shared/studyroom/contracts';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
+import { rateLimiterService } from '@/src/modules/messaging/server/messaging/rate-limiter.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
+import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { validateMutationOrigin, parseJsonWithLimit, validateBoundedString } from '@/src/app/api/studyroom/security';
 
 export const dynamic = 'force-dynamic';

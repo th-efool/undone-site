@@ -4,7 +4,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ExploreLoading from '../loading';
 import { ExploreMobile } from '@/src/client/mobile/screens/Explore/ExploreMobile';
-import { RecentlyPublished } from '@/src/client/screens/dashboard/explore/components/RecentlyPublished/RecentlyPublished';
+import { RecentlyPublished } from '@/src/modules/feed-home/client/explore/components/RecentlyPublished/RecentlyPublished';
 
 // Mock next-auth and session safely
 vi.mock('next-auth/react', () => ({

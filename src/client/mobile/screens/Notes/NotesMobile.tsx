@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { UseNotesResult } from '@/src/client/screens/dashboard/notes/hooks/useNotes';
+import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { MobileStepShell } from './MobileStepShell';
 import { NotebooksScreen } from './screens/NotebooksScreen';
 import { WorkspaceScreen } from './screens/WorkspaceScreen';

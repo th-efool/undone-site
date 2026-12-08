@@ -1,4 +1,4 @@
-import { Message } from '@/src/client/screens/dashboard/message';
+import { Message } from '@/src/modules/messaging/client/message';
 
 export default function Loading() {
   return <Message />;

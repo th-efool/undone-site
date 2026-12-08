@@ -126,24 +126,24 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
   const formsCssPath = path.resolve(rootDir, 'src/app/styles/forms.css');
   const notesComponentsPath = path.resolve(
     rootDir,
-    'src/client/screens/dashboard/notes/components/NotesComponents.tsx',
+    'src/modules/notes/client/notes/components/NotesComponents.tsx',
   );
   const shareDialogPath = path.resolve(
     rootDir,
-    'src/client/screens/dashboard/notes/components/ShareDialog/ShareDialog.tsx',
+    'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.tsx',
   );
   const shareDialogCssPath = path.resolve(
     rootDir,
-    'src/client/screens/dashboard/notes/components/ShareDialog/ShareDialog.module.css',
+    'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.module.css',
   );
-  const connectGithubModalPath = path.resolve(rootDir, 'src/client/personal-workspace/ui/connect-github-modal.tsx');
+  const connectGithubModalPath = path.resolve(rootDir, 'src/modules/notes/client/personal-workspace/ui/connect-github-modal.tsx');
   const workspaceSyncControlPath = path.resolve(
     rootDir,
-    'src/client/screens/dashboard/notes/components/WorkspaceSyncControl.tsx',
+    'src/modules/notes/client/notes/components/WorkspaceSyncControl.tsx',
   );
   const notesSaveStatusCssPath = path.resolve(
     rootDir,
-    'src/client/screens/dashboard/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
+    'src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
   );
   const fixturesDir = path.resolve(rootDir, 'docs/plans/css-unification/fixtures');
 
@@ -590,7 +590,7 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
       expect(formsContent).toContain(':is([data-composite-container]');
 
       const notesModuleContent = fs.readFileSync(
-        path.resolve(process.cwd(), 'src/client/screens/dashboard/notes/Notes.module.css'),
+        path.resolve(process.cwd(), 'src/modules/notes/client/notes/Notes.module.css'),
         'utf8'
       );
       expect(notesModuleContent).toContain('.titleInputTop:focus-visible');

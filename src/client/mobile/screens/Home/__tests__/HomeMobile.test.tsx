@@ -3,8 +3,8 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeMobile } from '../HomeMobile';
-import type { UseHomeResult } from '@/src/client/screens/dashboard/home/hooks/useHome';
-import type { ActiveCohort, PausedCohort } from '@/src/client/screens/dashboard/home/models';
+import type { UseHomeResult } from '@/src/modules/feed-home/client/home/hooks/useHome';
+import type { ActiveCohort, PausedCohort } from '@/src/modules/feed-home/client/home/models';
 
 vi.mock('next/image', () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <span data-testid="mock-img" data-src={props.src} />,
@@ -12,7 +12,7 @@ vi.mock('next/image', () => ({
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a>,
 }));
-vi.mock('@/src/client/screens/dashboard/home/components/ChannelHub/ChannelHub', () => ({
+vi.mock('@/src/modules/feed-home/client/home/components/ChannelHub/ChannelHub', () => ({
   ChannelHub: () => <div data-testid="channel-hub">Channel Hub</div>,
 }));
 

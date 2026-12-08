@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
 import { VercelResourceDiscovery } from '../vercelResourceDiscovery';
-import { discoveryCandidateSchema, validateGroundedSearch } from '@/src/server/domain/cohort-creation/discovery.contracts';
-import { intent, modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
-import { JobBudgetExceeded } from '@/src/server/domain/cohort-creation/durable-job';
+import { discoveryCandidateSchema, validateGroundedSearch } from '@/src/modules/cohort-builder/server/cohort-creation/discovery.contracts';
+import { intent, modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
+import { JobBudgetExceeded } from '@/src/modules/cohort-builder/server/cohort-creation/durable-job';
 
 const candidate = discoveryCandidateSchema.parse({ key: 'a'.repeat(64), citationIds: ['citation-1'],
   url: 'https://docs.unrealengine.com/learning', title: 'Rendering documentation', kind: 'web', observedAt: new Date().toISOString(),

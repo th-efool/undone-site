@@ -13,7 +13,7 @@ vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth })
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: { lesson: { findMany: f.lessons } },
 }));
-vi.mock('@/src/server/domain/progress/chunkProgress.service', () => ({
+vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ChunkProgressService: { getUserProgressMap: f.progress },
 }));
 vi.mock('@/src/server/infrastructure/db/mongodb/client', () => ({ connectToMongoDB: vi.fn().mockResolvedValue(undefined) }));

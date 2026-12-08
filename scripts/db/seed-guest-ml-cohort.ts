@@ -3,12 +3,12 @@ import { connectToMongoDB } from '../../src/server/infrastructure/db/mongodb/cli
 import { CohortTranscript } from '../../src/server/database/mongo/models/CohortTranscript';
 import { Chunk } from '../../src/server/database/mongo/models/Chunk';
 import { UserCohortConfig } from '../../src/server/database/mongo/models/UserCohortConfig';
-import { YoutubeMetadataReader } from '../../src/server/domain/cohort-creation/materials/youtube-metadata';
+import { YoutubeMetadataReader } from '../../src/modules/cohort-builder/server/cohort-creation/materials/youtube-metadata';
 import {
   extractChaptersFromDescription,
   VercelMaterialObservation,
 } from '../../src/server/infrastructure/ai/vercelMaterialObservation';
-import { VectorScoringService } from '../../src/server/domain/cohort/vectorScoring.service';
+import { VectorScoringService } from '../../src/modules/cohort/server/cohort/vectorScoring.service';
 import { createCohortModel } from '../../src/server/infrastructure/ai/modelRegistry';
 
 const COHORT_ID = 'cohort_ml_foundations_01';

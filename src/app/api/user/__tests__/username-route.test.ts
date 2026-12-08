@@ -8,7 +8,7 @@ import { GET as getUsernameCheck, PATCH as patchUsername } from '../username/rou
 import { GET as getProfile, PATCH as patchProfile } from '../profile/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { usernameService } from '@/src/server/domain/user/username.service';
+import { usernameService } from '@/src/modules/auth-user/server/user/username.service';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
 
@@ -20,7 +20,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/user/username.service', () => ({
+vi.mock('@/src/modules/auth-user/server/user/username.service', () => ({
   usernameService: {
     checkAvailability: vi.fn(),
     claimUsername: vi.fn(),

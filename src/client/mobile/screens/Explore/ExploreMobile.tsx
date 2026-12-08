@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import type { UseExploreResult } from '@/src/client/screens/dashboard/explore/hooks/useExplore';
+import type { UseExploreResult } from '@/src/modules/feed-home/client/explore/hooks/useExplore';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 
 import { ExploreHero } from './components/ExploreHero/ExploreHero';

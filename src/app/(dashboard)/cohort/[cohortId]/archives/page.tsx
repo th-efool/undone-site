@@ -1,9 +1,9 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
-import { NOINDEX_METADATA } from '@/src/server/domain/cohort/cohort-seo-render';
-import { Archives } from '@/src/client/screens/cohort';
+import { NOINDEX_METADATA } from '@/src/modules/cohort/server/cohort/cohort-seo-render';
+import { Archives } from '@/src/modules/cohort/client/cohort';
 import { PrivateArchives } from './PrivateArchives';
 
 export const metadata: Metadata = {

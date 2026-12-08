@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '../client';
-import { existingCohortSchema, type ExistingCohortReference, type LearningIntent } from '@/src/shared/cohort-creation/contracts';
+import { existingCohortSchema, type ExistingCohortReference, type LearningIntent } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
 
 const stopWords = new Set(['want', 'learn', 'learning', 'about', 'with', 'have', 'would', 'like', 'the', 'and', 'for']);
 export function candidateSearchTerms(intent: LearningIntent): string[] {

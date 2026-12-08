@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from './infrastructure/db/postgres/client';
 import { runInteractionWorkerLoop } from './interaction-worker';
-import { TEXT_JOB_MAX_ATTEMPTS } from './domain/cohort-builder/text-jobs';
+import { TEXT_JOB_MAX_ATTEMPTS } from '../modules/cohort-builder/server/cohort-builder/text-jobs';
 
 export async function executeInteractionSlice(token: string): Promise<boolean> {
   'use step';

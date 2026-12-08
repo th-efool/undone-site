@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { prisma as defaultPrisma } from './client';
 import { computePayloadHash, deterministicUuid } from 'interaction-builder/runtime';
 import { createPostgresInteractionRepository } from './repositories/interaction.repo';
-import { cohortDomain } from '@/src/server/domain/cohort-builder/domain';
-import { putTextArtifact } from '@/src/server/domain/cohort-builder/text-artifacts';
-import { PDF_SOURCE_BYTES, assertSourceSchema, sourceCapability } from '@/src/server/domain/cohort-builder/source-policy';
+import { cohortDomain } from '@/src/modules/cohort-builder/server/cohort-builder/domain';
+import { putTextArtifact } from '@/src/modules/cohort-builder/server/cohort-builder/text-artifacts';
+import { PDF_SOURCE_BYTES, assertSourceSchema, sourceCapability } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
 
 const uploadSchema = z.strictObject({ workspaceId:z.uuid(), requestId:z.uuid(), expectedRevision:z.number().int().nonnegative(), label:z.string().trim().min(1).max(300) });
 /** Binary input and the ordinary canonical source action commit atomically. No alternate source writer. */

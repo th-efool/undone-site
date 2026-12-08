@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import type { Prisma } from '@/generated/prisma/client';
-import { accessibleCohortWhere } from '@/src/server/domain/cohort/cohortAccessPolicy';
+import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 

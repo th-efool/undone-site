@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import React, { Suspense } from 'react';
-import { Play, PlayFallback } from '@/src/client/screens/dashboard/play';
+import { Play, PlayFallback } from '@/src/modules/cohort/client/play';
 
 export const metadata: Metadata = {
   title: 'Play',

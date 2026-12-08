@@ -2,10 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-vi.mock('@/src/server/domain/studyroom/room-access',()=>({hasRoomAccess:vi.fn(async()=>true)}));
+vi.mock('@/src/modules/studyroom/server/studyroom/room-access',()=>({hasRoomAccess:vi.fn(async()=>true)}));
 vi.mock('server-only', () => ({}));
 
-vi.mock('@/src/server/domain/messaging/rate-limiter.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/rate-limiter.service', () => ({
   rateLimiterService: {
     checkRoomControlRateLimit: vi.fn().mockResolvedValue({
       allowed: true,
@@ -22,8 +22,8 @@ import { POST as pauseSprint } from '../[roomSlug]/sprint/pause/route';
 import { POST as resumeSprint } from '../[roomSlug]/sprint/resume/route';
 import { GET as getEnv, PUT as updateEnv } from '../[roomSlug]/environment/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { sprintService } from '@/src/server/domain/studyroom/sprint.service';
-import { environmentService } from '@/src/server/domain/studyroom/environment.service';
+import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
+import { environmentService } from '@/src/modules/studyroom/server/studyroom/environment.service';
 
 vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: vi.fn(),
@@ -33,7 +33,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn((user) => user?.id === 'guest-user'),
 }));
 
-vi.mock('@/src/server/domain/studyroom/sprint.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/sprint.service', () => ({
   sprintService: {
     resolveRoom: vi.fn(),
     getCurrentRoomSprint: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock('@/src/server/domain/studyroom/sprint.service', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/studyroom/environment.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/environment.service', () => ({
   environmentService: {
     getRoomEnvironment: vi.fn(),
     updateRoomEnvironment: vi.fn(),

@@ -32,9 +32,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [],
   outputFileTracingIncludes: {
     '/.well-known/workflow/**': [
-      './src/server/domain/cohort-creation/materials/pdf-parser.worker.mjs',
+      './src/modules/cohort-builder/server/cohort-creation/materials/pdf-parser.worker.mjs',
       './node_modules/pdfjs-dist/legacy/build/**',
-      './src/server/domain/cohort-builder/source-web.worker.mjs',
+      './src/modules/cohort-builder/server/cohort-builder/source-web.worker.mjs',
     ],
   },
   transpilePackages: ['es-toolkit'],

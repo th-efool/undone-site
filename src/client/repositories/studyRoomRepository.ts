@@ -1,4 +1,4 @@
-import type { RoomBootstrapResponse } from '@/src/shared/studyroom/contracts';
+import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 export interface StudyRoomDTO {
   id: string;

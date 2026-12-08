@@ -3,7 +3,7 @@
  * Implements a durable fan-out / fan-in map-reduce workflow with exponential retry logic.
  */
 
-import { VectorScoringService } from '@/src/server/domain/cohort/vectorScoring.service';
+import { VectorScoringService } from '@/src/modules/cohort/server/cohort/vectorScoring.service';
 import { CohortTranscript } from '@/src/server/database/mongo/models/CohortTranscript';
 import { Chunk } from '@/src/server/database/mongo/models/Chunk';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';

@@ -28,17 +28,17 @@ import {
   BookOpen,
   Layers,
 } from 'lucide-react';
-import type { UsePlaybackResult } from '@/src/client/screens/dashboard/play/hooks/usePlayback';
-import type { FeedItem } from '@/src/shared/feed/feedEngine.types';
-import type { ChannelId } from '@/src/shared/curriculum/pedagogicalVector.types';
-import { ChannelSelector } from '@/src/client/screens/dashboard/play/components/ChannelSelector';
-import { PlayerSurface } from '@/src/client/screens/dashboard/play/components/PlayerSurface/PlayerSurface';
-import { ReadingSurface } from '@/src/client/screens/dashboard/play/components/ReadingSurface';
-import { PlaySkeleton } from '@/src/client/screens/dashboard/play/components/PlaySkeleton/PlaySkeleton';
-import { resolveMediaSource, type NormalizedMediaSource } from '@/src/client/screens/dashboard/play/utils/mediaSource';
-import { extractFitScores, type FitScores } from '@/src/client/screens/dashboard/play/utils/fitScore';
+import type { UsePlaybackResult } from '@/src/modules/cohort/client/play/hooks/usePlayback';
+import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
+import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
+import { ChannelSelector } from '@/src/modules/cohort/client/play/components/ChannelSelector';
+import { PlayerSurface } from '@/src/modules/cohort/client/play/components/PlayerSurface/PlayerSurface';
+import { ReadingSurface } from '@/src/modules/cohort/client/play/components/ReadingSurface';
+import { PlaySkeleton } from '@/src/modules/cohort/client/play/components/PlaySkeleton/PlaySkeleton';
+import { resolveMediaSource, type NormalizedMediaSource } from '@/src/modules/cohort/client/play/utils/mediaSource';
+import { extractFitScores, type FitScores } from '@/src/modules/cohort/client/play/utils/fitScore';
 import { triggerHaptic } from '@/src/client/utils/haptics';
-import { use1DGesture } from '@/src/client/screens/dashboard/play/hooks/use1DGesture';
+import { use1DGesture } from '@/src/modules/cohort/client/play/hooks/use1DGesture';
 import styles from './PlayMobile.module.css';
 
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];

@@ -14,8 +14,8 @@ import {
   MessagingBenchmarkRunner,
   type LoadRunConfig,
   type LoadRunResults,
-} from '../../src/server/domain/messaging/load/benchmark-engine';
-import { assertSafeLoadEnvironment } from '../../src/server/domain/messaging/load/safety';
+} from '../../src/modules/messaging/server/messaging/load/benchmark-engine';
+import { assertSafeLoadEnvironment } from '../../src/modules/messaging/server/messaging/load/safety';
 
 export function formatMessagingLoadReportMarkdown(results: LoadRunResults): string {
   return [

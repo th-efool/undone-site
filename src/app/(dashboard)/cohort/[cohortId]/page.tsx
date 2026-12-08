@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 
 export async function generateMetadata({ params }: { params: Promise<{ cohortId: string }> }): Promise<Metadata> {
   const { cohortId } = await params;

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { roomDiscoveryService } from '@/src/server/domain/studyroom/room-discovery.service';
+import { roomDiscoveryService } from '@/src/modules/studyroom/server/studyroom/room-discovery.service';
 
 export const dynamic = 'force-dynamic';
 

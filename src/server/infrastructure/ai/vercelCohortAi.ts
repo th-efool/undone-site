@@ -2,9 +2,9 @@ import 'server-only';
 import { creationOutputSchema } from './creationOutputSchema';
 import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, RetryError, type LanguageModel } from 'ai';
 import { z } from 'zod';
-import type { ExistingCohortReference, LearningIntent } from '@/src/shared/cohort-creation/contracts';
-import { intentProposalSchema, rankingProposalSchema, validateRanking, type CohortAi } from '@/src/server/domain/cohort-creation/ai.contracts';
-import { CreationFailure, creationFailure } from '@/src/server/domain/cohort-creation/errors';
+import type { ExistingCohortReference, LearningIntent } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
+import { intentProposalSchema, rankingProposalSchema, validateRanking, type CohortAi } from '@/src/modules/cohort-builder/server/cohort-creation/ai.contracts';
+import { CreationFailure, creationFailure } from '@/src/modules/cohort-builder/server/cohort-creation/errors';
 import { intentInstructions, rankingInstructions } from './prompts/creation';
 
 function sanitizedAiError(error: unknown, signal: AbortSignal): CreationFailure {

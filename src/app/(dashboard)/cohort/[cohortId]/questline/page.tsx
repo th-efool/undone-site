@@ -1,7 +1,7 @@
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
-import { buildCohortMetadata, NOINDEX_METADATA } from '@/src/server/domain/cohort/cohort-seo-render';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
+import { buildCohortMetadata, NOINDEX_METADATA } from '@/src/modules/cohort/server/cohort/cohort-seo-render';
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
-import { QuestlineViewer } from '@/src/client/screens/cohort/QuestlineViewer';
+import { QuestlineViewer } from '@/src/modules/cohort/client/cohort/QuestlineViewer';
 import { PrivateQuestline } from './PrivateQuestline';
 
 export async function generateMetadata({ params }: { params: Promise<{ cohortId: string }> }) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { exploreRepo } from '@/src/server/infrastructure/db/mock/repositories/explore.repo';
-import type { ArticlePreview, ExploreModel, SideQuest } from '@/src/client/screens/dashboard/explore/models';
+import type { ArticlePreview, ExploreModel, SideQuest } from '@/src/modules/feed-home/client/explore/models';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import MessagePage from '../page';
 
 // Mock dynamic import of Message
-vi.mock('@/src/client/screens/dashboard/message', () => ({
+vi.mock('@/src/modules/messaging/client/message', () => ({
   Message: () => <div data-testid="message-component">Message Screen</div>,
 }));
 

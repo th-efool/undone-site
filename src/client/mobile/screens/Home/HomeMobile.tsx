@@ -2,11 +2,11 @@
 
 import { useState, useCallback } from 'react';
 import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar';
-import { ActiveCohorts } from '@/src/client/screens/dashboard/home/components/ActiveCohorts/ActiveCohorts';
-import { ChannelHub } from '@/src/client/screens/dashboard/home/components/ChannelHub/ChannelHub';
-import { RecentlyCompleted } from '@/src/client/screens/dashboard/home/components/RecentlyCompleted/RecentlyCompleted';
-import { getSubscribedCohorts } from '@/src/client/screens/dashboard/home/utils';
-import type { UseHomeResult } from '@/src/client/screens/dashboard/home/hooks/useHome';
+import { ActiveCohorts } from '@/src/modules/feed-home/client/home/components/ActiveCohorts/ActiveCohorts';
+import { ChannelHub } from '@/src/modules/feed-home/client/home/components/ChannelHub/ChannelHub';
+import { RecentlyCompleted } from '@/src/modules/feed-home/client/home/components/RecentlyCompleted/RecentlyCompleted';
+import { getSubscribedCohorts } from '@/src/modules/feed-home/client/home/utils';
+import type { UseHomeResult } from '@/src/modules/feed-home/client/home/hooks/useHome';
 
 import styles from './HomeMobile.module.css';
 

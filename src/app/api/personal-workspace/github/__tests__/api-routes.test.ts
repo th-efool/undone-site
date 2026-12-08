@@ -10,8 +10,8 @@ import {
   NoteRecord,
   AssetRecord,
   WorkspaceManifest,
-} from '@/src/shared/personal-workspace/contracts';
-import { canonicalJsonStringify, computeSha256 } from '@/src/shared/personal-workspace/serialization';
+} from '@/src/modules/notes/shared/personal-workspace/contracts';
+import { canonicalJsonStringify, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import { VAULT_COOKIE_NAME, VaultCookiePayload } from '../vault';
 import { GET as getStatus } from '../status/route';
 import { POST as postConnect } from '../connect/route';

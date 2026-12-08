@@ -1,13 +1,13 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
-import { NOINDEX_METADATA } from '@/src/server/domain/cohort/cohort-seo-render';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { NOINDEX_METADATA } from '@/src/modules/cohort/server/cohort/cohort-seo-render';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 import { PrivateHallOfFame } from './PrivateHallOfFame';
 
 import type { Metadata } from 'next';
 
-const HallOfFame = dynamic(() => import('@/src/client/screens/cohort').then((mod) => mod.HallOfFame));
+const HallOfFame = dynamic(() => import('@/src/modules/cohort/client/cohort').then((mod) => mod.HallOfFame));
 
 export const metadata: Metadata = {
   ...NOINDEX_METADATA,

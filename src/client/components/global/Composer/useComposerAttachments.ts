@@ -2,11 +2,11 @@
 
 import { useState, useCallback, useMemo, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import pLimit from 'p-limit';
-import type { CohortSource, ClientSourceExtraction } from '@/src/shared/cohort-builder/contracts';
-import { byteLengthUtf8 } from '@/src/shared/cohort-builder/client-pipeline';
-import { sha256 } from '@/src/shared/cohort-builder/hash';
-import { detectSourceKind } from '@/src/shared/cohort-builder/source-kind';
-import { INTAKE_LIMITS, formatBytes } from '@/src/shared/cohort-builder/intake';
+import type { CohortSource, ClientSourceExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { byteLengthUtf8 } from '@/src/modules/cohort-builder/shared/cohort-builder/client-pipeline';
+import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
+import { detectSourceKind } from '@/src/modules/cohort-builder/shared/cohort-builder/source-kind';
+import { INTAKE_LIMITS, formatBytes } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 import { extractPdfClient } from '@/src/client/lib/sourceExtractors/pdfClientExtractor';
 import { extractYoutubeClient } from '@/src/client/lib/sourceExtractors/youtubeClientExtractor';
 import { extractGithubClient } from '@/src/client/lib/sourceExtractors/githubClientExtractor';

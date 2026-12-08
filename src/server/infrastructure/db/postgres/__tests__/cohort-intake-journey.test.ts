@@ -21,7 +21,7 @@ vi.mock('@/src/server/interaction-worker', () => ({
 import { acceptCohortIntake } from '../cohort-intake';
 import { createPostgresInteractionRepository } from '../repositories/interaction.repo';
 import { executeInteractionSlice } from '@/src/server/interaction.step';
-import type { CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
+import type { CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 
 async function createTestDb(): Promise<PGlite> {
   const db = new PGlite();

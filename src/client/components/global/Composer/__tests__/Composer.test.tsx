@@ -8,7 +8,7 @@ afterEach(() => {
 });
 import { SourceIcon } from '../SourceIcon';
 import { LinkRows, formatUrlForDisplay, ComposerLinkItem } from '../LinkRows';
-import { detectSourceKind as detectLinkKind } from '@/src/shared/cohort-builder/source-kind';
+import { detectSourceKind as detectLinkKind } from '@/src/modules/cohort-builder/shared/cohort-builder/source-kind';
 import { AttachmentTray, ComposerFileItem } from '../AttachmentTray';
 
 describe('Composer Components', () => {

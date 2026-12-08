@@ -4,13 +4,13 @@ vi.mock('server-only', () => ({}));
 
 import EventsPage, { metadata } from '../page';
 import { PrivateEvents } from '../PrivateEvents';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 import { getPrivateCohortContext } from '../../privateCohortCache';
 import { mapDbCohortToUiCohort } from '@/src/server/infrastructure/db/postgres/mappers/cohortMapper';
 import { notFound } from 'next/navigation';
-import { Events } from '@/src/client/screens/cohort';
+import { Events } from '@/src/modules/cohort/client/cohort';
 
-vi.mock('@/src/server/domain/cohort/public-cohort', () => ({
+vi.mock('@/src/modules/cohort/server/cohort/public-cohort', () => ({
   getPublicCohort: vi.fn(),
 }));
 
@@ -32,7 +32,7 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-vi.mock('@/src/client/screens/cohort', () => ({
+vi.mock('@/src/modules/cohort/client/cohort', () => ({
   Events: vi.fn(() => null),
 }));
 

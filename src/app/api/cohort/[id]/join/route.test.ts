@@ -27,7 +27,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
     cohortMember: { deleteMany: mocks.remove, upsert: mocks.join },
   },
 }));
-vi.mock('@/src/server/domain/cohort/cohortAccessPolicy', () => ({
+vi.mock('@/src/modules/cohort/server/cohort/cohortAccessPolicy', () => ({
   canEnrollCohort: () => ({ allowed: true }),
 }));
 

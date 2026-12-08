@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/explore',
 }));
 
-vi.mock('@/src/client/screens/dashboard/explore', () => ({
+vi.mock('@/src/modules/feed-home/client/explore', () => ({
   Explore: () => <div data-testid="explore-content">Explore Main Content</div>,
 }));
 

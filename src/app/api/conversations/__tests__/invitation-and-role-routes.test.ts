@@ -7,7 +7,7 @@ import { POST as transferOwner } from '../[id]/transfer-owner/route';
 import { POST as updateRole } from '../[id]/roles/route';
 import { POST as removeMember } from '../[id]/members/[memberId]/remove/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { conversationService } from '@/src/server/domain/messaging/conversation.service';
+import { conversationService } from '@/src/modules/messaging/server/messaging/conversation.service';
 
 vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn((user) => user?.id === 'guest-user'),
 }));
 
-vi.mock('@/src/server/domain/messaging/conversation.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/conversation.service', () => ({
   conversationService: {
     createGroupInvitation: vi.fn(),
     getPendingInvitations: vi.fn(),

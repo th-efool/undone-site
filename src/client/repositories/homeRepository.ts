@@ -1,4 +1,4 @@
-import type { ActiveCohort, PausedCohort, HomeModel } from '@/src/client/screens/dashboard/home/models';
+import type { ActiveCohort, PausedCohort, HomeModel } from '@/src/modules/feed-home/client/home/models';
 import { cohortRepository } from './cohortRepository';
 import { cohortStore } from './cohortStore';
 import { homeStorageAdapter } from './homeStorageAdapter';

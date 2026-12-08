@@ -7,8 +7,8 @@ import {
   type LearningPromptBarHandle,
 } from '@/src/client/components/global/LearningPromptBar';
 import { SuggestionPromptRow } from '@/src/client/components/global/SuggestionPromptRow';
-import { FeaturedCohortsStrip } from '@/src/client/screens/landing/Hero/components/FeaturedCohortsStrip';
-import styles from '@/src/client/screens/landing/Hero/Hero.module.css';
+import { FeaturedCohortsStrip } from '@/src/modules/landing/client/landing/Hero/components/FeaturedCohortsStrip';
+import styles from '@/src/modules/landing/client/landing/Hero/Hero.module.css';
 
 const CATEGORIES = [
   'SideQuests',

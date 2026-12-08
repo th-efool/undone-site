@@ -5,7 +5,7 @@ import {
   usernameService,
   UsernameValidationError,
   UsernameConflictError,
-} from '@/src/server/domain/user/username.service';
+} from '@/src/modules/auth-user/server/user/username.service';
 
 export const dynamic = 'force-dynamic';
 

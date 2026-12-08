@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import React, { Suspense } from 'react';
-import { Notes } from '@/src/client/screens/dashboard/notes';
+import { Notes } from '@/src/modules/notes/client/notes';
 
 export const metadata: Metadata = {
   title: 'Notes',

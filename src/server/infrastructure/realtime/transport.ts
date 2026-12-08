@@ -1,4 +1,4 @@
-import { type RealtimeEventEnvelope } from '@/src/server/domain/messaging/contracts';
+import { type RealtimeEventEnvelope } from '@/src/modules/messaging/server/messaging/contracts';
 import { CentrifugoRealtimeTransport } from './centrifugo-transport';
 
 export interface RealtimeTransport {

@@ -3,7 +3,7 @@ vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
 import { VercelCohortAi } from '../vercelCohortAi';
 import { createCohortModel } from '../modelRegistry';
-import { candidate, intent, intentProposal, modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
+import { candidate, intent, intentProposal, modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
 
 describe('Vercel SDK creation adapter', () => {
   it('releases each durable model slot after success and schema repair', async () => {

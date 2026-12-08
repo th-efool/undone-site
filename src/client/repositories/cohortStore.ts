@@ -1,5 +1,5 @@
-import type { Cohort } from '@/src/client/screens/cohort/models';
-import { LessonStatus, LessonType, SeasonStatus } from '@/src/client/screens/cohort/models';
+import type { Cohort } from '@/src/modules/cohort/client/cohort/models';
+import { LessonStatus, LessonType, SeasonStatus } from '@/src/modules/cohort/client/cohort/models';
 import { isNativeApp } from '@/src/client/utils/isNative';
 import { storageAdapter } from './storageAdapter';
 import { getAvatar, getAvatarSlice } from '@/src/client/mock/avatars';

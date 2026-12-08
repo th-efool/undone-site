@@ -5,8 +5,8 @@ import { POST as setPin } from '../[messageId]/pin/route';
 import { POST as setAnnouncement } from '../[messageId]/announcement/route';
 import { GET as getPins } from '../../channels/[channelId]/pins/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { searchService } from '@/src/server/domain/messaging/search.service';
-import { moderationService } from '@/src/server/domain/messaging/moderation.service';
+import { searchService } from '@/src/modules/messaging/server/messaging/search.service';
+import { moderationService } from '@/src/modules/messaging/server/messaging/moderation.service';
 
 vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: vi.fn(),
@@ -16,13 +16,13 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn((user) => user?.id === 'guest-user'),
 }));
 
-vi.mock('@/src/server/domain/messaging/search.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/search.service', () => ({
   searchService: {
     searchMessages: vi.fn(),
   },
 }));
 
-vi.mock('@/src/server/domain/messaging/moderation.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/moderation.service', () => ({
   moderationService: {
     setPinState: vi.fn(),
     setAnnouncementState: vi.fn(),

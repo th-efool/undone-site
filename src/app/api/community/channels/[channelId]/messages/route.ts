@@ -1,17 +1,17 @@
-import { hasRoomAccess } from '@/src/server/domain/studyroom/room-access';
+import { hasRoomAccess } from '@/src/modules/studyroom/server/studyroom/room-access';
 import { NextResponse } from 'next/server';
 import { communityRepo } from '@/src/server/infrastructure/db/postgres/repositories/community.repo';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { compactPayload } from '@/src/shared/lib/compactPayload';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { messageService } from '@/src/server/domain/messaging/message.service';
+import { messageService } from '@/src/modules/messaging/server/messaging/message.service';
 import {
   MessagingConflictError,
   MessagingForbiddenError,
   MessagingNotFoundError,
   MessagingValidationError,
-} from '@/src/server/domain/messaging/contracts';
+} from '@/src/modules/messaging/server/messaging/contracts';
 
 export const dynamic = 'force-dynamic';
 

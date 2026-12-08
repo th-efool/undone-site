@@ -23,8 +23,8 @@ import {
   submitIntake,
   type IntakeContent,
   type IntakeStatus,
-} from '@/src/client/screens/cohortBuilder/intake-draft';
-import { INTAKE_LIMITS, describeIntakeError } from '@/src/shared/cohort-builder/intake';
+} from '@/src/modules/cohort-builder/client/cohortBuilder/intake-draft';
+import { INTAKE_LIMITS, describeIntakeError } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 import {
   AttachmentTray,
   LinkRows,

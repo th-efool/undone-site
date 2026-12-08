@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import RoomScreen from '@/src/client/screens/dashboard/studyroom/room/RoomScreen';
-import { getRoomBySlug } from '@/src/client/screens/dashboard/studyroom/data/roomCatalog';
+import RoomScreen from '@/src/modules/studyroom/client/studyroom/room/RoomScreen';
+import { getRoomBySlug } from '@/src/modules/studyroom/client/studyroom/data/roomCatalog';
 
 export const metadata: Metadata = {
   title: 'Study Room | Undone',

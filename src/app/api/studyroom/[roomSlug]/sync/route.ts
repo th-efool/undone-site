@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { studyRoomService } from '@/src/server/domain/studyroom/studyroom.service';
-import { StudyRoomError } from '@/src/shared/studyroom/contracts';
+import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
+import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 export const dynamic = 'force-dynamic';
 

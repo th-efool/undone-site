@@ -1,4 +1,4 @@
-import type { ActiveCohort, PausedCohort, Weekday } from '@/src/client/screens/dashboard/home/models';
+import type { ActiveCohort, PausedCohort, Weekday } from '@/src/modules/feed-home/client/home/models';
 import {
   type ChannelId,
   type ChannelPreferences,
@@ -7,7 +7,7 @@ import {
   DEFAULT_CHANNEL_PREFERENCES,
   CHANNEL_CONFIG_STORAGE_PREFIX,
   validatePrefEntry,
-} from '@/src/shared/feed/channelPreferences';
+} from '@/src/modules/feed-home/shared/feed/channelPreferences';
 
 export type { ChannelId, ChannelPreferences, StoredChannelConfig };
 export { VALID_CHANNEL_IDS, DEFAULT_CHANNEL_PREFERENCES };

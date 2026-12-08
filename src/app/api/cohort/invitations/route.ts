@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { createCohortInvitation } from '@/src/server/domain/cohort/cohortInvitation.service';
+import { createCohortInvitation } from '@/src/modules/cohort/server/cohort/cohortInvitation.service';
 
 export async function POST(req: Request) {
   try {

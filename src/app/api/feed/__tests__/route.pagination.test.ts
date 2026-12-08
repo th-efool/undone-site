@@ -13,10 +13,10 @@ vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth })
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: { lesson: { findMany: f.lessons } },
 }));
-vi.mock('@/src/server/domain/progress/chunkProgress.service', () => ({
+vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ChunkProgressService: { getUserProgressMap: f.progress },
 }));
-vi.mock('@/src/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
+vi.mock('@/src/modules/feed-home/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
 
 import { GET, POST } from '../route';
 

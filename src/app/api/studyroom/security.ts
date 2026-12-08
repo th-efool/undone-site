@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { studyRoomMetricsService } from '@/src/server/domain/studyroom/studyroom-metrics.service';
+import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
 
 export const MAX_STUDYROOM_PAYLOAD_BYTES = 32 * 1024; // 32KB
 

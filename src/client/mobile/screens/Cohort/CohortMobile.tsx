@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { Cohort as CohortType } from '@/src/client/screens/cohort/models';
+import type { Cohort as CohortType } from '@/src/modules/cohort/client/cohort/models';
 import styles from './CohortMobile.module.css';
 
 interface CohortMobileProps {

@@ -4,7 +4,7 @@ import {
   AssetRecord,
   ScheduleTaskRecord,
   OutboxMutation,
-} from '@/src/shared/personal-workspace/contracts';
+} from '@/src/modules/notes/shared/personal-workspace/contracts';
 
 export function buildPublishCommitMessage(
   mutations: OutboxMutation[] | undefined,

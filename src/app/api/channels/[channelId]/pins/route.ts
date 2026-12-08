@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { moderationService } from '@/src/server/domain/messaging/moderation.service';
+import { moderationService } from '@/src/modules/messaging/server/messaging/moderation.service';
 import {
   MessagingForbiddenError,
   MessagingNotFoundError,
-} from '@/src/server/domain/messaging/contracts';
+} from '@/src/modules/messaging/server/messaging/contracts';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { Home } from '@/src/client/screens/dashboard/home';
-import { HomeLoading } from '@/src/client/screens/dashboard/home/HomeLoading';
+import { Home } from '@/src/modules/feed-home/client/home';
+import { HomeLoading } from '@/src/modules/feed-home/client/home/HomeLoading';
 import { redirect } from 'next/navigation';
-import { loadHomeForUser } from '@/src/server/domain/home/home.service';
+import { loadHomeForUser } from '@/src/modules/feed-home/server/home/home.service';
 
 export const metadata: Metadata = {
   title: 'Dashboard',

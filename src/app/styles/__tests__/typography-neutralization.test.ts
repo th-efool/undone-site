@@ -19,8 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import postcss, { Root as PostcssRoot, Rule as PostcssRule, AtRule as PostcssAtRule } from 'postcss';
 import tailwindPostcss from '@tailwindcss/postcss';
-import { Heading } from '../../../../src/client/components/ui/Typography/Heading';
-import { Text } from '../../../../src/client/components/ui/Typography/Text';
+import { Heading } from '../../../client/components/ui/Typography/Heading';
+import { Text } from '../../../client/components/ui/Typography/Text';
 
 // ─── CASCADE ENGINE & TYPES ──────────────────────────────────────────────────
 

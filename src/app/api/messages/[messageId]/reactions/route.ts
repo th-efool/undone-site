@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { interactionService } from '@/src/server/domain/messaging/interaction.service';
+import { interactionService } from '@/src/modules/messaging/server/messaging/interaction.service';
 
 export const dynamic = 'force-dynamic';
 

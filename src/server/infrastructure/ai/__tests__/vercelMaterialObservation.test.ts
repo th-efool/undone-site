@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
-import { modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
-import { youtubeVideoMetadataSchema } from '@/src/shared/cohort-creation/youtube';
-import { validateVideoObservation, videoObservationCoverage } from '@/src/server/domain/cohort-creation/material-observation';
+import { modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
+import { youtubeVideoMetadataSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/youtube';
+import { validateVideoObservation, videoObservationCoverage } from '@/src/modules/cohort-builder/server/cohort-creation/material-observation';
 import { VercelMaterialObservation, extractChaptersFromDescription } from '../vercelMaterialObservation';
 
 const video = youtubeVideoMetadataSchema.parse({ videoId: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',

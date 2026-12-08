@@ -7,8 +7,8 @@ import { POST as postReaction, DELETE as deleteReaction } from '@/src/app/api/me
 import { PATCH as patchMessage, DELETE as deleteMessage } from '@/src/app/api/messages/[messageId]/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { interactionService } from '@/src/server/domain/messaging/interaction.service';
-import { presenceService } from '@/src/server/domain/messaging/presence.service';
+import { interactionService } from '@/src/modules/messaging/server/messaging/interaction.service';
+import { presenceService } from '@/src/modules/messaging/server/messaging/presence.service';
 
 vi.mock('server-only', () => ({}));
 
@@ -20,7 +20,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/messaging/interaction.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/interaction.service', () => ({
   interactionService: {
     updateReadWatermark: vi.fn(),
     updateChannelPreferences: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('@/src/server/domain/messaging/interaction.service', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/messaging/presence.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/presence.service', () => ({
   presenceService: {
     handleTypingSignal: vi.fn(),
   },

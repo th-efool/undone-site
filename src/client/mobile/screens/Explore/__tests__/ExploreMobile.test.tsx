@@ -4,7 +4,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import React from 'react';
 import { TrendingContentCard } from '../components/TrendingContentCard/TrendingContentCard';
 import { ExploreMobile } from '../ExploreMobile';
-import type { UseExploreResult } from '@/src/client/screens/dashboard/explore/hooks/useExplore';
+import type { UseExploreResult } from '@/src/modules/feed-home/client/explore/hooks/useExplore';
 
 describe('TrendingContentCard component', () => {
   afterEach(() => {

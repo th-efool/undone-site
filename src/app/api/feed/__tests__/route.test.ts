@@ -17,10 +17,10 @@ vi.mock('@/src/server/database/mongo/models/CohortTranscript', () => ({
 vi.mock('@/src/server/database/mongo/models/Chunk', () => ({
   Chunk: { find: () => ({ lean: () => ({ exec: () => Promise.resolve([]) }) }) },
 }));
-vi.mock('@/src/server/domain/progress/chunkProgress.service', () => ({ ChunkProgressService: { getUserProgressMap: f.progress } }));
-vi.mock('@/src/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
+vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({ ChunkProgressService: { getUserProgressMap: f.progress } }));
+vi.mock('@/src/modules/feed-home/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
 import { GET } from '../route';
-import { accessibleCohortWhere } from '@/src/server/domain/cohort/cohortAccessPolicy';
+import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 const lessons = [{ id: 'lesson', title: 'Reading', order: 1, thumbnailUrl: null, videoId: null, lessonType: 'ARTICLE', seasonId: 'season',
   season: { title: 'Season', order: 1, cohortId: 'cohort', cohort: { title: 'Cohort', coverImage: null } },
   chunks: [{ id: 'one', text: 'Retained text one.', durationSeconds: 10 }, { id: 'two', text: 'Retained text two.', durationSeconds: 12 }] }];

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { listPublicCohortsForSitemap } from '@/src/server/domain/cohort/public-cohort';
+import { listPublicCohortsForSitemap } from '@/src/modules/cohort/server/cohort/public-cohort';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in').replace(/\/$/, '');
 

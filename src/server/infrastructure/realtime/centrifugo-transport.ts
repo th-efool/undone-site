@@ -1,4 +1,4 @@
-import { type RealtimeEventEnvelope } from '@/src/server/domain/messaging/contracts';
+import { type RealtimeEventEnvelope } from '@/src/modules/messaging/server/messaging/contracts';
 import { type RealtimeTransport } from './transport';
 
 export class CentrifugoError extends Error {

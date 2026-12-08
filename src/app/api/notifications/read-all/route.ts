@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { notificationService } from '@/src/server/domain/notifications/notification.service';
+import { notificationService } from '@/src/modules/messaging/server/notifications/notification.service';
 
 export const dynamic = 'force-dynamic';
 

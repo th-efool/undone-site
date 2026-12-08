@@ -1,4 +1,4 @@
-import StudyRoomScreen from '@/src/client/screens/dashboard/studyroom/StudyRoomScreen';
+import StudyRoomScreen from '@/src/modules/studyroom/client/studyroom/StudyRoomScreen';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {

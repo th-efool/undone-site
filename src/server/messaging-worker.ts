@@ -1,5 +1,5 @@
 import 'server-only';
-import { studyRoomService } from './domain/studyroom/studyroom.service';
+import { studyRoomService } from '../modules/studyroom/server/studyroom/studyroom.service';
 import { randomUUID } from 'node:crypto';
 import { prisma } from './infrastructure/db/postgres/client';
 import { MessagingOutboxDispatcher } from './infrastructure/realtime/dispatcher';

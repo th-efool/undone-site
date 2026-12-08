@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { messagingMetricsService } from '@/src/server/domain/messaging/metrics.service';
-import { verifyProxyStaticKey, CENTRIFUGO_PROXY_KEY_HEADER } from '@/src/server/domain/messaging/proxy-auth.service';
+import { messagingMetricsService } from '@/src/modules/messaging/server/messaging/metrics.service';
+import { verifyProxyStaticKey, CENTRIFUGO_PROXY_KEY_HEADER } from '@/src/modules/messaging/server/messaging/proxy-auth.service';
 
 export const dynamic = 'force-dynamic';
 

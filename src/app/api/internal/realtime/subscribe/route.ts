@@ -3,7 +3,7 @@ import {
   CENTRIFUGO_PROXY_KEY_HEADER,
   verifyProxyStaticKey,
   proxyAuthService,
-} from '@/src/server/domain/messaging/proxy-auth.service';
+} from '@/src/modules/messaging/server/messaging/proxy-auth.service';
 
 export const dynamic = 'force-dynamic';
 

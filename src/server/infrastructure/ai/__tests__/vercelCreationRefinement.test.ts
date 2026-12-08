@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { MockLanguageModelV4 } from 'ai/test';
-import { modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
-import { generatedCurriculumSchema } from '@/src/shared/cohort-creation/artifacts';
-import { reviewWorkspaceSchema } from '@/src/shared/cohort-creation/review';
-import { refinementContext, validateRefinementProposal } from '@/src/server/domain/cohort-creation/refinement';
-import { JobBudgetExceeded } from '@/src/server/domain/cohort-creation/durable-job';
+import { modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
+import { generatedCurriculumSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/artifacts';
+import { reviewWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/review';
+import { refinementContext, validateRefinementProposal } from '@/src/modules/cohort-builder/server/cohort-creation/refinement';
+import { JobBudgetExceeded } from '@/src/modules/cohort-builder/server/cohort-creation/durable-job';
 import { VercelCreationRefinement } from '../vercelCreationRefinement';
 
 function fixture() {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../db/postgres/client';
 import { type RealtimeTransport } from './transport';
-import { type RealtimeEventEnvelope } from '@/src/server/domain/messaging/contracts';
+import { type RealtimeEventEnvelope } from '@/src/modules/messaging/server/messaging/contracts';
 
 export interface ClaimedDelivery {
   id: string;

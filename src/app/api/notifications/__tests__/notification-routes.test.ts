@@ -7,7 +7,7 @@ import { GET as getPrefs, PUT as updatePrefs } from '../preferences/route';
 import { POST as subscribePush, DELETE as unsubscribePush } from '../push/subscribe/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { notificationService } from '@/src/server/domain/notifications/notification.service';
+import { notificationService } from '@/src/modules/messaging/server/notifications/notification.service';
 
 vi.mock('server-only', () => ({}));
 
@@ -19,7 +19,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/notifications/notification.service', () => ({
+vi.mock('@/src/modules/messaging/server/notifications/notification.service', () => ({
   notificationService: {
     getUserNotifications: vi.fn(),
     markAllRead: vi.fn(),

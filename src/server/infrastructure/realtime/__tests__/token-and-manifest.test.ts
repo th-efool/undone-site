@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
 import * as jose from 'jose';
 import { tokenService } from '../token.service';
-import { manifestService } from '@/src/server/domain/messaging/manifest.service';
+import { manifestService } from '@/src/modules/messaging/server/messaging/manifest.service';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
 describe('tokenService', () => {

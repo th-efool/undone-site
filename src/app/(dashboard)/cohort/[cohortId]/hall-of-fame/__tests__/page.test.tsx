@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/cohort/public-cohort', () => ({
+vi.mock('@/src/modules/cohort/server/cohort/public-cohort', () => ({
   getPublicCohort: vi.fn(),
 }));
 
@@ -19,15 +19,15 @@ vi.mock('../../privateCohortCache', () => ({
   getPrivateCohortContext: vi.fn(),
 }));
 
-vi.mock('@/src/client/screens/cohort', () => ({
+vi.mock('@/src/modules/cohort/client/cohort', () => ({
   HallOfFame: (props: any) => <div data-testid="hall-of-fame" {...props} />,
 }));
 
 import HallOfFamePage, { metadata } from '../page';
 import { PrivateHallOfFame } from '../PrivateHallOfFame';
-import { getPublicCohort } from '@/src/server/domain/cohort/public-cohort';
+import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
 import { getPrivateCohortContext } from '../../privateCohortCache';
-import { NOINDEX_METADATA } from '@/src/server/domain/cohort/cohort-seo-render';
+import { NOINDEX_METADATA } from '@/src/modules/cohort/server/cohort/cohort-seo-render';
 
 describe('HallOfFame Page', () => {
   beforeEach(() => {

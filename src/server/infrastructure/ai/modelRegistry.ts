@@ -1,7 +1,7 @@
 import 'server-only';
 import { createGoogle } from '@ai-sdk/google';
 import type { LanguageModel } from 'ai';
-import { creationFailure } from '@/src/server/domain/cohort-creation/errors';
+import { creationFailure } from '@/src/modules/cohort-builder/server/cohort-creation/errors';
 
 export const DEFAULT_COHORT_MODEL = 'gemini-3.1-flash-lite';
 export function createCohortModel(config: { apiKey?: string; modelId?: string } = {

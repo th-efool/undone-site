@@ -1,6 +1,6 @@
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { acceptPdfUpload } from '@/src/server/infrastructure/db/postgres/cohort-pdf-upload';
-import { PDF_SOURCE_BYTES } from '@/src/server/domain/cohort-builder/source-policy';
+import { PDF_SOURCE_BYTES } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
 import { z } from 'zod';
 import { after } from 'next/server';

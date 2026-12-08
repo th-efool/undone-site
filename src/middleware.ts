@@ -1,5 +1,5 @@
 import { auth } from '@/src/server/infrastructure/auth/auth.edge';
-import { creationSignInUrl } from '@/src/shared/auth/returnTo';
+import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 
 export default auth((req) => {
   if (!req.auth) {

@@ -1,5 +1,5 @@
-import type { PomodoroPhase, PomodoroSettings } from '../screens/dashboard/studyroom/types';
-import { DEFAULT_POMODORO_SETTINGS } from '../screens/dashboard/studyroom/utils/pomodoroReducer';
+import type { PomodoroPhase, PomodoroSettings } from '../../modules/studyroom/client/studyroom/types';
+import { DEFAULT_POMODORO_SETTINGS } from '../../modules/studyroom/client/studyroom/utils/pomodoroReducer';
 
 export interface PomodoroStreakStats {
   completedFocusSessions: number;

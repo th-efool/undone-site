@@ -1,6 +1,6 @@
-import { sha256 } from '@/src/shared/cohort-builder/hash';
-import { formatYoutubeTimestamp } from '@/src/shared/cohort-builder/youtube-transcript';
-import type { ClientSourceExtraction } from '@/src/shared/cohort-builder/contracts';
+import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
+import { formatYoutubeTimestamp } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
+import type { ClientSourceExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 
 export interface TranscriptSegment {
   startMs: number;

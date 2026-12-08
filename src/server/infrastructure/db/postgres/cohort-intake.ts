@@ -2,11 +2,11 @@ import 'server-only';
 import { prisma as defaultPrisma } from './client';
 import { createPostgresInteractionRepository } from './repositories/interaction.repo';
 import { computePayloadHash, deterministicUuid } from 'interaction-builder/runtime';
-import { cohortIntakeSchema, initialCohort } from '@/src/shared/cohort-builder/intake';
-import { cohortDomain } from '@/src/server/domain/cohort-builder/domain';
-import { assertTextJobSchema, ensureJourneyStageSchema } from '@/src/server/domain/cohort-builder/text-schema-readiness';
-import { textDriver } from '@/src/server/domain/cohort-builder/text-driver';
-import { enqueueJourneyJobPlanInTransaction } from '@/src/server/domain/cohort-builder/journey-job-scheduler';
+import { cohortIntakeSchema, initialCohort } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+import { cohortDomain } from '@/src/modules/cohort-builder/server/cohort-builder/domain';
+import { assertTextJobSchema, ensureJourneyStageSchema } from '@/src/modules/cohort-builder/server/cohort-builder/text-schema-readiness';
+import { textDriver } from '@/src/modules/cohort-builder/server/cohort-builder/text-driver';
+import { enqueueJourneyJobPlanInTransaction } from '@/src/modules/cohort-builder/server/cohort-builder/journey-job-scheduler';
 
 /** One transaction reuses canonical actions and message scheduling, including their receipts/events. */
 export async function acceptCohortIntake(ownerId: string, input: unknown, prisma = defaultPrisma) {

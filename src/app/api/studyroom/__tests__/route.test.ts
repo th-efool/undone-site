@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   RoomNotFoundError,
   RoomForbiddenError,
-} from '@/src/shared/studyroom/contracts';
+} from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 vi.mock('server-only', () => ({}));
 
@@ -19,7 +19,7 @@ const hoisted = vi.hoisted(() => ({
   discoverRooms: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/studyroom/room-discovery.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/room-discovery.service', () => ({
   roomDiscoveryService: {
     discoverRooms: hoisted.discoverRooms,
   },
@@ -35,7 +35,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/repositories/studyRoom.repo', (
   },
 }));
 
-vi.mock('@/src/server/domain/messaging/rate-limiter.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/rate-limiter.service', () => ({
   rateLimiterService: {
     checkRoomJoinRateLimit: vi.fn().mockResolvedValue({ allowed: true, limit: 15, remaining: 14, resetSeconds: 60 }),
     checkRoomRenewRateLimit: vi.fn().mockResolvedValue({ allowed: true, limit: 20, remaining: 19, resetSeconds: 60 }),
@@ -45,7 +45,7 @@ vi.mock('@/src/server/domain/messaging/rate-limiter.service', () => ({
   },
 }));
 
-vi.mock('@/src/server/domain/studyroom/studyroom.service', () => ({
+vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.service', () => ({
   studyRoomService: {
     joinRoom: hoisted.joinRoom,
     renewLease: hoisted.renewLease,

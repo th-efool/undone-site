@@ -3,9 +3,9 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PlayMobile, TimelineScrubber, PlayMobileHeader, PlayMobileDock } from '../PlayMobile';
-import type { UsePlaybackResult } from '@/src/client/screens/dashboard/play/hooks/usePlayback';
-import type { FeedItem } from '@/src/shared/feed/feedEngine.types';
-import type { ChannelId } from '@/src/shared/curriculum/pedagogicalVector.types';
+import type { UsePlaybackResult } from '@/src/modules/cohort/client/play/hooks/usePlayback';
+import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
+import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 
 // Polyfill PointerEvent for jsdom if absent
 if (typeof window.PointerEvent === 'undefined') {

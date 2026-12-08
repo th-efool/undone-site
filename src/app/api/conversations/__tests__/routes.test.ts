@@ -7,7 +7,7 @@ import { POST as blockUser, DELETE as unblockUser } from '@/src/app/api/blocks/r
 import { POST as reportMessage } from '@/src/app/api/reports/route';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { conversationService } from '@/src/server/domain/messaging/conversation.service';
+import { conversationService } from '@/src/modules/messaging/server/messaging/conversation.service';
 
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
@@ -29,7 +29,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
   isSharedGuestAccount: vi.fn(),
 }));
 
-vi.mock('@/src/server/domain/messaging/conversation.service', () => ({
+vi.mock('@/src/modules/messaging/server/messaging/conversation.service', () => ({
   conversationService: {
     getUserConversations: vi.fn(),
     createDirectConversation: vi.fn(),

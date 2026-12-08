@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { generateText, NoObjectGeneratedError, Output } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
-import { modelOutput } from '@/src/shared/cohort-creation/__tests__/fixtures';
+import { modelOutput } from '@/src/modules/cohort-builder/shared/cohort-creation/__tests__/fixtures';
 import { creationOutputSchema } from '../creationOutputSchema';
-import { pedagogicalVectorSchema } from '@/src/shared/cohort-creation/pedagogical-vector';
-import { PEDAGOGICAL_DIMENSIONS } from '@/src/shared/curriculum/pedagogicalVector.types';
+import { pedagogicalVectorSchema } from '@/src/modules/cohort-builder/shared/cohort-creation/pedagogical-vector';
+import { PEDAGOGICAL_DIMENSIONS } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 
 const schema = z.strictObject({ groups: z.array(z.strictObject({ labels: z.array(z.string().min(1)).min(1).max(2) })).min(1).max(2) });
 describe('Google structured output compatibility', () => {

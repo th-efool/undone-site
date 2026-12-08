@@ -4,22 +4,22 @@ import { prisma } from './infrastructure/db/postgres/client';
 import { postgresInteractionRepo } from './infrastructure/db/postgres/repositories/interaction.repo';
 import { admitStalePendingMessages, bindAssistantLease } from './infrastructure/db/postgres/assistant-queue';
 import { runAssistantTurn, type InteractionRepository } from 'interaction-builder/runtime';
-import { createCohortAiTools } from './domain/cohort-builder/tools';
-import { cohortDomain } from './domain/cohort-builder/domain';
-import { advanceTextWorkspace } from './domain/cohort-builder/text-worker';
-import { textDriver } from './domain/cohort-builder/text-driver';
+import { createCohortAiTools } from '../modules/cohort-builder/server/cohort-builder/tools';
+import { cohortDomain } from '../modules/cohort-builder/server/cohort-builder/domain';
+import { advanceTextWorkspace } from '../modules/cohort-builder/server/cohort-builder/text-worker';
+import { textDriver } from '../modules/cohort-builder/server/cohort-builder/text-driver';
 import { createTextJobRuntime } from './infrastructure/db/postgres/text-job-runtime';
-import { cohortAssistantPrompt } from './domain/cohort-builder/context';
-import { selectedLessonForLatestTurn } from './domain/cohort-builder/selection';
-import { cohortWorkspaceSchema, type CohortWorkspace } from '@/src/shared/cohort-builder/contracts';
-import { settleModelTurnBudget } from './domain/cohort-builder/budget-policy';
+import { cohortAssistantPrompt } from '../modules/cohort-builder/server/cohort-builder/context';
+import { selectedLessonForLatestTurn } from '../modules/cohort-builder/server/cohort-builder/selection';
+import { cohortWorkspaceSchema, type CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { settleModelTurnBudget } from '../modules/cohort-builder/server/cohort-builder/budget-policy';
 import {
   recordWorkerHeartbeat,
   deregisterWorker,
   initWorkerSupervisionTables,
   ensureWorkerSupervisionTables,
   type SupervisionSql,
-} from './domain/cohort-builder/worker-supervision';
+} from '../modules/cohort-builder/server/cohort-builder/worker-supervision';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 export interface InteractionWorkerOptions {

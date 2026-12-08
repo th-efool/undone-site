@@ -3,7 +3,7 @@ import {
   decryptToken,
   GitHubGitDataClient,
 } from '@/src/server/infrastructure/github/personal-workspace';
-import { secureTimingSafeEqual } from '@/src/shared/personal-workspace/serialization';
+import { secureTimingSafeEqual } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import { resolveAuthUser, setVaultCookie } from '../../vault';
 import {
   getOAuthClientCredentials,
