@@ -1,4 +1,8 @@
-# Messaging and Centrifugo Subsystem
+# messaging — module memory
+
+> Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
+
+## Messaging and Centrifugo Subsystem
 
 Terse, path-first operational guide to the durable messaging backend, outbox dispatcher, Centrifugo v6 real-time distribution, rate limiting, and observability.
 
@@ -12,7 +16,7 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 
 ## 2. Key Paths & Source Files
 
-### Domain & Services (`src/server/domain/messaging/`)
+### Domain & Services (`src/modules/messaging/server/messaging/`)
 - `contracts.ts`: Canonical types, error classes (`MessagingForbiddenError`, `MessagingNotFoundError`, `MessagingConflictError`, `MessagingRateLimitError`), channel naming helpers.
 - `message.service.ts`: Send message, idempotent retry with `clientRequestId`, monotonic sequence numbering, content sanitization (4k char limit, null byte stripping).
 - `conversation.service.ts`: DMs and Group conversation creation, participants, roles, invitations, access generation advancement.
@@ -26,9 +30,8 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 ### Internal & Realtime Routes (`src/app/api/`)
 - `src/app/api/internal/messaging/health/route.ts`: Private subsystem health check (gated by `x-internal-secret`).
 - `src/app/api/internal/messaging/metrics/route.ts`: Prometheus scrape endpoint.
-- `src/app/api/centrifugo/subscribe/route.ts`: Centrifugo subscription proxy handler (verifies session, enrollment, access generation).
-- `src/app/api/centrifugo/publish/route.ts`: Centrifugo publish proxy handler.
-- `src/app/api/centrifugo/token/route.ts`: Client connection JWT token issuer.
+- `src/app/api/realtime/subscriptions/route.ts`: subscription authorization (verifies session, enrollment, access generation).
+- `src/app/api/realtime/token/route.ts`: Client connection JWT token issuer.
 - `src/app/api/community/channels/[channelId]/messages/route.ts`: Authenticated cohort community message send/list.
 
 ### SQL Schemas (`prisma/sql/messaging/`)
@@ -52,16 +55,16 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 
 ```bash
 # Focused messaging test suite
-npx vitest run src/server/domain/messaging/ src/app/api/internal/messaging/
+npx vitest run src/modules/messaging/server/messaging/ src/app/api/internal/messaging/
 
 # Individual suites
-npx vitest run src/server/domain/messaging/__tests__/message-durability.test.ts
-npx vitest run src/server/domain/messaging/__tests__/rate-limiter.test.ts
-npx vitest run src/server/domain/messaging/__tests__/chaos-and-faults.test.ts
-npx vitest run src/server/domain/messaging/__tests__/security-and-abuse.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/message-durability.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/rate-limiter.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/chaos-and-faults.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/security-and-abuse.test.ts
 npx vitest run src/app/api/internal/messaging/__tests__/health-and-metrics-routes.test.ts
-npx vitest run src/server/domain/messaging/__tests__/load-harness.test.ts
-npx vitest run src/server/domain/messaging/__tests__/readiness-probe.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/load-harness.test.ts
+npx vitest run src/modules/messaging/server/messaging/__tests__/readiness-probe.test.ts
 
 # Readiness probe
 npm run messaging:readiness
@@ -81,4 +84,4 @@ npm run messaging:load -- --tier=650 --seconds=2 --burst --worker-kill
 - Operational handoff & 12 mandatory runbooks: `docs/messaging-operational-release-package.md`
 - Full test ID matrix verified: AUTH-01 through LOAD-01 (43 acceptance test targets).
 - Implementing lead completion checklist: all 22 checklist items passed.
-- Active-channel polling: `src/client/screens/dashboard/message/hooks/useMessage.ts` polls messages every 2.5 seconds only while the document is visible, stops its timer on `visibilitychange` to hidden, and refreshes immediately when visible again. Poll requests are guarded against overlapping in-flight requests; studyroom lease renewal is a separate path and unchanged.
+- Active-channel polling: `src/modules/messaging/client/message/hooks/useMessage.ts` polls messages every 2.5 seconds only while the document is visible, stops its timer on `visibilitychange` to hidden, and refreshes immediately when visible again. Poll requests are guarded against overlapping in-flight requests; studyroom lease renewal is a separate path and unchanged.

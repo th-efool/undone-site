@@ -3,6 +3,7 @@
 Public marketing site ("A Day, Undone"), sections, motion system.
 
 Work from this folder: `cd src/modules/landing && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: landing

@@ -3,6 +3,7 @@
 Feed engine, personal feeds, channel preferences, explore, home dashboard.
 
 Work from this folder: `cd src/modules/feed-home && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: explore, home

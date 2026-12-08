@@ -1,27 +1,31 @@
-# Personal Workspace: Local-First Durability & GitHub Sync
+# notes — module memory
+
+> Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
+
+## Personal Workspace: Local-First Durability & GitHub Sync
 
 ## Authoritative Contracts & Evidence
-- Pre-plan validation evidence: [plans/local-first-github-sync-validation/](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/plans/local-first-github-sync-validation/)
+- Pre-plan validation evidence: [plans/local-first-github-sync-validation/](plans/local-first-github-sync-validation/)
   - `inventory.md` (E1): Legacy path inventory, unscoped localStorage keys, 10MB image stripping risk, missing GET canvas route.
   - `auth-host-assets.md` (E2): GitHub App OAuth PKCE in Next.js BFF, AES-256-GCM token storage, 3.0MB direct raw binary limit (4.5MB Vercel envelope with base64 expansion).
   - `vertical-slice.md` (E3): 9/9 passing concurrency and failure injection scenarios.
   - `contracts.md` (E4): Frozen schemas, CAS ref update rules, generational outbox ACKs, content-addressable asset deduplication.
   - `release-gates.md` (E5): Distinct R1 (offline edit), R1 Target (offline reopen), R2 (cross-device recovery + multi-device sync), R3 (checkpoints).
   - `handoff.md` (E6): FULL BUILD READY verdict.
-- Production Plan: [plans/undone-local-first-github-sync.md](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/plans/undone-local-first-github-sync.md)
+- Production Plan: [plans/undone-local-first-github-sync.md](plans/undone-local-first-github-sync.md)
 - Schema definitions: `plans/local-first-github-sync-validation/schemas/*.json` (notebook, note, asset, manifest, bundle).
 
 ## Production Subsystem Layout
-- **Shared Domain Contracts (`src/shared/personal-workspace/`):**
+- **Shared Domain Contracts (`src/modules/notes/shared/personal-workspace/`):**
   - `contracts.ts`: Authoritative TypeScript interfaces and Zod validation schemas for Notebooks, Notes (Canvas/Kanban/Markdown discriminated union), Assets, Outbox, Manifest, and Recovery Bundles.
   - `serialization.ts`: Deterministic canonical JSON serialization (`canonicalJsonStringify`), SHA-256 cryptographic hashing (`computeSha256`), and constant-time string equality (`secureTimingSafeEqual`).
   - `errors.ts`: Standardized error hierarchy (`WorkspaceError`, `ValidationError`, `CryptoError`, `StorageQuotaError`, `ConflictError`).
-- **Local Storage Engine (`src/client/personal-workspace/local/`):**
+- **Local Storage Engine (`src/modules/notes/client/personal-workspace/local/`):**
   - `database.ts`: Transactional IndexedDB engine (`workspace_${userId}`) with multi-store transactional rollback across 7 object stores (`notebooks`, `notes`, `assets`, `outbox`, `editor_buffers`, `conflicts`, `metadata`) and `TabLockCoordinator` (Web Locks API + BroadcastChannel fallback).
   - `repository.ts`: High-level atomic repository methods (`saveNotebookAtomic`, `saveCanvasNoteAtomic`, `saveKanbanNoteAtomic`), monotonic outbox generations, and failure recovery.
   - `facade.ts`: `LocalWorkspace` unified client facade with in-memory state projection and multi-tab sync.
   - `recovery.ts`: Offline JSON recovery bundle export and import with SHA-256 checksum verification.
-- **Client Sync Coordinator & UI (`src/client/personal-workspace/`):**
+- **Client Sync Coordinator & UI (`src/modules/notes/client/personal-workspace/`):**
   - `sync/coordinator.ts`: Background synchronizer orchestrating local outbox drain, remote pull, CAS 422 conflict branching, and online/offline event handling.
   - `hooks/useLocalWorkspace.ts`: React 19 hook providing reactive state (`notebooks`, `notes`, `activeNote`, `syncSummary`, `commands`).
   - `ui/sync-status-badge.tsx`: Accessible visual badge representing 11 sync states (`saved_locally`, `syncing`, `synced`, `conflict`, `offline`, etc.).
@@ -41,8 +45,8 @@
   - `vault.ts`: HTTP-only encrypted cookie parser, PostgreSQL database bridge (`prisma.account`), and environment fallback.
 
 ## Testing & Verification
-- Unit & Integration Test Suites: 12 files, 180 tests passing (`npx vitest run src/shared/personal-workspace src/client/personal-workspace src/server/infrastructure/github/personal-workspace src/app/api/personal-workspace`).
-- Live GitHub Sync Runner: `scripts/test-live-github-sync.ts` verified against live repository `suyanamoly/undone-notestest`.
+- Unit & Integration Test Suites: 12 files, 180 tests passing (`npx vitest run src/modules/notes/shared/personal-workspace src/modules/notes/client/personal-workspace src/server/infrastructure/github/personal-workspace src/app/api/personal-workspace`).
+- Live GitHub Sync Runner: (script since removed) verified against live repository `suyanamoly/undone-notestest`.
   - Live commit link: https://github.com/suyanamoly/undone-notestest/commit/c2fa6c08891760640b8f3f3d86e354d18c4bc865
   - Cross-device restore verified with 100% SHA-256 payload parity.
 
@@ -112,7 +116,7 @@
 - Identity: `vault.resolveAuthUser` honors `x-test-*` headers only under `NODE_ENV=test`; the `undone_local_user_id` cookie only outside production. Workspace tokens never use the NextAuth `account` table.
 - GitHub App flow requires `GITHUB_APP_CLIENT_SECRET`; installations are always verified via `/user/installations` (App-JWT discovery removed). Optional `GITHUB_APP_SLUG`.
 - Transient GitHub failures are typed: `GitHubUnavailableError` (connect flow) and `GitHubCredentialsUnavailableError` (vault). Routes answer 503 `github_unavailable`; never "disconnected" or "0 repos".
-- Popup results: `src/client/personal-workspace/github/connect-popup.ts` + `CONNECT_RESULT_NOTIFY_JS` (postMessage + BroadcastChannel `undone-gh-connect`).
+- Popup results: `src/modules/notes/client/personal-workspace/github/connect-popup.ts` + `CONNECT_RESULT_NOTIFY_JS` (postMessage + BroadcastChannel `undone-gh-connect`).
 - Publish deletes only records named by explicit delete mutations and merges the previous manifest (stale tabs can't delete others' notes).
 - Local DB: no silent in-memory fallback; `LocalPersistenceError` + `getPersistenceError()` blocks sync. Outbox generations are seeded from stored entries.
 - Correction to earlier sections: PKCE and multi-tab single-writer sync are **not** implemented yet (Phase 1B / Phase 3).

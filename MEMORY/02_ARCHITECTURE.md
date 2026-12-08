@@ -1,0 +1,51 @@
+# Undone — Architecture
+
+> Owns: `src/modules/`, `src/app/`, `src/server/infrastructure/`, `src/client/components/`, `src/shared/lib`, `src/shared/api`, `packages/`, `prisma/` · Related: [05_BUILD_TEST_AND_GOTCHAS.md](05_BUILD_TEST_AND_GOTCHAS.md)
+
+## Hot Facts
+- One Next.js 16 App Router app (React 19, TS), one Vercel deploy. "Modules" are folders with enforced import rules, not separate services.
+- Feature code: `src/modules/<module>/{client,server,shared}/`. Each module has `CLAUDE.md` (auto-loaded when Claude runs there) and maybe `MEMORY.md` (on demand).
+- Cross-module imports: only another module's `shared/`. `eslint.config.mjs` warns on `@/src/modules/<other>/{client,server}/**`.
+- Routes must stay in `src/app/` (Next.js rule) and should be thin wrappers over module code.
+- Import alias: `@/` = repo root (so `@/src/modules/...`).
+- Postgres via Prisma 7 (`prisma/schema.prisma`, raw SQL migrations in `prisma/sql/`), MongoDB via Mongoose (`src/server/database/mongo`, `src/server/infrastructure/db`).
+- Workspace packages: `packages/interaction-builder` (git submodule, durable runtime/store), `packages/notes-board` (canvas/kanban UI), `packages/mobile` (Capacitor).
+
+## 1. Modules
+| Module | Owns | Notes |
+| :--- | :--- | :--- |
+| landing | marketing site | depends on cohort-builder/shared |
+| cohort-builder | creation studio, curriculum, intake, source pipeline, PDF/web workers | largest module (~300 files) |
+| cohort | cohort viewer, `/play`, progress, chunking/vector scoring | imports cohort-builder server (aiCache) — known boundary warning |
+| feed-home | feed engine, explore, home dashboard | reads cohort + cohort-builder |
+| messaging | conversations, outbox, Centrifugo, notifications, attachments | studyroom imports it for room chat |
+| studyroom | rooms, presence, ambient audio | |
+| notes | personal workspace, GitHub sync | uses `packages/notes-board` |
+| auth-user | sign-in screens, user domain | Auth.js wiring stays in platform |
+
+Boundary warnings still present (~45 files): run `npx eslint src/modules` to list them. Fix by moving the shared contract into the target module's `shared/` or `src/shared/`.
+
+## 2. Platform (shared by all modules)
+| Area | Path |
+| :--- | :--- |
+| AI clients, prompts | `src/server/infrastructure/ai` |
+| Auth.js config, JWT/permission caches | `src/server/infrastructure/auth` |
+| Postgres / Mongo clients | `src/server/infrastructure/db` |
+| Realtime (Centrifugo dispatcher) | `src/server/infrastructure/realtime` |
+| GitHub, storage, connectors, logging, workflows | `src/server/infrastructure/*` |
+| Design system / global UI | `src/client/components/ui`, `src/client/components/global` |
+| Global CSS + tokens | `src/app/globals.css`, `src/app/styles/` |
+| Cross-cutting shared utils / API types | `src/shared/lib`, `src/shared/api` |
+
+## 3. Processes
+| Process | Entry | Command |
+| :--- | :--- | :--- |
+| Web app | `src/app` | `npm run dev` |
+| General worker | `src/server/worker.ts` | `npm run worker` |
+| Interaction worker | `src/server/interaction-worker.ts` | `npm run interaction:worker` |
+| Messaging outbox worker | `src/server/messaging-worker.ts` | `npm run messaging:worker` |
+| Centrifugo | `infra/centrifugo/` | docker compose |
+
+## Gotchas
+- **Moving a module file breaks `new URL('../..', import.meta.url)` / `path.join(__dirname, …)` strings** → codemods only fix import specifiers → grep moved files for relative string paths and recount `../`.
+- **`next.config.ts` lists worker file paths** (`pdf-parser.worker.mjs`, `source-web.worker.mjs`) → update them when moving cohort-builder files.

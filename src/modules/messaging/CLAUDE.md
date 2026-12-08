@@ -3,6 +3,7 @@
 DMs/conversations, Centrifugo realtime, notifications, attachments, messaging worker.
 
 Work from this folder: `cd src/modules/messaging && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: message

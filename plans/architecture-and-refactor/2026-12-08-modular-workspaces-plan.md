@@ -1,5 +1,7 @@
 # Modular workspaces plan (cut Claude cost per task)
 
+> **Implemented 2026-12-08 (simplified):** modules are folders under `src/modules/<m>/{client,server,shared}` in the single tsconfig, not separate npm workspaces. `platform/*` was not moved; platform stays in `src/server/infrastructure`, `src/client/components`, `src/shared/lib`. Boundary lint is warn-level. Current truth lives in `MEMORY/02_ARCHITECTURE.md`; the sections below are the original proposal.
+
 ## Problem
 Simple tasks burn credits because every session starts at repo root:
 - `MEMORY/` is ~310 KB and AGENTS.md tells agents to read it first.

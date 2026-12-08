@@ -3,6 +3,7 @@
 Study rooms, ambient audio engine (Web Audio), presence.
 
 Work from this folder: `cd src/modules/studyroom && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: studyroom

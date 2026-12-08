@@ -3,6 +3,7 @@
 Cohort creation studio, curriculum planning, intake, text/source pipeline, workers.
 
 Work from this folder: `cd src/modules/cohort-builder && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: cohortBuilder

@@ -1,4 +1,8 @@
-# Studyroom operational memory
+# studyroom — module memory
+
+> Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
+
+## Studyroom operational memory
 
 > **Maintenance requirement for agents:** Update this file in the same change whenever you change Studyroom behavior, permissions, data ownership, realtime delivery, costs, or verification. Record the affected entry points, the new behavior, and the check that verified it. When closing an audit finding, cite its ID and the revision or test that demonstrates closure.
 
@@ -8,16 +12,16 @@ At revision `3aab4162` on 2026-11-05, the audit found 14 high- and 13 medium-sev
 
 ## Follow a user through the system
 
-Paths in the table use three roots: **UI** = `src/client/screens/dashboard/studyroom/`, **API** = `src/app/api/studyroom/`, **domain** = `src/server/domain/studyroom/`.
+Paths in the table use three roots: **UI** = `src/modules/studyroom/client/studyroom/`, **API** = `src/app/api/studyroom/`, **domain** = `src/modules/studyroom/server/studyroom/`.
 
 | Operation | Production entry points and boundaries |
 |---|---|
 | Discover and create | `src/app/(dashboard)/studyroom/page.tsx` → UI `StudyRoomScreen.tsx`, `components/CreateRoomModal.tsx` → API `route.ts` (query-backed directory), `cohorts/route.ts`, `rooms/route.ts` → domain `room-discovery.service.ts`, `room-management.service.ts`. Creation provisions the room, chat channel, room stream, environment and audit record in one transaction. The unparameterized directory GET follows a separate cached legacy path. |
 | Enter, leave or switch tabs | `src/app/(dashboard)/studyroom/[roomSlug]/page.tsx` → UI `room/RoomScreen.tsx`, `hooks/useRoomOrchestration.ts` → `src/client/repositories/studyRoomRepository.ts` → bootstrap, join, renew, leave and sync → domain `studyroom.service.ts`. A participant row identifies the user's selected room. Tab leases carry expiry and assignment generation. Count distinct live users for seats. The stage uses useRoomOrchestration; useRoomLifecycle is an older hook. |
 | Change room or authority | UI `components/RoomSettingsModal.tsx`, `room/components/ParticipantActionsMenu.tsx` → slug-scoped lifecycle, controllers, restrictions, participant removal, ownership-transfer and audit routes. Domain `studyroom.policy.ts` defines eligibility, capabilities, hierarchy and quotas. `room-management.service.ts` owns settings/lifecycle/bootstrap. `room-governance.service.ts` owns roles, moderation and handoff. |
-| Receive peer changes | `src/client/realtime/RealtimeContext.tsx` and `subscription-registry.ts` manage the socket and channel handlers. Domain mutations write events and pending deliveries. `src/server/messaging-worker.ts` dispatches them. `src/server/domain/messaging/{manifest,proxy-auth}.service.ts` build subscriptions and authorize subscribe/refresh. Room events, room chat and the personal timer use separate streams. [Transport and worker memory](messaging-and-centrifugo.md) |
+| Receive peer changes | `src/client/realtime/RealtimeContext.tsx` and `subscription-registry.ts` manage the socket and channel handlers. Domain mutations write events and pending deliveries. `src/server/messaging-worker.ts` dispatches them. `src/modules/messaging/server/messaging/{manifest,proxy-auth}.service.ts` build subscriptions and authorize subscribe/refresh. Room events, room chat and the personal timer use separate streams. [Transport and worker memory](messaging-and-centrifugo.md) |
 | Shared vs personal state | UI `hooks/useRoomRoster.ts`, `useRoomChat.ts`, `useRoomSprint.ts`, `useSharedEnvironment.ts` consume presence, public goals, messages, group sprint, scene and music/soundscape selection. Domain `sprint.service.ts` and `environment.service.ts` persist shared controls. Personal Pomodoro uses `usePomodoro.ts`, `session.service.ts` and the user's own stream. Personal mute and audio rendering run locally via `useAmbientPlayback.ts` and `utils/ambientEngine.ts`. The session panel also uses the unified task store. |
-| Contracts, storage and operations | `src/shared/studyroom/contracts.ts` defines DTOs, roles and limits. Check `prisma/schema.prisma` and `prisma/sql/messaging/studyroom-phase1-product-foundation.sql` for persisted constraints and legacy data. Domain `studyroom-metrics.service.ts` and `studyroom-rollout.service.ts` contain operational helpers. Inspect their actual callers when assessing deployment. |
+| Contracts, storage and operations | `src/modules/studyroom/shared/studyroom/contracts.ts` defines DTOs, roles and limits. Check `prisma/schema.prisma` and `prisma/sql/messaging/studyroom-phase1-product-foundation.sql` for persisted constraints and legacy data. Domain `studyroom-metrics.service.ts` and `studyroom-rollout.service.ts` contain operational helpers. Inspect their actual callers when assessing deployment. |
 
 ## Authority contract
 
@@ -47,7 +51,7 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 2. **Schema & Client updated**: `prisma/schema.prisma` augmented with `RoomParticipant.publicGoal`; Prisma client generated to `generated/prisma` (v7.9.1). SQL hardening script placed at `prisma/sql/messaging/studyroom-membership-hardening.sql`.
 3. **Automated verification (V1)**:
    - `vitest run studyroom --maxWorkers=4`: 66 passed, 1 skipped, 561 passed tests (0 failed).
-   - `vitest run src/server/domain/messaging/__tests__`: 13 passed, 112 passed tests (0 failed; test double in `phase7-persistent-room-chat.test.ts` aligned with `hasRoomAccess` lease requirement).
+   - `vitest run src/modules/messaging/server/messaging/__tests__`: 13 passed, 112 passed tests (0 failed; test double in `phase7-persistent-room-chat.test.ts` aligned with `hasRoomAccess` lease requirement).
    - `tsc --noEmit --pretty false`: 0 type errors.
    - `npm run build`: Next.js 16.2.11 production build succeeded, 52/52 static pages generated.
 4. **Pending gates (V2–V8)**:
@@ -61,16 +65,16 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 [QA execution guide](../plans/studyroom/IdiotHandOffGuide-QA-Corrections.md) was executed on 2026-11-06 via `sub-agent-orchestrator` and `idiot-hand-off-manager`:
 1. **Applied 6 files** via `.tmp/apply-studyroom-qa.cjs` (postimages verified):
    - `src/client/realtime/subscription-registry.ts` (routes Centrifuge codes 103 and 1 via unsubscribed context to revocation).
-   - `src/client/screens/dashboard/studyroom/hooks/loadChatCatchup.ts` (new helper: backwards chronological pagination via ID cursors, loop cycle detection, room departure cancellation).
-   - `src/client/screens/dashboard/studyroom/hooks/useRoomChat.ts` (integrates catchup helper).
-   - `src/client/screens/dashboard/studyroom/hooks/useRoomRoster.ts` (invalidation + 200ms coalesced reload on goal/roster events to prevent stale HTTP rollback).
+   - `src/modules/studyroom/client/studyroom/hooks/loadChatCatchup.ts` (new helper: backwards chronological pagination via ID cursors, loop cycle detection, room departure cancellation).
+   - `src/modules/studyroom/client/studyroom/hooks/useRoomChat.ts` (integrates catchup helper).
+   - `src/modules/studyroom/client/studyroom/hooks/useRoomRoster.ts` (invalidation + 200ms coalesced reload on goal/roster events to prevent stale HTTP rollback).
    - `src/server/infrastructure/db/postgres/repositories/community.repo.ts` (adds id DESC secondary sort for deterministic cursor pagination).
-   - `src/client/screens/dashboard/studyroom/__tests__/qa-recovery.test.tsx` (new test suite).
+   - `src/modules/studyroom/client/studyroom/__tests__/qa-recovery.test.tsx` (new test suite).
 2. **Focused QA regressions (V1)**:
-   - `vitest run src/client/screens/dashboard/studyroom/__tests__/qa-recovery.test.tsx`: 8 passed, 0 failed.
+   - `vitest run src/modules/studyroom/client/studyroom/__tests__/qa-recovery.test.tsx`: 8 passed, 0 failed.
 3. **Broad QA regressions & build (V2)**:
    - `vitest run studyroom --maxWorkers=4`: 67 passed, 1 skipped (569 passed, 0 failed).
-   - `vitest run src/server/domain/messaging/__tests__ src/client/realtime`: 14 passed (118 passed, 0 failed).
+   - `vitest run src/modules/messaging/server/messaging/__tests__ src/client/realtime`: 14 passed (118 passed, 0 failed).
    - `tsc --noEmit --pretty false`: 0 type errors.
    - `npm run build`: Production Next.js build clean (52/52 static pages).
 4. **Remaining original release gates**:

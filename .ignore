@@ -1,0 +1,13 @@
+# ripgrep / Claude search ignores (files stay tracked in git)
+MEMORY/archive/
+research/
+motion-studio/
+motion-studio-trailer/
+generated/
+.agents/
+src/client/archive/
+src/app/_archived_pages/
+public/videos/
+public/media/
+package-lock.json
+*.tsbuildinfo

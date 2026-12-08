@@ -3,6 +3,7 @@
 Local-first notes / personal workspace, GitHub sync, offline storage.
 
 Work from this folder: `cd src/modules/notes && claude`. Stay inside it unless a task names another path.
+Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: notes, personal-workspace

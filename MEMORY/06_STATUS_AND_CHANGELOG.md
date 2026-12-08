@@ -1,0 +1,17 @@
+# Undone — Status & Changelog
+
+## 1. Current Status
+- **Phase**: modular layout landed on `refactor/modular-modules`. Landing redesign WIP lives on `landing-redesign`.
+- **Last verified**: 2026-12-08: `tsc` clean. Vitest has no new failures vs baseline (5 files known failing, see 05 §2).
+- **Known broken / blocked**: ~45 cross-module boundary warnings; notes-sync refactor in progress (`plans/notes-sync/`).
+- **Next up**: clear boundary warnings module by module, then flip the rule to `error`.
+
+## 2. Milestones
+- [x] Feature code grouped into `src/modules/*` with per-module docs
+- [ ] Zero cross-module boundary warnings
+- [ ] Notes reliability refactor (Phase 1B+)
+
+## 3. Changelog
+<!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
+- 2026-12-08 — Moved 29 feature dirs into 8 modules under `src/modules/`, added module CLAUDE.md, boundary lint (warn) and read-deny settings — verified by tsc + vitest
+- 2026-12-08 — MEMORY bootstrapped by idiot-memory: numbered index, feature memories moved to module `MEMORY.md`, meta-issue/chat dumps archived

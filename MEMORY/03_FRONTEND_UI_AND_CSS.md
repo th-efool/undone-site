@@ -1,16 +1,26 @@
-# Unified CSS Architecture & Design Token Contract
+# Undone — Frontend UI & CSS
+
+> Owns: `src/app/globals.css`, `src/app/styles/`, `src/client/components/ui/`, `src/client/config/routeThemeConfig.ts` · Related: [02_ARCHITECTURE.md](02_ARCHITECTURE.md)
+
+## Hot Facts
+- Layer order: `@layer theme, base, vendor, components, utilities, overrides;` (top of `globals.css`).
+- All tokens are `--ud-*` in `src/app/styles/tokens.css`; legacy names are one-way aliases only.
+- Radix portals must sit inside `.ud-dialog-portal` / `.ud-popover-portal` or dark routes render light.
+- Banned Tailwind v3 phantom classes: `animate-in`, `fade-in`, `slide-in-from-*`.
+- Dark routes come from `routeThemeConfig.ts`; keep the pre-hydration script in `src/app/layout.tsx` aligned.
+- Tests: `npx vitest run src/app/styles/__tests__/ src/client/components/ui/__tests__/`.
 
 ## Authoritative Files & Layout
-- Global Stylesheet Entry: [`src/app/globals.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/globals.css)
-- Canonical Design Tokens: [`src/app/styles/tokens.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/tokens.css)
-- CSS Reset & Base Constraints: [`src/app/styles/reset.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/reset.css)
-- Form Controls Baseline: [`src/app/styles/forms.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/forms.css)
-- Typography Scale & Primitives: [`src/app/styles/typography.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/typography.css)
-- Layout Grid & Containers: [`src/app/styles/layout.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/layout.css)
-- Button Base Layer: [`src/app/styles/buttons.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/buttons.css)
-- Accessibility & Motion Overrides: [`src/app/styles/accessibility.css`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/styles/accessibility.css)
-- UI Primitives Library: [`src/client/components/ui/`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/components/ui/)
-- Route Theme Configuration: [`src/client/config/routeThemeConfig.ts`](file:///d:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/config/routeThemeConfig.ts)
+- Global Stylesheet Entry: [`src/app/globals.css`](src/app/globals.css)
+- Canonical Design Tokens: [`src/app/styles/tokens.css`](src/app/styles/tokens.css)
+- CSS Reset & Base Constraints: [`src/app/styles/reset.css`](src/app/styles/reset.css)
+- Form Controls Baseline: [`src/app/styles/forms.css`](src/app/styles/forms.css)
+- Typography Scale & Primitives: [`src/app/styles/typography.css`](src/app/styles/typography.css)
+- Layout Grid & Containers: [`src/app/styles/layout.css`](src/app/styles/layout.css)
+- Button Base Layer: [`src/app/styles/buttons.css`](src/app/styles/buttons.css)
+- Accessibility & Motion Overrides: [`src/app/styles/accessibility.css`](src/app/styles/accessibility.css)
+- UI Primitives Library: [`src/client/components/ui/`](src/client/components/ui/)
+- Route Theme Configuration: [`src/client/config/routeThemeConfig.ts`](src/client/config/routeThemeConfig.ts)
 
 ## Cascade Layer Hierarchy
 Layer ordering is declared strictly at the top of `globals.css`:
@@ -65,7 +75,7 @@ Tailwind CSS v4 replaces old Tailwind v3 plugins. Phantom classes that emit 0 CS
 ## Testing & Verification Commands
 - Style & Token Unit Suites: `npx vitest run src/app/styles/__tests__/` (7 files, 98 tests).
 - UI Primitives & Components Suite: `npx vitest run src/client/components/ui/__tests__/` (16 tests).
-- Route & Shell Integration Suites: `npx vitest run src/app/styles/ src/client/components/ui/ src/client/components/global/ src/client/personal-workspace/ui/ src/client/screens/dashboard/` (81 files, 625 tests passing).
+- Route & Shell Integration Suites: `npx vitest run src/app/styles/ src/client/components/ui/ src/client/components/global/ src/modules/notes/client/personal-workspace/ui/ src/client/screens/dashboard/` (81 files, 625 tests passing).
 - Production Build: `npm run build` (Prisma code generation, webpack compile, static page generation).
 
-- `src/client/screens/landing/Hero/Hero.module.css`: hero creates an isolated clipped stacking context; central wrapper must not create a higher stacking context around the carousel. Interactive content layers at 10, collages at 6 and featured strip at 2. This lets edge cards pass behind collage papers while the composer stays usable. Keep banner within the outer collage column to avoid suggestion-card overlap.
+- `src/modules/landing/client/landing/Hero/Hero.module.css`: hero creates an isolated clipped stacking context; central wrapper must not create a higher stacking context around the carousel. Interactive content layers at 10, collages at 6 and featured strip at 2. This lets edge cards pass behind collage papers while the composer stays usable. Keep banner within the outer collage column to avoid suggestion-card overlap.
