@@ -337,10 +337,10 @@ export class SyncCoordinator {
       const hashesMatch = <T extends { id: string }>(
         records: T[],
         entries: Array<{ id: string; hash: string }>,
-      ) => records.every((record) => {
-        const entry = entries.find((candidate) => candidate.id === record.id);
-        return entry?.hash === computeSha256(canonicalJsonStringify(record));
-      });
+      ) => {
+        const hashById = new Map(entries.map((entry) => [entry.id, entry.hash]));
+        return records.every((record) => hashById.get(record.id) === computeSha256(canonicalJsonStringify(record)));
+      };
       if (
         !hashesMatch(parsedNotebooks.data, verifiedManifest.notebooks) ||
         !hashesMatch(parsedNotes.data, verifiedManifest.notes)
