@@ -88,7 +88,20 @@ See "Next steps" below. Items finished in Phase 1 are listed under "Phase 1 prog
   - **Blocked on the repo owner:** the GitHub App registration's callback/setup URLs must be updated first. Ask the user before deleting routes.
   - The modal's "OAuth" button still uses the legacy `oauth/authorize` flow.
 
-## 6. Next steps
+### Phase 1 part B — DONE (`fe208e29`): G14, G15, G19, G21, G9 configHealth, G22. D4 still blocked (see above).
+### Phases 2–3 — DONE (`2fef7a54`): IndexedDB single source of truth, legacy import-once, Mongo mirrors removed (410), delta saves, cross-tab rehydrate, Web Locks sync leader, jittered backoff, `since`/unchanged pull, truncated-tree walk.
+### Phase 4 — DONE (`52087f13`): kanban commit/echo/handler fixes, canvas mousemove listener (U16).
+### Phase 5 — PARTIAL: MEMORY updated (D5). Baseline: 350 tests passing, tsc clean.
+
+### Deferred / remaining (next agent)
+- **D4** legacy `oauth/*` + PAT `connect` deletion — blocked on App registration URLs; ask the user first.
+- **D2** `src/client/screens/dashboard/notes/validation/` is still imported by 4 tests in `src/client/personal-workspace/**/__tests__`; move `fixtures.ts` into a test folder, then delete.
+- **D1** `TabLockCoordinator` lock logic possibly redundant with `sync/leader.ts`; its channel still broadcasts.
+- **S5/S6** delta publish + separate asset upload; **S10** conflicts UI; **S14** hashing worker; **U18** component splits.
+- **U13/U14** skeletons skipped: conflicts with the existing "no skeletons" product decision (Issue 4 tests).
+- Push to `origin` returns 403 for `pikachu-monkey`; branch `notes-refactor` is local until someone with write access pushes.
+
+## 6. Next steps (original)
 1. Finish Phase 1 part B (list above). Original recommended order, for reference:
    1. `githubFetch` with timeouts (G5);
    2. a result type for installation repos with pagination (G6);
