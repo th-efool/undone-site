@@ -52,13 +52,13 @@ describe('Landing Continuation Sections (S1–S8)', () => {
       expect(container.querySelector(`section#${id}`)).not.toBeNull();
     }
 
-    expect(screen.getByText(/Courses expect two free hours/i)).toBeTruthy();
-    expect(screen.getByText(/Match your moment\./i)).toBeTruthy();
-    expect(screen.getByText(/Your material doesn't need to be short\./i)).toBeTruthy();
-    expect(screen.getByText(/The secret wasn’t shorter videos\./i)).toBeTruthy();
-    expect(screen.getByText(/Never stall out on a/i)).toBeTruthy();
-    expect(screen.getByText(/Four moments that used to/i)).toBeTruthy();
-    expect(screen.getByText(/Finish courses you put off/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /You saved it\. You never finished it\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /You finish a feed\. You quit a course\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Match your moment\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Undone turns your saved courses into a feed\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Hit a heavy lecture\? It comes back later\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Open it any time\. It knows what's next\./i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /The course you abandoned, finished\./i })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'FAQ' })).toBeTruthy();
   });
 

@@ -414,3 +414,44 @@
     }
   }
 }
+
+/* ---- Shared visual vocabulary: course bar, slices, moments (see vocab.tsx) ---- */
+@layer components {
+  .lx-root {
+    --lx-moment-go: #2f6bff;
+    --lx-moment-go-soft: #e3ecff;
+    --lx-moment-break: #e39a00;
+    --lx-moment-break-soft: #fff1cc;
+    --lx-moment-tired: #6a4bd8;
+    --lx-moment-tired-soft: #ece4ff;
+    --lx-moment-curious: #0e9f7e;
+    --lx-moment-curious-soft: #dcf5ee;
+    --lx-bar: #16163f;
+    --lx-bar-hi: #2a2a6b;
+  }
+
+  .lx-moment { display: inline-flex; align-items: center; gap: 0.45em; font-family: var(--lx-font-mono); font-weight: 600; color: var(--lx-fg); }
+  .lx-moment[data-moment='go'] { --m: var(--lx-moment-go); --m-soft: var(--lx-moment-go-soft); }
+  .lx-moment[data-moment='break'] { --m: var(--lx-moment-break); --m-soft: var(--lx-moment-break-soft); }
+  .lx-moment[data-moment='tired'] { --m: var(--lx-moment-tired); --m-soft: var(--lx-moment-tired-soft); }
+  .lx-moment[data-moment='curious'] { --m: var(--lx-moment-curious); --m-soft: var(--lx-moment-curious-soft); }
+  .lx-moment__disc {
+    display: grid; place-items: center; width: var(--d, 2.5rem); height: var(--d, 2.5rem); border-radius: 999px;
+    color: var(--m); background: var(--m-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--m) 22%, transparent);
+    transition: transform var(--lx-base) var(--lx-ease-out), background var(--lx-base) var(--lx-ease-out), color var(--lx-base) var(--lx-ease-out), box-shadow var(--lx-base) var(--lx-ease-out);
+  }
+  .lx-moment__disc svg { width: 46%; height: 46%; }
+  .lx-moment--sm { --d: 1.85rem; font-size: 0.78rem; }
+  .lx-moment--md { --d: 2.5rem; font-size: 0.9rem; }
+  .lx-moment--lg { --d: 3.4rem; font-size: 1.05rem; }
+  .lx-moment[data-active='true'] .lx-moment__disc { color: #fff; background: var(--m); transform: scale(1.08); box-shadow: 0 6px 18px -6px var(--m); }
+
+  /* The course bar: one long saved video. Width communicates length. */
+  .lx-bar { position: relative; height: var(--h, 2.75rem); border-radius: 12px; background: linear-gradient(180deg, var(--lx-bar-hi), var(--lx-bar)); box-shadow: 0 10px 30px -14px rgb(14 23 56 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.12); color: #f6f1e7; }
+  .lx-slice { position: relative; height: var(--h, 2.75rem); border-radius: 10px; background: linear-gradient(180deg, var(--lx-bar-hi), var(--lx-bar)); box-shadow: 0 8px 20px -12px rgb(14 23 56 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.12); color: #f6f1e7; }
+  .lx-slice[data-moment] { box-shadow: 0 8px 20px -10px var(--m), inset 0 0 0 2px var(--m); }
+  .lx-slice[data-moment='go'] { --m: var(--lx-moment-go); }
+  .lx-slice[data-moment='break'] { --m: var(--lx-moment-break); }
+  .lx-slice[data-moment='tired'] { --m: var(--lx-moment-tired); }
+  .lx-slice[data-moment='curious'] { --m: var(--lx-moment-curious); }
+}

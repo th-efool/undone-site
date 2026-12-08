@@ -503,3 +503,17 @@
     font-size: 0.78rem;
   }
 }
+
+/* Real video frames: the slide and the side peeks are plain images. */
+.frameCard {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #05060c;
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.7);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+.frameImage { object-fit: cover; }
+.peekImage { object-fit: cover; opacity: 0.55; filter: saturate(0.8); }

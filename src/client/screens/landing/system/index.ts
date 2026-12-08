@@ -11,3 +11,4 @@ export {
   useIsClient,
 } from './hooks';
 export { useSceneProgress, useTravelProgress, mapRange } from './useSceneProgress';
+export { MOMENTS, MOMENT_BY_ID, MomentBadge, type Moment, type MomentId, type MomentBadgeProps } from './vocab';

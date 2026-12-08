@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import React, { useRef, useState, type KeyboardEvent } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, m, useTransform } from 'framer-motion';
@@ -49,8 +50,6 @@ const MOOD_OPTIONS: MoodOption[] = [
 
 const PROGRESS_PILLS = [0, 1, 2, 3, 4, 5];
 const PILL_PITCH = 34; // pill width 28 + gap 6
-const DIAGRAM_LABEL =
-  'Distributed systems scaling architecture diagram: three clients connect through a load balancer to three application server replicas sharing one database';
 const DIAL_SPRING = { type: 'spring' as const, stiffness: 260, damping: 22 };
 
 function MoodIcon({ index, size }: { index: number; size: number }) {
@@ -86,160 +85,20 @@ function MoodIcon({ index, size }: { index: number; size: number }) {
   }
 }
 
-// Deterministic wireframe ridge lines for the left peek.
-const WIREFRAME_ROWS = Array.from({ length: 18 }, (_, rowIdx) => {
-  const baseY = 58 + rowIdx * 10.5;
-  const points: string[] = [];
-  for (let col = 0; col <= 16; col += 1) {
-    const x = col * 7.5;
-    const normX = col / 16;
-    const peak1 = Math.exp(-Math.pow((normX - 0.34) * 3.8, 2)) * 34;
-    const peak2 = Math.exp(-Math.pow((normX - 0.72) * 4.5, 2)) * 18;
-    const wave = Math.sin(normX * Math.PI * 3 + rowIdx * 0.45) * 4.5;
-    const attenuation = 1 - rowIdx * 0.032;
-    const y = baseY - (peak1 + peak2 + wave) * Math.max(0.25, attenuation);
-    points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-  }
-  return { id: rowIdx, d: `M${points.join(' L')}`, opacity: (0.16 + Math.sin((rowIdx / 17) * Math.PI) * 0.42).toFixed(2) };
-});
+/** Real frames from saved YouTube videos. The player shows them as-is; nothing is drawn on top. */
+const FRAMES = [
+  '/images/landing/player/hashing-ring.jpg',
+  '/images/landing/player/lecture-intro.jpg',
+  '/images/landing/player/ten-min-hashing.jpg',
+  '/images/landing/player/load-balancing-basics.jpg',
+  '/images/landing/player/load-balancers-deep.jpg',
+] as const;
 
-// Blurred code lines for the right peek.
-const CODE_LINES = [
-  { y: 20, x: 18, w: 38, o: 0.45 },
-  { y: 31, x: 26, w: 54, o: 0.35 },
-  { y: 42, x: 26, w: 42, o: 0.3 },
-  { y: 53, x: 34, w: 62, o: 0.38 },
-  { y: 64, x: 34, w: 48, o: 0.28 },
-  { y: 75, x: 26, w: 28, o: 0.32 },
-  { y: 92, x: 18, w: 46, o: 0.4 },
-  { y: 103, x: 26, w: 68, o: 0.34 },
-  { y: 114, x: 26, w: 52, o: 0.3 },
-  { y: 125, x: 34, w: 60, o: 0.36 },
-  { y: 136, x: 34, w: 36, o: 0.32 },
-  { y: 147, x: 26, w: 44, o: 0.28 },
-  { y: 164, x: 18, w: 56, o: 0.35 },
-  { y: 175, x: 26, w: 64, o: 0.3 },
-  { y: 186, x: 26, w: 40, o: 0.26 },
-  { y: 197, x: 18, w: 32, o: 0.24 },
-];
+/** Frame shown for each dial position (same order as MOOD_OPTIONS); prev/next frames peek at the sides. */
+const FRAME_FOR_MOOD = [1, 4, 2, 3] as const;
 
-const SVG_FONT = 'var(--lx-font-body), sans-serif';
-
-/** Architecture diagram. When `drawn` flips true, nodes pop in and wires draw (CSS). */
-function Diagram({ drawn }: { drawn: boolean }) {
-  const node = (i: number) => ({ className: styles.node, style: { ['--d' as string]: i } });
-  const wire = (i: number) => ({ className: styles.wire, pathLength: 1, style: { ['--d' as string]: i } });
-
-  return (
-    <svg
-      className={styles.diagramSvg}
-      data-drawn={drawn ? 'true' : 'false'}
-      viewBox="0 0 740 245"
-      fill="none"
-      role="img"
-      aria-label={DIAGRAM_LABEL}
-    >
-      {[24, 96, 168].map((yPos, idx) => (
-        <g key={yPos} {...node(idx)}>
-          <g transform={`translate(22, ${yPos})`}>
-            <rect width="128" height="50" rx="10" fill="#EEEAF9" />
-            <rect x="20" y="15" width="22" height="14" rx="2" stroke="#0E1738" strokeWidth="1.9" fill="#FFFFFF" />
-            <path d="M16 32h30" stroke="#0E1738" strokeWidth="2.2" strokeLinecap="round" />
-            <text x="58" y="30" fill="#0E1738" fontSize="14.5" fontWeight="600" fontFamily={SVG_FONT}>
-              Client
-            </text>
-          </g>
-        </g>
-      ))}
-
-      <path d="M150 49 H172 V193 H150" stroke="#0E1738" strokeWidth="2" strokeLinejoin="round" {...wire(3)} />
-      <path d="M150 121 H198" stroke="#0E1738" strokeWidth="2" {...wire(3)} />
-      <path d="M192 115.5 L199 121 L192 126.5" stroke="#0E1738" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...wire(4)} />
-
-      <g {...node(4)}>
-        <g transform="translate(202, 74)">
-          <rect width="112" height="94" rx="12" fill="#F1ECFF" stroke="#510BF6" strokeWidth="2" />
-          <path d="M56 26 L45 40 M56 26 L67 40 M48 42 H64" stroke="#510BF6" strokeWidth="2" strokeLinecap="round" />
-          <circle cx="56" cy="23" r="4" fill="#F1ECFF" stroke="#510BF6" strokeWidth="2" />
-          <circle cx="44" cy="42" r="4" fill="#F1ECFF" stroke="#510BF6" strokeWidth="2" />
-          <circle cx="68" cy="42" r="4" fill="#F1ECFF" stroke="#510BF6" strokeWidth="2" />
-          <text x="56" y="64" textAnchor="middle" fill="#0E1738" fontSize="14" fontWeight="700" fontFamily={SVG_FONT}>
-            Load
-          </text>
-          <text x="56" y="81" textAnchor="middle" fill="#0E1738" fontSize="14" fontWeight="700" fontFamily={SVG_FONT}>
-            Balancer
-          </text>
-        </g>
-      </g>
-
-      <g {...node(5)}>
-        <rect x="358" y="8" width="210" height="229" rx="14" fill="#F3F1EC" />
-        <text x="463" y="34" textAnchor="middle" fill="#0E1738" fontSize="14.5" fontWeight="700" fontFamily={SVG_FONT}>
-          Application Servers
-        </text>
-      </g>
-
-      <path d="M314 121 H342" stroke="#0E1738" strokeWidth="2" {...wire(6)} />
-      <path d="M388 73 H342 V193 H388" stroke="#0E1738" strokeWidth="2" strokeLinejoin="round" {...wire(6)} />
-      <path d="M342 133 H388" stroke="#0E1738" strokeWidth="2" {...wire(6)} />
-      {[73, 133, 193].map((arrowY) => (
-        <path
-          key={arrowY}
-          d={`M382 ${arrowY - 5.5} L389 ${arrowY} L382 ${arrowY + 5.5}`}
-          stroke="#0E1738"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          {...wire(7)}
-        />
-      ))}
-
-      {[
-        { label: 'Replica 1', y: 49 },
-        { label: 'Replica 2', y: 109 },
-        { label: 'Replica 3', y: 169 },
-      ].map((replica, idx) => (
-        <g key={replica.label} {...node(7 + idx)}>
-          <g transform={`translate(392, ${replica.y})`}>
-            <rect width="148" height="48" rx="10" fill="#E9E3FB" />
-            <rect x="18" y="13" width="22" height="9.5" rx="2" fill="#FFFFFF" stroke="#0E1738" strokeWidth="1.7" />
-            <circle cx="22.5" cy="17.7" r="1.2" fill="#0E1738" />
-            <rect x="18" y="25.5" width="22" height="9.5" rx="2" fill="#FFFFFF" stroke="#0E1738" strokeWidth="1.7" />
-            <circle cx="22.5" cy="30.2" r="1.2" fill="#0E1738" />
-            <text x="53" y="29" fill="#0E1738" fontSize="14" fontWeight="600" fontFamily={SVG_FONT}>
-              {replica.label}
-            </text>
-          </g>
-        </g>
-      ))}
-
-      <path d="M540 73 H586 V193 H540" stroke="#0E1738" strokeWidth="2" strokeLinejoin="round" {...wire(10)} />
-      <path d="M540 133 H622" stroke="#0E1738" strokeWidth="2" {...wire(10)} />
-      <path d="M616 127.5 L623 133 L616 138.5" stroke="#0E1738" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...wire(11)} />
-
-      <g {...node(11)}>
-        <g transform="translate(628, 78)">
-          <path d="M4 15 V63 C4 70 20 75 38 75 C56 75 72 70 72 63 V15" fill="#FFFFFF" stroke="#0E1738" strokeWidth="2" />
-          <path
-            d="M5 31 C5 37.5 20.5 42 38 42 C55.5 42 71 37.5 71 31 V40 C71 46.5 55.5 51 38 51 C20.5 51 5 46.5 5 40 Z"
-            fill="#FFE3A3"
-          />
-          <path
-            d="M5 49 C5 55.5 20.5 60 38 60 C55.5 60 71 55.5 71 49 V58 C71 64.5 55.5 69 38 69 C20.5 69 5 64.5 5 58 Z"
-            fill="#FFE3A3"
-          />
-          <path d="M4 15 V63 C4 70 20 75 38 75 C56 75 72 70 72 63 V15" fill="none" stroke="#0E1738" strokeWidth="2" />
-          <ellipse cx="38" cy="15" rx="34" ry="11" fill="#FFFFFF" stroke="#0E1738" strokeWidth="2" />
-          <text x="38" y="98" textAnchor="middle" fill="#0E1738" fontSize="14" fontWeight="700" fontFamily={SVG_FONT}>
-            Shared
-          </text>
-          <text x="38" y="115" textAnchor="middle" fill="#0E1738" fontSize="14" fontWeight="700" fontFamily={SVG_FONT}>
-            Database
-          </text>
-        </g>
-      </g>
-    </svg>
-  );
+function frameAt(index: number): string {
+  return FRAMES[(index + FRAMES.length) % FRAMES.length];
 }
 
 export function PlayerShowcaseSection({ id = 'player-showcase', className }: PlayerShowcaseSectionProps) {
@@ -254,7 +113,6 @@ export function PlayerShowcaseSection({ id = 'player-showcase', className }: Pla
   const reduced = useReducedMotionPref();
   const desktop = useMinWidth(1024);
   const tilt = desktop && !reduced;
-  const drawn = useInViewOnce(slideRef, { threshold: 0.35 });
   const headlineIn = useInViewOnce(titleRef, { threshold: 0.5 });
 
   const travel = useTravelProgress(stageRef);
@@ -264,6 +122,7 @@ export function PlayerShowcaseSection({ id = 'player-showcase', className }: Pla
   const peekShiftRight = useTransform(travel, (v: number) => mapRange(v, [0, 0.42], [-40, 0]));
 
   const currentMood = MOOD_OPTIONS[activeMood] ?? MOOD_OPTIONS[1];
+  const frameIndex = FRAME_FOR_MOOD[activeMood] ?? 1;
 
   const selectMood = (next: number) => {
     if (next === activeMood) return;
@@ -438,11 +297,7 @@ export function PlayerShowcaseSection({ id = 'player-showcase', className }: Pla
                   style={tilt ? { x: peekShift, z: -80 } : { x: 0, z: 0 }}
                   aria-hidden="true"
                 >
-                  <svg className={styles.peekSvg} viewBox="0 0 114 248" fill="none">
-                    {WIREFRAME_ROWS.map((row) => (
-                      <path key={row.id} d={row.d} stroke="#B7A8FF" strokeWidth="1" strokeOpacity={row.opacity} fill="none" />
-                    ))}
-                  </svg>
+                  <Image src={frameAt(frameIndex - 1)} alt="" fill sizes="20vw" className={styles.peekImage} />
                 </m.div>
 
                 <m.div
@@ -450,25 +305,13 @@ export function PlayerShowcaseSection({ id = 'player-showcase', className }: Pla
                   style={tilt ? { x: peekShiftRight, z: -80 } : { x: 0, z: 0 }}
                   aria-hidden="true"
                 >
-                  <svg className={styles.peekSvg} viewBox="0 0 114 248" fill="none">
-                    {CODE_LINES.map((line) => (
-                      <React.Fragment key={line.y}>
-                        <circle cx="10" cy={line.y + 2.5} r="1.4" fill="#8A93B8" fillOpacity="0.5" />
-                        <rect x={line.x} y={line.y} width={line.w} height="5" rx="2.5" fill="#C9CFEA" fillOpacity={line.o} />
-                      </React.Fragment>
-                    ))}
-                  </svg>
+                  <Image src={frameAt(frameIndex + 1)} alt="" fill sizes="20vw" className={styles.peekImage} />
                 </m.div>
 
                 <div ref={slideRef} className={styles.slideStage}>
                   <AnimatePresence mode="wait" initial={false}>
-                    <m.div key={currentMood.id} className={styles.slideCard} {...flip}>
-                      <div className={styles.diagramWrap}>
-                        <Diagram drawn={drawn} />
-                      </div>
-                      <div className={styles.slideProgressTrack} aria-hidden="true">
-                        <div className={styles.slideProgressFill} />
-                      </div>
+                    <m.div key={currentMood.id} className={styles.frameCard} {...flip}>
+                      <Image src={frameAt(frameIndex)} alt="" fill sizes="(max-width: 1024px) 90vw, 900px" className={styles.frameImage} />
                     </m.div>
                   </AnimatePresence>
                 </div>
