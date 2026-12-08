@@ -32,6 +32,7 @@ import RoomTopBar from './components/RoomTopBar';
 import PanelShell from './components/PanelShell';
 import RoomToast from './components/RoomToast';
 import LeaveRoomDialog from './components/LeaveRoomDialog';
+import RoomInvitePanel from '../components/RoomInvitePanel';
 import FocusBar from './components/FocusBar';
 import SharedSprintWidget from './components/SharedSprintWidget';
 import TimerSettingsPanel from './components/TimerSettingsPanel';
@@ -256,15 +257,32 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     tasks.tasks.length > 0 ||
     goal.committed.text.trim().length > 0;
 
+  const isRoomOwner = Boolean(viewer.capabilities?.canStepDown);
+
   const handleRequestLeave = useCallback(() => {
-    if (hasPersonalSessionState) {
+    // Owners always see the dialog so they can hand the room over.
+    if (hasPersonalSessionState || isRoomOwner) {
       setActivePanel(null);
       setLeaveOpen(true);
     } else {
       void orchestrateLeave(false);
       router.push('/studyroom');
     }
-  }, [hasPersonalSessionState, orchestrateLeave, router]);
+  }, [hasPersonalSessionState, isRoomOwner, orchestrateLeave, router]);
+
+  const handleHandOverAndLeave = useCallback(async (successorUserId: string | null) => {
+    await studyRoomRepository.stepDownAsOwner(roomSlug, { successorUserId, leaving: true });
+    await orchestrateLeave(true);
+    setLeaveOpen(false);
+    router.push('/studyroom');
+  }, [orchestrateLeave, roomSlug, router]);
+
+  const handoverCandidates = useMemo(
+    () => participants
+      .filter((p) => !p.isCurrentUser)
+      .map((p) => ({ userId: p.userId, name: p.displayName?.trim() || 'Guest', role: p.role })),
+    [participants]
+  );
 
   const handleConfirmLeave = useCallback(() => {
     void orchestrateLeave(false);
@@ -297,20 +315,27 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
             now={now}
             roomSlug={roomSlug}
             canManageParticipants={viewer.capabilities?.canManageParticipants ?? (viewer.role === 'admin')}
+            capabilities={viewer.capabilities}
+            roomRevision={roomBootstrap?.room?.revision}
             onNotify={(text) => setToast({ id: Date.now(), text })}
             onRosterMutated={() => void refreshRoster()}
           />
         );
       case 'room':
         return (
-          <RoomInfoPanel
-            room={room}
-            environment={env.environment}
-            ambienceStatus={ambience.status}
-            mutedForMe={mutedForMe}
-            onToggleMute={() => setMutedForMe((prev) => !prev)}
-            onUnlock={ambience.unlock}
-          />
+          <>
+            <RoomInfoPanel
+              room={room}
+              environment={env.environment}
+              ambienceStatus={ambience.status}
+              mutedForMe={mutedForMe}
+              onToggleMute={() => setMutedForMe((prev) => !prev)}
+              onUnlock={ambience.unlock}
+            />
+            {viewer.capabilities?.canManageInvites && roomBootstrap?.room?.listing === 'PRIVATE' && (
+              <RoomInvitePanel roomSlug={roomSlug} />
+            )}
+          </>
         );
       case 'timer':
         return (
@@ -447,6 +472,10 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
       text = 'You were recently removed from this room. Please wait a short cooldown period before rejoining.';
       icon = <Clock size={28} />;
       isWarning = true;
+    } else if (eligibilityReason === 'INVITE_REQUIRED') {
+      title = 'Invite Required';
+      text = 'This is a private study room. Ask the owner or a moderator for an invite link.';
+      icon = <Lock size={28} />;
     } else if (eligibilityReason === 'GUEST_RESTRICTED') {
       title = 'Account Required';
       text = 'Guest accounts cannot join study rooms. Please sign in with an account to participate.';
@@ -560,6 +589,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
             showPeople={true}
             roomSlug={roomSlug}
             canManageParticipants={viewer.capabilities?.canManageParticipants ?? (viewer.role === 'admin')}
+            roomRevision={roomBootstrap?.room?.revision}
             onRosterMutated={() => void refreshRoster()}
             cohortTitle={roomBootstrap?.room?.cohortId ? 'Cohort' : null}
             channelId={canParticipate ? roomBootstrap?.channelId : null}
@@ -626,6 +656,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         onStay={() => setLeaveOpen(false)}
         onLeave={handleConfirmLeave}
         onLeaveAll={handleConfirmLeaveAll}
+        ownerHandover={isRoomOwner ? { candidates: handoverCandidates, onHandOverAndLeave: handleHandOverAndLeave } : undefined}
       />
 
       {/* 6. Music Settings Modal */}

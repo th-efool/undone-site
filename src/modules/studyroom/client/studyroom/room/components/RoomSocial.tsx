@@ -17,6 +17,8 @@ interface Props {
   showPeople?: boolean;
   roomSlug?: string;
   canManageParticipants?: boolean;
+  /** Room revision, needed to offer an ownership transfer from the roster. */
+  roomRevision?: number;
   onRosterMutated?: () => void;
   cohortTitle?: string | null;
   channelId?: string | null;
@@ -31,6 +33,7 @@ export default function RoomSocial({
   showPeople = true,
   roomSlug,
   canManageParticipants = false,
+  roomRevision,
   onRosterMutated,
   cohortTitle,
   channelId,
@@ -147,6 +150,8 @@ export default function RoomSocial({
                       targetRole={person.role}
                       canManageRoles={viewer.capabilities?.canManageRoles}
                       canManageParticipants={canManageParticipants}
+                      capabilities={viewer.capabilities}
+                      roomRevision={roomRevision}
                       onActionSuccess={(msg) => onNotify(msg)}
                       onActionError={(err) => onNotify(`Error: ${err}`)}
                       onRosterMutated={onRosterMutated}

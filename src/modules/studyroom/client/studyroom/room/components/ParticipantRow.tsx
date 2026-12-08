@@ -3,6 +3,7 @@
 import React from 'react';
 import { Crown, Shield } from 'lucide-react';
 import type { RoomParticipantView } from '../../types';
+import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
 import { formatElapsed } from '../../utils/formatTime';
 import ParticipantActionsMenu from './ParticipantActionsMenu';
@@ -14,6 +15,8 @@ export interface ParticipantRowProps {
   roomSlug?: string;
   canManageRoles?: boolean;
   canManageParticipants?: boolean;
+  capabilities?: RoomCapabilities;
+  roomRevision?: number;
   onNotify?: (text: string) => void;
   onRosterMutated?: () => void;
 }
@@ -24,6 +27,8 @@ export function ParticipantRow({
   roomSlug,
   canManageRoles = false,
   canManageParticipants = false,
+  capabilities,
+  roomRevision,
   onNotify,
   onRosterMutated,
 }: ParticipantRowProps) {
@@ -90,6 +95,8 @@ export function ParticipantRow({
             targetRole={participant.role}
             canManageRoles={canManageRoles}
             canManageParticipants={canManageParticipants}
+            capabilities={capabilities}
+            roomRevision={roomRevision}
             onActionSuccess={(msg) => onNotify?.(msg)}
             onActionError={(err) => onNotify?.(`Error: ${err}`)}
             onRosterMutated={onRosterMutated}

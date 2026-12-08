@@ -12,6 +12,7 @@ import {
   type RoomControllerDTO,
   type RoomAuditEntryDTO,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import RoomInvitePanel from './RoomInvitePanel';
 import styles from './RoomSettingsModal.module.css';
 
 export interface RoomSettingsModalProps {
@@ -480,6 +481,10 @@ export function RoomSettingsModal({
                 />
               </div>
 
+              {room.listing === 'PRIVATE' && listing === 'PRIVATE' && (
+                <RoomInvitePanel roomSlug={room.slug} />
+              )}
+
               {/* Listing & Capacity */}
               <div className={styles.row}>
                 <div className={styles.formGroup}>
@@ -491,7 +496,8 @@ export function RoomSettingsModal({
                     disabled={isSubmitting}
                   >
                     <option value="LISTED">Listed</option>
-                    <option value="UNLISTED">Unlisted</option>
+                    <option value="UNLISTED">Unlisted (anyone with the link)</option>
+                    <option value="PRIVATE">Private (invite link only)</option>
                   </select>
                 </div>
 

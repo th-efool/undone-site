@@ -1,4 +1,4 @@
-import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import type { RoomBootstrapResponse, RoomInviteDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
 export interface StudyRoomDTO {
   id: string;
@@ -166,8 +166,9 @@ export const studyRoomRepository = {
     return { rooms, notModified: false, etag };
   },
 
-  async getBootstrap(slug: string): Promise<RoomBootstrapResponse> {
-    const res = await fetch(`/api/studyroom/${encodeURIComponent(slug)}`);
+  async getBootstrap(slug: string, inviteCode?: string | null): Promise<RoomBootstrapResponse> {
+    const query = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
+    const res = await fetch(`/api/studyroom/${encodeURIComponent(slug)}${query}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       const error = Object.assign(
@@ -179,11 +180,11 @@ export const studyRoomRepository = {
     return res.json();
   },
 
-  async joinRoom(roomId: string, tabId?: string): Promise<JoinRoomResponse> {
+  async joinRoom(roomId: string, tabId?: string, inviteCode?: string | null): Promise<JoinRoomResponse> {
     const res = await fetch('/api/studyroom', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'join', roomId, tabId }),
+      body: JSON.stringify({ action: 'join', roomId, tabId, ...(inviteCode ? { inviteCode } : {}) }),
     });
 
     if (!res.ok) {
@@ -600,4 +601,37 @@ export const studyRoomRepository = {
     }
     return res.json();
   },
+
+  /** Owner hands the room to a successor (auto-picked when omitted) and steps down. */
+  async stepDownAsOwner(roomSlug: string, options: { successorUserId?: string | null; leaving?: boolean } = {}): Promise<{ newOwnerId: string }> {
+    return studyRoomJson(roomApi(roomSlug, 'ownership/step-down'), 'POST', options, 'Failed to hand over ownership');
+  },
+
+  /** Private-room invite link (owner / moderators). */
+  async getRoomInvite(roomSlug: string): Promise<RoomInviteDTO> {
+    const data = await studyRoomJson<{ invite: RoomInviteDTO }>(roomApi(roomSlug, 'invite'), 'GET', undefined, 'Failed to load invite link');
+    return data.invite;
+  },
+
+  /** Replace the invite link; the old link stops working. */
+  async rotateRoomInvite(roomSlug: string): Promise<RoomInviteDTO> {
+    const data = await studyRoomJson<{ invite: RoomInviteDTO }>(roomApi(roomSlug, 'invite'), 'POST', undefined, 'Failed to reset invite link');
+    return data.invite;
+  },
 };
+
+async function studyRoomJson<T>(url: string, method: string, body: unknown, fallback: string): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Object.assign(new Error(data.error || fallback), { status: res.status, data });
+  }
+  return data as T;
+}
+
+function roomApi(roomSlug: string, path: string): string {
+  return '/api/studyroom/' + encodeURIComponent(roomSlug) + '/' + path;
+}
