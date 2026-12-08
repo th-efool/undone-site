@@ -121,7 +121,7 @@ describe('Personal Workspace GitHub API Routes', () => {
       const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status');
       const res = await getStatus(req);
       expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean };
+      const data = (await res.json()) as { connected: boolean; configHealth?: { missing: string[] } };
       expect(data).toMatchObject({ connected: false });
       // Config health lists only missing setting names, never values.
       if (data.configHealth) expect(data.configHealth.missing.every((name: string) => name.startsWith('GITHUB_APP_'))).toBe(true);

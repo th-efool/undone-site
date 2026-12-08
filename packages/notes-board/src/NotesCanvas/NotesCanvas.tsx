@@ -200,13 +200,14 @@ export function NotesCanvas({
 
   // Right-click drag panning for desktop mouse users
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !excalidrawAPI) return;
+
+    // Registered only past the guard so the early return cannot leak it (U16).
     const trackMouse = (e: MouseEvent) => {
       lastMousePos.current = { x: e.clientX, y: e.clientY };
     };
     window.addEventListener('mousemove', trackMouse);
-
-    const container = containerRef.current;
-    if (!container || !excalidrawAPI) return;
 
     let isDragging = false;
     let startX = 0;
