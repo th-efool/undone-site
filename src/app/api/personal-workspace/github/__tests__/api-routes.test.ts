@@ -14,7 +14,6 @@ import {
 import { canonicalJsonStringify, computeSha256 } from '@/src/shared/personal-workspace/serialization';
 import { VAULT_COOKIE_NAME, VaultCookiePayload } from '../vault';
 import { GET as getStatus } from '../status/route';
-import { POST as postConnect } from '../connect/route';
 import { POST as postDisconnect } from '../disconnect/route';
 import { POST as postPublish } from '../publish/route';
 import { buildPublishCommitMessage } from '../publish/commit-message';
@@ -79,15 +78,6 @@ describe('Personal Workspace GitHub API Routes', () => {
       expect(resStatus.status).toBe(401);
       const jsonStatus = (await resStatus.json()) as { error: string };
       expect(jsonStatus.error).toBe('Unauthorized');
-
-      const resConnect = await postConnect(
-        new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ repoFullName: testRepo }),
-        })
-      );
-      expect(resConnect.status).toBe(401);
 
       const resDisconnect = await postDisconnect(
         new NextRequest('http://localhost:3000/api/personal-workspace/github/disconnect', {
@@ -207,145 +197,6 @@ describe('Personal Workspace GitHub API Routes', () => {
       const data = (await res.json()) as { connected: boolean; repoFullName?: string };
       expect(data.connected).toBe(true);
       expect(data.repoFullName).toBe(testRepo);
-    });
-  });
-
-  // ==========================================================================
-  // 3. POST /connect Route
-  // ==========================================================================
-  describe('POST /api/personal-workspace/github/connect', () => {
-    it('returns 400 when body is invalid JSON', async () => {
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: 'invalid-json',
-      });
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toContain('JSON');
-    });
-
-    it('returns 400 when repoFullName is missing or format is invalid', async () => {
-      const req1 = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ token: testToken }),
-      });
-      const res1 = await postConnect(req1);
-      expect(res1.status).toBe(400);
-
-      const req2 = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ token: testToken, repoFullName: 'invalid-no-slash' }),
-      });
-      const res2 = await postConnect(req2);
-      expect(res2.status).toBe(400);
-    });
-
-    it('returns 400 when token is missing and no test env token exists', async () => {
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({ repoFullName: testRepo }),
-      });
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toContain('token');
-    });
-
-    it('rejects public repository with 400 PUBLIC_REPO_VIOLATION when allowPublic is not set', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: false,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-          allowPublic: false,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(400);
-      const data = (await res.json()) as { error: string; code: string };
-      expect(data.code).toBe('PUBLIC_REPO_VIOLATION');
-      expect(data.error).toContain('Public repositories not allowed');
-    });
-
-    it('allows public repository when allowPublic is true', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: false,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-          allowPublic: true,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean; isPrivate: boolean };
-      expect(data.connected).toBe(true);
-      expect(data.isPrivate).toBe(false);
-    });
-
-    it('successfully connects a private repository and sets HTTP-only vault cookie', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockResolvedValueOnce({
-        fullName: testRepo,
-        defaultBranch: 'main',
-        isPrivate: true,
-      });
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(200);
-      const data = (await res.json()) as { connected: boolean; repoFullName: string };
-      expect(data.connected).toBe(true);
-      expect(data.repoFullName).toBe(testRepo);
-
-      const cookie = res.cookies.get(VAULT_COOKIE_NAME);
-      expect(cookie).toBeDefined();
-      expect(cookie?.httpOnly).toBe(true);
-      expect(cookie?.path).toBe('/api/personal-workspace/github');
-
-      const parsedPayload = JSON.parse(cookie!.value) as VaultCookiePayload;
-      expect(parsedPayload.repoFullName).toBe(testRepo);
-      expect(parsedPayload.encryptedToken).toMatch(/^v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/);
-    });
-
-    it('returns error with appropriate status when verifyRepository fails', async () => {
-      vi.spyOn(GitHubGitDataClient.prototype, 'verifyRepository').mockRejectedValueOnce(
-        new GitHubApiError('Repository not found', 404)
-      );
-
-      const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/connect', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: testToken,
-          repoFullName: testRepo,
-        }),
-      });
-
-      const res = await postConnect(req);
-      expect(res.status).toBe(404);
-      const data = (await res.json()) as { error: string };
-      expect(data.error).toBe('Repository not found');
     });
   });
 

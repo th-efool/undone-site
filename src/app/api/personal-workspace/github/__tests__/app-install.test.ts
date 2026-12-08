@@ -75,28 +75,7 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     expect(creds).toBeNull();
   });
 
-  it('seamlessly falls back to OAuth (/oauth/authorize) when App private key is missing but OAuth is configured', async () => {
-    // No GitHub App private key
-    delete process.env.GITHUB_APP_ID;
-    delete process.env.GITHUB_APP_PRIVATE_KEY;
-    delete process.env.GITHUB_APP_PRIVATE_KEY_BASE64;
-
-    // Standard OAuth configured
-    process.env.AUTH_GITHUB_ID = 'client_123';
-    process.env.AUTH_GITHUB_SECRET = 'secret_456';
-
-    const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/app/install?repo=my-notes', {
-      headers: { 'x-test-user-id': 'user-test-01' },
-    });
-
-    const res = await getAppInstall(req);
-    expect(res.status).toBe(307); // NextResponse.redirect
-    const location = res.headers.get('location') || '';
-    expect(location).toContain('/api/personal-workspace/github/oauth/authorize');
-    expect(location).toContain('repo=my-notes');
-  });
-
-  it('returns 500 with descriptive error only when neither App nor OAuth credentials exist', async () => {
+  it('returns 503 github_app_misconfigured when the GitHub App is not configured', async () => {
     delete process.env.GITHUB_APP_ID;
     delete process.env.GITHUB_APP_CLIENT_ID;
     delete process.env.GITHUB_APP_PRIVATE_KEY_BASE64;
@@ -111,9 +90,9 @@ describe('GitHub App & Zero-File Fallback Authentication', () => {
     });
 
     const res = await getAppInstall(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(503);
     const data = await res.json();
-    expect(data.error).toContain('GitHub credentials not configured');
+    expect(data.error).toBe('github_app_misconfigured');
   });
 
   it('starts GitHub App user authorization before the installation flow', async () => {
