@@ -74,7 +74,7 @@ export async function enqueueTextJobPlanInTransaction(
     const existing = existingMap.get(intent.jobKey);
     if (existing) {
       ids.set(intent.jobKey, existing.id);
-      if (existing.status === 'superseded' || (retryFailed && existing.status === 'failed')) {
+      if (existing.status === 'superseded' || (retryFailed && (existing.status === 'failed' || existing.status === 'canceled'))) {
         toUnsupersede.push(existing.id);
       }
     } else {
@@ -126,9 +126,9 @@ export async function enqueueTextJobPlanInTransaction(
     inserted = res.rows.length;
   }
 
-  // 5. Un-supersede previously superseded (and explicitly retried failed) jobs in one query
+  // 5. Requeue superseded jobs, plus failed or canceled ones on an explicit retry/begin, in one query
   if (toUnsupersede.length > 0) {
-    const allowedStatuses = retryFailed ? ['superseded', 'failed'] : ['superseded'];
+    const allowedStatuses = retryFailed ? ['superseded', 'failed', 'canceled'] : ['superseded'];
     await tx.query(
       `UPDATE "cohort_text_jobs"
         SET "status" = 'queued', "dueAt" = CURRENT_TIMESTAMP, "attempts" = 0,

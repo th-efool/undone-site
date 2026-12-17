@@ -722,9 +722,9 @@ describe('Checkpoint 5 & 6: Real Integrated Acceptance and Delivery Suite', () =
         lessonId: firstLesson.id,
         objective: 'Master overlapping quorum consensus.',
       });
-      // Tick the re-queued assembly reconciliation job
+      // Curation never invalidates the accepted build, so no reassembly job is queued.
       const reassemblyRes = await tick();
-      expect(reassemblyRes.status).toBe('accepted');
+      expect(reassemblyRes.status).toBe('idle');
 
       ws = await loadWorkspace(workspaceId);
       expect(ws.processing.status).toBe('ready');

@@ -2,6 +2,7 @@ import 'server-only';
 import { prisma as defaultPrisma } from '../client';
 import { Prisma } from '@/generated/prisma/client';
 import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { assertWorkspaceInvariants } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import { textDriver } from '@/src/modules/cohort-builder/server/cohort-builder/text-driver';
 import { reconcileTextAction } from '@/src/modules/cohort-builder/server/cohort-builder/text-action-jobs';
 import { validateSourceAction } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
@@ -481,6 +482,9 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
           commitResult.state = await reconcileTextAction({ query: async (statement, parameters) => ({
             rows: await tx.$queryRawUnsafe<Record<string, unknown>[]>(statement, ...parameters),
           }) }, input.workspaceId, cohortWorkspaceSchema.parse(commitResult.state), (input.envelope as { action: unknown }).action) as State;
+        }
+        if (workspace.domainId === 'cohort') {
+          assertWorkspaceInvariants(cohortWorkspaceSchema.parse(commitResult.state));
         }
 
         await tx.interactionWorkspace.update({
