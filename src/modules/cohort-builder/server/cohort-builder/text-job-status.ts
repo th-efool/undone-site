@@ -1,4 +1,5 @@
 import { cohortTextJobViewSchema, cohortWorkspaceSchema, type CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { isBuildComplete } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import type { TextArtifactSql } from './text-artifacts';
 import { planTextJobs } from './text-job-plan';
 import type { TextJobTransactionPort } from './text-job-scheduler';
@@ -10,6 +11,8 @@ export async function textJobStatus(tx: TextArtifactSql, workspaceId: string, st
   const rows = await tx.query(`SELECT "id", "sourceId", "stage", "status", "attempts", "errorCode"
     FROM "cohort_text_jobs" WHERE "workspaceId" = $1 AND "jobKey" = ANY($2::text[])
     ORDER BY "createdAt", "id" LIMIT 505`, [workspaceId, keys]);
+  // A browser-built (deterministic) build has no job rows by design; keep it ready while its fingerprints still match.
+  if (rows.rows.length === 0 && isBuildComplete(state)) return state;
   const jobs = rows.rows.map(row => cohortTextJobViewSchema.parse({ id: row.id, sourceId: row.sourceId, stage: row.stage,
     status: row.status, attempts: Number(row.attempts), error: row.errorCode,
     // Automatic attempts are capped by TEXT_JOB_MAX_ATTEMPTS; a manual retry resets them.
