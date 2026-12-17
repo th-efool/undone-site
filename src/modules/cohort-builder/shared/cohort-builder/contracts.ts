@@ -6,6 +6,7 @@ import { cohortSeoSchema } from './seo';
 import { sha256 } from './hash';
 import { canRunDeterministicPipeline, runDeterministicPipeline } from './client-pipeline';
 import { isBuildComplete } from './creation-state';
+import { settleBuildLifecycle, upgradeBuildInputRecord } from './build-lifecycle';
 import {
   canSwitchStartingPointBranch,
   normalizePostMutationLifecycle,
@@ -332,7 +333,13 @@ function ref(workspaceId: string, lesson: CohortLesson) {
   return entityRefSchema.parse({ kind: 'lesson', id: lesson.id, version: lesson.version });
 }
 
+/** Every cohort action commits a settled snapshot: build status, source states and journey step agree. */
 export function planCohortAction(state: CohortWorkspace, actionInput: unknown, context: CohortActionContext): DomainActionPlan<CohortWorkspace> {
+  const plan = planCohortActionTransition(upgradeBuildInputRecord(state), actionInput, context);
+  return { ...plan, nextState: settleBuildLifecycle(plan.nextState) };
+}
+
+function planCohortActionTransition(state: CohortWorkspace, actionInput: unknown, context: CohortActionContext): DomainActionPlan<CohortWorkspace> {
   const action = cohortActionSchema.parse(actionInput);
   if (context.expectedRevision !== context.currentRevision) throw new Error('STALE_WORKSPACE');
   const next = cohortWorkspaceSchema.parse(structuredClone(state));

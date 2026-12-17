@@ -1,60 +1,7 @@
 import { sha256 } from './hash';
-import type {
-  CohortWorkspace,
-  CohortSource,
-} from './contracts';
+import type { CohortWorkspace } from './contracts';
 
 export interface WorkspaceInvariantReport { valid: boolean; violations: string[]; }
-
-type JobItem = NonNullable<CohortWorkspace['processing']['jobs']>[number];
-
-function jobMatchesSourceVersion(job: JobItem, source: CohortSource): boolean {
-  if (job.sourceId !== source.id) return false;
-  const jobSourceVersion = (job as { sourceVersion?: number }).sourceVersion;
-  return jobSourceVersion === undefined || jobSourceVersion === source.version;
-}
-
-function areAllJobsAcceptedForSources(
-  sources: CohortSource[],
-  jobs: JobItem[]
-): boolean {
-  for (const source of sources) {
-    const ownJobs = jobs.filter(j => jobMatchesSourceVersion(j, source));
-    const uJobs = ownJobs.filter(j =>
-      ['acquisition', 'extraction', 'understanding'].includes(j.stage)
-    );
-    if (
-      uJobs.length === 0 ||
-      uJobs.some(j => j.status !== 'accepted')
-    ) {
-      return false;
-    }
-    const cJobs = ownJobs.filter(j => j.stage === 'chunking');
-    if (
-      cJobs.length === 0 ||
-      cJobs.some(j => j.status !== 'accepted')
-    ) {
-      return false;
-    }
-    const aJobs = ownJobs.filter(j => j.stage === 'analysis');
-    if (
-      aJobs.length === 0 ||
-      aJobs.some(j => j.status !== 'accepted')
-    ) {
-      return false;
-    }
-  }
-  const assemblyJobs = jobs.filter(
-    j => j.stage === 'assembly' || j.sourceId === null
-  );
-  if (
-    assemblyJobs.length === 0 ||
-    assemblyJobs.some(j => j.status !== 'accepted')
-  ) {
-    return false;
-  }
-  return true;
-}
 
 /**
  * Canonical source-evidence fingerprint used across deterministic and durable text stages.
@@ -68,65 +15,73 @@ export function computeSourceEvidenceFingerprint(
   );
 }
 
-/**
- * Full build-input fingerprint covering sources, pedagogical parameters, and pinned/manual lesson overrides.
- */
-export function computeBuildInputFingerprint(
-  state: Pick<
-    CohortWorkspace,
-    'sources' | 'intent' | 'audience' | 'dailyMinutes' | 'lessons'
-  >
-): string {
-  const sortedSources = [...(state.sources ?? [])]
+type BuildInputState = Pick<CohortWorkspace, 'sources' | 'intent' | 'audience' | 'dailyMinutes'>;
+
+function buildInputPayload(state: BuildInputState) {
+  const sources = [...(state.sources ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map(source => [source.id, source.version, source.input ?? null, source.text, source.locations ?? [], source.provenance ?? null]);
-  const overrides = (state.lessons ?? [])
-    .filter(
-      lesson =>
-        lesson.manualOverride ||
-        lesson.pinned ||
-        !lesson.id.startsWith('grounded:')
-    )
-    .map(lesson => [
-      lesson.id,
-      lesson.version,
-      lesson.title,
-      lesson.objective,
-      lesson.pinned,
-      lesson.sourceChunkIds,
-    ]);
-  return sha256(
-    JSON.stringify({
-      sources: sortedSources,
-      intent: (state.intent ?? '').trim(),
-      audience: (state.audience ?? '').trim(),
-      dailyMinutes: state.dailyMinutes ?? 30,
-      overrides,
-    })
-  );
+  return {
+    sources,
+    intent: (state.intent ?? '').trim(),
+    audience: (state.audience ?? '').trim(),
+    dailyMinutes: state.dailyMinutes ?? 30,
+  };
 }
 
 /**
- * Single authoritative check for whether a cohort workspace has a complete, accepted build.
+ * Build-input fingerprint (v2): sources and pedagogical parameters only.
+ * Learner curation (edit, pin, add, reorder lessons) never invalidates an accepted build;
+ * `projectAcceptedLessons` already preserves authored lessons on every rebuild.
+ */
+export function computeBuildInputFingerprint(state: BuildInputState): string {
+  return sha256(JSON.stringify({ v: 2, ...buildInputPayload(state) }));
+}
+
+/** Pre-v2 formula (included pinned/manual lesson overrides). Read-only: used to upgrade stored records. */
+export function computeLegacyBuildInputFingerprint(state: BuildInputState & Pick<CohortWorkspace, 'lessons'>): string {
+  const overrides = (state.lessons ?? [])
+    .filter(lesson => lesson.manualOverride || lesson.pinned || !lesson.id.startsWith('grounded:'))
+    .map(lesson => [lesson.id, lesson.version, lesson.title, lesson.objective, lesson.pinned, lesson.sourceChunkIds]);
+  return sha256(JSON.stringify({ ...buildInputPayload(state), overrides }));
+}
+
+export type BuildInputMatch = 'current' | 'legacy' | 'absent' | 'mismatch';
+
+/** Compares the stored build-input record against the workspace's current inputs. */
+export function matchBuildInput(workspace: CohortWorkspace): BuildInputMatch {
+  const stored = workspace.processing?.buildInputFingerprint;
+  if (!stored) return 'absent';
+  if (stored === computeBuildInputFingerprint(workspace)) return 'current';
+  if (stored === computeLegacyBuildInputFingerprint(workspace)) return 'legacy';
+  return 'mismatch';
+}
+
+/**
+ * Single authority for "an accepted build exists for exactly the current inputs".
+ * Job rows never decide this: they only describe progress of a build that is not accepted yet.
+ */
+export function hasAcceptedCurrentBuild(workspace: CohortWorkspace): boolean {
+  const processing = workspace.processing;
+  if (!processing?.sourceFingerprint) return false;
+  if ((workspace.sources ?? []).length === 0 || (workspace.lessons ?? []).length === 0) return false;
+  if (processing.sourceFingerprint !== computeSourceEvidenceFingerprint(workspace)) return false;
+  const match = matchBuildInput(workspace);
+  if (match === 'mismatch') return false;
+  // Historical snapshots have no build-input record; only their explicit ready status vouches for them.
+  if (match === 'absent') return processing.status === 'ready' && processing.stage === 'done';
+  return true;
+}
+
+/**
+ * A build is complete when an accepted build matches the current inputs and the snapshot says so.
+ * `settleBuildLifecycle` keeps status, stage and source states consistent with `hasAcceptedCurrentBuild`.
  */
 export function isBuildComplete(workspace: CohortWorkspace): boolean {
-  const sources = workspace.sources ?? [];
-  const lessons = workspace.lessons ?? [];
   const processing = workspace.processing;
-  if (!processing) return false;
-  if (processing.status !== 'ready') return false;
-  if (processing.stage !== 'done') return false;
-  if (processing.sourceFingerprint !== computeSourceEvidenceFingerprint(workspace)) return false;
-  if (processing.buildInputFingerprint && processing.buildInputFingerprint !== computeBuildInputFingerprint(workspace)) return false;
-  if (sources.length === 0) return false;
-  if (sources.some(s => (s.state as string) !== 'ready')) return false;
-  if (lessons.length === 0) return false;
-
-  const jobs = processing.jobs;
-  if (jobs && jobs.length > 0) {
-    return areAllJobsAcceptedForSources(sources, jobs);
-  }
-  return true;
+  if (!processing || processing.status !== 'ready' || processing.stage !== 'done') return false;
+  if ((workspace.sources ?? []).some(source => (source.state as string) !== 'ready')) return false;
+  return hasAcceptedCurrentBuild(workspace);
 }
 
 /**
@@ -222,4 +177,10 @@ export function validateWorkspaceInvariants(
     valid: violations.length === 0,
     violations,
   };
+}
+
+/** Commit-time guard: a snapshot that breaks a cross-region invariant is never persisted. */
+export function assertWorkspaceInvariants(workspace: CohortWorkspace): void {
+  const report = validateWorkspaceInvariants(workspace);
+  if (!report.valid) throw new Error(`WORKSPACE_INVARIANT_VIOLATION:${report.violations.join(',')}`);
 }

@@ -1,38 +1,26 @@
 import { cohortTextJobViewSchema, cohortWorkspaceSchema, type CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
-import { isBuildComplete } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
+import { settleBuildLifecycle } from '@/src/modules/cohort-builder/shared/cohort-builder/build-lifecycle';
 import type { TextArtifactSql } from './text-artifacts';
 import { planTextJobs } from './text-job-plan';
 import type { TextJobTransactionPort } from './text-job-scheduler';
 import { commitTextProjection } from './text-projection-commit';
 
-/** Current graph only: bounded, no source bodies, no lease tokens or historical jobs. */
+/** Loads the current graph's job rows (bounded, no source bodies or lease tokens) and settles the workspace. */
 export async function textJobStatus(tx: TextArtifactSql, workspaceId: string, state: CohortWorkspace): Promise<CohortWorkspace> {
-  const keys = planTextJobs(state).map(item => item.jobKey);
+  const planned = planTextJobs(state);
+  const plannedPerSource = new Map<string, number>();
+  for (const intent of planned) {
+    if (intent.sourceId !== null) plannedPerSource.set(intent.sourceId, (plannedPerSource.get(intent.sourceId) ?? 0) + 1);
+  }
   const rows = await tx.query(`SELECT "id", "sourceId", "stage", "status", "attempts", "errorCode"
     FROM "cohort_text_jobs" WHERE "workspaceId" = $1 AND "jobKey" = ANY($2::text[])
-    ORDER BY "createdAt", "id" LIMIT 505`, [workspaceId, keys]);
-  // A browser-built (deterministic) build has no job rows by design; keep it ready while its fingerprints still match.
-  if (rows.rows.length === 0 && isBuildComplete(state)) return state;
+    ORDER BY "createdAt", "id" LIMIT 505`, [workspaceId, planned.map(item => item.jobKey)]);
   const jobs = rows.rows.map(row => cohortTextJobViewSchema.parse({ id: row.id, sourceId: row.sourceId, stage: row.stage,
     status: row.status, attempts: Number(row.attempts), error: row.errorCode,
     // Automatic attempts are capped by TEXT_JOB_MAX_ATTEMPTS; a manual retry resets them.
     retryable: row.status === 'failed',
   }));
-  const failed = jobs.find(job => job.status === 'failed');
-  const canceled = jobs.some(job => job.status === 'canceled');
-  const done = jobs.length > 0 && jobs.length === keys.length && jobs.every(job => job.status === 'accepted');
-  const pending = jobs.find(job => job.status !== 'accepted');
-  return { ...state, sources: state.sources.map(source => {
-    const own = jobs.filter(job => job.sourceId === source.id);
-    const status = own.some(job => job.status === 'canceled') ? 'stale' : own.some(job => job.status === 'failed') ? 'failed'
-      : own.length === (source.input ? 5 : 4) && own.every(job => job.status === 'accepted') ? 'ready'
-      : own.some(job => job.status === 'running') ? 'processing' : 'queued';
-    return { ...source, state: status };
-  }), processing: { ...state.processing, jobs,
-    status: failed ? 'failed' : canceled ? 'idle' : done ? 'ready' : jobs.length ? 'queued' : 'idle',
-    stage: done || !keys.length ? 'done' : pending?.stage ?? 'assembly',
-    error: failed?.error ?? (canceled ? 'PROCESSING_CANCELED' : null),
-  } };
+  return settleBuildLifecycle(state, { jobs, plannedTotal: planned.length, plannedPerSource });
 }
 
 /** Re-project job status for an active workspace (e.g. after the exhausted-lease sweep). */

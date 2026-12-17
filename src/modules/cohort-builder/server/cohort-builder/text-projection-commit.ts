@@ -1,10 +1,12 @@
 import { deterministicUuid, planActionCommit } from 'interaction-builder/runtime';
 import type { CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { assertWorkspaceInvariants } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import type { TextArtifactSql } from './text-artifacts';
 
 /** Caller holds the workspace lock and persists the job transition in this transaction. */
 export async function commitTextProjection(tx: TextArtifactSql, workspaceId: string, state: CohortWorkspace,
   next: CohortWorkspace, revision: number, actionKey: string, summary: string): Promise<void> {
+  assertWorkspaceInvariants(next);
   const commit = planActionCommit({ state, currentRevision: revision,
     envelope: { actionId: deterministicUuid(actionKey), workspaceId, expectedRevision: revision, entityVersions: [], action: { type: 'text_job_projection' } },
     plan: () => ({ nextState: next, changed: [], invalidated: [], summary, undoable: false }),

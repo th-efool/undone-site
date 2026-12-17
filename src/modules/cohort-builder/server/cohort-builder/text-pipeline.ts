@@ -3,6 +3,7 @@ import type { CohortWorkspace, CohortChunk, CohortLesson } from '@/src/modules/c
 import { extractSourceConceptTopics, deriveCohortTitle, deriveCohortDescription } from '@/src/modules/cohort-builder/shared/cohort-builder/cohort-metadata';
 import { buildCohortSeo } from '@/src/modules/cohort-builder/shared/cohort-builder/seo';
 import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
+import { settleBuildLifecycle } from '@/src/modules/cohort-builder/shared/cohort-builder/build-lifecycle';
 import {
   MAX_UNIT_BYTES,
   MIN_VIDEO_CHUNK_MS,
@@ -121,7 +122,7 @@ export function planTextStage(state: CohortWorkspace, input: unknown, context: {
     sourceFingerprint: action.fingerprint,
     error: null,
   };
-  return { nextState: next, changed: [], invalidated: [], summary: `Text ${action.stage} accepted.`, undoable: false };
+  return { nextState: settleBuildLifecycle(next), changed: [], invalidated: [], summary: `Text ${action.stage} accepted.`, undoable: false };
 }
 
 export function planTextFailure(state: CohortWorkspace, input: unknown, context: { expectedRevision: number; currentRevision: number }): DomainActionPlan<CohortWorkspace> {
@@ -130,5 +131,5 @@ export function planTextFailure(state: CohortWorkspace, input: unknown, context:
   const next = structuredClone(state);
   next.processing.status = 'failed';
   next.processing.error = action.error.slice(0, 300);
-  return { nextState: next, changed: [], invalidated: [], summary: 'Text processing failed.', undoable: false };
+  return { nextState: settleBuildLifecycle(next), changed: [], invalidated: [], summary: 'Text processing failed.', undoable: false };
 }

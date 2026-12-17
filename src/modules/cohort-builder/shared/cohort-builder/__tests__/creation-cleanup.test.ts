@@ -32,7 +32,8 @@ describe('creation cleanup invariants',()=>{
   });
   it('closing or opening materials preserves the active build',()=>{
     for(const type of ['close_panel','return_to_planning','open_materials'] as const){
-      const ws=ready();ws.processing.status='queued';ws.processing.stage='analysis';
+      // A queued build has no accepted build record yet.
+      const ws=ready();ws.processing.status='queued';ws.processing.stage='analysis';ws.processing.sourceFingerprint=null;
       const next=planCohortAction(ws,{type},context).nextState;
       expect(next.processing).toEqual(ws.processing);expect(next.sources).toEqual(ws.sources);
       expect(next.journey?.step).toBe(type==='open_materials'?'material_input':'chat');
@@ -63,6 +64,9 @@ describe('creation cleanup invariants',()=>{
       return {rows:plan.slice(0,limit).map((job,i)=>({id:'job'+i,sourceId:job.sourceId,stage:job.stage,status:'accepted',attempts:1,errorCode:null}))};
     }};
     const result=await textJobStatus(tx,'w',ws);
-    expect(result.processing.jobs).toHaveLength(plan.length);expect(result.processing.status).toBe('ready');
+    // Every planned job is read; with no accepted build record yet, the build waits on assembly projection.
+    expect(result.processing.jobs).toHaveLength(plan.length);
+    expect(result.sources.every(source=>source.state==='ready')).toBe(true);
+    expect(result.processing).toMatchObject({status:'queued',stage:'assembly'});
   });
 });

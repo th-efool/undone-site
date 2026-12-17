@@ -27,7 +27,9 @@ describe('cohort builder action plan', () => {
     expect(result.nextState.lessons[0]).toMatchObject({ title: 'Deliberate rewrite', pinned: true, manualOverride: true });
   });
   it('updates presentation without queuing source processing', () => {
-    const ready = base(); ready.processing = { status: 'ready', stage: 'done', generation: 2, sourceFingerprint: 'a'.repeat(64), error: null };
+    const ready = base();
+    ready.sources = [{ id: 's1', version: 0, label: 'Notes', text: 'Types narrow values.', checksum: null, state: 'ready' }];
+    ready.processing = { status: 'ready', stage: 'done', generation: 2, sourceFingerprint: computeSourceEvidenceFingerprint(ready), error: null };
     const result = planCohortAction(ready, { type: 'edit_presentation', title: 'My course', description: 'My public description' }, context);
     expect(result.nextState).toMatchObject({ title: 'My course', description: 'My public description', processing: ready.processing });
   });
