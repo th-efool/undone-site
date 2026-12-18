@@ -128,9 +128,9 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
   const edgeSet =
     pane === 'chat'
       ? 'ask'
-      : journeyStep === 'processing' || journeyStep === 'ready'
+      : journeyStep === 'processing'
         ? 'build'
-        : journeyStep === 'review'
+        : journeyStep === 'review' || journeyStep === 'ready'
           ? 'review'
           : journeyStep === 'published'
             ? 'live'
@@ -307,7 +307,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
                 className={styles.piece}
                 src={`/images/creation/pieces/${p.n}.webp`}
                 alt=""
-                style={{ [p.side === 'l' ? 'left' : 'right']: p.x, top: `${p.y}%`, width: p.w, rotate: `${p.r}deg`, animationDelay: `${i * 60}ms` }}
+                style={{ [p.side === 'l' ? 'left' : 'right']: p.x, top: `${p.y}%`, width: Math.round(p.w * 1.6), zIndex: i % 3, rotate: `${p.r}deg`, animationDelay: `${i * 60}ms` }}
               />
             ))}
           </div>
