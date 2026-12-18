@@ -33,3 +33,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
 .label p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 16px; }
+@media (max-width: 720px) {
+  .season { grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid #ece6dc; }
+  .label { padding-top: 0; }
+  .label p { font-size: 18px; -webkit-line-clamp: 1; }
+}

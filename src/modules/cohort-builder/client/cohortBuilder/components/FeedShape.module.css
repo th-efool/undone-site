@@ -41,3 +41,7 @@
 .grid { grid-template-columns: 250px minmax(0, 1fr); }
 .phone { max-height: 540px; }
 .caption::before { content: attr(data-title); }
+@media (max-width: 820px) {
+  .grid { grid-template-columns: 1fr; }
+  .phone { max-height: none; }
+}

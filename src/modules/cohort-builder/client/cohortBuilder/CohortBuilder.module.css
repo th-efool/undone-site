@@ -2944,3 +2944,5 @@ fieldset.formField button:hover:not(:disabled) {
 .page[data-layout='split'] .composerCard { border-radius: 32px !important; border: 1.5px solid #e2e4ec !important; background: #fff !important; padding: 6px 6px 6px 22px !important; box-shadow: 0 6px 16px rgba(8, 20, 61, .06); }
 .page[data-layout='split'] .sendBtn { width: 46px !important; height: 46px !important; border-radius: 50% !important; background: #1d4ee0 !important; color: #fff !important; opacity: 1 !important; }
 .page[data-layout='split'] .composerArea { padding: 14px 24px 24px; }
+@media (max-width: 820px) { .page[data-layout='split'] .paneNavigation { left: 50%; transform: translateX(-50%); } }
+@media (max-width: 820px) { .cL1, .cL4, .cL5 { display: none; } }

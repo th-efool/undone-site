@@ -56,3 +56,13 @@
 .confetti span:nth-child(5n) { top: 2%; }
 .confetti span:nth-child(7n) { top: 80%; }
 .confetti span:nth-child(n+8):nth-child(-n+18) { display: none; }
+@media (max-width: 720px) {
+  .live { padding: 0 16px 120px; }
+  .stage { height: 360px; }
+  .card { width: 230px; height: 340px; }
+  .card[data-slot='1'], .card[data-slot='2'] { display: none; }
+  .summary { display: none; }
+  .headline { font-size: 38px; margin: 14px 0 18px; }
+  .actions { flex-direction: column; gap: 12px; width: 100%; }
+  .primary, .secondary { justify-content: center; width: 100%; }
+}
