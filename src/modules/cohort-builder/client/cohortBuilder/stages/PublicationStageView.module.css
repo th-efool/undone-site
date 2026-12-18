@@ -66,3 +66,18 @@
   .actions { flex-direction: column; gap: 12px; width: 100%; }
   .primary, .secondary { justify-content: center; width: 100%; }
 }
+
+.livePill { display: none; }
+@media (max-width: 720px) {
+  .livePill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; margin: 0 0 10px; padding: 5px 12px; border-radius: 999px; background: #1d3fd6; color: #fff; font: 700 12px var(--font-manrope-next, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
+  .livePill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .stamp { display: none; }
+  .card { width: min(84vw, 340px); height: auto; aspect-ratio: 3 / 4.2; }
+}
+@media (max-width: 720px) {
+  .livePill { justify-self: end; }
+  .stage { height: auto; display: flex; justify-content: center; }
+  .card[data-slot='0'] { position: relative; inset: auto; left: auto; top: auto; transform: rotate(-1.5deg); margin: 0 auto; }
+  .card[data-slot='0'] img { height: 72%; }
+  .headline { margin-top: 22px; }
+}

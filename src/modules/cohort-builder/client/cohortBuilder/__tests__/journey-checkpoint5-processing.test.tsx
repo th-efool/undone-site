@@ -319,7 +319,7 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       expect(screen.queryByRole('heading', { level: 1, name: /All set/i })).toBeNull();
       // A finished build skips the "All set" stop and opens the feed review on its own.
       expect(fake.actions).toEqual([]); // waits for 'ready' to settle first
-      await waitFor(() => expect(fake.actions).toEqual([{ type: 'open_review' }]));
+      await waitFor(() => expect(fake.actions).toEqual([{ type: 'open_review' }]), { timeout: 3000 });
     });
 
     it('renders exact Screen 8 presentation matching AFTER specifications', () => {

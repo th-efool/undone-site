@@ -77,6 +77,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
 
   return (
     <section className={live.live} aria-label="Cohort launch complete">
+      <span className={live.livePill} aria-hidden="true">Live</span>
       <div className={live.confetti} aria-hidden="true">
         {Array.from({ length: 26 }, (_, i) => (
           <span key={i} style={{ '--c': i } as React.CSSProperties} />

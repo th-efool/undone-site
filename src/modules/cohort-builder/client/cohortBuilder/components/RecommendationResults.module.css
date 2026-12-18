@@ -249,3 +249,12 @@
 .results { padding-top: 4px; }
 .heading h1 { margin: 4px 0 20px; }
 .tile, .ownTile { aspect-ratio: 4 / 5 !important; }
+/* Android: tiles become a swipeable row so none are cut off */
+@media (max-width: 720px) {
+  .tiles { display: flex !important; justify-content: flex-start !important; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 18px 12px !important; margin: 0 -18px; grid-template-columns: none !important; scrollbar-width: none; }
+  .tiles::-webkit-scrollbar { display: none; }
+  .tiles > li { flex: 0 0 152px; width: 152px !important; scroll-snap-align: start; }
+  .tiles[data-empty='true'] { justify-content: center !important; }
+  .tileTitle { font-size: 17px !important; }
+  .ownTitle { font-size: 18px !important; }
+}

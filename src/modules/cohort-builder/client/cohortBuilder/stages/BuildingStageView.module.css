@@ -656,3 +656,12 @@ li[data-status='running'] .marker {
   .footerText { margin-left: 0; }
 }
 .footer { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+/* Android: centred cover that fits, note below the stepper */
+@media (max-width: 720px) {
+  .book { width: 210px; margin: 18px auto 10px; transform: rotate(-3deg); }
+  .book .cover { position: absolute; inset: 0; top: 0; width: auto; min-height: 0; aspect-ratio: auto; transform: none; }
+  .book .coverTitle { font-size: 26px; overflow-wrap: normal; word-break: normal; hyphens: none; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .coverPill { left: 30%; font-size: 13px; }
+  .footer { position: static; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 8px; }
+  .footerText { position: static; transform: none; font-size: 19px; }
+}

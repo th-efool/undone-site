@@ -27,6 +27,7 @@ export function FeedShape({
       <p className={styles.display} aria-hidden="true">
         Your <em>feed</em> is taking shape
       </p>
+      <p className={styles.tagline} aria-hidden="true">Small moments. Big progress.</p>
       <div className={styles.grid}>
         <div className={styles.phone} aria-hidden="true">
           {first && (
@@ -51,7 +52,7 @@ export function FeedShape({
           <span className={styles.plus} aria-hidden="true"><Plus size={16} /></span>
           <span className={styles.inviteNote}>invite once you&apos;re live</span>
         </span>
-        <button type="button" className={styles.goLive} onClick={onGoLive} disabled={goLiveDisabled}>
+        <button type="button" className={styles.goLive} data-mobile-dashes="true" onClick={onGoLive} disabled={goLiveDisabled}>
           Go live <ArrowRight size={18} aria-hidden="true" />
         </button>
       </div>

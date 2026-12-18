@@ -45,3 +45,22 @@
   .grid { grid-template-columns: 1fr; }
   .phone { max-height: none; }
 }
+
+/* Android: matches the phone reference (no frame, wide moment card, rows, centred Go live) */
+.tagline { display: none; }
+@media (max-width: 720px) {
+  .feed { padding: 0 2px 110px; }
+  .display { font-size: 40px; margin: 6px 0 6px; }
+  .tagline { display: block; margin: 0 0 16px; font-family: var(--font-caveat-next), cursive; font-size: 21px; line-height: 1.05; color: #0b1747; max-width: 12ch; }
+  .grid { grid-template-columns: 1fr; gap: 18px; }
+  .phone { aspect-ratio: 16 / 10; max-height: none; border: 0; border-radius: 14px; box-shadow: 0 14px 28px rgba(8, 20, 61, .18); }
+  .phone img { height: 100%; border-radius: 0; }
+  .phone::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(8, 20, 61, .72)); }
+  .caption { z-index: 1; top: auto; left: 14px; right: 40%; bottom: 14px; padding: 0; background: none; color: #fff; text-align: left; box-shadow: none; clip-path: none; font-size: 19px; }
+  .swipe, .progress, .noteAdapt, .noteSec, .inviteNote { display: none; }
+  .actions { margin: 20px 0 0; flex-direction: column; gap: 18px; align-items: center; }
+  .friends { font-size: 17px; }
+  .goLive { position: relative; padding: 14px 52px; border-radius: 8px; font-family: var(--font-caveat-next), cursive; font-size: 24px; font-weight: 600; background: #1f2a8f; }
+  .goLive::before, .goLive::after { content: ''; position: absolute; top: 50%; width: 18px; height: 2px; background: #1f2a8f; }
+  .goLive::before { left: -28px; } .goLive::after { right: -28px; }
+}

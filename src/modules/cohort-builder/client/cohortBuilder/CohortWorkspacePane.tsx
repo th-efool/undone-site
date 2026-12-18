@@ -71,7 +71,7 @@ interface CohortWorkspacePaneProps {
   onReleased?: (receipt: CohortReleaseReceipt) => void;
 }
 
-const AUTO_REVIEW_SETTLE_MS = 800;
+const AUTO_REVIEW_SETTLE_MS = 1500;
 
 export function CohortWorkspacePane(props: CohortWorkspacePaneProps) {
   const interactionState = useInteractionState<CohortWorkspace>();
@@ -107,9 +107,10 @@ function InnerCohortWorkspacePane({
   const journeyStep = workspace?.journey?.step;
   const buildDone = workspace ? isBuildComplete(workspace) : false;
   const autoReviewed = useRef(false);
+  const liveRevision = interactionState?.revision;
   // No separate "All set" stop: a finished build opens the feed review straight away.
-  // Waits for 'ready' to hold: replaying history on reload passes through 'ready' on its way to
-  // 'review', and opening review from that stale moment is rejected by the server.
+  // Waits until no new revision has arrived for a moment: replaying history on reload passes through
+  // 'ready' on its way to 'review', and opening review from that stale moment is rejected by the server.
   useEffect(() => {
     if (journeyStep !== 'ready' || !buildDone || autoReviewed.current) return;
     const timer = setTimeout(() => {
@@ -117,7 +118,7 @@ function InnerCohortWorkspacePane({
       void dispatchAction({ type: 'open_review' });
     }, AUTO_REVIEW_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [journeyStep, buildDone, dispatchAction]);
+  }, [journeyStep, buildDone, dispatchAction, liveRevision]);
 
   const [inspectedStage, setInspectedStage] = useState<Stage | null>(null);
 

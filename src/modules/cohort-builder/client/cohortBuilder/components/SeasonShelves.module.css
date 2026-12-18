@@ -38,3 +38,13 @@
   .label { padding-top: 0; }
   .label p { font-size: 18px; -webkit-line-clamp: 1; }
 }
+
+@media (max-width: 720px) {
+  .season { grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid #ece6dc; }
+  .season::after { content: '›'; position: static; display: block; width: auto; height: auto; background: none; box-shadow: none; font-size: 26px; color: #0b1747; text-align: right; }
+  .label { padding: 0; }
+  .label p { font-family: var(--font-manrope-next), sans-serif; font-size: 17px; font-weight: 500; -webkit-line-clamp: 1; }
+  .label p em, .label p span { display: none; }
+  .shelf { padding: 0; width: 150px; justify-content: flex-end; }
+  .card { width: 44px; margin-left: -22px; }
+}
