@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, BookOpen, Clock3, Compass, Plus, Rocket, Star, Users } from 'lucide-react';
+import type React from 'react';
+import { ArrowRight, BookOpen, Plus, Rocket, Star, Users } from 'lucide-react';
 import type { RecommendationResult } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
 import styles from './RecommendationResults.module.css';
-import { InkUnderline } from './InkUnderline';
 import { RecommendationCover } from './RecommendationCover';
 
 export function RecommendationResults({ result, onCreateOwn }: { result: RecommendationResult; onCreateOwn: () => void }) {
@@ -12,23 +12,24 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
   return (
     <section aria-label="Cohort recommendations" className={styles.results}>
       <header className={styles.heading}>
-        <p className={styles.eyebrow}>{hasItems ? 'People are already learning this' : 'Make room for your curiosity'}</p>
-        <h1>
-          {result.intent.topic.value}
-          <InkUnderline className={styles.underline} />
-        </h1>
+        <p className={styles.eyebrow}>{result.intent.topic.value}</p>
+        {hasItems ? (
+          <h1>
+            We found your <em>way in</em>
+          </h1>
+        ) : (
+          <h1>
+            Make room for your <em>curiosity</em>
+          </h1>
+        )}
         <p className={styles.subtitle}>
-          {hasItems ? 'I found a few ways you could jump in.' : 'No matching public cohorts yet. Start a new learning journey.'}
+          {hasItems ? 'Jump into a cohort people are already learning, or build your own.' : 'No matching public cohorts yet. Start a new learning journey.'}
         </p>
         {hasItems && (
           <span className={styles.annotation} aria-hidden="true">
-            Real people.
+            join one
             <br />
-            Real progress.
-            <br />
-            Join a community
-            <br />
-            that’s learning.
+            in a tap
           </span>
         )}
       </header>
@@ -90,80 +91,49 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
           </div>
         </div>
       ) : (
-        <>
-          <div className={styles.cards}>
-            {result.items.map((item, index) => (
-              <article className={styles.card} data-featured={index === 0} key={item.cohort.cohortId}>
-                <div className={styles.art}>
-                  <RecommendationCover src={item.cohort.coverImage} featured={index === 0} />
-                </div>
-                <div className={styles.cardBody}>
+        <ul className={styles.tiles} aria-label="Matching cohorts">
+          {result.items.map((item, index) => (
+            <li className={styles.tile} key={item.cohort.cohortId} style={{ '--i': index } as React.CSSProperties}>
+              <RecommendationCover src={item.cohort.coverImage} featured={index === 0} />
+              <Link
+                className={styles.tileLink}
+                href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}
+                aria-label={`Join ${item.cohort.title}`}
+              >
+                <span>
                   {item.isBestMatch && (
-                    <span className={styles.badge}>
-                      <Star size={14} fill="currentColor" aria-hidden="true" />
+                    <span className={styles.tileBadge}>
+                      <Star size={12} fill="currentColor" aria-hidden="true" />
                       {result.mode === 'ai' ? 'Best match' : 'First search result'}
                     </span>
                   )}
-                  <h2>
-                    <Link href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}>{item.cohort.title}</Link>
-                  </h2>
-                  <p className={styles.description}>{item.cohort.description || item.reason}</p>
-                  <div className={styles.metrics}>
-                    <span>
-                      <Users size={24} strokeWidth={1.5} aria-hidden="true" />
-                      <span>
-                        <strong>{item.cohort.memberCount.toLocaleString('en-US')}</strong>
-                        <small>learning</small>
-                      </span>
-                    </span>
-                    <span>
-                      <BookOpen size={22} strokeWidth={1.5} aria-hidden="true" />
-                      <span>
-                        <strong>{item.cohort.lessonCount}</strong>
-                        <small>lessons</small>
-                      </span>
-                    </span>
-                    {item.cohort.estimatedCompletionTime && (
-                      <span>
-                        <Clock3 size={23} strokeWidth={1.5} aria-hidden="true" />
-                        <span>
-                          <strong>{item.cohort.estimatedCompletionTime}</strong>
-                          <small>total length</small>
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <ul className={styles.tags} aria-label="Cohort details">
-                    <li>{item.cohort.difficulty.charAt(0) + item.cohort.difficulty.slice(1).toLowerCase()}</li>
-                    {item.cohort.categories.slice(0, index === 0 ? 3 : 2).map(category => (
-                      <li key={category}>{category}</li>
-                    ))}
-                  </ul>
-                  <Link
-                    className={styles.join}
-                    href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}
-                    aria-label={`Join ${item.cohort.title}`}
-                  >
-                    {index === 0 ? 'Join this cohort' : 'Join cohort'} <ArrowRight size={18} aria-hidden="true" />
-                  </Link>
-                  <p className={styles.srOnly}>{item.reason}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-          <footer className={styles.create}>
-            <span className={styles.compass}>
-              <Compass size={26} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Not quite what you’re looking for?</strong>
-              <p>Tell me more, or create your own cohort and I’ll help you build it.</p>
-            </div>
-            <button type="button" onClick={onCreateOwn}>
-              Create my own cohort <ArrowRight size={18} aria-hidden="true" />
+                  <h2 className={styles.tileTitle}>{item.cohort.title}</h2>
+                  {(item.cohort.description || item.reason) && <span className={styles.tileDesc}>{item.cohort.description || item.reason}</span>}
+                </span>
+                <span className={styles.tileMeta}>
+                  <span>
+                    <Users size={14} aria-hidden="true" /> {item.cohort.memberCount.toLocaleString('en-US')} learning
+                  </span>
+                  <small>
+                    {item.cohort.lessonCount} lessons
+                    {item.cohort.estimatedCompletionTime ? ` · ${item.cohort.estimatedCompletionTime}` : ''}
+                  </small>
+                  <span className={styles.tileJoin}>
+                    Join <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                </span>
+              </Link>
+              {item.cohort.description && <p className={styles.srOnly}>{item.reason}</p>}
+            </li>
+          ))}
+          <li style={{ '--i': result.items.length } as React.CSSProperties}>
+            <button type="button" className={styles.ownTile} onClick={onCreateOwn}>
+              <span className={styles.ownPlus} aria-hidden="true">+</span>
+              <span className={styles.ownTitle}>Create my own cohort</span>
+              <span className={styles.ownNote}>built from your goal</span>
             </button>
-          </footer>
-        </>
+          </li>
+        </ul>
       )}
     </section>
   );
