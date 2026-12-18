@@ -3,6 +3,7 @@ import { type CohortWorkspace, cohortWorkspaceSchema, cohortSourceProvenanceSche
 import { computeDeterministicChunkVector } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.engine';
 import { deriveChunkVideoInterval, deriveChunkTitleAndSummary, deriveCohortTitle, deriveCohortDescription } from './cohort-metadata';
 import { buildCohortSeo, cohortSeoSchema } from './seo';
+import { readingChunkTitle } from './reading-format';
 
 export const deliveryChunkSchema = z.strictObject({
   chunkId: z.string().min(1),
@@ -286,7 +287,7 @@ export function projectCohortToLearnerDelivery(
           endSeconds,
           timeRangeLabel,
           timestampUrl,
-          title: `Part ${chunkOrder + 1}`,
+          title: (!videoId && readingChunkTitle(chunk.text, source?.text, chunk.start)) || `Part ${chunkOrder + 1}`,
           duration: formatTs(interval.durationSeconds),
           checksum: chunk.checksum,
           vector: scored.vector,

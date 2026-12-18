@@ -33,7 +33,7 @@ import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.ty
 import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 import { ChannelSelector } from '@/src/modules/cohort/client/play/components/ChannelSelector';
 import { PlayerSurface } from '@/src/modules/cohort/client/play/components/PlayerSurface/PlayerSurface';
-import { ReadingSurface } from '@/src/modules/cohort/client/play/components/ReadingSurface';
+import { ReadingSurface, readingTitle } from '@/src/modules/cohort/client/play/components/ReadingSurface';
 import { PlaySkeleton } from '@/src/modules/cohort/client/play/components/PlaySkeleton/PlaySkeleton';
 import { resolveMediaSource, type NormalizedMediaSource } from '@/src/modules/cohort/client/play/utils/mediaSource';
 import { extractFitScores, type FitScores } from '@/src/modules/cohort/client/play/utils/fitScore';
@@ -215,7 +215,7 @@ export const PlayMobileHeader = React.memo(function PlayMobileHeader({
             </span>
             <span className={styles.dotSeparator}>•</span>
             <span>
-              Chunk {currentChunk}/{totalChunks}
+              {mediaSource.isReading ? 'Section' : 'Chunk'} {currentChunk}/{totalChunks}
             </span>
           </div>
         </div>
@@ -763,7 +763,7 @@ export function PlayMobile({ playback }: PlayMobileProps) {
             searchQuery={playback.searchQuery}
             onSearchQueryChange={handleSearchQueryChange}
             onPrefsUpdated={handlePrefsUpdated}
-            title={playback.lesson.title}
+            title={readingTitle(playback.activeItem)}
             providerName={providerName}
             mediaSource={mediaSource}
             fitScores={fitScores}
@@ -775,6 +775,8 @@ export function PlayMobile({ playback }: PlayMobileProps) {
           <div className={styles.readingScrollArea}>
             <ReadingSurface
               item={playback.activeItem}
+              nextItem={playback.feedItems[playback.currentIndex + 1] ?? null}
+              completed={playback.isChunkCompleted?.(playback.activeItem.chunkId) ?? false}
               pending={playback.completionPending}
               error={playback.completionError}
               onComplete={handleCompleteChunk}

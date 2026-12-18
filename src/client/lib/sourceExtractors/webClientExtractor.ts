@@ -1,5 +1,8 @@
 import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
 import type { ClientSourceExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { INTAKE_LIMITS } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+
+const BACK_MATTER_HEADING = /^(references|notes|citations|sources|bibliography|further reading|external links|see also|footnotes|works cited|notes and references|references and notes)$/i;
 
 export interface WebExtractionOptions {
   maxChars?: number;
@@ -9,7 +12,8 @@ export async function extractWebClient(
   url: string,
   options: WebExtractionOptions = {}
 ): Promise<ClientSourceExtraction & { title: string; host: string; kind: 'web' | 'notion' }> {
-  const maxChars = options.maxChars ?? 200_000;
+  // Long pages are kept whole (up to the cohort text budget) and split into parts by `splitExtraction`.
+  const maxChars = options.maxChars ?? INTAKE_LIMITS.totalTextBytes;
 
   // Fetch SSRF-safe HTML payload via stateless proxy
   const previewRes = await fetch(`/api/import/link-preview?url=${encodeURIComponent(url)}`);
@@ -46,13 +50,22 @@ export async function extractWebClient(
 
     const blockNodes = root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote, pre');
     const seenTexts = new Set<string>();
+    // Back matter (citations, link lists) is not learning material: skip it until the next heading
+    // at the same or a higher level.
+    let skipBelowLevel = 0;
 
     for (const node of Array.from(blockNodes)) {
       const text = node.textContent?.replace(/[\r\n\t]+/g, ' ').trim();
+      const tag = node.tagName.toLowerCase();
+      const level = /^h[1-6]$/.test(tag) ? Number(tag[1]) : 0;
+      if (level) {
+        if (skipBelowLevel && level > skipBelowLevel) continue;
+        skipBelowLevel = text && BACK_MATTER_HEADING.test(text.replace(/\[edit\]$/i, '').trim()) ? level : 0;
+        if (skipBelowLevel) continue;
+      } else if (skipBelowLevel) continue;
       if (!text || text.length < 5 || seenTexts.has(text)) continue;
       seenTexts.add(text);
 
-      const tag = node.tagName.toLowerCase();
       let formatted = text;
       if (tag === 'h1') formatted = `# ${text}`;
       else if (tag === 'h2') formatted = `## ${text}`;

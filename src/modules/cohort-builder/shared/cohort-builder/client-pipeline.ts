@@ -16,6 +16,17 @@ import {
 
 export const MAX_UNIT_BYTES = 24 * 1024;
 export const MIN_VIDEO_CHUNK_MS = 60_000; // 1 minute target for video chunks
+/**
+ * Text evidence is packed into paragraph-aligned units of 4-8 KB (a chunk closes at a paragraph break once
+ * it holds half the target). Worst case: 3 MB / 4 KB + 100 sources ~= 870 chunks, under MAX_PIPELINE_CHUNKS.
+ */
+export const TARGET_CHUNK_BYTES = 8 * 1024;
+/** Long videos widen their time window so a 4-hour transcript stays at ~60 chunks. */
+export const MAX_VIDEO_CHUNKS_PER_SOURCE = 60;
+/** Whole-cohort evidence ceiling (schema allows 2,000; intake limits keep real cohorts far below this). */
+export const MAX_PIPELINE_CHUNKS = 1_000;
+/** Reading speed used to size a text lesson to the learner's daily minutes. */
+export const READING_WORDS_PER_MINUTE = 200;
 
 /**
  * Computes UTF-8 byte length isomorphically without Node's `Buffer.byteLength`.
@@ -64,15 +75,15 @@ function pushBoundedTextChunks(
       text,
       checksum: sha256(text),
     });
-    if (chunks.length > 100) throw new Error('TOO_MANY_CHUNKS');
     offset = end;
   }
 }
 
 /**
  * Splits a source into bounded chunks adhering to 100% text coverage.
- * For videos, merges timed observations to >= 60 seconds.
- * For text, splits along sentence boundaries.
+ * For videos, merges timed observations into windows of >= 60 seconds (wider for long videos).
+ * For text, packs whole sentences into ~TARGET_CHUNK_BYTES units, preferring paragraph breaks.
+ * Depends only on the source itself, so per-source server jobs and the browser build agree.
  */
 export function splitSource(source: CohortWorkspace['sources'][number]): CohortChunk[] {
   const chunks: CohortChunk[] = [];
@@ -82,6 +93,8 @@ export function splitSource(source: CohortWorkspace['sources'][number]): CohortC
 
   if (timedLocations.length > 0) {
     const sorted = [...timedLocations].sort((a, b) => a.start - b.start);
+    const totalMs = Math.max(...sorted.map(loc => loc.endMs!)) - sorted[0].startMs!;
+    const windowMs = Math.max(MIN_VIDEO_CHUNK_MS, Math.ceil(totalMs / MAX_VIDEO_CHUNKS_PER_SOURCE));
     let groupStartChar = 0;
     let groupStartMs = sorted[0].startMs!;
     let groupEndMs = sorted[0].endMs!;
@@ -91,7 +104,7 @@ export function splitSource(source: CohortWorkspace['sources'][number]): CohortC
       const currentDurationMs = groupEndMs - groupStartMs;
       const combinedBytes = byteLengthUtf8(source.text.slice(groupStartChar, loc.end));
 
-      if (currentDurationMs < MIN_VIDEO_CHUNK_MS && combinedBytes <= MAX_UNIT_BYTES) {
+      if (currentDurationMs < windowMs && combinedBytes <= MAX_UNIT_BYTES) {
         groupEndMs = Math.max(groupEndMs, loc.endMs!);
       } else {
         pushBoundedTextChunks(chunks, source, source.text, groupStartChar, loc.start);
@@ -105,14 +118,29 @@ export function splitSource(source: CohortWorkspace['sources'][number]): CohortC
     return chunks;
   }
 
-  const matches = source.text.matchAll(/[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g);
-  for (const match of matches) {
+  let groupStart = -1;
+  let groupEnd = 0;
+  let groupBytes = 0;
+  const flush = () => {
+    if (groupStart >= 0) pushBoundedTextChunks(chunks, source, source.text, groupStart, groupEnd);
+    groupStart = -1;
+    groupBytes = 0;
+  };
+  for (const match of source.text.matchAll(/[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g)) {
     const raw = match[0];
     if (!raw.trim()) continue;
     const spanStart = match.index ?? 0;
-    const spanEnd = spanStart + raw.length;
-    pushBoundedTextChunks(chunks, source, source.text, spanStart, spanEnd);
+    const spanBytes = byteLengthUtf8(raw);
+    if (groupStart >= 0) {
+      const paragraphBreak = source.text.slice(groupEnd, spanStart).includes('\n');
+      const full = groupBytes + spanBytes > TARGET_CHUNK_BYTES;
+      if (full || (paragraphBreak && groupBytes >= TARGET_CHUNK_BYTES / 2)) flush();
+    }
+    if (groupStart < 0) groupStart = spanStart;
+    groupEnd = spanStart + raw.length;
+    groupBytes += spanBytes;
   }
+  flush();
   validateCoverage(source.text, chunks);
   return chunks;
 }
@@ -178,19 +206,56 @@ export function buildGeneratedLessons(state: CohortWorkspace): CohortLesson[] {
       });
       continue;
     }
-    chunks.forEach((chunk, index) => {
-      const { cleanChunk, title } = lessonCopy(state, chunk, index);
+    const groups = groupChunksIntoLessons(chunks, state.dailyMinutes);
+    const headings = [...source.text.matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map(match => ({ at: match.index ?? 0, title: match[1].trim() }));
+    groups.forEach((group, index) => {
+      const { cleanChunk, title } = lessonCopy(state, group[0], index);
+      const start = group[0].start;
+      const end = group[group.length - 1].end;
+      const opening = headings.find(heading => heading.at >= start && heading.at < Math.min(end, start + 200));
+      const previous = headings.filter(heading => heading.at < start).at(-1);
+      // Before the first heading is the source's own introduction: name it after the source.
+      const section = opening?.title ?? (previous ? `${previous.title} (continued)` : headings.length > 0 ? `${source.label}: Introduction` : null);
+      const partTitle = groups.length === 1 ? source.label : section ?? leadingHeading(group[0].text) ?? title;
       lessons.push({
-        id: `grounded:${chunk.id}`,
+        id: `grounded:${group[0].id}`,
         version: 0,
-        title,
+        title: partTitle.slice(0, 300),
         objective: `For ${state.audience.slice(0, 80)}, apply this evidence toward ${state.intent.slice(0, 100)} in a ${state.dailyMinutes}-minute study session: ${cleanChunk.slice(0, 120)}`,
-        sourceChunkIds: [chunk.id],
+        sourceChunkIds: group.map(chunk => chunk.id),
         pinned: false,
       });
     });
   }
   return lessons;
+}
+
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** Consecutive chunks become one lesson until it holds about a session's reading (60% of daily minutes). */
+export function groupChunksIntoLessons(chunks: CohortChunk[], dailyMinutes: number): CohortChunk[][] {
+  const budget = Math.max(150, Math.round(dailyMinutes * READING_WORDS_PER_MINUTE * 0.6));
+  const groups: CohortChunk[][] = [];
+  let current: CohortChunk[] = [];
+  let words = 0;
+  for (const chunk of chunks) {
+    const next = wordCount(chunk.text);
+    if (current.length > 0 && (words + next > budget || current.length >= 200)) {
+      groups.push(current);
+      current = [];
+      words = 0;
+    }
+    current.push(chunk);
+    words += next;
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+/** A short first line without closing punctuation (a section heading in articles and PDFs). */
+function leadingHeading(text: string): string | null {
+  const line = text.trim().split('\n')[0]?.replace(/^[#*\-•\s]+/, '').trim() ?? '';
+  return line.length >= 3 && line.length <= 90 && !/[.!?,;:]$/.test(line) && line !== text.trim() ? line : null;
 }
 
 /** Generated lessons must cite every retained chunk exactly once, in source order. */
@@ -257,7 +322,7 @@ export function runDeterministicPipeline(state: CohortWorkspace): CohortWorkspac
 
   // 3. Chunking
   const allChunks: CohortChunk[] = working.sources.flatMap(splitSource);
-  if (allChunks.length > 1_000) throw new Error('TOO_MANY_CHUNKS');
+  if (allChunks.length > MAX_PIPELINE_CHUNKS) throw new Error('TOO_MANY_CHUNKS');
   allChunks.forEach(chunk => validateChunk(working, chunk));
   for (const source of working.sources) {
     validateCoverage(source.text, allChunks.filter(chunk => chunk.sourceId === source.id));

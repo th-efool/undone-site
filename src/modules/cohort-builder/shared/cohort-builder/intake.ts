@@ -72,7 +72,7 @@ export const INTAKE_LIMITS = {
   /** Direct PDF upload into an existing cohort (server `PDF_SOURCE_BYTES`). */
   pdfUploadBytes: 2 * 1024 * 1024,
   /** Pasted text source. */
-  pastedTextChars: 200_000,
+  pastedTextChars: 1_000_000,
   /** Server request body cap for POST /api/cohort-builder/intake. */
   serverBodyBytes: 3_500_000,
 } as const;

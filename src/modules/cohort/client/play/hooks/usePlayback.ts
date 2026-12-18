@@ -259,11 +259,8 @@ export function usePlayback() {
       }
       return sanitized;
     }
-    const stored = loadStoredChannelCaches(selectionCacheKey);
-    if (stored) {
-      persistedCachesBySelection = { key: selectionCacheKey, caches: stored };
-      return stored;
-    }
+    // Stored caches are read after mount (effect below): reading localStorage during the first
+    // render makes the client tree differ from the server-rendered one (hydration error).
     return INITIAL_CACHES;
   });
 

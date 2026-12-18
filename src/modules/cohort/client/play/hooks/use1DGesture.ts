@@ -69,7 +69,7 @@ const isInteractiveElement = (target: HTMLElement | null): boolean => {
   if (!target || typeof target.closest !== 'function') return false;
   return Boolean(
     target.closest(
-      'button, a, input, textarea, select, [role="button"], [role="slider"], [role="toolbar"], [role="menu"], [role="dialog"], [class*="toolbar"], [class*="controls"], [class*="timeline"], [class*="dock"], [class*="rail"], [class*="header"], [class*="dot"], [class*="capsule"], [class*="mobileControls"]'
+      '[data-reading-scroll], button, a, input, textarea, select, [role="button"], [role="slider"], [role="toolbar"], [role="menu"], [role="dialog"], [class*="toolbar"], [class*="controls"], [class*="timeline"], [class*="dock"], [class*="rail"], [class*="header"], [class*="dot"], [class*="capsule"], [class*="mobileControls"]'
     )
   );
 };
@@ -263,6 +263,20 @@ const isInteractiveElement = (target: HTMLElement | null): boolean => {
       // Never intercept modifier key combinations (e.g. Cmd+K, Ctrl+R, Alt+Tab)
       if (e.metaKey || e.ctrlKey || e.altKey) {
         return;
+      }
+
+      // A reading item has no playback: Space / arrows / paging scroll the article instead.
+      const reader = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[data-reading-scroll]') : null;
+      if (reader && [' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'k', 'K'].includes(e.key)) {
+        const editing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable || e.target.closest('button, a, [role="slider"], [role="dialog"], [role="menu"]'));
+        if (!editing && e.key !== 'k' && e.key !== 'K') {
+          e.preventDefault();
+          const page = reader.clientHeight * 0.85;
+          const delta = e.key === 'ArrowDown' ? 80 : e.key === 'ArrowUp' ? -80 : e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) ? -page : page;
+          reader.scrollBy({ top: delta });
+          return;
+        }
+        if (!editing) return;
       }
 
       // Ignore if user is typing or interacting with form elements
