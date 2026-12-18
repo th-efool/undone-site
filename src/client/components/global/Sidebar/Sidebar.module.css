@@ -130,3 +130,13 @@
 }
 
 
+
+/* Reading mode on /play: the pill stays in place but stays hidden until hovered or focused. */
+:global(body[data-reading-mode="true"]) .playSidebar {
+  opacity: 0;
+}
+
+:global(body[data-reading-mode="true"]) .playSidebar:hover,
+:global(body[data-reading-mode="true"]) .playSidebar:focus-within {
+  opacity: 1;
+}

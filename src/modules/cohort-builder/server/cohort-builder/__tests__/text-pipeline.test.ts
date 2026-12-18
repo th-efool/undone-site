@@ -1,5 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryInteractionRepository } from 'interaction-builder/runtime';
+
+// A single source can no longer exceed the chunk ceiling (~50 chunks per 200 KB), so the failure
+// path is exercised by failing the chunker on demand.
+const chunker = vi.hoisted(() => ({ fail: false }));
+vi.mock('@/src/modules/cohort-builder/shared/cohort-builder/client-pipeline', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/src/modules/cohort-builder/shared/cohort-builder/client-pipeline')>();
+  return {
+    ...actual,
+    splitSource: (source: Parameters<typeof actual.splitSource>[0]) => {
+      if (chunker.fail) throw new Error('TOO_MANY_CHUNKS');
+      return actual.splitSource(source);
+    },
+  };
+});
 import { cohortWorkspaceSchema, planCohortAction, type CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { advanceTextWorkspace } from '../text-worker';
 import { computeTextStage, planTextStage } from '../text-pipeline';
@@ -82,13 +96,16 @@ describe('owned pasted-text processing checkpoints', () => {
 
   it('rejects a deterministic split that silently omits non-whitespace source text', async () => {
     const repo = await setup();
-    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Leading punctuation', text: '?!Important detail.' });
+    // A paragraph break after >4 KB starts a second chunk; dropping the first must be caught.
+    const text = `?!Important detail. ${'Replicas agree. '.repeat(300)}\nSecond paragraph.`;
+    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Leading punctuation', text });
     await advanceTextWorkspace(repo, ownerId, workspaceId);
     await advanceTextWorkspace(repo, ownerId, workspaceId);
     const current = (await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId }))!;
     const action = computeTextStage(current.snapshot);
     const chunks = action.result as CohortWorkspace['chunks'];
-    expect(chunks.map(chunk => chunk.text).join('')).toBe('?!Important detail.');
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0].text.startsWith('?!Important detail.')).toBe(true);
     expect(() => planTextStage(current.snapshot, { ...action, result: chunks.slice(1) }, {
       expectedRevision: current.revision, currentRevision: current.revision,
     })).toThrow('INCOMPLETE_SOURCE_COVERAGE');
@@ -143,15 +160,18 @@ describe('owned pasted-text processing checkpoints', () => {
     expect(after.chunks.filter(chunk => chunk.sourceId === 'source-2')).toEqual(before.chunks.filter(chunk => chunk.sourceId === 'source-2'));
   });
 
-  it('assembles every accepted chunk instead of silently dropping chunks after twelve', async () => {
+  it('assembles every accepted chunk into session-sized lessons', async () => {
     const repo = await setup();
-    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Thirteen facts', text: Array.from({ length: 13 }, (_, i) => `Fact ${i + 1} matters.`).join(' ') });
+    // 13 paragraphs of ~800 words (~5 KB): one chunk each; 25 daily minutes -> ~3,000 words per lesson.
+    const text = Array.from({ length: 13 }, (_, i) => `Fact ${i + 1} matters. ${'Quorums overlap on commits. '.repeat(200)}`).join('\n\n');
+    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Thirteen facts', text });
     for (let stage = 0; stage < 5; stage += 1) await advanceTextWorkspace(repo, ownerId, workspaceId);
     const state = (await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId }))!.snapshot;
     expect(state.processing.status).toBe('ready');
     expect(state.chunks).toHaveLength(13);
-    expect(state.lessons).toHaveLength(13);
-    expect(new Set(state.lessons.flatMap(lesson => lesson.sourceChunkIds))).toEqual(new Set(state.chunks.map(chunk => chunk.id)));
+    expect(state.lessons.length).toBeGreaterThan(1);
+    expect(state.lessons.length).toBeLessThan(13);
+    expect(state.lessons.flatMap(lesson => lesson.sourceChunkIds)).toEqual(state.chunks.map(chunk => chunk.id));
   });
 
   it('rejects an oversized source before persistence', () => {
@@ -198,10 +218,15 @@ describe('owned pasted-text processing checkpoints', () => {
 
   it('persists a processing failure and allows an explicit retry', async () => {
     const repo = await setup();
-    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Pathological notes', text: 'x.'.repeat(2_100) });
+    await userAction(repo, { type: 'add_text_source', sourceId: 'source-1', label: 'Pathological notes', text: 'Notes that fail to chunk.' });
     await advanceTextWorkspace(repo, ownerId, workspaceId); // acquisition
     await advanceTextWorkspace(repo, ownerId, workspaceId); // understanding
-    expect(await advanceTextWorkspace(repo, ownerId, workspaceId)).toBe(true); // chunking fails
+    chunker.fail = true;
+    try {
+      expect(await advanceTextWorkspace(repo, ownerId, workspaceId)).toBe(true); // chunking fails
+    } finally {
+      chunker.fail = false;
+    }
     const failed = (await repo.loadWorkspace<CohortWorkspace>({ workspaceId, ownerId }))!.snapshot;
     expect(failed.processing).toMatchObject({ status: 'failed', stage: 'chunking' });
     expect(failed.processing.error).toMatch(/TOO_MANY_CHUNKS/);

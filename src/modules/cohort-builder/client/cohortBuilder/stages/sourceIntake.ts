@@ -9,6 +9,7 @@ import { MAX_COHORT_SOURCES, type CohortAction, type ClientSourceExtraction } fr
 import { extractWebClient } from '@/src/client/lib/sourceExtractors/webClientExtractor';
 import { extractYoutubeClient } from '@/src/client/lib/sourceExtractors/youtubeClientExtractor';
 import { extractPdfClient } from '@/src/client/lib/sourceExtractors/pdfClientExtractor';
+import { splitExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/source-parts';
 
 export const MAX_SOURCES = MAX_COHORT_SOURCES;
 /** Server limit for pasted / plain-text sources (UTF-8 bytes). */
@@ -272,6 +273,9 @@ export async function addLinkSource(
   } catch {
     // The server reads the page itself when the browser cannot.
   }
+  if (extraction && splitExtraction(label, extraction).length > 1) {
+    return addExtractionParts(dispatch, label, extraction, currentCount, "We couldn't add that link. Check it opens in your browser, then try again.");
+  }
   const ok = await dispatch({
     type: 'add_web_source',
     url,
@@ -291,18 +295,38 @@ export async function addTextSource(
   const body = text.trim();
   if (!body) return { ok: false, error: 'Paste some text first.' };
   if (currentCount >= MAX_SOURCES) return { ok: false, error: TOO_MANY };
+  const title = (label?.trim() || titleFromText(body)).slice(0, 300);
   if (byteLength(body) > MAX_TEXT_BYTES) {
-    return {
-      ok: false,
-      error: 'That text is too long to add in one go (about 200,000 characters at most). Split it into smaller parts.',
-    };
+    const extraction: ClientSourceExtraction = { text: body, locations: [{ start: 0, end: body.length }] };
+    return addExtractionParts(dispatch, title, extraction, currentCount, "We couldn't save that text. Please try again.");
   }
   const ok = await dispatch({
     type: 'add_text_source',
-    label: (label?.trim() || titleFromText(body)).slice(0, 300),
+    label: title,
     text: body,
   });
   return ok ? { ok: true } : { ok: false, error: "We couldn't save that text. Please try again." };
+}
+
+/** A long document is added as several sources ("Book (part 2 of 5)") instead of being refused or cut off. */
+async function addExtractionParts(
+  dispatch: SourceDispatch,
+  label: string,
+  extraction: ClientSourceExtraction,
+  currentCount: number,
+  failure: string,
+): Promise<SourceOutcome> {
+  const parts = splitExtraction(label, extraction);
+  const room = MAX_SOURCES - currentCount;
+  if (room <= 0) return { ok: false, error: TOO_MANY };
+  const kept = parts.slice(0, room);
+  for (const part of kept) {
+    const ok = await dispatch({ type: 'add_text_source', label: part.label, text: part.extraction.text, extraction: part.extraction });
+    if (!ok) return { ok: false, error: failure };
+  }
+  return kept.length < parts.length
+    ? { ok: true, notice: `Added the first ${kept.length} of ${parts.length} parts: this cohort can hold ${MAX_SOURCES} sources.` }
+    : { ok: true, ...(parts.length > 1 ? { notice: `This was long, so it was added as ${parts.length} parts.` } : {}) };
 }
 
 export function isPdfFile(file: File): boolean {
@@ -360,6 +384,9 @@ export async function addFileSource(
   if (isPdfFile(file)) {
     const { extraction, error } = await readPdfText(file);
     if (!extraction) return { ok: false, error };
+    if (splitExtraction(label, extraction).length > 1) {
+      return addExtractionParts(dispatch, label, extraction, currentCount, `We couldn't add “${file.name}”. Please try again.`);
+    }
     if (await dispatch({ type: 'add_pdf_source', label, extraction })) return { ok: true };
     // Some deployments cannot store PDF uploads; the extracted text is still a valid source.
     if (byteLength(extraction.text) <= MAX_TEXT_BYTES &&

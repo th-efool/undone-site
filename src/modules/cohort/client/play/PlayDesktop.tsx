@@ -14,6 +14,7 @@ import {
 import type { UsePlaybackResult } from './hooks/usePlayback';
 import { use1DGesture } from './hooks/use1DGesture';
 import { resolveMediaSource } from './utils/mediaSource';
+import { ReadingMode } from './components/ReadingMode/ReadingMode';
 import styles from './Play.module.css';
 
 interface PlayDesktopProps {
@@ -75,6 +76,9 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
 
   const mediaSource = resolveMediaSource(playback.activeItem);
   const hasActiveContent = Boolean(playback.activeItem && !playback.feedError);
+  // Readings get their own full-screen reading mode instead of the video stage and dock.
+  const isReadingItem = Boolean(hasActiveContent && playback.activeItem?.content && !mediaSource.isYouTube && !mediaSource.isDirectVideo);
+  const showMediaChrome = hasActiveContent && !isReadingItem;
   const speedSupported = !playback.activeItem || mediaSource.isYouTube || mediaSource.isDirectVideo;
   const isChunkCompleted =
     playback.activeItem && playback.isChunkCompleted
@@ -105,7 +109,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
       </div>
 
       {/* 1. Header: Position Capsules, Lesson Title, Provider Badge, Chunk & Episode Info */}
-      {hasActiveContent && <PlayHeader playback={playback} />}
+      {showMediaChrome && <PlayHeader playback={playback} />}
 
       {/* 2. Central Stage: Edge previews, 16:9 Video surface, or non-blocking stage status */}
       {!playback.activeItem && playback.feedLoading ? (
@@ -126,6 +130,8 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
           onRetry={() => void playback.fetchChannelFeed(playback.activeChannel, 0)}
           retryLabel="Refresh Channel"
         />
+      ) : isReadingItem ? (
+        <ReadingMode playback={playback} />
       ) : (
         <>
           <PlayStage
@@ -179,7 +185,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
       )}
 
       {/* 3. Bottom Dock: Fullscreen, Volume slider, Complete, Next, Speed menu, Captions, Report */}
-      {hasActiveContent && (
+      {showMediaChrome && (
         <PlayDock
           volume={playback.volume}
           muted={playback.muted}
@@ -188,8 +194,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
           completionPending={playback.completionPending}
           completionError={playback.completionError}
           isCompleted={isChunkCompleted}
-          speedSupported={speedSupported}
-          isFullscreen={isFullscreen}
+          speedSupported={speedSupported}          isFullscreen={isFullscreen}
           onVolumeChange={playback.setVolume}
           onToggleMute={playback.toggleMute}
           onSpeedChange={playback.setPlaybackSpeed}
@@ -201,7 +206,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
       )}
 
       {/* 4. Floating Right Rail: Learning tools (Capture, Annotate, Mic placeholders, Bookmark toggle) */}
-      {hasActiveContent && (
+      {showMediaChrome && (
         <PlayToolsRail
           bookmarked={playback.bookmarked}
           onToggleBookmark={playback.toggleBookmark}

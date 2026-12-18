@@ -1,0 +1,344 @@
+.mode {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 0 32px;
+  background: var(--r-bg);
+  color: var(--r-body);
+  font-family: var(--font-manrope-next), system-ui, sans-serif;
+  animation: enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: background 0.25s ease;
+  touch-action: pan-y;
+}
+
+.progressTrack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--r-faint);
+  z-index: 3;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--r-accent);
+  transform-origin: left center;
+  transition: transform 0.12s linear;
+}
+
+/* ---------- Header (same as video) + up-next row ---------- */
+.head {
+  flex: none;
+  padding-top: 6px;
+  --ph-title: var(--r-title);
+  --ph-text: var(--r-body);
+  --ph-muted: var(--r-muted);
+  --ph-faint: var(--r-faint);
+  --ph-ring-bg: var(--r-bg);
+  --ph-fit: var(--r-accent);
+  --ph-fit-2: var(--r-accent);
+}
+
+/* ---------- Article column ---------- */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  scroll-padding: 96px 0 140px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-faint) transparent;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 120px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 120px), transparent 100%);
+}
+
+.noSelect,
+.noSelect * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.column {
+  max-width: 680px;
+  margin: 0 auto;
+  padding-top: 20px;
+}
+
+.endSpace {
+  height: 140px;
+}
+
+
+/* ---------- Reading dock ---------- */
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--r-dock);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+}
+
+.iconBtn,
+.pill,
+.rate,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.iconBtn {
+  width: 40px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.pill {
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.iconBtn:hover:not(:disabled),
+.pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.iconBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.iconOn {
+  color: #c4b5fd;
+}
+
+.pillOn {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pillActive {
+  background: #6b4de6;
+}
+
+.pillActive:hover {
+  background: #7a5ef0;
+}
+
+.listenGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rate {
+  min-width: 48px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+
+.primary {
+  width: 48px;
+  padding: 0;
+  margin-left: 4px;
+  background: #ffffff;
+  color: #141218;
+  font-weight: 700;
+}
+
+.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.primary:hover:not(:disabled) svg {
+  transform: translateX(2px);
+}
+
+.primary svg {
+  transition: transform 0.15s ease;
+}
+
+.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.primaryDone {
+  background: #22c55e;
+  color: #ffffff;
+}
+
+.iconBtn:focus-visible,
+.pill:focus-visible,
+.rate:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid var(--r-accent);
+  outline-offset: 2px;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+/* ---------- Appearance menu ---------- */
+.menuWrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 232px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--r-dock);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  animation: pop 0.16s ease-out both;
+}
+
+.menuLabel {
+  margin: 0 0 8px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.menuLabel + .sizeRow,
+.menuLabel + .themeRow {
+  margin-bottom: 14px;
+}
+
+.themeRow {
+  margin-bottom: 0 !important;
+}
+
+.sizeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.sizeRow button {
+  width: 64px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sizeRow button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.themeRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.swatchFace {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--r-bg);
+  color: var(--r-title);
+  font-family: var(--font-lora), Georgia, serif;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.swatchOn .swatchFace {
+  outline: 2px solid #a78bfa;
+  outline-offset: 1px;
+}
+
+.swatchOn {
+  color: #ffffff;
+}
+
+@keyframes enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .mode {
+    padding: 0 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode,
+  .menu,
+  .spin {
+    animation: none;
+  }
+  .primary,
+  .progressFill {
+    transition: none;
+  }
+}

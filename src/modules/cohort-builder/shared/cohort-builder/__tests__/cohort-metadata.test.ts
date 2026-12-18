@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { cohortWorkspaceSchema } from '../contracts';
 import { deriveCohortTitle, deriveCohortDescription, deriveChunkVideoInterval, extractSourceConceptTopics } from '../cohort-metadata';
-import { buildGeneratedLessons, splitSource } from '@/src/modules/cohort-builder/server/cohort-builder/text-pipeline';
+import { buildGeneratedLessons, splitSource, validateGeneratedLessonCoverage } from '@/src/modules/cohort-builder/server/cohort-builder/text-pipeline';
 import { projectCohortToLearnerDelivery } from '../delivery';
 
 function videoSource(texts = ['Replication copies data. Quorums overlap.', 'Leader election selects a coordinator.', 'Retries recover failures.', 'Partitions interrupt requests.', 'Recovery restores availability.']) {
@@ -77,7 +77,7 @@ describe('cohort metadata and timestamped chunk projection', () => {
     ]);
     const lessons = chunks.map(chunk => ({ id: `lesson:${chunk.id}`, version: 0, title: 'Lesson', objective: 'Understand systems', sourceChunkIds: [chunk.id], pinned: false }));
     const delivery = projectCohortToLearnerDelivery({ ...state, chunks, lessons }, { workspaceId: 'workspace', workspaceRevision: 1, cohortId: 'cohort', contentHash: 'a'.repeat(64), mode: 'public_publish' });
-    expect(delivery.seasons.flatMap(season => season.lessons).flatMap(lesson => lesson.chunks).map(chunk => [chunk.startSeconds, chunk.endSeconds])).toEqual([[0, 75], [60, 135], [120, 150]]);
+    expect(delivery.seasons.flatMap(season => season.lessons).flatMap(lesson => lesson.chunks).map(chunk => [chunk.startSeconds, chunk.endSeconds])).toEqual([[0, 60], [60, 120], [120, 150]]);
   });
 
   it('preserves untimed prefix/suffix and limits oversized Unicode observations without splitting surrogate pairs', () => {
@@ -123,5 +123,46 @@ describe('cohort metadata and timestamped chunk projection', () => {
     expect(published.durationSeconds).toBe(180);
     expect(published.chunks.map(chunk => chunk.title)).toEqual(['Part 1', 'Part 2', 'Part 3']);
     expect(published.chunks.map(chunk => [chunk.startSeconds, chunk.endSeconds])).toEqual([[0, 75], [60, 135], [120, 180]]);
+  });
+
+  const deliver = (state: ReturnType<typeof videoSource>) =>
+    projectCohortToLearnerDelivery(state, { workspaceId: 'workspace', workspaceRevision: 1, cohortId: 'cohort', contentHash: 'a'.repeat(64), mode: 'public_publish' })
+      .seasons.flatMap(season => season.lessons);
+
+  function expectTiledMoments(lessons: ReturnType<typeof deliver>, videoSeconds: number) {
+    expect(lessons.length).toBeGreaterThan(1);
+    for (const lesson of lessons) {
+      expect(lesson.durationSeconds).toBeGreaterThanOrEqual(60);
+      expect(lesson.durationSeconds).toBeLessThanOrEqual(240);
+    }
+    const ranges = lessons.map(lesson => [lesson.chunks[0].startSeconds!, lesson.chunks.at(-1)!.endSeconds!]);
+    expect(ranges[0][0]).toBe(0);
+    expect(ranges.at(-1)![1]).toBe(videoSeconds);
+    ranges.slice(1).forEach(([start], index) => expect(start).toBe(ranges[index][1]));
+  }
+
+  it('turns a 25-minute transcript into tiled 60-240 s moments that each play their own segment', () => {
+    const texts = Array.from({ length: 50 }, (_, index) => `Topic ${index} explains step ${index} of consensus in detail.`);
+    const base = videoSource(texts);
+    const source = { ...base.sources[0], provenance: { parserVersion: 'test', rawChecksum: 'c'.repeat(64), scope: 'video_observation' as const, videoTitle: 'Consensus Deep Dive', videoDurationMs: 1_500_000 } };
+    const chunks = splitSource(source);
+    const lessons = buildGeneratedLessons({ ...base, sources: [source], chunks });
+    expect(validateGeneratedLessonCoverage(lessons, chunks)).toBe(true);
+    expect(lessons[0].title).toBe('Topic 0 explains step 0 of consensus in detail');
+    expect(new Set(lessons.map(lesson => lesson.id)).size).toBe(lessons.length);
+    expectTiledMoments(deliver({ ...base, sources: [source], chunks, lessons }), 1500);
+  });
+
+  it('cuts a single whole-video observation into timed moments at sentence ends', () => {
+    const text = Array.from({ length: 40 }, (_, index) => `Sentence ${index} describes the walkthrough.`).join(' ');
+    const base = videoSource();
+    const source = { ...base.sources[0], text, locations: [{ start: 0, end: text.length, startMs: 0, endMs: 1_200_000 }],
+      provenance: { parserVersion: 'test', rawChecksum: 'd'.repeat(64), scope: 'video_observation' as const, videoTitle: 'Walkthrough', videoDurationMs: 1_200_000 } };
+    const chunks = splitSource(source);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every(chunk => /\.$/.test(chunk.text))).toBe(true);
+    const lessons = buildGeneratedLessons({ ...base, sources: [source], chunks });
+    expect(validateGeneratedLessonCoverage(lessons, chunks)).toBe(true);
+    expectTiledMoments(deliver({ ...base, sources: [source], chunks, lessons }), 1200);
   });
 });

@@ -110,7 +110,7 @@ describe('production canonical text repository integration', () => {
       const tick=()=>runDurableTextJobTick({sql,transaction:port,workerId:'composed',leaseMs:60000,now:()=>new Date('2030-01-01'),loadWorkspace:async()=> (await read()).state,
         webTransport:{resolve:async()=>[{address:'93.184.216.34',family:4}],open}});
       for(let i=0;i<11;i++) expect((await tick()).status).toBe('accepted');
-      let row=await read();expect(row.state.processing.status).toBe('ready');expect(row.state.lessons.length).toBe(3);
+      let row=await read();expect(row.state.processing.status).toBe('ready');expect(row.state.lessons.length).toBe(2); // one session-sized lesson per short source
       expect(row.state.sources[0].locations?.map(item=>item.page)).toEqual([1,2]);expect(row.state.sources[1].provenance?.finalUrl).toBe('https://docs.example.org/quorums');
       const webAnalysis=(await sql.query(`SELECT id FROM cohort_text_jobs WHERE "sourceId"='web-source' AND stage='analysis' AND status='accepted'`,[])).rows[0].id;
       await commit({type:'set_pdf_pages',sourceId:'pdf-source',pages:[2]},[{kind:'source',id:'pdf-source',version:row.state.sources[0].version}]);

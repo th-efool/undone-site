@@ -1,6 +1,5 @@
 import 'server-only';
 import { prisma as defaultPrisma } from '../client';
-import { Prisma } from '@/generated/prisma/client';
 import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { assertWorkspaceInvariants } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import { textDriver } from '@/src/modules/cohort-builder/server/cohort-builder/text-driver';
@@ -790,13 +789,16 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
       const leaseUntil = new Date(now.getTime() + params.leaseDurationMs);
 
       return prisma.$transaction(async tx => {
-        const scope = params.workspaceId ? Prisma.sql`AND r."workspaceId" = ${params.workspaceId}` : Prisma.empty;
+        // A bound parameter, not a nested Prisma.sql/Prisma.empty fragment: under Turbopack the fragment can come
+        // from a second Prisma module instance and is then bound as a value ("syntax error at or near $3").
+        const scopeId = params.workspaceId ?? null;
         // fence counts claims (1 per claim); an expired run that used every claim fails visibly
         // instead of being reclaimed forever.
         const exhausted = await tx.$queryRaw<Array<{ id: string; workspaceId: string }>>`
           SELECT r."id", r."workspaceId" FROM "interaction_runs" r
           JOIN interaction_workspaces w ON w.id=r."workspaceId"
-          WHERE r."status" = 'running' AND r."leaseUntil" < ${now} AND r."fence" >= ${MAX_RUN_CLAIMS} ${scope}
+          WHERE r."status" = 'running' AND r."leaseUntil" < ${now} AND r."fence" >= ${MAX_RUN_CLAIMS}
+            AND (${scopeId}::text IS NULL OR r."workspaceId" = ${scopeId})
           ORDER BY r."createdAt" ASC
           LIMIT 5
           FOR UPDATE OF w, r SKIP LOCKED
@@ -835,7 +837,7 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
           JOIN interaction_workspaces w ON w.id=r."workspaceId"
           WHERE w.lifecycle='active' AND (r."status" = 'queued'
             OR (r."status" = 'running' AND r."leaseUntil" < ${now} AND r."fence" < ${MAX_RUN_CLAIMS}))
-          ${scope}
+          AND (${scopeId}::text IS NULL OR r."workspaceId" = ${scopeId})
           ORDER BY r."createdAt" ASC
           LIMIT 1
           FOR UPDATE OF w SKIP LOCKED

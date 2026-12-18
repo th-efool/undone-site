@@ -5,6 +5,7 @@ import pLimit from 'p-limit';
 import type { CohortSource, ClientSourceExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { byteLengthUtf8 } from '@/src/modules/cohort-builder/shared/cohort-builder/client-pipeline';
 import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
+import { splitExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/source-parts';
 import { detectSourceKind } from '@/src/modules/cohort-builder/shared/cohort-builder/source-kind';
 import { INTAKE_LIMITS, formatBytes } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 import { extractPdfClient } from '@/src/client/lib/sourceExtractors/pdfClientExtractor';
@@ -85,6 +86,20 @@ async function extractSingleLink(kind: ReturnType<typeof detectSourceKind>, url:
   if (kind === 'pdf') throw new Error('Download the PDF and add it with Upload.');
   const { title, ...extraction } = await extractWebClient(url);
   return { title: title || 'Web page', extraction };
+}
+
+/**
+ * A long document becomes several sources instead of being cut off. Parts of a long web page drop
+ * the URL input (they are retained text), so nothing re-fetches the whole page into one part.
+ */
+export function toCohortSources(item: Parameters<typeof toCohortSource>[0]): CohortSource[] {
+  const parts = splitExtraction(item.label, item.extraction);
+  if (parts.length === 1) return [toCohortSource(item)];
+  return parts.map((part, index) => toCohortSource({
+    id: index === 0 ? item.id : `${item.id}-part-${index + 1}`,
+    label: part.label,
+    extraction: part.extraction,
+  }));
 }
 
 export function toCohortSource(item: { id: string; label: string; extraction: ClientSourceExtraction; url?: string; kind?: ReturnType<typeof detectSourceKind> | 'text' }): CohortSource {
@@ -371,8 +386,8 @@ export function useComposerAttachments(options: UseComposerAttachmentsOptions = 
   const errors = useMemo(() => errorEntries.map((e) => e.message), [errorEntries]);
 
   const getReadySources = useCallback((): CohortSource[] => [
-    ...files.flatMap((f) => (f.status === 'ready' && f.extraction ? [toCohortSource({ id: f.id, label: f.name, extraction: f.extraction })] : [])),
-    ...links.flatMap((l) => (l.status === 'ready' && l.extraction ? [toCohortSource({ id: l.id, label: l.title || l.url, extraction: l.extraction, url: l.url, kind: l.kind })] : [])),
+    ...files.flatMap((f) => (f.status === 'ready' && f.extraction ? toCohortSources({ id: f.id, label: f.name, extraction: f.extraction }) : [])),
+    ...links.flatMap((l) => (l.status === 'ready' && l.extraction ? toCohortSources({ id: l.id, label: l.title || l.url, extraction: l.extraction, url: l.url, kind: l.kind }) : [])),
   ], [files, links]);
 
   return { files, links, isExtracting, hasError, failed, totalCount: files.length + links.length, errors, errorEntries, dismissErrors, addFiles, addText, removeFile, addLink, removeLink, clearAll, getReadySources, restoreSources };

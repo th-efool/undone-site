@@ -1,5 +1,6 @@
 import { sha256 } from '@/src/modules/cohort-builder/shared/cohort-builder/hash';
 import type { ClientSourceExtraction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+import { INTAKE_LIMITS } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 
 export interface PdfClientExtractionResult extends ClientSourceExtraction {
   thumbnailUrl: string;
@@ -10,8 +11,9 @@ export async function extractPdfClient(
   file: File,
   options: { maxPages?: number; maxChars?: number; targetThumbnailWidth?: number } = {}
 ): Promise<PdfClientExtractionResult> {
-  const maxPages = options.maxPages ?? 200;
-  const maxChars = options.maxChars ?? 200_000;
+  // Long PDFs are read whole (up to the cohort text budget) and split into parts by `splitExtraction`.
+  const maxPages = options.maxPages ?? 2_000;
+  const maxChars = options.maxChars ?? INTAKE_LIMITS.totalTextBytes;
   const targetThumbnailWidth = options.targetThumbnailWidth ?? 320;
 
   // Dynamically import pdfjs-dist in the browser to keep initial bundle size lean
@@ -101,7 +103,7 @@ export async function extractPdfClient(
       parserVersion: `pdfjs-${pdfjs.version || 'client-v1'}`,
       rawChecksum: checksum,
       scope: 'selected_pages',
-      pageCount: pdf.numPages,
+      pageCount: Math.min(pdf.numPages, 200),
     },
   };
 }
