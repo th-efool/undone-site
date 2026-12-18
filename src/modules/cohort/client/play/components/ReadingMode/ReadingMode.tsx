@@ -183,8 +183,8 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
             <button key={next.chunkId} type="button" className={`${styles.card} ${i === 0 ? styles.cardFirst : ''}`}
               onClick={() => playback.goToIndex(playback.currentIndex + 1 + i)}>
               <span className={styles.thumb} aria-hidden="true">
-                {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={16} />}
-                {label.video && <PlayCircle size={16} className={styles.thumbPlay} />}
+                {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={14} />}
+                {label.video && <PlayCircle size={14} className={styles.thumbPlay} />}
               </span>
               <span className={styles.cardText}>
                 <span className={styles.cardTitle}>{label.title}</span>
