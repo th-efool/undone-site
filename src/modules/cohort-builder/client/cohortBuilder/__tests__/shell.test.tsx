@@ -38,7 +38,7 @@ it('keeps composer and source inputs mounted through pane switches and canonical
   const source = screen.getByLabelText('Paste your notes or text');
   fireEvent.change(composer, { target: { value: 'Keep this draft' } });
   fireEvent.change(source, { target: { value: 'Retained local writing' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Undone' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cohort' }));
   fake.view = { ...fake.view, title: 'Saved title' }; result.rerender(<CohortInteractionScreen {...props} />);
   expect((composer as HTMLTextAreaElement).value).toBe('Keep this draft');
@@ -71,7 +71,7 @@ it('permits mobile pane switching both ways repeatedly without trapping the user
   render(<CohortInteractionScreen {...props} />);
 
   const main = document.getElementById('main-content')!;
-  const chatBtn = screen.getByRole('button', { name: 'Chat' });
+  const chatBtn = screen.getByRole('button', { name: 'Ask Undone' });
   const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
 
   // Initial state is workspace
@@ -157,7 +157,7 @@ it('mobile navigation: persistent paneNavigation is present outside canvas, swit
   const nav = screen.getByRole('navigation', { name: 'Builder views' });
   expect(nav).toBeDefined();
 
-  const chatBtn = screen.getByRole('button', { name: 'Chat' });
+  const chatBtn = screen.getByRole('button', { name: 'Ask Undone' });
   const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
   const composer = screen.getByLabelText('Message the cohort assistant');
   const source = screen.getByLabelText('Paste your notes or text');
@@ -380,13 +380,13 @@ it('flags a new chat reply on the mobile Chat toggle while the cohort pane is sh
   fake.messages = [];
   const props = { workspaceId: 'ws-unread', ownerId: 'owner', initialView: fake.view };
   const result = render(<CohortInteractionScreen {...props} />);
-  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ask Undone' })).toBeTruthy();
 
   fake.messages = [{ id: 'm1', role: 'assistant', parts: [{ type: 'text', text: 'Here is a draft.' }], createdAt: '2026-11-29T00:00:00.000Z' }];
   result.rerender(<CohortInteractionScreen {...props} />);
-  const chat = screen.getByRole('button', { name: 'Chat, new reply' });
+  const chat = screen.getByRole('button', { name: 'Ask Undone, new reply' });
   fireEvent.click(chat);
-  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ask Undone' })).toBeTruthy();
   fake.messages = [];
 });
 

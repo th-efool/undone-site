@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, PanelLeftClose, PanelLeftOpen, Play, X } from 'lucide-react';
+import { ArrowRight, Play, Sparkles, X } from 'lucide-react';
 import { InteractionProvider } from '@/src/client/interaction/provider';
 import { createInteractionStore, type InteractionTransport } from 'interaction-builder/client';
 import { devLogger } from '@/src/shared/lib/dev-logger';
@@ -89,7 +89,6 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
   const dispatchAction = useDispatchAction<CohortAction>();
   const [attachedEntity, setAttachedEntity] = useState<AttachedEntity | null>(null);
   const [pane, setPane] = useState<'chat' | 'workspace'>('workspace');
-  const [collapsed, setCollapsed] = useState(false);
   // Layout-only: show the centered chat without touching the cohort's journey.
   const [chatFocus, setChatFocus] = useState(false);
   const [unreadChat, setUnreadChat] = useState(false);
@@ -192,7 +191,6 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       data-theme={theme}
       data-layout={isCenteredChat ? 'centered' : 'split'}
       data-variant={stage}
-      data-rail-collapsed={!isCenteredChat && collapsed}
       data-pane={pane}
     >
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -202,19 +200,20 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
         <nav className={styles.paneNavigation} aria-label="Builder views">
           <button
             type="button"
-            aria-pressed={pane === 'chat'}
-            onClick={() => showPane('chat')}
-            aria-label={unreadChat ? 'Chat, new reply' : 'Chat'}
-          >
-            Chat
-            {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
             aria-pressed={pane === 'workspace'}
             onClick={() => showPane('workspace')}
           >
             Cohort
+          </button>
+          <button
+            type="button"
+            aria-pressed={pane === 'chat'}
+            onClick={() => showPane(pane === 'chat' ? 'workspace' : 'chat')}
+            aria-label={unreadChat ? 'Ask Undone, new reply' : 'Ask Undone'}
+          >
+            <Sparkles size={15} aria-hidden="true" />
+            Ask Undone
+            {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
           </button>
         </nav>
       )}
@@ -242,15 +241,17 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
               </Link>
             </div>
           ) : (
+            <>
+            <span className={styles.sheetTitle}>Ask Undone</span>
             <button
               type="button"
               className={styles.railToggle}
-              onClick={() => setCollapsed(value => !value)}
-              aria-label={collapsed ? 'Expand conversation' : 'Collapse conversation'}
-              aria-expanded={!collapsed}
+              onClick={() => showPane('workspace')}
+              aria-label="Close Ask Undone"
             >
-              {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+              <X size={19} />
             </button>
+            </>
           )}
         </header>
 
@@ -285,6 +286,18 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       {!isCenteredChat && (
         <div className={styles.canvas}>
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
+            <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
+              <Image
+                src={isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
+                width={40}
+                height={40}
+                alt=""
+              />
+              <span>
+                <strong>UNDONE</strong>
+                <em>For a more curious you.</em>
+              </span>
+            </Link>
             <div className={styles.tools}>
               <button
                 type="button"
