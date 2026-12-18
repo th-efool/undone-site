@@ -2,7 +2,7 @@ import { computeSourceEvidenceFingerprint as fixtureFingerprint } from '@/src/mo
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   cohortWorkspaceSchema,
   type CohortWorkspace,
@@ -313,12 +313,13 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
   });
 
   describe('Ready Stage: ReadyStageView Presentation & Actions', () => {
-    it('never shows an "All set" stop: a finished build shows the feed review and opens it', () => {
+    it('never shows an "All set" stop: a finished build shows the feed review and opens it', async () => {
       fake.state = createReadyWorkspace();
       render(<CohortWorkspacePane onSelectLessonForChat={() => {}} />);
       expect(screen.queryByRole('heading', { level: 1, name: /All set/i })).toBeNull();
       // A finished build skips the "All set" stop and opens the feed review on its own.
-      expect(fake.actions).toEqual([{ type: 'open_review' }]);
+      expect(fake.actions).toEqual([]); // waits for 'ready' to settle first
+      await waitFor(() => expect(fake.actions).toEqual([{ type: 'open_review' }]));
     });
 
     it('renders exact Screen 8 presentation matching AFTER specifications', () => {

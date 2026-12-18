@@ -719,6 +719,19 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
           </div>
         )}
 
+        {!hasAssistantMessage && !sending && !showSearchActivityBubble && !failedTurn && (
+          <div className={`${styles.messageRow} ${styles.messageAssistant}`} data-greeting="true">
+            <AssistantAvatar />
+            <div className={styles.assistantBubble}>
+              <p>Tell me what to change. I can add or trim moments, reorder seasons, or pull in a link.</p>
+              <div className={styles.greetingActions}>
+                <button type="button" onClick={() => void handleSend('Add more moments on the basics')}>More on the basics</button>
+                <button type="button" onClick={() => void handleSend('Make each moment shorter')}>Shorter moments</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {staleSelection && (
           <div className={styles.chatAlertRow} role="alert">
             <span>Selected lesson changed or was removed. Clear the selection, then select its current version.</span>

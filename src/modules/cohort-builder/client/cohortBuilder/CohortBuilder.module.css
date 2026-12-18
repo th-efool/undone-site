@@ -2960,3 +2960,6 @@ fieldset.formField button:hover:not(:disabled) {
 @keyframes pieceIn { from { opacity: 0; translate: 0 18px; scale: .94; } }
 @media (max-width: 1180px) { .collage .piece { opacity: .6; scale: .8; } }
 @media (max-width: 820px) { .collage .piece:nth-child(n+3) { display: none; } .collage .piece { scale: .6; } }
+.greetingActions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.greetingActions button { border-radius: 999px; padding: 8px 18px; font: 600 14px var(--font-manrope-next, sans-serif); border: 1.5px solid #1d3fd6; background: #fff; color: #1d3fd6; cursor: pointer; }
+.greetingActions button:first-child { background: #1d3fd6; color: #fff; }

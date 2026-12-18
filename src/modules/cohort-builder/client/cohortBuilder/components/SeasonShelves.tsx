@@ -11,6 +11,7 @@ export interface ShelfSeason {
 }
 
 const TOPIC_TAGS: [RegExp, string][] = [
+  [/spain|spanish|madrid|sevill|andaluc/i, 'spain'],
   [/travel|trip|spain|spanish|french|italy|language|city|abroad|culture|geograph/i, 'places'],
   [/code|program|software|algorithm|computer|web|app|data struct|cse/i, 'cse'],
   [/\bai\b|machine learning|neural|robot|tech|cloud|data/i, 'tech'],
