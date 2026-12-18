@@ -2839,3 +2839,38 @@ fieldset.formField button:hover:not(:disabled) {
   .page[data-layout='split'] .canvasHeader { top: 0; right: 0; padding: 0 16px; }
   .page[data-layout='split'] .paneNavigation button { padding: 11px 18px; font-size: 14px; }
 }
+
+/* Live celebration (concept 4) */
+.publication { position: relative; overflow: hidden; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti span {
+  position: absolute;
+  top: -12px;
+  left: calc(var(--c) * 3.6% + 1%);
+  width: 8px; height: 14px;
+  border-radius: 2px;
+  background: #1f2a8f;
+  animation: confettiFall 2.6s cubic-bezier(.3, .6, .4, 1) calc(var(--c) * 45ms) both;
+}
+.confetti span:nth-child(3n) { background: #f2b31a; }
+.confetti span:nth-child(4n+1) { background: #e0573a; width: 10px; height: 10px; border-radius: 50%; }
+.confetti span:nth-child(5n+2) { background: #8fb3e6; }
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(78vh) rotate(calc(var(--c) * 47deg)); opacity: 0; }
+}
+.liveStamp {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0 auto 10px;
+  padding: 8px 20px;
+  border: 3px solid #e0573a;
+  border-radius: 10px;
+  color: #e0573a;
+  font-weight: 900; font-size: 26px; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-8deg);
+  animation: stampIn 520ms cubic-bezier(.2, 1.6, .4, 1) 200ms both;
+}
+@keyframes stampIn { from { transform: rotate(-8deg) scale(2.4); opacity: 0; } }
+.liveNote { font-family: var(--font-caveat-next), cursive; font-size: 30px; color: #1f2a8f; margin: 0 0 4px; }
+.publication h1 { font-family: var(--font-playfair-display), Georgia, serif; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .liveStamp { animation: none; } }

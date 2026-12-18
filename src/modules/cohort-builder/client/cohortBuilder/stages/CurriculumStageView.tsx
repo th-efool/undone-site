@@ -1,6 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { SeasonShelves } from '../components/SeasonShelves';
 import { ArrowLeft, Check, Edit3, Globe2, Image as ImageIcon, MessageCircle, X } from 'lucide-react';
 import type { EntityRef } from 'interaction-builder/core';
 import type {
@@ -519,6 +520,13 @@ export function CurriculumStageView({
               <p className={styles.reviewCopy}>Work through each season at your own pace.</p>
             </div>
           </div>
+          <SeasonShelves
+            seasons={seasons.map(season => ({
+              key: season.key,
+              title: workspace.presentation?.seasonTitles?.[season.key] ?? season.title,
+              lessons: season.lessons,
+            }))}
+          />
           {seasons.map((season, seasonIndex) => (
             <section key={season.key} className={styles.previewSeason}>
               <div className={styles.editableHeading}>

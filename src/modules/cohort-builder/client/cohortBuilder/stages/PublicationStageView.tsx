@@ -57,9 +57,15 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
 
   return (
     <section className={styles.publication} aria-label="Cohort launch complete">
-      <div className={styles.publicationBadge} aria-hidden="true">
-        <Check size={28} />
+      <div className={styles.confetti} aria-hidden="true">
+        {Array.from({ length: 28 }, (_, i) => (
+          <span key={i} style={{ '--c': i } as React.CSSProperties} />
+        ))}
       </div>
+      <div className={styles.liveStamp} aria-hidden="true">
+        <Check size={16} /> Live
+      </div>
+      <p className={styles.liveNote} aria-hidden="true">¡Vamos! Your feed is live</p>
       <p className={styles.publicationEyebrow}>{isPublic ? 'Published publicly' : 'Ready for you'}</p>
       <h1>{title}</h1>
       <p className={styles.publicationLead}>
@@ -70,7 +76,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
       </p>
       <div className={styles.publicationActions}>
         <a className={styles.releaseBtn} href={sanitizeHref(playUrl)} onClick={startLearning}>
-          <Play size={16} aria-hidden="true" /> Start learning
+          <Play size={16} aria-hidden="true" /> Start learning <span className={styles.srOnly}>— start swiping</span>
         </a>
         {isPublic && (
           <button type="button" className={styles.destinationBtn} onClick={() => void share()}>

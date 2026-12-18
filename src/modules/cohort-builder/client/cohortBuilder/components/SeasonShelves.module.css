@@ -1,0 +1,62 @@
+.shelves { display: flex; flex-direction: column; gap: 34px; margin: 8px 0 32px; }
+.label {
+  display: inline-block;
+  margin: 0 0 10px 10px;
+  font-family: var(--font-caveat-next), cursive;
+  font-size: 28px;
+  color: #0b1747;
+  transform: rotate(-2deg);
+  background: linear-gradient(transparent 72%, color-mix(in srgb, var(--tone, #8fb3e6) 70%, transparent) 72%, color-mix(in srgb, var(--tone, #8fb3e6) 70%, transparent) 92%, transparent 92%);
+  padding: 0 10px;
+}
+.season:nth-child(3n+2) .label { --tone: #b9d49a; }
+.season:nth-child(3n+3) .label { --tone: #eab0a8; }
+.label span { margin: 0 6px; }
+.shelf {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  padding: 0 14px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.shelf::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 4px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(#e3cfae, #c7a77c);
+  box-shadow: 0 8px 14px rgba(70, 45, 10, .22);
+  z-index: 0;
+}
+.card {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 128px;
+  margin: 0;
+  padding: 7px 7px 0;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px rgba(8, 20, 61, .16);
+  transform: rotate(calc((var(--i) - 3) * 1.4deg)) translateY(calc(var(--i) * 1px));
+  transform-origin: bottom center;
+  transition: transform 280ms cubic-bezier(.22, 1, .36, 1), box-shadow 280ms;
+  animation: shelfIn 520ms cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(var(--s) * 140ms + var(--i) * 50ms);
+}
+.card:hover { transform: rotate(0) translateY(-10px) scale(1.06); z-index: 2; box-shadow: 0 0 0 4px #f8e27a, 0 20px 34px rgba(8, 20, 61, .22); }
+.card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
+.card figcaption {
+  font-family: var(--font-caveat-next), cursive;
+  font-size: 16px;
+  color: #0b1747;
+  text-align: center;
+  padding: 4px 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes shelfIn { from { opacity: 0; transform: translateY(24px) rotate(0); } }
+@media (max-width: 720px) { .card { flex-basis: 104px; } .label { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; transition: none; } }
