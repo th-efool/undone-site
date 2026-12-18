@@ -2925,3 +2925,22 @@ fieldset.formField button:hover:not(:disabled) {
 .page[data-layout='split'] .reviewToolbar .backBtn { display: none; }
 .page[data-layout='split'] .paneNavigation { right: auto; left: 72px; }
 .page:has([role='dialog']) .collage { opacity: 0; transition: opacity 200ms; }
+
+/* Ask Undone sheet — reference styling */
+.page[data-layout='split'] .rail { width: min(520px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 120px)); bottom: 40px; right: 40px; background: #fff; border-radius: 6px; border: 0; box-shadow: 0 30px 70px rgba(8, 20, 61, .18); }
+.page[data-layout='split'] .rail::before { width: 130px; height: 30px; top: -14px; background: rgba(78, 125, 230, .75); transform: translateX(-50%) rotate(-1deg); }
+.page[data-layout='split'] .brandHeader { justify-content: center; position: relative; padding: 50px 24px 18px; }
+.page[data-layout='split'] .brandHeader .railToggle { position: absolute; right: 16px; top: 16px; }
+.page[data-layout='split'] .sheetTitle { font-size: 15px; letter-spacing: .5em; color: #0b1747; font-weight: 600; }
+.page[data-layout='split'] .messages { padding: 12px 34px; }
+.page[data-layout='split'] .userBubble { background: #1d4ee0 !important; color: #fff !important; border-radius: 12px 12px 4px 12px !important; padding: 13px 20px !important; font-size: 16px; }
+.page[data-layout='split'] .userBubble * { color: #fff !important; }
+.page[data-layout='split'] .assistantBubble { background: #faf6ef !important; border-radius: 4px 14px 14px 14px !important; padding: 18px 22px !important; font-size: 16px; line-height: 1.5; color: #0b1747; border: 0 !important; }
+.page[data-layout='split'] .assistantMark { width: 30px; height: 30px; }
+.page[data-layout='split'] .assistantSparkleWrapper { width: 30px; height: 30px; border: 2.5px solid #1f2a8f; border-radius: 50%; display: grid; place-items: center; }
+.page[data-layout='split'] .assistantSparkleWrapper > * { display: none; }
+.page[data-layout='split'] .suggestions button { border-radius: 22px; border: 1.5px solid #1d4ee0; color: #1d4ee0; background: #fff; padding: 9px 18px; font-size: 14px; }
+.page[data-layout='split'] .suggestions button:first-child { background: #1d4ee0; color: #fff; }
+.page[data-layout='split'] .composerCard { border-radius: 32px !important; border: 1.5px solid #e2e4ec !important; background: #fff !important; padding: 6px 6px 6px 22px !important; box-shadow: 0 6px 16px rgba(8, 20, 61, .06); }
+.page[data-layout='split'] .sendBtn { width: 46px !important; height: 46px !important; border-radius: 50% !important; background: #1d4ee0 !important; color: #fff !important; opacity: 1 !important; }
+.page[data-layout='split'] .composerArea { padding: 14px 24px 24px; }
