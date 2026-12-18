@@ -253,7 +253,9 @@ export function projectCohortToLearnerDelivery(
         const sourceChunks = workspace.chunks.filter(item => item.sourceId === chunk.sourceId && item.sourceVersion === chunk.sourceVersion)
           .sort((a, b) => a.start - b.start);
         const sourceChunkIndex = sourceChunks.findIndex(item => item.id === chunk.id);
-        const interval = deriveChunkVideoInterval(chunk, source, sourceChunkIndex, sourceChunks.length, 15, sourceChunks);
+        // Overlap only leads into the next part of this lesson: a video moment ends where the next moment starts.
+        const nextInLesson = lesson.sourceChunkIds.includes(sourceChunks[sourceChunkIndex + 1]?.id ?? '');
+        const interval = deriveChunkVideoInterval(chunk, source, sourceChunkIndex, sourceChunks.length, nextInLesson ? 15 : 0, sourceChunks);
         const { startSeconds, endSeconds } = interval;
 
         const formatTs = (sec: number) => {
@@ -312,7 +314,10 @@ export function projectCohortToLearnerDelivery(
       title: lesson.title,
       objective: lesson.objective,
       order: lessonIndex,
-      durationSeconds: isVideo ? Math.max(1, ...deliveryChunks.map(chunk => chunk.endSeconds ?? 0)) : estimatedLessonSeconds,
+      // A video moment lasts its own segment, not the video up to its end.
+      durationSeconds: isVideo
+        ? Math.max(1, Math.max(0, ...deliveryChunks.map(chunk => chunk.endSeconds ?? 0)) - Math.min(...deliveryChunks.map(chunk => chunk.startSeconds ?? 0)))
+        : estimatedLessonSeconds,
       lessonType: isVideo ? 'VIDEO' : 'ARTICLE',
       videoId: detectedVideoId,
       videoUrl,
