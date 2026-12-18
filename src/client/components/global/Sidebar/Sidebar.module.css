@@ -130,3 +130,26 @@
 }
 
 
+
+/* Reading mode on /play: the pill docks horizontally at the bottom-left, faint until hovered,
+   so the reader gets the full height. */
+:global(body[data-reading-mode="true"]) .playSidebar {
+  top: auto !important;
+  bottom: 24px !important;
+  left: 24px !important;
+  transform: none !important;
+  flex-direction: row !important;
+  width: auto !important;
+  height: 52px !important;
+  padding: 6px 16px !important;
+  opacity: 0.25;
+}
+
+:global(body[data-reading-mode="true"]) .playSidebar nav {
+  flex-direction: row !important;
+}
+
+:global(body[data-reading-mode="true"]) .playSidebar:hover,
+:global(body[data-reading-mode="true"]) .playSidebar:focus-within {
+  opacity: 1;
+}

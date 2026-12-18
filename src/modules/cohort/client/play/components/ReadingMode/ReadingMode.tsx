@@ -14,9 +14,10 @@ import styles from './ReadingMode.module.css';
 
 const isReading = (item: FeedItem) => Boolean(item.content) && item.lessonType !== 'video' && !item.lessonVideoId;
 
-function itemLabel(item: FeedItem): { title: string; meta: string; video: boolean } {
-  if (isReading(item)) return { title: readingTitle(item), meta: `Reading · ${readingMinutes(item.content!.text)} min`, video: false };
-  return { title: item.chunkTitle || item.lessonTitle, meta: `Video${item.chunkDuration ? ` · ${item.chunkDuration}` : ''}`, video: true };
+function itemLabel(item: FeedItem): { title: string; meta: string; video: boolean; thumb: string | null } {
+  if (isReading(item)) return { title: readingTitle(item), meta: `${readingMinutes(item.content!.text)} min read`, video: false, thumb: null };
+  const thumb = item.lessonThumbnail || (item.lessonVideoId ? `https://i.ytimg.com/vi/${item.lessonVideoId}/mqdefault.jpg` : null);
+  return { title: item.chunkTitle || item.lessonTitle, meta: `Video${item.chunkDuration ? ` · ${item.chunkDuration}` : ''}`, video: true, thumb };
 }
 
 const THEMES: Array<{ id: ReadingTheme; label: string }> = [
@@ -36,6 +37,11 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const completed = playback.isChunkCompleted?.(item.chunkId) ?? false;
+
+  useEffect(() => {
+    document.body.dataset.readingMode = 'true';
+    return () => { delete document.body.dataset.readingMode; };
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -139,7 +145,6 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
       </div>
 
       <nav className={styles.outline} aria-label="Sections in this lesson">
-        <span className={styles.outlineHandle} aria-hidden="true" />
         <p className={styles.kicker}>{item.cohortTitle}</p>
         <p className={styles.lessonName}>{item.lessonTitle}</p>
         <ol>
@@ -177,12 +182,14 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
           return (
             <button key={next.chunkId} type="button" className={`${styles.card} ${i === 0 ? styles.cardFirst : ''}`}
               onClick={() => playback.goToIndex(playback.currentIndex + 1 + i)}>
-              <span className={styles.cardMeta}>
-                {label.video ? <PlayCircle size={13} className={styles.videoIcon} aria-hidden="true" /> : <BookOpen size={13} aria-hidden="true" />}
-                {label.meta}
+              <span className={styles.thumb} aria-hidden="true">
+                {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={16} />}
+                {label.video && <PlayCircle size={16} className={styles.thumbPlay} />}
               </span>
-              <span className={styles.cardTitle}>{label.title}</span>
-              {next.cohortId !== item.cohortId && <span className={styles.cardCourse}>{next.cohortTitle}</span>}
+              <span className={styles.cardText}>
+                <span className={styles.cardTitle}>{label.title}</span>
+                <span className={styles.cardMeta}>{label.meta}{next.cohortId !== item.cohortId ? ` · ${next.cohortTitle}` : ''}</span>
+              </span>
             </button>
           );
         })}
