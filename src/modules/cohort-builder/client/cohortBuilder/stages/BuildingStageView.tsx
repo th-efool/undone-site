@@ -80,25 +80,25 @@ const STATUS_TEXT: Record<StageStatus['status'], string> = {
   canceled: 'Stopped',
 };
 
-const HEADINGS: Record<BuildState, { title: string; subtitle: string }> = {
+const HEADINGS: Record<BuildState, { title: React.ReactNode; subtitle: string }> = {
   running: {
-    title: 'Building your cohort…',
+    title: <>Building your <em>cohort…</em></>,
     subtitle: 'We’re reading your material and shaping it into short lessons. This usually takes a few minutes.',
   },
   complete: {
-    title: 'Your cohort is ready',
+    title: <>Your cohort is <em>ready</em></>,
     subtitle: 'Every lesson has been drafted from your material. Have a look and make it yours.',
   },
   failed: {
-    title: 'We hit a snag',
+    title: <>We hit a <em>snag</em></>,
     subtitle: 'Some of your material needs attention. Everything else is saved.',
   },
   stopped: {
-    title: 'Building is paused',
+    title: <>Building is <em>paused</em></>,
     subtitle: 'Everything finished so far is saved. Pick up where you left off whenever you’re ready.',
   },
   waiting: {
-    title: 'Ready to build',
+    title: <>Ready to <em>build</em></>,
     subtitle: 'Your sources are saved. Start building whenever you’re ready.',
   },
 };
@@ -169,7 +169,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
   } else if (state === 'running') {
     footer = (
       <>
-        <p className={styles.footerText}>We’ll show your lessons here as soon as they’re ready. You can keep chatting meanwhile.</p>
+        <p className={styles.footerText}>Close the tab if you like — we’ll keep going.</p>
         <div className={styles.footerActions}>
           <button type="button" className={styles.ghostBtn} onClick={() => void dispatchAction({ type: 'open_materials' })}>
             Add or change sources
@@ -224,6 +224,15 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
 
   return (
     <section className={styles.view} aria-labelledby={headingId} data-state={state}>
+      <div className={styles.cover} aria-hidden="true">
+        <span className={styles.coverGlyph}>{(workspace.title || workspace.intent || 'U').trim().charAt(0)}</span>
+        <span className={styles.coverTitle}>{workspace.title || workspace.intent}</span>
+        <span className={styles.coverMeta}>
+          {state === 'complete' ? 'Ready' : 'Building'} · {chunks.length} {chunks.length === 1 ? 'moment' : 'moments'}
+        </span>
+        <span className={styles.coverStack} />
+      </div>
+      <div className={styles.body}>
       <header className={styles.header}>
         <p className={styles.eyebrow}>Building your cohort</p>
         <h1 id={headingId}>{heading.title}</h1>
@@ -291,7 +300,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
 
         <aside className={styles.ideas} aria-label="Key ideas found so far">
           <h2>
-            <Sparkles size={18} aria-hidden="true" /> Key ideas so far
+            <Sparkles size={14} aria-hidden="true" /> Just found
             {ideas.length > 0 && <span className={styles.count}>{ideas.length}</span>}
           </h2>
           {ideas.length === 0 ? (
@@ -302,9 +311,10 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
             </p>
           ) : (
             <ul className={styles.ideaList} aria-live="polite">
-              {ideas.map(idea => (
-                <li key={idea.topic} title={`From ${idea.sourceLabels.join(', ')}`}>
-                  {idea.topic}
+              {[...ideas].reverse().slice(0, 6).map(idea => (
+                <li key={idea.topic}>
+                  <strong>{idea.topic}</strong>
+                  <small>{idea.sourceLabels.join(' · ')}</small>
                 </li>
               ))}
             </ul>
@@ -352,6 +362,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
       )}
 
       <footer className={styles.footer}>{footer}</footer>
+      </div>
     </section>
   );
 }

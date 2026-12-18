@@ -470,3 +470,124 @@ li[data-status='running'] .marker {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------
+   Concept 2 (2026-12): cover on the left fills as moments are written;
+   editorial heading, waypoint progress, "Just found" stream on the right.
+   ------------------------------------------------------------------ */
+.view {
+  --bv-brand: #1f2a8f;
+  max-width: 1180px;
+  padding: 32px 32px 120px;
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+.body { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+
+.cover {
+  position: sticky;
+  top: 24px;
+  aspect-ratio: 3 / 4;
+  border-radius: 20px;
+  padding: 24px;
+  color: #fff;
+  overflow: visible;
+  background: linear-gradient(160deg, #e0573a, #b83a2a);
+  box-shadow: 0 30px 60px rgba(8, 20, 61, .22);
+  transform: rotate(-2deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  isolation: isolate;
+}
+.view[data-state='complete'] .cover { background: linear-gradient(160deg, #1f2a8f, #0b1747); }
+.coverGlyph {
+  position: absolute;
+  right: 6%;
+  bottom: -4%;
+  z-index: -1;
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(180px, 22vw, 300px);
+  line-height: 1;
+  color: rgba(255, 255, 255, .16);
+  text-transform: uppercase;
+  animation: bv-drift 8s ease-in-out infinite alternate;
+}
+.coverTitle { font-weight: 800; font-size: clamp(26px, 2.6vw, 38px); line-height: 1.04; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.coverMeta { font-size: 13px; font-weight: 700; letter-spacing: .04em; opacity: .9; }
+/* fanned cards behind the cover = moments being written */
+.coverStack, .coverStack::before, .coverStack::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #ebe3d6;
+  box-shadow: 0 10px 24px rgba(8, 20, 61, .1);
+  content: '';
+}
+.coverStack { transform: translate(18px, 8px) rotate(5deg); }
+.coverStack::before { transform: translate(14px, 6px) rotate(4deg); background: #f3ead9; }
+.coverStack::after { transform: translate(10px, 4px) rotate(3deg); background: #e6e9ff; }
+.view[data-state='running'] .coverStack { animation: bv-fan 2.4s cubic-bezier(.22, 1, .36, 1) infinite alternate; }
+
+.eyebrow { text-transform: uppercase; letter-spacing: .32em; font-size: 12px; color: #4c5878; }
+.header h1 {
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-size: clamp(36px, 4.4vw, 60px);
+  line-height: 1.02;
+  letter-spacing: -.03em;
+  color: var(--creation-ink, #0b1747);
+}
+.header h1 em { font-style: italic; color: #1f2a8f; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.subtitle { font-family: var(--font-lora), Georgia, serif; font-size: 18px; }
+.bar { height: 6px; margin-top: 18px; background: #ece4d7; }
+.bar span { background: #1f2a8f; transition: width 600ms cubic-bezier(.22, 1, .36, 1); }
+
+.columns { grid-template-columns: 1fr; gap: 28px; }
+/* checklist -> waypoints under the bar */
+.checklist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0; border: 0; background: transparent; }
+.checklist li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0; background: transparent !important; border-radius: 0; }
+.checklist .marker { width: 22px; height: 22px; }
+.stepLabel { font-weight: 700; font-size: 14px; color: inherit; }
+.stepStatus { font-size: 12px; }
+
+/* Just found stream */
+.ideas { padding: 0; border: 0; background: transparent; gap: 12px; }
+.ideas h2 { font-size: 12px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: #4c5878; }
+.ideaList { flex-direction: column; flex-wrap: nowrap; gap: 10px; }
+.ideaList li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid #ebe3d6;
+  background: #fff;
+  font-size: 15px;
+  animation: bv-in 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.ideaList li:nth-child(2) { opacity: .82; }
+.ideaList li:nth-child(n+3) { opacity: .64; }
+.ideaList li strong { font-weight: 700; }
+.ideaList li small { font-size: 12px; color: var(--bv-muted); }
+
+.footer { border-top: 0; padding-top: 0; }
+.footerText { font-family: var(--font-caveat-next), cursive; font-size: 23px; color: #1f2a8f; }
+.primaryBtn { background: #1f2a8f; border-radius: 26px; padding: 12px 24px; }
+
+@keyframes bv-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes bv-drift { to { transform: translate(-10px, -6px) rotate(-3deg); } }
+@keyframes bv-fan { to { transform: translate(24px, 10px) rotate(7deg); } }
+
+@media (max-width: 820px) {
+  .view { grid-template-columns: 1fr; gap: 24px; padding: 16px 16px 110px; }
+  .cover { position: relative; top: 0; aspect-ratio: auto; min-height: 150px; width: 62%; transform: rotate(-1.5deg); }
+  .checklist { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coverGlyph, .coverStack, .ideaList li { animation: none !important; }
+}
