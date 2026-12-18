@@ -58,9 +58,10 @@
   mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 120px), transparent 100%);
 }
 
-.noSelect {
-  user-select: none;
-  -webkit-user-select: none;
+.noSelect,
+.noSelect * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 
 .column {
