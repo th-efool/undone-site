@@ -3,6 +3,7 @@
 import React from 'react';
 import { ArrowRight, ChevronUp, Plus, Users } from 'lucide-react';
 import { SeasonShelves, thumbFor, type ShelfSeason } from './SeasonShelves';
+import { cleanSeasonTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 import styles from './FeedShape.module.css';
 
 /**
@@ -33,7 +34,7 @@ export function FeedShape({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={thumbFor(first.title, `${topic} ${first.title}`)} alt="" />
               <span className={styles.progress}><i /><i /><i /></span>
-              <span className={styles.caption} data-title={first.title} />
+              <span className={styles.caption} data-title={cleanSeasonTitle(first.title)} />
             </>
           )}
           <span className={styles.swipe}>
