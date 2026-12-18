@@ -1,15 +1,15 @@
 /* Reading themes: flat, calm surfaces. Play stays independent of the app theme. */
 .themeDark {
-  --r-bg: #121214;
+  --r-bg: #000000;
   --r-title: #ffffff;
   --r-lead: #ececf1;
   --r-body: #d2d2da;
   --r-muted: rgba(255, 255, 255, 0.5);
   --r-faint: rgba(255, 255, 255, 0.08);
-  --r-card: #1b1b20;
+  --r-card: #0d0d0f;
   --r-accent: #a78bfa;
   --r-speak: rgba(167, 139, 250, 0.14);
-  --r-dock: #1e1e22;
+  --r-dock: #141416;
   color-scheme: dark;
 }
 
