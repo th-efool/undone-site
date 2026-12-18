@@ -287,7 +287,7 @@ describe('PlayMobile Screen', () => {
       screen.getByText(/Microkernel architecture structures the system/i)
     ).toBeDefined();
 
-    const markCompleteBtn = screen.getByRole('button', { name: /mark complete/i });
+    const markCompleteBtn = screen.getByRole('button', { name: /mark complete|complete & continue/i });
     fireEvent.click(markCompleteBtn);
     expect(completeMock).toHaveBeenCalled();
   });

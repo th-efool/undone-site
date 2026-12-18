@@ -5,6 +5,8 @@ import type { UsePlaybackResult } from '../../hooks/usePlayback';
 import { Tv, Sparkles, Video, BookOpen } from 'lucide-react';
 import { resolveMediaSource } from '../../utils/mediaSource';
 import { extractFitScores } from '../../utils/fitScore';
+import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
+import { readingTitle } from '../ReadingSurface';
 import styles from './PlayHeader.module.css';
 
 interface PlayHeaderProps {
@@ -47,8 +49,12 @@ export function PlayHeader({ playback }: PlayHeaderProps) {
   const strokeDashoffset = circumference - (courseProgressPercent / 100) * circumference;
 
   // Time range string: chunk-relative "00:00 - 04:00"
-  const timeRange = `${lesson?.startTime || '00:00'} - ${lesson?.endTime || '03:00'}`;
-  const chunkInfo = `Chunk ${lesson?.currentChunk || 1} of ${lesson?.totalChunks || 1}`;
+  const isReadingItem = Boolean(activeItem.content) && !mediaSource.isYouTube && !mediaSource.isDirectVideo;
+  const timeRange = isReadingItem
+    ? `${readingMinutes(activeItem.content!.text)} min read`
+    : `${lesson?.startTime || '00:00'} - ${lesson?.endTime || '03:00'}`;
+  const chunkInfo = `${isReadingItem ? 'Section' : 'Chunk'} ${lesson?.currentChunk || 1} of ${lesson?.totalChunks || 1}`;
+  const headerTitle = isReadingItem ? readingTitle(activeItem) : lesson.title;
 
   // Season and Episode labels (honest metadata - omit unsupported counts rather than inventing them)
   const currentVideo = lesson?.currentVideo;
@@ -95,8 +101,8 @@ export function PlayHeader({ playback }: PlayHeaderProps) {
       <div className={styles.headerContent}>
         {/* Left Section: Lesson Title, Provider, Chunk order & relative duration */}
         <div className={styles.metadataSection}>
-          <h1 className={styles.lessonTitle} title={lesson.title}>
-            {lesson.title}
+          <h1 className={styles.lessonTitle} title={headerTitle}>
+            {headerTitle}
           </h1>
           <div className={styles.subtitleRow}>
             <span className={styles.providerBadge}>

@@ -1,92 +1,248 @@
-.reader {
-  /* Play stays dark independently of the application's selected theme. */
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #cbd5e1;
-  color: var(--color-text-primary);
-  background: #000000;
+/* Reading themes: flat, calm surfaces. Play stays independent of the app theme. */
+.themeDark {
+  --r-bg: #121214;
+  --r-title: #ffffff;
+  --r-lead: #ececf1;
+  --r-body: #d2d2da;
+  --r-muted: rgba(255, 255, 255, 0.5);
+  --r-faint: rgba(255, 255, 255, 0.08);
+  --r-card: #1b1b20;
+  --r-accent: #a78bfa;
+  --r-speak: rgba(167, 139, 250, 0.14);
+  --r-dock: #1e1e22;
   color-scheme: dark;
-  overflow-y: auto;
-  max-height: 100%;
-  width: 100%;
-  padding: clamp(1.25rem, 4vw, 3rem);
-  overflow-wrap: anywhere;
+}
+
+.themePaper {
+  --r-bg: #f4efe6;
+  --r-title: #1f1b17;
+  --r-lead: #2a2622;
+  --r-body: #3a352f;
+  --r-muted: rgba(34, 30, 26, 0.55);
+  --r-faint: rgba(34, 30, 26, 0.1);
+  --r-card: rgba(255, 255, 255, 0.65);
+  --r-accent: #6b4de6;
+  --r-speak: rgba(107, 77, 230, 0.1);
+  --r-dock: #1e1c1a;
+  color-scheme: light;
+}
+
+.themeLight {
+  --r-bg: #ffffff;
+  --r-title: #111114;
+  --r-lead: #1d1d22;
+  --r-body: #34343c;
+  --r-muted: rgba(0, 0, 0, 0.5);
+  --r-faint: rgba(0, 0, 0, 0.08);
+  --r-card: #f4f4f6;
+  --r-accent: #5b3fd6;
+  --r-speak: rgba(91, 63, 214, 0.09);
+  --r-dock: #18181b;
+  color-scheme: light;
+}
+
+/* ---------- Article (shared by desktop reading mode and mobile) ---------- */
+.article {
   user-select: text;
   -webkit-user-select: text;
+  overflow-wrap: break-word;
 }
 
-.reader > * {
-  max-width: 72ch;
-  margin-inline: auto;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.reader h1 {
-  font-size: clamp(1.75rem, 3vw, 2.75rem);
-  margin-block: 1rem;
-  color: #ffffff;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.reader h2 {
-  font-size: 1.25rem;
-  margin-block: 1.5rem 0.5rem;
-  color: #e2e8f0;
+.title {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-lora), 'Iowan Old Style', Georgia, serif;
+  font-size: calc(clamp(1.9rem, 2.6vw, 2.5rem) * var(--r-scale, 1));
+  line-height: 1.18;
   font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--r-title);
+  text-wrap: balance;
 }
 
-.reader p,
-.reader li {
-  color: var(--color-text-secondary);
+.notice {
+  margin: -0.5rem 0 1.25rem;
+  font-size: 0.8rem;
+  color: var(--r-muted);
+}
+
+.lead,
+.paragraph,
+.list li {
+  font-family: var(--font-lora), 'Iowan Old Style', Georgia, serif;
+  font-size: calc(1.125rem * var(--r-scale, 1));
   line-height: 1.75;
-  font-size: 1.05rem;
+  color: var(--r-body);
+  text-wrap: pretty;
 }
 
-.reader ul {
-  list-style: disc;
-  padding-inline-start: 1.5rem;
+.lead {
+  font-size: calc(1.28rem * var(--r-scale, 1));
+  line-height: 1.68;
+  color: var(--r-lead);
 }
 
-.reader button {
-  display: block;
-  margin-block: 2rem;
-  min-height: 44px;
-  padding: 0.75rem 1.5rem;
-  border-radius: 9999px;
-  background: #5430FF;
-  color: #ffffff;
+.lead,
+.paragraph {
+  margin: 0 0 1.1em;
+}
+
+.h2 {
+  margin: 1.6em 0 0.55em;
+  font-family: var(--font-lora), 'Iowan Old Style', Georgia, serif;
+  font-size: calc(1.45rem * var(--r-scale, 1));
+  line-height: 1.3;
   font-weight: 600;
-  font-size: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--r-title);
+}
+
+.h3 {
+  margin: 1.8em 0 0.5em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--r-accent);
+}
+
+.list {
+  margin: 0 0 1.1em;
+  padding-inline-start: 1.3em;
+}
+
+.list li {
+  margin-bottom: 0.35em;
+}
+
+.list li::marker {
+  color: var(--r-accent);
+}
+
+/* The block being read aloud. */
+.speaking {
+  background: var(--r-speak);
+  box-shadow: 0 0 0 0.45em var(--r-speak);
+  border-radius: 6px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.limitations {
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--r-muted);
+}
+
+.limitations summary {
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px rgba(84, 48, 255, 0.4);
+  font-weight: 600;
 }
 
-.reader button:hover:not(:disabled) {
-  background: #6a49ff;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(84, 48, 255, 0.6);
+.limitations ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.1rem;
 }
 
-.reader button:active:not(:disabled) {
-  transform: scale(0.98);
+/* ---------- Mobile surface ---------- */
+.surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--r-bg);
+  outline: none;
 }
 
-.reader button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  box-shadow: none;
+.progressTrack {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 3px;
+  background: var(--r-faint);
 }
 
-.reader button:focus-visible {
-  outline: 2px solid #5430FF;
-  outline-offset: 4px;
+.progressFill {
+  height: 100%;
+  transform-origin: left center;
+  background: var(--r-accent);
+  transition: transform 0.12s linear;
+}
+
+.column {
+  max-width: 68ch;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 2rem;
+}
+
+.meta {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--r-accent);
+}
+
+.finish {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--r-faint);
+}
+
+.upNext {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--r-title);
+}
+
+.upNext span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--r-accent);
+}
+
+.error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #f87171;
+}
+
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-weight: 600;
+  color: #4ade80;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--r-title);
+  color: var(--r-bg);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.cta:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader button {
-    transition: none !important;
+  .progressFill,
+  .speaking {
+    transition: none;
   }
 }

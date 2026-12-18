@@ -2,11 +2,17 @@
 
 import React, { useRef, useCallback, useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Play as PlayIcon, Layers } from 'lucide-react';
+import { Play as PlayIcon, Layers, BookOpen } from 'lucide-react';
+import { parseReadingBlocks, readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
+
+function readingExcerpt(text: string): string {
+  const paragraph = parseReadingBlocks(text).find(block => block.kind === 'paragraph');
+  return paragraph?.kind === 'paragraph' ? paragraph.text.slice(0, 600) : '';
+}
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import type { UsePlaybackResult } from '../../hooks/usePlayback';
 import { PlayerSurface } from '../PlayerSurface/PlayerSurface';
-import { ReadingSurface } from '../ReadingSurface';
+import { ReadingSurface, readingTitle } from '../ReadingSurface';
 import { resolveItemThumbnail } from '../../utils/thumbnailResolver';
 import { resolveMediaSource } from '../../utils/mediaSource';
 import { triggerHaptic } from '@/src/client/utils/haptics';
@@ -142,7 +148,8 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
 
           const isPrev = offset < 0;
           const labelPrefix = isPrev ? 'Previous' : 'Next';
-          const title = item.chunkTitle || item.lessonTitle || `${labelPrefix} Lesson`;
+          const isReadingItem = Boolean(item.content) && item.lessonType !== 'video';
+          const title = (isReadingItem ? readingTitle(item) : item.chunkTitle) || item.lessonTitle || `${labelPrefix} Lesson`;
           const thumb = !isActive ? resolveItemThumbnail(item, idx, activeThumbnail) : undefined;
           const media = !isActive ? resolveMediaSource(item) : null;
           const isVideo =
@@ -197,6 +204,8 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
                     ) : item.content ? (
                       <ReadingSurface
                         item={item}
+                        nextItem={feedItems[currentIndex + 1] ?? null}
+                        completed={playback.isChunkCompleted?.(item.chunkId) ?? false}
                         pending={completionPending}
                         error={completionError}
                         onComplete={() => void completeActiveChunk()}
@@ -284,6 +293,10 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
                       poster={thumb}
                       className={styles.preloadedVideo}
                     />
+                  ) : isReadingItem ? (
+                    <div className={styles.readingPeek} aria-hidden="true">
+                      <p>{readingExcerpt(item.content!.text)}</p>
+                    </div>
                   ) : thumb ? (
                     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
                       <Image
@@ -304,8 +317,11 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
 
                   <div className={styles.cardOverlay}>
                     <div className={styles.cardBadge}>
-                      <PlayIcon size={14} fill="currentColor" />
-                      <span>{labelPrefix} Lesson</span>
+                      {isReadingItem ? <BookOpen size={14} /> : <PlayIcon size={14} fill="currentColor" />}
+                      <span>
+                        {isPrev ? 'Previous' : 'Up next'}
+                        {isReadingItem ? ` · ${readingMinutes(item.content!.text)} min read` : ''}
+                      </span>
                     </div>
                     <h3 className={styles.cardTitle}>{title}</h3>
                   </div>

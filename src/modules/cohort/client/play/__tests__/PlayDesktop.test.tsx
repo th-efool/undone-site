@@ -281,23 +281,30 @@ describe('PlayDesktop visual redesign composition', () => {
     expect(screen.queryByRole('dialog', { name: /keyboard shortcuts/i })).toBeNull();
   });
 
-  it('disables speed menu for reading items', () => {
+  it('opens reading items in reading mode with reading controls instead of the video dock', () => {
+    const completeActiveChunk = vi.fn().mockResolvedValue(true);
     const playback = createMockPlayback({
       activeItem: {
         chunkId: 'chunk-read-1',
         lessonId: 'lesson-1',
+        cohortId: 'cohort-1',
+        chunkTitle: 'Part 1',
+        chunkOrder: 0,
         lessonTitle: 'System Design Principles',
         lessonType: 'article',
-        content: { text: 'Reading content', contentOrigin: 'ai', limitations: [] },
+        content: { text: '## Load balancing\n\nSpread requests across servers.[3]', contentOrigin: 'ai', limitations: [] },
       } as unknown as FeedItem,
+      completeActiveChunk,
     });
 
     render(<PlayDesktop playback={playback} />);
 
-    const speedBtn = screen.getByRole('button', { name: /playback speed unavailable for this lesson/i });
-    expect(speedBtn).toBeDefined();
-    expect(speedBtn.hasAttribute('disabled')).toBe(true);
-    expect(speedBtn.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('toolbar', { name: 'Reading controls' })).toBeDefined();
+    expect(screen.queryByRole('toolbar', { name: 'Playback controls dock' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Load balancing' })).toBeDefined();
+    expect(screen.getByText('Spread requests across servers.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /^complete/i }));
+    expect(completeActiveChunk).toHaveBeenCalled();
   });
 
   it('renders honest provider labels for reading and direct video sources without defaulting to YouTube', () => {
@@ -314,7 +321,7 @@ describe('PlayDesktop visual redesign composition', () => {
     });
 
     const { unmount } = render(<PlayDesktop playback={readingPlayback} />);
-    expect(screen.getByText('OpenAI Reading')).toBeDefined();
+    expect(screen.getAllByText(/Reading · 1 min/).length).toBeGreaterThan(0);
     expect(screen.queryByText('YouTube')).toBeNull();
     unmount();
 

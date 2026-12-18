@@ -50,7 +50,7 @@ const dancingScript = Dancing_Script({
 const lora = Lora({
   variable: '--font-lora',
   subsets: ['latin'],
-  style: ['italic'],
+  style: ['normal', 'italic'],
   display: 'swap',
   preload: false,
 });
