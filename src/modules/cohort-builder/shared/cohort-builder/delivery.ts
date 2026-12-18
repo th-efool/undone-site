@@ -135,11 +135,31 @@ export const deliverySourceId = (cohortId: string, sourceId: string): string =>
 const MIN_MOMENTS_PER_SOURCE_SEASON = 3;
 
 /** Source labels are raw titles ("How X works? 🇮🇳 #shorts | Channel"): keep the readable part. */
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/** Shouted titles become title case; in mixed titles only long all-caps words (not short acronyms) calm down. */
+function tameCaps(line: string): string {
+  const letters = line.replace(/[^\p{L}]/gu, '');
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  const shouting = letters.length > 0 && upper / letters.length > 0.6;
+  return line.replace(/\p{L}+/gu, (word, offset: number) => {
+    if (shouting) {
+      const lower = word.toLowerCase();
+      return offset > 0 && SMALL_WORDS.has(lower) ? lower : lower[0].toUpperCase() + lower.slice(1);
+    }
+    return /^\p{Lu}{5,}$/u.test(word) ? word[0] + word.slice(1).toLowerCase() : word;
+  });
+}
+
 export function cleanSeasonTitle(label: string): string {
   const cleaned = label
     .replace(/#[\p{L}\p{N}_]+/gu, '')
     .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{200D}]/gu, '')
     .split(/\s[|–—-]\s/)[0]
+    .replace(/\s*[([][^)\]]*[)\]]/g, '')
+    .replace(/^(.{12,}?):\s.*$/, '$1')
+    .replace(/^free\s+/i, '')
+    .replace(/^.*$/, line => tameCaps(line))
     .replace(/\s{2,}/g, ' ')
     .trim()
     .replace(/[?!.,:;]+$/, '');
