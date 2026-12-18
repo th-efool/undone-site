@@ -18,7 +18,7 @@ export interface PublicationStageViewProps {
 }
 
 /** Where "Create another" sends the learner: the home prompt where every new cohort starts. */
-export const CREATE_ANOTHER_URL = '/quest/start';
+export const CREATE_ANOTHER_URL = '/';
 
 export function PublicationStageView({ workspace, onNavigateToDestination }: PublicationStageViewProps) {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');

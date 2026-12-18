@@ -41,7 +41,6 @@ import {
   type BuilderStage,
 } from './stage-selectors';
 
-import { ReadyStageView } from './stages/ReadyStageView';
 import { PublicationStageView } from './stages/PublicationStageView';
 
 /** Plain-language step names (the shared view model already uses learner-facing labels). */
@@ -319,17 +318,7 @@ function InnerCohortWorkspacePane({
           dispatchAction={dispatchAction}
         />
       )}
-      {effectiveStage === 'ready' && (
-        <ReadyStageView
-          workspace={workspace}
-          dispatchAction={dispatchAction}
-          workspaceId={workspaceId}
-          revision={interactionState?.revision}
-          onNavigateToDestination={onNavigateToDestination}
-          onReleased={onReleased}
-        />
-      )}
-      {(effectiveStage === 'curriculum' || effectiveStage === 'review') && (
+      {(effectiveStage === 'curriculum' || effectiveStage === 'review' || effectiveStage === 'ready') && (
         <CurriculumStageView
           workspace={workspace}
           workspaceId={workspaceId}

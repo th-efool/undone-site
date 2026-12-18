@@ -122,6 +122,11 @@ export function CohortIntakeScreen({ ownerId, enabled }: { ownerId: string; enab
     // Only a draft the learner actually submitted (e.g. before signing in) resumes on its own;
     // a half-typed draft just pre-fills the prompt bar.
     if (record?.submitted && enabled) void submitDraft(record.draft);
+    // Nothing to resume: the home hero is where a goal is typed, not a second form here.
+    else if (enabled) {
+      if (router) router.replace('/');
+      else window.location.replace('/');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per owner (page is keyed by owner)
   }, [ownerId, enabled]);
 

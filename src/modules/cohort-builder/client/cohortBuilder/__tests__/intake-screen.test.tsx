@@ -58,17 +58,16 @@ it('submits a submitted draft, navigates, and clears every stored copy of the in
   expect(sessionStorage.getItem('undone:landing-query')).toBeNull();
 });
 
-it('does not auto-submit a half-typed draft; it pre-fills the prompt instead', async () => {
+it('does not auto-submit a half-typed draft; it sends the learner back to the home hero', async () => {
   saveIntakeDraft(draft, 'owner-1');
+  const replaceSpy = vi.fn();
+  Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, replace: replaceSpy, assign: vi.fn() } });
   const fetchMock = vi.fn();
   global.fetch = fetchMock;
 
   render(<CohortIntakeScreen ownerId="owner-1" enabled={true} />);
 
-  await waitFor(() => {
-    const input = screen.getByRole('textbox', { name: 'What do you want to learn about?' }) as HTMLTextAreaElement;
-    expect(input.value).toBe('Learn distributed systems');
-  });
+  await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith('/'));
   expect(fetchMock.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(0);
   // Clean start page: no fake chat bubble, no pane tabs, no placeholder avatar.
   expect(screen.queryByText(/I’m looking for something new to learn/)).toBeNull();

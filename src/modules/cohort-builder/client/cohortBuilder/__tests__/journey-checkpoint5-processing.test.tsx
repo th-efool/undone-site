@@ -313,12 +313,10 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
   });
 
   describe('Ready Stage: ReadyStageView Presentation & Actions', () => {
-    it('keeps accepted stages inspectable after a fast build without restarting processing', () => {
+    it('never shows an "All set" stop: a finished build shows the feed review and opens it', () => {
       fake.state = createReadyWorkspace();
       render(<CohortWorkspacePane onSelectLessonForChat={() => {}} />);
-      expect(screen.getByLabelText('Curriculum ready')).toBeTruthy();
-      fireEvent.click(screen.getByText('Key ideas').closest('button')!);
-      expect(screen.getByRole('heading', { level: 1, name: 'Your cohort is ready' })).toBeTruthy();
+      expect(screen.queryByRole('heading', { level: 1, name: /All set/i })).toBeNull();
       // A finished build skips the "All set" stop and opens the feed review on its own.
       expect(fake.actions).toEqual([{ type: 'open_review' }]);
     });
