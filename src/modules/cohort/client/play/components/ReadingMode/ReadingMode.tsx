@@ -96,12 +96,12 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
     if (dir > 0 && playback.hasNext) playback.nextChunk();
     else if (dir < 0 && playback.hasPrevious) playback.previousChunk();
   }, [playback, speech]);
-  const onPointerDown = (e: React.PointerEvent) => { swipeStart.current = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }; };
+  const onPointerDown = (e: React.PointerEvent) => { swipeStart.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
   const onPointerUp = (e: React.PointerEvent) => {
     const start = swipeStart.current; swipeStart.current = null;
-    if (!start) return;
+    if (!start || (e.pointerType === 'mouse' && window.getSelection()?.toString())) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) go(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
   };
   const onWheel = (e: React.WheelEvent) => {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
@@ -144,65 +144,52 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
         <div className={styles.progressFill} style={{ transform: `scaleX(${progress})` }} />
       </div>
 
-      <nav className={styles.outline} aria-label="Sections in this lesson">
-        <p className={styles.kicker}>{item.cohortTitle}</p>
-        <p className={styles.lessonName}>{item.lessonTitle}</p>
-        <ol>
-          {outline.map(section => {
-            const current = section.chunkId === item.chunkId;
-            const done = playback.isChunkCompleted?.(section.chunkId) ?? false;
-            const reachable = playback.feedItems.some(feedItem => feedItem.chunkId === section.chunkId);
+      <header className={styles.bar}>
+        <div className={styles.barLesson}>
+          <span className={styles.barTitle} title={`${item.cohortTitle} · ${item.lessonTitle}`}>{item.lessonTitle}</span>
+          {totalSections > 1 && (
+            <nav className={styles.segments} aria-label="Sections in this lesson">
+              {Array.from({ length: totalSections }, (_, i) => {
+                const section = outline.find(s => s.chunkOrder === i);
+                const current = section?.chunkId === item.chunkId;
+                const done = section ? playback.isChunkCompleted?.(section.chunkId) ?? false : false;
+                const reachable = Boolean(section && playback.feedItems.some(f => f.chunkId === section.chunkId));
+                const name = section ? (isReading(section) ? readingTitle(section) : section.chunkTitle) : `Section ${i + 1}`;
+                return (
+                  <button key={i} type="button" title={name} aria-label={`Section ${i + 1}: ${name}`}
+                    aria-current={current ? 'step' : undefined} disabled={current || !reachable}
+                    className={`${styles.segment} ${current ? styles.segmentCurrent : ''} ${done ? styles.segmentDone : ''}`}
+                    onClick={() => section && jumpTo(section.chunkId)} />
+                );
+              })}
+            </nav>
+          )}
+          <span className={styles.barMeta}>
+            {totalSections > 1 && <>{item.chunkOrder + 1}/{totalSections}<i aria-hidden="true">·</i></>}
+            {progress >= 0.98 ? 'Finished' : `${minutesLeft} min left`}
+          </span>
+        </div>
+
+        <div className={styles.barNext} aria-label="Up next in your feed">
+          {queue.length > 0 && <span className={styles.barNextLabel}>Next</span>}
+          {queue.slice(0, 2).map((next, i) => {
+            const label = itemLabel(next);
             return (
-              <li key={section.chunkId}>
-                <button
-                  type="button"
-                  className={`${styles.section} ${current ? styles.sectionCurrent : ''} ${done ? styles.sectionDone : ''}`}
-                  aria-current={current ? 'step' : undefined}
-                  disabled={current || !reachable}
-                  onClick={() => jumpTo(section.chunkId)}
-                >
-                  <span className={styles.sectionMark} aria-hidden="true">{done ? <Check size={13} /> : null}</span>
-                  <span>{isReading(section) ? readingTitle(section) : section.chunkTitle}</span>
-                </button>
-              </li>
+              <button key={next.chunkId} type="button" className={`${styles.card} ${i === 0 ? styles.cardFirst : ''}`}
+                title={`${label.title} · ${label.meta}`} onClick={() => playback.goToIndex(playback.currentIndex + 1 + i)}>
+                <span className={styles.thumb} aria-hidden="true">
+                  {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={13} />}
+                  {label.video && <PlayCircle size={13} className={styles.thumbPlay} />}
+                </span>
+                <span className={styles.cardTitle}>{label.title}</span>
+              </button>
             );
           })}
-        </ol>
-        {totalSections > outline.length && (
-          <p className={styles.more}>{totalSections - outline.length} more {totalSections - outline.length === 1 ? 'section' : 'sections'} later in your feed</p>
-        )}
-      </nav>
-
-      <aside className={styles.queue} aria-label="Up next in your feed">
-        <p className={styles.kicker}>Up next</p>
-        {queue.length === 0 ? (
-          <p className={styles.queueEmpty}>This is the last piece queued right now. Finish it and we&apos;ll find what&apos;s next.</p>
-        ) : queue.map((next, i) => {
-          const label = itemLabel(next);
-          return (
-            <button key={next.chunkId} type="button" className={`${styles.card} ${i === 0 ? styles.cardFirst : ''}`}
-              onClick={() => playback.goToIndex(playback.currentIndex + 1 + i)}>
-              <span className={styles.thumb} aria-hidden="true">
-                {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={14} />}
-                {label.video && <PlayCircle size={14} className={styles.thumbPlay} />}
-              </span>
-              <span className={styles.cardText}>
-                <span className={styles.cardTitle}>{label.title}</span>
-                <span className={styles.cardMeta}>{label.meta}{next.cohortId !== item.cohortId ? ` · ${next.cohortTitle}` : ''}</span>
-              </span>
-            </button>
-          );
-        })}
-      </aside>
+        </div>
+      </header>
 
       <main ref={scrollRef} className={styles.scroll} data-reading-scroll="" tabIndex={0} onScroll={onScroll} aria-label="Lesson reading">
         <div className={styles.column}>
-          <p className={styles.meta}>
-            <BookOpen size={13} aria-hidden="true" /> Reading · {minutes} min
-            <span aria-hidden="true">·</span>
-            <span>{progress >= 0.98 ? 'Finished' : `${minutesLeft} min left`}</span>
-            {totalSections > 1 && <><span aria-hidden="true">·</span><span>Section {item.chunkOrder + 1} of {totalSections}</span></>}
-          </p>
           <ReadingArticle item={item} title={title} blocks={blocks} speakingIndex={speech.index} />
           <div className={styles.endSpace} aria-hidden="true" />
         </div>

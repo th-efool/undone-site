@@ -30,113 +30,130 @@
   transition: transform 0.12s linear;
 }
 
-/* ---------- Outline ---------- */
-.outline {
-  position: absolute;
-  left: 28px;
-  bottom: 96px;
-  z-index: 4;
-  width: 248px;
-  max-height: calc(100% - 140px);
-  overflow-y: auto;
-  scrollbar-width: none;
+/* ---------- Top bar: lesson, sections, time left, up next ---------- */
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 64px;
+  padding-left: 72px;
+  border-bottom: 1px solid var(--r-faint);
 }
 
-.outline ol {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
+.barLesson {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
-.kicker {
-  margin: 0;
-  font-size: 0.68rem;
+.barTitle {
+  max-width: 280px;
+  font-size: 0.86rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--r-muted);
+  color: var(--r-title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.lessonName {
-  margin: 6px 0 0;
-  font-size: 0.9rem;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--r-title);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.section {
+.segments {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
+  gap: 4px;
+}
+
+.segment {
+  width: 22px;
+  height: 6px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--r-muted);
-  font: inherit;
-  font-size: 0.84rem;
-  line-height: 1.35;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.section:hover:not(:disabled) {
+  border-radius: 999px;
   background: var(--r-faint);
-  color: var(--r-title);
+  cursor: pointer;
+  transition: background 0.15s ease, width 0.2s ease;
 }
 
-.section:disabled {
+.segment:hover:not(:disabled) {
+  background: var(--r-muted);
+}
+
+.segment:disabled {
   cursor: default;
 }
 
-.sectionCurrent {
-  background: var(--r-faint);
-  color: var(--r-title);
-  font-weight: 600;
+.segmentDone {
+  background: color-mix(in srgb, var(--r-accent) 55%, transparent);
 }
 
-.sectionDone {
-  color: var(--r-body);
+.segmentCurrent {
+  width: 36px;
+  background: var(--r-accent);
 }
 
-.sectionMark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-  border-radius: 50%;
-  border: 1.5px solid var(--r-muted);
-}
-
-.sectionCurrent .sectionMark {
-  border-color: var(--r-accent);
-  box-shadow: inset 0 0 0 3px var(--r-bg), inset 0 0 0 8px var(--r-accent);
-}
-
-.sectionDone .sectionMark {
-  border-color: #22c55e;
-  background: #22c55e;
-  color: #ffffff;
-}
-
-.more {
-  margin: 12px 10px 0;
-  font-size: 0.75rem;
+.barMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
   color: var(--r-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.barMeta i {
+  font-style: normal;
+}
+
+.barNext {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.barNextLabel {
+  margin-right: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 220px;
+  height: 36px;
+  padding: 3px 12px 3px 3px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--r-title);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.card:hover {
+  background: var(--r-faint);
+}
+
+.cardFirst {
+  background: var(--r-card);
+}
+
+.cardTitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Article column ---------- */
@@ -160,77 +177,8 @@
   padding-top: 36px;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 14px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--r-accent);
-}
-
-.meta span {
-  color: var(--r-muted);
-  font-weight: 500;
-}
-
 .endSpace {
   height: 140px;
-}
-
-/* ---------- Up next queue ---------- */
-.queue {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 14px 0 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex: none;
-}
-
-.queue .kicker {
-  flex: none;
-  margin-right: 6px;
-}
-
-.queueEmpty {
-  margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--r-muted);
-}
-
-.card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 230px;
-  padding: 4px 10px 4px 4px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--r-title);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.card:hover {
-  background: var(--r-faint);
-}
-
-.cardFirst {
-  background: var(--r-card);
 }
 
 .thumb {
@@ -238,8 +186,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--r-faint);
@@ -256,30 +204,6 @@
   position: absolute;
   color: #ffffff;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
-}
-
-.cardText {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.cardMeta {
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: var(--r-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cardTitle {
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 
@@ -406,7 +330,7 @@
 .rate:focus-visible,
 .primary:focus-visible,
 .card:focus-visible,
-.section:focus-visible {
+.segment:focus-visible {
   outline: 2px solid var(--r-accent);
   outline-offset: 2px;
 }
@@ -534,9 +458,9 @@
   to { transform: rotate(360deg); }
 }
 
-/* Narrower screens: drop the outline, then the queue; the column always keeps its measure. */
-@media (max-width: 1240px) {
-  .outline {
+/* Narrower screens: fewer up-next chips, then the bar keeps only sections and time. */
+@media (max-width: 1100px) {
+  .barNext .card:nth-of-type(2) {
     display: none;
   }
 }
@@ -545,7 +469,11 @@
   .mode {
     padding: 0 20px;
   }
-  .outline {
+  .bar {
+    padding-left: 56px;
+  }
+  .barNext,
+  .barTitle {
     display: none;
   }
 }

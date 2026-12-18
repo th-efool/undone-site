@@ -321,7 +321,7 @@ describe('PlayDesktop visual redesign composition', () => {
     });
 
     const { unmount } = render(<PlayDesktop playback={readingPlayback} />);
-    expect(screen.getAllByText(/Reading · 1 min/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/min left/).length).toBeGreaterThan(0);
     expect(screen.queryByText('YouTube')).toBeNull();
     unmount();
 
