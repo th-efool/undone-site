@@ -22,7 +22,6 @@ import {
 } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-view';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
-import startingStyles from './components/StartingPoint.module.css';
 
 import { UnderstandingStageView } from './stages/UnderstandingStageView';
 import { ChunkingStageView } from './stages/ChunkingStageView';
@@ -246,42 +245,6 @@ function InnerCohortWorkspacePane({
             Back to current step
           </button>
         </div>
-      )}
-
-      {(effectiveStage === 'material_input' ||
-        effectiveStage === 'discovery' ||
-        effectiveStage === 'goal_setup') && (
-        <nav aria-label="Starting point" className={startingStyles.compact}>
-          {[
-            {
-              value: 'have_material' as const,
-              label: 'I already have material',
-              active: effectiveStage === 'material_input',
-            },
-            {
-              value: 'find_material' as const,
-              label: 'Start with a goal',
-              active:
-                effectiveStage === 'discovery' ||
-                effectiveStage === 'goal_setup',
-            },
-          ].map(choice => (
-            <button
-              key={choice.value}
-              type="button"
-              aria-pressed={choice.active}
-              onClick={() => {
-                if (choice.active) return;
-                void dispatchAction({
-                  type: 'choose_starting_point',
-                  choice: choice.value,
-                });
-              }}
-            >
-              {choice.label}
-            </button>
-          ))}
-        </nav>
       )}
 
       {/* Stage Specific Views */}
