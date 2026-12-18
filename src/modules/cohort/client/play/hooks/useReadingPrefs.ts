@@ -6,7 +6,7 @@ export type ReadingTheme = 'dark' | 'paper' | 'light';
 /** select: drag selects text (on) or swipes through the feed (off). */
 export interface ReadingPrefs { size: 0 | 1 | 2 | 3; theme: ReadingTheme; select: boolean }
 
-const KEY = 'undone_reading_prefs_v1';
+const KEY = 'undone_reading_prefs_v2';
 const DEFAULTS: ReadingPrefs = { size: 1, theme: 'dark', select: false };
 /** Body font scale per size step. */
 export const READING_SCALES = [0.9, 1, 1.12, 1.25] as const;

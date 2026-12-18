@@ -15,11 +15,6 @@ import styles from './ReadingMode.module.css';
 
 const isReading = (item: FeedItem) => Boolean(item.content) && item.lessonType !== 'video' && !item.lessonVideoId;
 
-function itemLabel(item: FeedItem): { title: string; meta: string; video: boolean; thumb: string | null } {
-  if (isReading(item)) return { title: readingTitle(item), meta: `${readingMinutes(item.content!.text)} min read`, video: false, thumb: null };
-  const thumb = item.lessonThumbnail || (item.lessonVideoId ? `https://i.ytimg.com/vi/${item.lessonVideoId}/mqdefault.jpg` : null);
-  return { title: item.chunkTitle || item.lessonTitle, meta: `Video${item.chunkDuration ? ` · ${item.chunkDuration}` : ''}`, video: true, thumb };
-}
 
 const THEMES: Array<{ id: ReadingTheme; label: string }> = [
   { id: 'dark', label: 'Dark' }, { id: 'paper', label: 'Paper' }, { id: 'light', label: 'Light' },
@@ -131,8 +126,6 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
     w.sum += e.deltaX;
     if (Math.abs(w.sum) > 120) { w.locked = true; go(w.sum > 0 ? 1 : -1); }
   };
-
-  const queue = playback.feedItems.slice(playback.currentIndex + 1, playback.currentIndex + 4);
   const minutesLeft = Math.max(1, Math.ceil(minutes * (1 - progress)));
   const totalSections = item.totalChunksInLesson ?? outline.length;
 
@@ -152,7 +145,7 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
 
   return (
     <div
-      className={`${styles.mode} ${themeClass[prefs.theme]}`}
+      className={`${styles.mode} ${themeClass[prefs.theme]} ${prefs.select ? '' : styles.noSelect}`}
       style={{ ['--r-scale' as string]: READING_SCALES[prefs.size] }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
@@ -167,29 +160,10 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
         <PlayHeader playback={playback} />
       </div>
 
-      <aside className={styles.queue} aria-label="Up next in your feed">
-        {queue.length > 0 && <span className={styles.queueLabel}>Up next</span>}
-        {queue.map((next, i) => {
-          const label = itemLabel(next);
-          return (
-            <button key={next.chunkId} type="button" className={`${styles.card} ${i === 0 ? styles.cardFirst : ''}`}
-              title={label.title} onClick={() => playback.goToIndex(playback.currentIndex + 1 + i)}>
-              <span className={styles.thumb} aria-hidden="true">
-                {label.thumb ? <img src={label.thumb} alt="" loading="lazy" /> : <BookOpen size={14} />}
-                {label.video && <PlayCircle size={14} className={styles.thumbPlay} />}
-              </span>
-              <span className={styles.cardText}>
-                <span className={styles.cardTitle}>{label.title}</span>
-                <span className={styles.cardMeta}>{label.meta}</span>
-              </span>
-            </button>
-          );
-        })}
-      </aside>
 
 
       <main ref={scrollRef} className={styles.scroll} data-reading-scroll="" tabIndex={0} onScroll={onScroll} aria-label="Lesson reading">
-        <div className={`${styles.column} ${prefs.select ? '' : styles.noSelect}`} data-reading-column="">
+        <div className={styles.column} data-reading-column="">
           <ReadingArticle item={item} title={title} blocks={blocks} speakingIndex={speech.index} />
           <div className={styles.endSpace} aria-hidden="true" />
         </div>
@@ -248,8 +222,8 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
           <Bookmark size={17} fill={playback.bookmarked ? 'currentColor' : 'none'} />
         </button>
         <button type="button" className={`${styles.primary} ${completed ? styles.primaryDone : ''}`} onClick={primary.run} disabled={primary.disabled}
-          title={playback.completionError ?? undefined}>
-          {primary.label} {primary.icon}
+          title={playback.completionError ?? primary.label} aria-label={primary.label}>
+          {primary.icon}
         </button>
       </div>
     </div>
