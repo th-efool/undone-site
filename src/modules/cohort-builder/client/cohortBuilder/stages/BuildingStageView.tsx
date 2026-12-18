@@ -243,7 +243,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
         <span className={styles.page1} />
         <span className={styles.cover} style={{ backgroundImage: `url(${thumbFor(workspace.title || workspace.intent || 'undone', workspace.intent)})` }}>
           <span className={styles.coverBrand}>UNDONE</span>
-          <span className={styles.coverTitle}>{workspace.title || workspace.intent}</span>
+          <span className={styles.coverTitle}>{workspace.title && workspace.title !== 'Draft Curriculum' ? workspace.title : workspace.intent}</span>
         </span>
         <span className={styles.coverPill}>
           {lessonCount > 0 ? `${lessonsDone} of ${lessonCount} lessons written` : `${chunks.length} ${chunks.length === 1 ? 'moment' : 'moments'} found`}

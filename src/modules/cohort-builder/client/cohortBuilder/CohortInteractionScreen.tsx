@@ -121,6 +121,20 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
   const view = state.view;
   const journeyStep = view?.journey?.step;
+  // Each screen keeps its own scrapbook edges, cut from its reference art.
+  // Only travel/language topics have edge art so far; other topics keep the general collage.
+  const hasEdgeArt = /travel|trip|spain|spanish|language|abroad/i.test(view?.intent ?? '');
+  const edgeSet = !hasEdgeArt
+    ? null
+    : pane === 'chat'
+      ? 'ask'
+      : journeyStep === 'processing' || journeyStep === 'ready'
+        ? 'build'
+        : journeyStep === 'review'
+          ? 'review'
+          : journeyStep === 'published'
+            ? 'live'
+            : 'rec';
   const isRecommendationsSearching =
     journeyStep === 'recommendations' &&
     (!view?.recommendations ||
@@ -285,28 +299,37 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
       {!isCenteredChat && (
         <div className={styles.canvas}>
-          <div className={styles.collage} aria-hidden="true">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cL1} src="/images/creation/collage/photo-reader.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cL2} src="/images/creation/collage/note-tape.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cL3} src="/images/creation/collage/map-fragment.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cL4} src="/images/creation/collage/leaf-sprig.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cL5} src="/images/creation/collage/doodles.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cR1} src="/images/creation/collage/torn-corner.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cR2} src="/images/creation/collage/stamps.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cR3} src="/images/creation/collage/letter.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cR4} src="/images/creation/collage/ticket-polaroid.webp" alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cR5} src="/images/creation/collage/graph-compass.webp" alt="" />
-          </div>
+          {edgeSet ? (
+            <div className={styles.collage} aria-hidden="true" data-edges={edgeSet}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.edgeLeft} src={`/images/creation/edges/${edgeSet}-left.webp`} alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.edgeRight} src={`/images/creation/edges/${edgeSet}-right.webp`} alt="" />
+            </div>
+          ) : (
+            <div className={styles.collage} aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cL1} src="/images/creation/collage/photo-reader.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cL2} src="/images/creation/collage/note-tape.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cL3} src="/images/creation/collage/map-fragment.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cL4} src="/images/creation/collage/leaf-sprig.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cL5} src="/images/creation/collage/doodles.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cR1} src="/images/creation/collage/torn-corner.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cR2} src="/images/creation/collage/stamps.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cR3} src="/images/creation/collage/letter.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cR4} src="/images/creation/collage/ticket-polaroid.webp" alt="" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.cR5} src="/images/creation/collage/graph-compass.webp" alt="" />
+            </div>
+          )}
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
               <Image

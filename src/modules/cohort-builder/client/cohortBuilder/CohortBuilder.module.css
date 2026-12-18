@@ -2946,3 +2946,11 @@ fieldset.formField button:hover:not(:disabled) {
 .page[data-layout='split'] .composerArea { padding: 14px 24px 24px; }
 @media (max-width: 820px) { .page[data-layout='split'] .paneNavigation { left: 50%; transform: translateX(-50%); } }
 @media (max-width: 820px) { .cL1, .cL4, .cL5 { display: none; } }
+/* Reference edges replace the generic collage pieces */
+.collage .edgeLeft, .collage .edgeRight { position: absolute; top: 0; height: 100%; width: auto; max-width: 18vw; object-fit: cover; mix-blend-mode: multiply; transform: none; opacity: 1; filter: none; }
+.collage .edgeLeft { left: 0; object-position: left top; animation: edgeL 700ms cubic-bezier(.22, 1, .36, 1) both; }
+.collage .edgeRight { right: 0; object-position: right top; animation: edgeR 700ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes edgeL { from { opacity: 0; translate: -30px 0; } }
+@keyframes edgeR { from { opacity: 0; translate: 30px 0; } }
+@media (max-width: 1180px) { .collage .edgeLeft, .collage .edgeRight { opacity: .55; max-width: 12vw; } }
+@media (max-width: 820px) { .collage .edgeLeft, .collage .edgeRight { height: 260px; max-width: 22vw; opacity: 1; } .collage .edgeLeft { display: none; } }
