@@ -30,93 +30,37 @@
   transition: transform 0.12s linear;
 }
 
-/* ---------- Top bar: lesson, sections, time left, up next ---------- */
-.bar {
+/* ---------- Header (same as video) + up-next row ---------- */
+.head {
+  flex: none;
+  padding-top: 6px;
+  --ph-title: var(--r-title);
+  --ph-text: var(--r-body);
+  --ph-muted: var(--r-muted);
+  --ph-faint: var(--r-faint);
+  --ph-ring-bg: var(--r-bg);
+  --ph-fit: var(--r-accent);
+  --ph-fit-2: var(--r-accent);
+}
+
+.queue {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  height: 64px;
-  padding-left: 72px;
-  border-bottom: 1px solid var(--r-faint);
-}
-
-.barLesson {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-
-.barTitle {
-  max-width: 280px;
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--r-title);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.segments {
-  display: flex;
-  gap: 4px;
-}
-
-.segment {
-  width: 22px;
-  height: 6px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--r-faint);
-  cursor: pointer;
-  transition: background 0.15s ease, width 0.2s ease;
-}
-
-.segment:hover:not(:disabled) {
-  background: var(--r-muted);
-}
-
-.segment:disabled {
-  cursor: default;
-}
-
-.segmentDone {
-  background: color-mix(in srgb, var(--r-accent) 55%, transparent);
-}
-
-.segmentCurrent {
-  width: 36px;
-  background: var(--r-accent);
-}
-
-.barMeta {
-  display: flex;
-  align-items: center;
+  justify-content: center;
   gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--r-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 4px 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.barMeta i {
-  font-style: normal;
-}
-
-.barNext {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.barNextLabel {
+.queueLabel {
+  flex: none;
   margin-right: 4px;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -126,18 +70,19 @@
 .card {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 220px;
-  height: 36px;
-  padding: 3px 12px 3px 3px;
-  border: 0;
+  max-width: 260px;
+  padding: 5px 14px 5px 5px;
+  border: 1px solid var(--r-faint);
   border-radius: 999px;
   background: transparent;
   color: var(--r-title);
   font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .card:hover {
@@ -146,13 +91,26 @@
 
 .cardFirst {
   background: var(--r-card);
+  border-color: color-mix(in srgb, var(--r-accent) 45%, transparent);
+}
+
+.cardText {
+  display: grid;
+  min-width: 0;
 }
 
 .cardTitle {
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardMeta {
+  font-size: 0.68rem;
+  color: var(--r-muted);
   white-space: nowrap;
 }
 
@@ -171,10 +129,15 @@
   mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 120px), transparent 100%);
 }
 
+.noSelect {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .column {
   max-width: 680px;
   margin: 0 auto;
-  padding-top: 36px;
+  padding-top: 20px;
 }
 
 .endSpace {
@@ -330,7 +293,7 @@
 .rate:focus-visible,
 .primary:focus-visible,
 .card:focus-visible,
-.segment:focus-visible {
+.thumb:focus-visible {
   outline: 2px solid var(--r-accent);
   outline-offset: 2px;
 }
@@ -458,9 +421,9 @@
   to { transform: rotate(360deg); }
 }
 
-/* Narrower screens: fewer up-next chips, then the bar keeps only sections and time. */
+/* Narrower screens: fewer up-next chips. */
 @media (max-width: 1100px) {
-  .barNext .card:nth-of-type(2) {
+  .card:nth-of-type(3) {
     display: none;
   }
 }
@@ -469,11 +432,7 @@
   .mode {
     padding: 0 20px;
   }
-  .bar {
-    padding-left: 56px;
-  }
-  .barNext,
-  .barTitle {
+  .queue {
     display: none;
   }
 }

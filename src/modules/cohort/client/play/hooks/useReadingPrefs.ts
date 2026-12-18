@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type ReadingTheme = 'dark' | 'paper' | 'light';
-export interface ReadingPrefs { size: 0 | 1 | 2 | 3; theme: ReadingTheme }
+/** select: drag selects text (on) or swipes through the feed (off). */
+export interface ReadingPrefs { size: 0 | 1 | 2 | 3; theme: ReadingTheme; select: boolean }
 
 const KEY = 'undone_reading_prefs_v1';
-const DEFAULTS: ReadingPrefs = { size: 1, theme: 'dark' };
+const DEFAULTS: ReadingPrefs = { size: 1, theme: 'dark', select: false };
 /** Body font scale per size step. */
 export const READING_SCALES = [0.9, 1, 1.12, 1.25] as const;
 
@@ -22,6 +23,7 @@ export function useReadingPrefs() {
       setPrefs({
         size: [0, 1, 2, 3].includes(parsed.size as number) ? (parsed.size as ReadingPrefs['size']) : DEFAULTS.size,
         theme: parsed.theme === 'paper' || parsed.theme === 'light' ? parsed.theme : 'dark',
+        select: parsed.select === true,
       });
     } catch { /* unreadable prefs fall back to defaults */ }
   }, []);

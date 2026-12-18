@@ -301,7 +301,7 @@ describe('PlayDesktop visual redesign composition', () => {
 
     expect(screen.getByRole('toolbar', { name: 'Reading controls' })).toBeDefined();
     expect(screen.queryByRole('toolbar', { name: 'Playback controls dock' })).toBeNull();
-    expect(screen.getByRole('heading', { level: 1, name: 'Load balancing' })).toBeDefined();
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Load balancing' }).length).toBeGreaterThan(0);
     expect(screen.getByText('Spread requests across servers.')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: /^complete/i }));
     expect(completeActiveChunk).toHaveBeenCalled();
@@ -321,7 +321,7 @@ describe('PlayDesktop visual redesign composition', () => {
     });
 
     const { unmount } = render(<PlayDesktop playback={readingPlayback} />);
-    expect(screen.getAllByText(/min left/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/min read/).length).toBeGreaterThan(0);
     expect(screen.queryByText('YouTube')).toBeNull();
     unmount();
 
