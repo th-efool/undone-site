@@ -60,3 +60,4 @@
 @keyframes shelfIn { from { opacity: 0; transform: translateY(24px) rotate(0); } }
 @media (max-width: 720px) { .card { flex-basis: 104px; } .label { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; transition: none; } }
+.card figcaption::before { content: attr(data-title); }

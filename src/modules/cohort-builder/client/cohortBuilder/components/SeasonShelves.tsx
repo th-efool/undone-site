@@ -32,7 +32,7 @@ export function SeasonShelves({ seasons }: { seasons: ShelfSeason[] }) {
               <figure key={lesson.id} className={styles.card} style={{ '--i': index } as React.CSSProperties}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={thumbFor(lesson.title)} alt="" loading="lazy" />
-                <figcaption>{lesson.title}</figcaption>
+                <figcaption data-title={lesson.title} />
               </figure>
             ))}
           </div>

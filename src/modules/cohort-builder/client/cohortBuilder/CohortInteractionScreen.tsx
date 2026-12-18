@@ -285,6 +285,20 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
       {!isCenteredChat && (
         <div className={styles.canvas}>
+          <div className={styles.collage} aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.mapL} src="/images/creation/collage/map-fragment.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.leafL} src="/images/creation/collage/leaf-sprig.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.cornerR} src="/images/creation/collage/torn-corner.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.stampsR} src="/images/creation/collage/stamps.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.letterR} src="/images/creation/collage/letter.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.doodlesL} src="/images/creation/collage/doodles.webp" alt="" />
+          </div>
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
               <Image

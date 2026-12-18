@@ -2874,3 +2874,22 @@ fieldset.formField button:hover:not(:disabled) {
 .liveNote { font-family: var(--font-caveat-next), cursive; font-size: 30px; color: #1f2a8f; margin: 0 0 4px; }
 .publication h1 { font-family: var(--font-playfair-display), Georgia, serif; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .liveStamp { animation: none; } }
+
+/* Scrapbook edges (generated collage pieces, cream baked in -> multiply) */
+.collage { display: none; }
+.page[data-layout='split'] .collage { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.page[data-layout='split'] .canvasContent { position: relative; z-index: 1; }
+.collage img { position: absolute; mix-blend-mode: multiply; opacity: .95; animation: collageIn 900ms cubic-bezier(.22, 1, .36, 1) both; }
+.mapL { left: -60px; bottom: -40px; width: 230px; transform: rotate(6deg); }
+.leafL { left: -10px; bottom: -20px; width: 170px; transform: rotate(-12deg); animation-delay: 120ms !important; }
+.doodlesL { left: 12px; top: 40%; width: 90px; opacity: .6 !important; }
+.cornerR { right: -40px; top: -30px; width: 220px; }
+.stampsR { right: -30px; top: 110px; width: 130px; transform: rotate(8deg); animation-delay: 80ms !important; }
+.letterR { right: -50px; top: 260px; width: 170px; transform: rotate(-4deg); animation-delay: 160ms !important; }
+@keyframes collageIn { from { opacity: 0; translate: 0 18px; } }
+@media (max-width: 1180px) { .page[data-layout='split'] .collage { opacity: .5; } }
+@media (max-width: 820px) {
+  .page[data-layout='split'] .collage .letterR, .page[data-layout='split'] .collage .doodlesL, .page[data-layout='split'] .collage .stampsR { display: none; }
+  .mapL { width: 140px; } .leafL { width: 110px; } .cornerR { width: 130px; }
+}
+@media (prefers-reduced-motion: reduce) { .collage img { animation: none; } }
