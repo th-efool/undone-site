@@ -319,7 +319,8 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
       expect(screen.getByLabelText('Curriculum ready')).toBeTruthy();
       fireEvent.click(screen.getByText('Key ideas').closest('button')!);
       expect(screen.getByRole('heading', { level: 1, name: 'Your cohort is ready' })).toBeTruthy();
-      expect(fake.actions).toHaveLength(0);
+      // A finished build skips the "All set" stop and opens the feed review on its own.
+      expect(fake.actions).toEqual([{ type: 'open_review' }]);
     });
 
     it('renders exact Screen 8 presentation matching AFTER specifications', () => {

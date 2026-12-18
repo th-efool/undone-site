@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isBuildComplete } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import {
   useWorkspaceView,
@@ -102,6 +103,15 @@ function InnerCohortWorkspacePane({
     ? parsed.data
     : (rawWorkspace as CohortWorkspace | null);
   const dispatchAction = useDispatchAction<CohortAction>();
+  const journeyStep = workspace?.journey?.step;
+  const buildDone = workspace ? isBuildComplete(workspace) : false;
+  const autoReviewed = useRef(false);
+  // No separate "All set" stop: a finished build opens the feed review straight away.
+  useEffect(() => {
+    if (journeyStep !== 'ready' || !buildDone || autoReviewed.current) return;
+    autoReviewed.current = true;
+    void dispatchAction({ type: 'open_review' });
+  }, [journeyStep, buildDone, dispatchAction]);
 
   const [inspectedStage, setInspectedStage] = useState<Stage | null>(null);
 

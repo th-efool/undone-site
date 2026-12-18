@@ -10,6 +10,7 @@ import { deriveChunkTitleAndSummary } from '@/src/modules/cohort-builder/shared/
 import { getStageProgressDetails, getValidChunks } from '../stage-selectors';
 import { ProcessingFailures, processingFailureMessage } from './ProcessingFailures';
 import styles from './BuildingStageView.module.css';
+import { thumbFor } from '../components/SeasonShelves';
 
 export interface BuildingStageViewProps {
   workspace: CohortWorkspace;
@@ -137,6 +138,18 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
         : null;
   const hasOrphanedLessons = workspace.lessons.some(lesson => lesson.evidenceStatus === 'orphaned');
   const heading = HEADINGS[state];
+  const runningStage = CREATION_STAGES.find(stage => details[stage].status === 'running');
+  const display: React.ReactNode =
+    state !== 'running'
+      ? heading.title
+      : runningStage === 'understanding'
+        ? <>Reading your <em>material</em></>
+        : runningStage === 'chunking'
+          ? <>Finding the <em>key ideas</em></>
+          : runningStage === 'analysis'
+            ? <>Planning your <em>seasons</em></>
+            : <>Putting your <em>feed</em> together</>;
+  const lessonsDone = workspace.lessons.filter(lesson => lesson.title).length;
   const canOpenReview = state === 'complete' && workspace.journey?.step === 'ready';
   const lessonCount = workspace.lessons.length;
   const readCount = details.understanding.completedCount;
@@ -224,18 +237,23 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
 
   return (
     <section className={styles.view} aria-labelledby={headingId} data-state={state}>
-      <div className={styles.cover} aria-hidden="true">
-        <span className={styles.coverGlyph}>{(workspace.title || workspace.intent || 'U').trim().charAt(0)}</span>
-        <span className={styles.coverTitle}>{workspace.title || workspace.intent}</span>
-        <span className={styles.coverMeta}>
-          {state === 'complete' ? 'Ready' : 'Building'} · {chunks.length} {chunks.length === 1 ? 'moment' : 'moments'}
+      <div className={styles.book} aria-hidden="true">
+        <span className={styles.page3} />
+        <span className={styles.page2} />
+        <span className={styles.page1} />
+        <span className={styles.cover} style={{ backgroundImage: `url(${thumbFor(workspace.title || workspace.intent || 'undone', workspace.intent)})` }}>
+          <span className={styles.coverBrand}>UNDONE</span>
+          <span className={styles.coverTitle}>{workspace.title || workspace.intent}</span>
         </span>
-        <span className={styles.coverStack} />
+        <span className={styles.coverPill}>
+          {lessonCount > 0 ? `${lessonsDone} of ${lessonCount} lessons written` : `${chunks.length} ${chunks.length === 1 ? 'moment' : 'moments'} found`}
+        </span>
       </div>
       <div className={styles.body}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>Building your cohort</p>
-        <h1 id={headingId}>{heading.title}</h1>
+        <p className={styles.eyebrow}>{state === 'running' ? 'Building' : 'Your cohort'}</p>
+        <h1 id={headingId} className={styles.srOnly}>{heading.title}</h1>
+        <p className={styles.display} aria-hidden="true">{display}</p>
         <p className={styles.subtitle}>{heading.subtitle}</p>
         <div
           className={styles.bar}
@@ -263,7 +281,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
                   <span className={styles.marker}>
                     <StepIcon status={status} />
                   </span>
-                  <span className={styles.stepLabel}>{BUILD_STEP_LABELS[stage].long}</span>
+                  <span className={styles.stepLabel} data-short={BUILD_STEP_LABELS[stage].short}>{BUILD_STEP_LABELS[stage].long}</span>
                   <span className={styles.stepStatus}>
                     {showCount ? `${readCount} of ${sources.length} sources` : STATUS_TEXT[status]}
                   </span>
@@ -311,10 +329,13 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
             </p>
           ) : (
             <ul className={styles.ideaList} aria-live="polite">
-              {[...ideas].reverse().slice(0, 6).map(idea => (
+              {[...ideas].reverse().slice(0, 3).map(idea => (
                 <li key={idea.topic}>
-                  <strong>{idea.topic}</strong>
-                  <small>{idea.sourceLabels.join(' · ')}</small>
+                  <span className={styles.ideaBadge} aria-hidden="true">{(idea.sourceLabels[0] || '?').trim().charAt(0).toUpperCase()}</span>
+                  <span>
+                    <small>{idea.sourceLabels[0]}</small>
+                    <strong>{idea.topic}</strong>
+                  </span>
                 </li>
               ))}
             </ul>

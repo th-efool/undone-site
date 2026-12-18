@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { SeasonShelves } from '../components/SeasonShelves';
+import { FeedShape } from '../components/FeedShape';
 import { ArrowLeft, Check, Edit3, Globe2, Image as ImageIcon, MessageCircle, X } from 'lucide-react';
 import type { EntityRef } from 'interaction-builder/core';
 import type {
@@ -438,6 +438,18 @@ export function CurriculumStageView({
         )}
       </header>
 
+      <FeedShape
+        seasons={seasons.map(season => ({
+          key: season.key,
+          title: workspace.presentation?.seasonTitles?.[season.key] ?? season.title,
+          lessons: season.lessons,
+        }))}
+        topic={workspace.intent}
+        onGoLive={() => setPublishOpen(true)}
+        goLiveDisabled={Boolean(publishBlockedReason)}
+      />
+
+      <h2 className={styles.editDetailsHeading}>Fine-tune the details</h2>
       <section
         className={styles.reviewHero}
         style={{
@@ -520,13 +532,6 @@ export function CurriculumStageView({
               <p className={styles.reviewCopy}>Work through each season at your own pace.</p>
             </div>
           </div>
-          <SeasonShelves
-            seasons={seasons.map(season => ({
-              key: season.key,
-              title: workspace.presentation?.seasonTitles?.[season.key] ?? season.title,
-              lessons: season.lessons,
-            }))}
-          />
           {seasons.map((season, seasonIndex) => (
             <section key={season.key} className={styles.previewSeason}>
               <div className={styles.editableHeading}>
@@ -627,7 +632,7 @@ export function CurriculumStageView({
             workspaceId={workspaceId}
             revision={revision}
             initialMode="private_activation"
-            onNavigateToDestination={onNavigateToDestination}
+            // Going live lands on the Live celebration; "Start swiping" opens the feed from there.
             onReleased={onReleased}
           />
         </BuilderDialog>

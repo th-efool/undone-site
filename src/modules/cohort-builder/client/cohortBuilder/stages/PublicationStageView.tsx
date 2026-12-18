@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Link2, Play, Plus } from 'lucide-react';
+import { ArrowUp, Link2, Plus } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { deriveCohortTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/cohort-metadata';
 import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder/security';
 import { playUrlFor, publicUrlFor } from '../components/ReleasePanel';
 import styles from '../CohortBuilder.module.css';
+import live from './PublicationStageView.module.css';
+import { thumbFor } from '../components/SeasonShelves';
+import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 
 export interface PublicationStageViewProps {
   workspace: CohortWorkspace;
@@ -55,36 +58,65 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
     }
   };
 
+  const seasons = getCohortSeasonGroups(workspace);
+  const firstMoments = seasons.flatMap(season => season.lessons).slice(0, 3);
+  const momentCount = workspace.lessons.length;
+
   return (
-    <section className={styles.publication} aria-label="Cohort launch complete">
-      <div className={styles.confetti} aria-hidden="true">
-        {Array.from({ length: 28 }, (_, i) => (
+    <section className={live.live} aria-label="Cohort launch complete">
+      <div className={live.confetti} aria-hidden="true">
+        {Array.from({ length: 26 }, (_, i) => (
           <span key={i} style={{ '--c': i } as React.CSSProperties} />
         ))}
       </div>
-      <div className={styles.liveStamp} aria-hidden="true">
-        <Check size={16} /> Live
+
+      <div className={live.stage} aria-hidden="true">
+        {[1, 0, 2].map(slot => {
+          const moment = firstMoments[slot];
+          if (!moment) return null;
+          return (
+            <figure key={moment.id} className={live.card} data-slot={slot}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={thumbFor(moment.title, `${workspace.intent} ${moment.title}`)} alt="" />
+              <span className={live.counter}>{slot + 1} / {Math.min(3, firstMoments.length)}</span>
+              {slot === 0 && <figcaption data-title={moment.title} />}
+            </figure>
+          );
+        })}
+        <span className={live.stamp}>Live</span>
       </div>
-      <p className={styles.liveNote} aria-hidden="true">¡Vamos! Your feed is live</p>
-      <p className={styles.publicationEyebrow}>{isPublic ? 'Published publicly' : 'Ready for you'}</p>
-      <h1>{title}</h1>
-      <p className={styles.publicationLead}>
-        {isPublic
-          ? 'Your cohort is live in Explore. Anyone with the link can join.'
-          : 'Your cohort is live and only you can see it.'}
+
+      <aside className={live.summary}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {firstMoments[0] && <img src={thumbFor(title, workspace.intent)} alt="" />}
+        <div>
+          <h1>{title}</h1>
+          <p>
+            {seasons.length} {seasons.length === 1 ? 'season' : 'seasons'} · {momentCount} {momentCount === 1 ? 'moment' : 'moments'}
+          </p>
+        </div>
+        <span className={live.summaryNote} aria-hidden="true">{isPublic ? 'anyone with the link can join' : 'just you, for now'}</span>
+      </aside>
+
+      <p className={live.headline} aria-hidden="true">
+        Let&apos;s go! Your feed is <em>live</em>.
+      </p>
+      <p className={styles.srOnly}>
+        {isPublic ? 'Your cohort is live in Explore. Anyone with the link can join.' : 'Your cohort is live and only you can see it.'}
         {releasedAt ? ` Launched ${new Date(releasedAt).toLocaleString()}.` : ''}
       </p>
-      <div className={styles.publicationActions}>
-        <a className={styles.releaseBtn} href={sanitizeHref(playUrl)} onClick={startLearning}>
-          <Play size={16} aria-hidden="true" /> Start learning <span className={styles.srOnly}>— start swiping</span>
+
+      <div className={live.actions}>
+        <a className={live.primary} href={sanitizeHref(playUrl)} onClick={startLearning} aria-label="Start learning">
+          Start swiping <ArrowUp size={17} aria-hidden="true" />
         </a>
         {isPublic && (
-          <button type="button" className={styles.destinationBtn} onClick={() => void share()}>
-            <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Share link'}
+          <button type="button" className={live.secondary} onClick={() => void share()}>
+            <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}
           </button>
         )}
-        <a className={styles.destinationBtn} href={CREATE_ANOTHER_URL}>
-          <Plus size={15} aria-hidden="true" /> Create another
+        <a className={live.tertiary} href={CREATE_ANOTHER_URL}>
+          <Plus size={14} aria-hidden="true" /> Create another
         </a>
       </div>
       <p className={styles.srOnly} role="status" aria-live="polite">

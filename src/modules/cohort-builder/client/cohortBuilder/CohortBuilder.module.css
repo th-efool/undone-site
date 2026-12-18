@@ -2911,3 +2911,17 @@ fieldset.formField button:hover:not(:disabled) {
 @media (max-width: 820px) { .cL2, .cL3, .cR2, .cR3, .cR4 { display: none; } .cL1, .cR1 { width: 120px; } }
 .collage img { filter: none; }
 .page[data-layout='split'] .paneNavigation { left: auto; right: 24px; transform: none; }
+/* the per-view headers carry their own progress; keep the journey stepper for AT only */
+.page[data-layout='split'] .stepperNav { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Review: toolbar becomes the eyebrow line above "Your feed is taking shape" */
+.reviewToolbar { margin-bottom: 4px; }
+.reviewToolbar h2 { font-size: 14px !important; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #0b1747; }
+.reviewToolbar h2::after { content: ' before it goes live'; }
+.reviewToolbar p, .savedDraftStatus { display: none; }
+.reviewToolbarActions .primaryAction { background: transparent !important; color: #1f2a8f !important; border: 1px solid #c8cde0 !important; box-shadow: none !important; }
+.editDetailsHeading { margin: 56px 0 16px; font-family: var(--font-playfair-display), Georgia, serif; font-size: 28px; font-weight: 500; color: #0b1747; }
+.page[data-layout='split'] .workspace { max-width: 1120px; margin: 0 auto; padding: 8px clamp(16px, 4vw, 40px) 120px; overflow: visible; }
+.page[data-layout='split'] .reviewToolbar .backBtn { display: none; }
+.page[data-layout='split'] .paneNavigation { right: auto; left: 72px; }
+.page:has([role='dialog']) .collage { opacity: 0; transition: opacity 200ms; }
