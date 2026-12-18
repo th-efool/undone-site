@@ -2893,3 +2893,21 @@ fieldset.formField button:hover:not(:disabled) {
   .mapL { width: 140px; } .leafL { width: 110px; } .cornerR { width: 130px; }
 }
 @media (prefers-reduced-motion: reduce) { .collage img { animation: none; } }
+/* denser side columns, reference-style */
+.mapL, .leafL, .doodlesL, .cornerR, .stampsR, .letterR { display: none; }
+.collage img { filter: drop-shadow(0 6px 10px rgba(60, 40, 10, .12)); }
+.cL1 { left: -40px; top: 40px; width: 210px; transform: rotate(-4deg); }
+.cL2 { left: -20px; top: 300px; width: 190px; transform: rotate(5deg); }
+.cL3 { left: -70px; top: 480px; width: 240px; transform: rotate(-7deg); }
+.cL4 { left: 40px; bottom: -30px; width: 170px; transform: rotate(-14deg); }
+.cL5 { left: 150px; top: 110px; width: 80px; }
+.cR1 { right: -50px; top: -40px; width: 230px; }
+.cR2 { right: 10px; top: 130px; width: 140px; transform: rotate(8deg); }
+.cR3 { right: -60px; top: 280px; width: 210px; transform: rotate(-5deg); }
+.cR4 { right: -40px; bottom: 40px; width: 230px; transform: rotate(4deg); }
+.cR5 { right: 150px; bottom: -40px; width: 140px; transform: rotate(-10deg); opacity: .7 !important; }
+.collage img:nth-child(odd) { animation-delay: 80ms; } .collage img:nth-child(3n) { animation-delay: 160ms; }
+@media (max-width: 1280px) { .cL5, .cR5 { display: none; } }
+@media (max-width: 820px) { .cL2, .cL3, .cR2, .cR3, .cR4 { display: none; } .cL1, .cR1 { width: 120px; } }
+.collage img { filter: none; }
+.page[data-layout='split'] .paneNavigation { left: auto; right: 24px; transform: none; }

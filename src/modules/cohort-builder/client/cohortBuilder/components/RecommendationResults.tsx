@@ -4,10 +4,22 @@ import type React from 'react';
 import { ArrowRight, BookOpen, Plus, Rocket, Star, Users } from 'lucide-react';
 import type { RecommendationResult } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
 import styles from './RecommendationResults.module.css';
+import { useState } from 'react';
 import { RecommendationCover } from './RecommendationCover';
+import { FoundSources, type FoundSource } from './FoundSources';
 
-export function RecommendationResults({ result, onCreateOwn }: { result: RecommendationResult; onCreateOwn: () => void }) {
+export function RecommendationResults({
+  result,
+  onCreateOwn,
+  onBuildFrom,
+}: {
+  result: RecommendationResult;
+  onCreateOwn: () => void;
+  onBuildFrom?: (items: FoundSource[]) => Promise<boolean>;
+}) {
   const hasItems = result.items.length > 0;
+  const [foundCount, setFoundCount] = useState(0);
+  const shown = result.items.slice(0, 3);
 
   return (
     <section aria-label="Cohort recommendations" className={styles.results}>
@@ -25,13 +37,6 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
         <p className={styles.subtitle}>
           {hasItems ? 'Jump into a cohort people are already learning, or build your own.' : 'No matching public cohorts yet. Start a new learning journey.'}
         </p>
-        {hasItems && (
-          <span className={styles.annotation} aria-hidden="true">
-            join one
-            <br />
-            in a tap
-          </span>
-        )}
       </header>
 
       {result.mode === 'database_fallback' && (
@@ -92,9 +97,9 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
         </div>
       ) : (
         <ul className={styles.tiles} aria-label="Matching cohorts">
-          {result.items.map((item, index) => (
+          {shown.map((item, index) => (
             <li className={styles.tile} key={item.cohort.cohortId} style={{ '--i': index } as React.CSSProperties}>
-              <RecommendationCover src={item.cohort.coverImage} featured={index === 0} />
+              <RecommendationCover src={item.cohort.coverImage} featured={index === 0} title={item.cohort.title} />
               <Link
                 className={styles.tileLink}
                 href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}
@@ -126,14 +131,20 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
               {item.cohort.description && <p className={styles.srOnly}>{item.reason}</p>}
             </li>
           ))}
-          <li style={{ '--i': result.items.length } as React.CSSProperties}>
-            <button type="button" className={styles.ownTile} onClick={onCreateOwn}>
+          <li style={{ '--i': shown.length } as React.CSSProperties}>
+            <button type="button" className={styles.ownTile} onClick={onCreateOwn} aria-label="Create my own cohort">
               <span className={styles.ownPlus} aria-hidden="true">+</span>
-              <span className={styles.ownTitle}>Create my own cohort</span>
-              <span className={styles.ownNote}>built from your goal</span>
+              <span className={styles.ownTitle}>
+                Build mine
+                <br />
+                {foundCount > 0 ? <>from <em>{foundCount} {foundCount === 1 ? 'source' : 'sources'}</em></> : <em>from your goal</em>}
+              </span>
             </button>
           </li>
         </ul>
+      )}
+      {hasItems && onBuildFrom && (
+        <FoundSources topic={result.intent.topic.value} onBuild={onBuildFrom} onFound={setFoundCount} />
       )}
     </section>
   );

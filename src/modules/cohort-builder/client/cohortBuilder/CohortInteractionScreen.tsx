@@ -287,17 +287,25 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
         <div className={styles.canvas}>
           <div className={styles.collage} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.mapL} src="/images/creation/collage/map-fragment.webp" alt="" />
+            <img className={styles.cL1} src="/images/creation/collage/photo-reader.webp" alt="" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.leafL} src="/images/creation/collage/leaf-sprig.webp" alt="" />
+            <img className={styles.cL2} src="/images/creation/collage/note-tape.webp" alt="" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.cornerR} src="/images/creation/collage/torn-corner.webp" alt="" />
+            <img className={styles.cL3} src="/images/creation/collage/map-fragment.webp" alt="" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.stampsR} src="/images/creation/collage/stamps.webp" alt="" />
+            <img className={styles.cL4} src="/images/creation/collage/leaf-sprig.webp" alt="" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.letterR} src="/images/creation/collage/letter.webp" alt="" />
+            <img className={styles.cL5} src="/images/creation/collage/doodles.webp" alt="" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.doodlesL} src="/images/creation/collage/doodles.webp" alt="" />
+            <img className={styles.cR1} src="/images/creation/collage/torn-corner.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.cR2} src="/images/creation/collage/stamps.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.cR3} src="/images/creation/collage/letter.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.cR4} src="/images/creation/collage/ticket-polaroid.webp" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.cR5} src="/images/creation/collage/graph-compass.webp" alt="" />
           </div>
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
