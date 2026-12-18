@@ -123,7 +123,7 @@ describe('cohort builder action plan', () => {
 describe('conversational co-design transitions', () => {
   const chat = () => ({ ...base(), lessons: [], journey: { version: 1 as const, step: 'chat' as const, branch: null, processingStarted: false, intentVersion: 0 } });
   it('opens requested navigation directly from chat', () => {
-    expect(planCohortAction(chat(), { type: 'create_own_cohort' }, context).nextState.journey?.step).toBe('starting_point');
+    expect(planCohortAction(chat(), { type: 'create_own_cohort' }, context).nextState.journey?.step).toBe('discovery');
     for (const choice of ['have_goal', 'have_material', 'find_material'] as const) {
       const expectedBranch = choice === 'have_material' ? 'have_material' : 'find_material';
       expect(planCohortAction(chat(), { type: 'choose_starting_point', choice }, context).nextState.journey?.branch).toBe(expectedBranch);
@@ -196,13 +196,13 @@ describe('conversational co-design transitions', () => {
     expect(result.nextState.journey?.branch).toBe('have_material');
   });
 
-  it('transitions create_own_cohort to starting_point when sources are empty', () => {
+  it('transitions create_own_cohort straight to discovery when sources are empty', () => {
     const wsEmptySources: CohortWorkspace = {
       ...chat(),
       sources: [],
     };
 
     const result = planCohortAction(wsEmptySources, { type: 'create_own_cohort' }, context);
-    expect(result.nextState.journey?.step).toBe('starting_point');
+    expect(result.nextState.journey?.step).toBe('discovery');
   });
 });

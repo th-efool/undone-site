@@ -574,11 +574,11 @@ describe('Checkpoint 5 & 6: Real Integrated Acceptance and Delivery Suite', () =
 
       await simulateRecommendationsCompleted(workspaceId);
 
-      // Recommendations -> Starting Point -> have_material
+      // Recommendations -> discovery -> switch to have_material
       await commit(workspaceId, ownerId, { type: 'create_own_cohort' });
       ws = await loadWorkspace(workspaceId);
-      expect(ws.journey?.step).toBe('starting_point');
-      expect(getActiveStage(ws)).toBe('starting_point');
+      expect(ws.journey?.step).toBe('discovery');
+      expect(getActiveStage(ws)).toBe('discovery');
 
       await commit(workspaceId, ownerId, { type: 'choose_starting_point', choice: 'have_material' });
       ws = await loadWorkspace(workspaceId);

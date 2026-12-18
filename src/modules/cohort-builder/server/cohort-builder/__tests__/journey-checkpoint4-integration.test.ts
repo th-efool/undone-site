@@ -509,10 +509,10 @@ describe('Checkpoint 4: Discovery & Goal Generation Branches End-to-End', () => 
 
     await simulateRecommendationsCompleted(workspaceId);
 
-    // 1. User selects "Create my own cohort" -> starting_point
+    // 1. User selects "Create my own cohort" -> discovery directly
     await commit(workspaceId, ownerId, { type: 'create_own_cohort' });
     ws = await loadWorkspace(workspaceId);
-    expect(ws.journey?.step).toBe('starting_point');
+    expect(ws.journey?.step).toBe('discovery');
 
     // 2. User chooses "Find material for me" -> discovery
     await commit(workspaceId, ownerId, { type: 'choose_starting_point', choice: 'find_material' });
