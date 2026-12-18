@@ -23,7 +23,7 @@ import { ChatPane } from './ChatPane';
 import { CohortWorkspacePane } from './CohortWorkspacePane';
 import { playUrlFor } from './components/ReleasePanel';
 import styles from './CohortBuilder.module.css';
-import { piecesFor } from './components/collagePieces';
+import { piecesFor, REF_ART_BANDS } from './components/collagePieces';
 import { createCohortTransport } from './transport';
 
 interface AttachedEntity {
@@ -299,18 +299,33 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
       {!isCenteredChat && (
         <div className={styles.canvas}>
-          <div className={styles.collage} aria-hidden="true" data-screen={edgeSet}>
-            {piecesFor(edgeSet, hasEdgeArt).map((p, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={`${edgeSet}-${p.n}-${i}`}
-                className={styles.piece}
-                src={`/images/creation/pieces/${p.n}.webp`}
-                alt=""
-                style={{ [p.side === 'l' ? 'left' : 'right']: p.x, top: `${p.y}%`, width: Math.round(p.w * 1.6), zIndex: i % 3, rotate: `${p.r}deg`, animationDelay: `${i * 60}ms` }}
-              />
-            ))}
-          </div>
+          {hasEdgeArt ? (
+            <div className={styles.collage} aria-hidden="true" data-screen={edgeSet} data-art="reference">
+              {(['l', 'r'] as const).map(side => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`${edgeSet}-${side}`}
+                  className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
+                  src={`/images/creation/ref-art/${edgeSet}-${side}.webp`}
+                  alt=""
+                  style={{ width: `calc(${REF_ART_BANDS[edgeSet][side]} / 1536 * 100vw)` }}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={styles.collage} aria-hidden="true" data-screen={edgeSet}>
+              {piecesFor(edgeSet, false).map((p, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`${edgeSet}-${p.n}-${i}`}
+                  className={styles.piece}
+                  src={`/images/creation/pieces/${p.n}.webp`}
+                  alt=""
+                  style={{ [p.side === 'l' ? 'left' : 'right']: p.x, top: `${p.y}%`, width: Math.round(p.w * 1.6), zIndex: i % 3, rotate: `${p.r}deg`, animationDelay: `${i * 60}ms` }}
+                />
+              ))}
+            </div>
+          )}
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
               <Image

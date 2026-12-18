@@ -1,13 +1,9 @@
 // Decorative lesson thumbnails (public/images/creation/thumbs) with a topic tag.
 export const LESSON_THUMB_ITEMS: { src: string; tag: string }[] = [
   { "src": "/images/creation/thumbs/florence-skyline.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/paris-bicycle.webp", "tag": "spain" },
   { "src": "/images/creation/thumbs/venice-canal.webp", "tag": "spain" },
   { "src": "/images/creation/thumbs/spice-market.webp", "tag": "spain" },
   { "src": "/images/creation/thumbs/moroccan-courtyard.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/globe-atlas.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/steam-viaduct.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/hot-air-balloon.webp", "tag": "spain" },
   {
     "src": "/images/creation/thumbs/florence-skyline.webp",
     "tag": "places"

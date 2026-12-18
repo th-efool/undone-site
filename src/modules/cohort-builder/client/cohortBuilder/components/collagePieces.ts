@@ -54,3 +54,12 @@ const GENERIC: Piece[] = [
 export function piecesFor(screen: string, travel: boolean): Piece[] {
   return travel ? (SPAIN[screen] ?? SPAIN.rec) : GENERIC;
 }
+
+/** Reference side art for travel/language topics: band widths in the 1536px-wide reference frame. */
+export const REF_ART_BANDS: Record<string, { l: number; r: number }> = {
+  rec: { l: 236, r: 196 },
+  build: { l: 190, r: 150 },
+  review: { l: 200, r: 100 },
+  live: { l: 300, r: 230 },
+  ask: { l: 165, r: 74 },
+};

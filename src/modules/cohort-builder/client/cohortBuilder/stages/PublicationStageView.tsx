@@ -9,7 +9,7 @@ import { playUrlFor, publicUrlFor } from '../components/ReleasePanel';
 import styles from '../CohortBuilder.module.css';
 import live from './PublicationStageView.module.css';
 import { thumbFor } from '../components/SeasonShelves';
-import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
+import { getCohortSeasonGroups, cleanSeasonTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 
 export interface PublicationStageViewProps {
   workspace: CohortWorkspace;
@@ -19,6 +19,19 @@ export interface PublicationStageViewProps {
 
 /** Where "Create another" sends the learner: the home prompt where every new cohort starts. */
 export const CREATE_ANOTHER_URL = '/';
+
+/** The launch cheer speaks the language being learned, when there is one. */
+const CHEERS: [RegExp, string][] = [
+  [/spanish|español|spain/i, '¡Vamos!'],
+  [/french|français|france/i, 'Allez !'],
+  [/italian|italiano|italy/i, 'Andiamo!'],
+  [/german|deutsch/i, 'Los geht’s!'],
+  [/japanese|nihongo/i, 'Ikuzo!'],
+  [/portuguese|português|brazil/i, 'Vamos lá!'],
+];
+export function cheerFor(intent: string | undefined): string {
+  return CHEERS.find(([pattern]) => pattern.test(intent ?? ''))?.[1] ?? 'Let’s go!';
+}
 
 export function PublicationStageView({ workspace, onNavigateToDestination }: PublicationStageViewProps) {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -79,7 +92,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={thumbFor(moment.title, `${workspace.intent} ${moment.title}`)} alt="" />
               <span className={live.counter}>{slot + 1} / {Math.min(3, firstMoments.length)}</span>
-              {slot === 0 && <figcaption data-title={moment.title} />}
+              {slot === 0 && <figcaption data-title={cleanSeasonTitle(moment.title)} />}
             </figure>
           );
         })}
@@ -99,7 +112,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
       </aside>
 
       <p className={live.headline} aria-hidden="true">
-        Let&apos;s go! Your feed is <em>live</em>.
+        {cheerFor(workspace.intent)} Your feed is <em>live</em>.
       </p>
       <p className={styles.srOnly}>
         {isPublic ? 'Your cohort is live in Explore. Anyone with the link can join.' : 'Your cohort is live and only you can see it.'}
@@ -115,7 +128,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
             <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}
           </button>
         )}
-        <a className={live.tertiary} href={CREATE_ANOTHER_URL}>
+        <a className={isPublic ? live.tertiary : live.secondary} href={CREATE_ANOTHER_URL}>
           <Plus size={14} aria-hidden="true" /> Create another
         </a>
       </div>
