@@ -130,7 +130,9 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       ? 'ask'
       : journeyStep === 'processing'
         ? 'build'
-        : journeyStep === 'review' || journeyStep === 'ready'
+        : journeyStep === 'ready'
+          ? 'ready'
+          : journeyStep === 'review'
           ? 'review'
           : journeyStep === 'published'
             ? 'live'
@@ -368,6 +370,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
                 setChatFocus(true);
                 showPane('chat');
               }}
+              onAskUndone={() => showPane('chat')}
               onReleased={() => onRefreshWorkspace?.()}
               onSelectLessonForChat={attached => {
                 setAttachedEntity(attached);

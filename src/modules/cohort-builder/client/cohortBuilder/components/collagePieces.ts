@@ -61,5 +61,6 @@ export const REF_ART_BANDS: Record<string, { l: number; r: number }> = {
   build: { l: 190, r: 150 },
   review: { l: 200, r: 100 },
   live: { l: 300, r: 230 },
+  ready: { l: 262, r: 286 },
   ask: { l: 165, r: 74 },
 };

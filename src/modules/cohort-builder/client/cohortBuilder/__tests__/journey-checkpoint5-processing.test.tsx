@@ -312,137 +312,32 @@ describe('Journey Checkpoint 5: Processing and Ready Stages UI', () => {
     });
   });
 
-  describe('Ready Stage: ReadyStageView Presentation & Actions', () => {
-    it('never shows an "All set" stop: a finished build shows the feed review and opens it', async () => {
+  describe('Ready Stage: ReadyStageView', () => {
+    it('a finished build stops on the ready page and waits for the learner', async () => {
       fake.state = createReadyWorkspace();
       render(<CohortWorkspacePane onSelectLessonForChat={() => {}} />);
-      expect(screen.queryByRole('heading', { level: 1, name: /All set/i })).toBeNull();
-      // A finished build skips the "All set" stop and opens the feed review on its own.
-      expect(fake.actions).toEqual([]); // waits for 'ready' to settle first
-      await waitFor(() => expect(fake.actions).toEqual([{ type: 'open_review' }]), { timeout: 3000 });
+      expect(screen.getByRole('heading', { level: 1, name: /Your cohort is ready/i })).toBeTruthy();
+      expect(screen.queryByText(/All set/i)).toBeNull();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(fake.actions).toEqual([]);
     });
 
-    it('renders exact Screen 8 presentation matching AFTER specifications', () => {
+    it('shows the seasons, the numbers and opens the feed review', async () => {
       const ws = createReadyWorkspace();
-      fake.state = ws;
-
-      render(
-        <ReadyStageView
-          workspace={ws}
-          dispatchAction={async (action) => {
-            fake.actions.push(action);
-            return true;
-          }}
-        />
-      );
-
-      // Header and Rays
-      expect(screen.getByText(/Your learning experience is ready/i)).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 1, name: /All set/i })).toBeTruthy();
-      expect(
-        screen.getByText(/I['’]ve turned your material into a learning experience/i)
-      ).toBeTruthy();
-
-      // Material summary card
-      expect(screen.getByRole('heading', { level: 2, name: 'Distributed Systems Cohort' })).toBeTruthy();
-      expect(screen.getByText(/1 source · 1 learning piece · 2 lessons/i)).toBeTruthy();
-      expect(screen.getByText('Processed')).toBeTruthy();
-
-      // 4 Feature cards
-      expect(screen.getByText('Learning pieces')).toBeTruthy();
-      expect(screen.getByText('Source evidence')).toBeTruthy();
-      expect(screen.getByText('Learning objectives')).toBeTruthy();
-      expect(screen.getByText('Private by default')).toBeTruthy();
-
-      // Notes row
-      expect(screen.getByText('Your material')).toBeTruthy();
-      expect(screen.getByText('Your own pace')).toBeTruthy();
-      expect(screen.getByText('Review first, if you like')).toBeTruthy();
-
-      // CTAs
-      expect(screen.getByRole('button', { name: /Start learning/i })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /Review & polish/i })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /Back to material/i })).toBeTruthy();
-    });
-
-    it('dispatches open_review when clicking Review & polish', async () => {
-      const ws = createReadyWorkspace();
-      fake.state = ws;
-
-      render(
-        <ReadyStageView
-          workspace={ws}
-          dispatchAction={async (action) => {
-            fake.actions.push(action);
-            return true;
-          }}
-        />
-      );
-
-      const reviewBtn = screen.getByRole('button', { name: /Review & polish/i });
-      await act(async () => {
-        fireEvent.click(reviewBtn);
-      });
-
+      const onAsk = vi.fn();
+      render(<ReadyStageView workspace={ws} onAskUndone={onAsk} dispatchAction={async action => { fake.actions.push(action); return true; }} />);
+      expect(screen.getByText('Season 1')).toBeTruthy();
+      expect(screen.getByText('Moments').previousSibling).toBeNull();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /See your feed/i })); });
       expect(fake.actions).toEqual([{ type: 'open_review' }]);
+      fireEvent.click(screen.getByRole('button', { name: /Ask Undone to tweak it/i }));
+      expect(onAsk).toHaveBeenCalledOnce();
     });
 
-    it('Start learning releases privately and opens /play without journey actions', async () => {
-      const ws = createReadyWorkspace();
-      fake.state = ws;
-      const navigate = vi.fn();
-      const onReleased = vi.fn();
-      const originalFetch = global.fetch;
-      const receipt = { effectKey: 'e'.repeat(64), cohortId: 'cohort-9', workspaceId: 'ws', contentHash: 'a'.repeat(64), mode: 'private_activation', releasedAt: '2026-11-29T00:00:00.000Z', destinationUrl: '/play?cohort=cohort-9' };
-      global.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, receipt, revision: 3 }) }) as Response);
-      try {
-        render(
-          <ReadyStageView
-            workspace={ws}
-            workspaceId="ws"
-            revision={2}
-            onNavigateToDestination={navigate}
-            onReleased={onReleased}
-            dispatchAction={async (action) => {
-              fake.actions.push(action);
-              return true;
-            }}
-          />
-        );
-        await act(async () => {
-          fireEvent.click(screen.getByRole('button', { name: /Start learning/i }));
-        });
-        expect(JSON.parse((global.fetch as any).mock.calls[0][1].body)).toEqual({ mode: 'private_activation', expectedRevision: 2 });
-        expect(onReleased).toHaveBeenCalledWith(receipt);
-        expect(navigate).toHaveBeenCalledWith('/play?cohort=cohort-9');
-        expect(fake.actions).toEqual([]);
-      } finally {
-        global.fetch = originalFetch;
-      }
-    });
-
-    it('dispatches back_to_starting_point when clicking Back to material', async () => {
-      const ws = createReadyWorkspace();
-      fake.state = ws;
-
-      render(
-        <ReadyStageView
-          workspace={ws}
-          dispatchAction={async (action) => {
-            fake.actions.push(action);
-            return true;
-          }}
-        />
-      );
-
-      const backBtn = screen.getByRole('button', { name: /Back to material/i });
-      await act(async () => {
-        fireEvent.click(backBtn);
-      });
-
-      expect(fake.actions).toEqual([
-        { type: 'open_materials' },
-      ]);
+    it('keeps See your feed disabled until the build is complete', () => {
+      const ws = createReadyWorkspace({ lessons: [], processing: { status: 'queued', stage: 'acquisition', generation: 1, sourceFingerprint: null, error: null } });
+      render(<ReadyStageView workspace={ws} dispatchAction={async () => true} />);
+      expect((screen.getByRole('button', { name: /See your feed/i }) as HTMLButtonElement).disabled).toBe(true);
     });
   });
 });

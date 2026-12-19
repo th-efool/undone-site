@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { isBuildComplete } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
+import { useEffect, useState } from 'react';
 import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import {
   useWorkspaceView,
@@ -29,6 +28,7 @@ import { ChunkingStageView } from './stages/ChunkingStageView';
 import { AnalysisStageView } from './stages/AnalysisStageView';
 import { AssemblyStageView } from './stages/AssemblyStageView';
 import { CurriculumStageView } from './stages/CurriculumStageView';
+import { ReadyStageView } from './stages/ReadyStageView';
 import { IntakeStageView } from './stages/IntakeStageView';
 import { RecommendationsStageView } from './stages/RecommendationsStageView';
 import { StartingPointStageView } from './stages/StartingPointStageView';
@@ -67,11 +67,12 @@ interface CohortWorkspacePaneProps {
   onNavigateToDestination?: (url: string) => void;
   /** Layout-only switch to the chat; never changes the cohort's journey. */
   onReturnToChat?: () => void;
+  /** Opens the Ask Undone sheet without leaving the canvas. */
+  onAskUndone?: () => void;
   /** Called after the server accepted a release so the host can refresh the snapshot. */
   onReleased?: (receipt: CohortReleaseReceipt) => void;
 }
 
-const AUTO_REVIEW_SETTLE_MS = 1500;
 
 export function CohortWorkspacePane(props: CohortWorkspacePaneProps) {
   const interactionState = useInteractionState<CohortWorkspace>();
@@ -90,6 +91,7 @@ function InnerCohortWorkspacePane({
   onSelectLessonForChat,
   onNavigateToDestination,
   onReturnToChat,
+  onAskUndone,
   onReleased,
 }: CohortWorkspacePaneProps) {
   const drafts = useCohortDrafts();
@@ -104,21 +106,6 @@ function InnerCohortWorkspacePane({
     ? parsed.data
     : (rawWorkspace as CohortWorkspace | null);
   const dispatchAction = useDispatchAction<CohortAction>();
-  const journeyStep = workspace?.journey?.step;
-  const buildDone = workspace ? isBuildComplete(workspace) : false;
-  const autoReviewed = useRef(false);
-  const liveRevision = interactionState?.revision;
-  // No separate "All set" stop: a finished build opens the feed review straight away.
-  // Waits until no new revision has arrived for a moment: replaying history on reload passes through
-  // 'ready' on its way to 'review', and opening review from that stale moment is rejected by the server.
-  useEffect(() => {
-    if (journeyStep !== 'ready' || !buildDone || autoReviewed.current) return;
-    const timer = setTimeout(() => {
-      autoReviewed.current = true;
-      void dispatchAction({ type: 'open_review' });
-    }, AUTO_REVIEW_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [journeyStep, buildDone, dispatchAction, liveRevision]);
 
   const [inspectedStage, setInspectedStage] = useState<Stage | null>(null);
 
@@ -326,7 +313,10 @@ function InnerCohortWorkspacePane({
           dispatchAction={dispatchAction}
         />
       )}
-      {(effectiveStage === 'curriculum' || effectiveStage === 'review' || effectiveStage === 'ready') && (
+      {effectiveStage === 'ready' && (
+        <ReadyStageView workspace={workspace} dispatchAction={dispatchAction} onAskUndone={onAskUndone} />
+      )}
+      {(effectiveStage === 'curriculum' || effectiveStage === 'review') && (
         <CurriculumStageView
           workspace={workspace}
           workspaceId={workspaceId}

@@ -509,6 +509,8 @@ export function createPostgresInteractionRepository(prisma = defaultPrisma): Int
               baseRevision: input.expectedRevision,
               revision: commitResult.revision,
               changeSet: commitResult.receipt.changed,
+              // Replay rebuilds the view from these events: carry the committed state, as the package adapters do.
+              snapshot: commitResult.state,
             } as any,
           },
         });

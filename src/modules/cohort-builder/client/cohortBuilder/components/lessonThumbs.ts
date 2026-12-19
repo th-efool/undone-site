@@ -1,9 +1,5 @@
 // Decorative lesson thumbnails (public/images/creation/thumbs) with a topic tag.
 export const LESSON_THUMB_ITEMS: { src: string; tag: string }[] = [
-  { "src": "/images/creation/thumbs/florence-skyline.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/venice-canal.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/spice-market.webp", "tag": "spain" },
-  { "src": "/images/creation/thumbs/moroccan-courtyard.webp", "tag": "spain" },
   {
     "src": "/images/creation/thumbs/florence-skyline.webp",
     "tag": "places"
@@ -379,6 +375,14 @@ export const LESSON_THUMB_ITEMS: { src: string; tag: string }[] = [
   { "src": "/images/creation/thumbs/personal/eisenhower-matrix.webp", "tag": "personal" },
   { "src": "/images/creation/thumbs/personal/habit-tracker.webp", "tag": "personal" },
   { "src": "/images/creation/thumbs/personal/pomodoro.webp", "tag": "personal" },
-  { "src": "/images/creation/thumbs/personal/goal-ladder.webp", "tag": "personal" }
+  { "src": "/images/creation/thumbs/personal/goal-ladder.webp", "tag": "personal" },
+  { "src": "/images/creation/thumbs/spain/madrid-metro.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/tapas-bar.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/seville-cafe.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/ticket-window.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/valencia-market.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/white-village.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/madrid-pharmacy.webp", "tag": "spain" },
+  { "src": "/images/creation/thumbs/spain/beach-paella.webp", "tag": "spain" }
 ];
 export const LESSON_THUMBS = LESSON_THUMB_ITEMS.map(item => item.src);
