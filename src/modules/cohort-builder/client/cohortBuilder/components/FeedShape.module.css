@@ -84,3 +84,10 @@
   .goLive { justify-content: center; height: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .goLive { transition: none; } }
+/* Check chips: icon + a few words, wrapping on small phones. */
+.launchCopy ul.checks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+.checks li { padding: 5px 11px; border: 1px solid #dfe3f3; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: #0b1a52; gap: 6px; }
+/* Page pacing chips under the cohort title. */
+.pacing { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pacing li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid #e4ddd0; border-radius: 999px; background: #fffdf9; font-size: 13px; font-weight: 600; color: #0b1a52; }
+.pacing svg { color: #1f2a8f; flex: 0 0 auto; }

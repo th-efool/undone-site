@@ -1,10 +1,21 @@
 'use client';
 
 import React from 'react';
-import { AlertCircle, ArrowRight, Check, ChevronUp, Sparkles } from 'lucide-react';
-import { SeasonShelves, thumbFor, type ShelfSeason } from './SeasonShelves';
+import { AlertCircle, ArrowRight, ChevronUp, Clock, Layers, Lock, Play, Sparkles } from 'lucide-react';
+import { SeasonShelves, thumbFor, totalMinutes, type ShelfSeason } from './SeasonShelves';
 import { cleanSeasonTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 import styles from './FeedShape.module.css';
+
+/** Page pacing at a glance: seasons, moments, minutes a day. */
+export function PacingChips({ seasons, moments, dailyMinutes }: { seasons: number; moments: number; dailyMinutes: number }) {
+  return (
+    <ul className={styles.pacing} aria-label="Pacing">
+      <li><Layers size={13} aria-hidden="true" /> {seasons} {seasons === 1 ? 'season' : 'seasons'}</li>
+      <li><Play size={13} aria-hidden="true" /> {moments} {moments === 1 ? 'moment' : 'moments'}</li>
+      <li><Clock size={13} aria-hidden="true" /> ~{dailyMinutes} min/day</li>
+    </ul>
+  );
+}
 
 /**
  * Review header in the shape of the feed: a phone showing the first moment,
@@ -25,11 +36,13 @@ export function FeedShape({
   fixAction?: { label: string; run: () => void };
 }) {
   const first = seasons[0]?.lessons[0];
-  const moments = seasons.reduce((sum, season) => sum + season.lessons.length, 0);
+  const lessons = seasons.flatMap(season => season.lessons);
+  const moments = lessons.length;
   const checks = [
-    `${moments} ${moments === 1 ? 'moment' : 'moments'}, 60–240 s each`,
-    seasons.length === 1 ? 'One season, ready to play' : `${seasons.length} seasons, in order`,
-    'Private until you choose otherwise',
+    { icon: Play, text: `${moments} ${moments === 1 ? 'moment' : 'moments'}` },
+    { icon: Clock, text: `${totalMinutes(lessons)} min total` },
+    { icon: Layers, text: seasons.length === 1 ? '1 season' : `${seasons.length} seasons, in order` },
+    { icon: Lock, text: 'Private for now' },
   ];
   return (
     <section className={styles.feed} aria-label="Your feed preview">
@@ -71,9 +84,9 @@ export function FeedShape({
               ) : (
                 <>
                   <h3><Sparkles size={20} aria-hidden="true" /> Everything checks out</h3>
-                  <ul>
-                    {checks.map(check => (
-                      <li key={check}><Check size={15} aria-hidden="true" /> {check}</li>
+                  <ul className={styles.checks}>
+                    {checks.map(({ icon: Icon, text }) => (
+                      <li key={text}><Icon size={15} aria-hidden="true" /> {text}</li>
                     ))}
                   </ul>
                 </>

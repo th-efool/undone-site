@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { FeedShape } from '../components/FeedShape';
+import { FeedShape, PacingChips } from '../components/FeedShape';
 import { ArrowLeft, Check, Edit3, Globe2, Image as ImageIcon, MessageCircle, X } from 'lucide-react';
 import type { EntityRef } from 'interaction-builder/core';
 import type {
@@ -296,7 +296,7 @@ export function CurriculumStageView({
   const coverImage = workspace.presentation?.coverImage || thumbFor(title, workspace.intent);
   const outcomes = listValue(workspace.presentation?.learningOutcomes, [
     `Build practical mastery in ${title}`,
-    `Finish ${workspace.lessons.length} short moments, 60–240 s each`,
+    `${workspace.lessons.length} moments, 60–240 s each`,
   ]);
   const requirements = listValue(workspace.presentation?.requirements, [
     'Open to curious learners',
@@ -460,9 +460,7 @@ export function CurriculumStageView({
                 ))}
               </ul>
             )}
-            <p className={details.pacing}>
-              {workspace.lessons.length} moments · about {workspace.dailyMinutes} min a day
-            </p>
+            <PacingChips seasons={seasons.length} moments={workspace.lessons.length} dailyMinutes={workspace.dailyMinutes} />
           </div>
         </div>
 

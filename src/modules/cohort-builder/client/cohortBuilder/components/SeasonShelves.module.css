@@ -86,3 +86,15 @@
   .card:nth-child(n+8) { width: 54px; margin-left: -40px; }
   .note { top: auto; bottom: 34px; transform: rotate(-6deg); left: min(calc(var(--shelf-w) + 60px), calc(100cqw - 150px)); }
 }
+/* Season chips: moments and minutes, icon + number (text is the accessible total). */
+.chips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid #e4ddd0; border-radius: 999px; background: #fffdf9; font-size: 12px; font-weight: 600; color: #0b1a52; white-space: nowrap; }
+.chips svg { color: #1f2a8f; flex: 0 0 auto; }
+/* Duration strip: one segment per moment, width proportional to its seconds. */
+.strip { grid-column: 2; display: flex; gap: 2px; height: 5px; margin: 6px 0 4px; }
+.strip i { flex-basis: 0; min-width: 2px; border-radius: 2px; background: #1f2a8f; opacity: .75; }
+.strip i:nth-child(even) { background: #0b1a52; }
+@media (max-width: 720px) {
+  .chips { margin-top: 4px; }
+  .strip { grid-column: 1 / -1; margin-top: 8px; }
+}

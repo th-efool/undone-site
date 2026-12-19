@@ -1,13 +1,26 @@
 'use client';
 
 import React from 'react';
+import { Clock, Play } from 'lucide-react';
 import { LESSON_THUMB_ITEMS, LESSON_THUMBS } from './lessonThumbs';
 import styles from './SeasonShelves.module.css';
 
 export interface ShelfSeason {
   key: string;
   title: string;
-  lessons: { id: string; title: string }[];
+  lessons: { id: string; title: string; durationSeconds?: number }[];
+}
+
+/**
+ * Lessons carry no duration in the contract yet, so a moment without one is
+ * estimated at 150 s (the middle of the 60–240 s range).
+ */
+export const ESTIMATED_MOMENT_SECONDS = 150;
+export function momentSeconds(lesson: { durationSeconds?: number }): number {
+  return lesson.durationSeconds && lesson.durationSeconds > 0 ? lesson.durationSeconds : ESTIMATED_MOMENT_SECONDS;
+}
+export function totalMinutes(lessons: { durationSeconds?: number }[]): number {
+  return Math.max(1, Math.round(lessons.reduce((sum, lesson) => sum + momentSeconds(lesson), 0) / 60));
 }
 
 const TOPIC_TAGS: [RegExp, string][] = [
@@ -59,7 +72,6 @@ export function shelfNotes(seasons: ShelfSeason[]): Map<number, string> {
   const notes = new Map<number, string>();
   if (seasons.length === 0) return notes;
   if (seasons.length === 1) {
-    const n = seasons[0].lessons.length;
     notes.set(0, 'then it adapts as you learn');
     return notes;
   }
@@ -77,18 +89,19 @@ export function SeasonShelves({ seasons, topic = '' }: { seasons: ShelfSeason[];
   if (LESSON_THUMBS.length === 0) return null;
   const notes = shelfNotes(seasons);
   return (
-    <div className={styles.shelves} aria-hidden="true">
+    <div className={styles.shelves}>
       {seasons.map((season, seasonIndex) => (
         <div key={season.key} className={styles.season} style={{ '--s': seasonIndex } as React.CSSProperties}>
           <div className={styles.label}>
             <p>
-              Season {seasonIndex + 1} <span>·</span> <em>{season.title}</em>
+              Season {seasonIndex + 1} <span aria-hidden="true">·</span> <em>{season.title}</em>
             </p>
-            <small>
-              {season.lessons.length} {season.lessons.length === 1 ? 'moment' : 'moments'}
-            </small>
+            <ul className={styles.chips}>
+              <li><Play size={12} aria-hidden="true" /> {season.lessons.length} {season.lessons.length === 1 ? 'moment' : 'moments'}</li>
+              <li><Clock size={12} aria-hidden="true" /> {totalMinutes(season.lessons)} min</li>
+            </ul>
           </div>
-          <div className={styles.shelf}>
+          <div className={styles.shelf} aria-hidden="true">
             {season.lessons.slice(0, 11).map((lesson, index) => (
               <figure key={lesson.id} className={styles.card} style={{ '--i': index } as React.CSSProperties}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -96,8 +109,14 @@ export function SeasonShelves({ seasons, topic = '' }: { seasons: ShelfSeason[];
               </figure>
             ))}
           </div>
+          <div className={styles.strip} aria-hidden="true">
+            {season.lessons.map(lesson => (
+              <i key={lesson.id} style={{ flexGrow: momentSeconds(lesson) }} />
+            ))}
+          </div>
           {notes.has(seasonIndex) && (
             <span
+              aria-hidden="true"
               className={styles.note}
               style={{ '--shelf-w': `${shelfWidth(season.lessons.length)}px` } as React.CSSProperties}
             >

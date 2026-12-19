@@ -40,3 +40,4 @@
 - 2026-12-19: Launch dialog: visibility is a segmented switch with one caption line, app-sized sans buttons, and a bottom sheet on phones.
 - 2026-12-19: Source cards: one icon-led meta line per type (YouTube/PDF/article/notes/code/guide), preview tiles (handwritten notes, site host, PDF sheet), playlist count rail instead of repeated text, URLs never shown as titles; launch stats fit 360px.
 - 2026-12-19: Every cohort topic now gets reference-style edge art (topic-studio for creative topics, topic-learn otherwise); scattered-pieces fallback removed. Plan: plans/cohort-builder/2026-12-19-information-display.md.
+- 2026-12-19: Information display pass (plan 2026-12-19-information-display): season chips + duration strips + icon launch checks + pacing chips (review), icon stepper + chip row (search/recs), segmented pipeline + skeletons, icon stats, big-number live. Moment length estimated at 150 s until lessons carry durations.
