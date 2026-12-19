@@ -246,19 +246,12 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
           ))}
         </div>
       )}
-      {!isCenteredChat && (
+      {/* One way into the assistant; the chat closes itself, so no separate "Cohort" button. */}
+      {!isCenteredChat && pane !== 'chat' && (
         <nav className={styles.paneNavigation} aria-label="Builder views">
           <button
             type="button"
-            aria-pressed={pane === 'workspace'}
-            onClick={() => showPane('workspace')}
-          >
-            Cohort
-          </button>
-          <button
-            type="button"
-            aria-pressed={pane === 'chat'}
-            onClick={() => showPane(pane === 'chat' ? 'workspace' : 'chat')}
+            onClick={() => showPane('chat')}
             aria-label={unreadChat ? 'Ask Undone, new reply' : 'Ask Undone'}
           >
             <Sparkles size={15} aria-hidden="true" />

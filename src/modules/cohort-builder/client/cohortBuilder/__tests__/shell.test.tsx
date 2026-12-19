@@ -39,7 +39,7 @@ it('keeps composer and source inputs mounted through pane switches and canonical
   fireEvent.change(composer, { target: { value: 'Keep this draft' } });
   fireEvent.change(source, { target: { value: 'Retained local writing' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask Undone' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cohort' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close Ask Undone' }));
   fake.view = { ...fake.view, title: 'Saved title' }; result.rerender(<CohortInteractionScreen {...props} />);
   expect((composer as HTMLTextAreaElement).value).toBe('Keep this draft');
   expect((source as HTMLTextAreaElement).value).toBe('Retained local writing');
@@ -71,35 +71,15 @@ it('permits mobile pane switching both ways repeatedly without trapping the user
   render(<CohortInteractionScreen {...props} />);
 
   const main = document.getElementById('main-content')!;
-  const chatBtn = screen.getByRole('button', { name: 'Ask Undone' });
-  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
-
-  // Initial state is workspace
+  // One Ask Undone button opens the chat; the chat's own close button returns to the cohort.
   expect(main.getAttribute('data-pane')).toBe('workspace');
-  expect(workspaceBtn.getAttribute('aria-pressed')).toBe('true');
-  expect(chatBtn.getAttribute('aria-pressed')).toBe('false');
-
-  // Switch to chat
-  fireEvent.click(chatBtn);
-  expect(main.getAttribute('data-pane')).toBe('chat');
-  expect(chatBtn.getAttribute('aria-pressed')).toBe('true');
-  expect(workspaceBtn.getAttribute('aria-pressed')).toBe('false');
-
-  // Switch back to workspace
-  fireEvent.click(workspaceBtn);
-  expect(main.getAttribute('data-pane')).toBe('workspace');
-  expect(workspaceBtn.getAttribute('aria-pressed')).toBe('true');
-  expect(chatBtn.getAttribute('aria-pressed')).toBe('false');
-
-  // Repeat back and forth
-  fireEvent.click(chatBtn);
-  expect(main.getAttribute('data-pane')).toBe('chat');
-  fireEvent.click(workspaceBtn);
-  expect(main.getAttribute('data-pane')).toBe('workspace');
-  fireEvent.click(chatBtn);
-  expect(main.getAttribute('data-pane')).toBe('chat');
-  fireEvent.click(workspaceBtn);
-  expect(main.getAttribute('data-pane')).toBe('workspace');
+  for (let round = 0; round < 3; round++) {
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Undone' }));
+    expect(main.getAttribute('data-pane')).toBe('chat');
+    expect(screen.queryByRole('navigation', { name: 'Builder views' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Ask Undone' }));
+    expect(main.getAttribute('data-pane')).toBe('workspace');
+  }
 });
 
 it('switches to chat when selecting a lesson for chat and allows returning to workspace with retained drafts', () => {
@@ -133,9 +113,8 @@ it('switches to chat when selecting a lesson for chat and allows returning to wo
   expect(screen.getAllByText(/Consensus Basics/).length).toBeGreaterThanOrEqual(1);
   expect((composer as HTMLTextAreaElement).value).toBe('Unsent question about consensus');
 
-  // Return to workspace using the persistent navigation
-  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
-  fireEvent.click(workspaceBtn);
+  // Return to the cohort with the chat's close button
+  fireEvent.click(screen.getByRole('button', { name: 'Close Ask Undone' }));
 
   expect(main.getAttribute('data-pane')).toBe('workspace');
   expect((composer as HTMLTextAreaElement).value).toBe('Unsent question about consensus');
@@ -154,38 +133,17 @@ it('mobile navigation: persistent paneNavigation is present outside canvas, swit
   render(<CohortInteractionScreen {...props} />);
 
   const main = document.getElementById('main-content')!;
-  const nav = screen.getByRole('navigation', { name: 'Builder views' });
-  expect(nav).toBeDefined();
-
-  const chatBtn = screen.getByRole('button', { name: 'Ask Undone' });
-  const workspaceBtn = screen.getByRole('button', { name: 'Cohort' });
+  expect(screen.getByRole('navigation', { name: 'Builder views' })).toBeDefined();
   const composer = screen.getByLabelText('Message the cohort assistant');
   const source = screen.getByLabelText('Paste your notes or text');
-
-  // Type in composer and source drafts
   fireEvent.change(composer, { target: { value: 'Draft while navigating' } });
   fireEvent.change(source, { target: { value: 'Source draft' } });
-
-  // Switch to chat view (as on mobile data-pane='chat')
-  fireEvent.click(chatBtn);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Undone' }));
   expect(main.getAttribute('data-pane')).toBe('chat');
-  expect(chatBtn.getAttribute('aria-pressed')).toBe('true');
-  expect(workspaceBtn.getAttribute('aria-pressed')).toBe('false');
-
-  // Verify paneNavigation is still present and not hidden inside canvas
-  expect(screen.getByRole('navigation', { name: 'Builder views' })).toBe(nav);
-
-  // Click Workspace to switch back
-  fireEvent.click(workspaceBtn);
+  fireEvent.click(screen.getByRole('button', { name: 'Close Ask Undone' }));
   expect(main.getAttribute('data-pane')).toBe('workspace');
-  expect(workspaceBtn.getAttribute('aria-pressed')).toBe('true');
-  expect(chatBtn.getAttribute('aria-pressed')).toBe('false');
-
-  // Click Chat again to switch back
-  fireEvent.click(chatBtn);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Undone' }));
   expect(main.getAttribute('data-pane')).toBe('chat');
-
-  // Verify composer and source remain mounted with preserved values
   expect((composer as HTMLTextAreaElement).value).toBe('Draft while navigating');
   expect((source as HTMLTextAreaElement).value).toBe('Source draft');
   expect(screen.getByLabelText('Message the cohort assistant')).toBe(composer);
@@ -386,7 +344,7 @@ it('flags a new chat reply on the mobile Chat toggle while the cohort pane is sh
   result.rerender(<CohortInteractionScreen {...props} />);
   const chat = screen.getByRole('button', { name: 'Ask Undone, new reply' });
   fireEvent.click(chat);
-  expect(screen.getByRole('button', { name: 'Ask Undone' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Close Ask Undone' })).toBeTruthy();
   fake.messages = [];
 });
 

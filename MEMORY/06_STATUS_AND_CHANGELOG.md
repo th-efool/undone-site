@@ -48,3 +48,4 @@
 - 2026-12-19: Auth story scene redrawn on a 960x440 board matching ref A (playlist, Atomic Hobbits book, podcast; landscape phone showing the real /play layout; friends circle).
 - 2026-12-19: `npm run db:seed-dev` (prisma/seed.ts rewritten: dev_-prefixed guest/learner/cohort data with real YouTube moments), `npm run db:pull` + docker-compose.yml local Postgres copy (profile `local`), interaction worker idle poll backs off 200 ms→5 s (Neon quota; plans/architecture-and-refactor/2026-12-19-neon-quota.md).
 - 2026-12-19: Release now writes a workspace.committed event with the new snapshot (was cohort.released with none), so open builder tabs move to Live after publishing instead of hanging on the launch dialog.
+- 2026-12-19: Builder view switcher reduced to one Ask Undone button (hidden while chat is open; round icon button on phones); goal-only builds fail because the Gemini key's project has no API access (billing).
