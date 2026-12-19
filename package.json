@@ -49,6 +49,8 @@
     "@excalidraw/excalidraw": "^0.18.1",
     "@google/generative-ai": "^0.24.1",
     "@mozilla/readability": "0.6.0",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@radix-ui/react-dialog": "^1.1.23",
