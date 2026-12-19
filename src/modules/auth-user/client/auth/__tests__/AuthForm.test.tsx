@@ -99,6 +99,14 @@ describe('honest authentication actions', () => {
     expect((screen.getByRole('button', { name: 'Continue as Guest' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('says sign-in is unavailable when the account service is down', async () => {
+    mocks.signIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin', code: 'unavailable' });
+    render(<AuthForm returnTo="/quest/new?q=rendering" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map(a => a.textContent).join(' ')).toContain('Sign-in is unavailable right now'));
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
   it('serializes guest sign-in and resumes the local learning query only after success', async () => {
     let finish!: (value: { ok: boolean }) => void;
     mocks.signIn.mockImplementation(() => new Promise(resolve => { finish = resolve; }));

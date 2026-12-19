@@ -43,7 +43,7 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const actionFailure = error && /unavailable|network error/i.test(error) ? error : null;
-  useFailureToast(actionFailure, 'Sign-in is unavailable. Your form is kept; please retry.', 'Auth');
+  useFailureToast(actionFailure, actionFailure ?? 'Sign-in is unavailable. Your form is kept; please retry.', 'Auth');
   const signingIn = useRef(false);
   const router = useRouter();
   const isSignUp = activeTab === 'signup';
@@ -60,7 +60,11 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
         redirectTo: safeReturnTo(returnTo),
       });
       if (!result?.ok || result.error) {
-        setError('Guest sign-in could not create a saved account. Try again or use GitHub or Slack.');
+        setError(
+          result?.code === 'unavailable'
+            ? 'Sign-in is unavailable right now: our account service is not responding. Please try again in a few minutes.'
+            : 'Guest sign-in could not create a saved account. Try again or use GitHub or Slack.',
+        );
         setPending(false);
         signingIn.current = false;
         return;
