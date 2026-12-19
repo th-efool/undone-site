@@ -23,7 +23,7 @@ import { ChatPane } from './ChatPane';
 import { CohortWorkspacePane } from './CohortWorkspacePane';
 import { playUrlFor } from './components/ReleasePanel';
 import styles from './CohortBuilder.module.css';
-import { piecesFor, REF_ART_BANDS } from './components/collagePieces';
+import { REF_ART_BANDS } from './components/collagePieces';
 import { createCohortTransport } from './transport';
 
 interface AttachedEntity {
@@ -138,7 +138,9 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
   const journeyStep = view?.journey?.step;
   // Each screen keeps its own scrapbook edges, cut from its reference art.
   // Only travel/language topics have edge art so far; other topics keep the general collage.
-  const hasEdgeArt = /travel|trip|spain|spanish|language|abroad/i.test(view?.intent ?? '');
+  const isTravel = /travel|trip|spain|spanish|language|abroad/i.test(view?.intent ?? '');
+  // Every topic gets reference-style edges: travel keeps its per-screen sets, others share one topic set.
+  const topicSet = /paint|draw|\bart\b|design|sketch|music|guitar|photo|craft|watercolou?r/i.test(view?.intent ?? '') ? 'topic-studio' : 'topic-learn';
   const edgeSet =
     pane === 'chat'
       ? 'ask'
@@ -153,6 +155,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
             : journeyStep === 'material_input' || journeyStep === 'discovery' || journeyStep === 'goal_setup'
               ? 'sources'
               : 'rec';
+  const artSet = isTravel ? edgeSet : topicSet;
   const isRecommendationsSearching =
     journeyStep === 'recommendations' &&
     (!view?.recommendations ||
@@ -228,7 +231,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {layoutAnnouncement}
       </div>
-      {isRecommendationsSearching && hasEdgeArt && (
+      {isRecommendationsSearching && (
         // The search wait runs in the chat layout, which has no canvas; give it its own reference edges.
         <div className={styles.searchArt} aria-hidden="true">
           {(['l', 'r'] as const).map(side => (
@@ -236,9 +239,9 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
             <img
               key={side}
               className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
-              src={`/images/creation/ref-art/search-${side}.webp`}
+              src={`/images/creation/ref-art/${isTravel ? 'search' : topicSet}-${side}.webp`}
               alt=""
-              style={{ width: `calc(${REF_ART_BANDS.search[side]} / 1536 * 100vw)` }}
+              style={{ width: `calc(${REF_ART_BANDS[isTravel ? 'search' : topicSet][side]} / 1536 * 100vw)` }}
             />
           ))}
         </div>
@@ -332,33 +335,18 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
       {!isCenteredChat && (
         <div className={styles.canvas}>
-          {hasEdgeArt ? (
-            <div className={styles.collage} aria-hidden="true" data-screen={edgeSet} data-art="reference">
-              {(['l', 'r'] as const).map(side => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={`${edgeSet}-${side}`}
-                  className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
-                  src={`/images/creation/ref-art/${edgeSet}-${side}.webp`}
-                  alt=""
-                  style={{ width: `calc(${REF_ART_BANDS[edgeSet][side]} / 1536 * 100vw)` }}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className={styles.collage} aria-hidden="true" data-screen={edgeSet}>
-              {piecesFor(edgeSet, false).map((p, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={`${edgeSet}-${p.n}-${i}`}
-                  className={styles.piece}
-                  src={`/images/creation/pieces/${p.n}.webp`}
-                  alt=""
-                  style={{ [p.side === 'l' ? 'left' : 'right']: p.x, top: `${p.y}%`, width: Math.round(p.w * 1.6), zIndex: i % 3, rotate: `${p.r}deg`, animationDelay: `${i * 60}ms` }}
-                />
-              ))}
-            </div>
-          )}
+          <div className={styles.collage} aria-hidden="true" data-screen={edgeSet} data-art="reference">
+            {(['l', 'r'] as const).map(side => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={`${edgeSet}-${side}`}
+                className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
+                src={`/images/creation/ref-art/${artSet}-${side}.webp`}
+                alt=""
+                style={{ width: `calc(${REF_ART_BANDS[artSet][side]} / 1536 * 100vw)` }}
+              />
+            ))}
+          </div>
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
               <Image

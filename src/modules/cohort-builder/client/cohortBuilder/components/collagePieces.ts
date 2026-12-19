@@ -65,6 +65,9 @@ export const REF_ART_BANDS: Record<string, { l: number; r: number }> = {
   ask: { l: 165, r: 74 },
   sources: { l: 210, r: 210 },
   search: { l: 238, r: 228 },
+  // Topic sets: one strip pair for every screen of a non-travel cohort.
+  'topic-studio': { l: 248, r: 271 },
+  'topic-learn': { l: 281, r: 287 },
   // Spare sets, cut from generated edge-only pages, ready for future screens.
   'spare-market': { l: 280, r: 259 },
   'spare-flamenco': { l: 256, r: 226 },
