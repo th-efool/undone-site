@@ -63,6 +63,5 @@
   .provider:not([data-soon]):nth-child(2) { background: #1f2a8f; border-color: #1f2a8f; }
   .provider:not([data-soon]) img { filter: brightness(0) invert(1); }
   .provider[data-soon] { height: 44px; font-size: 13px; }
-  .provider[data-soon] .lead { display: none; }
   .soon { position: static; }
 }

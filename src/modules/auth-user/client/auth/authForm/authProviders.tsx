@@ -52,7 +52,7 @@ export function AuthProviders({ returnTo = '/home', disabled = false }: { return
             aria-label={soon ? `Continue with ${provider.name} (coming soon)` : `Continue with ${provider.name}`}
           >
             <Image src={provider.icon} alt="" width={24} height={24} />
-            <span><span className={styles.lead}>Continue with </span>{provider.name}</span>
+            <span>{provider.name}</span>
             {soon && <small className={styles.soon} aria-hidden="true">Soon</small>}
           </button>
         );

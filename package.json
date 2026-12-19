@@ -37,7 +37,8 @@
     "mobile:open": "npm --prefix packages/mobile run open",
     "mobile:run": "npm --prefix packages/mobile run run",
     "mobile:release:aab": "npm --prefix packages/mobile run release:aab",
-    "domshift": "npx @agrimsinghx/domshift 3000"
+    "domshift": "npx @agrimsinghx/domshift 3000",
+    "db": "node scripts/db-profile.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "4.0.92",
