@@ -43,8 +43,6 @@ export function FeedShape({
           </span>
         </div>
         <SeasonShelves seasons={seasons} topic={topic} />
-        <span className={styles.noteAdapt} aria-hidden="true">your feed adapts as you learn</span>
-        <span className={styles.noteSec} aria-hidden="true">60–240 sec each</span>
       </div>
       <div className={styles.actions}>
         <span className={styles.friends}>

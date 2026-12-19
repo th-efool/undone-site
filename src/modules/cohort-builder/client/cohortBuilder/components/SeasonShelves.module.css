@@ -53,3 +53,24 @@
 .shelves { container-type: inline-size; }
 .shelf { min-width: 0; overflow: hidden; padding-left: 12px; padding-top: 4px; }
 @media (min-width: 721px) { @container (max-width: 600px) { .season { grid-template-columns: 1fr; gap: 10px; } } }
+
+/* Margin note pinned to its season: just past the last card, arrow curling back to the shelf. */
+.note {
+  position: absolute; top: 50%; left: min(calc(236px + var(--shelf-w) + 64px), calc(100cqw + 24px)); width: 140px;
+  transform: translateY(-50%) rotate(-6deg); transform-origin: left center;
+  font-family: var(--font-caveat-next), var(--font-caveat), cursive; font-size: 21px; line-height: 1.1; color: #1f2a8f;
+  animation: noteIn 600ms 500ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.note::before {
+  content: ''; position: absolute; right: calc(100% + 8px); top: 55%; width: 44px; height: 18px;
+  border: 2px solid currentColor; border-color: transparent transparent currentColor currentColor;
+  border-radius: 0 0 0 26px; transform: rotate(8deg);
+}
+.note::after {
+  content: ''; position: absolute; right: calc(100% + 46px); top: calc(55% + 9px); width: 8px; height: 8px;
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+@keyframes noteIn { from { opacity: 0; transform: translateY(-40%) rotate(-10deg); } }
+@media (max-width: 1280px) { .note { display: none; } }
+@media (max-width: 720px) { .note { display: none; } }
+@media (prefers-reduced-motion: reduce) { .note { animation: none; } }

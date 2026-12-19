@@ -91,7 +91,7 @@ export function RecommendationResults({
           </li>
       </ul>
       {onBuildFrom && (
-        <FoundSources topic={result.intent.topic.value} onBuild={onBuildFrom} onFound={setFoundCount} />
+        <FoundSources topic={result.intent.topic.value} onBuild={onBuildFrom} onFound={setFoundCount} joinable={shown.length} />
       )}
     </section>
   );

@@ -14,8 +14,11 @@ export function FoundSources({
   topic,
   onBuild,
   onFound,
+  joinable = 0,
 }: {
   topic: string;
+  /** Existing cohorts shown above; the note only offers joining when there is one. */
+  joinable?: number;
   onBuild: (items: FoundSource[]) => Promise<boolean>;
   onFound?: (count: number) => void;
 }) {
@@ -81,7 +84,11 @@ export function FoundSources({
         <button type="button" className={styles.buildBtn} onClick={() => void build()} disabled={busy}>
           {busy ? 'Starting…' : 'Build my quest'} <ArrowRight size={16} aria-hidden="true" />
         </button>
-        <span className={styles.foundNote} aria-hidden="true">or join one in a tap</span>
+        <span className={styles.foundNote} aria-hidden="true">
+          {joinable > 0
+            ? `or join ${joinable === 1 ? 'the one' : 'one'} above in a tap`
+            : `cut into 60–240 s moments`}
+        </span>
       </div>
     </section>
   );
