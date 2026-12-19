@@ -51,7 +51,8 @@ describe('Journey Checkpoint 5: editable final preview', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Publish$/ }));
     expect(screen.getByRole('dialog', { name: 'Publish cohort' })).toBeTruthy();
     // Private by default; public is an explicit opt-in.
-    expect((screen.getByRole('checkbox', { name: /Also publish publicly/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('radio', { name: /Just me/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: /Everyone/ }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
   });
 });

@@ -16,10 +16,11 @@ import { deriveCohortDescription, deriveCohortTitle } from '@/src/modules/cohort
 import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 import { formatYoutubeTimestamp } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
 import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder/security';
-import { ReleasePanel } from '../components/ReleasePanel';
+import { LaunchDialog } from '../components/LaunchDialog';
 import { BuilderDialog } from '../BuilderDialog';
 import styles from '../CohortBuilder.module.css';
 import details from './CohortDetails.module.css';
+import edit from './EditDialog.module.css';
 import { thumbFor } from '../components/SeasonShelves';
 
 export interface CurriculumStageViewProps {
@@ -215,19 +216,19 @@ function listValue(values: string[] | undefined, fallback: string[]) {
   return values?.length ? values : fallback;
 }
 
-const FIELD_COPY: Record<EditField, { heading: string; label: string; hint?: string; rows: number }> = {
-  title: { heading: 'Edit cohort title', label: 'Cohort title', rows: 2 },
-  description: { heading: 'Edit description', label: 'Description', rows: 6 },
+const FIELD_COPY: Record<EditField, { heading: string; lead: string; word: string; label: string; hint?: string; tip: string; max?: number; rows: number }> = {
+  title: { heading: 'Edit cohort title', lead: 'Cohort', word: 'title', tip: 'short and specific reads best', max: 80, label: 'Cohort title', rows: 2 },
+  description: { heading: 'Edit description', lead: 'The', word: 'description', tip: 'two lines on why it matters', max: 400, label: 'Description', rows: 6 },
   cover: {
-    heading: 'Change cover image',
+    heading: 'Change cover image', lead: 'Cover', word: 'image', tip: 'empty keeps the default cover',
     label: 'Cover image link (optional)',
     hint: 'Paste a link to an image, or leave this empty to use the default cover.',
     rows: 2,
   },
-  outcomes: { heading: 'Edit what learners will learn', label: 'What you’ll learn (one per line)', rows: 6 },
-  requirements: { heading: 'Edit what learners need first', label: 'Before you begin (one per line)', rows: 6 },
-  season: { heading: 'Edit season title', label: 'Season title', rows: 2 },
-  lesson: { heading: 'Edit lesson', label: 'Lesson title', rows: 2 },
+  outcomes: { heading: 'Edit what learners will learn', lead: 'What you’ll', word: 'learn', tip: 'one outcome per line', label: 'What you’ll learn (one per line)', rows: 6 },
+  requirements: { heading: 'Edit what learners need first', lead: 'Before you', word: 'begin', tip: 'one need per line', label: 'Before you begin (one per line)', rows: 6 },
+  season: { heading: 'Edit season title', lead: 'Season', word: 'title', tip: 'name what this season unlocks', max: 80, label: 'Season title', rows: 2 },
+  lesson: { heading: 'Edit lesson', lead: 'This', word: 'moment', tip: 'one idea per moment', max: 120, label: 'Lesson title', rows: 2 },
 };
 
 export function CurriculumStageView({
@@ -566,78 +567,77 @@ export function CurriculumStageView({
       )}
 
       {editing && copy && (
-        <BuilderDialog label={copy.heading} onClose={cancel} backdrop className={styles.builderModal}>
-          <button type="button" className={styles.modalClose} aria-label="Cancel edit" onClick={cancel}>
+        <BuilderDialog label={copy.heading} onClose={cancel} backdrop className={edit.card}>
+          <span className={edit.tape} aria-hidden="true" />
+          <button type="button" className={edit.close} aria-label="Cancel edit" onClick={cancel}>
             <X size={18} />
           </button>
-          <h3>{copy.heading}</h3>
-          <div className={styles.formField}>
-            <label htmlFor="curriculum-edit-value">{copy.label}</label>
+          <p className={edit.eyebrow}>Editing</p>
+          <h3 className={edit.title}>
+            {copy.lead} <em>{copy.word}</em>
+          </h3>
+          <div className={edit.field}>
+            <label htmlFor="curriculum-edit-value" className={edit.srOnly}>{copy.label}</label>
             <textarea
               id="curriculum-edit-value"
               data-autofocus
               value={value}
               rows={copy.rows}
+              maxLength={copy.max}
+              className={editing === 'title' || editing === 'season' ? edit.big : undefined}
               onChange={(event) => setValue(event.target.value)}
               placeholder={editing === 'cover' ? 'https://example.com/cover.jpg' : undefined}
               aria-describedby={copy.hint ? 'curriculum-edit-hint' : undefined}
             />
+            <div className={edit.under}>
+              <span className={edit.tip}>{copy.tip}</span>
+              {copy.max && <span className={edit.count}>{value.length} / {copy.max}</span>}
+            </div>
             {copy.hint && (
-              <p id="curriculum-edit-hint" className={styles.fieldHint}>
+              <p id="curriculum-edit-hint" className={edit.hint}>
                 {copy.hint}
               </p>
             )}
           </div>
           {editing === 'lesson' && (
-            <div className={styles.formField}>
-              <label htmlFor="curriculum-edit-objective">What learners will be able to do</label>
+            <div className={edit.field}>
+              <label htmlFor="curriculum-edit-objective" className={edit.label}>What learners will be able to do</label>
               <textarea
                 id="curriculum-edit-objective"
                 value={objectiveValue}
-                rows={4}
+                rows={3}
                 onChange={(event) => setObjectiveValue(event.target.value)}
               />
             </div>
           )}
           {error && (
-            <p className={styles.alertBox} role="alert">
+            <p className={edit.alert} role="alert">
               {error}
             </p>
           )}
-          <div className={styles.modalActions}>
-            <button type="button" className={styles.cancelBtn} onClick={cancel}>
+          <footer className={edit.footer}>
+            <button type="button" className={edit.cancel} onClick={cancel}>
               Cancel
             </button>
-            <button type="button" className={styles.saveBtn} disabled={saving} onClick={() => void save()}>
+            <button type="button" className={edit.save} disabled={saving} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save changes'}
             </button>
-          </div>
+          </footer>
         </BuilderDialog>
       )}
       {publishOpen && (
-        <BuilderDialog
-          label="Publish cohort"
+        <LaunchDialog
+          workspace={workspace}
+          workspaceId={workspaceId}
+          revision={revision}
+          title={title}
+          coverImage={coverImage}
+          seasonCount={seasons.length}
+          momentCount={workspace.lessons.length}
           onClose={() => setPublishOpen(false)}
-          backdrop
-          className={`${styles.builderModal} ${styles.publishDialog}`}
-        >
-          <button
-            type="button"
-            className={styles.modalClose}
-            aria-label="Close publish dialog"
-            onClick={() => setPublishOpen(false)}
-          >
-            <X size={18} />
-          </button>
-          <ReleasePanel
-            workspace={workspace}
-            workspaceId={workspaceId}
-            revision={revision}
-            initialMode="private_activation"
-            // Going live lands on the Live celebration; "Start swiping" opens the feed from there.
-            onReleased={onReleased}
-          />
-        </BuilderDialog>
+          // Going live lands on the Live celebration; "Start swiping" opens the feed from there.
+          onReleased={onReleased}
+        />
       )}
     </section>
   );
