@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { thumbFor } from './SeasonShelves';
 import styles from './SearchingHero.module.css';
 
 const STARTED = new Map<string, number>();
-const STEPS = ['Reading your goal', 'Searching cohorts', 'Finding free videos'];
+const STEPS = ['Goal', 'Cohorts', 'Videos'];
 /** Seconds after which each step is shown as current; the search itself reports only running/ready. */
 const STEP_AT = [0, 3, 10];
 
@@ -35,12 +35,18 @@ export function SearchingHero({ goal }: { goal: string }) {
         ))}
       </div>
       <ol className={styles.steps}>
-        {STEPS.map((step, i) => (
-          <li key={step} data-state={i < current ? 'done' : i === current ? 'now' : 'next'}>
-            <span className={styles.dot}>{i < current && <Check size={12} aria-hidden="true" />}</span>
-            {step}
-          </li>
-        ))}
+        {STEPS.map((step, i) => {
+          const state = i < current ? 'done' : i === current ? 'now' : 'next';
+          return (
+            <li key={step} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+              <span className={styles.dot} aria-hidden="true">
+                {state === 'done' && <Check size={13} strokeWidth={3} />}
+                {state === 'now' && <Loader2 size={14} className={styles.spin} />}
+              </span>
+              {step}
+            </li>
+          );
+        })}
       </ol>
       <p className={styles.sr} role="status">Searching for cohorts that match your goal…</p>
       <p className={styles.note} aria-hidden="true">about 20 seconds</p>

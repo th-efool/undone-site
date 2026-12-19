@@ -291,4 +291,12 @@
   .primaryRow .buildBtn { width: 100%; justify-content: center; }
   .buildCol .found li span.foundText span { display: block; }
 }
-.joinDesc { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: #3b4466; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.joinDesc { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: #3b4466; }
+.joinChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.joinChips li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #e3dccd; border-radius: 999px; background: #fbf7f0; font-family: var(--font-manrope), system-ui, sans-serif; font-size: 12px; font-weight: 600; color: #0b1a52; white-space: nowrap; }
+.joinChips li svg { color: #1f2a8f; flex: none; }
+.joinMore { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 2px 0; border: 0; background: none; font: 600 12px var(--font-manrope), system-ui, sans-serif; color: #1f2a8f; cursor: pointer; }
+.joinMore svg { transition: transform 150ms ease; }
+.joinMore svg[data-open] { transform: rotate(180deg); }
+.joinMore:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 400px) { .joinCard { padding: 14px 12px 12px; } .joinChips li { font-size: 11px; padding: 3px 8px; } }

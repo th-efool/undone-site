@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type React from 'react';
-import { ArrowRight, Users } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, Gauge, Layers, Users } from 'lucide-react';
 import type { RecommendationResult } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
 import styles from './RecommendationResults.module.css';
 import { useState } from 'react';
@@ -19,6 +19,7 @@ export function RecommendationResults({
 
   const [found, setFound] = useState<FoundSource[]>([]);
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Only offer an existing cohort when it shares a real word with the goal; an off-topic match is worse than none.
   const goalWords = result.intent.topic.value.toLowerCase().match(/[a-z]{4,}/g) ?? [];
@@ -87,10 +88,20 @@ export function RecommendationResults({
               <RecommendationCover src={best.cohort.coverImage} featured title={best.cohort.title} />
             </div>
             <h2 className={styles.joinTitle}>{best.cohort.title}</h2>
-            {(best.cohort.description || best.reason) && <p className={styles.joinDesc}>{best.cohort.description || best.reason}</p>}
-            <p className={styles.joinMeta}>
-              <Users size={14} aria-hidden="true" /> {best.cohort.memberCount.toLocaleString('en-US')} learning · {best.cohort.lessonCount} moments
-            </p>
+            <ul className={styles.joinChips} aria-label="Cohort at a glance">
+              <li><Users size={13} aria-hidden="true" /> {best.cohort.memberCount.toLocaleString('en-US')} learning</li>
+              <li><Layers size={13} aria-hidden="true" /> {best.cohort.lessonCount} moments</li>
+              <li><Gauge size={13} aria-hidden="true" /> {best.cohort.difficulty.charAt(0) + best.cohort.difficulty.slice(1).toLowerCase()}</li>
+              {best.cohort.estimatedCompletionTime && <li><Clock size={13} aria-hidden="true" /> {best.cohort.estimatedCompletionTime}</li>}
+            </ul>
+            {(best.cohort.description || best.reason) && (
+              <>
+                <button type="button" className={styles.joinMore} aria-expanded={moreOpen} aria-controls="join-more" onClick={() => setMoreOpen(open => !open)}>
+                  More <ChevronDown size={14} aria-hidden="true" data-open={moreOpen || undefined} />
+                </button>
+                <p id="join-more" className={styles.joinDesc} hidden={!moreOpen}>{best.cohort.description || best.reason}</p>
+              </>
+            )}
             {result.mode !== 'ai' && <p className={styles.joinHint}>First search result</p>}
             <Link className={styles.joinLink} href={`/cohort/${encodeURIComponent(best.cohort.cohortId)}`} aria-label={`Join ${best.cohort.title}`}>
               Join <ArrowRight size={14} aria-hidden="true" />
