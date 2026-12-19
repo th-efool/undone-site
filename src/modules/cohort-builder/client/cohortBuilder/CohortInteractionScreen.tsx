@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Play, Sparkles, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, Play, X } from 'lucide-react';
 import { InteractionProvider } from '@/src/client/interaction/provider';
 import { createInteractionStore, type InteractionTransport } from 'interaction-builder/client';
 import { devLogger } from '@/src/shared/lib/dev-logger';
@@ -254,7 +254,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
             onClick={() => showPane('chat')}
             aria-label={unreadChat ? 'Ask Undone, new reply' : 'Ask Undone'}
           >
-            <Sparkles size={15} aria-hidden="true" />
+            <MessageCircle size={17} strokeWidth={2.2} aria-hidden="true" />
             Ask Undone
             {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
           </button>

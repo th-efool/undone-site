@@ -655,7 +655,7 @@ li[data-status='running'] .marker {
   .book { width: 62%; margin: 0 auto; }
   .footerText { margin-left: 0; }
 }
-.footer { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.footer { border: 0 !important; box-shadow: none !important; }
 /* Android: centred cover that fits, note below the stepper */
 @media (max-width: 720px) {
   .book { width: 210px; margin: 18px auto 10px; transform: rotate(-3deg); }
@@ -696,3 +696,15 @@ li[data-status='running'] .marker {
   .segment[data-status='running']::before, .skeleton li { animation: none; }
 }
 .segmentLabel::after { content: attr(data-label); overflow: hidden; text-overflow: ellipsis; }
+/* One step indicator: the stepper below. The bar stays for screen readers only. */
+.pipeline { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; padding: 0; border: 0; }
+/* Between phone and wide desktop the content column sits between the side art: stack the book above the text. */
+@media (min-width: 821px) and (max-width: 1500px) {
+  .view { grid-template-columns: 1fr; gap: 28px; justify-items: center; text-align: center; max-width: 620px; margin: 0 auto; }
+  .book { width: min(240px, 60%); margin: 0 auto; }
+  .book .coverTitle { font-size: 26px; }
+  .view > :not(.book) { width: 100%; text-align: left; }
+  .display { text-align: center; }
+}
+/* Sticky footer: cream backing so scrolled content never shows through it. */
+.footer { background: linear-gradient(to bottom, rgba(251, 247, 240, 0), #fbf7f0 28px); padding-top: 32px; z-index: 3; }

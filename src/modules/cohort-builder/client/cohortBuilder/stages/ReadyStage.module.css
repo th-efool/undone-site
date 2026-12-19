@@ -70,3 +70,10 @@
   .stats dt { letter-spacing: .16em; font-size: 11px; }
   .caption { margin-bottom: 18px; font-size: 13px; }
 }
+/* Tablet / laptop: the deck shrinks to the column instead of spilling into the side art. */
+@media (min-width: 721px) {
+  .deck { max-width: 100%; }
+  .card { width: auto; flex: 0 1 196px; min-width: 0; padding: clamp(10px, 1.2vw, 16px); }
+  .card strong { font-size: clamp(15px, 1.4vw, 19px); }
+}
+@media (min-width: 721px) and (max-height: 860px) { .headline { margin-bottom: 22px; } .card img { aspect-ratio: 4 / 3; } }
