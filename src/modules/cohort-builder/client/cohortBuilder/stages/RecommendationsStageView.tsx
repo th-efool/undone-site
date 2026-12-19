@@ -92,7 +92,10 @@ export function RecommendationsStageView({
   const handleBuildFrom = async (items: FoundSource[]) => {
     if (!(await dispatchAction({ type: 'create_own_cohort' }))) return false;
     const videos = items.map(item => ({ url: item.url, label: item.title.slice(0, 300), mode: 'video_observation' as const }));
-    if (!(await dispatchAction({ type: 'add_youtube_sources_batch', videos }))) return false;
+    // One add per video: found videos are unrelated, so they must not show up grouped as a playlist.
+    for (const video of videos) {
+      if (!(await dispatchAction({ type: 'add_youtube_source', ...video }))) return false;
+    }
     return dispatchAction({ type: 'begin_material_processing' });
   };
 
