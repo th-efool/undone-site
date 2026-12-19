@@ -99,5 +99,6 @@
   .strip { grid-column: 1 / -1; margin-top: 8px; }
 }
 /* Tablet: label above its strip so the season name never squeezes to "Se…". */
-@media (min-width: 721px) and (max-width: 820px) { .season { grid-template-columns: 1fr !important; gap: 10px; } }
-@media (min-width: 721px) and (max-width: 820px) { .season > .label, .season > .shelf, .season > .strip { grid-column: 1 !important; } .season > .shelf, .season > .strip { grid-row: 2; } }
+@media (min-width: 721px) { .season { grid-template-columns: 1fr !important; gap: 10px; } }
+@media (min-width: 721px) { .season > .label, .season > .shelf, .season > .strip { grid-column: 1 !important; } .season > .shelf, .season > .strip { grid-row: 2; } }
+.note { display: none; }

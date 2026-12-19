@@ -50,3 +50,4 @@
 - 2026-12-19: Release now writes a workspace.committed event with the new snapshot (was cohort.released with none), so open builder tabs move to Live after publishing instead of hanging on the launch dialog.
 - 2026-12-19: Builder view switcher reduced to one Ask Undone button (hidden while chat is open; round icon button on phones); goal-only builds fail because the Gemini key's project has no API access (billing).
 - 2026-12-19: Cohort creation responsive pass: Ask Undone pill bottom-right with chat icon; stages reserve the side-art margins (19vw) from 821px; Live summary drops to a slim strip below cards under 1560px; Building stacks under 1500px with one stepper and an opaque sticky footer; Ready cards shrink; tablet review preview capped and season labels stacked; phone source titles visible again.
+- 2026-12-19: Review screen: season shelves stack name above strip at all desktop widths; narrower phone preview and one-line headline on laptops.
