@@ -1364,3 +1364,17 @@
   border-color: #f0f2fa;
   color: #0e1738;
 }
+
+/* Small screens: compact header (no text nav, smaller brand) so nothing overlaps. */
+@media (max-width: 900px) {
+  .navLinks { display: none; }
+}
+@media (max-width: 640px) {
+  .header { padding: 0 14px; margin-top: 12px; gap: 10px; }
+  .brandGroup { gap: 10px; min-width: 0; }
+  .brandLogo { width: 38px; height: 38px; }
+  .brandName { font-size: 22px; }
+  .brandTagline { font-size: 15px; white-space: nowrap; }
+  .headerActions { gap: 6px; flex-shrink: 0; }
+}
+@media (max-width: 480px) { .signInLink { display: none; } .getStartedBtn { padding-left: 14px; padding-right: 14px; } }

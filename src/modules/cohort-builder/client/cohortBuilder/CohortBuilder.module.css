@@ -2974,7 +2974,7 @@ fieldset.formField button:hover:not(:disabled) {
 @media (max-width: 820px) { .page[data-layout='split'] .collage { display: none; } }
 @media (max-width: 720px) { .reviewToolbar { display: none; } }
 /* Android: Ask Undone as a bottom sheet over a dimmed page (phone reference) */
-@media (max-width: 720px) {
+@media (max-width: 820px) {
   .page[data-layout='split'] .rail { left: 0; right: 0; bottom: 0; width: auto; height: 64dvh; border-radius: 28px 28px 0 0; box-shadow: 0 -20px 50px rgba(8, 20, 61, .22); transform-origin: bottom center; }
   .page[data-layout='split'][data-pane='workspace'] .rail { transform: translateY(100%); }
   .page[data-layout='split'][data-pane='chat']::after { content: ''; position: fixed; inset: 0; background: rgba(8, 20, 61, .38); z-index: 40; pointer-events: none; }
@@ -3038,7 +3038,7 @@ fieldset.formField button:hover:not(:disabled) {
 }
 /* Keep every stage clear of the side art (~18.5vw each side, drawn over the page). */
 @media (min-width: 821px) {
-  .page[data-layout='split'] .rightPane { padding-left: max(24px, 19vw); padding-right: max(24px, 19vw); }
+  .page[data-layout='split'][data-pane='workspace'] .rightPane { padding-left: max(24px, 19vw); padding-right: max(24px, 19vw); }
 }
 /* Phones: room under the sticky build bar and the round Ask button. */
 @media (max-width: 820px) {
