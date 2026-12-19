@@ -47,3 +47,4 @@
 - 2026-12-19: Dev DB moved to Neon project bold-sky-11861982 (neon init; neon.ts + @neon/config/@neon/env added). Schema created with prisma db push + prisma/sql/*; DIRECT_URL = Neon's DATABASE_URL_UNPOOLED. Old DB kept as db profile neon-old.
 - 2026-12-19: Auth story scene redrawn on a 960x440 board matching ref A (playlist, Atomic Hobbits book, podcast; landscape phone showing the real /play layout; friends circle).
 - 2026-12-19: `npm run db:seed-dev` (prisma/seed.ts rewritten: dev_-prefixed guest/learner/cohort data with real YouTube moments), `npm run db:pull` + docker-compose.yml local Postgres copy (profile `local`), interaction worker idle poll backs off 200 ms→5 s (Neon quota; plans/architecture-and-refactor/2026-12-19-neon-quota.md).
+- 2026-12-19: Release now writes a workspace.committed event with the new snapshot (was cohort.released with none), so open builder tabs move to Live after publishing instead of hanging on the launch dialog.

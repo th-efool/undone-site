@@ -282,7 +282,7 @@ describe('releaseWorkspace Service', () => {
     // 3. Verify interaction_event recorded
     const eventRes = await db.query(`SELECT * FROM interaction_events WHERE "workspaceId" = $1`, [workspaceId]);
     expect(eventRes.rows.length).toBe(1);
-    expect((eventRes.rows[0] as any).type).toBe('cohort.released');
+    expect((eventRes.rows[0] as any).type).toBe('workspace.committed');
 
     // 4. Verify interaction_effects table recorded committed receipt
     const effectRes = await db.query(`SELECT * FROM interaction_effects WHERE "effectKey" = $1`, [result.receipt.effectKey]);

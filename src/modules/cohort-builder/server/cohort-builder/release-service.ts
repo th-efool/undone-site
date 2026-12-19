@@ -187,9 +187,11 @@ export async function releaseWorkspace(
         workspaceId: params.workspaceId,
         sequence: nextSequence,
         protocolVersion: 1,
-        type: 'cohort.released',
+        // A commit with the new snapshot, so open builder tabs move to the Live screen.
+        type: 'workspace.committed',
         revision: nextRevision,
         payload: {
+          snapshot: nextWorkspace,
           effectKey: receipt.effectKey,
           cohortId: receipt.cohortId,
           mode: receipt.mode,
