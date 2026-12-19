@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { AlertCircle, ArrowRight, Check, Globe2, Loader2, Lock, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Globe2, Loader2, Lock, X } from 'lucide-react';
 import type { CohortReleaseReceipt, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { validateCohortReadiness } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
 import { BuilderDialog } from '../BuilderDialog';
@@ -68,7 +68,7 @@ export function LaunchDialog({
       </div>
 
       <div className={styles.choices} role="radiogroup" aria-label="Who can see it">
-        {choices.map(({ value, icon: Icon, name, line }) => (
+        {choices.map(({ value, icon: Icon, name }) => (
           <button
             key={value}
             type="button"
@@ -77,12 +77,12 @@ export function LaunchDialog({
             className={styles.choice}
             onClick={() => { setMode(value); setError(null); }}
           >
-            <span className={styles.choiceIcon}><Icon size={20} aria-hidden="true" /></span>
-            <span className={styles.choiceText}><strong>{name}</strong><span>{line}</span></span>
-            {mode === value && <span className={styles.tick}><Check size={14} aria-hidden="true" /></span>}
+            <Icon size={15} aria-hidden="true" />
+            {name}
           </button>
         ))}
       </div>
+      <p className={styles.choiceLine}>{choices.find(c => c.value === mode)?.line}</p>
       <div className={styles.noteRow}>
         <p>Public cohorts can’t be made private again.</p>
         {!isPublic && <span className={styles.hand}>you can share it later</span>}

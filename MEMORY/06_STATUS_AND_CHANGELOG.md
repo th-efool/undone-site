@@ -37,3 +37,4 @@
 - 2026-12-19 cohort-builder: search wait is a SearchingHero (shuffling cards, timed 3-step checklist, 'about 20 seconds') instead of a tiny chat bubble; Sources view restyled (centered 'Your sources' header, cream paste card, floating pill footer) and copy says 60–240 s moments, not lessons.
 - 2026-12-19 cohort-builder: Build my cohort adds found videos with one add_youtube_source each, so they show as separate source cards instead of a fake playlist group.
 - 2026-12-19: Sources page rebuilt to reference (one-line paste bar, compact status cards, full-width build bar); new sources/search edge art plus 7 spare edge sets in public/images/creation/ref-art (REF_ART_BANDS).
+- 2026-12-19: Launch dialog: visibility is a segmented switch with one caption line, app-sized sans buttons, and a bottom sheet on phones.
