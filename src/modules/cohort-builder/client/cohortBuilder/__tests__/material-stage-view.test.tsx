@@ -279,9 +279,9 @@ describe('Sources view (material_input)', () => {
       })
     );
     const added = screen.getByRole('region', { name: 'Added material' });
-    expect(added.textContent).toContain('Web Article');
-    expect(added.textContent).toContain('YouTube Video');
-    expect(added.textContent).toContain('PDF Document');
+    expect(added.textContent).toContain('example.com');
+    expect(added.textContent).toContain('YouTube');
+    expect(added.textContent).toContain('PDF');
     expect(screen.getByRole('button', { name: 'Remove source 1' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Retry/i })).toBeNull();
   });

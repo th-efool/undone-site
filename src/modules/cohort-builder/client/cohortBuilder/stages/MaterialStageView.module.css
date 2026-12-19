@@ -369,3 +369,30 @@
 .sourceItem:hover .cardFooter button, .sourceItem .cardFooter button:focus-visible { opacity: 1; }
 @media (hover: none) { .sourceItem .cardFooter button { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* Icon-led meta line: a small coloured emblem per type. */
+.meta { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #6b7286; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emblem { flex: 0 0 auto; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: #fff; background: #1f2a8f; }
+.emblem[data-kind='video'] { background: #e52d27; }
+.emblem[data-kind='video'] svg { fill: currentColor; }
+.emblem[data-kind='pdf'] { background: #c2410c; }
+.emblem[data-kind='web'] { background: #1f6fb2; }
+.emblem[data-kind='notes'] { background: #d29b12; }
+.emblem[data-kind='code'] { background: #08143d; }
+.emblem[data-kind='guide'] { background: #6d4bd1; }
+
+/* Tiles that preview the source itself. */
+.typeTile[data-kind='notes'] { place-items: start; padding: 14px 16px; color: #23306b; }
+.tileNote { font-family: var(--font-caveat), cursive; font-size: 19px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.typeTile[data-kind='web'] { background: linear-gradient(160deg, #eef3fa, #dfe8f4); color: #1f4f8a; }
+.tileHost { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-playfair-display), Georgia, serif; font-size: 16px; font-weight: 600; padding: 0 10px; text-align: center; word-break: break-all; }
+.typeTile[data-kind='pdf'] { background: #f1e9e2; }
+.tilePaper { position: relative; display: grid; place-items: center; gap: 2px; width: 62px; height: 78px; background: #fff; color: #c2410c; border-radius: 3px; box-shadow: 0 4px 10px rgba(8, 20, 61, .12); clip-path: polygon(0 0, 78% 0, 100% 18%, 100% 100%, 0 100%); }
+.tilePaper b { font-size: 11px; letter-spacing: .14em; }
+.typeTile[data-kind='code'] { background: #0e1a45; color: #cfd6ff; }
+.typeTile[data-kind='guide'] { background: linear-gradient(160deg, #f1ecff, #e6defc); color: #6d4bd1; }
+
+/* Playlist: YouTube-style count rail on the thumbnail, and a stack behind the card. */
+.playlistRail { position: absolute; top: 0; right: 0; bottom: 0; width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: rgba(8, 20, 61, .72); backdrop-filter: blur(3px); color: #fff; }
+.playlistRail b { font-size: 16px; }
+.playlistCard { border-color: #ebe3d3; background: #fff; box-shadow: 4px -4px 0 -1px #fff, 4px -4px 0 0 #e3dbcb, 8px -8px 0 -1px #fff, 8px -8px 0 0 #ece5d7, 0 6px 16px rgba(8, 20, 61, .06); margin: 8px 8px 0 0; }

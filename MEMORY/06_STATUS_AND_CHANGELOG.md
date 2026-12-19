@@ -38,3 +38,4 @@
 - 2026-12-19 cohort-builder: Build my cohort adds found videos with one add_youtube_source each, so they show as separate source cards instead of a fake playlist group.
 - 2026-12-19: Sources page rebuilt to reference (one-line paste bar, compact status cards, full-width build bar); new sources/search edge art plus 7 spare edge sets in public/images/creation/ref-art (REF_ART_BANDS).
 - 2026-12-19: Launch dialog: visibility is a segmented switch with one caption line, app-sized sans buttons, and a bottom sheet on phones.
+- 2026-12-19: Source cards: one icon-led meta line per type (YouTube/PDF/article/notes/code/guide), preview tiles (handwritten notes, site host, PDF sheet), playlist count rail instead of repeated text, URLs never shown as titles; launch stats fit 360px.
