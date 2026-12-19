@@ -47,7 +47,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
     return (
       <section className={styles.statePanel} aria-label="Cohort launch" role="status">
         <h2>Finishing your launch…</h2>
-        <p>This takes a moment. The page updates on its own when your cohort is live.</p>
+        <p>Updates on its own.</p>
       </section>
     );
   }
@@ -105,15 +105,16 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
         {firstMoments[0] && <img src={thumbFor(title, workspace.intent)} alt="" />}
         <div>
           <h1>{title}</h1>
-          <p>
-            {seasons.length} {seasons.length === 1 ? 'season' : 'seasons'} · {momentCount} {momentCount === 1 ? 'moment' : 'moments'}
+          <p className={live.bigStat}>
+            <strong>{momentCount}</strong>
+            <span>{momentCount === 1 ? 'moment' : 'moments'} · {seasons.length} {seasons.length === 1 ? 'season' : 'seasons'}</span>
           </p>
         </div>
         <span className={live.summaryNote} aria-hidden="true">{isPublic ? 'anyone with the link can join' : 'just you, for now'}</span>
       </aside>
 
       <p className={live.headline} aria-hidden="true">
-        {cheerFor(workspace.intent)} Your feed is <em>live</em>.
+        {cheerFor(workspace.intent)} It’s <em>live</em>.
       </p>
       <p className={styles.srOnly}>
         {isPublic ? 'Your cohort is live in Explore. Anyone with the link can join.' : 'Your cohort is live and only you can see it.'}

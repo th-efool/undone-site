@@ -81,3 +81,9 @@
   .card[data-slot='0'] img { height: 72%; }
   .headline { margin-top: 22px; }
 }
+
+/* Phase C: one big number */
+.summary p.bigStat { margin: 6px 0 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.bigStat strong { font-family: var(--font-playfair-display), Georgia, serif; font-size: 40px; line-height: 1; font-weight: 600; color: #1f2a8f; }
+.bigStat span { font: 600 12px var(--font-manrope-next), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #536788; }
+@media (max-width: 400px) { .bigStat strong { font-size: 32px; } }

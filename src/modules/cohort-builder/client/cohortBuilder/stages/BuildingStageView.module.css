@@ -665,3 +665,34 @@ li[data-status='running'] .marker {
   .footer { position: static; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 8px; }
   .footerText { position: static; transform: none; font-size: 19px; }
 }
+
+/* Phase C: segmented pipeline bar + season skeleton */
+.pipeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
+.segment { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: #8a90a8; font: 700 11px var(--font-manrope-next), sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.segment::before { content: ''; display: block; height: 8px; border-radius: 999px; border: 1.5px solid #c9cdda; background: transparent; }
+.segment[data-status='complete'] { color: #0b1a52; }
+.segment[data-status='complete']::before { background: #1f2a8f; border-color: #1f2a8f; }
+.segment[data-status='running'] { color: #1f2a8f; }
+.segment[data-status='running']::before { border-color: #1f2a8f; background: repeating-linear-gradient(90deg, rgba(31, 42, 143, .35) 0 10px, rgba(31, 42, 143, .12) 10px 20px); animation: segPulse 1.4s ease-in-out infinite; }
+.segment[data-status='failed'] { color: #a3261c; }
+.segment[data-status='failed']::before { border-color: #a3261c; border-style: dashed; }
+.segment[data-status='canceled']::before { border-style: dashed; }
+.segmentLabel { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes segPulse { 50% { opacity: .55; } }
+
+.skeleton { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0 6px; padding: 0; }
+.skeleton li { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed #d3d6e2; border-radius: 10px; background: #fffdf9; animation: skelFade 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 200ms); }
+.skelThumb { display: block; aspect-ratio: 4 / 3; border-radius: 6px; background: #ece4d7; }
+.skelLine, .skelLineShort { display: block; height: 8px; border-radius: 4px; background: #ece4d7; }
+.skelLineShort { width: 55%; }
+@keyframes skelFade { 50% { opacity: .5; } }
+
+@media (max-width: 480px) {
+  .segment { font-size: 10px; letter-spacing: .04em; }
+  .skeleton { gap: 8px; }
+  .skeleton li { padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .segment[data-status='running']::before, .skeleton li { animation: none; }
+}
+.segmentLabel::after { content: attr(data-label); overflow: hidden; text-overflow: ellipsis; }

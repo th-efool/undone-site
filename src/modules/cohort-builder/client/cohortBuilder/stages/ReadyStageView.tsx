@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Clock, Layers, PlayCircle } from 'lucide-react';
 import type { CohortAction, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { isBuildComplete } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-state';
 import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
@@ -23,6 +23,8 @@ export function ReadyStageView({ workspace, dispatchAction, onAskUndone }: Ready
   const shown = seasons.slice(0, 4);
   const sourceCount = workspace.sources?.length ?? 0;
   const momentCount = workspace.lessons.length;
+  // Moments run 60–240 s; the midpoint gives an honest rough total.
+  const minutes = Math.max(1, Math.round((momentCount * 150) / 60));
 
   return (
     <section className={styles.ready} aria-label="Your cohort is ready">
@@ -53,10 +55,11 @@ export function ReadyStageView({ workspace, dispatchAction, onAskUndone }: Ready
       </div>
 
       <dl className={styles.stats}>
-        <div><dt>{seasons.length === 1 ? 'Season' : 'Seasons'}</dt><dd>{seasons.length}</dd></div>
-        <div><dt>{momentCount === 1 ? 'Moment' : 'Moments'}</dt><dd>{momentCount}</dd></div>
-        <div><dt>Each</dt><dd>60–240 s</dd></div>
+        <div><dt>{seasons.length === 1 ? 'Season' : 'Seasons'}</dt><dd>{seasons.length}</dd><Layers className={styles.statIcon} size={20} aria-hidden="true" /></div>
+        <div><dt>{momentCount === 1 ? 'Moment' : 'Moments'}</dt><dd>{momentCount}</dd><PlayCircle className={styles.statIcon} size={20} aria-hidden="true" /></div>
+        <div><dt>Minutes</dt><dd>~{minutes}</dd><Clock className={styles.statIcon} size={20} aria-hidden="true" /></div>
       </dl>
+      <p className={styles.caption}>Bite-sized: every moment is 60–240 s.</p>
 
       <div className={styles.actions}>
         <button type="button" className={styles.primary} disabled={!ready} onClick={() => void dispatchAction({ type: 'open_review' })}>

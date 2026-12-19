@@ -57,3 +57,16 @@
   .actions { flex-direction: column; width: 100%; gap: 12px; }
   .primary, .secondary { justify-content: center; }
 }
+
+/* Phase C: icon + big number stats */
+.stats div { gap: 2px; }
+.statIcon { margin-bottom: 6px; color: #1f2a8f; margin-top: 6px; }
+.stats { margin-bottom: 8px; }
+.stats dd { font-size: 40px; line-height: 1; color: #08143d; }
+.caption { margin: 0 0 26px; font: 500 14px var(--font-manrope-next), sans-serif; color: #4a5272; text-align: center; }
+@media (max-width: 480px) {
+  .stats dd { font-size: 28px; }
+  .stats div { padding: 0 12px; }
+  .stats dt { letter-spacing: .16em; font-size: 11px; }
+  .caption { margin-bottom: 18px; font-size: 13px; }
+}
