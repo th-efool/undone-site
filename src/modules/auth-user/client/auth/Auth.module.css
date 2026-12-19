@@ -1,69 +1,53 @@
 .auth {
-  --color-brand: #1F299D;
+  --color-brand: #1f2a8f;
   --color-brand-hover: #182280;
-  --color-brand-soft: #F1F3FD;
-  --color-brand-subtle: #F1F3FD;
-  --auth-navy: #0E1738;
-  --auth-cobalt: #1F299D;
+  --color-brand-soft: #eef0fb;
+  --color-brand-subtle: #eef0fb;
+  --auth-navy: #08143d;
+  --auth-cobalt: #1f2a8f;
   --auth-cobalt-hover: #182280;
-  --auth-text-subtle: #596378;
-  --auth-border-subtle: 1px solid #DFD8CD;
+  --auth-text-subtle: #5d6479;
+  --auth-border-subtle: 1px solid #e3dbcb;
 
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(440px, 34vw, 620px);
+  grid-template-columns: minmax(0, 1fr) clamp(420px, 32vw, 540px);
+  gap: clamp(16px, 2vw, 40px);
   width: 100%;
   min-height: 100dvh;
-  height: 100dvh;
   margin: 0;
-  padding: 0;
-  background: #FFFFFF;
-  overflow: hidden;
+  padding: 0 clamp(16px, 2.5vw, 40px) 0 0;
+  background-color: #f8f3e9;
+  color: #08143d;
 }
 
-[data-theme="dark"] .auth {
-  background: #000000;
-  color: #FFFFFF;
-}
+[data-theme='dark'] .auth { background: #0b1020; color: #fff; }
 
-.showcase {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-}
+.showcase { position: relative; min-width: 0; }
 
 .panel {
   position: relative;
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   justify-content: center;
-  overflow-y: auto;
-  max-height: 100dvh;
-  scrollbar-width: thin;
+  gap: 12px;
+  padding: 32px 0;
 }
+
+/* Session and provider problems sit above the card as one quiet line. */
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff4e5;
+  color: #7a3e00;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.notice button { margin-left: 8px; border: 0; background: none; color: #1f2a8f; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 @media (max-width: 1100px) {
-  .auth {
-    grid-template-columns: 1fr;
-  }
-
-  .showcase {
-    display: none;
-  }
-
-  .panel {
-    justify-content: center;
-  }
-}
-
-@media (max-width: 768px) {
-  .auth {
-    min-height: 100vh;
-    height: auto;
-    overflow-y: auto;
-  }
-  .panel {
-    max-height: none;
-  }
+  .auth { grid-template-columns: 1fr; padding: 0; gap: 0; }
+  .panel { padding: 8px 16px 32px; max-width: 520px; width: 100%; margin: 0 auto; }
 }
 
 .loading {
