@@ -22,6 +22,8 @@ import {
 } from '../modules/cohort-builder/server/cohort-builder/worker-supervision';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
+const IDLE_BACKOFF_MAX_MS = 5_000;
+
 export interface InteractionWorkerOptions {
   repo?: InteractionRepository;
   workerId?: string;
@@ -87,6 +89,7 @@ export async function runInteractionWorkerLoop(
         ? await createTextJobRuntime(process.env.DATABASE_URL, workerId, leaseDurationMs) : null);
   try {
   let iterations = 0;
+  let idleStreak = 0;
   while (!signal.aborted && (options.maxIterations === undefined || iterations++ < options.maxIterations)) {
     try {
       if (supervisionSql && (Date.now() - lastWorkerHeartbeat >= heartbeatIntervalMs)) {
@@ -107,6 +110,7 @@ export async function runInteractionWorkerLoop(
         leaseDurationMs,
       });
 
+      if (run) idleStreak = 0;
       if (!run) {
         // No pending interactive runs; execute background text processing DAG tick
         let didWork = false;
@@ -131,11 +135,15 @@ export async function runInteractionWorkerLoop(
           if (signal.aborted) break;
           await advanceTextWorkspace(repo, candidate.ownerId, candidate.id);
         }
-        // Zero-delay loop: if work was done, immediately drain queue without sleeping; otherwise sleep bounded interval
+        // Drain immediately after work. When idle, back off (200 ms doubling up to 5 s) so an idle worker does not
+        // keep Postgres awake with dozens of round trips a second (plans/architecture-and-refactor/2026-12-19-neon-quota.md).
         if (didWork) {
+          idleStreak = 0;
           await new Promise(resolve => setTimeout(resolve, 0));
         } else {
-          await new Promise(resolve => setTimeout(resolve, Math.min(pollIntervalMs, 200)));
+          const idleDelay = Math.min(Math.min(pollIntervalMs, 200) * 2 ** idleStreak, Math.max(pollIntervalMs, IDLE_BACKOFF_MAX_MS));
+          idleStreak = Math.min(idleStreak + 1, 10);
+          await new Promise(resolve => setTimeout(resolve, idleDelay));
         }
         continue;
       }
