@@ -45,3 +45,4 @@
 - 2026-12-19: Auth page redesigned from generated ref: 'Finish what you start' story (playlist → moments → together) + single card form (email/password only; unused age/gender and optional name/username fields dropped; Google/Apple marked Soon); phones get native full-width provider buttons.
 - 2026-12-19: Auth story is now hand-built HTML (sources incl. playlist/book/PDF → animated Undone feed → together circle); provider tiles show just the name. Dev DB profiles: npm run db -- list|save|use <name> (profiles in gitignored .env.db/).
 - 2026-12-19: Dev DB moved to Neon project bold-sky-11861982 (neon init; neon.ts + @neon/config/@neon/env added). Schema created with prisma db push + prisma/sql/*; DIRECT_URL = Neon's DATABASE_URL_UNPOOLED. Old DB kept as db profile neon-old.
+- 2026-12-19: Auth story scene redrawn on a 960x440 board matching ref A (playlist, Atomic Hobbits book, podcast; landscape phone showing the real /play layout; friends circle).
