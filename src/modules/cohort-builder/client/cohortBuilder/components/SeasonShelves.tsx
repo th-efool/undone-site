@@ -43,11 +43,11 @@ export function thumbFor(title: string, topic = title): string {
 }
 
 /** Seasons as shelves: label on the left, a fanned stack of lesson cards on a plank (decorative). */
-/** Visible width of a fanned shelf of n cards (see .card in the CSS: 66px cards overlapping 10px, then 54px overlapping 40px). */
+/** Visible width of a fanned shelf of n cards (see .card in the CSS: 92px cards overlapping 10px, then 54px overlapping 40px). */
 function shelfWidth(count: number): number {
   const shown = Math.min(count, 11);
   if (shown === 0) return 0;
-  return 66 + (Math.min(shown, 7) - 1) * 56 + Math.max(0, shown - 7) * 14;
+  return 92 + (Math.min(shown, 7) - 1) * 82 + Math.max(0, shown - 7) * 14;
 }
 
 /**
@@ -60,7 +60,7 @@ export function shelfNotes(seasons: ShelfSeason[]): Map<number, string> {
   if (seasons.length === 0) return notes;
   if (seasons.length === 1) {
     const n = seasons[0].lessons.length;
-    notes.set(0, n === 1 ? 'one moment, 60–240 sec' : `${n} moments, 60–240 sec each`);
+    notes.set(0, 'then it adapts as you learn');
     return notes;
   }
   let fullest = 0;

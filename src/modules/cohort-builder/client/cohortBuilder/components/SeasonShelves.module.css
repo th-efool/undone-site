@@ -71,6 +71,18 @@
   border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
 }
 @keyframes noteIn { from { opacity: 0; transform: translateY(-40%) rotate(-10deg); } }
-@media (max-width: 1280px) { .note { display: none; } }
+@media (max-width: 1100px) { .note { display: none; } }
 @media (max-width: 720px) { .note { display: none; } }
 @media (prefers-reduced-motion: reduce) { .note { animation: none; } }
+
+/* Desktop: title on one line above a shelf of larger polaroids (review reference C). */
+@media (min-width: 721px) {
+  .season { grid-template-columns: 1fr; gap: 12px; padding-bottom: 20px; }
+  .label { padding-top: 0; }
+  .label p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0; font-size: 23px; }
+  .label small { display: inline; margin: 0 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+  .card { width: 92px; padding: 5px; border-radius: 4px; }
+  .card img { aspect-ratio: 4 / 5; border-radius: 2px; }
+  .card:nth-child(n+8) { width: 54px; margin-left: -40px; }
+  .note { top: auto; bottom: 34px; transform: rotate(-6deg); left: min(calc(var(--shelf-w) + 60px), calc(100cqw - 150px)); }
+}

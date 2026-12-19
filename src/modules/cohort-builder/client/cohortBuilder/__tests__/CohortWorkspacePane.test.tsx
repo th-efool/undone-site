@@ -268,7 +268,7 @@ describe('grounded cohort workspace UI', () => {
       expect(li.getAttribute('data-complete')).toBe('false');
     });
     expect(screen.getByText(/Rebuild the cohort before publishing/)).toBeDefined();
-    expect((screen.getByRole('button', { name: /Publish/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Go live/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('failed processing does not show subsequent steps complete', () => {

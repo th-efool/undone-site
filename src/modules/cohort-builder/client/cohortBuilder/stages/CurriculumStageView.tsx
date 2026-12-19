@@ -296,7 +296,7 @@ export function CurriculumStageView({
   const coverImage = workspace.presentation?.coverImage || thumbFor(title, workspace.intent);
   const outcomes = listValue(workspace.presentation?.learningOutcomes, [
     `Build practical mastery in ${title}`,
-    `Complete ${workspace.lessons.length} focused lessons`,
+    `Finish ${workspace.lessons.length} short moments, 60–240 s each`,
   ]);
   const requirements = listValue(workspace.presentation?.requirements, [
     'Open to curious learners',
@@ -396,7 +396,7 @@ export function CurriculumStageView({
   const copy = editing ? FIELD_COPY[editing] : null;
 
   return (
-    <section className={styles.workspace} aria-label="Editable cohort preview">
+    <section className={`${styles.workspace} ${styles.reviewWorkspace}`} aria-label="Editable cohort preview">
       <header className={styles.reviewToolbar}>
         <div>
           {onReturnToChat && (
@@ -412,33 +412,6 @@ export function CurriculumStageView({
           <h2>Review your cohort</h2>
           <p>This is exactly what learners will see. Edits save as soon as you confirm them.</p>
         </div>
-        <div className={styles.reviewToolbarActions}>
-          <span className={styles.savedDraftStatus}>
-            <Check size={15} aria-hidden="true" /> Edits save automatically
-          </span>
-          <button
-            type="button"
-            className={styles.primaryAction}
-            onClick={() => setPublishOpen(true)}
-            disabled={Boolean(publishBlockedReason)}
-            aria-describedby={publishBlockedReason ? 'publish-blocked-reason' : undefined}
-          >
-            <Globe2 size={17} aria-hidden="true" /> Publish
-          </button>
-        </div>
-        {publishBlockedReason && (
-          <p id="publish-blocked-reason" className={styles.disabledReason} role="status">
-            {publishBlockedReason}
-            {needsRebuild && (
-              <>
-                {' '}
-                <button type="button" className={styles.linkBtn} onClick={() => void dispatchAction({ type: 'open_materials' })}>
-                  Go to sources
-                </button>
-              </>
-            )}
-          </p>
-        )}
       </header>
 
       <FeedShape
@@ -449,7 +422,8 @@ export function CurriculumStageView({
         }))}
         topic={workspace.intent}
         onGoLive={() => setPublishOpen(true)}
-        goLiveDisabled={Boolean(publishBlockedReason)}
+        blockedReason={publishBlockedReason}
+        fixAction={needsRebuild ? { label: 'Go to sources', run: () => void dispatchAction({ type: 'open_materials' }) } : undefined}
       />
 
       <section className={details.wrap} aria-labelledby="fine-tune-heading">
@@ -487,7 +461,7 @@ export function CurriculumStageView({
               </ul>
             )}
             <p className={details.pacing}>
-              {workspace.dailyMinutes} min a day · {workspace.lessons.length} moments
+              {workspace.lessons.length} moments · about {workspace.dailyMinutes} min a day
             </p>
           </div>
         </div>

@@ -5,7 +5,7 @@ const season = (key: string, n: number) => ({ key, title: key, lessons: Array.fr
 
 describe('shelfNotes', () => {
   it('pins a single note to the only season, with its real count', () => {
-    expect([...shelfNotes([season('a', 4)])]).toEqual([[0, '4 moments, 60–240 sec each']]);
+    expect([...shelfNotes([season('a', 4)])]).toEqual([[0, 'then it adapts as you learn']]);
   });
   it('puts the length note on the fullest shelf and the adapts note on the last', () => {
     expect(Object.fromEntries(shelfNotes([season('a', 4), season('b', 30), season('c', 5), season('d', 11)]))).toEqual({

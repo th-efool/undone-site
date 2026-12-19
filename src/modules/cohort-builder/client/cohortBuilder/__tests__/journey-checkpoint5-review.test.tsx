@@ -48,7 +48,7 @@ describe('Journey Checkpoint 5: editable final preview', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Lesson title' }), { target: { value: 'Quorum reasoning' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'edit_lesson', lessonId: 'lesson-1', title: 'Quorum reasoning' }), [{ kind: 'lesson', id: 'lesson-1', version: 0 }]));
-    fireEvent.click(screen.getByRole('button', { name: /^Publish$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Go live/ }));
     expect(screen.getByRole('dialog', { name: 'Publish cohort' })).toBeTruthy();
     // Private by default; public is an explicit opt-in.
     expect(screen.getByRole('radio', { name: /Just me/ }).getAttribute('aria-checked')).toBe('true');
