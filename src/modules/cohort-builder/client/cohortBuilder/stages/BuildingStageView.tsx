@@ -24,6 +24,8 @@ export interface KeyIdea {
   sourceLabels: string[];
 }
 
+const FILLER_TOPICS = new Set(['intro', 'introduction', 'outro', 'it begins', 'conclusion', 'summary', 'recap', 'trailer', 'bonus', 'credits', 'the end']);
+
 /** Topics found so far, from understanding results that still match their source version. */
 export function collectKeyIdeas(workspace: CohortWorkspace): KeyIdea[] {
   const sources = new Map((workspace.sources ?? []).map(source => [source.id, source]));
@@ -34,7 +36,8 @@ export function collectKeyIdeas(workspace: CohortWorkspace): KeyIdea[] {
     if (!source || source.version !== understood.sourceVersion) continue;
     for (const topic of understood.topics) {
       const key = topic.trim().toLocaleLowerCase();
-      if (!key) continue;
+      // Video chapter markers ('HD', 'Intro', 'It Begins') are not ideas worth showing.
+      if (!key || (key.match(/\p{L}/gu) ?? []).length < 5 || FILLER_TOPICS.has(key)) continue;
       const existing = ideas.get(key);
       if (existing) {
         if (!existing.sourceLabels.includes(source.label)) existing.sourceLabels.push(source.label);

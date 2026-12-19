@@ -27,7 +27,7 @@ const sampleResult: RecommendationResult = {
       cohort: {
         cohortId: 'cohort-1',
         title: 'Consensus Fundamentals',
-        description: 'Learn Raft and Paxos.',
+        description: 'Learn Raft and Paxos for distributed systems.',
         coverImage: '/images/broken-cover.png',
         creatorName: 'Ada',
         difficulty: 'INTERMEDIATE',

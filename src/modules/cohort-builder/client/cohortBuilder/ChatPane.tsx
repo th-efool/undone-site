@@ -443,7 +443,7 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
       step !== 'recommendations' && step !== 'chat'
         ? `Your feed for **${goal || initialUserText}** is on the canvas. Tell me what to change: add or trim moments, reorder seasons, or pull in a link.`
         : recommendations?.status === 'ready' && (recommendations?.items?.length ?? 0) === 0
-        ? `Nobody has started **${goal || initialUserText}** yet, so we'll build it. The sources are ready: hit **Build my quest**, or tell me what to cover first.`
+        ? `Nobody has started **${goal || initialUserText}** yet, so we'll build it. The sources are ready: hit **Build my cohort**, or tell me what to cover first.`
         : buildVariedSearchSummary({
         goal: goal || initialUserText,
         step,

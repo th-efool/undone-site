@@ -162,7 +162,7 @@ export function cleanSeasonTitle(label: string): string {
     .replace(/^.*$/, line => tameCaps(line))
     .replace(/\s{2,}/g, ' ')
     .trim()
-    .replace(/[?!.,:;]+$/, '');
+    .replace(/[\s?!.,:;|–—-]+$/u, '');
   return cleaned || label.trim();
 }
 

@@ -17,7 +17,7 @@
 .card:hover { transform: rotate(0deg) translateY(-8px); z-index: 2; }
 .cardLabel { font: 700 11px var(--font-manrope-next), sans-serif; letter-spacing: .3em; text-transform: uppercase; }
 .card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 2px; }
-.card strong { font-family: var(--font-playfair-display), Georgia, serif; font-weight: 500; font-size: 21px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card strong { font-family: var(--font-playfair-display), Georgia, serif; font-weight: 500; font-size: 19px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card small { font: 500 13px var(--font-manrope-next), sans-serif; color: #36456b; }
 .deck { position: relative; }
 .note { position: absolute; left: calc(100% + 18px); top: 18px; z-index: 3; width: 150px; font-family: var(--font-caveat-next), cursive; font-size: 24px; line-height: 1.1; color: #1d3fd6; transform: rotate(-8deg); animation: rise 700ms ease 900ms both; }
@@ -31,7 +31,7 @@
 
 .actions { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
 .primary, .secondary { display: inline-flex; align-items: center; gap: 10px; padding: 15px 32px; border-radius: 999px; font: 600 17px var(--font-manrope-next), sans-serif; cursor: pointer; }
-.primary { border: 0; background: #1d4ee0; color: #fff; box-shadow: 0 10px 24px rgba(29, 78, 224, .28); }
+.primary { border: 0; background: #0b1a52; color: #fff; box-shadow: 0 10px 24px rgba(8, 20, 61, .24); }
 .primary:disabled { opacity: .5; cursor: not-allowed; }
 .secondary { border: 1.5px solid #0b1747; background: transparent; color: #0b1747; }
 .primary:focus-visible, .secondary:focus-visible { outline: 3px solid #f2b31a; outline-offset: 3px; }

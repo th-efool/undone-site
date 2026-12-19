@@ -88,7 +88,7 @@ export function RecommendationsStageView({
     void dispatchAction({ type: 'create_own_cohort' });
   };
 
-  // "Build my quest": start our own cohort, add the sources we found, and begin building in one tap.
+  // "Build my cohort": start our own cohort, add the sources we found, and begin building in one tap.
   const handleBuildFrom = async (items: FoundSource[]) => {
     if (!(await dispatchAction({ type: 'create_own_cohort' }))) return false;
     const videos = items.map(item => ({ url: item.url, label: item.title.slice(0, 300), mode: 'video_observation' as const }));

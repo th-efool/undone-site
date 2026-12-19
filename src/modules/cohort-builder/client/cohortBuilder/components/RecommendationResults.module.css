@@ -258,3 +258,37 @@
   .tileTitle { font-size: 17px !important; }
   .ownTitle { font-size: 18px !important; }
 }
+
+/* Reference C: sources left, optional join card right, one primary under the sources. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 640px; margin: 8px auto 0; align-items: start; }
+.layout[data-join] { grid-template-columns: minmax(0, 1.25fr) minmax(240px, 1fr); max-width: 900px; }
+.buildCol { display: flex; flex-direction: column; min-width: 0; }
+.buildCol .found { margin-top: 0; padding: 22px 24px 14px; border: 1px solid #ebe3d3; border-radius: 16px; background: #fffdf8; box-shadow: 0 10px 28px rgba(8, 20, 61, .06); }
+.buildCol .found ul { max-width: none; }
+.buildCol .found li { grid-template-columns: 26px minmax(0, 1fr) 20px; gap: 14px; padding: 12px 0; font-family: inherit; }
+.buildCol .found li:last-child { border-bottom: 0; }
+.foundText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.foundText strong { font-size: 15px; }
+.foundText span { font-size: 13px; }
+.primaryRow { position: relative; display: flex; justify-content: center; margin-top: 26px; }
+.primaryRow .buildBtn { height: 56px; padding: 0 34px; font-size: 17px; background: #0b1a52; box-shadow: 0 10px 22px rgba(8, 20, 61, .22); cursor: pointer; }
+.primaryRow .buildBtn:hover:not(:disabled) { background: #08143d; }
+.primaryRow .buildBtn:disabled { opacity: .6; cursor: progress; }
+.primaryRow .foundNote { position: absolute; top: 50%; left: calc(50% + 140px); right: auto; transform: translateY(-50%) rotate(-6deg); white-space: normal; width: 120px; line-height: 1.05; }
+.joinCard { display: flex; flex-direction: column; padding: 18px 18px 16px; border: 1px solid #ebe3d3; border-radius: 16px; background: #fffdf8; box-shadow: 0 10px 28px rgba(8, 20, 61, .06); }
+.joinEyebrow { margin: 0 0 14px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: #0b1747; }
+.joinCover { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #0b1747; }
+.joinCover img { object-fit: cover; }
+.joinTitle { margin: 14px 0 0; font-family: var(--font-playfair-display), Georgia, serif; font-size: 20px; font-weight: 600; line-height: 1.2; color: #0b1747; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.joinMeta { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: #5d6478; }
+.joinHint { margin: 4px 0 0; font-size: 12px; color: #8a8f9f; }
+.joinLink { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-family: var(--font-caveat-next), cursive; font-size: 24px; color: #1f2a8f; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1100px) { .primaryRow .foundNote { display: none; } }
+@media (max-width: 760px) {
+  .layout[data-join] { grid-template-columns: 1fr; }
+  .primaryRow { order: -1; margin: 18px 0 0; }
+  .buildCol .found { order: -2; }
+  .primaryRow .buildBtn { width: 100%; justify-content: center; }
+  .buildCol .found li span.foundText span { display: block; }
+}
+.joinDesc { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: #3b4466; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

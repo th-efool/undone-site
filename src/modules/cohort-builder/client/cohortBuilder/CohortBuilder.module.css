@@ -2962,7 +2962,7 @@ fieldset.formField button:hover:not(:disabled) {
 @media (max-width: 820px) { .collage .piece:nth-child(n+3) { display: none; } .collage .piece { scale: .6; } }
 .greetingActions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .greetingActions button { border-radius: 999px; padding: 8px 18px; font: 600 14px var(--font-manrope-next, sans-serif); border: 1.5px solid #1d3fd6; background: #fff; color: #1d3fd6; cursor: pointer; }
-.greetingActions button:first-child { background: #1d3fd6; color: #fff; }
+.greetingActions button:first-child { background: #0b1a52; color: #fff; }
 
 /* Reference side art: exact positions from the 1536x864 reference frame, scaled with the viewport */
 .collage .refArtLeft, .collage .refArtRight { position: absolute; top: 0; height: auto; max-width: none; transform: none; filter: none; opacity: 1; }
