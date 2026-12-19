@@ -418,3 +418,21 @@
 }
 .view > *:not(.header):not(.footer):not(.pastePanel) { width: 100%; max-width: 900px; margin-inline: auto; }
 @media (max-width: 720px) { .footer .footerReason { display: none; } .footer { padding: 8px; } }
+
+/* Reference paste bar: one line, link icon, inline Add; quiet text links under it. */
+.view .pastePanel { padding: 0; border: 0; background: none; box-shadow: none; max-width: 760px; gap: 10px; display: flex; flex-direction: column; align-items: center; }
+.pasteBar { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 8px 8px 18px; border: 1px solid #e3dbcb; border-radius: 14px; background: #fffdf8; box-shadow: 0 8px 22px rgba(8, 20, 61, .06); transition: border-color 150ms, box-shadow 150ms; }
+.pasteBar:focus-within { border-color: #1f2a8f; box-shadow: 0 0 0 4px rgba(31, 42, 143, .1); }
+.pastePanel[data-dragging] .pasteBar { border-style: dashed; border-color: #1f2a8f; }
+.pasteIcon { flex: 0 0 auto; color: #1f2a8f; }
+.view .pasteBar textarea { flex: 1; min-height: 0; height: 40px; max-height: 120px; padding: 9px 0; border: 0; background: none; box-shadow: none; resize: none; font-size: 15px; line-height: 22px; field-sizing: content; }
+.view .pasteBar textarea:focus-visible { outline: none; box-shadow: none; }
+.view .pasteBar .addSourceBtn { flex: 0 0 auto; height: 42px; padding: 0 24px; border-radius: 10px !important; font-weight: 600; }
+.pasteLinks { display: flex; gap: 22px; justify-content: center; }
+.pasteLinks .secondaryBtn { border: 0 !important; background: none !important; box-shadow: none !important; padding: 2px 0 !important; min-height: 0 !important; color: #0b1747 !important; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.pasteLinks .secondaryBtn svg { width: 15px; height: 15px; }
+.view .help { font-family: var(--font-playfair-display), Georgia, serif; font-size: 20px; color: #0b1747; }
+.footer[data-solo] { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 16px; }
+.footer[data-solo] .footerText { display: none; }
+.footer[data-solo] .primaryBtn { width: 100%; height: 58px; justify-content: center; gap: 10px; border-radius: 14px !important; font-size: 17px; box-shadow: 0 14px 30px rgba(8, 20, 61, .22); }
+.primaryBtn { display: inline-flex; align-items: center; gap: 8px; }

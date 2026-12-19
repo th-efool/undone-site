@@ -201,7 +201,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         rerender(<DiscoveryStageView workspace={wsWithSource} dispatchAction={dispatchAction} />);
       });
 
-      const build = screen.getByRole('button', { name: 'Build my cohort' }) as HTMLButtonElement;
+      const build = screen.getByRole('button', { name: /Build my cohort/ }) as HTMLButtonElement;
       expect(build.disabled).toBe(false);
       await act(async () => {
         fireEvent.click(build);

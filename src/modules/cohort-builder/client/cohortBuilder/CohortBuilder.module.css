@@ -3018,3 +3018,10 @@ fieldset.formField button:hover:not(:disabled) {
 
 /* Search wait: a full-width designed hero instead of a tiny status bubble. */
 .searchHeroRow { display: flex; justify-content: center; width: 100%; margin: 8px 0 24px; }
+
+/* Search wait edges: fixed to the viewport, under the chat column. */
+.searchArt { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.searchArt img { position: absolute; top: 0; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+.searchArt .refArtLeft { left: 0; object-position: left top; animation: edgeL 700ms cubic-bezier(.22, 1, .36, 1) both; }
+.searchArt .refArtRight { right: 0; object-position: right top; animation: edgeR 700ms cubic-bezier(.22, 1, .36, 1) both; }
+@media (max-width: 900px) { .searchArt { display: none; } }

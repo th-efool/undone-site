@@ -150,7 +150,9 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
           ? 'review'
           : journeyStep === 'published'
             ? 'live'
-            : 'rec';
+            : journeyStep === 'material_input' || journeyStep === 'discovery' || journeyStep === 'goal_setup'
+              ? 'sources'
+              : 'rec';
   const isRecommendationsSearching =
     journeyStep === 'recommendations' &&
     (!view?.recommendations ||
@@ -226,6 +228,21 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {layoutAnnouncement}
       </div>
+      {isRecommendationsSearching && hasEdgeArt && (
+        // The search wait runs in the chat layout, which has no canvas; give it its own reference edges.
+        <div className={styles.searchArt} aria-hidden="true">
+          {(['l', 'r'] as const).map(side => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={side}
+              className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
+              src={`/images/creation/ref-art/search-${side}.webp`}
+              alt=""
+              style={{ width: `calc(${REF_ART_BANDS.search[side]} / 1536 * 100vw)` }}
+            />
+          ))}
+        </div>
+      )}
       {!isCenteredChat && (
         <nav className={styles.paneNavigation} aria-label="Builder views">
           <button

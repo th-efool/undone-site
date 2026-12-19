@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { AlertCircle, Check, FileText, Code2, Globe, Loader2, NotebookPen, Sparkles, Trash2 } from 'lucide-react';
 import type { CohortSource } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { singleYoutubeVideo } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
 import styles from './MaterialStageView.module.css';
@@ -97,6 +97,38 @@ export interface SourceItemRowProps {
   onRemove: (sourceId: string) => void;
 }
 
+/** What the pipeline is doing with a source, in a few words. */
+function sourceStatus(source: CohortSource): { label: string; tone: 'busy' | 'ready' | 'problem' } {
+  switch (source.state) {
+    case 'ready': return { label: 'Ready', tone: 'ready' };
+    case 'failed': return { label: 'Couldn’t read', tone: 'problem' };
+    case 'stale': return { label: 'Needs a refresh', tone: 'problem' };
+    default: return { label: 'Reading…', tone: 'busy' };
+  }
+}
+
+function StatusLine({ source }: { source: CohortSource }) {
+  const status = sourceStatus(source);
+  const Icon = status.tone === 'ready' ? Check : status.tone === 'problem' ? AlertCircle : Loader2;
+  return (
+    <span className={styles.status} data-tone={status.tone}>
+      <Icon size={14} aria-hidden="true" className={status.tone === 'busy' ? styles.spin : undefined} /> {status.label}
+    </span>
+  );
+}
+
+/** Illustrated tile for sources without a video thumbnail. */
+function TypeTile({ source }: { source: CohortSource }) {
+  const kind = source.input?.kind;
+  const Icon = kind === 'pdf' || source.provenance?.pageCount !== undefined ? FileText
+    : kind === 'web' ? Globe : kind === 'github' ? Code2 : kind === 'generated_guide' ? Sparkles : NotebookPen;
+  return (
+    <span className={styles.typeTile} data-kind={kind ?? 'text'} aria-hidden="true">
+      <Icon size={30} strokeWidth={1.5} />
+    </span>
+  );
+}
+
 export const SourceItemRow = React.memo(function SourceItemRow({ source, index, busy, onRemove }: SourceItemRowProps) {
   const videoId = extractYoutubeVideoId(source);
   const title = source.label || `Source ${index + 1}`;
@@ -113,17 +145,16 @@ export const SourceItemRow = React.memo(function SourceItemRow({ source, index, 
             referrerPolicy="no-referrer"
           />
         ) : (
-          <span className={styles.fileIcon} aria-hidden="true">
-            {source.input?.kind === 'web' ? '↗' : '¶'}
-          </span>
+          <TypeTile source={source} />
         )}
-        <span className={styles.typeBadge}>{sourceBadge(source, videoId)}</span>
+        {videoId ? <span className={styles.ytBadge} aria-label="YouTube" /> : <span className={styles.typeBadge}>{sourceBadge(source, videoId)}</span>}
       </div>
       <div className={styles.cardBody}>
-        <small>{getSourceTypeBadge(source)}</small>
         <h3>{title}</h3>
+        <small>{getSourceTypeBadge(source)}</small>
       </div>
       <div className={styles.cardFooter}>
+        <StatusLine source={source} />
         <button
           type="button"
           disabled={busy}
@@ -131,7 +162,7 @@ export const SourceItemRow = React.memo(function SourceItemRow({ source, index, 
           title={`Remove “${title}”`}
           onClick={() => onRemove(source.id)}
         >
-          <Trash2 size={18} aria-hidden="true" />
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </div>
     </li>
