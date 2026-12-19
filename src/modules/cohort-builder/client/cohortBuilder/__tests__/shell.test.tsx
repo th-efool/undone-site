@@ -122,7 +122,7 @@ it('switches to chat when selecting a lesson for chat and allows returning to wo
   fireEvent.change(composer, { target: { value: 'Unsent question about consensus' } });
 
   // Switch to Questline tab where lessons are displayed
-  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
 
   // Select lesson for chat
   const discussBtn = screen.getByRole('button', { name: 'Discuss lesson 1, Consensus Basics, in chat' });

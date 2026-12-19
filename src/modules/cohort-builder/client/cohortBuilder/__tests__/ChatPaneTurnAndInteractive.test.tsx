@@ -304,7 +304,7 @@ describe('ChatPane & Interactive Linking (ISSUE-24)', () => {
     });
 
     // Tab should automatically switch to lessons
-    expect(screen.getByRole('button', { name: 'Lessons' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Moments' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Paxos & Consensus Basics')).toBeTruthy();
   });
 

@@ -48,3 +48,8 @@
   .shelf { padding: 0; width: 150px; justify-content: flex-end; }
   .card { width: 44px; margin-left: -22px; }
 }
+
+/* Narrow column (chat open, small laptops): title above its shelf; extra fanned cards clip at the edge. */
+.shelves { container-type: inline-size; }
+.shelf { min-width: 0; overflow: hidden; padding-left: 12px; padding-top: 4px; }
+@media (min-width: 721px) { @container (max-width: 600px) { .season { grid-template-columns: 1fr; gap: 10px; } } }

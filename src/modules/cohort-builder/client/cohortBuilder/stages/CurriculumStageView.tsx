@@ -19,6 +19,8 @@ import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder
 import { ReleasePanel } from '../components/ReleasePanel';
 import { BuilderDialog } from '../BuilderDialog';
 import styles from '../CohortBuilder.module.css';
+import details from './CohortDetails.module.css';
+import { thumbFor } from '../components/SeasonShelves';
 
 export interface CurriculumStageViewProps {
   workspace: CohortWorkspace;
@@ -290,7 +292,7 @@ export function CurriculumStageView({
 
   const title = deriveCohortTitle(workspace);
   const description = deriveCohortDescription(workspace);
-  const coverImage = workspace.presentation?.coverImage || '/images/hero-collage/real-galaxy.jpg';
+  const coverImage = workspace.presentation?.coverImage || thumbFor(title, workspace.intent);
   const outcomes = listValue(workspace.presentation?.learningOutcomes, [
     `Build practical mastery in ${title}`,
     `Complete ${workspace.lessons.length} focused lessons`,
@@ -449,80 +451,80 @@ export function CurriculumStageView({
         goLiveDisabled={Boolean(publishBlockedReason)}
       />
 
-      <h2 className={styles.editDetailsHeading}>Fine-tune the details</h2>
-      <section
-        className={styles.reviewHero}
-        style={{
-          backgroundImage: `linear-gradient(90deg, rgb(8 20 16 / 94%), rgb(20 69 42 / 82%)), url(${coverImage})`,
-        }}
-      >
-        <div className={styles.reviewHeroCopy}>
-          <div className={styles.editableHeading}>
-            <h1>{title}</h1>
-            <EditButton label="cohort title" onClick={() => open('title', title)} />
-          </div>
-          <div className={styles.editableHeading}>
-            <p>{description}</p>
-            <EditButton label="cohort description" onClick={() => open('description', description)} />
-          </div>
-          <div className={styles.reviewTags}>
-            {(workspace.presentation?.categories ?? []).map((category) => (
-              <span key={category}>{category}</span>
-            ))}
+      <section className={details.wrap} aria-labelledby="fine-tune-heading">
+        <h2 id="fine-tune-heading" className={details.heading}>
+          Fine-tune the <em>details</em>
+        </h2>
+        <p className={details.hint}>This is how your cohort page reads to learners.</p>
+
+        <div className={details.card}>
+          <figure className={details.cover}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={coverImage} alt="" />
+            <button
+              type="button"
+              className={details.coverBtn}
+              onClick={() => open('cover', workspace.presentation?.coverImage ?? '')}
+            >
+              <ImageIcon size={14} aria-hidden="true" /> Change cover
+            </button>
+          </figure>
+          <div className={details.copy}>
+            <div className={details.row}>
+              <h3 className={details.title}>{title}</h3>
+              <EditButton label="cohort title" onClick={() => open('title', title)} />
+            </div>
+            <div className={details.row}>
+              <p className={details.description}>{description}</p>
+              <EditButton label="cohort description" onClick={() => open('description', description)} />
+            </div>
+            {(workspace.presentation?.categories ?? []).length > 0 && (
+              <ul className={details.tags}>
+                {(workspace.presentation?.categories ?? []).map((category) => (
+                  <li key={category}>{category}</li>
+                ))}
+              </ul>
+            )}
+            <p className={details.pacing}>
+              {workspace.dailyMinutes} min a day · {workspace.lessons.length} moments
+            </p>
           </div>
         </div>
-        <div className={styles.coverEdit}>
-          <ImageIcon size={16} aria-hidden="true" />
-          <EditButton label="cover image" onClick={() => open('cover', workspace.presentation?.coverImage ?? '')} />
-        </div>
+
+        <nav className={details.tabs} aria-label="Cohort preview pages">
+          <button type="button" aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => setTab('overview')}>
+            Overview
+          </button>
+          <button type="button" aria-current={tab === 'lessons' ? 'page' : undefined} onClick={() => setTab('lessons')}>
+            Moments
+          </button>
+        </nav>
       </section>
 
-      <nav className={styles.reviewTabs} aria-label="Cohort preview pages">
-        <button
-          type="button"
-          aria-current={tab === 'overview' ? 'page' : undefined}
-          onClick={() => setTab('overview')}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          aria-current={tab === 'lessons' ? 'page' : undefined}
-          onClick={() => setTab('lessons')}
-        >
-          Lessons
-        </button>
-      </nav>
-
       {tab === 'overview' ? (
-        <div className={styles.reviewPreviewGrid}>
-          <section className={styles.reviewPanel}>
-            <h2>About this cohort</h2>
-            <p className={styles.reviewCopy}>{description}</p>
-            <div className={styles.editableHeading}>
-              <h2>What you’ll learn</h2>
+        <div className={details.grid}>
+          <section className={details.panel}>
+            <div className={details.row}>
+              <h3>What you’ll learn</h3>
               <EditButton label="learning outcomes" onClick={() => open('outcomes', outcomes.join('\n'))} />
             </div>
-            <ul className={styles.previewList}>
+            <ul className={details.list}>
               {outcomes.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
           </section>
-          <aside className={styles.reviewPanel}>
-            <div className={styles.editableHeading}>
-              <h2>Before you begin</h2>
+          <section className={details.panel}>
+            <div className={details.row}>
+              <h3>Before you begin</h3>
               <EditButton label="requirements" onClick={() => open('requirements', requirements.join('\n'))} />
             </div>
-            <ul className={styles.previewList}>
+            <ul className={details.list}>
               {requirements.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <p className={styles.previewPacing}>
-              {workspace.dailyMinutes} minutes per day · {workspace.lessons.length} lessons
-            </p>
-          </aside>
+          </section>
         </div>
       ) : (
         <section className={styles.reviewPanel} id="creation-review-lessons">

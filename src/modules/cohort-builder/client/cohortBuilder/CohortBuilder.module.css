@@ -2987,3 +2987,26 @@ fieldset.formField button:hover:not(:disabled) {
   .page[data-layout='split'] .assistantBubble, .page[data-layout='split'] .userBubble { font-size: 14px; }
   .page[data-layout='split'] .composerArea { padding: 10px 16px 18px; }
 }
+
+/* Ask Undone: a chat column docked on the left (desktop); the cohort slides right to make room. */
+@media (min-width: 821px) {
+  .page[data-layout='split'] .rail {
+    left: 0; right: auto; top: 0; bottom: 0;
+    width: clamp(340px, 30vw, 440px); height: 100dvh;
+    border-radius: 0; border: 0; border-right: 1px solid rgb(11 23 71 / 10%);
+    background: #fffdf8; box-shadow: 18px 0 48px -32px rgba(8, 20, 61, .35);
+    transform: translateX(-100%); transform-origin: left center;
+  }
+  .page[data-layout='split'][data-pane='chat'] .rail { transform: none; }
+  .page[data-layout='split'] .rail::before { display: none; }
+  .page[data-layout='split'] .brandHeader { justify-content: flex-start; padding: 26px 24px 14px; border-bottom: 1px solid rgb(11 23 71 / 8%); }
+  .page[data-layout='split'] .sheetTitle { font: 500 24px/1.2 var(--font-playfair-display), Georgia, serif; letter-spacing: 0; text-transform: none; color: #0b1747; }
+  .page[data-layout='split'] .messages { padding: 16px 22px; }
+  .page[data-layout='split'] .canvas { transition: margin-left 320ms cubic-bezier(.22, 1, .36, 1); }
+  .page[data-layout='split'][data-pane='chat'] .canvas { margin-left: clamp(340px, 30vw, 440px); }
+  .page[data-layout='split'][data-pane='chat'] .collage { display: none; }
+  .page[data-layout='split'][data-pane='chat'] .paneNavigation { display: none; }
+}
+@media (min-width: 821px) and (prefers-reduced-motion: reduce) {
+  .page[data-layout='split'] .canvas { transition: none; }
+}

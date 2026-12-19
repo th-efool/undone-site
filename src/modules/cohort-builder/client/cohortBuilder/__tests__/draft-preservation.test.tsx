@@ -20,7 +20,7 @@ describe('final preview edit preservation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit cohort description' }));
     const editor = screen.getByRole('textbox', { name: 'Description' });
     fireEvent.change(editor, { target: { value: 'My unsaved public copy' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).value).toBe('My unsaved public copy');
   });
 

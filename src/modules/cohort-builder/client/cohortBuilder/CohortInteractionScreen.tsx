@@ -48,17 +48,31 @@ interface InnerBuilderScreenProps {
  * Wraps a transport so the screen can ask the store for a fresh server snapshot.
  * Closing the live event stream makes the store resnapshot (getWorkspace) and reopen it,
  * which is the store's own recovery path, so nothing is applied locally.
+ * Commit events at or below the revision the view already holds lose their snapshot, so replaying
+ * history (older events carried whole snapshots, newer ones may not) can never roll the view back.
  */
-export function withSnapshotRefresh<View>(base: InteractionTransport<View>): {
+export function withSnapshotRefresh<View>(base: InteractionTransport<View>, initialRevision = 0): {
   transport: InteractionTransport<View>;
   refresh: () => void;
 } {
   let restart: (() => void) | null = null;
+  let heldRevision = initialRevision;
   const transport: InteractionTransport<View> = {
     ...base,
     openEvents(cursor, onEvent, onClose) {
       let closed = false;
-      const closeBase = base.openEvents(cursor, onEvent, () => {
+      const guarded: typeof onEvent = (event) => {
+        const e = event as { type?: string; revision?: number; payload?: { snapshot?: unknown } & Record<string, unknown> };
+        if (e.type === 'workspace.committed' && e.revision !== undefined && e.payload?.snapshot !== undefined) {
+          if (e.revision <= heldRevision) {
+            const { snapshot: _stale, ...payload } = e.payload;
+            return onEvent({ ...e, payload } as unknown as typeof event);
+          }
+          heldRevision = e.revision;
+        }
+        onEvent(event);
+      };
+      const closeBase = base.openEvents(cursor, guarded, () => {
         if (closed) return;
         closed = true;
         onClose();
@@ -392,7 +406,7 @@ export function CohortInteractionScreen({
 }: CohortInteractionScreenProps) {
   const logger = useMemo(() => devLogger.scoped('CohortInteractionScreen'), []);
   const { data: session, status } = useSession();
-  const refreshable = useMemo(() => withSnapshotRefresh(createCohortTransport(workspaceId)), [workspaceId]);
+  const refreshable = useMemo(() => withSnapshotRefresh(createCohortTransport(workspaceId), initialRevision), [workspaceId, initialRevision]);
 
   const store = useMemo(() => {
     logger.info(`Initializing interaction store for workspace ${workspaceId} at Rev #${initialRevision ?? 0}`);

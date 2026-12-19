@@ -25,7 +25,7 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   it('shows exactly Overview and Lessons without final-step source or community administration', () => {
     renderPreview();
     expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Lessons' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Moments' })).toBeTruthy();
     expect(screen.queryByText(/Source material/i)).toBeNull();
     expect(screen.queryByText(/Community/i)).toBeNull();
     expect(screen.queryByText(/About the creator/i)).toBeNull();
@@ -43,7 +43,7 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   it('edits the pinned lesson title deliberately and opens the real public publish flow', async () => {
     const dispatchAction = vi.fn(async () => true);
     renderPreview(dispatchAction);
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Lesson title' }), { target: { value: 'Quorum reasoning' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
