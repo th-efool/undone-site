@@ -12,6 +12,7 @@ import { stageSuggestions } from './chat-suggestions';
 import { buildVariedSearchSummary } from './chat-progress-variations';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
+import { SearchingHero } from './components/SearchingHero';
 import { ProcessingChecklist } from './stages/ProcessingChecklist';
 import dynamic from 'next/dynamic';
 import { ChatMarkdown as StaticChatMarkdown } from './components/ChatMarkdown';
@@ -474,7 +475,11 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     asksAboutBackground,
   });
 
-  const renderSearchActivityBubble = () => (
+  const renderSearchActivityBubble = () => isRecommendationsSearching ? (
+    <div key="cohort-search-activity-bubble" className={styles.searchHeroRow}>
+      <SearchingHero goal={goal || initialUserText} />
+    </div>
+  ) : (
     <div
       key="cohort-search-activity-bubble"
       className={`${styles.messageRow} ${styles.messageAssistant}`}
@@ -483,14 +488,7 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     >
       <AssistantAvatar />
       <div className={styles.assistantBubble}>
-        {isRecommendationsSearching ? (
-          <div className={styles.thinkingContainer}>
-            <ThinkingDots />
-            <span className={styles.thinkingLabel}>Searching for cohorts that match your goal…</span>
-          </div>
-        ) : (
-          searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />
-        )}
+        {searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />}
       </div>
     </div>
   );

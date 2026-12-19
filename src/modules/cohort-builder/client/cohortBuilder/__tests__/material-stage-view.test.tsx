@@ -74,7 +74,7 @@ function setup(ws: CohortWorkspace, result: boolean | ((a: any) => boolean | Pro
 }
 
 async function paste(value: string) {
-  const box = screen.getByLabelText('Paste a link or text');
+  const box = screen.getByLabelText('Paste a link or your notes');
   await act(async () => {
     fireEvent.change(box, { target: { value } });
   });
@@ -97,8 +97,8 @@ describe('Sources view (material_input)', () => {
 
   it('offers one smart paste box, a working upload, and Find for me', () => {
     const { container } = setup(workspaceWith());
-    expect(screen.getByRole('heading', { level: 1, name: 'Add your material' })).toBeTruthy();
-    expect(screen.getByLabelText('Paste a link or text').tagName).toBe('TEXTAREA');
+    expect(screen.getByRole('heading', { level: 1, name: 'Your sources' })).toBeTruthy();
+    expect(screen.getByLabelText('Paste a link or your notes').tagName).toBe('TEXTAREA');
     const upload = screen.getByRole('button', { name: 'Upload a file' });
     expect(upload.hasAttribute('disabled')).toBe(false);
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -186,7 +186,7 @@ describe('Sources view (material_input)', () => {
 
     cleanup();
     setup(workspaceWith({ sources: [...sources, note('src-99')] }));
-    expect((screen.getByLabelText('Paste a link or text') as HTMLTextAreaElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Paste a link or your notes') as HTMLTextAreaElement).disabled).toBe(true);
     expect(screen.getByText(/the most a cohort can hold/)).toBeTruthy();
   });
 
@@ -202,7 +202,7 @@ describe('Sources view (material_input)', () => {
         }}
       />
     );
-    fireEvent.change(screen.getByLabelText('Paste a link or text'), { target: { value: 'https://example.com/once' } });
+    fireEvent.change(screen.getByLabelText('Paste a link or your notes'), { target: { value: 'https://example.com/once' } });
     const add = screen.getByRole('button', { name: 'Add' });
     await act(async () => {
       fireEvent.click(add);

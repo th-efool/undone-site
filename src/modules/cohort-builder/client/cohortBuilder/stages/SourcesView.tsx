@@ -176,7 +176,7 @@ export function SourcesFooter({ label, disabledReason, busy, onPrimary, secondar
             {disabledReason}
           </p>
         ) : (
-          <p className={styles.footerReason}>We’ll turn your sources into short lessons. You can review everything before it goes live.</p>
+          <p className={styles.footerReason}>We’ll cut your sources into 60–240 s moments. You review everything before it goes live.</p>
         )}
         {secondary && (
           <button type="button" className={styles.linkBtn} disabled={busy} onClick={secondary.onClick}>
@@ -535,10 +535,10 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
   return (
     <section className={styles.view} aria-label="Your sources">
       <header className={styles.header}>
-        <p className={styles.eyebrow}>{intent ? `Goal: ${intent}` : 'Your cohort'}</p>
-        <h1>{mode === 'find' ? 'Find material for your goal' : 'Add your material'}</h1>
+        <p className={styles.eyebrow}>{intent || 'Your cohort'}</p>
+        <h1>{mode === 'find' ? <>Find your <em>sources</em></> : <>Your <em>sources</em></>}</h1>
         <p className={styles.help}>
-          Paste links or your own notes, upload a PDF, or let us find videos for you. Add as many as you like.
+          We cut these into 60–240 s moments. Paste links or notes, upload a PDF, or let us find videos.
         </p>
       </header>
 
@@ -561,10 +561,10 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
           if (files.length) void addFiles(files);
         }}
       >
-        <label htmlFor={pasteId}>Paste a link or text</label>
+        <label htmlFor={pasteId} className={styles.pasteLabel}>Paste a link or your notes</label>
         <textarea
           id={pasteId}
-          rows={3}
+          rows={2}
           value={draft}
           disabled={runner.busy || atCapacity}
           aria-describedby={hintId}

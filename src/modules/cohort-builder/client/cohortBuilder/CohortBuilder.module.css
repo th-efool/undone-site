@@ -3015,3 +3015,6 @@ fieldset.formField button:hover:not(:disabled) {
 @media (min-width: 1181px) {
   .page[data-layout='split'] .workspace.reviewWorkspace { padding-left: max(40px, calc(13vw - 60px)); padding-right: max(40px, calc(7vw - 20px)); }
 }
+
+/* Search wait: a full-width designed hero instead of a tiny status bubble. */
+.searchHeroRow { display: flex; justify-content: center; width: 100%; margin: 8px 0 24px; }

@@ -393,3 +393,28 @@
     transform: none;
   }
 }
+
+/* Editorial pass (reference C): centered serif header, compact paste card, floating footer bar. */
+.view { max-width: 960px; }
+.header { align-items: center; text-align: center; gap: 10px; padding-top: 8px; }
+.eyebrow { font-size: 13px; letter-spacing: .32em; text-transform: uppercase; color: #0b1747; }
+.header h1 { font-family: var(--font-playfair-display), Georgia, serif; font-weight: 500; font-size: clamp(40px, 4.6vw, 60px); line-height: 1.05; color: #0b1747; }
+.header h1 em { color: #1f2a8f; font-style: italic; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.help { max-width: 52ch; font-size: 15px; color: #4b5370; }
+.pastePanel { max-width: 720px; width: 100%; margin: 0 auto; padding: 18px 20px; border: 1px solid #ebe3d3; border-radius: 16px; background: #fffdf8; box-shadow: 0 10px 28px rgba(8, 20, 61, .06); }
+.pasteLabel { font-size: 13px; font-weight: 700; color: #0b1747; }
+.pastePanel textarea { border-radius: 12px; border-color: #e3dbcb; background: #fff; }
+.pastePanel .hint { font-size: 12px; }
+.addSourceBtn { border-radius: 999px !important; background: #0b1a52 !important; color: #fff !important; }
+.added h2 { font-family: var(--font-playfair-display), Georgia, serif; font-size: 22px; font-weight: 500; color: #0b1747; }
+.footer {
+  bottom: 18px; margin: 12px auto 18px; width: min(720px, 100%); padding: 12px 12px 12px 24px;
+  border: 1px solid #ebe3d3; border-radius: 999px; background: #fffdf8; box-shadow: 0 14px 34px rgba(8, 20, 61, .12);
+}
+.primaryBtn { border-radius: 999px !important; background: #0b1a52 !important; height: 50px; padding: 0 28px !important; }
+@media (max-width: 720px) {
+  .header { align-items: flex-start; text-align: left; }
+  .footer { width: auto; margin: 8px 0 12px; border-radius: 18px; padding: 12px; bottom: 84px; }
+}
+.view > *:not(.header):not(.footer):not(.pastePanel) { width: 100%; max-width: 900px; margin-inline: auto; }
+@media (max-width: 720px) { .footer .footerReason { display: none; } .footer { padding: 8px; } }

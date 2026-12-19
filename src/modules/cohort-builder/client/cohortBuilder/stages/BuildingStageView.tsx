@@ -87,7 +87,7 @@ const STATUS_TEXT: Record<StageStatus['status'], string> = {
 const HEADINGS: Record<BuildState, { title: React.ReactNode; subtitle: string }> = {
   running: {
     title: <>Building your <em>cohort…</em></>,
-    subtitle: 'We’re reading your material and shaping it into short lessons. This usually takes a few minutes.',
+    subtitle: 'We’re reading your material and cutting it into 60–240 s moments. This usually takes a few minutes.',
   },
   complete: {
     title: <>Your cohort is <em>ready</em></>,
