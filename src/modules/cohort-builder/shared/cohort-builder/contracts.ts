@@ -393,8 +393,10 @@ function planCohortActionTransition(state: CohortWorkspace, actionInput: unknown
         current.step = 'material_input';
         return navigationResult('Material stage opened with existing sources.');
       }
-      current.step = 'starting_point';
-      return navigationResult('Starting point opened.');
+      // No "how do you want to begin" fork: building your own goes straight to finding material.
+      current.branch = 'find_material';
+      current.step = 'discovery';
+      return navigationResult('Discovery opened.');
     }
     if (['starting_point', 'material_input', 'discovery', 'goal_setup', 'ready', 'review'].includes(current.step)) {
       return navigationResult('Starting point already active.');

@@ -190,15 +190,9 @@ describe('Checkpoint 2: Journey Stages & Selectors', () => {
 
       render(<RecommendationsStageView workspace={ws} dispatchAction={dispatchAction} />);
 
-      expect(screen.getByText('A new path starts here.')).toBeDefined();
-      expect(
-        screen.getByText(
-          'No matching public cohorts were found. Be the first to create a cohort for this intent and start learning with a community.'
-        )
-      ).toBeDefined();
-      expect(screen.getByText('Bring like-minded learners')).toBeDefined();
-      expect(screen.getByText('Organize your learning')).toBeDefined();
-      expect(screen.getByText('Build in public (or keep it private)')).toBeDefined();
+      // No public match: same layout as matches, with only the "Build mine" tile.
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('way in');
+      expect(screen.getByRole('button', { name: 'Create your own cohort' })).toBeDefined();
 
       const createOwnBtn = screen.getByRole('button', { name: /Create your own cohort/i });
       fireEvent.click(createOwnBtn);
@@ -325,7 +319,7 @@ describe('Checkpoint 2: Journey Stages & Selectors', () => {
       // Stepper navigation is hidden
       expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
       // Recommendations empty state is rendered
-      expect(screen.getByText('A new path starts here.')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Create your own cohort' })).toBeDefined();
     });
 
     it('hides stepper navigation and renders starting point stage view when step is starting_point', () => {

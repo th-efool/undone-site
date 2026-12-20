@@ -1,0 +1,104 @@
+.shelves { display: flex; flex-direction: column; gap: 22px; }
+.season { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: end; position: relative; padding-bottom: 18px; }
+.season::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 12px;
+  background: linear-gradient(#f4ecdf, #e6dac6); border-radius: 2px;
+  box-shadow: 0 10px 16px rgba(90, 60, 20, .16); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 100%);
+}
+.label { align-self: start; padding-top: 12px; }
+.label p { margin: 0; font-family: var(--font-playfair-display), Georgia, serif; font-size: 22px; color: #0b1747; }
+.label p span { margin: 0 4px; }
+.label em { font-style: italic; }
+.label small { display: block; margin-top: 6px; font-size: 13px; color: #6b7590; }
+.shelf { display: flex; padding: 0 0 6px; }
+.card {
+  flex: 0 0 auto; width: 66px; margin: 0 0 0 -10px; padding: 3px; background: #fff; border-radius: 6px;
+  box-shadow: -2px 4px 10px rgba(8, 20, 61, .16);
+  transform: rotate(calc(-4deg + var(--i) * .3deg));
+  animation: shelfIn 520ms cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(var(--s) * 160ms + var(--i) * 45ms);
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+.card:first-child { margin-left: 0; }
+.card:nth-child(n+8) { width: 54px; margin-left: -40px; }
+.card:hover { transform: translateY(-12px) rotate(0); z-index: 3; }
+.card img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
+@keyframes shelfIn { from { opacity: 0; transform: translateX(-30px) rotate(-12deg); } }
+@media (max-width: 720px) {
+  .season { grid-template-columns: 1fr auto; padding: 12px 0; }
+  .season::after { display: none; }
+  .label p em { display: none; }
+  .card { width: 34px; margin-left: -18px; }
+  .card:nth-child(n+7) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+.label p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 16px; }
+@media (max-width: 720px) {
+  .season { grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid #ece6dc; }
+  .label { padding-top: 0; }
+  .label p { font-size: 18px; -webkit-line-clamp: 1; }
+}
+
+@media (max-width: 720px) {
+  .season { grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid #ece6dc; }
+  .season::after { content: '›'; position: static; display: block; width: auto; height: auto; background: none; box-shadow: none; font-size: 26px; color: #0b1747; text-align: right; }
+  .label { padding: 0; }
+  .label p { font-family: var(--font-manrope-next), sans-serif; font-size: 17px; font-weight: 500; -webkit-line-clamp: 1; }
+  .label p em, .label p span { display: none; }
+  .shelf { padding: 0; width: 150px; justify-content: flex-end; }
+  .card { width: 44px; margin-left: -22px; }
+}
+
+/* Narrow column (chat open, small laptops): title above its shelf; extra fanned cards clip at the edge. */
+.shelves { container-type: inline-size; }
+.shelf { min-width: 0; overflow: hidden; padding-left: 12px; padding-top: 4px; }
+@media (min-width: 721px) { @container (max-width: 600px) { .season { grid-template-columns: 1fr; gap: 10px; } } }
+
+/* Margin note pinned to its season: just past the last card, arrow curling back to the shelf. */
+.note {
+  position: absolute; top: 50%; left: min(calc(236px + var(--shelf-w) + 64px), calc(100cqw + 24px)); width: 140px;
+  transform: translateY(-50%) rotate(-6deg); transform-origin: left center;
+  font-family: var(--font-caveat-next), var(--font-caveat), cursive; font-size: 21px; line-height: 1.1; color: #1f2a8f;
+  animation: noteIn 600ms 500ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.note::before {
+  content: ''; position: absolute; right: calc(100% + 8px); top: 55%; width: 44px; height: 18px;
+  border: 2px solid currentColor; border-color: transparent transparent currentColor currentColor;
+  border-radius: 0 0 0 26px; transform: rotate(8deg);
+}
+.note::after {
+  content: ''; position: absolute; right: calc(100% + 46px); top: calc(55% + 9px); width: 8px; height: 8px;
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+@keyframes noteIn { from { opacity: 0; transform: translateY(-40%) rotate(-10deg); } }
+@media (max-width: 1100px) { .note { display: none; } }
+@media (max-width: 720px) { .note { display: none; } }
+@media (prefers-reduced-motion: reduce) { .note { animation: none; } }
+
+/* Desktop: title on one line above a shelf of larger polaroids (review reference C). */
+@media (min-width: 721px) {
+  .season { grid-template-columns: 1fr; gap: 12px; padding-bottom: 20px; }
+  .label { padding-top: 0; }
+  .label p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0; font-size: 23px; }
+  .label small { display: inline; margin: 0 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+  .card { width: 92px; padding: 5px; border-radius: 4px; }
+  .card img { aspect-ratio: 4 / 5; border-radius: 2px; }
+  .card:nth-child(n+8) { width: 54px; margin-left: -40px; }
+  .note { top: auto; bottom: 34px; transform: rotate(-6deg); left: min(calc(var(--shelf-w) + 60px), calc(100cqw - 150px)); }
+}
+/* Season chips: moments and minutes, icon + number (text is the accessible total). */
+.chips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid #e4ddd0; border-radius: 999px; background: #fffdf9; font-size: 12px; font-weight: 600; color: #0b1a52; white-space: nowrap; }
+.chips svg { color: #1f2a8f; flex: 0 0 auto; }
+/* Duration strip: one segment per moment, width proportional to its seconds. */
+.strip { grid-column: 2; display: flex; gap: 2px; height: 5px; margin: 6px 0 4px; }
+.strip i { flex-basis: 0; min-width: 2px; border-radius: 2px; background: #1f2a8f; opacity: .75; }
+.strip i:nth-child(even) { background: #0b1a52; }
+@media (max-width: 720px) {
+  .chips { margin-top: 4px; }
+  .strip { grid-column: 1 / -1; margin-top: 8px; }
+}
+/* Tablet: label above its strip so the season name never squeezes to "Se…". */
+@media (min-width: 721px) { .season { grid-template-columns: 1fr !important; gap: 10px; } }
+@media (min-width: 721px) { .season > .label, .season > .shelf, .season > .strip { grid-column: 1 !important; } .season > .shelf, .season > .strip { grid-row: 2; } }
+.note { display: none; }

@@ -25,7 +25,7 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   it('shows exactly Overview and Lessons without final-step source or community administration', () => {
     renderPreview();
     expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Lessons' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Moments' })).toBeTruthy();
     expect(screen.queryByText(/Source material/i)).toBeNull();
     expect(screen.queryByText(/Community/i)).toBeNull();
     expect(screen.queryByText(/About the creator/i)).toBeNull();
@@ -43,15 +43,16 @@ describe('Journey Checkpoint 5: editable final preview', () => {
   it('edits the pinned lesson title deliberately and opens the real public publish flow', async () => {
     const dispatchAction = vi.fn(async () => true);
     renderPreview(dispatchAction);
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Lesson title' }), { target: { value: 'Quorum reasoning' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'edit_lesson', lessonId: 'lesson-1', title: 'Quorum reasoning' }), [{ kind: 'lesson', id: 'lesson-1', version: 0 }]));
-    fireEvent.click(screen.getByRole('button', { name: /^Publish$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Go live/ }));
     expect(screen.getByRole('dialog', { name: 'Publish cohort' })).toBeTruthy();
     // Private by default; public is an explicit opt-in.
-    expect((screen.getByRole('checkbox', { name: /Also publish publicly/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('radio', { name: /Just me/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: /Everyone/ }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
   });
 });

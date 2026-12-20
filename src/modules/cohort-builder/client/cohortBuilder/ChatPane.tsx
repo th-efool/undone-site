@@ -12,6 +12,7 @@ import { stageSuggestions } from './chat-suggestions';
 import { buildVariedSearchSummary } from './chat-progress-variations';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
+import { SearchingHero } from './components/SearchingHero';
 import { ProcessingChecklist } from './stages/ProcessingChecklist';
 import dynamic from 'next/dynamic';
 import { ChatMarkdown as StaticChatMarkdown } from './components/ChatMarkdown';
@@ -440,7 +441,11 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
 
   const searchSummaryMarkdown = useMemo(
     () =>
-      buildVariedSearchSummary({
+      step !== 'recommendations' && step !== 'chat'
+        ? `Your feed for **${goal || initialUserText}** is on the canvas. Tell me what to change: add or trim moments, reorder seasons, or pull in a link.`
+        : recommendations?.status === 'ready' && (recommendations?.items?.length ?? 0) === 0
+        ? `Nobody has started **${goal || initialUserText}** yet, so we'll build it. The sources are ready: hit **Build my cohort**, or tell me what to cover first.`
+        : buildVariedSearchSummary({
         goal: goal || initialUserText,
         step,
         status: recommendations?.status,
@@ -470,7 +475,11 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     asksAboutBackground,
   });
 
-  const renderSearchActivityBubble = () => (
+  const renderSearchActivityBubble = () => isRecommendationsSearching ? (
+    <div key="cohort-search-activity-bubble" className={styles.searchHeroRow}>
+      <SearchingHero goal={goal || initialUserText} />
+    </div>
+  ) : (
     <div
       key="cohort-search-activity-bubble"
       className={`${styles.messageRow} ${styles.messageAssistant}`}
@@ -479,14 +488,7 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     >
       <AssistantAvatar />
       <div className={styles.assistantBubble}>
-        {isRecommendationsSearching ? (
-          <div className={styles.thinkingContainer}>
-            <ThinkingDots />
-            <span className={styles.thinkingLabel}>Searching for cohorts that match your goal…</span>
-          </div>
-        ) : (
-          searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />
-        )}
+        {searchSummaryMarkdown && <ChatMarkdown content={searchSummaryMarkdown} />}
       </div>
     </div>
   );
@@ -714,6 +716,19 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
                 >
                   <RotateCcw size={11} aria-hidden="true" /> Retry
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!hasAssistantMessage && !sending && !showSearchActivityBubble && !failedTurn && (
+          <div className={`${styles.messageRow} ${styles.messageAssistant}`} data-greeting="true">
+            <AssistantAvatar />
+            <div className={styles.assistantBubble}>
+              <p>Tell me what to change. I can add or trim moments, reorder seasons, or pull in a link.</p>
+              <div className={styles.greetingActions}>
+                <button type="button" onClick={() => void handleSend('Add more moments on the basics')}>More on the basics</button>
+                <button type="button" onClick={() => void handleSend('Make each moment shorter')}>Shorter moments</button>
               </div>
             </div>
           </div>

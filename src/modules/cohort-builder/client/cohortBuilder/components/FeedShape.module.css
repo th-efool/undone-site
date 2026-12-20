@@ -1,0 +1,101 @@
+.feed { position: relative; padding: 0 8px 20px; }
+.display { margin: 0 0 22px; font-family: var(--font-playfair-display), Georgia, serif; font-size: clamp(42px, 4.6vw, 64px); line-height: 1; letter-spacing: -.02em; color: #0b1747; }
+.display em { font-style: italic; color: #1f2a8f; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.grid { position: relative; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 54px; align-items: start; }
+.phone {
+  position: relative; aspect-ratio: 9 / 19.5; border-radius: 30px; overflow: hidden; background: #1c2333;
+  border: 8px solid #1c2333; box-shadow: 0 30px 60px rgba(8, 20, 61, .25); animation: phoneIn 700ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.phone img { position: absolute; inset: 0; width: 100%; height: 76%; object-fit: cover; border-radius: 22px 22px 0 0; }
+.progress { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; gap: 6px; }
+.progress i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .45); }
+.progress i:first-child { background: #fff; }
+.caption {
+  position: absolute; left: 8%; right: 8%; top: 62%; padding: 14px 14px; background: #fbf6ec; text-align: center;
+  font-family: var(--font-playfair-display), Georgia, serif; font-size: 20px; line-height: 1.15; color: #0b1747;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .2); clip-path: polygon(0 4%, 100% 0, 99% 96%, 1% 100%);
+}
+.swipe { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; font-size: 13px; }
+.goLive:hover:not(:disabled) { transform: translateY(-2px); }
+@keyframes phoneIn { from { opacity: 0; transform: translateY(30px) rotate(-3deg); } }
+@media (max-width: 820px) {
+  .display { font-size: 38px; }
+  .grid { grid-template-columns: 1fr; gap: 24px; }
+  .phone { aspect-ratio: 16 / 10; border-width: 0; border-radius: 14px; }
+  .phone img { height: 100%; border-radius: 0; }
+  .caption { top: auto; bottom: 18px; background: none; color: #fff; text-align: left; box-shadow: none; clip-path: none; }
+  .swipe, .progress { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
+.grid { grid-template-columns: 230px minmax(0, 1fr); }
+.phone { max-height: 470px; aspect-ratio: 9 / 17.5; }
+.caption::before { content: attr(data-title); }
+@media (max-width: 820px) {
+  .grid { grid-template-columns: 1fr; }
+  .phone { max-height: none; }
+}
+
+/* Android: matches the phone reference (no frame, wide moment card, rows, centred Go live) */
+.tagline { display: none; }
+@media (max-width: 720px) {
+  .feed { padding: 0 2px 110px; }
+  .display { font-size: 40px; margin: 6px 0 6px; }
+  .tagline { display: block; margin: 0 0 16px; font-family: var(--font-caveat-next), cursive; font-size: 21px; line-height: 1.05; color: #0b1747; max-width: 12ch; }
+  .grid { grid-template-columns: 1fr; gap: 18px; }
+  .phone { aspect-ratio: 16 / 10; max-height: none; border: 0; border-radius: 14px; box-shadow: 0 14px 28px rgba(8, 20, 61, .18); }
+  .phone img { height: 100%; border-radius: 0; }
+  .phone::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(8, 20, 61, .72)); }
+  .caption { z-index: 1; top: auto; left: 14px; right: 40%; bottom: 14px; padding: 0; background: none; color: #fff; text-align: left; box-shadow: none; clip-path: none; font-size: 19px; }
+  .swipe, .progress { display: none; }
+}
+
+/* One launch action, sitting with the content it launches. */
+.side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.launch {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  max-width: 640px; padding: 22px 26px;
+  background: #fffdf8; border: 1px solid #ebe3d3; border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(8, 20, 61, .07);
+}
+.launch[data-blocked] { background: #fff8ef; border-color: #efd8b4; }
+.launchCopy { min-width: 0; }
+.launchCopy h3 {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  font-family: var(--font-playfair-display), Georgia, serif; font-size: 23px; font-weight: 500; color: #0b1747;
+}
+.launchCopy h3 svg { color: #1f2a8f; flex: 0 0 auto; }
+.launch[data-blocked] h3 svg { color: #b25b12; }
+.launchCopy ul { list-style: none; margin: 12px 0 0; padding: 0 0 0 4px; display: grid; gap: 7px; }
+.launchCopy li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #3b4466; }
+.launchCopy li svg { color: #1f2a8f; flex: 0 0 auto; }
+.launchCopy p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #5a4a36; }
+.fix { border: 0; padding: 0; background: none; color: #1f2a8f; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.goLive {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 10px;
+  height: 52px; padding: 0 30px; border: 0; border-radius: 999px;
+  background: #0b1a52; color: #fff; font-size: 17px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 10px 22px rgba(8, 20, 61, .22); transition: transform 120ms, background 120ms;
+}
+.goLive:hover:not(:disabled) { transform: translateY(-2px); background: #08143d; }
+.goLive:disabled { background: #9aa0b6; box-shadow: none; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .side { gap: 20px; }
+  .launch { flex-direction: column; align-items: stretch; gap: 16px; padding: 18px; }
+  .goLive { justify-content: center; height: 54px; }
+}
+@media (prefers-reduced-motion: reduce) { .goLive { transition: none; } }
+/* Check chips: icon + a few words, wrapping on small phones. */
+.launchCopy ul.checks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+.checks li { padding: 5px 11px; border: 1px solid #dfe3f3; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: #0b1a52; gap: 6px; }
+/* Page pacing chips under the cohort title. */
+.pacing { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pacing li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid #e4ddd0; border-radius: 999px; background: #fffdf9; font-size: 13px; font-weight: 600; color: #0b1a52; }
+.pacing svg { color: #1f2a8f; flex: 0 0 auto; }
+/* Tablet: the wide preview card stays a card, not a full-screen image. */
+@media (max-width: 820px) { .phone { max-height: 300px; aspect-ratio: auto; height: min(300px, 40vw); } }
+/* Laptop: narrower phone, one-line headline, so the shelves get the room. */
+@media (min-width: 821px) and (max-width: 1500px) {
+  .grid { grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
+  .phone { max-height: 400px; }
+  .display { font-size: clamp(34px, 3.4vw, 48px); }
+}

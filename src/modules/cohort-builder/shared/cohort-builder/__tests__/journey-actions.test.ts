@@ -185,7 +185,7 @@ describe('Cohort Journey: Old snapshots compatibility', () => {
 
     const plan = planCohortAction(emptyLegacy, { type: 'create_own_cohort' }, ctx);
     expect(plan.nextState.journey).toBeDefined();
-    expect(plan.nextState.journey?.step).toBe('starting_point');
+    expect(plan.nextState.journey?.step).toBe('discovery');
     expect(plan.nextState.journey?.processingStarted).toBe(false);
   });
 });
@@ -210,14 +210,14 @@ describe('Cohort Journey: New initial state', () => {
 });
 
 describe('Cohort Journey: Step transitions & prerequisites', () => {
-  it('transitions recommendations -> starting_point via create_own_cohort', () => {
+  it('transitions recommendations -> discovery via create_own_cohort (no starting-point fork)', () => {
     const ws = initialCohort('Learn Python');
     const ctx = createActionContext();
 
     const plan = planCohortAction(ws, { type: 'create_own_cohort' }, ctx);
-    expect(plan.nextState.journey?.step).toBe('starting_point');
-    expect(plan.nextState.journey?.branch).toBeNull();
-    expect(plan.summary).toBe('Starting point opened.');
+    expect(plan.nextState.journey?.step).toBe('discovery');
+    expect(plan.nextState.journey?.branch).toBe('find_material');
+    expect(plan.summary).toBe('Discovery opened.');
   });
 
   it('handles create_own_cohort idempotently or rejects if in invalid step', () => {
@@ -773,7 +773,7 @@ describe('Cohort Journey: Concurrency & CAS guarantees', () => {
 
     // First action succeeds
     const res1 = planCohortAction(ws, { type: 'create_own_cohort' }, ctx0);
-    expect(res1.nextState.journey?.step).toBe('starting_point');
+    expect(res1.nextState.journey?.step).toBe('discovery');
 
     // Duplicate action attempting to replay revision 0 when workspace is at revision 1
     const ctxStale = createActionContext({ expectedRevision: 0, currentRevision: 1 });
@@ -1175,12 +1175,12 @@ describe('Cohort Journey: Detailed Source & Discovery Edge Cases', () => {
       expect(plan.nextState.processing).toEqual(ws.processing);
     });
 
-    it('create_own_cohort from chat step opens starting_point', () => {
+    it('create_own_cohort from chat step opens discovery', () => {
       const ws = initialCohort('Topic');
       ws.journey!.step = 'chat';
       const ctx = createActionContext({ actionId: 'create-own' });
       const plan = planCohortAction(ws, { type: 'create_own_cohort' }, ctx);
-      expect(plan.nextState.journey?.step).toBe('starting_point');
+      expect(plan.nextState.journey?.step).toBe('discovery');
     });
 
     it('adds client-extracted PDF source with ready state directly', () => {

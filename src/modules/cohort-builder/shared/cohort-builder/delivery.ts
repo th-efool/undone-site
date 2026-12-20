@@ -131,19 +131,61 @@ export const deliverySourceId = (cohortId: string, sourceId: string): string =>
   `${cohortId}_src_${sourceId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
 /** Stable source grouping shared by the editable preview and delivery. */
+/** A source earns its own season only with enough moments to fill one; thinner sources share a season. */
+const MIN_MOMENTS_PER_SOURCE_SEASON = 3;
+
+/** Source labels are raw titles ("How X works? 🇮🇳 #shorts | Channel"): keep the readable part. */
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/** Shouted titles become title case; in mixed titles only long all-caps words (not short acronyms) calm down. */
+function tameCaps(line: string): string {
+  const letters = line.replace(/[^\p{L}]/gu, '');
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  const shouting = letters.length > 0 && upper / letters.length > 0.6;
+  return line.replace(/\p{L}+/gu, (word, offset: number) => {
+    if (shouting) {
+      const lower = word.toLowerCase();
+      return offset > 0 && SMALL_WORDS.has(lower) ? lower : lower[0].toUpperCase() + lower.slice(1);
+    }
+    return /^\p{Lu}{5,}$/u.test(word) ? word[0] + word.slice(1).toLowerCase() : word;
+  });
+}
+
+export function cleanSeasonTitle(label: string): string {
+  const cleaned = label
+    .replace(/#[\p{L}\p{N}_]+/gu, '')
+    .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{200D}]/gu, '')
+    .split(/\s[|–—-]\s/)[0]
+    .replace(/\s*[([][^)\]]*[)\]]/g, '')
+    .replace(/^(.{12,}?):\s.*$/, '$1')
+    .replace(/^free\s+/i, '')
+    .replace(/^.*$/, line => tameCaps(line))
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/[\s?!.,:;|–—-]+$/u, '');
+  return cleaned || label.trim();
+}
+
 export function getCohortSeasonGroups(workspace: CohortWorkspace, lessons = workspace.lessons) {
   const sourceMap = new Map(workspace.sources.map(source => [source.id, source]));
-  if (workspace.sources.length <= 1) return [{ key: 'main', title: 'Season 1: Core Curriculum', lessons }];
+  const single = [{ key: 'main', title: cleanSeasonTitle(workspace.title || workspace.intent || 'Core Curriculum'), lessons }];
+  if (workspace.sources.length <= 1) return single;
   const groups = new Map<string, { key: string; title: string; lessons: typeof lessons }>();
   const chunkMap = new Map(workspace.chunks.map(chunk => [chunk.id, chunk]));
   for (const lesson of lessons) {
     const sourceId = lesson.sourceChunkIds.map(id => chunkMap.get(id)?.sourceId).find(Boolean) ?? 'general';
     const source = sourceMap.get(sourceId);
-    const group = groups.get(sourceId) ?? { key: sourceId, title: source ? `Part: ${source.label}` : 'Core Questline', lessons: [] };
+    const group = groups.get(sourceId) ?? { key: sourceId, title: source ? cleanSeasonTitle(source.label) : 'Core Questline', lessons: [] };
     group.lessons.push(lesson);
     groups.set(sourceId, group);
   }
-  return [...groups.values()];
+  const all = [...groups.values()];
+  // Seasons of one or two moments read as empty shelves: fold thin sources into one shared season.
+  const full = all.filter(group => group.lessons.length >= MIN_MOMENTS_PER_SOURCE_SEASON);
+  const thin = all.filter(group => group.lessons.length < MIN_MOMENTS_PER_SOURCE_SEASON);
+  if (full.length === 0) return single;
+  if (thin.length === 0) return full;
+  return [...full, { key: 'more', title: 'More to explore', lessons: thin.flatMap(group => group.lessons) }];
 }
 
 function extractYoutubeVideoId(input?: string | null): string | null {
@@ -253,7 +295,9 @@ export function projectCohortToLearnerDelivery(
         const sourceChunks = workspace.chunks.filter(item => item.sourceId === chunk.sourceId && item.sourceVersion === chunk.sourceVersion)
           .sort((a, b) => a.start - b.start);
         const sourceChunkIndex = sourceChunks.findIndex(item => item.id === chunk.id);
-        const interval = deriveChunkVideoInterval(chunk, source, sourceChunkIndex, sourceChunks.length, 15, sourceChunks);
+        // Overlap only leads into the next part of this lesson: a video moment ends where the next moment starts.
+        const nextInLesson = lesson.sourceChunkIds.includes(sourceChunks[sourceChunkIndex + 1]?.id ?? '');
+        const interval = deriveChunkVideoInterval(chunk, source, sourceChunkIndex, sourceChunks.length, nextInLesson ? 15 : 0, sourceChunks);
         const { startSeconds, endSeconds } = interval;
 
         const formatTs = (sec: number) => {
@@ -312,7 +356,10 @@ export function projectCohortToLearnerDelivery(
       title: lesson.title,
       objective: lesson.objective,
       order: lessonIndex,
-      durationSeconds: isVideo ? Math.max(1, ...deliveryChunks.map(chunk => chunk.endSeconds ?? 0)) : estimatedLessonSeconds,
+      // A video moment lasts its own segment, not the video up to its end.
+      durationSeconds: isVideo
+        ? Math.max(1, Math.max(0, ...deliveryChunks.map(chunk => chunk.endSeconds ?? 0)) - Math.min(...deliveryChunks.map(chunk => chunk.startSeconds ?? 0)))
+        : estimatedLessonSeconds,
       lessonType: isVideo ? 'VIDEO' : 'ARTICLE',
       videoId: detectedVideoId,
       videoUrl,

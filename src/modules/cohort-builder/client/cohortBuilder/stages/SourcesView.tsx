@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, Plus, Search, Upload } from 'lucide-react';
+import { Check, Plus, Search, Upload, Link2, ArrowRight } from 'lucide-react';
 import type { CohortAction, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import type { EntityRef } from 'interaction-builder/core';
 import type { YouTubeSearchItem } from '@/src/app/api/import/youtube/search/route';
@@ -169,15 +169,13 @@ export interface SourcesFooterProps {
 export function SourcesFooter({ label, disabledReason, busy, onPrimary, secondary }: SourcesFooterProps) {
   const reasonId = useId();
   return (
-    <footer className={styles.footer}>
+    <footer className={styles.footer} data-solo={!disabledReason && !secondary ? 'true' : undefined}>
       <div className={styles.footerText}>
         {disabledReason ? (
           <p id={reasonId} className={styles.footerReason}>
             {disabledReason}
           </p>
-        ) : (
-          <p className={styles.footerReason}>We’ll turn your sources into short lessons. You can review everything before it goes live.</p>
-        )}
+        ) : null}
         {secondary && (
           <button type="button" className={styles.linkBtn} disabled={busy} onClick={secondary.onClick}>
             {secondary.label}
@@ -191,7 +189,7 @@ export function SourcesFooter({ label, disabledReason, busy, onPrimary, secondar
         aria-describedby={disabledReason ? reasonId : undefined}
         onClick={onPrimary}
       >
-        {label}
+        {label} <ArrowRight size={17} aria-hidden="true" />
       </button>
     </footer>
   );
@@ -535,10 +533,10 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
   return (
     <section className={styles.view} aria-label="Your sources">
       <header className={styles.header}>
-        <p className={styles.eyebrow}>{intent ? `Goal: ${intent}` : 'Your cohort'}</p>
-        <h1>{mode === 'find' ? 'Find material for your goal' : 'Add your material'}</h1>
+        <p className={styles.eyebrow}>{intent || 'Your cohort'}</p>
+        <h1>{mode === 'find' ? <>Find your <em>sources</em></> : <>Your <em>sources</em></>}</h1>
         <p className={styles.help}>
-          Paste links or your own notes, upload a PDF, or let us find videos for you. Add as many as you like.
+          We cut these into 60–240 s moments
         </p>
       </header>
 
@@ -561,31 +559,34 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
           if (files.length) void addFiles(files);
         }}
       >
-        <label htmlFor={pasteId}>Paste a link or text</label>
-        <textarea
-          id={pasteId}
-          rows={3}
-          value={draft}
-          disabled={runner.busy || atCapacity}
-          aria-describedby={hintId}
-          placeholder="https://youtube.com/…  or  https://an-article.com  or paste your notes"
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void submitPaste();
-            }
-          }}
-        />
-        <p id={hintId} className={styles.hint}>
+        <div className={styles.pasteBar}>
+          <Link2 size={18} className={styles.pasteIcon} aria-hidden="true" />
+          <label htmlFor={pasteId} className={styles.srOnly}>Paste a link or your notes</label>
+          <textarea
+            id={pasteId}
+            rows={1}
+            value={draft}
+            disabled={runner.busy || atCapacity}
+            aria-describedby={hintId}
+            placeholder="Paste a link or your notes"
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submitPaste();
+              }
+            }}
+          />
+            <button type="submit" className={styles.addSourceBtn} disabled={runner.busy || atCapacity || !draft.trim()}>
+            {runner.busy ? 'Adding…' : 'Add'}
+          </button>
+        </div>
+        <p id={hintId} className={atCapacity ? styles.hint : styles.srOnly}>
           {atCapacity
             ? `You’ve reached ${MAX_SOURCES} sources, the most a cohort can hold. Remove one to add another.`
             : 'YouTube videos and playlists, web articles, or plain text. Press Enter to add, Shift+Enter for a new line. You can also drop a PDF or text file here.'}
         </p>
-        <div className={styles.pasteActions}>
-          <button type="submit" className={styles.addSourceBtn} disabled={runner.busy || atCapacity || !draft.trim()}>
-            {runner.busy ? 'Adding…' : 'Add'}
-          </button>
+        <div className={styles.pasteLinks}>
           <FileUploadButton disabled={runner.busy || atCapacity} onFiles={files => void addFiles(files)} />
           {!findOpen && (
             <button type="button" className={styles.secondaryBtn} onClick={() => setFindOpen(true)}>
@@ -623,7 +624,7 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
       )}
 
       <SourcesFooter
-        label="Build my cohort"
+        label={sources.length ? `${sources.length} ${sources.length === 1 ? 'source' : 'sources'} · Build my cohort` : 'Build my cohort'}
         busy={runner.busy}
         disabledReason={disabledReason}
         onPrimary={() => void build()}

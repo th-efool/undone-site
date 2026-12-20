@@ -91,7 +91,7 @@ describe('grounded cohort workspace UI', () => {
       lessons: [{ id: 'lesson', version: 1, title: 'Pinned lesson', objective: 'Original', sourceChunkIds: [], pinned: true }] }));
     fake.actions = []; fake.succeeds = false;
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit lesson 1' })));
     const input = screen.getByRole('textbox', { name: 'Lesson title' });
     fireEvent.change(input, { target: { value: 'Unsaved lesson title' } });
@@ -115,7 +115,7 @@ describe('grounded cohort workspace UI', () => {
       processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: 'fp', error: null },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     expect(screen.getByText('Show source passages')).toBeDefined();
     expect(screen.getByText(/at 01:05–02:05/)).toBeDefined();
   });
@@ -143,7 +143,7 @@ describe('grounded cohort workspace UI', () => {
       processing: { status: 'ready', stage: 'done', generation: 1, sourceFingerprint: 'fp', error: null },
     }));
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     expect(screen.getByText('Show source passages')).toBeDefined();
     expect(screen.getByText(/src\/consensus\.ts lines 10–25/)).toBeDefined();
     expect(screen.getByRole('link', { name: 'Open source' }).getAttribute('href')).toBe('https://github.com/sidequesthq/undone');
@@ -268,7 +268,7 @@ describe('grounded cohort workspace UI', () => {
       expect(li.getAttribute('data-complete')).toBe('false');
     });
     expect(screen.getByText(/Rebuild the cohort before publishing/)).toBeDefined();
-    expect((screen.getByRole('button', { name: /Publish/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Go live/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('failed processing does not show subsequent steps complete', () => {

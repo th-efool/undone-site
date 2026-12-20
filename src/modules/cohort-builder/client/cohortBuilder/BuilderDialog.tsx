@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './CohortBuilder.module.css';
 
 export interface BuilderDialogProps {
@@ -45,13 +46,15 @@ export function BuilderDialog({ label, onClose, children, backdrop = false, clas
     </div>
   );
   if (!backdrop) return card;
-  return (
+  // Portal to <body> so no transformed or z-indexed ancestor can trap the backdrop under the header.
+  return createPortal(
     <div
       className={styles.modalBackdrop}
       role="presentation"
       onMouseDown={event => { if (event.target === event.currentTarget) close.current(); }}
     >
       {card}
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ status: 'authenticated', replace: vi.fn(), ref
 const router = { replace: mocks.replace, refresh: mocks.refresh };
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: mocks.status }), signOut: mocks.signOut }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-vi.mock('../authShowcase/authShowcase', () => ({ default: () => null }));
+vi.mock('../authStory/AuthStory', () => ({ AuthStory: () => null }));
 vi.mock('../authForm/authForm', () => ({ AuthForm: () => <div>Sign-in actions</div> }));
 beforeEach(() => { vi.clearAllMocks(); mocks.status = 'authenticated'; });
 afterEach(cleanup);

@@ -109,3 +109,8 @@
     font-size: 15px;
   }
 }
+
+/* Navy primary, as in the reference. */
+.button:not(.secondary) { gap: 10px; min-height: 54px; background: #08143d; border-color: #08143d; font-size: 16px; box-shadow: 0 10px 22px rgba(8, 20, 61, 0.22); }
+.button:not(.secondary):hover:not(:disabled) { background: #0b1a52; }
+.button:not(.secondary):disabled { background: #08143d; border-color: #08143d; opacity: 0.45; box-shadow: none; }

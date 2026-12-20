@@ -20,7 +20,7 @@ afterEach(cleanup);
 describe('honest authentication actions', () => {
   it('renders interactive sign-up form with enabled controls', () => {
     render(<AuthForm returnTo="/quest/new?q=rendering" />);
-    const submitBtn = screen.getByRole('button', { name: 'Create Account' });
+    const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByPlaceholderText('you@email.com') as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByPlaceholderText('At least 6 characters') as HTMLInputElement).disabled).toBe(false);
@@ -39,12 +39,10 @@ describe('honest authentication actions', () => {
 
     render(<AuthForm returnTo="/messages" />);
 
-    fireEvent.change(screen.getByPlaceholderText('Alex Rivers'), { target: { value: 'New User' } });
-    fireEvent.change(screen.getByPlaceholderText('alex_rivers'), { target: { value: 'newuser' } });
     fireEvent.change(screen.getByPlaceholderText('you@email.com'), { target: { value: 'newuser@undone.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'Secret123!' } });
 
-    const submitBtn = screen.getByRole('button', { name: 'Create Account' });
+    const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(submitBtn);
 
@@ -53,8 +51,6 @@ describe('honest authentication actions', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'New User',
-          username: 'newuser',
           email: 'newuser@undone.com',
           password: 'Secret123!',
         }),
@@ -80,7 +76,7 @@ describe('honest authentication actions', () => {
     fireEvent.change(screen.getByPlaceholderText('you@email.com'), { target: { value: 'user_alpha@undone.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'Password123!' } });
 
-    const submitBtn = screen.getByRole('button', { name: 'Create Account' });
+    const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -93,17 +89,25 @@ describe('honest authentication actions', () => {
   it.each([{ ok: false, error: 'CredentialsSignin' }, undefined])('keeps failed guest sign-in on the page with a visible error: %s', async result => {
     mocks.signIn.mockResolvedValue(result);
     render(<AuthForm returnTo="/quest/new?q=rendering" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('could not create a saved account'));
     expect(mocks.replace).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: 'Continue as Guest' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Continue as guest' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('says sign-in is unavailable when the account service is down', async () => {
+    mocks.signIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin', code: 'unavailable' });
+    render(<AuthForm returnTo="/quest/new?q=rendering" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map(a => a.textContent).join(' ')).toContain('Sign-in is unavailable right now'));
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it('serializes guest sign-in and resumes the local learning query only after success', async () => {
     let finish!: (value: { ok: boolean }) => void;
     mocks.signIn.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
     render(<AuthForm returnTo="/quest/new?q=rendering" />);
-    const button = screen.getByRole('button', { name: 'Continue as Guest' });
+    const button = screen.getByRole('button', { name: 'Continue as guest' });
     fireEvent.click(button); fireEvent.click(button);
     expect(mocks.signIn).toHaveBeenCalledOnce();
     expect(mocks.signIn).toHaveBeenCalledWith('credentials', { email: 'guest@undone.com', redirect: false, redirectTo: '/quest/new?q=rendering' });
@@ -114,7 +118,7 @@ describe('honest authentication actions', () => {
 
   it('shows network failures without navigating', async () => {
     mocks.signIn.mockRejectedValue(new Error('network'));
-    render(<AuthForm />); fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
+    render(<AuthForm />); fireEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Sign-in is unavailable'));
     expect(mocks.replace).not.toHaveBeenCalled();
   });
@@ -127,11 +131,11 @@ describe('honest authentication actions', () => {
     const loginToggle = screen.getByRole('button', { name: 'Log in' });
     fireEvent.click(loginToggle);
 
-    const idInput = screen.getByPlaceholderText(/e\.g\. user_alpha/);
+    const idInput = screen.getByPlaceholderText('Email or username');
     const passInput = screen.getByPlaceholderText('••••••••');
     
     // Find the submit button
-    const submitBtn = screen.getByRole('button', { name: 'Log In' });
+    const submitBtn = screen.getByRole('button', { name: /^Log in/i });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(idInput, { target: { value: 'user_alpha' } });
@@ -160,10 +164,10 @@ describe('honest authentication actions', () => {
     const loginToggle = screen.getByRole('button', { name: 'Log in' });
     fireEvent.click(loginToggle);
 
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. user_alpha/), { target: { value: 'user_alpha' } });
+    fireEvent.change(screen.getByPlaceholderText('Email or username'), { target: { value: 'user_alpha' } });
     fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'WrongPass' } });
     
-    const submitBtn = screen.getByRole('button', { name: 'Log In' });
+    const submitBtn = screen.getByRole('button', { name: /^Log in/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -174,14 +178,14 @@ describe('honest authentication actions', () => {
 
   it('allows toggling between Log In and Sign Up using the footer link', () => {
     render(<AuthForm returnTo="/home" />);
-    expect(screen.getByRole('button', { name: 'Create Account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
 
     // Click footer link to switch to login
-    fireEvent.click(screen.getByRole('button', { name: 'Log in instead →' }));
-    expect(screen.getByRole('button', { name: 'Log In' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(screen.getByRole('button', { name: /^Log in/i })).toBeTruthy();
 
     // Click footer link to switch back to signup
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account →' }));
-    expect(screen.getByRole('button', { name: 'Create Account' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
   });
 });

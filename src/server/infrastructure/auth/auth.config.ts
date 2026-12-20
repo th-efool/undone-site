@@ -1,5 +1,5 @@
 // src/server/infrastructure/auth/auth.config.ts
-import NextAuth from 'next-auth';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import { decode as defaultDecode } from 'next-auth/jwt';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import GitHub from 'next-auth/providers/github';
@@ -10,6 +10,11 @@ import { configureRequestOriginAuth } from './auth.environment';
 import { getGuestAccount } from './guestAccount';
 import { getCachedJwt, setCachedJwt } from './jwtCache';
 import { verifyPassword } from './password';
+
+/** The database did not answer, so no account could be checked or made: tell the form, not just 'wrong details'. */
+class AccountStoreUnavailable extends CredentialsSignin {
+  code = 'unavailable';
+}
 
 configureRequestOriginAuth();
 
@@ -77,7 +82,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         } catch {
           console.warn('[auth] Credentials sign-in could not resolve a database account.');
-          return null;
+          throw new AccountStoreUnavailable();
         }
       },
     }),

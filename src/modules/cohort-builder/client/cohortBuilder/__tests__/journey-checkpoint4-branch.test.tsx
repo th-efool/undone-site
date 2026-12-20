@@ -162,7 +162,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
     it('1. Automatically searches videos and playlists for the saved goal and offers Add buttons', async () => {
       await render$(createDiscoveryWorkspace());
 
-      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Find your sources/i })).toBeTruthy();
       expect(screen.getByText('Raft Consensus Explained')).toBeTruthy();
       expect(screen.getByText('MIT 6.824 Distributed Systems Playlist')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Add Raft Consensus Explained' })).toBeTruthy();
@@ -201,7 +201,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         rerender(<DiscoveryStageView workspace={wsWithSource} dispatchAction={dispatchAction} />);
       });
 
-      const build = screen.getByRole('button', { name: 'Build my cohort' }) as HTMLButtonElement;
+      const build = screen.getByRole('button', { name: /Build my cohort/ }) as HTMLButtonElement;
       expect(build.disabled).toBe(false);
       await act(async () => {
         fireEvent.click(build);
@@ -230,14 +230,14 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
   });
 
   describe('CohortWorkspacePane integration', () => {
-    it('4. Renders DiscoveryStageView and top Starting point nav when journey.step is discovery', async () => {
+    it('4. Renders DiscoveryStageView without a starting-point fork when journey.step is discovery', async () => {
       fake.state = createDiscoveryWorkspace();
       await act(async () => {
         render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
       });
 
-      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
-      expect(screen.getByRole('navigation', { name: 'Starting point' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Find your sources/i })).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Starting point' })).toBeNull();
       expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
     });
 
@@ -247,7 +247,7 @@ describe('Checkpoint 4: Journey Branch UI Suite (Discovery YouTube +/-, Workspac
         render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
       });
 
-      expect(screen.getByRole('heading', { level: 1, name: /Find material for your goal/i })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Find your sources/i })).toBeTruthy();
       expect(screen.queryByRole('list', { name: 'Creation journey progress' })).toBeNull();
     });
   });

@@ -118,37 +118,11 @@ describe('Checkpoint 3: Client MaterialStageView & Workspace Pane Suite', () => 
     expect(screen.getByRole('button', { name: 'Build my cohort' })).toBeTruthy();
   });
 
-  it('10. CohortWorkspacePane: renders top starting point tabs without a separate back arrow', async () => {
+  it('10. CohortWorkspacePane: shows no starting-point fork above the sources', () => {
     fake.state = createMaterialWorkspace();
     render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-
-    const tab1 = screen.getByRole('button', { name: 'I already have material' });
-    const tab2 = screen.getByRole('button', { name: 'Start with a goal' });
-
-    expect(tab1).toBeTruthy();
-    expect(tab2).toBeTruthy();
-    expect(tab1.getAttribute('aria-pressed')).toBe('true');
-
-    expect(screen.queryByRole('button', { name: 'Back to starting point' })).toBeNull();
-    await act(async () => {
-      fireEvent.click(tab1);
-    });
-    expect(fake.actions).toEqual([]);
-  });
-
-  it('11. CohortWorkspacePane: switches starting point tab with one choose_starting_point action', async () => {
-    fake.state = createMaterialWorkspace();
-    render(<CohortWorkspacePane onSelectLessonForChat={() => undefined} />);
-
-    const tabFind = screen.getByRole('button', { name: 'Start with a goal' });
-    await act(async () => {
-      fireEvent.click(tabFind);
-    });
-
-    expect(fake.actions).toEqual([{
-      type: 'choose_starting_point',
-      choice: 'find_material',
-    }]);
+    expect(screen.queryByRole('navigation', { name: 'Starting point' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I already have material' })).toBeNull();
   });
 
   it('12. CohortWorkspacePane: suppresses stepper nav during material_input stage', () => {

@@ -22,13 +22,13 @@ import {
 } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-view';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
-import startingStyles from './components/StartingPoint.module.css';
 
 import { UnderstandingStageView } from './stages/UnderstandingStageView';
 import { ChunkingStageView } from './stages/ChunkingStageView';
 import { AnalysisStageView } from './stages/AnalysisStageView';
 import { AssemblyStageView } from './stages/AssemblyStageView';
 import { CurriculumStageView } from './stages/CurriculumStageView';
+import { ReadyStageView } from './stages/ReadyStageView';
 import { IntakeStageView } from './stages/IntakeStageView';
 import { RecommendationsStageView } from './stages/RecommendationsStageView';
 import { StartingPointStageView } from './stages/StartingPointStageView';
@@ -41,7 +41,6 @@ import {
   type BuilderStage,
 } from './stage-selectors';
 
-import { ReadyStageView } from './stages/ReadyStageView';
 import { PublicationStageView } from './stages/PublicationStageView';
 
 /** Plain-language step names (the shared view model already uses learner-facing labels). */
@@ -68,9 +67,12 @@ interface CohortWorkspacePaneProps {
   onNavigateToDestination?: (url: string) => void;
   /** Layout-only switch to the chat; never changes the cohort's journey. */
   onReturnToChat?: () => void;
+  /** Opens the Ask Undone sheet without leaving the canvas. */
+  onAskUndone?: () => void;
   /** Called after the server accepted a release so the host can refresh the snapshot. */
   onReleased?: (receipt: CohortReleaseReceipt) => void;
 }
+
 
 export function CohortWorkspacePane(props: CohortWorkspacePaneProps) {
   const interactionState = useInteractionState<CohortWorkspace>();
@@ -89,6 +91,7 @@ function InnerCohortWorkspacePane({
   onSelectLessonForChat,
   onNavigateToDestination,
   onReturnToChat,
+  onAskUndone,
   onReleased,
 }: CohortWorkspacePaneProps) {
   const drafts = useCohortDrafts();
@@ -248,42 +251,6 @@ function InnerCohortWorkspacePane({
         </div>
       )}
 
-      {(effectiveStage === 'material_input' ||
-        effectiveStage === 'discovery' ||
-        effectiveStage === 'goal_setup') && (
-        <nav aria-label="Starting point" className={startingStyles.compact}>
-          {[
-            {
-              value: 'have_material' as const,
-              label: 'I already have material',
-              active: effectiveStage === 'material_input',
-            },
-            {
-              value: 'find_material' as const,
-              label: 'Start with a goal',
-              active:
-                effectiveStage === 'discovery' ||
-                effectiveStage === 'goal_setup',
-            },
-          ].map(choice => (
-            <button
-              key={choice.value}
-              type="button"
-              aria-pressed={choice.active}
-              onClick={() => {
-                if (choice.active) return;
-                void dispatchAction({
-                  type: 'choose_starting_point',
-                  choice: choice.value,
-                });
-              }}
-            >
-              {choice.label}
-            </button>
-          ))}
-        </nav>
-      )}
-
       {/* Stage Specific Views */}
       {effectiveStage === 'recommendations' && (
         <RecommendationsStageView
@@ -347,14 +314,7 @@ function InnerCohortWorkspacePane({
         />
       )}
       {effectiveStage === 'ready' && (
-        <ReadyStageView
-          workspace={workspace}
-          dispatchAction={dispatchAction}
-          workspaceId={workspaceId}
-          revision={interactionState?.revision}
-          onNavigateToDestination={onNavigateToDestination}
-          onReleased={onReleased}
-        />
+        <ReadyStageView workspace={workspace} dispatchAction={dispatchAction} onAskUndone={onAskUndone} />
       )}
       {(effectiveStage === 'curriculum' || effectiveStage === 'review') && (
         <CurriculumStageView

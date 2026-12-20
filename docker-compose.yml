@@ -1,0 +1,15 @@
+# Local Postgres copy of the remote database for development (see npm run db:pull).
+services:
+  db:
+    image: postgres:17
+    container_name: undone-db
+    environment:
+      POSTGRES_USER: undone
+      POSTGRES_PASSWORD: undone
+      POSTGRES_DB: undone
+    ports:
+      - "54329:5432"
+    volumes:
+      - undone-db:/var/lib/postgresql/data
+volumes:
+  undone-db:

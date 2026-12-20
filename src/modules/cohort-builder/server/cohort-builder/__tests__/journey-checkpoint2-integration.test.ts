@@ -763,7 +763,7 @@ describe('Checkpoint 2: Cohort Journey End-to-End Integration Suite', () => {
 
     const repo = createPostgresInteractionRepository(prismaBridge);
 
-    // 1. create_own_cohort: recommendations -> starting_point
+    // 1. create_own_cohort: recommendations -> discovery (no starting-point fork)
     await repo.commitAction({
       workspaceId,
       ownerId,
@@ -781,8 +781,8 @@ describe('Checkpoint 2: Cohort Journey End-to-End Integration Suite', () => {
 
     let wsRow = (await db.query<any>(`SELECT "snapshot", "revision" FROM "interaction_workspaces" WHERE "id" = $1`, [workspaceId])).rows[0];
     let ws = cohortWorkspaceSchema.parse(typeof wsRow.snapshot === 'string' ? JSON.parse(wsRow.snapshot) : wsRow.snapshot);
-    expect(ws.journey?.step).toBe('starting_point');
-    expect(ws.journey?.branch).toBeNull();
+    expect(ws.journey?.step).toBe('discovery');
+    expect(ws.journey?.branch).toBe('find_material');
     expect(ws.journey?.processingStarted).toBe(false);
     expect(wsRow.revision).toBe(1);
 

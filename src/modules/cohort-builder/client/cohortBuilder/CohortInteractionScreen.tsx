@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, PanelLeftClose, PanelLeftOpen, Play, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, Play, X } from 'lucide-react';
 import { InteractionProvider } from '@/src/client/interaction/provider';
 import { createInteractionStore, type InteractionTransport } from 'interaction-builder/client';
 import { devLogger } from '@/src/shared/lib/dev-logger';
@@ -23,6 +23,7 @@ import { ChatPane } from './ChatPane';
 import { CohortWorkspacePane } from './CohortWorkspacePane';
 import { playUrlFor } from './components/ReleasePanel';
 import styles from './CohortBuilder.module.css';
+import { REF_ART_BANDS } from './components/collagePieces';
 import { createCohortTransport } from './transport';
 
 interface AttachedEntity {
@@ -47,17 +48,31 @@ interface InnerBuilderScreenProps {
  * Wraps a transport so the screen can ask the store for a fresh server snapshot.
  * Closing the live event stream makes the store resnapshot (getWorkspace) and reopen it,
  * which is the store's own recovery path, so nothing is applied locally.
+ * Commit events at or below the revision the view already holds lose their snapshot, so replaying
+ * history (older events carried whole snapshots, newer ones may not) can never roll the view back.
  */
-export function withSnapshotRefresh<View>(base: InteractionTransport<View>): {
+export function withSnapshotRefresh<View>(base: InteractionTransport<View>, initialRevision = 0): {
   transport: InteractionTransport<View>;
   refresh: () => void;
 } {
   let restart: (() => void) | null = null;
+  let heldRevision = initialRevision;
   const transport: InteractionTransport<View> = {
     ...base,
     openEvents(cursor, onEvent, onClose) {
       let closed = false;
-      const closeBase = base.openEvents(cursor, onEvent, () => {
+      const guarded: typeof onEvent = (event) => {
+        const e = event as { type?: string; revision?: number; payload?: { snapshot?: unknown } & Record<string, unknown> };
+        if (e.type === 'workspace.committed' && e.revision !== undefined && e.payload?.snapshot !== undefined) {
+          if (e.revision <= heldRevision) {
+            const { snapshot: _stale, ...payload } = e.payload;
+            return onEvent({ ...e, payload } as unknown as typeof event);
+          }
+          heldRevision = e.revision;
+        }
+        onEvent(event);
+      };
+      const closeBase = base.openEvents(cursor, guarded, () => {
         if (closed) return;
         closed = true;
         onClose();
@@ -89,7 +104,6 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
   const dispatchAction = useDispatchAction<CohortAction>();
   const [attachedEntity, setAttachedEntity] = useState<AttachedEntity | null>(null);
   const [pane, setPane] = useState<'chat' | 'workspace'>('workspace');
-  const [collapsed, setCollapsed] = useState(false);
   // Layout-only: show the centered chat without touching the cohort's journey.
   const [chatFocus, setChatFocus] = useState(false);
   const [unreadChat, setUnreadChat] = useState(false);
@@ -122,6 +136,26 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
   const view = state.view;
   const journeyStep = view?.journey?.step;
+  // Each screen keeps its own scrapbook edges, cut from its reference art.
+  // Only travel/language topics have edge art so far; other topics keep the general collage.
+  const isTravel = /travel|trip|spain|spanish|language|abroad/i.test(view?.intent ?? '');
+  // Every topic gets reference-style edges: travel keeps its per-screen sets, others share one topic set.
+  const topicSet = /paint|draw|\bart\b|design|sketch|music|guitar|photo|craft|watercolou?r/i.test(view?.intent ?? '') ? 'topic-studio' : 'topic-learn';
+  const edgeSet =
+    pane === 'chat'
+      ? 'ask'
+      : journeyStep === 'processing'
+        ? 'build'
+        : journeyStep === 'ready'
+          ? 'ready'
+          : journeyStep === 'review'
+          ? 'review'
+          : journeyStep === 'published'
+            ? 'live'
+            : journeyStep === 'material_input' || journeyStep === 'discovery' || journeyStep === 'goal_setup'
+              ? 'sources'
+              : 'rec';
+  const artSet = isTravel ? edgeSet : topicSet;
   const isRecommendationsSearching =
     journeyStep === 'recommendations' &&
     (!view?.recommendations ||
@@ -192,29 +226,37 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
       data-theme={theme}
       data-layout={isCenteredChat ? 'centered' : 'split'}
       data-variant={stage}
-      data-rail-collapsed={!isCenteredChat && collapsed}
       data-pane={pane}
     >
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {layoutAnnouncement}
       </div>
-      {!isCenteredChat && (
+      {isRecommendationsSearching && (
+        // The search wait runs in the chat layout, which has no canvas; give it its own reference edges.
+        <div className={styles.searchArt} aria-hidden="true">
+          {(['l', 'r'] as const).map(side => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={side}
+              className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
+              src={`/images/creation/ref-art/${isTravel ? 'search' : topicSet}-${side}.webp`}
+              alt=""
+              style={{ width: `calc(${REF_ART_BANDS[isTravel ? 'search' : topicSet][side]} / 1536 * 100vw)` }}
+            />
+          ))}
+        </div>
+      )}
+      {/* One way into the assistant; the chat closes itself, so no separate "Cohort" button. */}
+      {!isCenteredChat && pane !== 'chat' && (
         <nav className={styles.paneNavigation} aria-label="Builder views">
           <button
             type="button"
-            aria-pressed={pane === 'chat'}
             onClick={() => showPane('chat')}
-            aria-label={unreadChat ? 'Chat, new reply' : 'Chat'}
+            aria-label={unreadChat ? 'Ask Undone, new reply' : 'Ask Undone'}
           >
-            Chat
+            <MessageCircle size={17} strokeWidth={2.2} aria-hidden="true" />
+            Ask Undone
             {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            aria-pressed={pane === 'workspace'}
-            onClick={() => showPane('workspace')}
-          >
-            Cohort
           </button>
         </nav>
       )}
@@ -242,15 +284,17 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
               </Link>
             </div>
           ) : (
+            <>
+            <span className={styles.sheetTitle}>Ask Undone</span>
             <button
               type="button"
               className={styles.railToggle}
-              onClick={() => setCollapsed(value => !value)}
-              aria-label={collapsed ? 'Expand conversation' : 'Collapse conversation'}
-              aria-expanded={!collapsed}
+              onClick={() => showPane('workspace')}
+              aria-label="Close Ask Undone"
             >
-              {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+              <X size={19} />
             </button>
+            </>
           )}
         </header>
 
@@ -284,7 +328,31 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
       {!isCenteredChat && (
         <div className={styles.canvas}>
+          <div className={styles.collage} aria-hidden="true" data-screen={edgeSet} data-art="reference">
+            {(['l', 'r'] as const).map(side => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={`${edgeSet}-${side}`}
+                className={side === 'l' ? styles.refArtLeft : styles.refArtRight}
+                src={`/images/creation/ref-art/${artSet}-${side}.webp`}
+                alt=""
+                style={{ width: `calc(${REF_ART_BANDS[artSet][side]} / 1536 * 100vw)` }}
+              />
+            ))}
+          </div>
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
+            <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
+              <Image
+                src={isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
+                width={40}
+                height={40}
+                alt=""
+              />
+              <span>
+                <strong>UNDONE</strong>
+                <em>For a more curious you.</em>
+              </span>
+            </Link>
             <div className={styles.tools}>
               <button
                 type="button"
@@ -314,6 +382,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
                 setChatFocus(true);
                 showPane('chat');
               }}
+              onAskUndone={() => showPane('chat')}
               onReleased={() => onRefreshWorkspace?.()}
               onSelectLessonForChat={attached => {
                 setAttachedEntity(attached);
@@ -335,7 +404,7 @@ export function CohortInteractionScreen({
 }: CohortInteractionScreenProps) {
   const logger = useMemo(() => devLogger.scoped('CohortInteractionScreen'), []);
   const { data: session, status } = useSession();
-  const refreshable = useMemo(() => withSnapshotRefresh(createCohortTransport(workspaceId)), [workspaceId]);
+  const refreshable = useMemo(() => withSnapshotRefresh(createCohortTransport(workspaceId), initialRevision), [workspaceId, initialRevision]);
 
   const store = useMemo(() => {
     logger.info(`Initializing interaction store for workspace ${workspaceId} at Rev #${initialRevision ?? 0}`);

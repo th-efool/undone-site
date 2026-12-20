@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import styles from './Auth.module.css';
-import AuthShowcase from './authShowcase/authShowcase';
+import { AuthStory } from './authStory/AuthStory';
 import { AuthForm } from './authForm/authForm';
 import { safeReturnTo } from '@/src/modules/auth-user/shared/auth/returnTo';
 
@@ -34,11 +34,11 @@ export function Auth({ returnTo = '/home', allowAuthenticatedRedirect = true, si
   return (
     <section className={styles.auth}>
       <div className={styles.showcase}>
-        <AuthShowcase />
+        <AuthStory />
       </div>
       <aside className={styles.panel}>
-        {signInError && <p role="alert">{signInError}</p>}
-        {status === 'authenticated' && !allowAuthenticatedRedirect && <p>Your session has no saved account. Sign out, then sign in again to save your draft.
+        {signInError && <p role="alert" className={styles.notice}>{signInError}</p>}
+        {status === 'authenticated' && !allowAuthenticatedRedirect && <p className={styles.notice}>Your session has no saved account. Sign out, then sign in again to save your draft.
           <button type="button" onClick={() => signOut({ redirectTo: `/auth?returnTo=${encodeURIComponent(destination)}` })}>Sign out and retry</button>
         </p>}
         <AuthForm returnTo={destination} />

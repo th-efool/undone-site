@@ -304,7 +304,7 @@ describe('ChatPane & Interactive Linking (ISSUE-24)', () => {
     });
 
     // Tab should automatically switch to lessons
-    expect(screen.getByRole('button', { name: 'Lessons' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Moments' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Paxos & Consensus Basics')).toBeTruthy();
   });
 
@@ -368,7 +368,7 @@ describe('ChatPane & Interactive Linking (ISSUE-24)', () => {
     rerender(<ChatPane attachedEntity={null} onClearAttachedEntity={() => {}} />);
 
     expect(screen.queryByText('Searching for cohorts that match your goal…')).toBeNull();
-    expect(screen.getByText(/Create your own cohort/i)).toBeTruthy();
+    expect(screen.getByText(/Build my cohort/i)).toBeTruthy();
   });
 
   it('keeps initial search checklist and summary anchored right after initial user query when follow-up messages are sent', () => {

@@ -109,7 +109,7 @@ describe('S5 Delivery DTO (delivery.ts)', () => {
     expect(payload.seasons[0].lessons[0].chunks[0].text).toContain('Generics');
   });
 
-  it('groups lessons into distinct seasons when multiple sources are present', () => {
+  it('folds sources too thin for a season of their own into one shared season', () => {
     const ws = createSampleWorkspace({
       sources: [
         {
@@ -159,9 +159,8 @@ describe('S5 Delivery DTO (delivery.ts)', () => {
       mode: 'public_publish',
     });
 
-    expect(payload.seasons.length).toBe(2);
-    expect(payload.seasons[0].title).toBe('Part: Book 1: Foundations');
-    expect(payload.seasons[1].title).toBe('Part: Book 2: Advanced Patterns');
+    // One moment per source would be two near-empty seasons: they share one instead.
+    expect(payload.seasons.length).toBe(1);
     expect(payload.cohort.visibility).toBe('PUBLIC');
   });
 
@@ -331,5 +330,12 @@ describe('S5 Delivery Adapter (delivery.adapter.ts)', () => {
     await expect(
       materializeLearnerCohort(mockTx, 'creator-alice', downgradeDelivery)
     ).rejects.toThrow('CANNOT_DOWNGRADE_PUBLIC_COHORT');
+  });
+
+  it('cleans raw source titles into season titles', async () => {
+    const { cleanSeasonTitle } = await import('@/src/modules/cohort-builder/shared/cohort-builder/delivery');
+    expect(cleanSeasonTitle('How Hindi and Spanish are similar? 🇮🇳🤝🇪🇸 #shorts')).toBe('How Hindi and Spanish are similar');
+    expect(cleanSeasonTitle('Spanish Tutorial Project | BGV University')).toBe('Spanish Tutorial Project');
+    expect(cleanSeasonTitle('Book 1: Foundations')).toBe('Book 1: Foundations');
   });
 });

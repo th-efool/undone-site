@@ -1,0 +1,519 @@
+{
+  "collage": [
+    {
+      "id": "doodles",
+      "src": "/images/creation/collage/doodles.webp",
+      "width": 900,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Navy ink asterisk + dotted arrow"
+    },
+    {
+      "id": "graph-compass",
+      "src": "/images/creation/collage/graph-compass.webp",
+      "width": 900,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Graph paper scrap with compass sketch"
+    },
+    {
+      "id": "leaf-sprig",
+      "src": "/images/creation/collage/leaf-sprig.webp",
+      "width": 600,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Pressed green leaf sprig"
+    },
+    {
+      "id": "letter",
+      "src": "/images/creation/collage/letter.webp",
+      "width": 600,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Aged handwritten letter fragment"
+    },
+    {
+      "id": "map-fragment",
+      "src": "/images/creation/collage/map-fragment.webp",
+      "width": 600,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Sepia torn city map"
+    },
+    {
+      "id": "note-tape",
+      "src": "/images/creation/collage/note-tape.webp",
+      "width": 600,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Torn note, blue tape, \"Curiosity lives a longer life.\""
+    },
+    {
+      "id": "photo-reader",
+      "src": "/images/creation/collage/photo-reader.webp",
+      "width": 600,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "B&W taped photo of a reader"
+    },
+    {
+      "id": "stamps",
+      "src": "/images/creation/collage/stamps.webp",
+      "width": 900,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Three vintage stamps cluster"
+    },
+    {
+      "id": "ticket-polaroid",
+      "src": "/images/creation/collage/ticket-polaroid.webp",
+      "width": 900,
+      "height": 600,
+      "background": "#fbf7f0",
+      "description": "Rail ticket + polaroid street"
+    },
+    {
+      "id": "torn-corner",
+      "src": "/images/creation/collage/torn-corner.webp",
+      "width": 900,
+      "height": 900,
+      "background": "#fbf7f0",
+      "description": "Mustard/blue torn paper corner (top-right)"
+    }
+  ],
+  "thumbs": [
+    {
+      "id": "florence-skyline",
+      "src": "/images/creation/thumbs/florence-skyline.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "books-lamp",
+      "src": "/images/creation/thumbs/books-lamp.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "reading",
+      "category": "general"
+    },
+    {
+      "id": "night-telescope",
+      "src": "/images/creation/thumbs/night-telescope.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "marble-bust",
+      "src": "/images/creation/thumbs/marble-bust.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "history",
+      "category": "general"
+    },
+    {
+      "id": "bread-dough",
+      "src": "/images/creation/thumbs/bread-dough.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "craft",
+      "category": "general"
+    },
+    {
+      "id": "ocean-wave",
+      "src": "/images/creation/thumbs/ocean-wave.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "piano-room",
+      "src": "/images/creation/thumbs/piano-room.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "music",
+      "category": "general"
+    },
+    {
+      "id": "monstera-pot",
+      "src": "/images/creation/thumbs/monstera-pot.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "paris-bicycle",
+      "src": "/images/creation/thumbs/paris-bicycle.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "lab-flask",
+      "src": "/images/creation/thumbs/lab-flask.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "mountain-hiker",
+      "src": "/images/creation/thumbs/mountain-hiker.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "painter-easel",
+      "src": "/images/creation/thumbs/painter-easel.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "art",
+      "category": "general"
+    },
+    {
+      "id": "pyramid-camel",
+      "src": "/images/creation/thumbs/pyramid-camel.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "history",
+      "category": "general"
+    },
+    {
+      "id": "cafe-croissant",
+      "src": "/images/creation/thumbs/cafe-croissant.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "craft",
+      "category": "general"
+    },
+    {
+      "id": "globe-atlas",
+      "src": "/images/creation/thumbs/globe-atlas.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "bauhaus-shapes",
+      "src": "/images/creation/thumbs/bauhaus-shapes.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "art",
+      "category": "general"
+    },
+    {
+      "id": "bee-sunflower",
+      "src": "/images/creation/thumbs/bee-sunflower.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "typewriter-desk",
+      "src": "/images/creation/thumbs/typewriter-desk.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "reading",
+      "category": "general"
+    },
+    {
+      "id": "saturn-rings",
+      "src": "/images/creation/thumbs/saturn-rings.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "greek-temple",
+      "src": "/images/creation/thumbs/greek-temple.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "history",
+      "category": "general"
+    },
+    {
+      "id": "pottery-wheel",
+      "src": "/images/creation/thumbs/pottery-wheel.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "craft",
+      "category": "general"
+    },
+    {
+      "id": "autumn-deer",
+      "src": "/images/creation/thumbs/autumn-deer.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "guitar-vinyl",
+      "src": "/images/creation/thumbs/guitar-vinyl.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "music",
+      "category": "general"
+    },
+    {
+      "id": "venice-canal",
+      "src": "/images/creation/thumbs/venice-canal.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "brain-garden",
+      "src": "/images/creation/thumbs/brain-garden.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "cliff-castle",
+      "src": "/images/creation/thumbs/cliff-castle.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "history",
+      "category": "general"
+    },
+    {
+      "id": "laptop-desk",
+      "src": "/images/creation/thumbs/laptop-desk.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "tech",
+      "category": "general"
+    },
+    {
+      "id": "sailboat-lighthouse",
+      "src": "/images/creation/thumbs/sailboat-lighthouse.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "chess-knight",
+      "src": "/images/creation/thumbs/chess-knight.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "thinking",
+      "category": "general"
+    },
+    {
+      "id": "japan-temple",
+      "src": "/images/creation/thumbs/japan-temple.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "dna-helix",
+      "src": "/images/creation/thumbs/dna-helix.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "spice-market",
+      "src": "/images/creation/thumbs/spice-market.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "hot-air-balloon",
+      "src": "/images/creation/thumbs/hot-air-balloon.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "sleeping-fox",
+      "src": "/images/creation/thumbs/sleeping-fox.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "grand-library",
+      "src": "/images/creation/thumbs/grand-library.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "reading",
+      "category": "general"
+    },
+    {
+      "id": "clockwork-gears",
+      "src": "/images/creation/thumbs/clockwork-gears.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "tech",
+      "category": "general"
+    },
+    {
+      "id": "dancer-leap",
+      "src": "/images/creation/thumbs/dancer-leap.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "art",
+      "category": "general"
+    },
+    {
+      "id": "nyc-taxi",
+      "src": "/images/creation/thumbs/nyc-taxi.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "pen-journal",
+      "src": "/images/creation/thumbs/pen-journal.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "reading",
+      "category": "general"
+    },
+    {
+      "id": "coral-turtle",
+      "src": "/images/creation/thumbs/coral-turtle.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "nature",
+      "category": "general"
+    },
+    {
+      "id": "steam-viaduct",
+      "src": "/images/creation/thumbs/steam-viaduct.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "chalkboard-math",
+      "src": "/images/creation/thumbs/chalkboard-math.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "thinking",
+      "category": "general"
+    },
+    {
+      "id": "cliff-meditation",
+      "src": "/images/creation/thumbs/cliff-meditation.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "thinking",
+      "category": "general"
+    },
+    {
+      "id": "veg-garden",
+      "src": "/images/creation/thumbs/veg-garden.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "craft",
+      "category": "general"
+    },
+    {
+      "id": "film-camera",
+      "src": "/images/creation/thumbs/film-camera.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "art",
+      "category": "general"
+    },
+    {
+      "id": "rocket-launch",
+      "src": "/images/creation/thumbs/rocket-launch.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "science",
+      "category": "general"
+    },
+    {
+      "id": "moroccan-courtyard",
+      "src": "/images/creation/thumbs/moroccan-courtyard.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "places",
+      "category": "general"
+    },
+    {
+      "id": "cafe-conversation",
+      "src": "/images/creation/thumbs/cafe-conversation.webp",
+      "width": 480,
+      "height": 600,
+      "tag": "thinking",
+      "category": "general"
+    },
+    {
+      "id": "sorting-bars",
+      "src": "/images/creation/thumbs/cse/sorting-bars.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "binary-tree",
+      "src": "/images/creation/thumbs/cse/binary-tree.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "network-globe",
+      "src": "/images/creation/thumbs/cse/network-globe.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "os-internals",
+      "src": "/images/creation/thumbs/cse/os-internals.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "database-drawers",
+      "src": "/images/creation/thumbs/cse/database-drawers.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "compiler-factory",
+      "src": "/images/creation/thumbs/cse/compiler-factory.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    },
+    {
+      "id": "security-lock",
+      "src": "/images/creation/thumbs/cse/security-lock.webp",
+      "width": 480,
+      "height": 600,
+      "category": "cse"
+    }
+  ]
+}

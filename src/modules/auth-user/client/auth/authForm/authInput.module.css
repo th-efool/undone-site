@@ -147,3 +147,7 @@
 [data-theme="dark"] .toggle:hover {
   color: #FFFFFF;
 }
+
+/* Placeholder carries the hint; the label stays for screen readers. */
+.label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.field { height: 54px; background: #fff; border-color: #e3dbcb; }

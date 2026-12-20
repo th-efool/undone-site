@@ -1,36 +1,61 @@
 import Link from 'next/link';
-import Image from 'next/image';
-import { ArrowRight, BookOpen, Clock3, Compass, Plus, Rocket, Star, Users } from 'lucide-react';
+import type React from 'react';
+import { ArrowRight, ChevronDown, Clock, Gauge, Layers, Users } from 'lucide-react';
 import type { RecommendationResult } from '@/src/modules/cohort-builder/shared/cohort-creation/contracts';
 import styles from './RecommendationResults.module.css';
-import { InkUnderline } from './InkUnderline';
+import { useState } from 'react';
 import { RecommendationCover } from './RecommendationCover';
+import { FoundSources, type FoundSource } from './FoundSources';
 
-export function RecommendationResults({ result, onCreateOwn }: { result: RecommendationResult; onCreateOwn: () => void }) {
-  const hasItems = result.items.length > 0;
+export function RecommendationResults({
+  result,
+  onCreateOwn,
+  onBuildFrom,
+}: {
+  result: RecommendationResult;
+  onCreateOwn: () => void;
+  onBuildFrom?: (items: FoundSource[]) => Promise<boolean>;
+}) {
+
+  const [found, setFound] = useState<FoundSource[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Only offer an existing cohort when it shares a real word with the goal; an off-topic match is worse than none.
+  const goalWords = result.intent.topic.value.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const top = result.items[0];
+  const relevant = top && (goalWords.length === 0 ||
+    goalWords.some(word => `${top.cohort.title} ${top.cohort.description ?? ''}`.toLowerCase().includes(word)));
+  const best = relevant ? top : undefined;
+  const hasItems = Boolean(best);
+
+  // One build action: from the sources we found when there are any, otherwise from the goal alone.
+  const build = async () => {
+    if (!onBuildFrom || found.length === 0) return onCreateOwn();
+    setBusy(true);
+    setError(null);
+    if (!(await onBuildFrom(found))) {
+      setError("We couldn't start building. Please try again.");
+      setBusy(false);
+    }
+  };
 
   return (
     <section aria-label="Cohort recommendations" className={styles.results}>
       <header className={styles.heading}>
-        <p className={styles.eyebrow}>{hasItems ? 'People are already learning this' : 'Make room for your curiosity'}</p>
-        <h1>
-          {result.intent.topic.value}
-          <InkUnderline className={styles.underline} />
-        </h1>
-        <p className={styles.subtitle}>
-          {hasItems ? 'I found a few ways you could jump in.' : 'No matching public cohorts yet. Start a new learning journey.'}
-        </p>
-        {hasItems && (
-          <span className={styles.annotation} aria-hidden="true">
-            Real people.
-            <br />
-            Real progress.
-            <br />
-            Join a community
-            <br />
-            that’s learning.
-          </span>
+        <p className={styles.eyebrow}>{result.intent.topic.value}</p>
+        {hasItems ? (
+          <h1>
+            We found your <em>way in</em>
+          </h1>
+        ) : (
+          <h1>
+            Let&apos;s build your <em>way in</em>
+          </h1>
         )}
+        <p className={styles.subtitle}>
+          {hasItems ? 'Build your own from what we found, or join one people are already learning.' : 'Nobody has started this one yet. We found sources to build it from.'}
+        </p>
       </header>
 
       {result.mode === 'database_fallback' && (
@@ -39,132 +64,51 @@ export function RecommendationResults({ result, onCreateOwn }: { result: Recomme
         </p>
       )}
 
-      {!hasItems ? (
-        <div className={styles.emptyState}>
-          <div className={styles.emptyIllustrationWrap}>
-            <Image
-              src="/images/no-cohort-found-illustration.png"
-              alt="Stack of books, glowing lantern, treasure map, and compass"
-              className={styles.emptyIllustration}
-              width={420}
-              height={164}
-              priority
-            />
-          </div>
-
-          <h2 className={styles.emptyTitle}>A new path starts here.</h2>
-          <p className={styles.emptySubtitle}>
-            No matching public cohorts were found. Be the first to create a cohort for this intent and start learning with a community.
-          </p>
-
-          <button
-            type="button"
-            className={styles.emptyPrimaryCta}
-            onClick={onCreateOwn}
-            aria-label="Create your own cohort"
-          >
-            <Plus size={19} strokeWidth={2.2} aria-hidden="true" />
-            <span>Create your own cohort</span>
-            <ArrowRight size={19} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-
-          <div className={styles.emptyFeatures} role="list" aria-label="Cohort creation highlights">
-            <div className={styles.emptyFeatureItem} role="listitem">
-              <span className={styles.emptyFeatureIcon} aria-hidden="true">
-                <Users size={15} strokeWidth={1.9} />
-              </span>
-              <span>Bring like-minded learners</span>
-            </div>
-            <div className={styles.emptyFeatureItem} role="listitem">
-              <span className={styles.emptyFeatureIcon} aria-hidden="true">
-                <BookOpen size={15} strokeWidth={1.9} />
-              </span>
-              <span>Organize your learning</span>
-            </div>
-            <div className={styles.emptyFeatureItem} role="listitem">
-              <span className={styles.emptyFeatureIcon} aria-hidden="true">
-                <Rocket size={15} strokeWidth={1.9} />
-              </span>
-              <span>Build in public (or keep it private)</span>
-            </div>
+      <div className={styles.layout} data-join={best ? 'true' : undefined}>
+        <div className={styles.buildCol}>
+          {onBuildFrom && <FoundSources topic={result.intent.topic.value} onFound={setFound} />}
+          {error && <p role="alert" className={styles.status}>{error}</p>}
+          <div className={styles.primaryRow}>
+            <button
+              type="button"
+              className={styles.buildBtn}
+              onClick={() => void build()}
+              disabled={busy}
+              aria-label={hasItems ? 'Create my own cohort' : 'Create your own cohort'}
+            >
+              {busy ? 'Starting…' : 'Build my cohort'} <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            <span className={styles.foundNote} aria-hidden="true">cut into 60–240 s moments</span>
           </div>
         </div>
-      ) : (
-        <>
-          <div className={styles.cards}>
-            {result.items.map((item, index) => (
-              <article className={styles.card} data-featured={index === 0} key={item.cohort.cohortId}>
-                <div className={styles.art}>
-                  <RecommendationCover src={item.cohort.coverImage} featured={index === 0} />
-                </div>
-                <div className={styles.cardBody}>
-                  {item.isBestMatch && (
-                    <span className={styles.badge}>
-                      <Star size={14} fill="currentColor" aria-hidden="true" />
-                      {result.mode === 'ai' ? 'Best match' : 'First search result'}
-                    </span>
-                  )}
-                  <h2>
-                    <Link href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}>{item.cohort.title}</Link>
-                  </h2>
-                  <p className={styles.description}>{item.cohort.description || item.reason}</p>
-                  <div className={styles.metrics}>
-                    <span>
-                      <Users size={24} strokeWidth={1.5} aria-hidden="true" />
-                      <span>
-                        <strong>{item.cohort.memberCount.toLocaleString('en-US')}</strong>
-                        <small>learning</small>
-                      </span>
-                    </span>
-                    <span>
-                      <BookOpen size={22} strokeWidth={1.5} aria-hidden="true" />
-                      <span>
-                        <strong>{item.cohort.lessonCount}</strong>
-                        <small>lessons</small>
-                      </span>
-                    </span>
-                    {item.cohort.estimatedCompletionTime && (
-                      <span>
-                        <Clock3 size={23} strokeWidth={1.5} aria-hidden="true" />
-                        <span>
-                          <strong>{item.cohort.estimatedCompletionTime}</strong>
-                          <small>total length</small>
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <ul className={styles.tags} aria-label="Cohort details">
-                    <li>{item.cohort.difficulty.charAt(0) + item.cohort.difficulty.slice(1).toLowerCase()}</li>
-                    {item.cohort.categories.slice(0, index === 0 ? 3 : 2).map(category => (
-                      <li key={category}>{category}</li>
-                    ))}
-                  </ul>
-                  <Link
-                    className={styles.join}
-                    href={`/cohort/${encodeURIComponent(item.cohort.cohortId)}`}
-                    aria-label={`Join ${item.cohort.title}`}
-                  >
-                    {index === 0 ? 'Join this cohort' : 'Join cohort'} <ArrowRight size={18} aria-hidden="true" />
-                  </Link>
-                  <p className={styles.srOnly}>{item.reason}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-          <footer className={styles.create}>
-            <span className={styles.compass}>
-              <Compass size={26} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Not quite what you’re looking for?</strong>
-              <p>Tell me more, or create your own cohort and I’ll help you build it.</p>
+        {best && (
+          <aside className={styles.joinCard} aria-label="Matching cohorts">
+            <p className={styles.joinEyebrow}>Or join an existing cohort</p>
+            <div className={styles.joinCover}>
+              <RecommendationCover src={best.cohort.coverImage} featured title={best.cohort.title} />
             </div>
-            <button type="button" onClick={onCreateOwn}>
-              Create my own cohort <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          </footer>
-        </>
-      )}
+            <h2 className={styles.joinTitle}>{best.cohort.title}</h2>
+            <ul className={styles.joinChips} aria-label="Cohort at a glance">
+              <li><Users size={13} aria-hidden="true" /> {best.cohort.memberCount.toLocaleString('en-US')} learning</li>
+              <li><Layers size={13} aria-hidden="true" /> {best.cohort.lessonCount} moments</li>
+              <li><Gauge size={13} aria-hidden="true" /> {best.cohort.difficulty.charAt(0) + best.cohort.difficulty.slice(1).toLowerCase()}</li>
+              {best.cohort.estimatedCompletionTime && <li><Clock size={13} aria-hidden="true" /> {best.cohort.estimatedCompletionTime}</li>}
+            </ul>
+            {(best.cohort.description || best.reason) && (
+              <>
+                <button type="button" className={styles.joinMore} aria-expanded={moreOpen} aria-controls="join-more" onClick={() => setMoreOpen(open => !open)}>
+                  More <ChevronDown size={14} aria-hidden="true" data-open={moreOpen || undefined} />
+                </button>
+                <p id="join-more" className={styles.joinDesc} hidden={!moreOpen}>{best.cohort.description || best.reason}</p>
+              </>
+            )}
+            {result.mode !== 'ai' && <p className={styles.joinHint}>First search result</p>}
+            <Link className={styles.joinLink} href={`/cohort/${encodeURIComponent(best.cohort.cohortId)}`} aria-label={`Join ${best.cohort.title}`}>
+              Join <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </aside>
+        )}
+      </div>
     </section>
   );
 }

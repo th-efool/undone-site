@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId } from 'react';
-import { AlertCircle, Check, Circle, LoaderCircle, Pause, Sparkles } from 'lucide-react';
+import { AlertCircle, Check, Circle, Loader2, LoaderCircle, Pause, Sparkles } from 'lucide-react';
 import type { CohortAction, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { BUILD_STEP_LABELS } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-view';
 import { CREATION_STAGES, type StageStatus } from '@/src/modules/cohort-builder/shared/cohort-builder/creation-progress';
@@ -10,6 +10,7 @@ import { deriveChunkTitleAndSummary } from '@/src/modules/cohort-builder/shared/
 import { getStageProgressDetails, getValidChunks } from '../stage-selectors';
 import { ProcessingFailures, processingFailureMessage } from './ProcessingFailures';
 import styles from './BuildingStageView.module.css';
+import { thumbFor } from '../components/SeasonShelves';
 
 export interface BuildingStageViewProps {
   workspace: CohortWorkspace;
@@ -23,6 +24,8 @@ export interface KeyIdea {
   sourceLabels: string[];
 }
 
+const FILLER_TOPICS = new Set(['intro', 'introduction', 'outro', 'it begins', 'conclusion', 'summary', 'recap', 'trailer', 'bonus', 'credits', 'the end']);
+
 /** Topics found so far, from understanding results that still match their source version. */
 export function collectKeyIdeas(workspace: CohortWorkspace): KeyIdea[] {
   const sources = new Map((workspace.sources ?? []).map(source => [source.id, source]));
@@ -33,7 +36,8 @@ export function collectKeyIdeas(workspace: CohortWorkspace): KeyIdea[] {
     if (!source || source.version !== understood.sourceVersion) continue;
     for (const topic of understood.topics) {
       const key = topic.trim().toLocaleLowerCase();
-      if (!key) continue;
+      // Video chapter markers ('HD', 'Intro', 'It Begins') are not ideas worth showing.
+      if (!key || (key.match(/\p{L}/gu) ?? []).length < 5 || FILLER_TOPICS.has(key)) continue;
       const existing = ideas.get(key);
       if (existing) {
         if (!existing.sourceLabels.includes(source.label)) existing.sourceLabels.push(source.label);
@@ -80,26 +84,26 @@ const STATUS_TEXT: Record<StageStatus['status'], string> = {
   canceled: 'Stopped',
 };
 
-const HEADINGS: Record<BuildState, { title: string; subtitle: string }> = {
+const HEADINGS: Record<BuildState, { title: React.ReactNode; subtitle: string }> = {
   running: {
-    title: 'Building your cohort…',
-    subtitle: 'We’re reading your material and shaping it into short lessons. This usually takes a few minutes.',
+    title: <>Building your <em>cohort…</em></>,
+    subtitle: 'Cutting it into 60–240 s moments. A few minutes.',
   },
   complete: {
-    title: 'Your cohort is ready',
-    subtitle: 'Every lesson has been drafted from your material. Have a look and make it yours.',
+    title: <>Your cohort is <em>ready</em></>,
+    subtitle: 'Every lesson is drafted. Make it yours.',
   },
   failed: {
-    title: 'We hit a snag',
+    title: <>We hit a <em>snag</em></>,
     subtitle: 'Some of your material needs attention. Everything else is saved.',
   },
   stopped: {
-    title: 'Building is paused',
-    subtitle: 'Everything finished so far is saved. Pick up where you left off whenever you’re ready.',
+    title: <>Building is <em>paused</em></>,
+    subtitle: 'Everything so far is saved.',
   },
   waiting: {
-    title: 'Ready to build',
-    subtitle: 'Your sources are saved. Start building whenever you’re ready.',
+    title: <>Ready to <em>build</em></>,
+    subtitle: 'Your sources are saved.',
   },
 };
 
@@ -137,6 +141,18 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
         : null;
   const hasOrphanedLessons = workspace.lessons.some(lesson => lesson.evidenceStatus === 'orphaned');
   const heading = HEADINGS[state];
+  const runningStage = CREATION_STAGES.find(stage => details[stage].status === 'running');
+  const display: React.ReactNode =
+    state !== 'running'
+      ? heading.title
+      : runningStage === 'understanding'
+        ? <>Reading your <em>material</em></>
+        : runningStage === 'chunking'
+          ? <>Finding the <em>key ideas</em></>
+          : runningStage === 'analysis'
+            ? <>Planning your <em>seasons</em></>
+            : <>Putting your <em>feed</em> together</>;
+  const lessonsDone = workspace.lessons.filter(lesson => lesson.title).length;
   const canOpenReview = state === 'complete' && workspace.journey?.step === 'ready';
   const lessonCount = workspace.lessons.length;
   const readCount = details.understanding.completedCount;
@@ -169,7 +185,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
   } else if (state === 'running') {
     footer = (
       <>
-        <p className={styles.footerText}>We’ll show your lessons here as soon as they’re ready. You can keep chatting meanwhile.</p>
+        <p className={styles.footerText}>Close the tab if you like — we’ll keep going.</p>
         <div className={styles.footerActions}>
           <button type="button" className={styles.ghostBtn} onClick={() => void dispatchAction({ type: 'open_materials' })}>
             Add or change sources
@@ -224,12 +240,26 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
 
   return (
     <section className={styles.view} aria-labelledby={headingId} data-state={state}>
+      <div className={styles.book} aria-hidden="true">
+        <span className={styles.page3} />
+        <span className={styles.page2} />
+        <span className={styles.page1} />
+        <span className={styles.cover} style={{ backgroundImage: `url(${thumbFor(workspace.title || workspace.intent || 'undone', workspace.intent)})` }}>
+          <span className={styles.coverBrand}>UNDONE</span>
+          <span className={styles.coverTitle}>{workspace.title && workspace.title !== 'Draft Curriculum' ? workspace.title : workspace.intent}</span>
+        </span>
+        <span className={styles.coverPill}>
+          {lessonCount > 0 ? `${lessonsDone} of ${lessonCount} lessons written` : `${chunks.length} ${chunks.length === 1 ? 'moment' : 'moments'} found`}
+        </span>
+      </div>
+      <div className={styles.body}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>Building your cohort</p>
-        <h1 id={headingId}>{heading.title}</h1>
+        <p className={styles.eyebrow}>{state === 'running' ? 'Building' : 'Your cohort'}</p>
+        <h1 id={headingId} className={styles.srOnly}>{heading.title}</h1>
+        <p className={styles.display} aria-hidden="true">{display}</p>
         <p className={styles.subtitle}>{heading.subtitle}</p>
         <div
-          className={styles.bar}
+          className={styles.pipeline}
           role="progressbar"
           aria-label="Overall progress"
           aria-valuemin={0}
@@ -237,9 +267,30 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
           aria-valuenow={percent}
           aria-valuetext={state === 'complete' ? 'Done' : `${percent}%`}
         >
-          <span style={{ width: `${percent}%` }} data-state={state} />
+          {CREATION_STAGES.map(stage => {
+            const status = state === 'complete' ? 'complete' : details[stage].status;
+            return (
+              <span key={stage} className={styles.segment} data-status={status} aria-hidden="true">
+                <span className={styles.segmentLabel} data-label={BUILD_STEP_LABELS[stage].short}>
+                  {status === 'running' ? <Loader2 size={12} className={styles.spin} /> : <StepIcon status={status} />}
+                </span>
+              </span>
+            );
+          })}
         </div>
       </header>
+
+      {state === 'running' && lessonCount === 0 && (
+        <ul className={styles.skeleton} aria-hidden="true">
+          {[0, 1, 2].map(i => (
+            <li key={i} style={{ '--i': i } as React.CSSProperties}>
+              <span className={styles.skelThumb} />
+              <span className={styles.skelLine} />
+              <span className={styles.skelLineShort} />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className={styles.columns}>
         <div className={styles.main}>
@@ -254,7 +305,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
                   <span className={styles.marker}>
                     <StepIcon status={status} />
                   </span>
-                  <span className={styles.stepLabel}>{BUILD_STEP_LABELS[stage].long}</span>
+                  <span className={styles.stepLabel} data-short={BUILD_STEP_LABELS[stage].short}>{BUILD_STEP_LABELS[stage].long}</span>
                   <span className={styles.stepStatus}>
                     {showCount ? `${readCount} of ${sources.length} sources` : STATUS_TEXT[status]}
                   </span>
@@ -291,7 +342,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
 
         <aside className={styles.ideas} aria-label="Key ideas found so far">
           <h2>
-            <Sparkles size={18} aria-hidden="true" /> Key ideas so far
+            <Sparkles size={14} aria-hidden="true" /> Just found
             {ideas.length > 0 && <span className={styles.count}>{ideas.length}</span>}
           </h2>
           {ideas.length === 0 ? (
@@ -302,9 +353,13 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
             </p>
           ) : (
             <ul className={styles.ideaList} aria-live="polite">
-              {ideas.map(idea => (
-                <li key={idea.topic} title={`From ${idea.sourceLabels.join(', ')}`}>
-                  {idea.topic}
+              {[...ideas].reverse().slice(0, 3).map(idea => (
+                <li key={idea.topic}>
+                  <span className={styles.ideaBadge} aria-hidden="true">{(idea.sourceLabels[0] || '?').trim().charAt(0).toUpperCase()}</span>
+                  <span>
+                    <small>{idea.sourceLabels[0]}</small>
+                    <strong>{idea.topic}</strong>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -352,6 +407,7 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
       )}
 
       <footer className={styles.footer}>{footer}</footer>
+      </div>
     </section>
   );
 }

@@ -301,7 +301,8 @@ describe('Checkpoint 2 Client Navigation: Recommendations and StartingPoint View
       );
 
       // Successfully renders workspace canvas and recommendations stage:
-      expect(screen.getByRole('heading', { name: /Master Distributed Consensus/i })).toBeTruthy();
+      expect(screen.getAllByText('Master Distributed Consensus').length).toBeGreaterThan(0);
+      expect(screen.getByRole('heading', { name: /We found your way in/i })).toBeTruthy();
       expect(screen.getByText('Distributed Systems In Practice')).toBeTruthy();
     });
 

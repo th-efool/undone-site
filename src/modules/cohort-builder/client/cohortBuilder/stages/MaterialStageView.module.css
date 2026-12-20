@@ -345,3 +345,54 @@
     flex-basis: 100%;
   }
 }
+
+/* Reference card: compact paper card, serif title, type line, live status. */
+.sources { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
+.sourceItem { gap: 8px; padding: 8px 8px 10px; border-radius: 10px; background: #fff; border-color: #ebe3d3; box-shadow: 0 6px 16px rgba(8, 20, 61, .06); }
+.sourceItem .thumbWrap { border-radius: 6px; }
+.ytBadge { position: absolute; left: 8px; bottom: 8px; width: 26px; height: 18px; border-radius: 5px; background: #e52d27; }
+.ytBadge::after { content: ''; position: absolute; left: 10px; top: 5px; border-left: 8px solid #fff; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.typeTile { display: grid; place-items: center; width: 100%; height: 100%; color: #1f2a8f; background: repeating-linear-gradient(to bottom, #fbf6ec 0 17px, #ece4d4 17px 18px); }
+.typeTile[data-kind='pdf'] { background: #f6ece6; color: #a2321c; }
+.typeTile[data-kind='web'] { background: #eaf0f8; }
+.cardBody { padding: 0 4px; }
+.sourceItem h3 { font-family: var(--font-playfair-display), Georgia, serif; font-size: 16px; font-weight: 600; line-height: 1.25; margin: 4px 0 0; }
+.cardBody small { font-size: 12.5px; color: #6b7286; }
+.cardFooter { padding: 2px 4px 0; }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: #4b5370; }
+.status[data-tone='ready'] { color: #1f8a4c; }
+.status[data-tone='ready'] svg { padding: 2px; border-radius: 50%; background: #1f8a4c; color: #fff; }
+.status[data-tone='problem'] { color: #b4321c; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sourceItem .cardFooter button { width: 30px; height: 30px; min-height: 30px; opacity: 0; transition: opacity 120ms; }
+.sourceItem:hover .cardFooter button, .sourceItem .cardFooter button:focus-visible { opacity: 1; }
+@media (hover: none) { .sourceItem .cardFooter button { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* Icon-led meta line: a small coloured emblem per type. */
+.meta { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #6b7286; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emblem { flex: 0 0 auto; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: #fff; background: #1f2a8f; }
+.emblem[data-kind='video'] { background: #e52d27; }
+.emblem[data-kind='video'] svg { fill: currentColor; }
+.emblem[data-kind='pdf'] { background: #c2410c; }
+.emblem[data-kind='web'] { background: #1f6fb2; }
+.emblem[data-kind='notes'] { background: #d29b12; }
+.emblem[data-kind='code'] { background: #08143d; }
+.emblem[data-kind='guide'] { background: #6d4bd1; }
+
+/* Tiles that preview the source itself. */
+.typeTile[data-kind='notes'] { place-items: start; padding: 14px 16px; color: #23306b; }
+.tileNote { font-family: var(--font-caveat), cursive; font-size: 19px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.typeTile[data-kind='web'] { background: linear-gradient(160deg, #eef3fa, #dfe8f4); color: #1f4f8a; }
+.tileHost { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-playfair-display), Georgia, serif; font-size: 16px; font-weight: 600; padding: 0 10px; text-align: center; word-break: break-all; }
+.typeTile[data-kind='pdf'] { background: #f1e9e2; }
+.tilePaper { position: relative; display: grid; place-items: center; gap: 2px; width: 62px; height: 78px; background: #fff; color: #c2410c; border-radius: 3px; box-shadow: 0 4px 10px rgba(8, 20, 61, .12); clip-path: polygon(0 0, 78% 0, 100% 18%, 100% 100%, 0 100%); }
+.tilePaper b { font-size: 11px; letter-spacing: .14em; }
+.typeTile[data-kind='code'] { background: #0e1a45; color: #cfd6ff; }
+.typeTile[data-kind='guide'] { background: linear-gradient(160deg, #f1ecff, #e6defc); color: #6d4bd1; }
+
+/* Playlist: YouTube-style count rail on the thumbnail, and a stack behind the card. */
+.playlistRail { position: absolute; top: 0; right: 0; bottom: 0; width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: rgba(8, 20, 61, .72); backdrop-filter: blur(3px); color: #fff; }
+.playlistRail b { font-size: 16px; }
+.playlistCard { border-color: #ebe3d3; background: #fff; box-shadow: 4px -4px 0 -1px #fff, 4px -4px 0 0 #e3dbcb, 8px -8px 0 -1px #fff, 8px -8px 0 0 #ece5d7, 0 6px 16px rgba(8, 20, 61, .06); margin: 8px 8px 0 0; }
