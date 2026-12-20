@@ -43,4 +43,4 @@
 
 - 2026-12-20: Neon 100-DAU budget: feed catalog fingerprint cache, dev worker off against Neon unless INTERACTION_WORKER=1, hidden-tab pause for conversation list and roster polls (plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md).
 - 2026-12-20: Neon 100-DAU assessment patches: consolidated feedCatalog onto BoundedMemoryCache (50 entries, wired to invalidateFeedCatalogCache), added visibilitychange refresh handlers, dev.mjs log/env fixes, and cache/visibility unit tests.
-- 2026-12-20: Home hero side collages replaced by one painted strip per side (public/images/home/side-l|r.webp, study / world) over the original paper pieces; bottom clouds kept; ribbons, photos and scraps removed from CollageLeft/Right. Verified landing vitest (16) + browser 1920/1440/1052/768.
+- 2026-12-20: Home hero collage keeps its original pieces and silhouette; its photos are now navy etching art (public/images/home/*.webp), text scraps removed (kraft list, notes, disciplines, collect/repeat, banner text), and new lower pieces (telescope, compass, tile scraps) carry the art down past the prompt cards.

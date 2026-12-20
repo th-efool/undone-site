@@ -565,7 +565,7 @@
 .windowPhotoImage {
   object-fit: cover;
   object-position: center 25%;
-  filter: grayscale(100%) contrast(1.18) brightness(0.92);
+  filter: none;
 }
 
 .windowPhotoAnnotation {
@@ -661,7 +661,7 @@
 
 .mountainsImage {
   object-fit: cover;
-  filter: grayscale(85%) contrast(1.18);
+  filter: none;
 }
 
 /* L6 Lunar Crater Sphere */
@@ -681,7 +681,7 @@
 
 .moonImage {
   object-fit: cover;
-  filter: grayscale(100%) contrast(1.25);
+  filter: none;
 }
 
 /* L5 Curiosity Note (Live HTML) */
@@ -1379,26 +1379,18 @@
 }
 @media (max-width: 480px) { .signInLink { display: none; } .getStartedBtn { padding-left: 14px; padding-right: 14px; } }
 
-/* Painted side strips (2026-12-20): one image per side over the original paper pieces,
-   tucked under the bottom clouds so the silhouette is unchanged. */
-.sideArtLeft, .sideArtRight {
+/* Lower collage pieces (2026-12-20): carry the art down past the prompt cards so the sides
+   are covered top to bottom; they sit over the bottom clouds like the pieces above. */
+.lowerArtLeft, .lowerArtRight, .tilesArtLeft, .tilesArtRight {
   position: absolute;
-  top: 18px;
-  width: 232px;
-  height: 560px;
-  z-index: 6;
-  filter: drop-shadow(0 10px 18px rgba(8, 20, 61, .16));
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 1 L9 0 L18 1.2 L27 .3 L38 1 L49 0 L60 1.1 L71 .2 L82 1 L91 .3 L100 1 L99 9 L100 18 L98.8 27 L100 36 L99 45 L100 54 L98.9 63 L100 72 L99 81 L100 90 L99 98 L88 99.6 L76 98.4 L63 99.8 L50 98.2 L37 99.5 L24 98.3 L12 99.7 L0 98.5 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 1 L9 0 L18 1.2 L27 .3 L38 1 L49 0 L60 1.1 L71 .2 L82 1 L91 .3 L100 1 L99 9 L100 18 L98.8 27 L100 36 L99 45 L100 54 L98.9 63 L100 72 L99 81 L100 90 L99 98 L88 99.6 L76 98.4 L63 99.8 L50 98.2 L37 99.5 L24 98.3 L12 99.7 L0 98.5 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  z-index: 9;
+  overflow: hidden;
+  background: #fbf7f0;
+  border: 6px solid #fbf7f0;
+  box-shadow: 0 10px 24px rgba(8, 20, 61, .18);
 }
-.sideArtLeft { left: 34px; transform: rotate(-1.2deg); transform-origin: top left; animation: sideArtInL 700ms cubic-bezier(.22, 1, .36, 1) both; }
-.sideArtRight { right: 34px; width: 246px; transform: rotate(1.2deg); -webkit-mask-image: var(--side-mask-r); mask-image: var(--side-mask-r); transform-origin: top right; animation: sideArtInR 700ms cubic-bezier(.22, 1, .36, 1) both; }
-.sideArtImage { object-fit: cover; object-position: center top; }
-@keyframes sideArtInL { from { opacity: 0; translate: -24px 0; } to { opacity: 1; translate: 0 0; } }
-@keyframes sideArtInR { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .sideArtLeft, .sideArtRight { animation: none; } }
-
-/* The bottom clouds stay exactly as drawn, above the strips, in the same paper tone. */
-.bottomLeftTornSheet, .bottomRightTornSheet { filter: drop-shadow(0 -3px 8px rgba(8, 20, 61, .08)); }
-.sideArtLeft, .sideArtRight { z-index: 8; }
-.collageRight { --side-mask-r: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 1 L91 0 L82 1.2 L73 .3 L62 1 L51 0 L40 1.1 L29 .2 L18 1 L9 .3 L0 1 L1 9 L0 18 L1.2 27 L0 36 L1 45 L0 54 L1.1 63 L0 72 L1 81 L0 90 L1 98 L12 99.6 L24 98.4 L37 99.8 L50 98.2 L63 99.5 L76 98.3 L88 99.7 L100 98.5 Z'/%3E%3C/svg%3E"); }
+.lowerArtLeft { top: 500px; left: 24px; width: 200px; height: 200px; transform: rotate(-5deg); }
+.tilesArtLeft { top: 690px; left: -18px; width: 250px; height: 134px; transform: rotate(3deg); }
+.lowerArtRight { top: 500px; right: 40px; width: 190px; height: 190px; transform: rotate(6deg); border-radius: 50%; }
+.tilesArtRight { top: 690px; right: -18px; width: 260px; height: 136px; transform: rotate(-3deg); }
+.artCardImage { object-fit: cover; }
