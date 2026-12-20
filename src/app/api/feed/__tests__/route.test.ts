@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 vi.mock('server-only', () => ({}));
-const f = vi.hoisted(() => ({ auth: vi.fn(), lessons: vi.fn(), progress: vi.fn(), generate: vi.fn(), mongoConnect: vi.fn(), cohortConfigFind: vi.fn() }));
+const f = vi.hoisted(() => ({ auth: vi.fn(), lessons: vi.fn(), lessonAggregate: vi.fn(), progress: vi.fn(), generate: vi.fn(), mongoConnect: vi.fn(), cohortConfigFind: vi.fn() }));
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth }));
-vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { lesson: { findMany: f.lessons } } }));
+vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate } } }));
 vi.mock('@/src/server/infrastructure/db/mongodb/client', () => ({ connectToMongoDB: f.mongoConnect }));
 vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
   UserCohortConfig: { find: () => ({ lean: () => ({ exec: () => f.cohortConfigFind() }) }) },
@@ -20,12 +20,14 @@ vi.mock('@/src/server/database/mongo/models/Chunk', () => ({
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({ ChunkProgressService: { getUserProgressMap: f.progress } }));
 vi.mock('@/src/modules/feed-home/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
 import { GET } from '../route';
+import { resetFeedCatalogCache } from '@/src/modules/feed-home/server/feed/feedCatalog';
 import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 const lessons = [{ id: 'lesson', title: 'Reading', order: 1, thumbnailUrl: null, videoId: null, lessonType: 'ARTICLE', seasonId: 'season',
   season: { title: 'Season', order: 1, cohortId: 'cohort', cohort: { title: 'Cohort', coverImage: null } },
   chunks: [{ id: 'one', text: 'Retained text one.', durationSeconds: 10 }, { id: 'two', text: 'Retained text two.', durationSeconds: 12 }] }];
 const request = (query = '') => new NextRequest(`http://localhost/api/feed${query}`);
-beforeEach(() => { vi.resetAllMocks(); f.auth.mockResolvedValue({ user: { id: 'user' } }); f.lessons.mockResolvedValue(lessons);
+beforeEach(() => { vi.resetAllMocks(); resetFeedCatalogCache(); f.auth.mockResolvedValue({ user: { id: 'user' } }); f.lessons.mockResolvedValue(lessons);
+  f.lessonAggregate.mockResolvedValue({ _count: { _all: 1 }, _max: { updatedAt: new Date('2026-12-01T00:00:00Z') } });
   f.mongoConnect.mockResolvedValue(undefined);
   f.cohortConfigFind.mockResolvedValue([]);
   f.progress.mockResolvedValue(new Map()); f.generate.mockReturnValue({ items: [] }); });

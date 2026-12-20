@@ -5,13 +5,14 @@ vi.mock('server-only', () => ({}));
 const f = vi.hoisted(() => ({
   auth: vi.fn(),
   lessons: vi.fn(),
+  lessonAggregate: vi.fn(),
   progress: vi.fn(),
   generate: vi.fn(),
 }));
 
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
-  prisma: { lesson: { findMany: f.lessons } },
+  prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate } },
 }));
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ChunkProgressService: { getUserProgressMap: f.progress },
@@ -19,11 +20,17 @@ vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
 vi.mock('@/src/modules/feed-home/shared/feed/feedEngine', () => ({ generateFeed: f.generate }));
 
 import { GET, POST } from '../route';
+import { resetFeedCatalogCache } from '@/src/modules/feed-home/server/feed/feedCatalog';
 
 beforeEach(() => {
   vi.resetAllMocks();
+  resetFeedCatalogCache();
   f.auth.mockResolvedValue(null);
   f.lessons.mockResolvedValue([]);
+  f.lessonAggregate.mockResolvedValue({
+    _count: { _all: 1 },
+    _max: { updatedAt: new Date('2026-12-01T00:00:00Z') },
+  });
   f.progress.mockResolvedValue(new Map());
   f.generate.mockReturnValue({ items: [], hasMore: false });
 });

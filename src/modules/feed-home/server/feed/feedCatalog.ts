@@ -7,6 +7,12 @@ import {
 } from '@/src/modules/cohort-builder/server/cohort-creation/delivery-feed';
 import type { FeedChunkInput } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import crypto from 'crypto';
+import { FEED_CATALOG_TTL_MS, getFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
+
+/** Test hook: clears the in-process catalog cache. */
+export function resetFeedCatalogCache(): void {
+  getFeedCatalogCache().clear();
+}
 
 export interface FeedCatalogQueryOptions {
   userId?: string | null;
@@ -79,6 +85,21 @@ export async function loadAuthorizedFeedCatalog(
     },
   } as const;
 
+  // Cheap fingerprint (a few bytes on the wire): lesson edits, publish/unpublish and access
+  // changes move the count or latest updatedAt, so the heavy chunk read reruns only then.
+  const fingerprint = await prisma.lesson.aggregate({
+    where: authorizedWhere,
+    _count: { _all: true },
+    _max: { updatedAt: true },
+  });
+  const scopeKey = [userId ?? 'anon', cohortId ?? '', lessonId ?? ''].join('|');
+  const fingerprintKey = `${fingerprint._count._all}|${fingerprint._max.updatedAt?.getTime() ?? 0}`;
+  const cache = getFeedCatalogCache();
+  const cached = cache.get(scopeKey);
+  if (cached && cached.fingerprint === fingerprintKey) {
+    return cached.result as FeedCatalogResult;
+  }
+
   const allLessons: Parameters<typeof deliveryFeedChunks>[0] = [];
   let cursor: string | undefined;
   const seenCursors = new Set<string>();
@@ -113,10 +134,16 @@ export async function loadAuthorizedFeedCatalog(
   const sha = crypto.createHash('sha256').update(sortedChunkIds.join(',')).digest('hex');
   const vectorCacheKey = `v2:${sha}`;
 
-  return {
+  const result: FeedCatalogResult = {
     chunks,
     rejected,
     totalLessons: allLessons.length,
     vectorCacheKey,
   };
+  // Never cache a result that had unavailable deliveries: the route turns those into a 503
+  // and they may recover on the next request.
+  if (!rejected.length) {
+    cache.set(scopeKey, { fingerprint: fingerprintKey, result }, FEED_CATALOG_TTL_MS);
+  }
+  return result;
 }
