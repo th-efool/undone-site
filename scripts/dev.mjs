@@ -2,6 +2,7 @@ import { spawn, execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import './register-root-environment.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,12 +27,27 @@ const nextProcess = spawn(nextCmd, ["next", "dev", "--webpack"], {
   shell: true,
 });
 
-const interactionWorker = spawn(process.execPath, ["--conditions=react-server", "--import", "tsx",
-  "--import", "./scripts/register-root-environment.mjs", "src/server/interaction-worker.ts"], { cwd: projectRoot, stdio: "inherit" });
-interactionWorker.on("error", () => console.error("[interaction-worker] Could not start. New builder jobs will remain queued."));
-interactionWorker.on("exit", code => {
-  if (code !== 0 && code !== null) console.error("[interaction-worker] Stopped unexpectedly. Restart npm run dev to resume builder jobs.");
-});
+// The worker polls Postgres while idle. Against a hosted (Neon) database that keeps the compute
+// awake and spends the transfer allowance, so it runs there only when asked: INTERACTION_WORKER=1.
+const envFile = path.join(projectRoot, ".env");
+const envText = fs.existsSync(envFile) ? fs.readFileSync(envFile, "utf8") : "";
+const dbUrl = process.env.DATABASE_URL || parseEnv(envText).DATABASE_URL || "";
+const hostedDb = /neon\.tech|neon\.build/i.test(dbUrl);
+const startWorker = process.env.INTERACTION_WORKER === "1" || (process.env.INTERACTION_WORKER !== "0" && !hostedDb);
+const interactionWorker = startWorker
+  ? spawn(process.execPath, ["--conditions=react-server", "--import", "tsx",
+    "--import", "./scripts/register-root-environment.mjs", "src/server/interaction-worker.ts"], { cwd: projectRoot, stdio: "inherit" })
+  : null;
+if (interactionWorker) {
+  interactionWorker.on("error", () => console.error("[interaction-worker] Could not start. New builder jobs will remain queued."));
+  interactionWorker.on("exit", code => {
+    if (code !== 0 && code !== null) console.error("[interaction-worker] Stopped unexpectedly. Restart npm run dev to resume builder jobs.");
+  });
+} else if (process.env.INTERACTION_WORKER === "0") {
+  console.log("[interaction-worker] Not started: INTERACTION_WORKER=0.");
+} else {
+  console.log("[interaction-worker] Not started: .env points at Neon. Cohort builds will wait. Use `npm run db -- use local`, or set INTERACTION_WORKER=1 to run it anyway.");
+}
 
 // 2. Poll until Next.js dev server is reachable on port 3000
 async function waitForDevServer(port = 3000, timeout = 30000) {
@@ -107,7 +123,7 @@ function killProcessTree(proc) {
 
 // 4. Handle clean termination
 function cleanup() {
-  killProcessTree(interactionWorker);
+  if (interactionWorker) killProcessTree(interactionWorker);
   killProcessTree(domshiftProcess);
   killProcessTree(nextProcess);
   process.exit(0);
@@ -117,7 +133,7 @@ process.on("SIGINT", cleanup);
 process.on("SIGTERM", cleanup);
 
 nextProcess.on("exit", (code) => {
-  killProcessTree(interactionWorker);
+  if (interactionWorker) killProcessTree(interactionWorker);
   killProcessTree(domshiftProcess);
   process.exit(code ?? 0);
 });

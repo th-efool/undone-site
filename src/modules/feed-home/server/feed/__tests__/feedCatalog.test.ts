@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { loadAuthorizedFeedCatalog } from '../feedCatalog';
+import { loadAuthorizedFeedCatalog, resetFeedCatalogCache } from '../feedCatalog';
+import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
 
 const f = vi.hoisted(() => ({
   lessonFindMany: vi.fn(),
+  lessonAggregate: vi.fn(),
 }));
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
     lesson: {
       findMany: (...args: unknown[]) => f.lessonFindMany(...args),
+      aggregate: (...args: unknown[]) => f.lessonAggregate(...args),
     },
   },
 }));
@@ -20,6 +23,73 @@ vi.mock('@/src/modules/cohort/server/cohort/cohortAccessPolicy', () => ({
 describe('feedCatalog - complete catalog scanning (FH-05)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFeedCatalogCache();
+    f.lessonAggregate.mockResolvedValue({
+      _count: { _all: 1 },
+      _max: { updatedAt: new Date('2026-12-01T00:00:00Z') },
+    });
+  });
+
+  it('serves an unchanged catalog from cache and reloads when lessons change', async () => {
+    f.lessonFindMany.mockResolvedValue([createMockLesson('c-1', 1)]);
+
+    const first = await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    const second = await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    expect(second).toBe(first);
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(1);
+    expect(f.lessonAggregate).toHaveBeenCalledTimes(2);
+
+    await loadAuthorizedFeedCatalog({ userId: 'u2' });
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+
+    f.lessonAggregate.mockResolvedValue({
+      _count: { _all: 1 },
+      _max: { updatedAt: new Date('2026-12-02T00:00:00Z') },
+    });
+    const third = await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    expect(third).not.toBe(first);
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not cache catalog results that contain rejected deliveries', async () => {
+    f.lessonFindMany.mockResolvedValue([createMockLesson('bad-1', 1, false)]);
+
+    await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    await loadAuthorizedFeedCatalog({ userId: 'u1' });
+
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('expires cached catalog entries after the 5-minute TTL', async () => {
+    vi.useFakeTimers();
+    try {
+      f.lessonFindMany.mockResolvedValue([createMockLesson('c-ttl', 1)]);
+
+      await loadAuthorizedFeedCatalog({ userId: 'u1' });
+      await loadAuthorizedFeedCatalog({ userId: 'u1' });
+      expect(f.lessonFindMany).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(5 * 60 * 1000 + 1);
+
+      await loadAuthorizedFeedCatalog({ userId: 'u1' });
+      expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('invalidateFeedCatalogCache clears only the targeted user scope', async () => {
+    f.lessonFindMany.mockResolvedValue([createMockLesson('c-inv', 1)]);
+
+    await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    await loadAuthorizedFeedCatalog({ userId: 'u2' });
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+
+    invalidateFeedCatalogCache('u1');
+
+    await loadAuthorizedFeedCatalog({ userId: 'u1' });
+    await loadAuthorizedFeedCatalog({ userId: 'u2' });
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(3);
   });
 
   const createMockLesson = (id: string, lessonOrder: number, valid = true) => ({
@@ -116,6 +186,7 @@ describe('feedCatalog - complete catalog scanning (FH-05)', () => {
     f.lessonFindMany.mockResolvedValueOnce(lessonA);
     const resultA = await loadAuthorizedFeedCatalog({ userId: 'u1' });
 
+    resetFeedCatalogCache();
     f.lessonFindMany.mockResolvedValueOnce(lessonB);
     const resultB = await loadAuthorizedFeedCatalog({ userId: 'u1' });
 

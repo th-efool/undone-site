@@ -86,13 +86,18 @@ export function useRoomRoster({
     });
 
     const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       void fetchRoster();
     }, subscribe ? 120_000 : STUDY_ROOM_LIMITS.ROSTER_POLL_INTERVAL_MS);
 
     const onFocus = () => {
-      void fetchRoster();
+      if (document.visibilityState === 'visible') void fetchRoster();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void fetchRoster();
     };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       ignore = true;
@@ -100,6 +105,7 @@ export function useRoomRoster({
       isMountedRef.current = false;
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [enabled, roomId, fetchRoster, subscribe]);
 

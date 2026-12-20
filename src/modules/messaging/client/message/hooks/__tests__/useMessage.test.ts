@@ -232,4 +232,47 @@ describe('useMessage Hook - Phase 5 Community Realtime Integration', () => {
       expect(messagesRepository.deleteMessage).toHaveBeenCalledWith('msg-target-999');
     });
   });
+
+  it('pauses conversation list polling when tab is hidden and refreshes on visibilitychange', async () => {
+    vi.mocked(messagesRepository.fetchEnrolledCommunities).mockResolvedValue([]);
+    vi.mocked(messagesRepository.fetchConversations).mockResolvedValue([]);
+
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    let visibilityState: DocumentVisibilityState = 'hidden';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibilityState,
+    });
+
+    vi.useFakeTimers();
+    try {
+      renderHook(() => useMessage());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      const initialCalls = vi.mocked(messagesRepository.fetchConversations).mock.calls.length;
+      expect(initialCalls).toBeGreaterThanOrEqual(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+        await Promise.resolve();
+      });
+      expect(vi.mocked(messagesRepository.fetchConversations).mock.calls.length).toBe(initialCalls);
+
+      visibilityState = 'visible';
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await Promise.resolve();
+      });
+      expect(vi.mocked(messagesRepository.fetchConversations).mock.calls.length).toBeGreaterThan(initialCalls);
+    } finally {
+      vi.useRealTimers();
+      if (originalDescriptor) {
+        Object.defineProperty(document, 'visibilityState', originalDescriptor);
+      } else {
+        delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+    }
+  });
 });

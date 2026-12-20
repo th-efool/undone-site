@@ -6,12 +6,13 @@ vi.mock('server-only', () => ({}));
 const f = vi.hoisted(() => ({
   auth: vi.fn(),
   lessons: vi.fn(),
+  lessonAggregate: vi.fn(),
   progress: vi.fn(),
 }));
 
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
-  prisma: { lesson: { findMany: f.lessons } },
+  prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate } },
 }));
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ChunkProgressService: { getUserProgressMap: f.progress },
@@ -32,6 +33,7 @@ vi.mock('@/src/server/database/mongo/models/Chunk', () => ({
 
 // Note: generateFeed is NOT mocked here; we use the real engine!
 import { GET } from '../route';
+import { resetFeedCatalogCache } from '@/src/modules/feed-home/server/feed/feedCatalog';
 
 describe('POST / GET feed with real feedEngine (FH-03 Integration)', () => {
   const sampleLessons = [
@@ -58,8 +60,13 @@ describe('POST / GET feed with real feedEngine (FH-03 Integration)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    resetFeedCatalogCache();
     f.auth.mockResolvedValue({ user: { id: 'user-1' } });
     f.lessons.mockResolvedValue(sampleLessons);
+    f.lessonAggregate.mockResolvedValue({
+      _count: { _all: 1 },
+      _max: { updatedAt: new Date('2026-12-01T00:00:00Z') },
+    });
     f.progress.mockResolvedValue(new Map());
   });
 

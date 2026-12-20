@@ -235,15 +235,23 @@ export function useMessage() {
     loadConversations();
 
     const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       refreshConversations();
     }, 3500);
 
-    const onFocus = () => refreshConversations();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') refreshConversations();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshConversations();
+    };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [loadConversations, refreshConversations]);
 

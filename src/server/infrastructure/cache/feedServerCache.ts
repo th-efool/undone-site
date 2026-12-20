@@ -1,8 +1,8 @@
 import { BoundedMemoryCache } from './boundedMemoryCache';
 
 export type CachedFeedCatalogEntry = {
-  lessons: any[];
-  expiresAt: number;
+  fingerprint: string;
+  result: unknown;
 };
 
 export type CachedMongoVectorsEntry = {
@@ -11,7 +11,7 @@ export type CachedMongoVectorsEntry = {
   expiresAt: number;
 };
 
-export const FEED_CATALOG_TTL_MS = 60_000;
+export const FEED_CATALOG_TTL_MS = 5 * 60 * 1000;
 export const MONGO_VECTORS_TTL_MS = 120_000;
 
 const globalForFeedCache = globalThis as unknown as {
@@ -22,7 +22,7 @@ const globalForFeedCache = globalThis as unknown as {
 export function getFeedCatalogCache(): BoundedMemoryCache<CachedFeedCatalogEntry> {
   if (!globalForFeedCache.__undoneFeedCatalogCache) {
     globalForFeedCache.__undoneFeedCatalogCache = new BoundedMemoryCache<CachedFeedCatalogEntry>({
-      maxEntries: 200,
+      maxEntries: 50,
       defaultTtlMs: FEED_CATALOG_TTL_MS,
     });
   }
