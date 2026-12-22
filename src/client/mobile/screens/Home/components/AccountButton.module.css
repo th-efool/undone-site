@@ -1,0 +1,46 @@
+.account {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.account > * {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid rgba(8, 20, 61, 0.25);
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.logOut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid rgba(8, 20, 61, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: #08143d;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.account:focus-visible,
+.logOut:focus-visible {
+  outline: 2px solid #1f2a8f;
+  outline-offset: 2px;
+}

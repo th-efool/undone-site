@@ -1,0 +1,58 @@
+.heading { margin: 0 0 14px; color: #08143d; font-family: var(--font-playfair-display), serif; font-size: 27px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+
+.cards { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: start; gap: 18px; }
+.card { min-width: 0; box-sizing: border-box; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); }
+.card header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.card header img { flex: none; width: 82px; height: auto; aspect-ratio: 16 / 9; border-radius: 9px; object-fit: cover; }
+.card h3 { flex: 1; min-width: 0; margin: 0; color: #08143d; font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.card h3 a { display: -webkit-box; overflow: hidden; color: inherit; text-decoration: none; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.card h3 a:hover { text-decoration: underline; }
+.play { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1f2a8f; color: #fff; }
+.play:hover { background: #18216f; }
+.play svg { transform: translateX(1px); }
+.card a:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+
+.seasons, .season ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.seasons { gap: 8px; }
+.season { min-width: 0; padding: 11px 13px; border: 1.5px solid #e7e8f1; border-radius: 13px; color: #5a6079; }
+.season[data-state='finished'] { border-color: #fff6df; background: #fff6df; }
+.season[data-state='open'] { border-color: #f1f2fb; background: #f1f2fb; }
+.seasonTop { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: #5a6079; font-size: 12.5px; font-weight: 700; line-height: 19px; }
+.seasonTop span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.season[data-state='open'] .seasonTop span:last-child { color: #1f2a8f; }
+.season h4 { display: -webkit-box; margin: 3px 0 0; overflow: hidden; color: #08143d; font-family: inherit; font-size: 14.5px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.season[data-state='next'] h4 { color: inherit; font-weight: 600; }
+
+.season ol { gap: 8px; margin: 9px 0 2px; }
+.season ol li { display: flex; gap: 9px; min-width: 0; color: #39415f; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.season ol li[data-done] { color: #08143d; }
+.season ol li > span { min-width: 0; }
+.lessonTitle { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.season small { display: block; color: #1f2a8f; font-size: 12.5px; font-weight: 600; }
+.tick, .empty { flex: none; box-sizing: border-box; width: 19px; height: 19px; border-radius: 50%; }
+.tick { display: grid; place-items: center; background: #ffb31a; color: #08143d; }
+.empty { border: 2px solid #aab0cf; }
+.more { margin: 9px 0 0; color: #5a6079; font-size: 12.5px; font-weight: 600; }
+.season .more { padding-left: 28px; }
+.card > .more { padding-left: 14px; }
+
+@media (min-width: 769px) {
+  /* One cohort has the whole width, so its seasons sit side by side. */
+  .card:only-child .seasons { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: start; }
+}
+
+@media (max-width: 1240px) and (min-width: 769px) {
+  .cards { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); grid-auto-flow: row; }
+}
+
+@media (max-width: 768px) {
+  .heading { font-size: 23px; }
+  /* Positioned, so the hidden "finished" labels scroll with the row instead of widening the page. */
+  .cards { position: relative; display: flex; gap: 12px; margin: 0 -18px -26px; padding: 0 18px 26px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 0 18px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .cards::-webkit-scrollbar { display: none; }
+  .card { flex: 0 0 300px; scroll-snap-align: start; }
+  .card:only-child { flex: 1 0 100%; }
+  .card header { gap: 10px; }
+  .card header img { width: 68px; }
+  .play { width: 44px; height: 44px; }
+}

@@ -24,8 +24,6 @@ import styles from './UpcomingEvents.module.css';
 export interface UpcomingEventsProps {
   items?: UpcomingEvent[];
   variant?: 'light' | 'dark';
-  showAddTask?: boolean;
-  onAddTask?: () => void;
   className?: string;
 }
 
@@ -166,8 +164,6 @@ const TimelineItem = React.memo(function TimelineItem({
 export const UpcomingEvents = React.memo(function UpcomingEvents({
   items,
   variant = 'dark',
-  showAddTask = false,
-  onAddTask,
   className,
 }: UpcomingEventsProps) {
   const isLight = variant === 'light';
@@ -231,6 +227,8 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
   // Event Action Menu State
   const [activeMenuEventId, setActiveMenuEventId] = useState<string | null>(null);
   const [selectedEventDetails, setSelectedEventDetails] = useState<CalendarEvent | null>(null);
+  /** The task being typed for the selected day; null while the form is closed. */
+  const [taskTitle, setTaskTitle] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const timelineMenuRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -301,12 +299,12 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
     for (let d = 1; d <= daysInMonth; d++) {
       grid.push({ day: d, isCurrentMonth: true });
     }
-    const remaining = 42 - grid.length;
+    const remaining = isLight ? (7 - (grid.length % 7)) % 7 : 42 - grid.length;
     for (let d = 1; d <= remaining; d++) {
       grid.push({ day: d, isCurrentMonth: false });
     }
     return grid;
-  }, [currentYear, currentMonth]);
+  }, [currentYear, currentMonth, isLight]);
 
   const getDayEvents = useCallback(
     (day: number, isCurrentMonth = true): CalendarEvent[] => {
@@ -369,7 +367,23 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
       status: 'pending',
     });
     setToastMessage(`Scheduled session for ${shortMonth} ${selectedDay}`);
-    onAddTask?.();
+  };
+
+  const handleAddTask = (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = taskTitle?.trim();
+    if (!title) return;
+    addUnifiedTask({
+      year: currentYear,
+      month: currentMonth,
+      day: selectedDay,
+      title,
+      category: 'Task',
+      dateStr: `${activeDate.toLocaleDateString('en-US', { month: 'short' })} ${selectedDay}`,
+      tone: 'orange',
+      status: 'pending',
+    });
+    setTaskTitle(null);
   };
 
   const handleToggleMenu = useCallback((id: string, e: React.MouseEvent) => {
@@ -477,6 +491,80 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
     }
   };
 
+  const dayName = isSelectedToday
+    ? 'today'
+    : `on ${new Date(currentYear, currentMonth, selectedDay).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+
+  const providerMenu = (
+    <div className={styles.providerWrapper} ref={providerRef}>
+      <button
+        type="button"
+        className={styles.providerSelector}
+        onClick={() => setIsProviderOpen((prev) => !prev)}
+        aria-expanded={isProviderOpen}
+        aria-haspopup="listbox"
+        aria-label={`Calendar integration provider: ${PROVIDERS.find((p) => p.id === selectedProvider)?.name || selectedProvider}`}
+      >
+        {renderProviderIcon(selectedProvider)}
+        <span>{PROVIDERS.find((p) => p.id === selectedProvider)?.name || selectedProvider}</span>
+        <ChevronDown
+          size={13}
+          className={`${styles.providerChevron} ${isProviderOpen ? styles.chevronOpen : ''}`}
+        />
+      </button>
+
+      {isProviderOpen && (
+        <div
+          className={styles.providerDropdown}
+          role="listbox"
+          aria-label="Select Calendar Provider"
+        >
+          <div className={styles.providerDropdownHeader}>Calendar Integration</div>
+          {PROVIDERS.map((prov) => {
+            const isSelected = prov.id === selectedProvider;
+            return (
+              <button
+                key={prov.id}
+                type="button"
+                className={`${styles.providerOption} ${isSelected ? styles.providerOptionActive : ''} ${prov.disabled ? styles.providerOptionDisabled : ''}`}
+                onClick={() => handleSelectProvider(prov.id)}
+                role="option"
+                aria-selected={isSelected}
+              >
+                <div className={styles.providerOptionLeft}>
+                  {renderProviderIcon(prov.id)}
+                  <span>{prov.name}</span>
+                </div>
+                {prov.tag && <span className={styles.providerTag}>{prov.tag}</span>}
+                {isSelected && <Check size={13} className={styles.providerCheck} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+  const monthNav = (
+    <div className={styles.monthNavButtons}>
+      <button
+        type="button"
+        className={styles.navBtn}
+        onClick={handlePrevMonth}
+        aria-label="Previous month"
+      >
+        <ChevronLeft size={14} />
+      </button>
+      <button
+        type="button"
+        className={styles.navBtn}
+        onClick={handleNextMonth}
+        aria-label="Next month"
+      >
+        <ChevronRight size={14} />
+      </button>
+    </div>
+  );
+
   return (
     <section
       className={`${styles.panel} ${isLight ? styles.lightVariant : ''} ${className || ''}`.trim()}
@@ -493,85 +581,25 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
       {/* Header & Calendar Provider Selector */}
       <header className={styles.header}>
         <div className={styles.headerLeft}>
-          <h2>Upcoming</h2>
+          <h2>{isLight ? monthNameStr : 'Upcoming'}</h2>
+          {isLight && providerMenu}
         </div>
 
-        <div className={styles.providerWrapper} ref={providerRef}>
-          <button
-            type="button"
-            className={styles.providerSelector}
-            onClick={() => setIsProviderOpen((prev) => !prev)}
-            aria-expanded={isProviderOpen}
-            aria-haspopup="listbox"
-            aria-label={`Calendar integration provider: ${PROVIDERS.find((p) => p.id === selectedProvider)?.name || selectedProvider}`}
-          >
-            {renderProviderIcon(selectedProvider)}
-            <span>{PROVIDERS.find((p) => p.id === selectedProvider)?.name || selectedProvider}</span>
-            <ChevronDown
-              size={13}
-              className={`${styles.providerChevron} ${isProviderOpen ? styles.chevronOpen : ''}`}
-            />
-          </button>
-
-          {isProviderOpen && (
-            <div
-              className={styles.providerDropdown}
-              role="listbox"
-              aria-label="Select Calendar Provider"
-            >
-              <div className={styles.providerDropdownHeader}>Calendar Integration</div>
-              {PROVIDERS.map((prov) => {
-                const isSelected = prov.id === selectedProvider;
-                return (
-                  <button
-                    key={prov.id}
-                    type="button"
-                    className={`${styles.providerOption} ${isSelected ? styles.providerOptionActive : ''} ${prov.disabled ? styles.providerOptionDisabled : ''}`}
-                    onClick={() => handleSelectProvider(prov.id)}
-                    role="option"
-                    aria-selected={isSelected}
-                  >
-                    <div className={styles.providerOptionLeft}>
-                      {renderProviderIcon(prov.id)}
-                      <span>{prov.name}</span>
-                    </div>
-                    {prov.tag && <span className={styles.providerTag}>{prov.tag}</span>}
-                    {isSelected && <Check size={13} className={styles.providerCheck} />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {isLight ? monthNav : providerMenu}
       </header>
 
       {/* Calendar Grid Section */}
       <div className={styles.calendar}>
-        <div className={styles.calendarNavRow}>
-          <span className={styles.monthLabel}>{monthNameStr}</span>
-          <div className={styles.monthNavButtons}>
-            <button
-              type="button"
-              className={styles.navBtn}
-              onClick={handlePrevMonth}
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <button
-              type="button"
-              className={styles.navBtn}
-              onClick={handleNextMonth}
-              aria-label="Next month"
-            >
-              <ChevronRight size={14} />
-            </button>
+        {!isLight && (
+          <div className={styles.calendarNavRow}>
+            <span className={styles.monthLabel}>{monthNameStr}</span>
+            {monthNav}
           </div>
-        </div>
+        )}
 
         <div className={styles.weekHeader}>
           {weekDays.map((d) => (
-            <span key={d}>{d}</span>
+            <span key={d}>{isLight ? d[0] : d}</span>
           ))}
         </div>
 
@@ -626,7 +654,7 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
                 }}
               >
                 <span className={styles.dayNum}>{day}</span>
-                {isToday && <span className={styles.todayEventDot} />}
+                {isToday && (hasEvent || !isLight) && <span className={styles.todayEventDot} />}
                 {hasEvent && isCurrentMonth && !isToday && (
                   <span className={`${styles.eventDot} ${styles[events[0].tone]}`} />
                 )}
@@ -655,10 +683,9 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
 
       {/* Up Next / Timeline Section */}
       <div className={styles.upNext}>
-        <div className={styles.upNextLabel}>
-          <span>{isLight ? (isSelectedToday ? 'Today' : 'Schedule') : 'Up Next'}</span>
-          {isLight && <span className={styles.upNextSubLabel}>{formattedSelectedDate}</span>}
-        </div>
+        {!isLight && <div className={styles.upNextLabel}>
+          <span>Up Next</span>
+        </div>}
 
         {activeEvents.length > 0 ? (
           <div className={styles.timeline} ref={timelineRef}>
@@ -677,7 +704,7 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
               />
             ))}
           </div>
-        ) : (
+        ) : isLight ? null : (
           /* Day-specific Feedback & Empty State */
           <div className={styles.emptyDayNotice}>
             <Clock size={20} className={styles.emptyNoticeIcon} />
@@ -696,12 +723,33 @@ export const UpcomingEvents = React.memo(function UpcomingEvents({
           </div>
         )}
 
-        {showAddTask && (
-          <button type="button" className={styles.addTaskBtn} onClick={handleQuickAddSession}>
-            <Plus size={16} strokeWidth={2.4} />
-            <span>Add task</span>
-          </button>
-        )}
+        {isLight && (taskTitle === null ? (
+          <div className={styles.dayRow}>
+            <p>
+              {activeEvents.length > 0
+                ? `${activeEvents.length} booked ${dayName}`
+                : `Nothing booked ${dayName}`}
+            </p>
+            <button type="button" onClick={() => setTaskTitle('')} aria-label="Add task">
+              <Plus size={16} aria-hidden="true" />Task
+            </button>
+            <button type="button" onClick={handleQuickAddSession} aria-label="Schedule session">Session</button>
+          </div>
+        ) : (
+          <form className={styles.dayRow} onSubmit={handleAddTask}>
+            <input
+              autoFocus
+              aria-label={`New task ${dayName}`}
+              placeholder={`To do ${dayName}`}
+              maxLength={120}
+              value={taskTitle}
+              onChange={(event) => setTaskTitle(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Escape') setTaskTitle(null); }}
+            />
+            <button type="submit" disabled={!taskTitle.trim()}>Add</button>
+            <button type="button" onClick={() => setTaskTitle(null)} aria-label="Cancel new task"><X size={16} aria-hidden="true" /></button>
+          </form>
+        ))}
       </div>
 
       {/* Details Modal */}

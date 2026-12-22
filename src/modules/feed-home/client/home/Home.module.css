@@ -1,291 +1,50 @@
 .home {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  background: var(--ud-color-background, var(--color-background, #ffffff));
-  margin: 0;
   min-height: 100vh;
+  background: #fbf7f0;
+  color: #08143d;
+  font-family: var(--font-manrope-next), system-ui, sans-serif;
 }
 
 .pageGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 336px;
   gap: 36px;
+  align-items: start;
+  box-sizing: border-box;
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px 32px 64px 32px;
-  box-sizing: border-box;
-  align-items: start;
+  padding: 26px 32px 64px;
 }
 
-.mobileSkeleton {
-  display: none;
-}
-
-.leftCol {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-  width: 100%;
-}
-
-.rightRail {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: sticky;
-  top: 24px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding-bottom: 24px;
-}
-
-.rightRail::-webkit-scrollbar {
-  width: 4px;
-}
-
-.rightRail::-webkit-scrollbar-thumb {
-  background: #e2e8f0;
-  border-radius: 4px;
-}
+.leftCol { display: flex; flex-direction: column; align-self: stretch; min-width: 0; }
+/* With nothing below it, the hill grows to the end of the right-hand column. */
+.leftCol > :last-child { flex: 1; }
+.leftCol > * + * { margin-top: 22px; }
+.leftCol > :first-child + * { margin-top: 18px; }
+.leftCol > section { margin-top: 28px; }
+.rightRail { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.fullRow { grid-column: 1 / -1; min-width: 0; }
 
 @media (max-width: 1120px) {
-  .pageGrid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-    padding: 18px 20px 48px;
-  }
-
-  .rightRail {
-    position: static;
-    max-height: none;
-    overflow-y: visible;
-  }
-}
-
-.searchBar {
-  width: 500px;
-  align-self: center;
-}
-
-.learningJourneysHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-  margin-bottom: 4px;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.learningJourneysTitle h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--color-text-primary);
-}
-
-.learningJourneysTitle p {
-  margin: 4px 0 0;
-  font-size: 0.95rem;
-  color: var(--color-text-secondary);
-}
-
-.learningJourneysStats {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.newCohortBtn {
-  background: var(--color-brand);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: transform 150ms ease, background 150ms ease;
-}
-.newCohortBtn:hover {
-  background: var(--color-brand-hover, #4f46e5);
-  transform: translateY(-1px);
-}
-
-.statBadge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-weight: 800;
-  font-size: 1.1rem;
-  color: var(--color-text-primary);
-  cursor: pointer;
-  transition: transform 150ms ease, border-color 150ms ease;
-  height: 42px;
-}
-.statBadge:hover {
-  border-color: var(--color-brand);
-  transform: translateY(-1px);
-}
-
-.statIconOrange {
-  color: #f97316;
-  display: flex;
-  align-items: center;
-}
-
-.statIconOrange svg {
-  width: 22px;
-  height: 22px;
-}
-
-.clockProgress {
-  width: 24px;
-  height: 24px;
-}
-
-.circularChart {
-  display: block;
-  margin: 0 auto;
-  max-width: 100%;
-  max-height: 250px;
-}
-
-.circleBg {
-  fill: none;
-  stroke: var(--color-border);
-  stroke-width: 3.8;
-}
-
-.circle {
-  fill: none;
-  stroke: var(--color-brand);
-  stroke-width: 3.8;
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.3s ease;
-}
-
-@media (max-width: 980px) {
-  .home {
-    padding: 18px 22px 36px;
-  }
-
-  .searchBar {
-    width: 100%;
-    margin-bottom: 0;
-    order: 1;
-  }
-}
-.emptyState {
-  border: 1px dashed var(--color-border);
-  border-radius: 18px;
-  padding: 22px;
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-weight: 750;
-  background: #fff;
-}
-.searchBar {
-  margin-bottom: 2px;
+  .pageGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 24px 48px; }
+  .rightRail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .rightRail > :last-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 768px) {
-  .home {
-    padding: 12px var(--mobile-page-padding) 24px;
-    gap: var(--mobile-section-gap);
-  }
-
-  .searchBar {
-    width: 100%;
-    margin-bottom: 0;
-  }
-
-  /* The server always renders the desktop tree. DashboardShell hides it on phones, which see this skeleton until the mobile tree mounts. */
-  .home[data-desktop] {
-    padding: 0;
-    background: #fbf7f0;
-  }
-
-  .home[data-desktop] > .pageGrid {
-    display: none;
-  }
-
-  .mobileSkeleton {
-    display: block;
-    visibility: visible;
-    height: 100dvh;
-    background:
-      linear-gradient(#eceae8 0 0) 20px 396px / calc(100% - 40px) 44px no-repeat,
-      linear-gradient(#eceae8 0 0) 20px 480px / 45% 28px no-repeat,
-      linear-gradient(#eceae8 0 0) 20px 528px / calc(100% - 40px) 240px no-repeat;
-  }
-
-  .mobileSkeleton::before {
-    content: '';
-    display: block;
-    height: calc(356px + env(safe-area-inset-top, 0px));
-    margin: 0 8px;
-    border-radius: 0 0 28px 28px;
-    background: #08143d;
-  }
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .home { visibility: visible; min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
+  .pageGrid { gap: 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 32px; }
+  .leftCol > * + * { margin-top: 14px; }
+  .leftCol > section { margin-top: 26px; }
+  .rightRail { display: flex; align-items: stretch; gap: 14px; margin-top: 12px; }
+  .fullRow { margin-top: 16px; }
 }
 
-/* ============================================ */
-/* APP-SPECIFIC FIXES (only apply inside APK)   */
-/* Isolated via [data-platform="app"] selector  */
-/* ============================================ */
-
-[data-platform="app"] .home {
-  padding: max(6px, env(safe-area-inset-top, 6px)) 8px 6px !important;
-  gap: 10px !important;
-}
-
-[data-platform="app"] .searchBar {
-  margin-bottom: 0 !important;
-  width: 100% !important;
-}
-
-[data-platform="app"] .emptyState {
-  padding: var(--space-3) !important;
-  font-size: var(--text-sm) !important;
-}
-
-/* ============================================ */
-/* DARK MODE OVERRIDES                          */
-/* ============================================ */
-
-:global([data-theme='dark']) .home,
-:global(.dark) .home {
-  background: var(--color-background, #0b0c10);
-}
-
-:global([data-theme='dark']) .rightRail::-webkit-scrollbar-thumb,
-:global(.dark) .rightRail::-webkit-scrollbar-thumb {
-  background: #334155;
-}
-
-:global([data-theme='dark']) .emptyState,
-:global(.dark) .emptyState {
-  background: #141522;
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
-}
-
-:global([data-theme='dark']) .statBadge,
-:global(.dark) .statBadge {
-  background: #161726;
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
-}
-
-
-
+/* Loading: quiet blocks where the real ones will appear. */
+.block { border-radius: 22px; background: rgba(8, 20, 61, 0.05); animation: breathe 1.5s ease-in-out infinite alternate; }
+.blockRow { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 20px; }
+@keyframes breathe { to { opacity: 0.5; } }
+@media (max-width: 768px) { .blockRow { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+@media (prefers-reduced-motion: reduce) { .block { animation: none; } }

@@ -4,10 +4,11 @@ import { cleanup, fireEvent, render, screen, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpcomingEvents } from '../UpcomingEvents';
 
+const addTask = vi.hoisted(() => vi.fn());
 vi.mock('@/src/client/hooks/useUnifiedTasks', () => ({
   useUnifiedTasks: () => ({
     tasks: [],
-    addTask: vi.fn(),
+    addTask,
     updateTask: vi.fn(),
     toggleTask: vi.fn(),
     removeTask: vi.fn(),
@@ -53,6 +54,22 @@ describe('UpcomingEvents calendar and provider honesty (FH-12)', () => {
 
     // Remains on November 2026!
     expect(screen.getByText('November 2026')).toBeTruthy();
+  });
+
+  it('adds a named task or a session to the chosen day', () => {
+    render(<UpcomingEvents variant="light" />);
+    expect(screen.getByText('Nothing booked today')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('October 2026 12'));
+    expect(screen.getByText('Nothing booked on 12 Oct')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const input = screen.getByLabelText('New task on 12 Oct');
+    fireEvent.change(input, { target: { value: ' Revise notes ' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(addTask).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Revise notes', year: 2026, month: 9, day: 12, status: 'pending' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule session' }));
+    expect(addTask).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Sprint Focus Session', day: 12 }));
   });
 
   it('defaults to Sidequest Native / Undone tasks and prevents selection of unavailable third-party providers', () => {

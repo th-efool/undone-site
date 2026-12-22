@@ -1027,3 +1027,34 @@
     opacity: 0.6;
   }
 }
+
+/* ─── Slim: the one-line prompt on Home ──────────────────────────────────── */
+[data-slim] .inputCard { border-color: transparent; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.07); }
+[data-slim] .promptPill, [data-slim] .promptPlanBtn { padding: 0 10px; background-color: transparent; color: #39415f; font-size: 14px; font-weight: 600; }
+[data-slim] .promptPill:hover:not(:disabled), [data-slim] .promptPlanBtn:hover:not(:disabled) { background-color: #f1f2fb; color: #1f2a8f; }
+[data-slim] .promptPillGroup { gap: 0; }
+[data-slim] .promptDivider { display: none; }
+[data-slim] .promptBeginBtn { height: 48px; padding: 0 20px; border-radius: 13px; background-color: #1f2a8f; font-size: 15px; font-weight: 700; }
+
+@media (min-width: 1360px) {
+  [data-slim] .inputCard { flex-flow: row wrap; align-items: center; min-height: 68px; padding: 9px 10px 9px 24px; }
+  [data-slim] .inputCard > div:first-child { flex: 1 1 200px; width: auto; }
+  [data-slim] .inputCard > div:last-child { display: contents; }
+  [data-slim] .promptToolbar { flex: none; width: auto; margin: 0; }
+  [data-slim] .inputCard > div:last-child > :not(.promptToolbar) { flex: 1 0 100%; box-sizing: border-box; margin-right: 14px; }
+}
+
+@media (max-width: 768px) {
+  .promptBarContainer[data-slim] .inputCard { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 12px 12px 18px; border-radius: 20px; }
+  [data-slim] .promptToolbar { display: flex; margin: 0; }
+  [data-slim] .promptPillGroup { display: flex; margin: 0 0 0 -12px; overflow: visible; }
+  [data-slim] .promptRightActions { display: flex; gap: 6px; }
+  [data-slim] .toolsToggle, [data-slim] .beginSend { display: none; }
+  [data-slim] .beginArrow { display: block; }
+  /* Icons only; the names stay for screen readers. */
+  [data-slim] .promptPill, [data-slim] .promptPlanBtn { position: relative; display: grid; place-items: center; width: 38px; height: 44px; margin: 0; padding: 0; }
+  [data-slim] .promptPillGroup .promptPill > span, [data-slim] .promptPlanBtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-slim] .promptPillGroup svg, [data-slim] .promptPlanBtn svg { width: 18px; height: 18px; }
+  [data-slim] .promptBeginBtn { display: inline-flex; width: auto; padding: 0 14px; font-size: 14px; }
+  [data-slim] .promptBeginBtn > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}

@@ -260,7 +260,10 @@ export function getSubscribedCohorts(
   activeCohorts: ActiveCohort[],
   continueLater: PausedCohort[]
 ): ActiveCohort[] {
-  const sortedActive = [...activeCohorts].sort((a, b) => a.rank - b.rank);
+  // Most recently learned from first, then the ones not started yet. Paused ones come last.
+  const sortedActive = [...activeCohorts].sort(
+    (a, b) => (b.lastLearnedAt ?? '').localeCompare(a.lastLearnedAt ?? '') || a.rank - b.rank,
+  );
   const sortedPaused = [...continueLater].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
   return [
     ...sortedActive.map((cohort, index) => ({ ...cohort, rank: index + 1 })),

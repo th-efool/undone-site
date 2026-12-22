@@ -27,6 +27,13 @@ function localDateValue(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function pausedLabel(until?: string) {
+  const date = until ? new Date(until) : null;
+  if (!date || !(date > new Date())) return 'Paused for now';
+  const isThisWeek = date.getTime() - Date.now() < 6 * 86_400_000;
+  return `Paused until ${date.toLocaleDateString('en-GB', isThisWeek ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
+}
+
 export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
   cohort, disabled, onPause, onResume, onSave, onDelete,
 }: SubscribedCohortCardProps) {
@@ -157,43 +164,35 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
     <article className={styles.card} data-paused={paused || undefined}>
       <div className={styles.imageWrapper}>
         <Image src={imgError || !cohort.thumbnail ? FALLBACK_COVER : cohort.thumbnail} alt="" fill
-          sizes="(max-width: 768px) 45vw, (max-width: 1200px) 50vw, 260px"
+          sizes="(max-width: 768px) 104px, 220px"
           className={styles.image} onError={() => setImgError(true)} />
-        <div className={styles.overlayGradient} />
+        {/* Only what is already done is drawn, so a new cohort carries no empty bar. */}
+        <div className={styles.track} data-empty={progress === 0 || undefined} role="progressbar" aria-label={`Progress for ${cohort.title}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+          <div style={{ width: `${progress}%` }} />
+        </div>
       </div>
       <Link href={getCohortHref(cohort.cohortId || cohort.id)} className={styles.cardLink} aria-label={`Open ${cohort.title}`} />
-      <div className={styles.statusControls}>
-        <button ref={pauseButton} type="button" className={`${styles.iconButton} ${paused ? styles.pausedBtn : ''}`}
-          data-paused={paused || undefined}
-          aria-label={`${paused ? 'Resume' : 'Pause'} ${cohort.title}`}
-          title={paused ? 'Resume' : 'Pause'}
-          disabled={isActionDisabled} onClick={() => {
-            anchor.current = pauseButton.current;
-            if (paused) {
-              void persist(onResume);
-            } else {
-              void persist(() => onPause());
-            }
-          }}>
-          {paused ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-        </button>
+      <button ref={pauseButton} type="button" className={styles.pauseButton}
+        data-paused={paused || undefined}
+        aria-label={`${paused ? 'Resume' : 'Pause'} ${cohort.title}`}
+        title={paused ? 'Resume' : 'Pause'}
+        disabled={isActionDisabled} onClick={() => {
+          anchor.current = pauseButton.current;
+          void persist(paused ? onResume : () => onPause());
+        }}>
+        {paused ? <Play size={13} fill="currentColor" /> : <Pause size={13} fill="currentColor" />}
+      </button>
+      <div className={styles.text}>
+        <h3 className={styles.title} title={cohort.title}>{cohort.title}</h3>
+        <p className={styles.meta}>
+          {paused ? pausedLabel(cohort.pausedUntil) : cohort.provider}
+          {progress > 0 && ` · ${progress}%`}
+        </p>
       </div>
       <button ref={menuButton} type="button" className={styles.kebabBtn} aria-label={`Cohort actions for ${cohort.title}`}
         aria-expanded={panel === 'menu' || panel === 'edit' || panel === 'delete'} aria-haspopup="menu"
         disabled={isActionDisabled}
         onClick={() => panel === 'menu' ? close() : open('menu', menuButton.current)}><MoreVertical size={17} /></button>
-      <div className={styles.bottomContent}>
-        <h3 className={styles.title} title={cohort.title}>{cohort.title}</h3>
-        <div className={styles.metaRow}>
-          <span className={styles.memberCountText}>{cohort.provider}</span>
-          <div className={styles.progressGroup}>
-            <div className={styles.progressBarTrack} role="progressbar" aria-label={`Progress for ${cohort.title}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-              <div className={styles.progressBarFill} style={{ width: `${progress}%` }} />
-            </div>
-            <span className={styles.progressText}>{progress}%</span>
-          </div>
-        </div>
-      </div>
       {panel && createPortal(<>
         <div className={styles.scrim} data-sheet-scrim onClick={close} />
         <div ref={popover} className={styles.popover} style={position}

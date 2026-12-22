@@ -62,6 +62,7 @@ describe('home.service - completion projection and loading (FH-02)', () => {
     f.userCohortConfigFind.mockResolvedValue([]);
     f.cohortMemberFindMany.mockResolvedValue([]);
     f.cohortFindMany.mockResolvedValue([]);
+    f.getUserProgressMap.mockResolvedValue(new Map());
   });
 
   describe('retainedLessonCompleted pure predicate', () => {
@@ -224,6 +225,21 @@ describe('home.service - completion projection and loading (FH-02)', () => {
       expect(result.recentlyCompleted[0].cohortId).toBe(cohortId);
       expect(result.recentlyCompleted[0].progressPercent).toBe(100);
       expect(result.recentlyCompleted[0].completedLabel).toBe('Completed');
+    });
+
+    it('sends only active cohorts to the progress section and counts all finished lessons', async () => {
+      const seasons = (id: string) => [{ title: 'Season 1: Start', lessons: [{ id: `${id}-l1`, title: 'One', chunks: [{ id: `${id}-c1` }] }, { id: `${id}-l2`, title: 'Two', chunks: [{ id: `${id}-c2` }] }] }];
+      f.cohortMemberFindMany.mockResolvedValue(['active', 'paused', 'untouched'].map((id) => ({ userId: 'u1', cohortId: id, cohort: { id, title: id, seasons: seasons(id) } })));
+      f.userCohortConfigFind.mockResolvedValue([{ cohortId: 'paused', isPaused: true }]);
+      const completedAt = new Date('2026-12-01T10:00:00Z');
+      f.getUserProgressMap.mockResolvedValue(new Map(['active', 'paused'].map((id) => [
+        `${id}-c1`, { cohortId: id, lessonId: `${id}-l1`, status: 'COMPLETED', watchedSeconds: 60, totalSeconds: 60, completedAt },
+      ])));
+
+      const { progress, activeCohorts } = await loadHomeForUser('u1');
+      expect(progress).toMatchObject({ lessons: 2, pieces: 2, seconds: 120, days: 1 });
+      expect(progress.journeys.map((journey) => [journey.id, journey.seasons[0].title])).toEqual([['active', 'Start']]);
+      expect(activeCohorts.find((cohort) => cohort.id === 'active')?.lastLearnedAt).toBe(completedAt.toISOString());
     });
 
     it('keeps hidden creator-owned cohort hidden', async () => {

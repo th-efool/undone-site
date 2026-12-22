@@ -1,52 +1,29 @@
 'use client';
 
-import React, { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
+import { AccountButton } from '@/src/client/mobile/screens/Home/components/AccountButton';
 import styles from './HomeHero.module.css';
 
 const emptySubscribe = () => () => {};
 
-export interface HomeHeroProps {
-  userName?: string;
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 5 || hour >= 17) return 'Good evening';
+  return hour < 12 ? 'Good morning' : 'Good afternoon';
 }
 
-export function HomeHero({ userName }: HomeHeroProps) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-
-  const { greeting, emoji } = useMemo(() => {
-    // Before mount, use a server-safe default so SSR and initial client hydration match 100%
-    if (!mounted) {
-      return { greeting: 'Good morning', emoji: '☀️' };
-    }
-    const hour = new Date().getHours();
-    if (hour < 12) {
-      return { greeting: 'Good morning', emoji: '☀️' };
-    }
-    if (hour < 17) {
-      return { greeting: 'Good afternoon', emoji: '🌤️' };
-    }
-    return { greeting: 'Good evening', emoji: '🌙' };
-  }, [mounted]);
-
-  const firstName = useMemo(() => {
-    if (!userName || !userName.trim()) return '';
-    return userName.trim().split(/\s+/)[0];
-  }, [userName]);
+export function HomeHero({ userName }: { userName?: string }) {
+  // The server does not know the learner's local time, so the greeting settles after hydration.
+  const greeting = useSyncExternalStore(emptySubscribe, getGreeting, () => 'Hello');
+  const firstName = userName?.trim().split(/\s+/)[0];
 
   return (
-    <header className={styles.hero} aria-label="Dashboard Hero">
+    <header className={styles.hero}>
       <div className={styles.greetingRow}>
-        <span className={styles.greetingText} suppressHydrationWarning>
-          {greeting}{firstName ? `, ${firstName}` : ''} {emoji}
-        </span>
+        <p>{greeting}{firstName ? `, ${firstName}` : ''}</p>
+        <span className={styles.account}><AccountButton /></span>
       </div>
-
-      <h1 className={styles.headline}>
-        A little <span className={styles.headlineItalic}>curiosity</span> goes a long way.
-      </h1>
-
-      <p className={styles.subtitle}>
-        Turn anything you&apos;re curious about into a personalized learning journey.
-      </p>
+      <h1 className={styles.headline}>A little <em>curiosity</em> goes a long way.</h1>
     </header>
   );
 }

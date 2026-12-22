@@ -1,78 +1,21 @@
-.hero {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  background: transparent;
-  padding: 4px 0 0 0;
-  box-sizing: border-box;
-}
-
-.greetingRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.greetingText {
-  font-family: var(--font-manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: #5d6072;
-  letter-spacing: -0.01em;
-}
+.hero { color: #08143d; }
+.greetingRow { display: flex; align-items: center; justify-content: space-between; }
+.greetingRow p { margin: 0; color: #5a6079; font-size: 14px; font-weight: 600; }
+/* The sidebar holds the account on wider screens. */
+.account { display: none; }
 
 .headline {
-  margin: 0;
-  font-family: var(--font-playfair-display), var(--font-lora), 'Georgia', 'Times New Roman', serif;
-  font-size: clamp(2.2rem, 3.8vw, 3.25rem);
-  font-weight: 700;
+  margin: 2px 0 0;
+  color: inherit;
+  font-family: var(--font-playfair-display), serif;
+  font-size: clamp(36px, 3.1vw, 44px);
+  font-weight: 600;
   line-height: 1.15;
-  color: #07081f;
-  letter-spacing: -0.025em;
-  word-spacing: 0.02em;
+  letter-spacing: -0.015em;
 }
-
-.headlineItalic {
-  font-style: italic;
-  font-weight: 700;
-  color: #0a0af6;
-  margin: 0 0.02em;
-}
-
-.subtitle {
-  margin: 2px 0 0 0;
-  font-family: var(--font-manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
-  font-size: 0.94rem;
-  font-weight: 400;
-  color: #64748b;
-  line-height: 1.45;
-}
-
-/* Dark mode theme */
-:global([data-theme='dark']) .greetingText {
-  color: #94a3b8;
-}
-
-:global([data-theme='dark']) .headline {
-  color: #f8fafc;
-}
-
-:global([data-theme='dark']) .headlineItalic {
-  color: #818cf8;
-}
-
-:global([data-theme='dark']) .subtitle {
-  color: #94a3b8;
-}
+.headline em { color: #1f2a8f; font-style: italic; }
 
 @media (max-width: 768px) {
-  .headline {
-    font-size: 2.1rem;
-    line-height: 1.18;
-  }
-
-  .subtitle {
-    font-size: 0.92rem;
-  }
+  .account { display: block; }
+  .headline { margin-top: 0; font-size: 33px; }
 }

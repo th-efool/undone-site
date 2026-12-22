@@ -15,6 +15,7 @@ export const THEME_CHANGE_EVENT = 'undone-theme-change';
 export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
   '/play': 'dark',
   '/explore': 'light',
+  '/home': 'light',
   '/message': 'dark',
   '/notes': 'dark',
   '/studyroom': 'dark',

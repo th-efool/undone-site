@@ -56,6 +56,8 @@ export interface LearningPromptBarProps {
   className?: string;
   maxWidth?: string | number;
   autoFocus?: boolean;
+  /** One line with the tools beside the text, where there is room for it. */
+  slim?: boolean;
 }
 
 export interface LearningTemplate {
@@ -140,6 +142,7 @@ export const LearningPromptBar = React.memo(
       className,
       maxWidth,
       autoFocus = false,
+      slim = false,
       'aria-label': ariaLabel,
       ariaLabel: ariaLabelAlt,
     },
@@ -424,6 +427,7 @@ export const LearningPromptBar = React.memo(
         className={`${styles.promptBarContainer} ${selectedMode === 'plan' ? styles.planModeActive : ''} ${className || ''}`.trim()}
         style={maxWidth ? { maxWidth } : undefined}
         data-tools={showTools || undefined}
+        data-slim={slim || undefined}
       >
         {composerAttachments.files.length > 0 && (
           <div className={styles.attachmentTraySection}>

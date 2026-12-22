@@ -6,7 +6,7 @@ import { LogOut } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
 import { HomeSheet } from './HomeSheet';
-import styles from './HomeHero.module.css';
+import styles from './AccountButton.module.css';
 
 /** The mobile counterpart of the sidebar's ProfilePill. */
 export function AccountButton() {

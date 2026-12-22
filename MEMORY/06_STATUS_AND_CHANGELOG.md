@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-19 cohort-builder: search wait is a SearchingHero (shuffling cards, timed 3-step checklist, 'about 20 seconds') instead of a tiny chat bubble; Sources view restyled (centered 'Your sources' header, cream paste card, floating pill footer) and copy says 60–240 s moments, not lessons.
 - 2026-12-19 cohort-builder: Build my cohort adds found videos with one add_youtube_source each, so they show as separate source cards instead of a fake playlist group.
 - 2026-12-19: Sources page rebuilt to reference (one-line paste bar, compact status cards, full-width build bar); new sources/search edge art plus 7 spare edge sets in public/images/creation/ref-art (REF_ART_BANDS).
 - 2026-12-19: Launch dialog: visibility is a segmented switch with one caption line, app-sized sans buttons, and a bottom sheet on phones.
@@ -44,3 +43,4 @@
 - 2026-12-22: Explore covers show whole video stills instead of cropped portrait art; learners without photos get app avatars; new SideQuests Ferris wheel prefills the home prompt; `<html data-scroll-behavior>` so page changes reliably start at the top.
 - 2026-12-22: Explore's shelf replaced by "Fall into something": random public moments on a gallery wall (`Gallery`, `useMoments`), a `/play`-style player in the middle and cohort details on the frames beside it, saving nothing. `/api/explore` also returns `bites`.
 - 2026-12-22: Explore's stamp wall replaced by "Fill your suitcase": one label per topic, earned by finishing a cohort in it (`GET /api/explore/suitcase`, `loadTrips`, same completion rule as Home). Stamp shapes, topic tabs and sorting removed.
+- 2026-12-22: `/home` rebuilt as one responsive page: progress hill, "How far you've come" by season and lesson (3 most recent cohorts), six-card "Your cohorts" with Show all, search and Finished; new `progress` payload (`homeProgress.ts`). `HomeDesktop`, `HomeMobile`, `HomeStreakWidget` removed.

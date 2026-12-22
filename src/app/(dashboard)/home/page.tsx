@@ -23,12 +23,13 @@ export const metadata: Metadata = {
 };
 
 async function HomeCohortsLoader({ userId, userName }: { userId: string; userName?: string }) {
-  const { activeCohorts, recentlyCompleted, continueLater } = await loadHomeForUser(userId);
+  const { activeCohorts, recentlyCompleted, continueLater, progress } = await loadHomeForUser(userId);
   return (
     <Home
       activeCohorts={activeCohorts}
       recentlyCompleted={recentlyCompleted}
       continueLater={continueLater}
+      progress={progress}
       userName={userName}
     />
   );

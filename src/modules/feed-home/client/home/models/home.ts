@@ -46,6 +46,8 @@ export interface ActiveCohort {
   resumeLabel?: string;
   frequency?: 'Very Often' | 'Often' | 'Sometimes' | 'Rarely' | 'Very Rarely';
   orderStyle?: 'Sequential' | 'Semantic Randomize' | 'Randomize';
+  /** When the learner last learned from this cohort. */
+  lastLearnedAt?: string;
 }
 
 export interface PausedCohort extends Omit<ActiveCohort, 'rank'> {
@@ -63,6 +65,35 @@ export interface CompletedCourse {
   thumbnail: string;
   completedLabel: string;
   progressPercent: number;
+}
+
+export interface JourneySeason {
+  label: string;
+  title: string;
+  done: number;
+  total: number;
+  state: 'finished' | 'open' | 'next';
+  lessons?: Array<{ title: string; done: boolean; pieces?: { done: number; total: number } }>;
+  moreLessons?: number;
+}
+
+export interface CohortJourney {
+  id: string;
+  title: string;
+  thumbnail: string;
+  seasons: JourneySeason[];
+  moreSeasons: number;
+}
+
+export interface HomeProgress {
+  seconds: number;
+  days: number;
+  lessons: number;
+  pieces: number;
+  startedAt: string | null;
+  /** Share of everything learned by each evenly spaced moment since the start, 0 to 1. */
+  hill: number[];
+  journeys: CohortJourney[];
 }
 
 export interface PauseOption {
