@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Settings } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
 import { ConnectGitHubModal, Github } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
@@ -377,18 +377,18 @@ export function WorkspaceSyncControl({
     <div className="flex items-center gap-1.5">
       {/* 1. Connect GitHub Button: shown only when not connected */}
       {!isConnected && (
-        <div className="inline-flex items-center rounded-md border border-zinc-800 bg-zinc-900/40 hover:bg-zinc-900/80 transition-all divide-x divide-zinc-800">
+        <div className="inline-flex items-center rounded-[10px] hover:bg-[#f5f1ea]/6 transition-colors">
           <button
             type="button"
             onClick={handle1ClickConnect}
             disabled={isOAuthLoading}
-            className="inline-flex items-center gap-1.5 h-[30px] px-2.5 text-zinc-400 hover:text-zinc-200 text-xs font-medium transition-all cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] font-medium transition-all cursor-pointer disabled:opacity-60"
             title="Connect GitHub: 1-click authorize & select repository"
             data-testid="connect-github-btn"
           >
             {isOAuthLoading ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-400 shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9a978f] shrink-0" />
                 <span>Connecting...</span>
               </>
             ) : (
@@ -401,12 +401,12 @@ export function WorkspaceSyncControl({
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="h-[30px] px-2 text-zinc-400 hover:text-zinc-200 text-xs transition-colors cursor-pointer"
+            className="h-8 px-2 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] transition-colors cursor-pointer"
             title="Manual repository settings or personal access token"
             aria-label="GitHub settings & manual token setup"
             data-testid="github-settings-btn"
           >
-            ⚙
+            <Settings className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
@@ -438,13 +438,13 @@ export function WorkspaceSyncControl({
       {oauthError && !isConnected && (
         <div
           role="alert"
-          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-xl bg-rose-950/95 border border-rose-800 text-rose-200 text-xs shadow-2xl flex items-center gap-2.5 max-w-sm transition-opacity duration-200"
+          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[#1b1b1e] border border-[#f5f1ea]/8 text-[#ff8b80] text-[13px] shadow-2xl flex items-center gap-2.5 max-w-sm transition-opacity duration-200"
         >
           <span className="flex-1">{oauthError}</span>
           <button
             type="button"
             onClick={() => setOauthError(null)}
-            className="p-1 text-rose-400 hover:text-white"
+            className="p-1 text-[#ff8b80] hover:text-[#f5f1ea]"
             aria-label="Dismiss error"
           >
             ×

@@ -1,6 +1,7 @@
 'use client';
 
-import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
+import clsx from 'clsx';
+import type { NoteDocument } from '../../models/notes.models';
 import styles from './NotePreview.module.css';
 
 /** The few Excalidraw element fields a thumbnail needs. */
@@ -86,9 +87,17 @@ function BoardColumns({ note }: { note: NoteDocument }) {
 }
 
 /** A sheet of paper showing what is really in the note. A blank note is a blank sheet. */
-export function NotePreview({ note, elements }: { note: NoteDocument; elements: SceneElement[] }) {
+export function NotePreview({
+  note,
+  elements,
+  className,
+}: {
+  note: NoteDocument;
+  elements: SceneElement[];
+  className?: string;
+}) {
   return (
-    <div className={styles.paper} aria-hidden="true">
+    <div className={clsx(styles.paper, className)} aria-hidden="true">
       {note.contentType === 'kanban' ? (
         <BoardColumns note={note} />
       ) : (

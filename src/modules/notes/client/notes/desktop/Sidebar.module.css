@@ -1,0 +1,265 @@
+.sidebar {
+  display: flex;
+  width: 272px;
+  height: 100%;
+  flex: none;
+  flex-direction: column;
+  border-right: 1px solid rgba(245, 241, 234, 0.07);
+  background: #0c0d10;
+}
+
+.sidebar button {
+  cursor: pointer;
+}
+
+.sidebar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 60px;
+  padding: 0 10px 0 20px;
+}
+
+.head h2 {
+  flex: 1;
+  margin: 0;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  margin: 0 12px 12px;
+  padding: 0 10px 0 12px;
+  border-radius: 12px;
+  background: rgba(245, 241, 234, 0.06);
+  color: #9a978f;
+}
+
+.search:focus-within {
+  background: rgba(245, 241, 234, 0.1);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font-size: 14px;
+  outline: none;
+  box-shadow: none;
+}
+
+.search input::placeholder {
+  color: #9a978f;
+}
+
+.search kbd {
+  color: #7d7a73;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.search button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 16px;
+  overflow-y: auto;
+  scrollbar-color: rgba(245, 241, 234, 0.14) transparent;
+  scrollbar-width: thin;
+}
+
+.scroll h3 {
+  margin: 20px 12px 6px;
+  color: #9a978f;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.none {
+  margin: 12px;
+  color: #9a978f;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  color: #c9c5bc;
+}
+
+.row:hover {
+  background: rgba(245, 241, 234, 0.05);
+}
+
+.row[data-active] {
+  background: rgba(245, 241, 234, 0.1);
+  color: #f5f1ea;
+}
+
+.drop {
+  background: rgba(245, 241, 234, 0.1);
+  box-shadow: inset 0 0 0 1.5px #f5f1ea;
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.chevron + .open {
+  padding-left: 2px;
+}
+
+.open > svg {
+  flex: none;
+  color: #9a978f;
+}
+
+.row[data-active] .open > svg {
+  color: #f5f1ea;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name small {
+  display: block;
+  overflow: hidden;
+  color: #9a978f;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.chevron,
+.more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9a978f;
+}
+
+.chevron {
+  width: 26px;
+  height: 36px;
+}
+
+.chevron svg {
+  transition: transform 140ms ease;
+}
+
+.chevron[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.more {
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border-radius: 8px;
+  opacity: 0;
+}
+
+.row:hover .more,
+.more:focus-visible {
+  opacity: 1;
+}
+
+.more:hover,
+.chevron:hover {
+  color: #f5f1ea;
+}
+
+.children {
+  padding-left: 24px !important;
+}
+
+.tasks {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 44px;
+  margin: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #c9c5bc;
+  font-size: 14px;
+}
+
+.tasks:hover {
+  background: rgba(245, 241, 234, 0.05);
+}
+
+.tasks[aria-pressed='true'] {
+  background: rgba(245, 241, 234, 0.1);
+  color: #f5f1ea;
+}
+
+.tasks span {
+  margin-left: auto;
+  color: #9a978f;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar button:focus-visible {
+  outline: 2px solid #f5f1ea;
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron svg {
+    transition: none;
+  }
+}

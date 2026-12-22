@@ -6,11 +6,11 @@ import type { NotesSyncStatus, UseNotesResult } from '@/src/modules/notes/client
 import { WorkspaceSyncControl } from '@/src/modules/notes/client/notes/components/WorkspaceSyncControl';
 import { sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
 import { CreateSheet, type CreateKind } from '../components/CreateSheet';
-import { NotePreview } from '../components/NotePreview';
+import { NotePreview } from '@/src/modules/notes/client/notes/components/NotePreview/NotePreview';
 import { NotebookRow, NoteRow } from '../components/Rows';
 import { SearchField } from '../components/SearchField';
-import { useCanvasPreview, useOnline, type NotesList } from '../hooks';
-import { matchesQuery, timeAgo } from '../notesMobile.utils';
+import { useCanvasPreview, useOnline, type NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
+import { matchesQuery, timeAgo } from '@/src/modules/notes/client/notes/notes.utils';
 import styles from '../NotesMobile.module.css';
 
 const STATUS = {

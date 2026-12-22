@@ -23,7 +23,7 @@ describe('ConnectGitHubModal', () => {
     expect(screen.getByRole('dialog')).toBeDefined();
     expect(screen.getByText('Connect GitHub')).toBeDefined();
     expect(screen.getByTestId('btn-oauth-connect')).toBeDefined();
-    expect(screen.getByTestId('btn-close')).toBeDefined();
+    expect(screen.getByLabelText('Close dialog')).toBeDefined();
     expect(screen.queryByLabelText(/Personal Access Token/i)).toBeNull();
   });
 
@@ -170,28 +170,23 @@ describe('ConnectGitHubModal', () => {
     });
   });
 
-  it('triggers onClose when Close button, X button, backdrop, or Escape key is pressed', () => {
+  it('triggers onClose when the X button, backdrop, or Escape key is pressed', () => {
     const onClose = vi.fn();
     render(<ConnectGitHubModal isOpen={true} onClose={onClose} />);
 
-    // 1. Close button in footer
-    const closeBtn = screen.getByTestId('btn-close');
-    fireEvent.click(closeBtn);
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    // 2. X button in header
+    // 1. X button in header
     const xBtn = screen.getByLabelText('Close dialog');
     fireEvent.click(xBtn);
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(1);
 
-    // 3. Backdrop click
+    // 2. Backdrop click
     const backdrop = screen.getByTestId('modal-backdrop');
     fireEvent.click(backdrop);
-    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onClose).toHaveBeenCalledTimes(2);
 
-    // 4. Escape key press
+    // 3. Escape key press
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(4);
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 
   it('triggers 1-Click OAuth authorization popup when Connect with GitHub is clicked', () => {

@@ -3,7 +3,9 @@
 import { BookPlus, PenLine, SquareKanban } from 'lucide-react';
 import { Sheet, SheetAction } from './Sheet';
 
-export type CreateKind = 'canvas' | 'kanban' | 'notebook';
+import type { CreateKind } from '@/src/modules/notes/client/notes/hooks/useNotesView';
+
+export type { CreateKind };
 
 interface CreateSheetProps {
   /** Where a new note goes. Empty when a notebook has to be made for it first. */
