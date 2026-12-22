@@ -85,17 +85,17 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         icon: (
           <div className="flex items-center gap-1">
             <span
-              className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"
+              className="inline-block w-1.5 h-1.5 rounded-full bg-[#9a978f] animate-pulse"
               data-testid="status-dot"
             />
             <Loader2
-              className="w-3.5 h-3.5 animate-spin text-amber-500"
+              className="w-3.5 h-3.5 animate-spin text-[#9a978f]"
               data-testid="icon-saving_locally"
             />
           </div>
         ),
         badgeClass:
-          'text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/60',
+          'text-amber-300 bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
 
     case 'saved_locally':
@@ -104,12 +104,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'All changes are committed to local IndexedDB storage.',
         icon: (
           <Check
-            className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300"
+            className="w-3.5 h-3.5 text-[#c9c5bc]"
             data-testid="icon-saved_locally"
           />
         ),
         badgeClass:
-          'text-zinc-400 bg-transparent border-transparent hover:border-zinc-800 hover:bg-zinc-900/60 hover:text-zinc-200',
+          'text-[#9a978f] bg-transparent border-transparent hover:border-[#f5f1ea]/8 hover:bg-[#f5f1ea]/12 hover:text-[#f5f1ea]',
       };
 
     case 'queued':
@@ -118,12 +118,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Local changes are committed and queued for GitHub sync.',
         icon: (
           <CloudUpload
-            className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+            className="w-3.5 h-3.5 text-[#f5f1ea]"
             data-testid="icon-queued"
           />
         ),
         badgeClass:
-          'text-blue-800 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/60',
+          'text-[#f5f1ea] bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
 
     case 'syncing':
@@ -132,12 +132,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Syncing committed local changes with your GitHub repository.',
         icon: (
           <Cloud
-            className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 animate-pulse"
+            className="w-3.5 h-3.5 text-[#f5f1ea] animate-pulse"
             data-testid="icon-syncing"
           />
         ),
         badgeClass:
-          'text-indigo-800 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/60',
+          'text-[#f5f1ea] bg-[#f5f1ea] border-[#f5f1ea]/8',
       };
 
     case 'synced':
@@ -146,12 +146,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'All notes and assets are fully synchronized with GitHub.',
         icon: (
           <CloudCheck
-            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+            className="w-3.5 h-3.5 text-[#f5f1ea]"
             data-testid="icon-synced"
           />
         ),
         badgeClass:
-          'text-zinc-400 bg-transparent border-transparent hover:border-zinc-800 hover:bg-zinc-900/60 hover:text-zinc-200',
+          'text-[#9a978f] bg-transparent border-transparent hover:border-[#f5f1ea]/8 hover:bg-[#f5f1ea]/12 hover:text-[#f5f1ea]',
       };
 
     case 'offline':
@@ -160,12 +160,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Working offline. Your notes are safely stored on this device.',
         icon: (
           <CloudOff
-            className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400"
+            className="w-3.5 h-3.5 text-[#9a978f]"
             data-testid="icon-offline"
           />
         ),
         badgeClass:
-          'text-zinc-400 bg-transparent border-transparent hover:border-zinc-800 hover:bg-zinc-900/60 hover:text-zinc-200',
+          'text-[#9a978f] bg-transparent border-transparent hover:border-[#f5f1ea]/8 hover:bg-[#f5f1ea]/12 hover:text-[#f5f1ea]',
       };
 
     case 'conflict':
@@ -174,12 +174,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Remote GitHub changes conflict with local edits. Action required.',
         icon: (
           <AlertTriangle
-            className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400"
+            className="w-3.5 h-3.5 text-orange-400"
             data-testid="icon-conflict"
           />
         ),
         badgeClass:
-          'text-orange-800 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/40 dark:border-orange-800/60',
+          'text-orange-300 bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
 
     case 'reconnect_required':
@@ -188,12 +188,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'GitHub credentials expired or revoked. Please reconnect.',
         icon: (
           <Key
-            className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"
+            className="w-3.5 h-3.5 text-amber-400"
             data-testid="icon-reconnect_required"
           />
         ),
         badgeClass:
-          'text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/60',
+          'text-amber-300 bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
 
     case 'reconnecting':
@@ -202,12 +202,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Attempting to reconnect to GitHub repository...',
         icon: (
           <Loader2
-            className="w-3.5 h-3.5 animate-spin text-amber-600 dark:text-amber-400"
+            className="w-3.5 h-3.5 animate-spin text-[#9a978f]"
             data-testid="icon-reconnecting"
           />
         ),
         badgeClass:
-          'text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/60',
+          'text-amber-300 bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
 
     case 'error': {
@@ -223,12 +223,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
           : 'Failed to write changes to local storage. Working buffer is preserved.',
         icon: (
           <AlertCircle
-            className="w-3.5 h-3.5 text-red-600 dark:text-red-400"
+            className="w-3.5 h-3.5 text-[#ff8b80]"
             data-testid="icon-error"
           />
         ),
         badgeClass:
-          'text-red-800 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/40 dark:border-red-800/60',
+          'text-[#ff8b80] bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
     }
 
@@ -240,12 +240,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
           description: 'Local changes are committed and queued for GitHub sync.',
           icon: (
             <CloudUpload
-              className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+              className="w-3.5 h-3.5 text-[#f5f1ea]"
               data-testid="icon-queued"
             />
           ),
           badgeClass:
-            'text-blue-800 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/60',
+            'text-[#f5f1ea] bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
         };
       }
       return {
@@ -253,12 +253,12 @@ export function getStatusConfig(summary: SyncSummary): StatusConfig {
         description: 'Ready to edit notes. All local changes are up to date.',
         icon: (
           <Check
-            className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400"
+            className="w-3.5 h-3.5 text-[#9a978f]"
             data-testid="icon-idle"
           />
         ),
         badgeClass:
-          'text-zinc-600 bg-zinc-50 border-zinc-200 dark:text-zinc-400 dark:bg-zinc-800/40 dark:border-zinc-700/60',
+          'text-[#9a978f] bg-[#f5f1ea]/6 border-[#f5f1ea]/8',
       };
   }
 }
@@ -292,7 +292,7 @@ export function SyncStatusBadge({
     (installationId ? `https://github.com/settings/installations/${installationId}` : null);
   const effectiveIcon = isSavingLocal ? (
     <Loader2
-      className="w-3.5 h-3.5 animate-spin text-amber-500"
+      className="w-3.5 h-3.5 animate-spin text-[#9a978f]"
       data-testid="icon-saving_locally"
     />
   ) : (
@@ -341,7 +341,7 @@ export function SyncStatusBadge({
   return (
     <div
       ref={containerRef}
-      className={clsx('relative inline-flex items-center text-xs font-medium', className)}
+      className={clsx('relative inline-flex items-center text-[13px] font-medium', className)}
     >
       <div
         role="button"
@@ -355,8 +355,8 @@ export function SyncStatusBadge({
         onKeyDown={handleBadgeKeyDown}
         className={clsx(
           iconOnly
-            ? 'relative inline-flex items-center justify-center w-[30px] h-[30px] p-0 rounded-md border border-transparent hover:border-zinc-800 bg-transparent hover:bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer select-none'
-            : 'group inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-md border text-[11px] font-mono transition-all duration-150 cursor-pointer select-none',
+            ? 'relative inline-flex items-center justify-center w-8 h-8 p-0 rounded-[10px] border border-transparent hover:border-[#f5f1ea]/8 bg-transparent hover:bg-[#f5f1ea]/12 text-[#9a978f] hover:text-[#f5f1ea] transition-colors cursor-pointer select-none'
+            : 'group inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[10px] border text-xs transition-all duration-150 cursor-pointer select-none',
           !iconOnly && config.badgeClass,
         )}
         data-testid="sync-status-badge"
@@ -364,7 +364,7 @@ export function SyncStatusBadge({
         {effectiveIcon}
         {iconOnly && summary.status === 'queued' && (summary.pendingMutations ?? 0) > 0 && (
           <span
-            className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 ring-2 ring-zinc-950"
+            className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#f5f1ea] ring-2 ring-[#08090c]"
             data-testid="queued-mutation-dot"
           />
         )}
@@ -379,7 +379,7 @@ export function SyncStatusBadge({
               e.stopPropagation();
               onExportRecovery();
             }}
-            className="ml-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer"
+            className="ml-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#ff8b80] hover:bg-[#ff9f96] text-[#08090c] transition-colors cursor-pointer"
           >
             Export backup
           </button>
@@ -393,7 +393,7 @@ export function SyncStatusBadge({
               e.stopPropagation();
               onReconnect();
             }}
-            className="ml-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+            className="ml-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-[#f5f1ea] transition-colors cursor-pointer"
           >
             Reconnect
           </button>
@@ -407,7 +407,7 @@ export function SyncStatusBadge({
               e.stopPropagation();
               onResolveConflict();
             }}
-            className="ml-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-orange-600 hover:bg-orange-700 text-white transition-colors cursor-pointer"
+            className="ml-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-[#f5f1ea] transition-colors cursor-pointer"
           >
             Resolve
           </button>
@@ -421,20 +421,20 @@ export function SyncStatusBadge({
           role="dialog"
           aria-label="Sync details"
           data-testid="sync-status-popover"
-          className="absolute right-0 top-full mt-2 w-80 p-3.5 bg-[var(--ud-color-surface-elevated)] border border-[var(--ud-color-border-subtle)] text-[var(--ud-color-text-primary)] rounded-xl shadow-xl z-50 text-xs space-y-3"
+          className="absolute right-0 top-full mt-2 w-80 p-4 bg-[#1b1b1e] border border-[#f5f1ea]/8 text-[#f5f1ea] rounded-2xl shadow-2xl z-50 text-[13px] space-y-3"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {config.icon}
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100">{config.label}</span>
+              <span className="font-semibold text-[#f5f1ea]">{config.label}</span>
             </div>
             <button
               type="button"
               aria-label="Close sync details"
               data-testid="close-popover-btn"
               onClick={() => setIsOpen(false)}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="p-1 rounded-[10px] text-[#9a978f] hover:text-[#f5f1ea] hover:bg-[#f5f1ea]/12 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -442,7 +442,7 @@ export function SyncStatusBadge({
 
           {/* Current State Description */}
           <p
-            className="text-zinc-600 dark:text-zinc-400 text-xs leading-relaxed"
+            className="text-[#9a978f] text-[13px] leading-relaxed"
             data-testid="status-description"
           >
             {config.description}
@@ -451,37 +451,37 @@ export function SyncStatusBadge({
           {/* Error Message if present */}
           {summary.errorMessage && (
             <div
-              className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 text-xs space-y-1"
+              className="p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-[#ff8b80] text-[13px] space-y-1"
               data-testid="error-message-box"
             >
               <span className="font-semibold">Error message:</span>
-              <p className="font-mono text-[11px] break-words">{summary.errorMessage}</p>
+              <p className="text-xs break-words">{summary.errorMessage}</p>
             </div>
           )}
 
           {/* Sync Stats: Last Synced & Pending Mutations */}
-          <div className="space-y-1.5 pt-1 text-zinc-600 dark:text-zinc-400">
+          <div className="space-y-1.5 pt-1 text-[#9a978f]">
             <div className="flex items-center justify-between">
               <span>Last synced:</span>
               <span
-                className="font-semibold text-zinc-800 dark:text-zinc-200"
+                className="font-semibold text-[#f5f1ea]"
                 data-testid="last-synced-time"
               >
                 {formatLastSyncedAt(summary.lastSyncedAt)}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>Pending mutations:</span>
+              <span>Waiting to sync:</span>
               <span
-                className="font-semibold text-zinc-800 dark:text-zinc-200"
+                className="font-semibold text-[#f5f1ea]"
                 data-testid="pending-mutations-count"
               >
                 {summary.pendingMutations}
               </span>
             </div>
             {summary.conflictCount > 0 && (
-              <div className="flex items-center justify-between text-orange-600 dark:text-orange-400">
-                <span>Active conflicts:</span>
+              <div className="flex items-center justify-between text-orange-400">
+                <span>Conflicts:</span>
                 <span
                   className="font-semibold"
                   data-testid="conflict-count"
@@ -495,13 +495,13 @@ export function SyncStatusBadge({
           {/* Unsaved Buffer Warning if dirty */}
           {dirty && (
             <div
-              className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300"
+              className="flex items-start gap-2 p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-amber-300"
               data-testid="unsaved-buffer-warning"
             >
-              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
               <div className="space-y-0.5">
-                <p className="font-semibold text-[11px]">Unsaved buffer warning</p>
-                <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-normal">
+                <p className="font-semibold text-xs">Unsaved buffer warning</p>
+                <p className="text-xs text-amber-400 leading-normal">
                   Active editor contains uncommitted changes. Working buffers are not crash-safe
                   until committed locally.
                 </p>
@@ -512,17 +512,17 @@ export function SyncStatusBadge({
           {/* Connected Repo & Manage Access Info */}
           {(repoFullName || effectiveManageUrl || authType === 'pat') && (
             <div
-              className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-700/60 space-y-1.5"
+              className="p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 space-y-1.5"
               data-testid="popover-repo-info"
             >
               {repoFullName && (
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400">Repository:</span>
+                  <span className="text-[#9a978f]">Repository:</span>
                   <a
                     href={`https://github.com/${repoFullName}`}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
                     data-testid="popover-repo-link"
                   >
                     <span className="truncate max-w-[140px]">{repoFullName}</span>
@@ -531,13 +531,13 @@ export function SyncStatusBadge({
                 </div>
               )}
               {effectiveManageUrl ? (
-                <div className="flex items-center justify-between pt-1 border-t border-zinc-200/40 dark:border-zinc-700/40">
-                  <span className="text-zinc-500 dark:text-zinc-400">Permissions:</span>
+                <div className="flex items-center justify-between pt-1 border-t border-[#f5f1ea]/8">
+                  <span className="text-[#9a978f]">Permissions:</span>
                   <a
                     href={effectiveManageUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
                     data-testid="popover-manage-link"
                   >
                     <span>Configure on GitHub</span>
@@ -545,13 +545,13 @@ export function SyncStatusBadge({
                   </a>
                 </div>
               ) : authType === 'pat' ? (
-                <div className="flex items-center justify-between pt-1 border-t border-zinc-200/40 dark:border-zinc-700/40">
-                  <span className="text-zinc-500 dark:text-zinc-400">Auth:</span>
+                <div className="flex items-center justify-between pt-1 border-t border-[#f5f1ea]/8">
+                  <span className="text-[#9a978f]">Auth:</span>
                   <a
                     href="https://github.com/settings/tokens"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
                     data-testid="popover-pat-link"
                   >
                     <span>Personal Access Token</span>
@@ -572,7 +572,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onOpenSettings();
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
                 Workspace & GitHub settings
@@ -586,7 +586,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   await onSyncNow();
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea] hover:bg-white text-[#08090c] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Sync with GitHub now
@@ -600,7 +600,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onExportRecovery();
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export recovery backup
@@ -615,7 +615,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onReconnect();
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-amber-600 hover:bg-amber-700 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <Key className="w-3.5 h-3.5" />
                 Reconnect GitHub
@@ -630,7 +630,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onResolveConflict();
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs bg-orange-600 hover:bg-orange-700 text-white transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-orange-600 hover:bg-orange-700 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Resolve conflict

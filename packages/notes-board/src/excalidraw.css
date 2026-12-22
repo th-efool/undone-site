@@ -2,64 +2,82 @@
 
 
 /* ====================================================== */
-/* UNDONE UNIFIED DARK THEME OVERRIDES FOR EXCALIDRAW */
+/* UNDONE LOOK FOR EXCALIDRAW: warm black panels, cream accent */
 /* ====================================================== */
-.excalidraw,
 .excalidraw {
-  --color-primary: #818cf8 !important;
-  --color-primary-darkest: #6366f1 !important;
-  --color-primary-light: rgba(99, 102, 241, 0.18) !important;
-  --island-bg-color: #121217 !important;
-  --popup-bg-color: #16161d !important;
-  --sidebar-bg-color: #050507 !important;
-  --canvas-bg-color: #09090b !important;
-  --color-gray-100: #121217 !important;
-  --color-gray-90: #181820 !important;
-  --color-gray-80: #272732 !important;
-  --color-gray-70: #3f3f46 !important;
-  --color-gray-60: #71717a !important;
-  --color-gray-40: #a1a1aa !important;
-  --color-gray-20: #e4e4e7 !important;
-  --color-gray-10: #fafafa !important;
-  --button-hover-bg: rgba(255, 255, 255, 0.08) !important;
-  --button-gray-1: rgba(255, 255, 255, 0.06) !important;
-  --button-gray-2: rgba(255, 255, 255, 0.1) !important;
-  --button-gray-3: rgba(255, 255, 255, 0.16) !important;
-  --shadow-island: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
-  --default-border-color: rgba(255, 255, 255, 0.08) !important;
+  --color-primary: #f5f1ea !important;
+  --color-primary-darker: #ffffff !important;
+  --color-primary-darkest: #ffffff !important;
+  --color-primary-hover: #ffffff !important;
+  --color-primary-light: rgba(245, 241, 234, 0.16) !important;
+  --color-surface-primary-container: rgba(245, 241, 234, 0.16) !important;
+  --color-on-primary-container: #f5f1ea !important;
+  --color-brand-hover: #ffffff !important;
+  --island-bg-color: #17171a !important;
+  --popup-bg-color: #1b1b1e !important;
+  --sidebar-bg-color: #0c0d10 !important;
+  --canvas-bg-color: #08090c !important;
+  --color-gray-100: #17171a !important;
+  --color-gray-90: #1f1f23 !important;
+  --color-gray-80: #2b2b2f !important;
+  --color-gray-70: #45433f !important;
+  --color-gray-60: #7d7a73 !important;
+  --color-gray-40: #9a978f !important;
+  --color-gray-20: #ded9d0 !important;
+  --color-gray-10: #f5f1ea !important;
+  --color-surface-low: rgba(245, 241, 234, 0.06) !important;
+  --color-surface-high: rgba(245, 241, 234, 0.1) !important;
+  --button-hover-bg: rgba(245, 241, 234, 0.08) !important;
+  --button-gray-1: rgba(245, 241, 234, 0.06) !important;
+  --button-gray-2: rgba(245, 241, 234, 0.1) !important;
+  --button-gray-3: rgba(245, 241, 234, 0.16) !important;
+  --shadow-island: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+  --default-border-color: rgba(245, 241, 234, 0.08) !important;
+  --icon-fill-color: #ded9d0 !important;
+  --color-grid: rgba(245, 241, 234, 0.1) !important;
+  --border-radius-lg: 12px !important;
+  /* The dark canvas inverts its drawing, so this shows as warm grey. */
+  --color-selection: #3b3833 !important;
+  --color-brand: #f5f1ea;
+  --color-brand-rgb: 245, 241, 234;
+  --color-slider-track-unfill: rgba(245, 241, 234, 0.16);
+  --color-slider-thumb: #f5f1ea;
 }
 
 .excalidraw .Island {
-  background-color: #121217 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
-  backdrop-filter: blur(12px) !important;
+  background-color: #17171a !important;
+  border: 1px solid rgba(245, 241, 234, 0.07) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
   filter: none !important;
 }
 
-.excalidraw .Island,
 .excalidraw .dropdown-menu-container,
 .excalidraw .picker,
 .excalidraw .popover,
 .excalidraw .color-picker {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
-  filter: none !important;
-}
-
-.excalidraw .App-toolbar-container {
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55) !important;
   filter: none !important;
 }
 
 .excalidraw .ToolIcon__icon {
-  border-radius: 8px !important;
+  border-radius: 10px !important;
 }
 
-.excalidraw {
-  --icon-fill-color: #e2e8f0 !important;
-  --color-grid: rgba(255, 255, 255, 0.1) !important;
+.excalidraw .App-toolbar .ToolIcon input:checked + .ToolIcon__icon {
+  background: #f5f1ea !important;
+  color: #08090c !important;
 }
 
+.excalidraw .App-toolbar .ToolIcon input:checked + .ToolIcon__icon :is(svg, .ToolIcon__keybinding) {
+  color: #08090c !important;
+}
 
+.excalidraw .dropdown-menu:not(.dropdown-menu--mobile) .dropdown-menu-container {
+  width: 264px;
+}
 
+/* The slider already shows its limits. */
+.excalidraw .range-wrapper :is(.value-bubble, .zero-label) {
+  display: none;
+}

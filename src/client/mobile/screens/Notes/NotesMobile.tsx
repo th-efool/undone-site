@@ -4,9 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
-import type { CreateKind } from './components/CreateSheet';
 import { NoteSheet } from './components/ItemSheets';
-import { useNotesView, type NotesList } from './hooks';
+import { useCreateItem, useNotesView, type NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import { CanvasScreen } from './screens/CanvasScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { ListScreen } from './screens/ListScreen';
@@ -51,34 +50,20 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
     [actions, open],
   );
 
-  // The notes model makes the id, so a new item opens once the model has selected it.
-  const pendingRef = useRef<{ notebook: boolean; before: string | null } | null>(null);
-  const selectedNotebookId = state?.selectedNotebookId ?? null;
-  const selectedNoteId = state?.selectedNoteId ?? null;
-
-  const create = (kind: CreateKind, notebookId?: string) => {
-    const notebook = kind === 'notebook';
-    pendingRef.current = { notebook, before: notebook ? selectedNotebookId : selectedNoteId };
-    if (kind === 'notebook') {
-      actions.createNotebook();
-      return;
-    }
-    if (!notebookId) actions.createNotebook();
-    actions.createNote(notebookId, { contentType: kind });
-  };
-
-  useEffect(() => {
-    const pending = pendingRef.current;
-    const id = pending?.notebook ? selectedNotebookId : selectedNoteId;
-    if (!pending || !id || id === pending.before) return;
-    pendingRef.current = null;
-    if (pending.notebook) {
-      setNewNotebookId(id);
-      openList({ filter: 'notebook', notebookId: id });
-    } else {
-      openNote(id);
-    }
-  }, [selectedNotebookId, selectedNoteId, openList, openNote]);
+  const create = useCreateItem(
+    notes,
+    useCallback(
+      (kind, id) => {
+        if (kind === 'note') {
+          openNote(id);
+          return;
+        }
+        setNewNotebookId(id);
+        openList({ filter: 'notebook', notebookId: id });
+      },
+      [openList, openNote],
+    ),
+  );
 
   // The open note or notebook was deleted, here or in another tab: step out of it.
   const wasShownRef = useRef(false);

@@ -4,20 +4,10 @@
   height: 100%;
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
   background: #000000;
   /* Ensure canvas takes up the remaining space dynamically */
   display: flex;
   flex-direction: column;
-}
-
-/* Mobile: full-bleed, no decorative chrome */
-@media (max-width: 768px) {
-  .container {
-    border-radius: 0;
-    box-shadow: none;
-  }
 }
 
 /* Ensure excalidraw canvas fills container correctly */

@@ -10,8 +10,8 @@ import { CreateSheet, type CreateKind } from '../components/CreateSheet';
 import { NotebookSheet } from '../components/ItemSheets';
 import { NotebookCover, NotebookRow, NoteRow } from '../components/Rows';
 import { SearchField } from '../components/SearchField';
-import type { NotesList } from '../hooks';
-import { cardsDueThisWeek, countLabel, matchesQuery } from '../notesMobile.utils';
+import type { NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
+import { cardsDueThisWeek, countLabel, matchesQuery } from '@/src/modules/notes/client/notes/notes.utils';
 import styles from '../NotesMobile.module.css';
 
 const TABS = ['notes', 'tasks', 'calendar'] as const;

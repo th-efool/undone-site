@@ -1,107 +1,382 @@
 'use client';
 
-import { useState } from 'react';
-import type { UseNotesResult } from './hooks/useNotes';
-import { useNotesNavigation } from './hooks/useNotesNavigation';
-import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
-import { ShareModal } from './components/NotesComponents';
-import { NotesSidebar } from './components/NotesSidebar';
-import { NotesWorkspace } from './components/NotesWorkspace';
-import { useCanvasScene } from './hooks/useCanvasScene';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
+import { flushSync } from 'react-dom';
+import { MoreHorizontal, PanelLeftOpen, Share2 } from 'lucide-react';
+import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
+import { CanvasSwitcher } from './components/NotesComponents';
+import { ShareDialog } from './components/ShareDialog';
+import { WorkspaceSyncControl } from './components/WorkspaceSyncControl';
+import { sortItems } from './adapters/notes.adapter';
+import { ConfirmDialog, NameDialog } from './desktop/Dialogs';
+import { CreateMenu, NotebookMenu, NoteMenu } from './desktop/ItemMenu';
+import { Library } from './desktop/Library';
+import { menuAt, type MenuAt } from './desktop/Menu';
+import { Sidebar } from './desktop/Sidebar';
+import { TasksPanel } from './desktop/TasksPanel';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
+import { useCanvasScene } from './hooks/useCanvasScene';
+import type { UseNotesResult } from './hooks/useNotes';
+import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
+import { useCreateItem, useNotesView, type NotesList } from './hooks/useNotesView';
+import type { NoteDocument } from './models/notes.models';
 
+import ui from './desktop/ui.module.css';
 import styles from './Notes.module.css';
 
-interface NotesDesktopProps {
-  model: UseNotesResult;
-}
+const EditorLoading = () => <div className={styles.loadingScene}>Opening…</div>;
 
-export function NotesDesktop({ model: notes }: NotesDesktopProps) {
-  const navigation = useNotesNavigation(notes, false);
-  const [menu, setMenu] = useState<string | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [canvasSwitcherOpen, setCanvasSwitcherOpen] = useState(false);
+// The editors pull in large libraries, so they load only when a note is opened.
+const NotesCanvas = dynamic(() => import('./components/CanvasEditorWrapper'), { ssr: false, loading: EditorLoading });
+const NotesKanban = dynamic(() => import('./components/KanbanEditorWrapper'), { ssr: false, loading: EditorLoading });
 
-  const selected = notes.data?.selectedNote ?? null;
+const SIDEBAR_KEY = 'undone_notes_sidebar';
+const readSidebar = () => window.localStorage.getItem(SIDEBAR_KEY) !== 'closed';
+const onStorage = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+};
+const toggleSidebar = () => {
+  window.localStorage.setItem(SIDEBAR_KEY, readSidebar() ? 'closed' : 'open');
+  window.dispatchEvent(new StorageEvent('storage')); // The browser only tells other tabs.
+};
 
-  useNotesKeyboardShortcuts({
-    notes,
-    selected,
-    setIsNavigationExpanded: navigation.setIsNavigationExpanded,
-    setSidebarTab: navigation.setSidebarTab,
-    setShareOpen,
-  });
+type OpenMenu = { kind: 'create' | 'note' | 'notebook'; id: string | null; at: MenuAt };
+type OpenDialog = { kind: 'rename' | 'new' | 'delete'; item: 'note' | 'notebook'; id: string };
 
-  const {
-    initialScene,
-    loading: canvasLoading,
-    loadFailed: canvasLoadFailed,
-    retryLoad: retryCanvasLoad,
-    canvasState,
-    setCanvasState,
-    handleSceneChange,
-    sceneRef,
-    isDirtyRef,
-    saveTrigger,
-  } = useCanvasScene(selected?.id ?? null, notes.userId);
+export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
+  const { state, actions } = notes;
+  const { view, open, back } = useNotesView();
+  const { tasks } = useUnifiedTasks();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const sidebarOpen = useSyncExternalStore(onStorage, readSidebar, () => true);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
+  const [trashed, setTrashed] = useState<NoteDocument | null>(null);
 
-  // Canvas persistence commits directly to the LocalWorkspace IndexedDB record and outbox.
-  useCanvasPersistence(
-    selected?.id ?? null,
-    sceneRef,
-    isDirtyRef,
-    setCanvasState,
-    saveTrigger,
+  const findNote = (id: string | null | undefined) => state?.notes.find((note) => note.id === id);
+  const findNotebook = (id: string | null | undefined) => state?.notebooks.find((item) => item.id === id);
+  const note = findNote(view.noteId);
+  const notebook = findNotebook(note?.notebookId);
+  const listNotebook = findNotebook(view.list?.notebookId);
+  const listGone = view.list?.filter === 'notebook' && (!listNotebook || listNotebook.archived);
+  const list = listGone ? null : view.list;
+  const isCanvas = note?.contentType === 'canvas';
+
+  const openNote = useCallback(
+    (noteId: string) => {
+      actions.selectNote(noteId);
+      open({ ...view, noteId });
+    },
+    [actions, open, view],
+  );
+  const openList = useCallback(
+    (next: NotesList) => {
+      if (next.notebookId) actions.selectNotebook(next.notebookId);
+      open({ list: next, noteId: null });
+    },
+    [actions, open],
   );
 
-  return (
-    <main
-      className={styles.notes}
-      onClick={() => {
-        setMenu(null);
-        setCanvasSwitcherOpen(false);
-      }}
-    >
-      <NotesSidebar 
-        notes={notes}
-        isNavigationExpanded={navigation.isNavigationExpanded}
-        setIsNavigationExpanded={navigation.setIsNavigationExpanded}
-        isWorkspaceExpanded={navigation.isWorkspaceExpanded}
-        setIsWorkspaceExpanded={navigation.setIsWorkspaceExpanded}
-        isNavLocked={navigation.isNavLocked}
-        onToggleNavLock={navigation.toggleNavLocked}
-      />
-      
-      <NotesWorkspace
-        notes={notes}
-        navigation={navigation}
-        isMobile={false}
-        selected={selected}
-        menu={menu}
-        setMenu={setMenu}
-        shareOpen={shareOpen}
-        setShareOpen={setShareOpen}
-        canvasSwitcherOpen={canvasSwitcherOpen}
-        setCanvasSwitcherOpen={setCanvasSwitcherOpen}
-        canvasLoading={canvasLoading}
-        canvasState={canvasState}
-        initialScene={initialScene}
-        handleSceneChange={handleSceneChange}
-        canvasLoadFailed={canvasLoadFailed}
-        onRetryCanvasLoad={retryCanvasLoad}
-      />
+  const createItem = useCreateItem(
+    notes,
+    useCallback(
+      (kind, id) => {
+        if (kind === 'note') {
+          openNote(id);
+          return;
+        }
+        openList({ filter: 'notebook', notebookId: id });
+        setDialog({ kind: 'new', item: 'notebook', id });
+      },
+      [openList, openNote],
+    ),
+  );
+  /** New notes go in the notebook on screen, else the one edited last. */
+  const homeNotebookId = () => {
+    const live = (state?.notebooks ?? []).filter((item) => !item.archived);
+    const recent = sortItems((state?.notes ?? []).filter((item) => !item.archived), 'recentlyEdited')[0];
+    const wanted = [notebook?.id, list?.notebookId, recent?.notebookId];
+    return wanted.find((id) => live.some((item) => item.id === id)) ?? live[0]?.id;
+  };
+  const create = (kind: 'canvas' | 'kanban' | 'notebook', notebookId?: string) =>
+    createItem(kind, notebookId ?? homeNotebookId());
 
-      {shareOpen && selected && (
-        <ShareModal
-          note={selected}
-          onClose={() => setShareOpen(false)}
-          onSave={(patch) => notes.actions.patchNote(selected.id, patch)}
+  // The open note or notebook was deleted, here or in another tab: step out of it.
+  const wasShownRef = useRef(false);
+  const isOpen = Boolean(view.noteId || view.list);
+  const isShown = Boolean(view.noteId ? note : list);
+  useEffect(() => {
+    if (isOpen && !isShown && wasShownRef.current) back();
+    wasShownRef.current = isShown;
+  }, [isOpen, isShown, back]);
+
+  const trash = (item: NoteDocument) => {
+    actions.patchNote(item.id, { archived: true });
+    setTrashed(item);
+    if (view.noteId === item.id) back();
+  };
+  useEffect(() => {
+    if (!trashed) return;
+    const timer = setTimeout(() => setTrashed(null), 5000);
+    return () => clearTimeout(timer);
+  }, [trashed]);
+
+  useNotesKeyboardShortcuts({
+    canvasOpen: isCanvas,
+    onNewNote: () => create('canvas'),
+    onNewNotebook: () => create('notebook'),
+    onShare: () => note && setSharing(note.id),
+    onToggleSidebar: toggleSidebar,
+    onSearch: () => {
+      if (!sidebarOpen) flushSync(toggleSidebar);
+      searchRef.current?.focus();
+    },
+  });
+
+  const canvasId = isCanvas ? note.id : null;
+  const canvas = useCanvasScene(canvasId, notes.userId);
+  useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
+
+  const openMenu = (kind: OpenMenu['kind']) => (id: string, at: MenuAt) => setMenu({ kind, id, at });
+  const closeMenu = () => setMenu(null);
+  const menuNote = menu?.kind === 'note' ? findNote(menu.id) : undefined;
+  const menuNotebook = menu?.kind === 'notebook' ? findNotebook(menu.id) : undefined;
+  const dialogNote = dialog?.item === 'note' ? findNote(dialog.id) : undefined;
+  const dialogNotebook = dialog?.item === 'notebook' ? findNotebook(dialog.id) : undefined;
+  const dialogItem = dialogNote ?? dialogNotebook;
+  const sharedNote = findNote(sharing);
+  const toast = trashed ? 'Moved to trash.' : notes.toast;
+  const undo = trashed
+    ? () => {
+        actions.patchNote(trashed.id, { archived: false });
+        setTrashed(null);
+      }
+    : toast.includes('Undo')
+      ? notes.undo
+      : null;
+
+  return (
+    <main className={styles.notes}>
+      {sidebarOpen && (
+        <Sidebar
+          notes={notes}
+          view={{ list, noteId: note?.id ?? null }}
+          searchRef={searchRef}
+          tasksOpen={tasksOpen}
+          openTasks={tasks.filter((task) => task.status === 'pending').length}
+          onToggleTasks={() => setTasksOpen(!tasksOpen)}
+          onCollapse={toggleSidebar}
+          onHome={() => open({ list: null, noteId: null })}
+          onOpenList={openList}
+          onOpenNote={openNote}
+          onCreate={(at) => setMenu({ kind: 'create', id: null, at })}
+          onNoteMenu={openMenu('note')}
+          onNotebookMenu={openMenu('notebook')}
         />
       )}
-      {notes.toast && (
-        <div className={styles.toast}>
-          {notes.toast}
-          <button onClick={notes.undo}>Undo</button>
+
+      <section className={styles.workspace}>
+        <header className={styles.topbar} data-over-library={!note || undefined}>
+          {!sidebarOpen && (
+            <button
+              type="button"
+              className={ui.iconButton}
+              aria-label="Show sidebar"
+              title="Show sidebar  ["
+              onClick={toggleSidebar}
+            >
+              <PanelLeftOpen size={18} />
+            </button>
+          )}
+          <div className={styles.crumb}>
+            {note && (
+              <>
+                <button
+                  type="button"
+                  className={styles.crumbNotebook}
+                  onClick={() =>
+                    notebook && !notebook.archived
+                      ? openList({ filter: 'notebook', notebookId: notebook.id })
+                      : open({ list: null, noteId: null })
+                  }
+                >
+                  {notebook?.title ?? 'All notes'}
+                </button>
+                <span className={styles.crumbSeparator}>/</span>
+                <CanvasSwitcher
+                  open={switcherOpen}
+                  onToggle={() => setSwitcherOpen(!switcherOpen)}
+                  onClose={() => setSwitcherOpen(false)}
+                  notes={(state?.notes ?? []).filter(
+                    (item) => item.notebookId === note.notebookId && !item.archived,
+                  )}
+                  selectedId={note.id}
+                  onSelect={(id) => {
+                    setSwitcherOpen(false);
+                    openNote(id);
+                  }}
+                  title={note.title}
+                  onTitleChange={(title) => actions.patchNote(note.id, { title })}
+                />
+              </>
+            )}
+          </div>
+          <div className={styles.actions}>
+            {/* Mounted for the whole visit: it also runs the GitHub sync. */}
+            {notes.sessionReady !== false && (
+              <WorkspaceSyncControl
+                userId={notes.userId}
+                isSavingLocal={(isCanvas && canvas.canvasState.status === 'saving') || notes.syncStatus === 'saving'}
+              />
+            )}
+            {note?.archived && (
+              <button
+                type="button"
+                className={styles.restore}
+                onClick={() => actions.patchNote(note.id, { archived: false })}
+              >
+                Restore from trash
+              </button>
+            )}
+            {note && !note.archived && (
+              <button
+                type="button"
+                className={ui.iconButton}
+                aria-label="Share note"
+                title="Share"
+                onClick={() => setSharing(note.id)}
+              >
+                <Share2 size={17} />
+              </button>
+            )}
+            {note && (
+              <button
+                type="button"
+                className={ui.iconButton}
+                aria-label="Note options"
+                title="More"
+                onClick={(event) => setMenu({ kind: 'note', id: note.id, at: menuAt(event) })}
+              >
+                <MoreHorizontal size={19} />
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className={styles.content}>
+          {!note ? (
+            <Library
+              notes={notes}
+              list={list}
+              onOpenList={openList}
+              onOpenNote={openNote}
+              onNoteMenu={openMenu('note')}
+              onNotebookMenu={openMenu('notebook')}
+              onCreateMenu={(at) => setMenu({ kind: 'create', id: null, at })}
+              onCreate={create}
+            />
+          ) : note.contentType === 'kanban' ? (
+            <NotesKanban key={note.id} noteId={note.id} notes={notes} />
+          ) : canvas.loadFailed ? (
+            <div className={styles.loadingScene} role="alert">
+              <p>{canvas.canvasState.errorMessage ?? 'This note could not be opened.'}</p>
+              <button type="button" className={ui.quiet} onClick={canvas.retryLoad}>
+                Try again
+              </button>
+            </div>
+          ) : canvas.loading || !canvas.initialScene ? (
+            <EditorLoading />
+          ) : (
+            <NotesCanvas
+              key={note.id}
+              noteId={note.id}
+              initialScene={canvas.initialScene}
+              onSceneChange={canvas.handleSceneChange}
+            />
+          )}
+        </div>
+      </section>
+
+      {tasksOpen && <TasksPanel onOpenNote={openNote} onClose={() => setTasksOpen(false)} />}
+
+      {menu?.kind === 'create' && <CreateMenu at={menu.at} onClose={closeMenu} onCreate={(kind) => create(kind)} />}
+      {menu && menuNote && (
+        <NoteMenu
+          at={menu.at}
+          note={menuNote}
+          notebooks={state?.notebooks ?? []}
+          actions={actions}
+          onClose={closeMenu}
+          onRename={() => setDialog({ kind: 'rename', item: 'note', id: menuNote.id })}
+          onShare={() => setSharing(menuNote.id)}
+          onTrash={() => trash(menuNote)}
+          onDelete={() => setDialog({ kind: 'delete', item: 'note', id: menuNote.id })}
+        />
+      )}
+      {menu && menuNotebook && (
+        <NotebookMenu
+          at={menu.at}
+          notebook={menuNotebook}
+          actions={actions}
+          onClose={closeMenu}
+          onCreate={(kind) => create(kind, menuNotebook.id)}
+          onRename={() => setDialog({ kind: 'rename', item: 'notebook', id: menuNotebook.id })}
+          onTrash={() => {
+            actions.archiveNotebook(menuNotebook.id, true);
+            if (note?.notebookId === menuNotebook.id) open({ list: null, noteId: null });
+          }}
+          onDelete={() => setDialog({ kind: 'delete', item: 'notebook', id: menuNotebook.id })}
+        />
+      )}
+
+      {dialog && dialogItem && dialog.kind !== 'delete' && (
+        <NameDialog
+          title={dialog.kind === 'new' ? 'Name your notebook' : dialogNote ? 'Rename note' : 'Name and color'}
+          label={dialogNote ? 'Note title' : 'Notebook title'}
+          value={dialogItem.title}
+          color={dialogNotebook?.color}
+          onSave={(title, color) =>
+            dialogNote
+              ? actions.patchNote(dialogItem.id, { title })
+              : actions.patchNotebook(dialogItem.id, { title, color })
+          }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete' && dialogItem && (
+        <ConfirmDialog
+          title={`Delete “${dialogItem.title || 'Untitled Note'}”?`}
+          text={dialogNote ? 'This note will be deleted.' : 'This notebook and every note in it will be deleted.'}
+          action="Delete"
+          onConfirm={() => {
+            setTrashed(null); // Its Undo would hide the one for this delete.
+            if (dialogNote) actions.deleteNote(dialogItem.id, true);
+            else actions.deleteNotebook(dialogItem.id, true);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {sharedNote && (
+        <ShareDialog
+          note={sharedNote}
+          onClose={() => setSharing(null)}
+          onSave={(patch) => actions.patchNote(sharedNote.id, patch)}
+        />
+      )}
+
+      {toast && (
+        <div className={ui.toast} role="status">
+          {toast.replace(' Undo available.', '')}
+          {undo && (
+            <button type="button" onClick={undo}>
+              Undo
+            </button>
+          )}
         </div>
       )}
     </main>

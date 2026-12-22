@@ -1,4 +1,4 @@
-import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
+import type { NoteDocument, NotebookEntity } from './models/notes.models';
 
 /** Display tones for the five notebook colors the app offers. Any other stored color is shown as is. */
 export const NOTEBOOK_TONES: Record<string, string> = {

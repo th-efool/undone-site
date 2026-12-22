@@ -5,7 +5,6 @@
   padding: 8px 12px;
 }
 
-
 .group {
   display: flex;
   flex-direction: column;
@@ -13,8 +12,8 @@
 }
 
 .excalidrawLabel {
-  font-size: 11px;
-  color: #a1a1aa; /* Matches Excalidraw label color */
+  font-size: 13px;
+  color: #9a978f;
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
@@ -25,8 +24,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
-  color: #a1a1aa;
+  font-size: 13px;
+  color: #9a978f;
   font-weight: 500;
 }
 
@@ -40,10 +39,10 @@
 .iconBtn {
   flex: 1;
   height: 32px;
-  border-radius: 6px;
-  background: #232329;
+  border-radius: 10px;
+  background: rgba(245, 241, 234, 0.06);
   border: 1px solid transparent;
-  color: #8b8b9a;
+  color: #9a978f;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -52,25 +51,21 @@
 }
 
 .iconBtn:hover {
-  background: #2d2d35;
-  color: #e2e8f0;
+  background: rgba(245, 241, 234, 0.1);
+  color: #f5f1ea;
 }
 
 .iconBtn.active {
-  background: #3c3a50;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 0 0 1px rgba(92, 89, 112, 0.3);
+  background: #f5f1ea;
+  color: #08090c;
 }
 
 /* Slider */
 .sliderValue {
-  font-size: 11px;
-  color: #e2e8f0;
+  font-size: 13px;
+  color: #f5f1ea;
   font-weight: 600;
 }
-
-
 
 /* Canvas Background Section */
 .canvasBgSection { 
@@ -87,29 +82,29 @@
 }
 
 .colorSwatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px; /* Squircle matching Excalidraw */
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
   transition: transform 0.15s ease;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.4) inset;
+  box-shadow: 0 0 0 1px rgba(245, 241, 234, 0.22);
 }
 
 .colorSwatch:hover {
   transform: scale(1.1);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(245, 241, 234, 0.2);
 }
 
 .colorSwatch.active {
-  border-color: #5c5970;
+  border-color: #f5f1ea;
 }
 
 .customPickerWrapper {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px dashed rgba(245, 241, 234, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,7 +113,7 @@
 }
 
 .customPickerWrapper:hover {
-  border-color: rgba(255, 255, 255, 0.6);
+  border-color: rgba(245, 241, 234, 0.6);
 }
 
 .nativePicker {
@@ -140,6 +135,6 @@
 
 .divider {
   height: 1px;
-  background-color: var(--color-gray-80, rgba(255, 255, 255, 0.08));
+  background-color: var(--color-gray-80, rgba(245, 241, 234, 0.08));
   margin: 8px 12px;
 }

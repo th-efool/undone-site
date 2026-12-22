@@ -4,6 +4,7 @@ import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
+import type { CanvasDocument } from '../models/canvas.models';
 import type {
   NoteDocument,
   NotesFilter,
@@ -11,10 +12,21 @@ import type {
   NotesStateEntity,
   Permission,
 } from '../models/notes.models';
+import { canvasRepository } from '../repositories/canvas.repository';
 import { notesRepository } from '../repositories/notes.repository';
 
 const stamp = () => new Date().toISOString();
 const id = (p: string) => `${p}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+/** Drawings live outside the notes state, so they are read before a delete removes them. */
+const readDrawings = (notes: NoteDocument[], userId: string | null): Promise<(CanvasDocument | null)[]> => {
+  canvasRepository.setActiveUserId(userId ?? 'local-user');
+  return Promise.all(
+    notes
+      .filter((note) => note.contentType === 'canvas')
+      .map((note) => canvasRepository.load(note.id).catch(() => null)),
+  );
+};
 
 function useSafeSession() {
   try {
@@ -42,6 +54,7 @@ export function useNotes() {
   const [lastDeleted, setLastDeleted] = useState<{
     notes: NoteDocument[];
     notebooks: NotesStateEntity['notebooks'];
+    drawings: Promise<(CanvasDocument | null)[]>;
   } | null>(null);
   // The state as last loaded from or saved to IndexedDB. Saves persist only the difference
   // from it, and dirtiness is a reference check instead of serializing the workspace (U2).
@@ -177,20 +190,18 @@ export function useNotes() {
     [state, notebookQuery, noteQuery],
   );
 
-  const undo = useCallback(() =>
-    update((s) =>
-      lastDeleted
-        ? (setToast('Restored.'),
-          setLastDeleted(null),
-          {
-            ...s,
-            notebooks: [...s.notebooks, ...lastDeleted.notebooks],
-            notes: [...s.notes, ...lastDeleted.notes],
-          })
-        : s,
-    ),
-    [update, lastDeleted]
-  );
+  const undo = useCallback(async () => {
+    if (!lastDeleted) return;
+    const { notebooks, notes, drawings } = lastDeleted;
+    setLastDeleted(null);
+    // Drawings first: a note saved without one would come back blank.
+    for (const doc of await drawings) {
+      const note = notes.find((item) => item.id === doc?.noteId);
+      if (doc && note) await canvasRepository.copyTo(doc, note.id, note).catch(() => setSyncStatus('error'));
+    }
+    setToast('Restored.');
+    update((s) => ({ ...s, notebooks: [...s.notebooks, ...notebooks], notes: [...s.notes, ...notes] }));
+  }, [update, lastDeleted]);
 
   const actions = useMemo(() => ({
     selectNotebook: (notebookId: string) =>
@@ -265,12 +276,12 @@ export function useNotes() {
           notes: [...s.notes, ...notes],
         };
       }),
-    deleteNotebook: (notebookId: string) =>
+    deleteNotebook: (notebookId: string, confirmed = false) =>
       update((s) => {
-        if (!confirm('Delete this notebook and its notes?')) return s;
+        if (!confirmed && !confirm('Delete this notebook and its notes?')) return s;
         const deletedBooks = s.notebooks.filter((n) => n.id === notebookId);
         const deletedNotes = s.notes.filter((n) => n.notebookId === notebookId);
-        setLastDeleted({ notebooks: deletedBooks, notes: deletedNotes });
+        setLastDeleted({ notebooks: deletedBooks, notes: deletedNotes, drawings: readDrawings(deletedNotes, userId) });
         setToast('Notebook deleted. Undo available.');
         const notebooks = s.notebooks.filter((n) => n.id !== notebookId);
         return {
@@ -333,7 +344,8 @@ export function useNotes() {
           notes: s.notes.map((n) => (n.id === noteId ? { ...n, ...patch, updatedAt: stamp() } : n)),
         };
       }),
-    duplicateNote: (noteId: string) =>
+    duplicateNote: (noteId: string) => {
+      const copyId = id('note');
       update((s) => {
         const n = s.notes.find((x) => x.id === noteId);
         return n
@@ -343,7 +355,7 @@ export function useNotes() {
                 ...s.notes,
                 {
                   ...n,
-                  id: id('note'),
+                  id: copyId,
                   title: `${n.title} copy`,
                   order: s.notes.length,
                   createdAt: stamp(),
@@ -352,12 +364,18 @@ export function useNotes() {
               ],
             }
           : s;
-      }),
-    deleteNote: (noteId: string) =>
+      });
+      const source = stateRef.current?.notes.find((n) => n.id === noteId);
+      if (source?.contentType !== 'canvas') return;
+      void readDrawings([source], userId)
+        .then(([doc]) => doc && canvasRepository.copyTo(doc, copyId, { title: `${source.title} copy`, notebookId: source.notebookId }))
+        .catch(() => setSyncStatus('error'));
+    },
+    deleteNote: (noteId: string, confirmed = false) =>
       update((s) => {
-        if (!confirm('Delete this note?')) return s;
+        if (!confirmed && !confirm('Delete this note?')) return s;
         const deleted = s.notes.filter((n) => n.id === noteId);
-        setLastDeleted({ notebooks: [], notes: deleted });
+        setLastDeleted({ notebooks: [], notes: deleted, drawings: readDrawings(deleted, userId) });
         setToast('Note deleted. Undo available.');
         const notes = s.notes.filter((n) => n.id !== noteId);
         return {
@@ -384,12 +402,13 @@ export function useNotes() {
         selectedNotebookId: notebookId,
         selectedNoteId: noteId,
       })),
-    archiveNotebook: (notebookId: string) =>
+    archiveNotebook: (notebookId: string, confirmed = false) =>
       update((s) => {
         const book = s.notebooks.find((n) => n.id === notebookId);
         if (!book) return s;
         if (
           !book.archived &&
+          !confirmed &&
           !confirm(`Archive notebook "${book.title}" and hide it from normal lists?`)
         )
           return s;
@@ -408,7 +427,7 @@ export function useNotes() {
           archived && s.selectedNotebookId === notebookId
             ? (notes.find((n) => n.notebookId === nextNotebookId && !n.archived)?.id ?? null)
             : s.selectedNoteId;
-        setToast(archived ? 'Notebook archived.' : 'Notebook restored.');
+        setToast(archived ? 'Notebook moved to trash.' : 'Notebook restored.');
         return {
           ...s,
           notebooks,
@@ -446,7 +465,7 @@ export function useNotes() {
     setNotebookSort: (sort: NotesSort) => updateViewPreference((s) => ({ ...s, notebookSort: sort })),
     setNoteSort: (sort: NotesSort) => updateViewPreference((s) => ({ ...s, noteSort: sort })),
     setFilter: (filter: NotesFilter) => updateViewPreference((s) => ({ ...s, filter })),
-  }), [update, updateViewPreference]);
+  }), [update, updateViewPreference, userId]);
 
   return {
     userId,
