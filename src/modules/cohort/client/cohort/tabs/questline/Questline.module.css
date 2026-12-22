@@ -42,11 +42,6 @@
     border-bottom: var(--cohort-divider, 1px solid var(--color-border));
   }
 }
-@media (max-width: 760px) {
-  .header {
-    flex-direction: column;
-  }
-}
 
 .questline {
   gap: var(--cohort-panel-gap, 18px);
@@ -73,15 +68,5 @@
 @media (max-width: 1180px) {
   .mainCard {
     border: 1px solid var(--cohort-border-soft, var(--color-border));
-  }
-}
-
-@media (max-width: 768px) {
-  .questline {
-    padding: var(--mobile-page-padding, 16px);
-    gap: var(--mobile-section-gap, 16px);
-  }
-  .mainCard {
-    padding: var(--mobile-card-padding, 16px);
   }
 }

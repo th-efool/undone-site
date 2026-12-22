@@ -32,7 +32,7 @@ const COHORTS: CohortSpec[] = [
     key: 'neural_nets', creator: 'maya', title: 'Neural Networks, Visually',
     subtitle: 'How a network sees digits, learns, and corrects itself',
     description: 'The 3Blue1Brown deep learning series cut into short moments: neurons, layers, gradient descent and backpropagation, one idea at a time.',
-    coverImage: '/images/cohorts/neuroscience.webp', difficulty: 'BEGINNER', primaryTopic: 'Deep learning',
+    coverImage: '/images/creation/thumbs/brain-garden.webp', difficulty: 'BEGINNER', primaryTopic: 'Deep learning',
     tags: ['machine learning', 'neural networks', 'calculus'],
     outcomes: ['Explain what a neuron and a layer compute', 'Describe gradient descent in plain words', 'Follow backpropagation step by step'],
     seasons: [
@@ -68,7 +68,7 @@ const COHORTS: CohortSpec[] = [
     key: 'linear_algebra', creator: 'arjun', title: 'Linear Algebra Essentials',
     subtitle: 'Vectors, matrices and transformations you can picture',
     description: 'Geometric intuition first: what vectors, spans, matrix products and determinants actually mean.',
-    coverImage: '/images/cohorts/cities.webp', difficulty: 'INTERMEDIATE', primaryTopic: 'Mathematics',
+    coverImage: '/images/creation/thumbs/chalkboard-math.webp', difficulty: 'INTERMEDIATE', primaryTopic: 'Mathematics',
     tags: ['linear algebra', 'math', 'visual'],
     outcomes: ['Read a matrix as a transformation', 'Explain span and basis', 'Interpret the determinant as area scaling'],
     seasons: [
@@ -105,7 +105,7 @@ const COHORTS: CohortSpec[] = [
     key: 'llm_scratch', creator: 'maya', title: 'Build an LLM From Scratch',
     subtitle: 'From micrograd to a working GPT',
     description: 'Andrej Karpathy\'s hands-on lectures in short moments: autograd, tokens, attention, and what large language models really are.',
-    coverImage: '/images/cohorts/ai-creators.webp', difficulty: 'ADVANCED', primaryTopic: 'Large language models',
+    coverImage: '/images/creation/thumbs/ai/circuit-garden.webp', difficulty: 'ADVANCED', primaryTopic: 'Large language models',
     tags: ['llm', 'transformers', 'python'],
     outcomes: ['Build a tiny autograd engine', 'Explain self-attention', 'Describe how LLMs are trained and used'],
     seasons: [
@@ -136,7 +136,7 @@ const COHORTS: CohortSpec[] = [
     key: 'big_ideas', creator: 'lena', title: 'Big Ideas in Science',
     subtitle: 'Mind-bending questions, explained in minutes',
     description: 'Short, beautifully animated moments on the universe, life and maths, from Kurzgesagt, Veritasium and Crash Course.',
-    coverImage: '/images/cohorts/game-design.webp', difficulty: 'BEGINNER', primaryTopic: 'Science',
+    coverImage: '/images/creation/thumbs/saturn-rings.webp', difficulty: 'BEGINNER', primaryTopic: 'Science',
     tags: ['science', 'philosophy', 'history'],
     outcomes: ['Discuss the limits of mathematics', 'Explain how farming changed humanity', 'Think about meaning on a cosmic scale'],
     seasons: [

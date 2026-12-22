@@ -151,3 +151,24 @@
 /* Placeholder carries the hint; the label stays for screen readers. */
 .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .field { height: 54px; background: #fff; border-color: #e3dbcb; }
+
+@media (max-width: 768px) {
+  .field { height: 52px; border: 1px solid #c9c6c0; border-radius: 14px; background: #fdfaf5; }
+  .fieldFocused { border-color: #1f2a8f; background: #fff; }
+  .iconWrapper,
+  .toggle { color: #4b556d; }
+  .iconWrapper svg,
+  .toggle svg { width: 20px; height: 20px; }
+  .input { height: 100%; font-size: 16px; }
+  .contentWrapper { height: 100%; }
+  .input::placeholder { color: #5d6479; }
+  /* An empty password box names itself; dots would read as already filled in. */
+  .contentWrapper { position: relative; }
+  .contentWrapper:has([autocomplete='current-password']:placeholder-shown) .label { left: 0; width: auto; height: auto; margin: 0; clip: auto; font-size: 16px; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; color: #5d6479; pointer-events: none; }
+  [data-theme='dark'] .contentWrapper:has([autocomplete='current-password']:placeholder-shown) .label { color: #a3aabf; }
+  .toggle { width: 44px; height: 44px; margin-right: -12px; }
+
+  [data-theme='dark'] .field { border-color: #3a4260; background: #141722; }
+  [data-theme='dark'] .input::placeholder { color: #a3aabf; }
+  .field .input[autocomplete='current-password']::placeholder { color: transparent; }
+}

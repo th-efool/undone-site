@@ -192,3 +192,63 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .label {
+    font-size: 16px;
+  }
+
+  .inputRow {
+    flex-direction: column;
+  }
+
+  .input {
+    flex: none;
+    height: 52px;
+    padding: 0 16px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .input::placeholder {
+    color: #a9a69e;
+  }
+
+  .submitBtn,
+  .submitBtn:hover {
+    height: 52px;
+    border: 0;
+    border-radius: 26px;
+    background: #faebd0;
+    color: #12141c;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .errorText,
+  .limitationsList li {
+    font-size: 14px;
+  }
+
+  .currentCard {
+    border-radius: 16px;
+  }
+
+  .externalLink,
+  .removeBtn {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  .externalLink {
+    padding-left: 0;
+  }
+
+  .limitationsSection {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}

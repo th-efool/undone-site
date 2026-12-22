@@ -13,7 +13,7 @@ export function AuthStory() {
   return (
     <div className={styles.story}>
       <span className={styles.brand}>Undone</span>
-      <p className={styles.motto} aria-hidden="true">Small moments.<br />Big progress.</p>
+      <p className={styles.motto} aria-hidden="true">Small moments.<br /><em>Big progress.</em></p>
       <h2 className={styles.headline}>
         <em>Finish</em> what you start.
       </h2>
@@ -21,8 +21,11 @@ export function AuthStory() {
       <div className={styles.scene}>
         <StoryScene />
       </div>
-      {/* Phones keep the illustrated collage. */}
-      <img className={styles.art} src="/images/auth/story-mobile.webp" alt="" />
+      {/* Narrow windows keep the illustrated collage; phones get the etched one. */}
+      <picture>
+        <source media="(max-width: 768px)" srcSet="/images/mobile/auth-collage.webp" />
+        <img className={styles.art} src="/images/auth/story-mobile.webp" alt="" />
+      </picture>
       <p className={styles.srOnly}>Bring any playlist, book or notes. Undone turns it into a feed of 60–240 second moments you finish together with friends.</p>
       <ol className={styles.steps}>
         {STEPS.map((step, i) => (

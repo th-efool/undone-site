@@ -19,6 +19,8 @@ let assignMock = vi.fn();
 beforeEach(() => {
   sessionStorage.clear();
   vi.restoreAllMocks();
+  // The prompt bar asks for the screen size; jsdom has no matchMedia.
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   assignMock = vi.fn();
   Object.defineProperty(window, 'location', {
     configurable: true,

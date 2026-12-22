@@ -26,10 +26,11 @@ describe('HeaderNav authentication behavior', () => {
     cleanup();
   });
 
-  it('renders interested prompt and contact-us link instead of sign-in or get-started when unauthenticated', () => {
+  it('renders the contact-us prompt and the phone sign-in link when unauthenticated', () => {
     render(<HeaderNav />);
 
-    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
+    // Hidden by CSS above 768px.
+    expect(screen.getByRole('link', { name: /sign in/i }).getAttribute('href')).toBe('/auth');
     expect(screen.queryByRole('link', { name: /get started/i })).toBeNull();
 
     expect(screen.getByText(/interested\?/i)).toBeTruthy();

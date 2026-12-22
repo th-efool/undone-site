@@ -11,6 +11,8 @@ import { getStageProgressDetails, getValidChunks } from '../stage-selectors';
 import { ProcessingFailures, processingFailureMessage } from './ProcessingFailures';
 import styles from './BuildingStageView.module.css';
 import { thumbFor } from '../components/SeasonShelves';
+import { usePhone } from '../mobile/phone';
+import { MobileBuilding } from '../mobile/MobileBuilding';
 
 export interface BuildingStageViewProps {
   workspace: CohortWorkspace;
@@ -125,6 +127,7 @@ const MAX_PART_TITLES = 6;
  */
 export function BuildingStageView({ workspace, dispatchAction }: BuildingStageViewProps) {
   const headingId = useId();
+  const phone = usePhone();
   const sources = workspace.sources ?? [];
   const details = getStageProgressDetails(workspace);
   const state = deriveBuildState(workspace, details);
@@ -165,6 +168,25 @@ export function BuildingStageView({ workspace, dispatchAction }: BuildingStageVi
     if (source.state === 'ready' && jobs.length === 0) return state === 'complete' ? 'Done' : 'Read';
     return state === 'running' ? 'Working on it…' : 'Waiting';
   };
+
+  if (phone) {
+    return (
+      <MobileBuilding
+        workspace={workspace}
+        dispatchAction={dispatchAction}
+        state={state}
+        details={details}
+        percent={percent}
+        ideas={ideas}
+        title={display}
+        subtitle={state === 'running' ? undefined : heading.subtitle}
+        error={workspaceError}
+        staleLessons={hasOrphanedLessons}
+        statusText={STATUS_TEXT}
+        sourceStatus={sourceStatus}
+      />
+    );
+  }
 
   let footer: React.ReactNode;
   if (canOpenReview) {

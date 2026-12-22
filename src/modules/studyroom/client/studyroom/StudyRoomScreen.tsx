@@ -2,7 +2,7 @@
 
 import { reportSiteFailure } from '@/src/client/feedback/site-failures';
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, X, Loader2, RefreshCw, Compass, Users, User, Clock } from 'lucide-react';
+import { Plus, Search, X, Loader2, RefreshCw, Compass, Users, User, Clock, SlidersHorizontal } from 'lucide-react';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { RoomCard } from './components/RoomCard';
 import { CreateRoomModal } from './components/CreateRoomModal';
@@ -26,7 +26,17 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // The create sheet needs the whole phone screen, so the bottom tab bar steps aside.
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    document.body.dataset.mobileNav = 'hidden';
+    return () => {
+      delete document.body.dataset.mobileNav;
+    };
+  }, [isCreateModalOpen]);
 
   // Debounce search query input (300ms)
   useEffect(() => {
@@ -136,9 +146,12 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
       {/* Top Header */}
       <div className={styles.headerRow}>
         <header className={styles.header}>
+          <span className={styles.wordmark} aria-hidden="true">
+            Undone
+          </span>
           <h1 className={styles.title}>Study Rooms</h1>
           <p className={styles.subtitle}>
-            Shared rooms for quiet, focused company. Pick one and settle in.
+            <span className={styles.subtitleLead}>Shared rooms for quiet, focused company. </span>Pick one and settle in.
           </p>
         </header>
 
@@ -225,10 +238,19 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
                 <X size={14} />
               </button>
             )}
+            <button
+              type="button"
+              className={`${styles.filterToggle} ${language || availableOnly ? styles.filterToggleOn : ''}`}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              aria-expanded={filtersOpen}
+              aria-label="Filters"
+            >
+              <SlidersHorizontal size={20} aria-hidden="true" />
+            </button>
           </div>
 
           {/* Additional Filter Selectors */}
-          <div className={styles.filterGroup}>
+          <div className={`${styles.filterGroup} ${filtersOpen ? styles.filterGroupOpen : ''}`}>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}

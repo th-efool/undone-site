@@ -190,16 +190,24 @@
 .save:hover:not(:disabled) { background: #08143d; }
 .save:disabled { opacity: 0.55; cursor: progress; }
 
-@media (max-width: 720px) {
-  .card.card { padding: 34px 20px 20px; }
-  .close { top: 18px; right: 18px; width: 38px; height: 38px; }
-  .field textarea.big { font-size: 22px; }
-  .footer { margin-top: 26px; }
-  .save { height: 52px; font-size: 19px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .field textarea { transition: none; }
 }
 
 @media (max-height: 760px) { .card.card { overflow-y: auto; } }
+
+/* Phones */
+@media (max-width: 768px) {
+  .tape { display: none; }
+  .close { top: 16px; right: 16px; width: 44px; height: 44px; border: 1px solid #d9d2c4; }
+  .eyebrow { font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .card .title { margin: 0; padding-right: 48px; font-size: 32px; font-weight: 500; }
+  .field { margin-top: 22px; }
+  .field textarea.big { font-size: 22px; }
+  .label { font-size: 15px; }
+  .footer { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); gap: 12px; margin: 18px -20px 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: #fcf8f1; }
+  .card .cancel, .card .save { height: 54px; font: 600 16px/1 var(--font-manrope-next), sans-serif; }
+  .card .cancel { padding: 0 20px; }
+  .card .save { flex: 1; background: #1f2a8f; box-shadow: none; }
+}

@@ -112,3 +112,64 @@
   background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
 }
+
+@media (max-width: 768px) {
+  .stageOnlyContainer {
+    padding: 0 20px calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .errorContainer {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .errorContainer > svg {
+    margin-inline: auto;
+    stroke: #f5f1ea;
+    stroke-width: 1.5;
+  }
+
+  .errorTitle {
+    color: #f5f1ea;
+    font-family: var(--font-playfair-display), Georgia, serif;
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .errorDesc {
+    max-width: 32ch;
+    margin: 0 auto 28px;
+    color: #a6a39b;
+    font-size: 16px;
+  }
+
+  .actionButtons {
+    flex-direction: column;
+  }
+
+  .retryBtn,
+  .homeLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 320px;
+    height: 56px;
+    border: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .retryBtn {
+    background: #f5f1ea;
+    color: #08090c;
+  }
+
+  .homeLink {
+    color: #f5f1ea;
+  }
+}

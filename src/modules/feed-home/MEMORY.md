@@ -16,7 +16,7 @@
   - `ChannelHub`: Unconsumed automation settings (weekly goal, learning allocation, reminder window) are disabled with `Coming later`, keeping working channel sliders fully functional.
 - Focused checks: `npx vitest run src/modules/feed-home/server/home src/modules/feed-home/client/home src/client/mobile/screens/Home "src/app/(dashboard)/home" src/app/api/user/cohort-config src/client/components/global/UpcomingEvents`.
 - Dashboard feed prefetch: `src/client/components/global/DashboardShell/DashboardShell.tsx` no longer POSTs `/api/feed` speculatively on shell mount; the Play experience loads feed data on demand. The idle Explore warmup is gone too; `/explore` arrives with its data. Room lease behavior is not changed by this boundary.
-
+- Phones: `src/client/mobile/screens/Home/`. Explore has no separate phone screen; the one page adapts.
 ## Explore (`/explore`)
 
 - One responsive page (no separate mobile screen), always light theme. Design and rules: `plans/feed-and-home/2026-12-22-explore-world-plan.md`.

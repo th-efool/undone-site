@@ -1,0 +1,43 @@
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import { LogOut } from 'lucide-react';
+import { signOut, useSession } from 'next-auth/react';
+import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
+import { HomeSheet } from './HomeSheet';
+import styles from './HomeHero.module.css';
+
+/** The mobile counterpart of the sidebar's ProfilePill. */
+export function AccountButton() {
+  const { data: session } = useSession();
+  const [imageFailed, setImageFailed] = useState(false);
+  const user = session?.user;
+
+  const logOut = () => {
+    sessionStorage.removeItem('undone:cohort-intake');
+    homeStorageAdapter.clearUserChoices(user?.id);
+    void signOut({ callbackUrl: '/' });
+  };
+
+  return (
+    <HomeSheet
+      title={user?.name || 'Your account'}
+      description={user?.email || undefined}
+      trigger={
+        <button type="button" className={styles.account} aria-label="Your account">
+          {user?.image && !imageFailed ? (
+            <Image src={user.image} alt="" width={44} height={44} unoptimized onError={() => setImageFailed(true)} />
+          ) : (
+            <span aria-hidden="true">{(user?.name || 'U').charAt(0).toUpperCase()}</span>
+          )}
+        </button>
+      }
+    >
+      <button type="button" className={styles.logOut} onClick={logOut}>
+        <LogOut size={20} aria-hidden="true" />
+        Log out
+      </button>
+    </HomeSheet>
+  );
+}

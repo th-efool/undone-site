@@ -272,12 +272,6 @@
   gap: 16px;
 }
 
-@media (max-width: 640px) {
-  .topGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ───────── Mini Calendar (Left Column) ───────── */
 
 .calendarCard {
@@ -905,5 +899,297 @@
   .dailyAddBtn,
   .dailyTaskActionBtn {
     transition: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Lives in the Tasks sheet, which brings the title, the close button and the padding. */
+  .panel {
+    gap: 28px;
+    padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 24px);
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .modalHeader,
+  .dragHandle,
+  .sessionCounter,
+  .dateBadge,
+  .taskPlayBtn {
+    display: none;
+  }
+
+  .goalSection,
+  .tasksSection,
+  .calendarCard,
+  .dailyTasksCard {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .goalTitle,
+  .tasksTitle,
+  .calendarMonthTitle,
+  .dailyTasksTitle {
+    color: #f5f1ea;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .goalTargetIcon {
+    color: #faebd0;
+  }
+
+  /* The goal field right below already shows the saved goal. */
+  .committedGoalBadge,
+  .addFromDailyBtn svg {
+    display: none;
+  }
+
+  .goalInput,
+  .addInput,
+  .editInput,
+  .dailyInlineAddInput {
+    min-width: 0;
+    height: 52px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .goalInput::placeholder,
+  .addInput::placeholder,
+  .dailyInlineAddInput::placeholder {
+    color: #a9a69e;
+  }
+
+  .goalInput {
+    padding: 0 60px 0 16px;
+  }
+
+  .addInput,
+  .editInput,
+  .dailyInlineAddInput {
+    padding: 0 16px;
+  }
+
+  .charCounter {
+    right: 14px;
+    font-size: 13px;
+  }
+
+  .saveGoalBtn,
+  .addBtn,
+  .dailyInlineAddBtn,
+  .saveGoalBtn:hover,
+  .addBtn:hover:not(:disabled) {
+    height: 52px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 26px;
+    background: #faebd0;
+    color: #12141c;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .segmentedGroup {
+    width: 100%;
+    border-radius: 24px;
+  }
+
+  .segmentBtn {
+    flex: 1;
+    justify-content: center;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  .visibilityHint,
+  .privacyLabel,
+  .tasksStats,
+  .inlineError {
+    color: #a9a69e;
+    font-size: 14px;
+  }
+
+  .inlineError {
+    color: #ff9a8d;
+  }
+
+  .tasksHeaderRight {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .clearCompletedBtn {
+    min-height: 44px;
+    margin-left: auto;
+    color: #ff9a8d;
+    font-size: 14px;
+  }
+
+  .emptyTasks {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: #a9a69e;
+    text-align: left;
+    font-size: 15px;
+  }
+
+  .taskList {
+    max-height: none;
+  }
+
+  .taskItem {
+    gap: 4px;
+    min-height: 56px;
+    padding: 4px 4px 4px 0;
+    border-radius: 16px;
+  }
+
+  .taskItemLeft {
+    gap: 4px;
+  }
+
+  .moveBtnGroup {
+    gap: 0;
+  }
+
+  .moveBtn {
+    width: 40px;
+    height: 26px;
+  }
+
+  .moveBtn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .taskCheckbox {
+    width: 24px;
+    height: 24px;
+    margin: 10px 8px 10px 0;
+    accent-color: #faebd0;
+  }
+
+  .taskItemLeft .taskColorDot {
+    display: none;
+  }
+
+  .taskText {
+    padding: 10px 0;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .taskItemRight {
+    gap: 0;
+  }
+
+  .taskActionBtn {
+    width: 44px;
+    height: 44px;
+    color: #a9a69e;
+  }
+
+  .taskActionBtn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .editRow {
+    padding-left: 4px;
+  }
+
+  .addFromDailyBtn {
+    order: 1;
+    min-height: 48px;
+    border-color: rgba(250, 235, 208, 0.3);
+    border-radius: 24px;
+    background: none;
+    color: #faebd0;
+    font-size: 15px;
+  }
+
+  .topGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .panel > .topGrid {
+    order: 1;
+  }
+
+  .calendarNavBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .calendarWeekdays {
+    color: #a9a69e;
+    font-size: 13px;
+  }
+
+  .calendarDayCell {
+    height: 44px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .daySelected {
+    background: #faebd0 !important;
+    color: #12141c !important;
+    box-shadow: none;
+  }
+
+  .dayDot,
+  .dayDotSelected {
+    bottom: 6px;
+    width: 5px;
+    height: 5px;
+  }
+
+  .dayDotSelected {
+    background: #12141c;
+  }
+
+  .dailyAddBtn {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  .dailyTaskItem {
+    min-height: 56px;
+    padding: 4px 6px 4px 14px;
+    border-radius: 16px;
+  }
+
+  .dailyTaskName {
+    font-size: 16px;
+  }
+
+  .dailyTaskCategory {
+    color: #a9a69e;
+    font-size: 13px;
+  }
+
+  .dailyTaskActionBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dailyTaskActionBtn svg {
+    width: 18px;
+    height: 18px;
   }
 }

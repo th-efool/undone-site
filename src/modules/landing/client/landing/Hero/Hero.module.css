@@ -50,6 +50,11 @@
   pointer-events: auto;
 }
 
+/* Phone-only header link, shown in the mobile block at the end of this file. */
+.mobileSignIn {
+  display: none;
+}
+
 /* ==========================================================================
    Top Header Navigation
    ========================================================================== */
@@ -381,17 +386,6 @@
   background-color: #162046;
   border-color: #162046;
   color: #ffffff;
-}
-
-@media (max-width: 640px) {
-  .categoryPillsContainer {
-    gap: 7px;
-    margin-top: 12px;
-  }
-  .categoryPill {
-    font-size: 12px;
-    padding: 6px 12px;
-  }
 }
 
 /* ==========================================================================
@@ -1365,20 +1359,10 @@
   color: #0e1738;
 }
 
-/* Small screens: compact header (no text nav, smaller brand) so nothing overlaps. */
+/* Narrow windows: no text nav, so nothing overlaps. */
 @media (max-width: 900px) {
   .navLinks { display: none; }
 }
-@media (max-width: 640px) {
-  .header { padding: 0 14px; margin-top: 12px; gap: 10px; }
-  .brandGroup { gap: 10px; min-width: 0; }
-  .brandLogo { width: 38px; height: 38px; }
-  .brandName { font-size: 22px; }
-  .brandTagline { font-size: 15px; white-space: nowrap; }
-  .headerActions { gap: 6px; flex-shrink: 0; }
-}
-@media (max-width: 480px) { .signInLink { display: none; } .getStartedBtn { padding-left: 14px; padding-right: 14px; } }
-
 /* Lower collage pieces (2026-12-20): carry the art down past the prompt cards so the sides
    are covered top to bottom; they sit over the bottom clouds like the pieces above. */
 .lowerArtLeft, .lowerArtRight, .tilesArtLeft, .tilesArtRight {
@@ -1394,3 +1378,156 @@
 .lowerArtRight { top: 500px; right: 40px; width: 190px; height: 190px; transform: rotate(6deg); border-radius: 50%; }
 .tilesArtRight { top: 690px; right: -18px; width: 260px; height: 136px; transform: rotate(-3deg); }
 .artCardImage { object-fit: cover; }
+
+/* ==========================================================================
+   Phones: centred headline between two torn scraps, the etched scene with its
+   blue clouds under the prompt, then the quests rising out of a second cloud.
+   The art is one set of torn-edge cut-outs made from /images/home.
+   ========================================================================== */
+@media (max-width: 768px) {
+  .heroWrapper { min-height: 0; background-color: #fbf7f0; }
+  .collageLeft,
+  .collageRight,
+  .bottomEdgeParchmentLeft,
+  .bottomEdgeParchmentRight { display: none; }
+
+  .header { height: 60px; margin-top: 0; padding: 0 20px; }
+  .brandGroup { gap: 8px; min-height: 44px; }
+  .brandLogo { width: 28px; height: 28px; }
+  .brandName { font: 600 24px/1 var(--font-playfair-display), Georgia, serif; letter-spacing: 0; color: #08143d; }
+  .brandTagline,
+  .contactPrompt,
+  .headerActions > .themeToggleBtn,
+  .headerActions > .getStartedBtn { display: none; }
+  .headerActions { gap: 12px; }
+  .mobileSignIn,
+  .signInLink {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+    color: #08143d;
+    font: 500 16px/1 var(--font-manrope-next), sans-serif;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+
+  .mainHeroSection { padding: 0; overflow: visible; }
+  .mainHeroSection::before,
+  .mainHeroSection::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    background: center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  .mainHeroSection::before {
+    top: -14px;
+    left: 0;
+    width: 20vw;
+    aspect-ratio: 300 / 760;
+    background-image: url('/images/mobile/landing-moon.webp');
+  }
+  /* White headline: keep it clear of the pale paper. */
+  :global([data-theme='dark']) .mainHeroSection::before { width: 15.5vw; }
+  .mainHeroSection::after {
+    top: -6px;
+    right: 0;
+    width: 11vw;
+    aspect-ratio: 220 / 760;
+    background-image: url('/images/mobile/landing-tiles.webp');
+  }
+
+  .centralInterface { max-width: none; padding: 0; }
+  .heroContent { padding: 100px 20px 0; box-sizing: border-box; }
+  .eyebrow { display: none; }
+  .headline { font-size: clamp(36px, 10.4vw, 52px); font-weight: 500; line-height: 1.06; letter-spacing: -0.02em; color: #08143d; }
+  .headlineItalic { font-weight: 500; color: #1f2a8f; }
+  .subtitle { margin: 20px 0 26px; font: 400 17px/1.45 var(--font-manrope-next), sans-serif; color: #08143d; }
+
+  /* Starter prompts: one swipeable row of soft pills. */
+  .heroContent > [role='group'] {
+    display: flex;
+    gap: 10px;
+    width: 100vw;
+    max-width: none;
+    margin: 12px 0 0;
+    padding: 2px 20px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding: 20px;
+    scrollbar-width: none;
+  }
+  .heroContent > [role='group'] > button {
+    flex: 0 0 300px;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 18px 8px 14px;
+    border: 0;
+    border-radius: 28px;
+    background: #e6ebfb;
+    box-shadow: none;
+    scroll-snap-align: start;
+  }
+  .heroContent > [role='group'] > button > :first-child { background: none; color: #08143d; }
+  .heroContent > [role='group'] > button > :last-child { display: none; }
+  .heroContent > [role='group'] p { font-size: 14px; line-height: 1.3; font-weight: 500; color: #08143d; }
+
+  /* The scene sits between the prompts and the quests. */
+  .heroContent::after {
+    content: '';
+    order: 1;
+    width: 100vw;
+    aspect-ratio: 780 / 810;
+    margin-top: -20px;
+    background: url('/images/mobile/landing-scene.webp') center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  .categoryPillsContainer {
+    order: 2;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100vw;
+    margin: 0;
+    padding: 4px 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .categoryPill { flex: none; min-height: 44px; padding: 0 18px; border-color: #e3dbcb; background: #fff; font-size: 15px; color: #08143d; }
+  .categoryPillActive { background: #08143d; border-color: #08143d; color: #fff; box-shadow: none; }
+
+  .cohortsStripContainer {
+    order: 3;
+    width: 100vw;
+    margin: 12px 0 0;
+    padding-bottom: 64px;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  /* Quests as tall cards, fanned like a hand and tucked into the cloud. */
+  .cohortsInfiniteScroller > div > div { padding: 20px 0 14px; }
+  .cohortsStripContainer a { flex-basis: 190px; height: 236px; }
+  .cohortsStripContainer a:nth-child(odd) { transform: rotate(-2.5deg); }
+  .cohortsStripContainer a:nth-child(even) { transform: rotate(2.5deg) translateY(8px); }
+  .cohortsStripContainer h3 { font: 600 21px/1.15 var(--font-playfair-display), Georgia, serif; }
+  .heroWrapper .cohortsStripContainer a h3 + span { color: #fff; font-size: 14px; }
+  .heroWrapper .cohortsStripContainer a p,
+  .heroWrapper .cohortsStripContainer a > div:last-child > div:last-child > span { font-size: 13px; }
+
+  .heroWrapper::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    z-index: 40;
+    width: 100%;
+    aspect-ratio: 780 / 190;
+    background: url('/images/mobile/landing-clouds.webp') center bottom / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+
+  :global([data-theme='dark']) .heroWrapper .mobileSignIn { color: #fff; }
+}

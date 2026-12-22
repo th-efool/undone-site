@@ -147,3 +147,39 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .presetBtn {
+    min-height: 52px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+
+  .presetBtnSelected {
+    border-color: #faebd0;
+    background: rgba(250, 235, 208, 0.12);
+    box-shadow: none;
+  }
+
+  .iconWrapper,
+  .checkIcon {
+    color: #faebd0;
+  }
+
+  .playPauseBtn {
+    height: 52px;
+    border-radius: 26px;
+    font-size: 16px;
+  }
+
+  .volumeHeader,
+  .helperText,
+  .unsupportedWarning {
+    font-size: 14px;
+  }
+
+  .volumeSlider {
+    height: 44px;
+    accent-color: #faebd0;
+  }
+}

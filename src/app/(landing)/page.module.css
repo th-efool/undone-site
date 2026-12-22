@@ -1,0 +1,41 @@
+/* Phones: every landing section shares the paper, ink and royal of the hero. */
+@media (max-width: 768px) {
+  .page {
+    --lp-accent: #1f2a8f;
+    --lp-accent-soft: #7f90e6;
+    --lp-line: #c3cdf2;
+    --lp-tint: #e9edfb;
+    background: #fbf7f0;
+    overflow-x: clip;
+  }
+
+  .page > section {
+    padding: 36px 20px;
+    background-color: #fbf7f0;
+    scroll-margin-top: 12px;
+  }
+
+  .page > section h2 {
+    font: 500 34px/1.14 var(--font-playfair-display), Georgia, serif;
+    letter-spacing: -0.015em;
+    color: #08143d;
+    text-wrap: balance;
+  }
+
+  .page > section h2 span {
+    font-family: inherit;
+    font-weight: inherit;
+    font-style: normal;
+  }
+
+  .page > section h2 + p {
+    margin-top: 14px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #4b556d;
+  }
+
+  .page > section:last-child {
+    padding-bottom: 0;
+  }
+}

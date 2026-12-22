@@ -41,6 +41,11 @@
     flex-direction: column;
   }
 
+  /* Server HTML is always the desktop layout: keep it unseen on phones until hydration picks the mobile one. */
+  .shell[data-experience='desktop'] > * {
+    visibility: hidden;
+  }
+
   .sidebar {
     flex: 0 0 auto;
   }
@@ -48,9 +53,16 @@
   .content {
     padding-left: 0;
     padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+    box-sizing: border-box;
     width: 100%;
-    min-height: calc(100dvh - var(--bottom-nav-height));
+    min-height: 100dvh;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* No tab bar on these views, so no space reserved for it. */
+  .shell[data-immersive] .content,
+  :global(body[data-mobile-nav='hidden']) .content {
+    padding-bottom: 0;
   }
 }
 

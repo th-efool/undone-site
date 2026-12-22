@@ -97,11 +97,16 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
 
   useEffect(() => {
     if (!panel) return;
+    // Focusing the goal field on a phone would raise the keyboard over the sheet.
+    const isPhone = window.matchMedia?.('(max-width: 768px)').matches;
     const focusTarget = panel === 'custom' ? dateInput.current
+      : isPhone && panel === 'edit' ? popover.current?.querySelector('button')
       : popover.current?.querySelector<HTMLElement>('[role="menuitem"], input, button:not([aria-label="Close options"])');
     focusTarget?.focus();
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
+      // The mobile scrim closes on click, so the same tap cannot land on the card beneath it.
+      if (target instanceof Element && target.closest('[data-sheet-scrim]')) return;
       if (!popover.current?.contains(target) && !pauseButton.current?.contains(target) && !menuButton.current?.contains(target)) setPanel(null);
     };
     const escape = (event: KeyboardEvent) => {
@@ -152,7 +157,7 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
     <article className={styles.card} data-paused={paused || undefined}>
       <div className={styles.imageWrapper}>
         <Image src={imgError || !cohort.thumbnail ? FALLBACK_COVER : cohort.thumbnail} alt="" fill
-          sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1200px) 50vw, 260px"
+          sizes="(max-width: 768px) 45vw, (max-width: 1200px) 50vw, 260px"
           className={styles.image} onError={() => setImgError(true)} />
         <div className={styles.overlayGradient} />
       </div>
@@ -189,10 +194,15 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
           </div>
         </div>
       </div>
-      {panel && createPortal(
+      {panel && createPortal(<>
+        <div className={styles.scrim} data-sheet-scrim onClick={close} />
         <div ref={popover} className={styles.popover} style={position}
           role={panel === 'menu' ? 'menu' : 'dialog'} aria-label={`${panel === 'menu' ? 'Actions' : panel === 'edit' ? 'Learning settings' : panel === 'delete' ? 'Remove subscription' : 'Pause options'} for ${cohort.title}`}>
           {panel === 'menu' ? <>
+            <header className={`${styles.popoverHeader} ${styles.mobileOnly}`}>
+              <strong>{cohort.title}</strong>
+              <button type="button" className={styles.dismiss} aria-label="Close options" onClick={close}><X size={14} /></button>
+            </header>
             <button type="button" role="menuitem" disabled={isActionDisabled} onClick={() => open('edit', menuButton.current)}><Pencil size={14} /> Edit</button>
             <button type="button" role="menuitem" disabled={isActionDisabled} onClick={() => open('pause', menuButton.current)}><CalendarDays size={14} /> Pause options…</button>
             <button type="button" role="menuitem" className={styles.danger} disabled={isActionDisabled} onClick={() => open('delete', menuButton.current)}><Trash2 size={14} /> Delete</button>
@@ -202,6 +212,7 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
               <button type="button" className={styles.dismiss} aria-label="Close options" onClick={close}><X size={14} /></button>
             </header>
             {panel === 'pause' && <>
+              {!paused && <button type="button" className={styles.mobileOnly} disabled={isActionDisabled} onClick={() => { close(); void persist(() => onPause()); }}>Until I resume it</button>}
               <button type="button" disabled={isActionDisabled} onClick={() => pauseForDays(1)}>1 day</button>
               <button type="button" disabled={isActionDisabled} onClick={() => pauseForDays(7)}>1 week</button>
               <button type="button" disabled={isActionDisabled} onClick={() => setPanel('custom')}><CalendarDays size={14} /> Custom date</button>
@@ -236,7 +247,8 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
             </>}
           </>}
           {error && <p className={styles.error} role="alert">{error}</p>}
-        </div>, document.body,
+        </div>
+      </>, document.body,
       )}
     </article>
   );

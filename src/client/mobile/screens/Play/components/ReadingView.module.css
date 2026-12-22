@@ -1,0 +1,250 @@
+.view {
+  --r-accent: #8fa0ff;
+  --r-speak: rgba(79, 107, 255, 0.2);
+  --r-lead: var(--r-body);
+  position: absolute;
+  inset: 0;
+  background: var(--r-bg);
+  touch-action: pan-y pinch-zoom;
+}
+
+.view[data-reading-theme='dark'] {
+  --r-title: #f5f1ea;
+  --r-body: #ebe6dc;
+  --r-muted: #9a978f;
+}
+
+.view[data-reading-theme='paper'],
+.view[data-reading-theme='light'] {
+  --r-accent: #1f2a8f;
+  --r-speak: rgba(31, 42, 143, 0.1);
+  --r-muted: #6a655d;
+}
+
+/* Keeps text from running under the status bar and the progress line. */
+.view::before {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto;
+  height: calc(18px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(var(--r-bg) 70%, transparent);
+  content: '';
+}
+
+.progress {
+  position: absolute;
+  z-index: 21;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  left: 16px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--r-faint);
+}
+
+.view[data-reading-theme='dark'] .progress {
+  background: #41444d;
+}
+
+.progress div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--r-title);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.scroll {
+  height: 100%;
+  padding: calc(84px + env(safe-area-inset-top, 0px)) 24px calc(120px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scroll-padding: 96px 0 140px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 130px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 40px));
+  mask-image: linear-gradient(#000 calc(100% - 130px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 40px));
+}
+
+.scroll:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  max-width: 62ch;
+  margin-inline: auto;
+}
+
+.next {
+  animation: turnNext 260ms ease-out both;
+}
+
+.prev {
+  animation: turnPrev 260ms ease-out both;
+}
+
+/* The article brings its own title; the section line belongs right under it. */
+.column > div {
+  display: contents;
+  overflow-wrap: break-word;
+}
+
+.column h1 {
+  order: -2;
+  margin: 0;
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-size: calc(32px * var(--r-scale, 1));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+
+.meta {
+  display: flex;
+  order: -1;
+  gap: 0.55em;
+  margin: 12px 0 22px;
+  color: var(--r-muted);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.meta span + span::before {
+  margin-right: 0.55em;
+  content: '\00b7';
+}
+
+.column p[data-block],
+.column li {
+  font-size: calc(17px * var(--r-scale, 1));
+  line-height: 1.6;
+}
+
+.column p[data-block] {
+  margin-bottom: 1.25em;
+}
+
+.column ul {
+  list-style: disc;
+}
+
+.column h2 {
+  margin-top: 0.7em;
+  font-size: calc(22px * var(--r-scale, 1));
+}
+
+.upNext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 62ch;
+  min-height: 72px;
+  margin: 24px auto 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--r-faint);
+  color: var(--r-title);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.view[data-reading-theme='dark'] .upNext {
+  border-color: rgba(245, 241, 234, 0.16);
+}
+
+.upNext small {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--r-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.bar {
+  --primary-height: 44px;
+  --primary-size: 15px;
+  position: absolute;
+  z-index: 20;
+  right: 20px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 7px;
+  border-radius: 999px;
+  background: #1d1f26;
+  color: #f5f1ea;
+  transition: transform 220ms ease, visibility 220ms;
+}
+
+.barHidden {
+  visibility: hidden;
+  transform: translateY(calc(100% + 40px));
+}
+
+.tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.listen {
+  background: #2c2f38;
+}
+
+.speaking {
+  background: #4f6bff;
+  color: #ffffff;
+}
+
+.appearance {
+  font-size: 18px;
+}
+
+.bar > :last-child {
+  margin-left: 8px;
+}
+
+.tool:focus-visible,
+.upNext:focus-visible {
+  outline: 2px solid #4f6bff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.problem {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #1d1f26;
+  color: #ff9d94;
+  font-size: 14px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@keyframes turnNext {
+  from { opacity: 0; transform: translateX(32px); }
+}
+
+@keyframes turnPrev {
+  from { opacity: 0; transform: translateX(-32px); }
+}

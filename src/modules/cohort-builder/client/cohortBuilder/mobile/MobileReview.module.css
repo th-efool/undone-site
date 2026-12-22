@@ -1,0 +1,83 @@
+/* Review on a phone: title, three tabs, the path as cards and rows, one check card. */
+.view { display: flex; flex-direction: column; padding-top: 26px; color: var(--creation-ink); font-family: var(--font-manrope-next), sans-serif; }
+.view :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; color: inherit; list-style: none; }
+
+.title { font: italic 500 clamp(29px, 8.2vw, 34px)/1.16 var(--font-playfair-display), Georgia, serif !important; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.edit { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--creation-ink); }
+.title .edit { margin: -8px 0 -8px 4px; vertical-align: baseline; transform: translateY(5px); }
+.view .meta { margin-top: 10px; font-size: 15px; font-weight: 500; color: var(--creation-muted); }
+
+.tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 18px; border: 1px solid var(--creation-line); border-color: color-mix(in srgb, var(--creation-muted) 38%, transparent); border-radius: 999px; overflow: hidden; }
+.tabs button { height: 46px; padding: 0; border: 0; background: none; color: var(--creation-ink); font: 600 15px/1 var(--font-manrope-next), sans-serif; }
+.tabs button + button { border-left: 1px solid color-mix(in srgb, var(--creation-muted) 38%, transparent); }
+.tabs button[aria-current] { background: #1d4ee0; color: #fff; }
+.tabs button:focus-visible { outline-offset: -3px; }
+
+.season { margin-top: 20px; }
+.season h2, .panel h2 { flex: 1; min-width: 0; text-align: left; font: 500 22px/1.2 var(--font-playfair-display), Georgia, serif; font-variant-numeric: lining-nums; overflow-wrap: anywhere; }
+.seasonLink { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; }
+.seasonLink svg { flex: none; margin-right: 2px; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 44px; scroll-margin-top: 12px; outline: none; }
+.row .edit { margin-right: -10px; }
+
+/* A moment as a button: art, title, minutes */
+.lesson { display: grid; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.lesson strong { font: 500 16px/1.25 var(--font-playfair-display), Georgia, serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.minutes { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--creation-muted); }
+.art { display: block; overflow: hidden; background: #f3ead8; }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.cards { display: flex; gap: 6px; margin: 4px -20px 0 !important; padding: 6px 16px 10px !important; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cards li { flex: 0 0 104px; scroll-snap-align: start; }
+.cards li:nth-child(odd) { transform: rotate(-1.2deg); }
+.cards li:nth-child(even) { transform: rotate(.8deg); }
+.cards .lesson { height: 100%; grid-template-rows: auto 1fr auto; gap: 8px; padding: 7px 7px 10px; background: var(--creation-surface); border: 1px solid var(--creation-line); border-radius: 3px; box-shadow: 0 2px 5px rgba(8, 20, 61, .09); }
+.cards .art { aspect-ratio: 1.04; }
+.cards strong { padding: 0 3px; font-size: 14px; -webkit-line-clamp: 3; }
+.cards .minutes { padding: 0 3px; gap: 5px; }
+
+.rows li { display: flex; align-items: center; gap: 4px; }
+.rows li + li { border-top: 1px solid var(--creation-line); }
+.rows .lesson { flex: 1; min-width: 0; grid-template-columns: 78px 1fr; grid-template-rows: auto auto; align-content: center; column-gap: 16px; row-gap: 5px; padding: 6px 0; }
+.rows .art { grid-row: 1 / 3; width: 78px; height: 52px; border: 5px solid var(--creation-surface); border-radius: 2px; box-shadow: 0 0 0 1px var(--creation-line), 0 2px 5px rgba(8, 20, 61, .09); }
+.rows strong { align-self: end; }
+.rows .minutes { align-self: start; }
+.rows .edit { margin-right: -10px; color: var(--creation-muted); }
+.more { width: 100%; min-height: 48px; padding: 0; border: 0; border-top: 1px solid var(--creation-line); background: none; color: var(--creation-blue); font: 600 15px/1 var(--font-manrope-next), sans-serif; text-align: left; }
+.cards + .more { border: 0; }
+
+/* Moments: one line each until opened. Off-screen rows are skipped, so 300+ stay fast. */
+.moment { content-visibility: auto; contain-intrinsic-size: auto 57px; border-top: 1px solid var(--creation-line); outline: none; }
+.moment summary { display: grid; grid-template-columns: 28px 1fr 20px; align-items: center; gap: 8px; min-height: 56px; padding: 8px 0; cursor: pointer; list-style: none; }
+.moment summary::-webkit-details-marker { display: none; }
+.moment summary::after { content: ''; justify-self: center; width: 8px; height: 8px; border: solid var(--creation-muted); border-width: 0 1.75px 1.75px 0; transform: translateY(-2px) rotate(45deg); }
+.moment details[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.moment summary strong { font: 500 17px/1.3 var(--font-playfair-display), Georgia, serif; overflow-wrap: anywhere; }
+.number { font-size: 14px; font-weight: 600; color: var(--creation-blue); font-variant-numeric: tabular-nums; }
+.momentBody { display: grid; gap: 12px; padding: 0 0 16px 36px; font-size: 15px; line-height: 1.5; color: var(--creation-muted); }
+.momentBody details { margin: 0; padding: 0; border: 0; background: none; font-size: 14px; }
+.momentBody details summary { display: flex; min-height: 44px; padding: 0; color: var(--creation-blue); font-size: 15px; font-weight: 600; }
+.momentBody blockquote { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.momentBody cite { font-size: 14px; }
+.momentBody cite a { display: inline-block; padding: 10px 0; }
+.momentActions { display: flex; gap: 10px; }
+.momentActions button, .check button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; border: 1.5px solid color-mix(in srgb, var(--creation-muted) 38%, transparent); border-radius: 999px; background: var(--creation-surface); color: var(--creation-ink); font: 600 14px/1 var(--font-manrope-next), sans-serif; }
+.view .warning { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #e08a2b 13%, var(--creation-surface)); font-size: 14px; line-height: 1.45; }
+
+/* Details */
+.cover { position: relative; margin: 24px 0 0; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden; background: #f3ead8; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover button { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #fffdf8; color: #08143d; font: 600 14px/1 var(--font-manrope-next), sans-serif; }
+.panel { margin-top: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--creation-line); }
+.view .panel > p { margin: 2px 0 14px; font-size: 16px; line-height: 1.55; color: var(--creation-muted); }
+.list { display: grid; gap: 10px; font-size: 16px; line-height: 1.45; }
+.view .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tags li { padding: 5px 14px; border-radius: 999px; background: color-mix(in srgb, var(--creation-blue) 12%, var(--creation-paper)); color: var(--creation-blue); font-size: 14px; }
+
+.check { display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--creation-blue) 9%, var(--creation-paper)); }
+.check > span { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #1d4ee0; color: #fff; }
+.check strong { font: 500 18px/1.25 var(--font-playfair-display), Georgia, serif; }
+.view .check p { margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--creation-muted); }
+.check button { margin-top: 12px; }
+.check[data-blocked] { align-items: flex-start; background: color-mix(in srgb, #e08a2b 13%, var(--creation-surface)); }
+.check[data-blocked] > span { background: none; color: #a85a08; }

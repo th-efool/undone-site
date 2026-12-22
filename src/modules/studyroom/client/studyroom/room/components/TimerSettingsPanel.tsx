@@ -8,6 +8,8 @@ import {
   SETTING_LIMITS,
 } from '../../utils/pomodoroReducer';
 import DemoDataNote from './DemoDataNote';
+import { SheetHandle } from '../../mobile/Sheet';
+import sheet from '../../mobile/Sheet.module.css';
 import styles from './TimerSettingsPanel.module.css';
 
 export interface TimerSettingsPanelProps {
@@ -141,7 +143,7 @@ export function TimerSettingsPanel({
 
   return (
     <div
-      className={styles.backdrop}
+      className={`${styles.backdrop} ${sheet.overlay}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose?.();
@@ -149,11 +151,12 @@ export function TimerSettingsPanel({
       }}
     >
       <div
-        className={styles.modal}
+        className={`${styles.modal} ${sheet.panel}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="timer-settings-title"
       >
+        <SheetHandle onClose={onClose} />
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerRow}>

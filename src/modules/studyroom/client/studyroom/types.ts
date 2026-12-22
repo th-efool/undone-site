@@ -36,6 +36,7 @@ export interface BackgroundOption {
   image: string | null; // public path or null → gradient only
   gradient: string; // CSS background value; always rendered as base/fallback
   focal: string; // CSS object-position
+  focalNarrow?: string; // object-position on phones, where only a quarter of the width shows
   extraScrim: number; // 0..0.25
 }
 
@@ -197,4 +198,16 @@ export interface SessionGoal {
 }
 
 /* ───────── Panels ───────── */
-export type RoomPanelId = 'session' | 'people' | 'room' | 'timer' | 'music' | 'ambience';
+export type RoomPanelId =
+  | 'session'
+  | 'people'
+  | 'room'
+  | 'timer'
+  | 'music'
+  | 'ambience'
+  /* Phone sheets only */
+  | 'chat'
+  | 'scene'
+  | 'menu'
+  | 'phase'
+  | 'sprint';

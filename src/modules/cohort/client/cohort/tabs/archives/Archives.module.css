@@ -382,32 +382,6 @@
   }
 }
 
-@media (max-width: 768px) {
-  .page {
-    padding: var(--mobile-page-padding, 16px);
-    gap: var(--mobile-section-gap, 16px);
-  }
-  .main, .sideCard, .share {
-    padding: var(--mobile-card-padding, 16px);
-  }
-  .card {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .thumb {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16/9;
-  }
-  .actions, .votes, .icon, .comments {
-    grid-row: auto;
-    grid-column: auto;
-  }
-  .votes, .icon, .comments {
-    width: auto;
-  }
-}
-
 .emptyFeedState {
   padding: 48px 24px;
   margin: 16px 0;
@@ -430,4 +404,3 @@
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
 }
-

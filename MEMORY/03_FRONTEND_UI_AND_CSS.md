@@ -57,6 +57,13 @@ Never create reverse aliases or circular dependencies.
 - `Popover`: Composite Radix Popover (`Popover.Root`, `Trigger`, `Content`, `Arrow`, `Close`) wrapped in `.ud-popover-portal`.
 - `Field`: Accessible form controls (`TextField`, `SelectField`, `CheckboxField`, `RadioField`) binding `label`, `hint`, and `error` via `id`, `htmlFor`, and `aria-describedby`.
 
+## Mobile Layer (phones, <=768px or the Capacitor app)
+- `useExperience()` picks the screen; server and hydration use `'desktop'`, and `DashboardShell.module.css` hides that desktop HTML on phones until hydration. A sideways phone on `/play` stays `'mobile'` so the video is not remounted.
+- Screens live in `src/client/mobile/screens/<Page>/`; study rooms, cohort creation, landing and auth keep phone rules in their own module.
+- `MobileNav`: icons only (names in `aria-label`), 44px raised Play; height `--ud-height-bottom-nav` (50px). No bar on `isImmersiveRoute` (`/play`, a live study room) or while `body[data-mobile-nav='hidden']` is set (open chat, note editor).
+- Light pages: paper #fbf7f0, ink #08143d, royal #1f2a8f. Dark pages: #08090c, panels #15171d, cream #f5f1ea. Playfair headings, 14px minimum body, 44px targets. Dark-page accent is the cream itself (Play, send, own chat bubbles), never blue.
+- `StatusPage` is the shared not-found and error screen (`src/app/not-found.tsx`, home and notes `error.tsx`).
+
 ## Theme Precedence & Portal Encapsulation
 1. Route theme overrides are configured in `routeThemeConfig.ts`. Dark routes (e.g. `/notes`, `/cohort/play`) define dark mode surfaces. Unmapped routes default to light; a saved `undone_theme` preference still overrides that default. Keep `src/app/layout.tsx`'s pre-hydration script and the resolver aligned.
 2. Radix Dialog and Popover portals rendered into `document.body` MUST be wrapped in `.ud-dialog-portal` or `.ud-popover-portal` or inherit theme attributes so they do not fall back to light mode on dark routes.

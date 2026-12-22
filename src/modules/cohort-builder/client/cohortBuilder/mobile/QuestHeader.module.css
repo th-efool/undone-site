@@ -1,0 +1,51 @@
+/* Phone header of the creation flow: back, wordmark, theme, and the four steps. */
+.bar {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  color: var(--creation-ink);
+}
+.back { display: grid; place-items: center; width: 48px; height: 48px; color: inherit; }
+.wordmark { text-align: center; font: 600 25px/1 var(--font-playfair-display), Georgia, serif; letter-spacing: .01em; }
+.theme { display: grid; place-items: center; }
+.theme button { width: 48px; height: 48px; border: 0; background: none; box-shadow: none; color: var(--creation-muted); }
+
+.steps { flex: none; list-style: none; width: calc(100% + 40px); max-width: none; margin: 0 -20px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font: 500 14px/1.2 var(--font-lora), Georgia, serif;
+  color: var(--creation-muted);
+}
+/* the line from the previous dot to this one */
+.steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(-50% + 11px);
+  right: calc(50% + 11px);
+  height: 2px;
+  background: color-mix(in srgb, var(--creation-muted) 32%, transparent);
+}
+.steps li[data-state='done']::before, .steps li[data-state='now']::before { background: var(--creation-ink); }
+.dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.75px solid color-mix(in srgb, var(--creation-muted) 45%, transparent);
+  color: var(--creation-paper);
+}
+.steps li[data-state='done'] { color: var(--creation-ink); }
+.steps li[data-state='done'] .dot { background: var(--creation-ink); border-color: var(--creation-ink); }
+.steps li[data-state='now'] { color: var(--creation-blue); }
+.steps li[data-state='now'] .dot { border-width: 2px; border-color: var(--creation-blue); }
+.steps li[data-state='now'] .dot::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--creation-blue); }

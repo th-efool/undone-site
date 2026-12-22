@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Crown, MoreHorizontal, Send, Smile, UserPlus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Crown, MoreHorizontal, RefreshCw, Send, Smile, UserPlus } from 'lucide-react';
 import type { RoomParticipantView, Viewer } from '../../types';
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
 import { RoomBans } from './RoomBans';
 import ParticipantActionsMenu from './ParticipantActionsMenu';
 import { useRoomChat } from '../../hooks/useRoomChat';
+import { copyRoomLink } from '../../utils/copyRoomLink';
 import styles from './RoomSocial.module.css';
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   cohortTitle?: string | null;
   channelId?: string | null;
   streamGeneration?: number;
+  /** Phone chat sheet: keeps the newest message in view and reports it for the unread dot. */
+  onLatestMessage?: (id: string, sentAt: string, mine: boolean) => void;
 }
 
 export default function RoomSocial({
@@ -38,6 +41,7 @@ export default function RoomSocial({
   cohortTitle,
   channelId,
   streamGeneration = 1,
+  onLatestMessage,
 }: Props) {
   const [draft, setDraft] = useState('');
   const {
@@ -52,23 +56,31 @@ export default function RoomSocial({
     enabled: Boolean(channelId),
   });
 
-  const invite = async () => {
-    try {
-      if (typeof window !== 'undefined') {
-        const canonicalUrl = roomSlug
-          ? `${window.location.origin}/studyroom/${roomSlug}`
-          : window.location.href;
-        await navigator.clipboard.writeText(canonicalUrl);
-        if (cohortTitle) {
-          onNotify(`Room link copied. Enrolled members of ${cohortTitle} can join.`);
-        } else {
-          onNotify('Room link copied to clipboard.');
-        }
-      }
-    } catch {
-      onNotify('Copy the URL from your browser address bar to share.');
-    }
-  };
+  const feedRef = useRef<HTMLDivElement>(null);
+  const pinnedToEnd = useRef(true);
+  const latest = messages[messages.length - 1];
+  const latestId = latest?.id;
+  const latestAt = latest?.createdAt;
+  const latestIsMine = latest?.authorId === viewer.userId;
+  useEffect(() => {
+    if (!onLatestMessage || !latestId || !latestAt) return;
+    // Reading older messages is not interrupted by someone else's new one.
+    const feed = feedRef.current;
+    if (feed && (pinnedToEnd.current || latestIsMine)) feed.scrollTop = feed.scrollHeight;
+    onLatestMessage(latestId, latestAt, latestIsMine);
+  }, [onLatestMessage, latestId, latestAt, latestIsMine]);
+
+  // Opening the keyboard shrinks the list: keep its end in view.
+  const followsEnd = Boolean(onLatestMessage);
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!followsEnd || !feed || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (pinnedToEnd.current) feed.scrollTop = feed.scrollHeight;
+    });
+    observer.observe(feed);
+    return () => observer.disconnect();
+  }, [followsEnd]);
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,7 +177,7 @@ export default function RoomSocial({
           <button
             type="button"
             className={styles.inviteBtn}
-            onClick={() => void invite()}
+            onClick={() => void copyRoomLink(roomSlug, cohortTitle, onNotify)}
           >
             <UserPlus size={16} aria-hidden="true" />
             <span>Invite people</span>
@@ -183,11 +195,17 @@ export default function RoomSocial({
             title="Refresh messages"
             onClick={() => void refreshMessages()}
           >
-            <MoreHorizontal size={18} />
+            {showPeople ? <MoreHorizontal size={18} /> : <RefreshCw size={18} />}
           </button>
         </header>
 
-        <div className={styles.messageFeed} role="log" aria-label="Chat messages">
+        <div
+          ref={feedRef}
+          onScroll={(e) => {
+            const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+            pinnedToEnd.current = scrollHeight - scrollTop - clientHeight < 80;
+          }}
+          className={styles.messageFeed} role="log" aria-label="Chat messages">
           {messages.length === 0 ? (
             <div className={styles.emptyChat}>
               {isLoading ? 'Loading chat...' : 'No messages yet. Say hello!'}

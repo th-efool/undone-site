@@ -47,11 +47,6 @@
 /* Sit beside the cards, and drop below them before reaching the edge art. */
 .summary { right: auto; left: calc(50% + 236px); width: 280px; }
 @media (max-width: 1560px) { .summary { position: static; left: auto; margin-top: 10px; } }
-@media (max-width: 720px) {
-  .stage { width: 100%; height: 400px; }
-  .card { width: 220px; height: 380px; }
-  .stamp { right: 4px; font-size: 30px; }
-}
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .card, .stamp { animation: none; } }
 .confetti span:nth-child(odd) { top: 12%; }
 .confetti span:nth-child(3n) { top: 46%; }
@@ -59,37 +54,13 @@
 .confetti span:nth-child(5n) { top: 2%; }
 .confetti span:nth-child(7n) { top: 80%; }
 .confetti span:nth-child(n+8):nth-child(-n+18) { display: none; }
-@media (max-width: 720px) {
-  .live { padding: 0 16px 120px; }
-  .stage { height: 360px; }
-  .card { width: 230px; height: 340px; }
-  .card[data-slot='1'], .card[data-slot='2'] { display: none; }
-  .summary { display: none; }
-  .headline { font-size: 38px; margin: 14px 0 18px; }
-  .actions { flex-direction: column; gap: 12px; width: 100%; }
-  .primary, .secondary { justify-content: center; width: 100%; }
-}
 
 .livePill { display: none; }
-@media (max-width: 720px) {
-  .livePill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; margin: 0 0 10px; padding: 5px 12px; border-radius: 999px; background: #1d3fd6; color: #fff; font: 700 12px var(--font-manrope-next, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
-  .livePill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
-  .stamp { display: none; }
-  .card { width: min(84vw, 340px); height: auto; aspect-ratio: 3 / 4.2; }
-}
-@media (max-width: 720px) {
-  .livePill { justify-self: end; }
-  .stage { height: auto; display: flex; justify-content: center; }
-  .card[data-slot='0'] { position: relative; inset: auto; left: auto; top: auto; transform: rotate(-1.5deg); margin: 0 auto; }
-  .card[data-slot='0'] img { height: 72%; }
-  .headline { margin-top: 22px; }
-}
 
 /* Phase C: one big number */
 .summary p.bigStat { margin: 6px 0 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .bigStat strong { font-family: var(--font-playfair-display), Georgia, serif; font-size: 40px; line-height: 1; font-weight: 600; color: #1f2a8f; }
 .bigStat span { font: 600 12px var(--font-manrope-next), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #536788; }
-@media (max-width: 400px) { .bigStat strong { font-size: 32px; } }
 /* Below the cards it becomes a slim strip, so the headline and buttons stay on screen. */
 @media (max-width: 1560px) {
   .summary { width: auto; max-width: min(460px, 100%); padding: 10px 18px 10px 10px; grid-template-columns: 44px 1fr; gap: 12px; }
@@ -100,7 +71,32 @@
   .summaryNote { display: none; }
 }
 /* Shorter laptop screens: shrink the card stack so the actions stay above the fold. */
-@media (min-width: 721px) and (max-height: 920px) {
+@media (min-width: 769px) and (max-height: 920px) {
   .stage { transform: scale(.8); transform-origin: top center; margin-bottom: -94px; }
   .headline { margin: 10px 0 16px; }
+}
+
+/* Phones */
+@media (max-width: 768px) {
+  .live { max-width: none; padding: 26px 0 0; color: var(--creation-ink); }
+  .confetti { inset: 0 0 45%; z-index: 0; overflow: hidden; }
+  .livePill { display: inline-flex; align-items: center; gap: 7px; order: -2; padding: 6px 14px; border-radius: 999px; background: #1d4ee0; color: #fff; font: 600 14px/1 var(--font-manrope-next), sans-serif; }
+  .livePill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+  .headline { order: -1; position: relative; margin: 12px 0 22px; font: 500 clamp(38px, 11vw, 48px)/1.08 var(--font-playfair-display), Georgia, serif; letter-spacing: -.015em; color: var(--creation-ink); text-wrap: balance; }
+  .headline em { color: var(--creation-blue); }
+  .stage { width: 100%; height: 330px; margin: 0; }
+  .stamp, .counter { display: none; }
+  .card { width: 204px; height: 312px; border-width: 6px; border-radius: 18px; box-shadow: 0 6px 18px rgba(8, 20, 61, .18); }
+  .card figcaption { padding: 12px 14px; }
+  .card figcaption::before { font-size: 19px; }
+  .card[data-slot='1'] { transform: translateX(-86%) rotate(-7deg) scale(.86); }
+  .card[data-slot='2'] { transform: translateX(-14%) rotate(7deg) scale(.86); }
+  .summary { display: grid; width: 100%; max-width: none; margin: 14px 0 0; padding: 14px; grid-template-columns: 60px 1fr; border: 1px solid var(--creation-line); border-radius: 18px; background: var(--creation-surface); box-shadow: none; clip-path: none; text-align: left; }
+  .summary img { width: 60px; height: 60px; border-radius: 10px; }
+  .summary h1 { font-size: 17px; font-weight: 500; color: var(--creation-ink); -webkit-line-clamp: 2; }
+  .summary .bigStat strong { font-size: 16px; color: var(--creation-blue); font-variant-numeric: lining-nums; }
+  .bigStat span { font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--creation-muted); }
+  .actions { width: 100%; flex-direction: column; gap: 4px; margin-top: 16px; }
+  .secondary { justify-content: center; width: 100%; min-height: 52px; padding: 0 20px; border-color: var(--creation-blue); color: var(--creation-blue); background: none; }
+  .tertiary { min-height: 48px; font-size: 15px; color: var(--creation-muted); }
 }

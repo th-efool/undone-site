@@ -30,7 +30,8 @@ export function HomeDesktop({ model: home, userName }: HomeDesktopProps) {
   const subscribedCohorts = getSubscribedCohorts(home.activeCohorts, home.continueLater);
 
   return (
-    <div className={styles.home}>
+    <div className={styles.home} data-desktop>
+      <div className={styles.mobileSkeleton} aria-hidden="true" />
       <div className={styles.pageGrid}>
         <main className={styles.leftCol}>
           <HomeHero userName={userName} />

@@ -1,0 +1,21 @@
+.toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    margin-bottom: 12px;
+    padding: 0 18px;
+    border-radius: 16px;
+    background: var(--message-bg-elevated);
+    color: var(--message-text-primary);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: left;
+  }
+}

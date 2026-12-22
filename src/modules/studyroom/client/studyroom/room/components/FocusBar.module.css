@@ -224,14 +224,6 @@
   }
 }
 
-@media (max-width: 768px) {
-  .focusBar {
-    width: 100%;
-    max-width: 310px;
-    margin: 0 auto;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ringFg {
     transition: none;

@@ -10,6 +10,8 @@ import { useTheme } from '@/src/client/hooks/useTheme';
 import { ThemeToggle } from '@/src/modules/landing/client/landing/Hero/components/ThemeToggle';
 import { RecommendationPending } from './components/RecommendationPending';
 import { clearIntakeDraft, readIntakeDraftRecord, saveIntakeDraft, submitIntake } from './intake-draft';
+import { usePhone } from './mobile/phone';
+import { QuestSteps, QuestTopBar } from './mobile/QuestHeader';
 import styles from './CohortIntakeScreen.module.css';
 
 function useSafeRouter() {
@@ -48,6 +50,18 @@ function RetainedSources({ draft }: { draft: CohortIntake }) {
 
 function IntakeShell({ children }: { children: React.ReactNode }) {
   const { theme, isDark } = useTheme();
+  const phone = usePhone();
+  if (phone) {
+    return (
+      <div id="main-content" className={styles.container} data-theme={theme}>
+        <QuestTopBar />
+        <main className={styles.main}>
+          <QuestSteps current={0} />
+          {children}
+        </main>
+      </div>
+    );
+  }
   const logoSrc = isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg';
   return (
     <div id="main-content" className={styles.container} data-theme={theme}>

@@ -102,6 +102,7 @@ export class CanvasRepository {
     if (userId) {
       try {
         const workspace = LocalWorkspace.getLocalWorkspace(userId);
+        await this.rescueAnonymousDrawing(userId, noteId);
         const note = await workspace.getRepository().getNote(noteId);
         if (note && note.contentType === 'canvas') {
           const rawCanvasData = (note as any).canvasData;
@@ -187,6 +188,35 @@ export class CanvasRepository {
     }
 
     return null;
+  }
+
+  /**
+   * Phones used to save a signed-in user's drawings into the anonymous workspace. When the user's own
+   * copy is still blank, copy that drawing over, once. The anonymous copy is kept.
+   */
+  private async rescueAnonymousDrawing(userId: string, noteId: string): Promise<void> {
+    if (userId === 'local-user') return;
+    const doneKey = `undone.drawing-rescued.${noteId}`;
+    try {
+      if (window.localStorage.getItem(doneKey)) return;
+      const workspace = LocalWorkspace.getLocalWorkspace(userId);
+      const own = await workspace.getRepository().getNote(noteId);
+      if (own?.contentType !== 'canvas' || own.canvasData?.elements?.length) return;
+
+      const stray = await LocalWorkspace.getLocalWorkspace('local-user').getRepository().getNote(noteId);
+      if (stray?.contentType !== 'canvas' || !stray.canvasData?.elements?.length) return;
+      const anonymous = new CanvasRepository();
+      anonymous.setActiveUserId('local-user');
+      const doc = await anonymous.load(noteId);
+      if (!doc) return;
+      const receipt = await workspace.saveCanvasScene(noteId, JSON.parse(doc.scene), {
+        title: own.title,
+        notebookId: own.notebookId,
+      });
+      if (receipt.ok) window.localStorage.setItem(doneKey, '1');
+    } catch (error) {
+      console.warn('[canvas] Could not recover an earlier phone drawing:', error);
+    }
   }
 
   /**

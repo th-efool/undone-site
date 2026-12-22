@@ -27,6 +27,9 @@ interface Props {
   // Retry & Reaction
   onRetry?(messageId: string): void;
   onReaction?(messageId: string, emoji: string): void;
+  /** Account-level mute, offered in the mobile about sheet */
+  muted: boolean;
+  onToggleMuted(): void;
 }
 
 export function DMConversation({
@@ -46,6 +49,8 @@ export function DMConversation({
   onDeleteMessage,
   onRetry,
   onReaction,
+  muted,
+  onToggleMuted,
 }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -98,7 +103,7 @@ export function DMConversation({
           userName={conversation.user.name}
         />
         {isTyping && (
-          <div style={{ padding: '0 16px' }}>
+          <div className={styles.typing}>
             <TypingIndicator usernames={typingUsernames} />
           </div>
         )}
@@ -106,6 +111,8 @@ export function DMConversation({
       {aboutOpen && (
         <DMProfileSidebar
           conversation={conversation}
+          muted={muted}
+          onToggleMuted={onToggleMuted}
           onClose={() => setAboutOpen(false)}
         />
       )}

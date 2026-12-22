@@ -73,7 +73,10 @@ describe('Message Route Loading Boundary (Issue 5)', () => {
 
   it('renders real mobile message shell without skeleton or shimmer', () => {
     const mockModel = {
-      conversations: [
+      view: 'landing',
+      conversationFilter: 'all',
+      searchQuery: '',
+      allConversations: [
         {
           id: 'conv-1',
           name: 'General Cohort',
@@ -83,6 +86,7 @@ describe('Message Route Loading Boundary (Issue 5)', () => {
       ],
       actions: {
         selectConversation: vi.fn(),
+        backToLanding: vi.fn(),
       },
     };
 

@@ -24,13 +24,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem 0;
-  }
-}
-
 .inner {
   width: 100%;
   max-width: 1040px;
@@ -49,12 +42,6 @@
   letter-spacing: -0.025em;
   color: #0F1117;
   text-align: center;
-}
-
-@media (max-width: 767px) {
-  .heading {
-    font-size: 32px;
-  }
 }
 
 /* 5-Row White Accordion Card */
@@ -98,7 +85,7 @@
 }
 
 .accordionTrigger:focus-visible {
-  outline: 2px solid #5528F6;
+  outline: 2px solid var(--lp-accent, #5528F6);
   outline-offset: -2px;
 }
 
@@ -167,15 +154,6 @@
   justify-content: center;
 }
 
-@media (max-width: 767px) {
-  .appIconMark {
-    margin-top: 44px;
-    width: 76px;
-    height: 76px;
-    border-radius: 19px;
-  }
-}
-
 /* Closing Headline */
 .closingHeadline {
   margin: 18px auto 0;
@@ -203,14 +181,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  .closingHeadline {
-    font-size: 30px;
-    line-height: 1.24;
-    text-wrap: balance;
-  }
-}
-
 .highlightWrap {
   position: relative;
   display: inline-block;
@@ -221,7 +191,7 @@
   font-family: var(--ud-font-serif-display), Georgia, serif;
   font-weight: 700;
   font-style: italic;
-  color: #5528F6;
+  color: var(--lp-accent, #5528F6);
   letter-spacing: -0.01em;
 }
 
@@ -241,7 +211,7 @@
   height: 58px;
   padding: 0 40px;
   border-radius: 999px;
-  background-color: #5528F6;
+  background-color: var(--lp-accent, #5528F6);
   color: #FFFFFF;
   font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
   font-weight: 700;
@@ -257,7 +227,7 @@
 }
 
 .ctaButton:hover {
-  background-color: #491EE5;
+  background-color: var(--lp-accent, #491EE5);
   transform: translateY(-1px);
   box-shadow: 0 16px 32px rgba(85, 40, 246, 0.36);
 }
@@ -269,14 +239,6 @@
 .ctaButton:focus-visible {
   outline: 3px solid rgba(85, 40, 246, 0.45);
   outline-offset: 3px;
-}
-
-@media (max-width: 767px) {
-  .ctaButton {
-    height: 52px;
-    padding: 0 30px;
-    font-size: 16px;
-  }
 }
 
 /* Semantic Footer Navigation Row */
@@ -309,7 +271,7 @@
 }
 
 .footerLink:focus-visible {
-  outline: 2px solid #5528F6;
+  outline: 2px solid var(--lp-accent, #5528F6);
   outline-offset: 2px;
 }
 
@@ -330,4 +292,63 @@
   display: block;
   width: 96px;
   height: 52px;
+}
+
+@media (max-width: 767px) {
+  .appIconMark {
+    display: none;
+  }
+
+  .ctaButton {
+    width: 100%;
+    height: 54px;
+    box-shadow: none;
+  }
+
+  .footer {
+    margin-top: 16px;
+    gap: 0 14px;
+  }
+
+  .footerLink {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .footerDot {
+    display: none;
+  }
+
+  /* The crow looks over the same torn blue cloud that closes the hero. */
+  .crowFinale {
+    flex-direction: column;
+    align-items: center;
+    width: 100vw;
+    margin-top: 0;
+  }
+
+  .crowFinale::after {
+    content: '';
+    width: 100%;
+    aspect-ratio: 780 / 190;
+    margin-top: -9%;
+    background: url('/images/mobile/landing-clouds.webp') center / 100% 100% no-repeat;
+  }
+
+  .closingHeadline {
+    margin-top: 56px;
+    font: 500 34px/1.14 var(--font-playfair-display), Georgia, serif;
+    letter-spacing: -0.015em;
+    color: #08143d;
+  }
+
+  .highlightText {
+    font: inherit;
+  }
+
+  .footer > span:first-child {
+    flex-basis: 100%;
+  }
 }

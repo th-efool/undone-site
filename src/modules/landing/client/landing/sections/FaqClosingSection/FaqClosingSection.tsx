@@ -187,13 +187,13 @@ export function FaqClosingSection({
             >
               <path
                 d="M3 12.5C58 6.5 148 4.8 217 9.5"
-                stroke="#5528F6"
+                stroke="var(--lp-accent, #5528F6)"
                 strokeWidth="3.6"
                 strokeLinecap="round"
               />
               <path
                 d="M12 13.8C74 8.2 154 6.8 208 10.6"
-                stroke="#5528F6"
+                stroke="var(--lp-accent, #5528F6)"
                 strokeWidth="1.6"
                 strokeLinecap="round"
                 opacity="0.45"

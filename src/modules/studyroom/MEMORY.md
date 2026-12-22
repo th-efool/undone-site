@@ -90,3 +90,11 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - **Live verification (2026-12-08, Neon DB from `.env`).** The DB lagged behind the schema: applied `prisma/sql/messaging/studyroom-schema-sync.sql` (new: `room_participants.generation/publicGoal/updatedAt`, studyroom indexes/unique keys, status default), then `studyroom-membership-hardening.sql` (PUBLIC→LISTED, create-intent index), then `studyroom-private-invites.sql`. Apply in that order to any other environment. Remaining studyroom drift: only `updatedAt` DB defaults (harmless).
 - **Fixed realtime FK bug (pre-existing).** `RealtimeDelivery.eventId` → `RealtimeEvent.id`, but studyroom wrote the UUID `eventId`, so every studyroom emit (join/leave/kick/ban/governance/sprint/env/session) failed in Postgres. Every studyroom `realtimeEvent.create` now sets `id` = `eventId` (`room-change.ts` too). Guard: `__tests__/realtime-event-identity.test.ts`.
 - **Live E2E:** `STUDYROOM_LIVE_E2E=1 node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs scripts/studyroom/live-e2e.ts`. It runs 30 checks (private/invite, rotate, roles, ban/kick, concurrent last-seat race, succession, last-leave) and deletes its rows; it passed 30/30. Centrifugo delivery to browsers is still not exercised (no local Centrifugo/worker); events are verified as written to the outbox.
+
+## Phone UI (max-width 768px)
+
+- `RoomScreen` renders `client/studyroom/mobile/MobileRoom.tsx` on phones and the unchanged desktop chrome otherwise. Hooks, permissions, lease and leave flow are shared; `MobileRoom` only lays out panels it is given.
+- Every phone panel is a `mobile/Sheet.tsx`. Existing modals become sheets by adding `sheet.overlay` / `sheet.panel` and `<SheetHandle>` next to their own classes; those rules do nothing above 768px.
+- Chat stays mounted, and Music after its first opening, while their sheets are closed: unmounting would drop the draft or stop the player.
+- Private rooms show `RoomInvitePanel` instead of the plain invite button on phones, because the plain link admits nobody.
+- `RoomSocial`'s `onLatestMessage` turns on follow-the-newest scrolling; desktop does not pass it.

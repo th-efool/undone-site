@@ -121,7 +121,7 @@ export function CapacitorBridge() {
   }, [router]);
 
   // Route-based orientation locking & fullscreen & status bar mode:
-  // - /play → lock landscape & request fullscreen & hide/dark status bar
+  // - /play → free rotation (portrait player, full-screen video sideways) & request fullscreen & hide/dark status bar
   // - all other routes → lock portrait & exit fullscreen & light status bar
   useEffect(() => {
     if (!pathname) return;
@@ -151,7 +151,7 @@ export function CapacitorBridge() {
 
         if (!cancelled) {
           if (isPlay) {
-            await ScreenOrientation?.lock({ orientation: 'landscape' }).catch(() => {});
+            await ScreenOrientation?.unlock().catch(() => {});
             if (Style) {
               await StatusBar?.setStyle({ style: Style.Dark }).catch(() => {});
             }

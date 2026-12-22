@@ -69,15 +69,17 @@ export function RecommendationResults({
           {onBuildFrom && <FoundSources topic={result.intent.topic.value} onFound={setFound} />}
           {error && <p role="alert" className={styles.status}>{error}</p>}
           <div className={styles.primaryRow}>
-            <button
-              type="button"
-              className={styles.buildBtn}
-              onClick={() => void build()}
-              disabled={busy}
-              aria-label={hasItems ? 'Create my own cohort' : 'Create your own cohort'}
-            >
-              {busy ? 'Starting…' : 'Build my cohort'} <ArrowRight size={17} aria-hidden="true" />
-            </button>
+            <div data-dock="">
+              <button
+                type="button"
+                className={styles.buildBtn}
+                onClick={() => void build()}
+                disabled={busy}
+                aria-label={hasItems ? 'Create my own cohort' : 'Create your own cohort'}
+              >
+                {busy ? 'Starting…' : 'Build my cohort'} <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            </div>
             <span className={styles.foundNote} aria-hidden="true">cut into 60–240 s moments</span>
           </div>
         </div>

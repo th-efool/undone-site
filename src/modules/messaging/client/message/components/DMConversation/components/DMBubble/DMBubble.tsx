@@ -1,9 +1,10 @@
 import Image from 'next/image';
 /* eslint-disable @next/next/no-img-element */
-import { Copy, Reply, Trash2 } from 'lucide-react';
+import { Copy, Reply, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DMMessage, DMUser } from '../../../../models';
-import { ContextMenu } from '../../../shared/ContextMenu/ContextMenu';
+import { useLongPress } from '../../../../hooks/useLongPress';
+import { ChatAvatar, ContextMenu } from '../../../shared';
 import { AvatarConnector } from '../../../CommunityChat/components/AvatarConnector/AvatarConnector';
 import { InReplyTo } from '../../../CommunityChat/components/InReplyTo/InReplyTo';
 import { MessageReaction } from '../MessageReaction/MessageReaction';
@@ -42,6 +43,10 @@ export function DMBubble({
   const [cardHovered, setCardHovered] = useState(false);
 
   const outgoing = message.type === 'outgoing';
+  const isGroup = user.role === 'Group DM';
+  const sender = isGroup && message.author ? message.author : user;
+  const isDelivered = message.status !== 'sending' && message.status !== 'failed';
+  const longPress = useLongPress((point) => setMenuPos(point));
 
   // Context menu items
   const buildMenuItems = () => {
@@ -53,8 +58,8 @@ export function DMBubble({
         icon: <span className={styles.menuIcon}><Reply size={14} /></span>,
         kbd: 'R',
         onClick: () => {
-          const authorName = outgoing ? 'You' : user.name;
-          const authorAvatar = outgoing ? '/undone-logo.svg' : user.avatar;
+          const authorName = outgoing ? 'You' : sender.name;
+          const authorAvatar = outgoing ? '/undone-logo.svg' : sender.avatar;
           onReply(message.id, authorName, (message.text || 'Attachment').slice(0, 80), authorAvatar);
           setMenuPos(null);
         },
@@ -74,6 +79,7 @@ export function DMBubble({
 
     items.push({
       label: 'React',
+      only: 'desktop',
       icon: <span className={styles.menuIcon}>😀</span>,
       kbd: 'E',
       onClick: () => {
@@ -81,6 +87,15 @@ export function DMBubble({
         setMenuPos(null);
       },
     });
+
+    if (onRetry && message.status === 'failed') {
+      items.push({
+        label: 'Try again',
+        only: 'mobile',
+        icon: <span className={styles.menuIcon}><RotateCcw size={16} /></span>,
+        onClick: () => onRetry(message.id),
+      });
+    }
 
     if (onDeleteMessage && outgoing) {
       items.push({
@@ -117,7 +132,8 @@ export function DMBubble({
         onContextMenu={handleContextMenu}
       >
         {!outgoing && (
-          <span className={styles.avatar}>
+          <span className={`${styles.avatar} ${isGroup ? styles.groupAvatar : ''}`}>
+            <ChatAvatar src={sender.avatar} name={sender.name} />
             {isAdjacentReply && <AvatarConnector type="top" isDM />}
             {message.replyTo && !isAdjacentReply && (
               <>
@@ -138,7 +154,7 @@ export function DMBubble({
             {hasAdjacentReplyBelow && <AvatarConnector type="bottom" isDM />}
           </span>
         )}
-        <div className={styles.wrap}>
+        <div className={styles.wrap} {...longPress}>
           {message.replyTo && !isAdjacentReply && (
             <InReplyTo
               messageId={message.replyTo.messageId}
@@ -149,8 +165,9 @@ export function DMBubble({
             />
           )}
           {!outgoing && <span className={styles.senderName}>{user.name}</span>}
-          <div className={`${styles.bubble} ${message.tail ? styles.tail : ''}`}>
-            {message.text && message.text.split('\n').map((line) => <span key={line}>{line}</span>)}
+          {!outgoing && isGroup && <span className={styles.groupSender}>{sender.name}</span>}
+          <div className={`${styles.bubble} ${message.tail ? styles.tail : ''} ${message.isDeleted ? styles.deleted : ''}`}>
+            {message.text && message.text.split('\n').map((line, index) => <span key={index}>{line}</span>)}
             {message.attachment && <MessageAttachment attachment={message.attachment} />}
           </div>
           <div className={styles.meta}>
@@ -163,6 +180,7 @@ export function DMBubble({
           <MessageReaction
             reactions={message.reactions}
             outgoing={outgoing}
+            onReaction={onReaction && ((emoji) => onReaction(message.id, emoji))}
           />
           {showReactions && !menuPos && (
             <div className={styles.quickReactions}>
@@ -189,8 +207,8 @@ export function DMBubble({
                     title="Reply"
                     onClick={() => {
                       setShowReactions(false);
-                      const authorName = outgoing ? 'You' : user.name;
-                      const authorAvatar = outgoing ? '/undone-logo.svg' : user.avatar;
+                      const authorName = outgoing ? 'You' : sender.name;
+                      const authorAvatar = outgoing ? '/undone-logo.svg' : sender.avatar;
                       onReply(message.id, authorName, (message.text || 'Attachment').slice(0, 80), authorAvatar);
                     }}
                   >
@@ -209,6 +227,7 @@ export function DMBubble({
           x={menuPos.x}
           y={menuPos.y}
           onClose={() => setMenuPos(null)}
+          onReact={onReaction && isDelivered ? (emoji) => onReaction(message.id, emoji) : undefined}
         />
       )}
     </>

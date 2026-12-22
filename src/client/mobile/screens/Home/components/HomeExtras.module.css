@@ -1,0 +1,116 @@
+.rooms {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 48px 16px 16px;
+  border-radius: 16px;
+  background: #eceff9;
+  color: #08143d;
+  text-decoration: none;
+}
+
+.rooms:focus-visible {
+  outline: 2px solid #1f2a8f;
+  outline-offset: 2px;
+}
+
+.roomsTitle {
+  font-family: var(--font-playfair-display), serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.roomsRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #4d587c;
+  font-size: 14px;
+}
+
+.stack {
+  display: flex;
+  padding-left: 8px;
+}
+
+.stack img {
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  object-fit: cover;
+  border: 2px solid #eceff9;
+  border-radius: 50%;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+}
+
+.heading {
+  margin: 0 0 12px;
+  color: inherit;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid rgba(8, 20, 61, 0.12);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.task {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  padding: 10px 16px 10px 6px;
+}
+
+.task + .task {
+  border-top: 1px solid rgba(8, 20, 61, 0.08);
+}
+
+.task button {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: transparent;
+}
+
+.task button svg {
+  box-sizing: content-box;
+  padding: 3px;
+  border: 1.5px solid #6b7596;
+  border-radius: 50%;
+}
+
+.task button:active {
+  color: #1f2a8f;
+}
+
+.taskTitle {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskDate {
+  color: #4d587c;
+  font-size: 14px;
+}

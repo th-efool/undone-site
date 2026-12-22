@@ -124,6 +124,23 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'unsplash.com',
       },
+      // Profile pictures: GitHub and Slack sign-in, and the seeded dev users.
+      {
+        protocol: 'https',
+        hostname: 'avatars.githubusercontent.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatars.slack-edge.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'secure.gravatar.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatar.vercel.sh',
+      },
     ],
   },
 };

@@ -1,18 +1,6 @@
+/* Side panels leave the room visible; phones use mobile/Sheet instead. */
 .scrim {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(4px);
-  z-index: 55;
-  border: none;
-  cursor: pointer;
-  display: block;
-}
-
-@media (min-width: 769px) {
-  .scrim {
-    display: none;
-  }
+  display: none;
 }
 
 .panel {
@@ -37,22 +25,6 @@
 @media (min-width: 769px) and (max-width: 1023px) {
   .panel {
     width: 340px;
-  }
-}
-
-@media (max-width: 768px) {
-  .panel {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--bottom-nav-height, 56px) + var(--safe-area-bottom, 0px));
-    width: 100%;
-    max-height: 72dvh;
-    border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.6);
-    overscroll-behavior: contain;
   }
 }
 
@@ -92,13 +64,6 @@
   color: rgba(255, 255, 255, 0.7);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-@media (max-width: 768px) {
-  .closeBtn {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 .closeBtn:hover {
@@ -159,14 +124,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   outline: none;
-}
-
-@media (max-width: 768px) {
-  .modalPanel {
-    width: calc(100vw - 24px);
-    max-height: calc(100dvh - 32px);
-    border-radius: 16px;
-  }
 }
 
 .modalBody {

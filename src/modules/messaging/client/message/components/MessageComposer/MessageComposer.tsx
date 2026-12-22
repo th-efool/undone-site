@@ -1,10 +1,11 @@
 'use client';
 
-import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Plus, Send, Smile } from 'lucide-react';
 
 import { PillInput } from '@/src/client/components/global/PillInput';
 import { Tooltip } from '@/src/client/components/ui';
+import { useIsMobile } from '@/src/client/hooks/useIsMobile';
 import type { ReplyContext } from '../../models';
 
 import styles from './MessageComposer.module.css';
@@ -53,6 +54,7 @@ export function MessageComposer({
   replyBanner,
   onReplyDismiss,
 }: MessageComposerProps) {
+  const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [uploadKind, setUploadKind] = useState<HiddenUploadKind>('file');
@@ -76,13 +78,22 @@ export function MessageComposer({
 
   // Batch C: Send animation state
   const [sending, setSending] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (autoFocusWhenEmpty && !value) inputRef.current?.focus();
+    // On a phone this would raise the keyboard as soon as a chat opens.
+    if (autoFocusWhenEmpty && !value && !window.matchMedia('(max-width: 768px)').matches) inputRef.current?.focus();
   }, [autoFocusWhenEmpty, value]);
+
+  // The mobile field is a textarea that grows with its text; CSS caps the height.
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (!isMobile || !field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [isMobile, value]);
 
   useEffect(() => {
     if (replyBanner) {
@@ -93,12 +104,13 @@ export function MessageComposer({
   const submit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (isMobile && !value.trim()) return;
       setSending(true);
       setTimeout(() => setSending(false), 800);
       onSend();
       requestAnimationFrame(() => inputRef.current?.focus());
     },
-    [onSend],
+    [onSend, isMobile, value],
   );
 
   const insertEmoji = (emoji: string) => {
@@ -133,7 +145,9 @@ export function MessageComposer({
     <Tooltip content="Send message" placement="top">
       <button
         type="submit"
-        className={`${sendButtonClassName ?? ''} ${sending ? styles.sending : ''}`}
+        className={`${sendButtonClassName ?? ''} ${styles.send} ${sending ? styles.sending : ''}`}
+        // Keep the field focused, so the keyboard stays up between messages
+        onMouseDown={(event) => event.preventDefault()}
         aria-label="Send message"
       >
         {sendButtonContent}
@@ -143,6 +157,15 @@ export function MessageComposer({
 
   return (
     <>
+      {(menuOpen || emojiOpen) && (
+        <div
+          className={styles.scrim}
+          onClick={() => {
+            setMenuOpen(false);
+            setEmojiOpen(false);
+          }}
+        />
+      )}
       {/* Batch C: Reply banner above composer */}
       {replyBanner && onReplyDismiss && (
         <form
@@ -246,9 +269,10 @@ export function MessageComposer({
       <PillInput
         ref={inputRef}
         className={`${styles.input} ${inputClassName ?? ''}`}
-        placeholder={placeholder}
+        placeholder={isMobile ? 'Message' : placeholder}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        {...(isMobile ? { mode: 'textarea' as const, rows: 1, 'aria-label': 'Message' } : {})}
+        onChange={(event: { target: { value: string } }) => onChange(event.target.value)}
         rightSlot={
           <>
             <div className={styles.toolWrap}>
@@ -279,16 +303,17 @@ export function MessageComposer({
               <button
                 type="button"
                 aria-label="Add image"
+                className={styles.imageBtn}
                 onClick={() => imageRef.current?.click()}
               >
                 <ImageIcon size={20} />
               </button>
             </Tooltip>
-            {submitInsideInput && sendButton}
+            {submitInsideInput && !isMobile && sendButton}
           </>
         }
       />
-      {!submitInsideInput && sendButton}
+      {(!submitInsideInput || isMobile) && sendButton}
     </form>
     </>
   );

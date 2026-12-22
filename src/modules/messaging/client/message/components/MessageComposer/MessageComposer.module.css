@@ -142,29 +142,6 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-@media (max-width: 768px) {
-  .emoji {
-    /* Mobile: larger touch targets */
-    grid-template-columns: repeat(5, 48px);
-  }
-
-  .emoji button {
-    width: 48px;
-    height: 48px;
-    font-size: 1.4rem;
-  }
-}
-
-@media (max-width: 760px) {
-  .composer {
-    padding: 12px 16px 18px;
-  }
-
-  .input {
-    min-width: 0;
-  }
-}
-
 .composerWrapper {
   position: relative;
 }
@@ -261,34 +238,6 @@
   to { transform: scale(1); }
 }
 
-/* F3: Emoji picker → bottom sheet on narrow mobile screens */
-@media (max-width: 480px) {
-  .emoji {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 100;
-    width: 100%;
-    max-height: 60vh;
-    overflow-y: auto;
-    padding: 24px 32px;
-    border-radius: 20px 20px 0 0;
-    background: #141620;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.7);
-    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-    justify-content: center;
-  }
-
-  .emoji button {
-    width: 48px;
-    height: 48px;        /* ≥ 48 px touch target — F3 */
-    font-size: 1.5rem;
-    border-radius: 12px;
-  }
-}
-
 /* Kill PillInput focus ring inside the composer */
 .input:focus-within {
   border-color: var(--message-border-strong) !important;
@@ -308,4 +257,139 @@
   outline: none !important;
   box-shadow: none !important;
 }
-@media (max-width: 768px) { .composer { padding: var(--space-2); } }
+
+.scrim {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .composer {
+    position: relative;
+    flex: none;
+    align-items: flex-end;
+    gap: 0;
+    margin: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 2px;
+    border-radius: 24px;
+    background: var(--message-bg-elevated);
+  }
+  .plus,
+  .send {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: none;
+    color: var(--message-text-muted);
+  }
+  /* The cream disc is 36px inside a 44px tap area, and lights up once there is something to send */
+  .composer .send {
+    background: radial-gradient(circle, var(--message-bubble-out) 18px, transparent 18.5px);
+    color: var(--message-on-out);
+    transition: opacity 140ms ease;
+  }
+  .composer .send svg {
+    width: 17px;
+    height: 17px;
+  }
+  .composer:has(textarea:placeholder-shown) .send {
+    opacity: 0.28;
+  }
+  .send :global(.lucide-send) {
+    fill: currentColor;
+  }
+  .composer .input {
+    align-items: flex-end;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 0 0 0 2px;
+    border: 0;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none;
+  }
+  .composer .input textarea {
+    width: 100%;
+    min-height: 0;
+    max-height: 132px;
+    padding: 11px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--message-text-primary);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 22px;
+    resize: none;
+    scrollbar-width: none;
+  }
+  .composer .input textarea::placeholder {
+    color: var(--message-text-muted);
+  }
+  .composer .input button {
+    width: 44px;
+    height: 44px;
+    color: var(--message-text-muted);
+  }
+  .composer .input .imageBtn,
+  .draftSaved,
+  .replyDismiss {
+    display: none !important;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    display: block;
+  }
+  .menu {
+    bottom: 56px;
+    width: 200px;
+    border-radius: 16px;
+    background: var(--message-bg-elevated);
+  }
+  .menu button {
+    height: 44px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .toolWrap:has(.emoji) {
+    position: static;
+  }
+  .emoji {
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--message-bg-elevated);
+  }
+  .composer .emoji button {
+    width: 100%;
+    height: 48px;
+    font-size: 24px;
+  }
+
+  .replyBanner {
+    min-height: 52px;
+    padding: 4px 4px 4px 20px;
+    border: 0;
+    background: none;
+  }
+  .replyLabel {
+    color: var(--message-text-primary);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .replyPreview {
+    font-size: 13px;
+  }
+  .replyBanner .replyClose {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+}

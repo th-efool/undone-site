@@ -140,18 +140,18 @@ const WIREFRAME_ROWS = Array.from({ length: 18 }, (_, rowIdx) => {
 // Muted blurred code line widths for the right peek card
 const CODE_LINES = [
   { y: 20, x: 18, w: 38, color: '#64748B', o: 0.45 },
-  { y: 31, x: 26, w: 54, color: '#818CF8', o: 0.35 },
+  { y: 31, x: 26, w: 54, color: 'var(--lp-accent-soft, #818CF8)', o: 0.35 },
   { y: 42, x: 26, w: 42, color: '#94A3B8', o: 0.3 },
-  { y: 53, x: 34, w: 62, color: '#A78BFA', o: 0.38 },
+  { y: 53, x: 34, w: 62, color: 'var(--lp-accent-soft, #A78BFA)', o: 0.38 },
   { y: 64, x: 34, w: 48, color: '#94A3B8', o: 0.28 },
   { y: 75, x: 26, w: 28, color: '#64748B', o: 0.32 },
-  { y: 92, x: 18, w: 46, color: '#818CF8', o: 0.4 },
+  { y: 92, x: 18, w: 46, color: 'var(--lp-accent-soft, #818CF8)', o: 0.4 },
   { y: 103, x: 26, w: 68, color: '#94A3B8', o: 0.34 },
   { y: 114, x: 26, w: 52, color: '#60A5FA', o: 0.3 },
   { y: 125, x: 34, w: 60, color: '#94A3B8', o: 0.36 },
-  { y: 136, x: 34, w: 36, color: '#A78BFA', o: 0.32 },
+  { y: 136, x: 34, w: 36, color: 'var(--lp-accent-soft, #A78BFA)', o: 0.32 },
   { y: 147, x: 26, w: 44, color: '#64748B', o: 0.28 },
-  { y: 164, x: 18, w: 56, color: '#818CF8', o: 0.35 },
+  { y: 164, x: 18, w: 56, color: 'var(--lp-accent-soft, #818CF8)', o: 0.35 },
   { y: 175, x: 26, w: 64, color: '#94A3B8', o: 0.3 },
   { y: 186, x: 26, w: 40, color: '#64748B', o: 0.26 },
   { y: 197, x: 18, w: 32, color: '#94A3B8', o: 0.24 },
@@ -204,13 +204,13 @@ export function PlayerShowcaseSection({
               {/* Crisp purple arrow */}
               <path
                 d="M12 2C5 22 10 42 36 53"
-                stroke="#4D19F6"
+                stroke="var(--lp-accent, #4D19F6)"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
               <path
                 d="M28 45L38 54L25 58"
-                stroke="#4D19F6"
+                stroke="var(--lp-accent, #4D19F6)"
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -227,7 +227,7 @@ export function PlayerShowcaseSection({
                   cx="39"
                   cy="39"
                   r="33.5"
-                  stroke="#5D3BF6"
+                  stroke="var(--lp-accent, #5D3BF6)"
                   strokeWidth="11"
                 />
                 {/* Bottom-left active white arc (~115deg) */}
@@ -358,7 +358,7 @@ export function PlayerShowcaseSection({
                   <path
                     key={row.id}
                     d={row.d}
-                    stroke="#8B7AF8"
+                    stroke="var(--lp-accent-soft, #8B7AF8)"
                     strokeWidth="1"
                     strokeOpacity={row.opacity}
                     fill="none"
@@ -408,7 +408,7 @@ export function PlayerShowcaseSection({
                   {/* Left Column: 3 Client Cards */}
                   {[24, 96, 168].map((yPos, idx) => (
                     <g key={idx} transform={`translate(22, ${yPos})`}>
-                      <rect width="128" height="50" rx="10" fill="#ECE8FC" />
+                      <rect width="128" height="50" rx="10" fill="var(--lp-tint, #ECE8FC)" />
                       {/* Laptop Icon */}
                       <rect
                         x="20"
@@ -461,20 +461,20 @@ export function PlayerShowcaseSection({
                       width="112"
                       height="94"
                       rx="12"
-                      fill="#EFEAFE"
-                      stroke="#7C5CFA"
+                      fill="var(--lp-tint, #EFEAFE)"
+                      stroke="var(--lp-accent-soft, #7C5CFA)"
                       strokeWidth="2"
                     />
                     {/* 3-Node Network Icon */}
                     <path
                       d="M56 26 L45 40 M56 26 L67 40 M48 42 H64"
-                      stroke="#5D3BF6"
+                      stroke="var(--lp-accent, #5D3BF6)"
                       strokeWidth="2"
                       strokeLinecap="round"
                     />
-                    <circle cx="56" cy="23" r="4" fill="#EFEAFE" stroke="#5D3BF6" strokeWidth="2" />
-                    <circle cx="44" cy="42" r="4" fill="#EFEAFE" stroke="#5D3BF6" strokeWidth="2" />
-                    <circle cx="68" cy="42" r="4" fill="#EFEAFE" stroke="#5D3BF6" strokeWidth="2" />
+                    <circle cx="56" cy="23" r="4" fill="var(--lp-tint, #EFEAFE)" stroke="var(--lp-accent, #5D3BF6)" strokeWidth="2" />
+                    <circle cx="44" cy="42" r="4" fill="var(--lp-tint, #EFEAFE)" stroke="var(--lp-accent, #5D3BF6)" strokeWidth="2" />
+                    <circle cx="68" cy="42" r="4" fill="var(--lp-tint, #EFEAFE)" stroke="var(--lp-accent, #5D3BF6)" strokeWidth="2" />
                     <text
                       x="56"
                       y="64"
@@ -540,7 +540,7 @@ export function PlayerShowcaseSection({
                     { label: 'Replica 3', y: 169 },
                   ].map((replica) => (
                     <g key={replica.label} transform={`translate(392, ${replica.y})`}>
-                      <rect width="148" height="48" rx="10" fill="#E5E0FA" />
+                      <rect width="148" height="48" rx="10" fill="var(--lp-tint, #E5E0FA)" />
                       {/* Server Rack Icon */}
                       <rect
                         x="18"
@@ -605,11 +605,11 @@ export function PlayerShowcaseSection({
                     {/* Two Lavender Bands */}
                     <path
                       d="M5 31 C5 37.5 20.5 42 38 42 C55.5 42 71 37.5 71 31 V40 C71 46.5 55.5 51 38 51 C20.5 51 5 46.5 5 40 Z"
-                      fill="#CFC4FC"
+                      fill="var(--lp-line, #CFC4FC)"
                     />
                     <path
                       d="M5 49 C5 55.5 20.5 60 38 60 C55.5 60 71 55.5 71 49 V58 C71 64.5 55.5 69 38 69 C20.5 69 5 64.5 5 58 Z"
-                      fill="#CFC4FC"
+                      fill="var(--lp-line, #CFC4FC)"
                     />
                     {/* Re-stroke cylinder outline on top of bands */}
                     <path

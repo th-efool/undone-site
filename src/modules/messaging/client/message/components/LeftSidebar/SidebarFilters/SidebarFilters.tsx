@@ -29,7 +29,7 @@ export function SidebarFilters({
 }: Props) {
   return (
     <div className={styles.wrap}>
-      <div className={styles.tabs}>
+      {tabs.length > 0 && <div className={styles.tabs}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -41,7 +41,7 @@ export function SidebarFilters({
             {tab.label}
           </button>
         ))}
-      </div>
+      </div>}
       <div className={styles.chipsRow}>
         <div className={styles.chips}>
           {filters.map((filter) => (
@@ -49,6 +49,7 @@ export function SidebarFilters({
               key={filter.id}
               type="button"
               className={filter.id === selectedFilter ? styles.activeChip : ''}
+              aria-pressed={filter.id === selectedFilter}
               onClick={() => onFilterChange(filter.id)}
             >
               {filter.label}

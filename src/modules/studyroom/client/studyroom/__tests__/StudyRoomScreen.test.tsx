@@ -81,9 +81,9 @@ describe('StudyRoomScreen discovery component (Phase 3)', () => {
 
     // 1. Heading and subtitle
     expect(screen.getByRole('heading', { level: 1, name: 'Study Rooms' })).toBeTruthy();
-    expect(
-      screen.getByText('Shared rooms for quiet, focused company. Pick one and settle in.')
-    ).toBeTruthy();
+    expect(screen.getByRole('banner').textContent).toContain(
+      'Shared rooms for quiet, focused company. Pick one and settle in.'
+    );
 
     // 2. Create room button and tabs
     expect(screen.getByTestId('create-room-btn')).toBeTruthy();

@@ -12,3 +12,10 @@
   flex-shrink: 0;
   opacity: 0.8;
 }
+
+@media (max-width: 768px) {
+  /* Phones show live rooms only, where a sample-data note would be wrong. */
+  .note {
+    display: none;
+  }
+}

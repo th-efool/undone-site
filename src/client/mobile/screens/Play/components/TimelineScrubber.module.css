@@ -1,0 +1,74 @@
+.times {
+  display: flex;
+  justify-content: space-between;
+  color: #b5b2ab;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hitArea {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: -8px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.hitArea[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: #41444d;
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #f5f1ea;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: #f5f1ea;
+}
+
+.dragging .thumb {
+  box-shadow: 0 0 0 8px rgba(245, 241, 234, 0.18);
+}
+
+.hitArea:focus-visible {
+  box-shadow: none;
+}
+
+.hitArea:focus-visible .thumb {
+  outline: 2px solid #4f6bff;
+  outline-offset: 3px;
+}
+
+.preview {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}

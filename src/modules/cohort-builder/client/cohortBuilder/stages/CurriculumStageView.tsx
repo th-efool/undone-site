@@ -22,6 +22,8 @@ import styles from '../CohortBuilder.module.css';
 import details from './CohortDetails.module.css';
 import edit from './EditDialog.module.css';
 import { thumbFor } from '../components/SeasonShelves';
+import { usePhone } from '../mobile/phone';
+import { MobileReview, type ReviewTab } from '../mobile/MobileReview';
 
 export interface CurriculumStageViewProps {
   workspace: CohortWorkspace;
@@ -242,7 +244,8 @@ export function CurriculumStageView({
   onReturnToChat,
   onReleased,
 }: CurriculumStageViewProps) {
-  const [tab, setTab] = useState<'overview' | 'lessons'>('overview');
+  const phone = usePhone();
+  const [tab, setTab] = useState<ReviewTab>('path'); // desktop shows the path above its tabs
   const [editing, setEditing] = useState<EditField | null>(null);
   const [value, setValue] = useState('');
   const [objectiveValue, setObjectiveValue] = useState('');
@@ -394,150 +397,18 @@ export function CurriculumStageView({
   };
 
   const copy = editing ? FIELD_COPY[editing] : null;
+  const seasonTitle = (season: { key: string; title: string }) => workspace.presentation?.seasonTitles?.[season.key] ?? season.title;
+  const goToSources = needsRebuild
+    ? { label: 'Go to sources', run: () => void dispatchAction({ type: 'open_materials' }) }
+    : undefined;
+  const discussLesson = useCallback(
+    (lesson: CohortLesson) =>
+      onSelectLessonForChat({ entity: { kind: 'lesson', id: lesson.id, version: lesson.version }, label: lesson.title }),
+    [onSelectLessonForChat]
+  );
 
-  return (
-    <section className={`${styles.workspace} ${styles.reviewWorkspace}`} aria-label="Editable cohort preview">
-      <header className={styles.reviewToolbar}>
-        <div>
-          {onReturnToChat && (
-            <button
-              type="button"
-              className={styles.backBtn}
-              onClick={onReturnToChat}
-              aria-label="Show chat (your review stays open)"
-            >
-              <ArrowLeft size={16} aria-hidden="true" /> Back to chat
-            </button>
-          )}
-          <h2>Review your cohort</h2>
-          <p>This is exactly what learners will see. Edits save as soon as you confirm them.</p>
-        </div>
-      </header>
-
-      <FeedShape
-        seasons={seasons.map(season => ({
-          key: season.key,
-          title: workspace.presentation?.seasonTitles?.[season.key] ?? season.title,
-          lessons: season.lessons,
-        }))}
-        topic={workspace.intent}
-        onGoLive={() => setPublishOpen(true)}
-        blockedReason={publishBlockedReason}
-        fixAction={needsRebuild ? { label: 'Go to sources', run: () => void dispatchAction({ type: 'open_materials' }) } : undefined}
-      />
-
-      <section className={details.wrap} aria-labelledby="fine-tune-heading">
-        <h2 id="fine-tune-heading" className={details.heading}>
-          Fine-tune the <em>details</em>
-        </h2>
-        <p className={details.hint}>This is how your cohort page reads to learners.</p>
-
-        <div className={details.card}>
-          <figure className={details.cover}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImage} alt="" />
-            <button
-              type="button"
-              className={details.coverBtn}
-              onClick={() => open('cover', workspace.presentation?.coverImage ?? '')}
-            >
-              <ImageIcon size={14} aria-hidden="true" /> Change cover
-            </button>
-          </figure>
-          <div className={details.copy}>
-            <div className={details.row}>
-              <h3 className={details.title}>{title}</h3>
-              <EditButton label="cohort title" onClick={() => open('title', title)} />
-            </div>
-            <div className={details.row}>
-              <p className={details.description}>{description}</p>
-              <EditButton label="cohort description" onClick={() => open('description', description)} />
-            </div>
-            {(workspace.presentation?.categories ?? []).length > 0 && (
-              <ul className={details.tags}>
-                {(workspace.presentation?.categories ?? []).map((category) => (
-                  <li key={category}>{category}</li>
-                ))}
-              </ul>
-            )}
-            <PacingChips seasons={seasons.length} moments={workspace.lessons.length} dailyMinutes={workspace.dailyMinutes} />
-          </div>
-        </div>
-
-        <nav className={details.tabs} aria-label="Cohort preview pages">
-          <button type="button" aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => setTab('overview')}>
-            Overview
-          </button>
-          <button type="button" aria-current={tab === 'lessons' ? 'page' : undefined} onClick={() => setTab('lessons')}>
-            Moments
-          </button>
-        </nav>
-      </section>
-
-      {tab === 'overview' ? (
-        <div className={details.grid}>
-          <section className={details.panel}>
-            <div className={details.row}>
-              <h3>What you’ll learn</h3>
-              <EditButton label="learning outcomes" onClick={() => open('outcomes', outcomes.join('\n'))} />
-            </div>
-            <ul className={details.list}>
-              {outcomes.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-          <section className={details.panel}>
-            <div className={details.row}>
-              <h3>Before you begin</h3>
-              <EditButton label="requirements" onClick={() => open('requirements', requirements.join('\n'))} />
-            </div>
-            <ul className={details.list}>
-              {requirements.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      ) : (
-        <section className={styles.reviewPanel} id="creation-review-lessons">
-          <div className={styles.editableHeading}>
-            <div>
-              <h2>{workspace.presentation?.subtitle || `${title}: lessons`}</h2>
-              <p className={styles.reviewCopy}>Work through each season at your own pace.</p>
-            </div>
-          </div>
-          {seasons.map((season, seasonIndex) => (
-            <section key={season.key} className={styles.previewSeason}>
-              <div className={styles.editableHeading}>
-                <h3>{workspace.presentation?.seasonTitles?.[season.key] ?? season.title}</h3>
-                <EditButton
-                  label={`season ${seasonIndex + 1} title`}
-                  onClick={() =>
-                    open('season', workspace.presentation?.seasonTitles?.[season.key] ?? season.title, {
-                      seasonKey: season.key,
-                    })
-                  }
-                />
-              </div>
-              <ol start={seasonOffsets[seasonIndex] + 1}>
-                {season.lessons.map((lesson, lessonIndex) => (
-                  <LessonItem
-                    key={lesson.id}
-                    lesson={lesson}
-                    lessonNumber={seasonOffsets[seasonIndex] + lessonIndex + 1}
-                    chunkMap={chunkMap}
-                    sourceMap={sourceMap}
-                    onEdit={handleEditLesson}
-                    onSelectLessonForChat={onSelectLessonForChat}
-                  />
-                ))}
-              </ol>
-            </section>
-          ))}
-        </section>
-      )}
-
+  const dialogs = (
+    <>
       {editing && copy && (
         <BuilderDialog label={copy.heading} onClose={cancel} backdrop className={edit.card}>
           <span className={edit.tape} aria-hidden="true" />
@@ -611,6 +482,188 @@ export function CurriculumStageView({
           onReleased={onReleased}
         />
       )}
+    </>
+  );
+
+  if (phone) {
+    const fieldValues = {
+      title,
+      description,
+      cover: workspace.presentation?.coverImage ?? '',
+      outcomes: outcomes.join('\n'),
+      requirements: requirements.join('\n'),
+    };
+    return (
+      <>
+        <MobileReview
+          workspace={workspace}
+          tab={tab}
+          onTab={setTab}
+          title={title}
+          description={description}
+          coverImage={coverImage}
+          outcomes={outcomes}
+          requirements={requirements}
+          seasons={seasons.map((season, i) => ({ ...season, title: seasonTitle(season), offset: seasonOffsets[i] }))}
+          chunkMap={chunkMap}
+          sourceMap={sourceMap}
+          blockedReason={publishBlockedReason}
+          fixAction={goToSources}
+          onEditField={field => open(field, fieldValues[field])}
+          onEditSeason={(key, initial) => open('season', initial, { seasonKey: key })}
+          onEditLesson={handleEditLesson}
+          onDiscuss={discussLesson}
+          onGoLive={() => setPublishOpen(true)}
+        />
+        {dialogs}
+      </>
+    );
+  }
+
+  return (
+    <section className={`${styles.workspace} ${styles.reviewWorkspace}`} aria-label="Editable cohort preview">
+      <header className={styles.reviewToolbar}>
+        <div>
+          {onReturnToChat && (
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={onReturnToChat}
+              aria-label="Show chat (your review stays open)"
+            >
+              <ArrowLeft size={16} aria-hidden="true" /> Back to chat
+            </button>
+          )}
+          <h2>Review your cohort</h2>
+          <p>This is exactly what learners will see. Edits save as soon as you confirm them.</p>
+        </div>
+      </header>
+
+      <FeedShape
+        seasons={seasons.map(season => ({
+          key: season.key,
+          title: seasonTitle(season),
+          lessons: season.lessons,
+        }))}
+        topic={workspace.intent}
+        onGoLive={() => setPublishOpen(true)}
+        blockedReason={publishBlockedReason}
+        fixAction={goToSources}
+      />
+
+      <section className={details.wrap} aria-labelledby="fine-tune-heading">
+        <h2 id="fine-tune-heading" className={details.heading}>
+          Fine-tune the <em>details</em>
+        </h2>
+        <p className={details.hint}>This is how your cohort page reads to learners.</p>
+
+        <div className={details.card}>
+          <figure className={details.cover}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={coverImage} alt="" />
+            <button
+              type="button"
+              className={details.coverBtn}
+              onClick={() => open('cover', workspace.presentation?.coverImage ?? '')}
+            >
+              <ImageIcon size={14} aria-hidden="true" /> Change cover
+            </button>
+          </figure>
+          <div className={details.copy}>
+            <div className={details.row}>
+              <h3 className={details.title}>{title}</h3>
+              <EditButton label="cohort title" onClick={() => open('title', title)} />
+            </div>
+            <div className={details.row}>
+              <p className={details.description}>{description}</p>
+              <EditButton label="cohort description" onClick={() => open('description', description)} />
+            </div>
+            {(workspace.presentation?.categories ?? []).length > 0 && (
+              <ul className={details.tags}>
+                {(workspace.presentation?.categories ?? []).map((category) => (
+                  <li key={category}>{category}</li>
+                ))}
+              </ul>
+            )}
+            <PacingChips seasons={seasons.length} moments={workspace.lessons.length} dailyMinutes={workspace.dailyMinutes} />
+          </div>
+        </div>
+
+        <nav className={details.tabs} aria-label="Cohort preview pages">
+          <button type="button" aria-current={tab !== 'lessons' ? 'page' : undefined} onClick={() => setTab('overview')}>
+            Overview
+          </button>
+          <button type="button" aria-current={tab === 'lessons' ? 'page' : undefined} onClick={() => setTab('lessons')}>
+            Moments
+          </button>
+        </nav>
+      </section>
+
+      {tab !== 'lessons' ? (
+        <div className={details.grid}>
+          <section className={details.panel}>
+            <div className={details.row}>
+              <h3>What you’ll learn</h3>
+              <EditButton label="learning outcomes" onClick={() => open('outcomes', outcomes.join('\n'))} />
+            </div>
+            <ul className={details.list}>
+              {outcomes.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+          <section className={details.panel}>
+            <div className={details.row}>
+              <h3>Before you begin</h3>
+              <EditButton label="requirements" onClick={() => open('requirements', requirements.join('\n'))} />
+            </div>
+            <ul className={details.list}>
+              {requirements.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      ) : (
+        <section className={styles.reviewPanel} id="creation-review-lessons">
+          <div className={styles.editableHeading}>
+            <div>
+              <h2>{workspace.presentation?.subtitle || `${title}: lessons`}</h2>
+              <p className={styles.reviewCopy}>Work through each season at your own pace.</p>
+            </div>
+          </div>
+          {seasons.map((season, seasonIndex) => (
+            <section key={season.key} className={styles.previewSeason}>
+              <div className={styles.editableHeading}>
+                <h3>{workspace.presentation?.seasonTitles?.[season.key] ?? season.title}</h3>
+                <EditButton
+                  label={`season ${seasonIndex + 1} title`}
+                  onClick={() =>
+                    open('season', workspace.presentation?.seasonTitles?.[season.key] ?? season.title, {
+                      seasonKey: season.key,
+                    })
+                  }
+                />
+              </div>
+              <ol start={seasonOffsets[seasonIndex] + 1}>
+                {season.lessons.map((lesson, lessonIndex) => (
+                  <LessonItem
+                    key={lesson.id}
+                    lesson={lesson}
+                    lessonNumber={seasonOffsets[seasonIndex] + lessonIndex + 1}
+                    chunkMap={chunkMap}
+                    sourceMap={sourceMap}
+                    onEdit={handleEditLesson}
+                    onSelectLessonForChat={onSelectLessonForChat}
+                  />
+                ))}
+              </ol>
+            </section>
+          ))}
+        </section>
+      )}
+
+      {dialogs}
     </section>
   );
 }

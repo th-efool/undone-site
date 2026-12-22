@@ -130,21 +130,68 @@
   color: #818cf8;
 }
 
+.subtitle,
+.mobileIcon {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .header {
-    padding: 12px 16px;
     gap: 10px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px 4px;
+    border-bottom-color: transparent;
+    background: var(--message-bg);
+    --chat-avatar-size: 34px;
+  }
+  /* With channel tabs below, both read as one bar */
+  .header:has(+ nav button + button) {
+    border-bottom-color: transparent;
+  }
+  .back,
+  .actions button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--message-text-primary);
+  }
+  .back:hover,
+  .actions button:hover {
+    background: none;
+  }
+  .avatar,
+  .description,
+  .actions > :not([data-about-toggle]),
+  .desktopIcon {
+    display: none;
+  }
+  .mobileIcon {
+    display: block;
+  }
+  .info {
+    min-width: 0;
   }
   .info h1 {
-    font-size: 1.05rem;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 20px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .description {
-    max-width: 180px;
+  .info p {
+    overflow: hidden;
+    max-width: none;
+    margin: 0;
+    color: var(--message-text-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .members {
-    display: none;
-  }
-  .actions button:nth-child(n + 3) {
-    display: none;
+  .info .subtitle {
+    display: block;
   }
 }

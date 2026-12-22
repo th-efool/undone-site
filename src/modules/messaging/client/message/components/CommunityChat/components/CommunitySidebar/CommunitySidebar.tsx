@@ -1,5 +1,6 @@
 import { Bell, BellOff, X } from 'lucide-react';
 import { CommunityChatModel } from '../../../../models';
+import { ChatAvatar, MuteToggle } from '../../../shared';
 import { MediaGallery } from '../MediaGallery/MediaGallery';
 import { MembersStrip } from '../MembersStrip/MembersStrip';
 import { PinnedMessages } from '../PinnedMessages/PinnedMessages';
@@ -10,10 +11,13 @@ interface Props {
   community: CommunityChatModel;
   mutedChannels?: ReadonlySet<string>;
   onToggleMute?(channelId: string, muted: boolean): void;
+  /** Account-level mute, shown on mobile */
+  muted: boolean;
+  onToggleMuted(): void;
   onClose(): void;
 }
 
-export function CommunitySidebar({ community, mutedChannels = new Set(), onToggleMute, onClose }: Props) {
+export function CommunitySidebar({ community, mutedChannels = new Set(), onToggleMute, muted, onToggleMuted, onClose }: Props) {
   const channelIsMuted = mutedChannels.has(community.selectedChannel);
   return (
     <aside
@@ -28,6 +32,13 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
       >
         <X size={18} />
       </button>
+
+      <div className={styles.hero}>
+        <ChatAvatar src={community.avatar} name={community.name} square />
+        <h2>{community.name}</h2>
+        <p>{community.description}</p>
+      </div>
+      <MuteToggle muted={muted} onToggle={onToggleMuted} />
 
       {/* Channel Settings / Mute Toggle */}
       <section className={`${styles.card} ${styles.muteCard}`}>
@@ -46,7 +57,7 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
         </button>
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.desktopCard}`}>
         <h2>About</h2>
         <p>A space for builders learning &amp; building together.</p>
         <footer>
@@ -54,7 +65,7 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
         </footer>
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${community.members.length ? '' : styles.desktopCard}`}>
         <header>
           <h2>Members</h2>
           <span>{community.members.length}</span>
@@ -66,7 +77,7 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
         />
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${community.pinnedMessages.length ? '' : styles.desktopCard}`}>
         <header>
           <h2>Pinned Messages</h2>
           <span>{community.pinnedMessages.length}</span>
@@ -75,7 +86,7 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
         <PinnedMessages items={community.pinnedMessages} />
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${community.media.length ? '' : styles.desktopCard}`}>
         <header>
           <h2>Media</h2>
           <span>{community.media.length}</span>
@@ -84,7 +95,7 @@ export function CommunitySidebar({ community, mutedChannels = new Set(), onToggl
         <MediaGallery items={community.media} />
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${community.events.length ? '' : styles.desktopCard}`}>
         <header>
           <h2>Upcoming Events</h2>
           <span>{community.events.length}</span>

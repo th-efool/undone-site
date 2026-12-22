@@ -31,10 +31,3 @@
 .locked {
   color: var(--color-text-secondary);
 }
-
-@media (max-width: 768px) {
-  .footer {
-    min-height: 44px;
-  }
-}
-

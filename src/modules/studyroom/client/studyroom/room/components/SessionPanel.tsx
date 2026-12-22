@@ -21,6 +21,8 @@ export interface SessionPanelProps {
   goal: ReturnType<typeof useSessionGoal>;
   tasks: ReturnType<typeof usePersonalTasks>;
   onClose?: () => void;
+  /** Day the calendar opens on. */
+  initialDate?: Date;
 }
 
 const MONTH_NAMES = [
@@ -44,10 +46,10 @@ function getOrdinal(n: number): string {
   return s[(v - 20) % 10] || s[v] || s[0];
 }
 
-export function SessionPanel({ goal, tasks, onClose }: SessionPanelProps) {
-  const [year, setYear] = useState<number>(2026);
-  const [month, setMonth] = useState<number>(9); // 9 = October
-  const [selectedDay, setSelectedDay] = useState<number>(20);
+export function SessionPanel({ goal, tasks, onClose, initialDate }: SessionPanelProps) {
+  const [year, setYear] = useState<number>(initialDate?.getFullYear() ?? 2026);
+  const [month, setMonth] = useState<number>(initialDate?.getMonth() ?? 9); // 9 = October
+  const [selectedDay, setSelectedDay] = useState<number>(initialDate?.getDate() ?? 20);
   const [showAddDailyInput, setShowAddDailyInput] = useState<boolean>(false);
   const [newDailyDraft, setNewDailyDraft] = useState<string>('');
 

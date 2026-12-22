@@ -29,8 +29,28 @@
   color: #8E98B0;
 }
 
+.long {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .divider {
-    margin: 8px 0;
+    margin: 4px 0;
+  }
+
+  .line {
+    background: #c9c6c0;
+  }
+
+  .text {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: lowercase;
+    color: #4b556d;
+  }
+
+  .long {
+    display: inline;
   }
 }

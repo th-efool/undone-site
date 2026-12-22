@@ -1,0 +1,40 @@
+.primary {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  height: var(--primary-height, 56px);
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-size: var(--primary-size, 17px);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 120ms ease;
+}
+
+.primary:active {
+  transform: scale(0.98);
+}
+
+.primary:disabled {
+  background: #b9b5ad;
+  cursor: progress;
+}
+
+.primary:focus-visible {
+  outline: 2px solid #4f6bff;
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

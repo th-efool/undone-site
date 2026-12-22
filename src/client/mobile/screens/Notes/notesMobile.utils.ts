@@ -1,0 +1,63 @@
+import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
+
+/** Display tones for the five notebook colors the app offers. Any other stored color is shown as is. */
+export const NOTEBOOK_TONES: Record<string, string> = {
+  '#4f46e5': '#6b9cff',
+  '#f59e0b': '#dba63c',
+  '#10b981': '#97c195',
+  '#ef4444': '#df8068',
+  '#8b5cf6': '#ab98e6',
+};
+
+export const notebookTone = (color: string | undefined) => NOTEBOOK_TONES[color ?? ''] ?? (color || '#6b9cff');
+
+export function timeAgo(iso: string): string {
+  const then = new Date(iso);
+  const minutes = Math.floor((Date.now() - then.getTime()) / 60000);
+  if (Number.isNaN(minutes)) return '';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  if (minutes < 10080) return `${Math.floor(minutes / 1440)}d ago`;
+  return then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export const countLabel = (count: number, noun: string) => `${count} ${count === 1 ? noun : `${noun}s`}`;
+
+export function matchesQuery(item: NoteDocument | NotebookEntity, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  const tags = 'tags' in item ? item.tags.join(' ') : '';
+  return `${item.title} ${tags}`.toLowerCase().includes(q);
+}
+
+export interface DueCard {
+  key: string;
+  noteId: string;
+  title: string;
+  board: string;
+  date: Date;
+  done: boolean;
+}
+
+/** Board cards that are due in the current week, earliest first. */
+export function cardsDueThisWeek(notes: NoteDocument[]): DueCard[] {
+  const start = new Date();
+  start.setDate(start.getDate() - start.getDay());
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+
+  return notes
+    .flatMap((note) =>
+      (note.kanbanCards ?? []).map((card) => ({
+        key: `${note.id}-${card.id}`,
+        noteId: note.id,
+        title: card.label || 'Untitled card',
+        board: note.title,
+        date: new Date(card.dueDate || card.deadline || NaN),
+        done: Boolean(card.column?.toLowerCase().includes('done')),
+      })),
+    )
+    .filter((card) => card.date >= start && card.date < end)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+}

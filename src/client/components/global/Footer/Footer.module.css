@@ -280,35 +280,88 @@
   }
 
   .hero {
-    padding-top: 6rem;
+    padding: 40px 0 0;
+  }
 
-    padding-bottom: 3rem;
+  .heroContent {
+    margin-left: 0;
   }
 
   .title {
-    font-size: 3rem;
+    margin: 0;
+    font: 500 34px/1.14 var(--font-playfair-display), Georgia, serif;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .heroDivider {
+    width: 100%;
+    margin: 20px 0;
+    opacity: 0.3;
+  }
+
+  .description {
+    margin-bottom: 0;
+    font-size: 16px;
+    line-height: 1.6;
   }
 
   .actions {
-    flex-direction: column;
-  }
-
-  .primaryButton,
-  .secondaryButton {
-    width: 100%;
+    display: none;
   }
 
   .linksGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 16px;
+    padding-bottom: 12px;
+  }
 
-    gap: 2rem;
+  .linksGrid > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .heading {
+    margin-bottom: 0;
+  }
+
+  /* Stack sets its gap inline; the 44px rows already carry the spacing. */
+  .linksGrid > :not(:first-child) {
+    gap: 0 !important;
+  }
+
+  .footerLink {
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 0;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .footerLink:hover {
+    transform: none;
+  }
+
+  .footerLink svg {
+    flex: none;
   }
 
   .bottomBar {
     flex-direction: column;
-
     align-items: flex-start;
+    gap: 4px;
+    padding: 8px 0 calc(16px + env(safe-area-inset-bottom));
+  }
 
-    gap: 1rem;
+  .copy {
+    color: rgba(227, 234, 219, 0.75);
+    font-size: 14px;
+  }
+
+  .social {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: #cfe0d2;
   }
 }
