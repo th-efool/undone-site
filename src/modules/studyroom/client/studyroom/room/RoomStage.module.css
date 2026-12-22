@@ -1,0 +1,354 @@
+.room {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  height: 100dvh;
+  background: #08090c;
+  color: #f5f1ea;
+  letter-spacing: normal;
+}
+
+.stage {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: padding-right 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.stage :is(button):focus-visible {
+  outline: 2px solid #f5f1ea;
+  outline-offset: 2px;
+}
+
+.topBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 0;
+}
+
+.iconBtn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #f5f1ea;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.iconBtn:hover,
+.pill:hover,
+.goal:hover {
+  background: rgba(245, 241, 234, 0.1);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.sprintClock {
+  font-variant-numeric: tabular-nums;
+}
+
+.avatars {
+  display: flex;
+}
+
+.avatars > * + * {
+  margin-left: -8px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 16px;
+  min-height: 48px;
+  max-width: calc(100% - 40px);
+  margin-top: 8px;
+  padding: 4px 20px;
+  border-radius: 24px;
+  background: #1b1b1e;
+  font-size: 15px;
+}
+
+.banner button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding: 5vh 20px 0;
+}
+
+.goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: min(100%, 440px);
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.goal span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goal svg {
+  flex: none;
+}
+
+.bottom {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+.offer {
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid rgba(245, 241, 234, 0.1);
+  border-radius: 22px;
+  background: #17171a;
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.offer:hover {
+  background: #222226;
+}
+
+.dock {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid rgba(245, 241, 234, 0.08);
+  border-radius: 30px;
+  background: #17171a;
+}
+
+.dock button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: #cfcbc2;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.dock button:hover {
+  color: #f5f1ea;
+}
+
+.dock button[aria-expanded='true'] {
+  background: rgba(245, 241, 234, 0.12);
+  color: #f5f1ea;
+}
+
+.unread,
+.playing {
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 9px);
+  width: 8px;
+  height: 8px;
+  border: 2px solid #17171a;
+  border-radius: 50%;
+  background: #f5f1ea;
+  box-sizing: content-box;
+}
+
+.playing {
+  width: 5px;
+  height: 5px;
+}
+
+.invite {
+  flex: none;
+}
+
+.about {
+  margin: 0;
+  color: #cfcbc2;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 24px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.facts dt {
+  color: #9a978f;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* While the timer runs and nobody touches anything, only the clock is left. The first input wakes the rest. */
+@media (prefers-reduced-motion: no-preference) {
+  .topBar,
+  .goal:not([data-empty]),
+  .goal,
+  .bottom,
+  .center section > div:last-of-type {
+    transition: opacity 300ms ease;
+  }
+
+  .room[data-quiet] {
+    cursor: none;
+  }
+
+  .room[data-quiet] :is(.topBar, .goal[data-empty], .bottom, .center section > div:last-of-type) {
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: 1200ms;
+  }
+
+  .room[data-quiet] .goal {
+    pointer-events: none;
+  }
+}
+
+/* A side panel takes 396px, so the clock and the scene behind it move over together. */
+.scene {
+  position: absolute;
+  inset: 0;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 769px) {
+  .room[data-panel] .stage {
+    padding-right: 396px;
+  }
+
+  .room[data-panel] .scene {
+    transform: translateX(-198px);
+  }
+}
+
+@media (max-width: 768px) {
+  .topBar {
+    gap: 2px;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 6px 0 4px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .pill {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .sprintLabel {
+    display: none;
+  }
+
+  .center {
+    padding-top: clamp(8px, 7vh, 64px);
+  }
+
+  .bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+}
+
+/* Laptops with little height and phones held sideways. */
+@media (max-height: 560px) {
+  .center {
+    padding-top: 0;
+  }
+
+  .goal {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .scene {
+    transition: none;
+  }
+}

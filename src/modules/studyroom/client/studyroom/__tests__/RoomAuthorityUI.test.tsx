@@ -27,7 +27,7 @@ const CAPS: Record<'OWNER' | 'MODERATOR' | 'HOST' | 'PARTICIPANT', RoomCapabilit
   PARTICIPANT: base,
 };
 
-const ITEMS = ['Make Host', 'Revoke Host', 'Make Moderator', 'Revoke Moderator', 'Offer ownership', 'Remove (Kick)', 'Ban User'];
+const ITEMS = ['Make Host', 'Revoke Host', 'Make Moderator', 'Revoke Moderator', 'Offer ownership', 'Remove', 'Ban'];
 
 function menuItems(viewer: keyof typeof CAPS, target: RoomRole): string[] {
   render(
@@ -52,12 +52,12 @@ describe('ParticipantActionsMenu role matrix (SR-12)', () => {
   afterEach(cleanup);
 
   it.each([
-    ['OWNER', 'PARTICIPANT', ['Make Host', 'Make Moderator', 'Offer ownership', 'Remove (Kick)', 'Ban User']],
-    ['OWNER', 'HOST', ['Revoke Host', 'Make Moderator', 'Offer ownership', 'Remove (Kick)', 'Ban User']],
-    ['OWNER', 'MODERATOR', ['Make Host', 'Revoke Moderator', 'Offer ownership', 'Remove (Kick)', 'Ban User']],
+    ['OWNER', 'PARTICIPANT', ['Make Host', 'Make Moderator', 'Offer ownership', 'Remove', 'Ban']],
+    ['OWNER', 'HOST', ['Revoke Host', 'Make Moderator', 'Offer ownership', 'Remove', 'Ban']],
+    ['OWNER', 'MODERATOR', ['Make Host', 'Revoke Moderator', 'Offer ownership', 'Remove', 'Ban']],
     ['OWNER', 'OWNER', []],
-    ['MODERATOR', 'PARTICIPANT', ['Make Host', 'Remove (Kick)', 'Ban User']],
-    ['MODERATOR', 'HOST', ['Revoke Host', 'Remove (Kick)', 'Ban User']],
+    ['MODERATOR', 'PARTICIPANT', ['Make Host', 'Remove', 'Ban']],
+    ['MODERATOR', 'HOST', ['Revoke Host', 'Remove', 'Ban']],
     ['MODERATOR', 'MODERATOR', []],
     ['HOST', 'PARTICIPANT', []],
     ['PARTICIPANT', 'PARTICIPANT', []],
@@ -92,7 +92,10 @@ describe('LeaveRoomDialog owner hand-over (SR-13)', () => {
     expect(screen.queryByText('Hand over & leave')).toBeNull();
   });
 
-  it('lets the owner pick a successor or auto-pick', async () => {
+  it.each([
+    ['', null],
+    ['p1', 'p1'],
+  ])('hands over once to the chosen person, or lets the server pick (%j)', async (choice, expected) => {
     const onHandOver = vi.fn(async () => {});
     render(
       <LeaveRoomDialog open onStay={vi.fn()} onLeave={vi.fn()} ownerHandover={{
@@ -101,11 +104,12 @@ describe('LeaveRoomDialog owner hand-over (SR-13)', () => {
       }} />
     );
     expect(screen.getByText('Leave (stay owner)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('New owner'), { target: { value: choice } });
     fireEvent.click(screen.getByText('Hand over & leave'));
-    await waitFor(() => expect(onHandOver).toHaveBeenCalledWith(null));
-    fireEvent.change(screen.getByLabelText('New owner'), { target: { value: 'p1' } });
-    fireEvent.click(screen.getByText('Hand over & leave'));
-    await waitFor(() => expect(onHandOver).toHaveBeenLastCalledWith('p1'));
+    await waitFor(() => expect(onHandOver).toHaveBeenCalledWith(expected));
+    // The room is closing now, so a second tap must do nothing.
+    fireEvent.click(screen.getByText('Handing over'));
+    expect(onHandOver).toHaveBeenCalledTimes(1);
   });
 
   it('shows the server error when no successor exists', async () => {

@@ -144,7 +144,7 @@ describe('ParticipantPanel component', () => {
 
     expect(screen.getByText('Finishing section 4')).toBeTruthy();
     const quietRow = screen.getByTestId('participant-row-user-no-goal');
-    expect(quietRow.querySelector('p')).toBeNull();
+    expect(quietRow.textContent).toContain('Here 2m');
   });
 
   it('formats elapsed time correctly', () => {
@@ -180,27 +180,9 @@ describe('ParticipantPanel component', () => {
 
     render(<ParticipantPanel participants={participants} now={baseNow} />);
 
-    expect(screen.getByText('Just joined')).toBeTruthy();
-    expect(screen.getByText('15m')).toBeTruthy();
-    expect(screen.getByText('2h 10m')).toBeTruthy();
-  });
-
-  it('displays alone notice when participant is the only one in room', () => {
-    const participants: RoomParticipantView[] = [
-      {
-        userId: 'solo-user',
-        displayName: 'Sole Survivor',
-        avatarUrl: null,
-        joinedAt: baseNow,
-        publicGoal: null,
-        isCurrentUser: true,
-        isAdmin: false,
-      },
-    ];
-
-    render(<ParticipantPanel participants={participants} now={baseNow} />);
-
-    expect(screen.getByText("You're the only one here right now.")).toBeTruthy();
+    expect(screen.getByText('Here since just now')).toBeTruthy();
+    expect(screen.getByText('Here 15m')).toBeTruthy();
+    expect(screen.getByText('Here 2h 10m')).toBeTruthy();
   });
 
   it('falls back to "Guest" when displayName is missing or empty whitespace', () => {

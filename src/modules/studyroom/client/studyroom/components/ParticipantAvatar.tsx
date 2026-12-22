@@ -10,13 +10,22 @@ export interface ParticipantAvatarProps {
   className?: string;
 }
 
-function getHue(str: string): number {
+/** Paper, ink and muted earth tones from the study room palette. */
+const AVATAR_TONES = [
+  ['#e6dfd1', '#12131a'],
+  ['#2a2f55', '#f5f1ea'],
+  ['#8f8674', '#12131a'],
+  ['#3a3630', '#f5f1ea'],
+  ['#c9b793', '#12131a'],
+] as const;
+
+function getHash(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     hash = (hash << 5) - hash + str.charCodeAt(i);
     hash |= 0;
   }
-  return Math.abs(hash) % 360;
+  return Math.abs(hash);
 }
 
 function getInitials(name: string): string {
@@ -39,7 +48,7 @@ export function ParticipantAvatar({
 }: ParticipantAvatarProps) {
   const [failed, setFailed] = useState<boolean>(false);
 
-  const hue = getHue(name);
+  const hash = getHash(name);
   const initials = getInitials(name);
   const fontSize = Math.max(10, Math.floor(size * 0.4));
 
@@ -73,7 +82,8 @@ export function ParticipantAvatar({
         <div
           className={styles.initialsFallback}
           style={{
-            backgroundColor: `hsl(${hue} 45% 38%)`,
+            background: AVATAR_TONES[hash % AVATAR_TONES.length][0],
+            color: AVATAR_TONES[hash % AVATAR_TONES.length][1],
             fontSize,
           }}
           aria-hidden="true"

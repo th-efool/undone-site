@@ -39,15 +39,21 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 5px;
-  padding: 5px;
-  border-radius: 5px;
-  background: rgba(35, 36, 43, 0.08);
+  gap: 4px;
+}
+
+/* The column name, then its cards. */
+.column::before {
+  content: '';
+  width: 60%;
+  height: 3px;
+  margin-bottom: 2px;
+  border-radius: 2px;
+  background: #23242b;
 }
 
 .column span {
   height: 14px;
-  border-radius: 3px;
-  background: #23242b;
-  opacity: 0.72;
+  border-radius: 4px;
+  background: rgba(35, 36, 43, 0.16);
 }

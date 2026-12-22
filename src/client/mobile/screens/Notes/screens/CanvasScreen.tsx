@@ -62,7 +62,6 @@ interface CanvasScreenProps {
 
 export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
   const online = useOnline();
   const isCanvas = note.contentType === 'canvas';
   const canvasId = isCanvas ? note.id : null;
@@ -107,18 +106,6 @@ export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenPro
     };
   }, []);
 
-  // "Add card" opens its form on touchend, and the form closes on any mousedown outside it. Cancel the
-  // mouse events a phone sends after that touch, or the form closes as soon as it opens.
-  useEffect(() => {
-    const board = boardRef.current;
-    if (!board) return;
-    const onTouchEnd = (event: TouchEvent) => {
-      if ((event.target as Element).closest('.sqhq-custom-add-btn')) event.preventDefault();
-    };
-    board.addEventListener('touchend', onTouchEnd, true);
-    return () => board.removeEventListener('touchend', onTouchEnd, true);
-  }, []);
-
   // The canvas reports its own saves; a board, a blank canvas and offline use the notes status.
   const canvasReports =
     canvasState.status === 'saving' ||
@@ -146,7 +133,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenPro
         </button>
       </header>
 
-      <div ref={boardRef} className={isCanvas ? styles.canvas : styles.board}>
+      <div className={isCanvas ? styles.canvas : styles.board}>
         {!isCanvas ? (
           <NotesKanban noteId={note.id} notes={notes} />
         ) : loading ? (

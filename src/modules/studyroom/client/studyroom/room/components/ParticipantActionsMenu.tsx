@@ -1,17 +1,16 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { MoreVertical, ShieldAlert, UserMinus, Crown, ShieldX, Shield, KeyRound } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import type { RoomCapabilities, RoomRole } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { outranks } from '@/src/modules/studyroom/shared/studyroom/permissions';
-import styles from './ParticipantActionsMenu.module.css';
+import styles from './ParticipantPanel.module.css';
 
 export interface ParticipantActionsMenuProps {
   roomSlug: string;
   targetUserId: string;
   targetName: string;
   targetRole?: RoomRole;
-  viewerRole?: RoomRole;
   /** Server-computed capabilities for the viewer (preferred over the legacy flags below). */
   capabilities?: RoomCapabilities;
   /** Room revision, required to offer an ownership transfer. */
@@ -161,59 +160,47 @@ export function ParticipantActionsMenu({
   const busy = Boolean(loadingAction);
 
   return (
-    <div className={styles.menuContainer} ref={menuRef}>
+    <div className={styles.actions} ref={menuRef}>
       <button
         type="button"
-        className={styles.triggerBtn}
+        className={styles.trigger}
         aria-label={`Moderation actions for ${targetName}`}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
       >
-        <MoreVertical size={14} />
+        <Ellipsis size={20} strokeWidth={1.6} aria-hidden="true" />
       </button>
 
       {isOpen && (
-        <div
-          className={styles.dropdown}
-          role="menu"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsOpen(false);
-          }}
-        >
-          <p className={styles.menuTitle} aria-hidden="true">{targetName}</p>
+        <div className={styles.menu} role="menu" aria-label={`Actions for ${targetName}`}>
           {show.host && (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void toggleHost()} disabled={busy}>
-              {isHost ? <ShieldX size={13} aria-hidden="true" /> : <Crown size={13} aria-hidden="true" />}
-              <span>{isHost ? 'Revoke Host' : 'Make Host'}</span>
+            <button type="button" role="menuitem" onClick={() => void toggleHost()} disabled={busy}>
+              {isHost ? 'Revoke Host' : 'Make Host'}
             </button>
           )}
 
           {show.moderator && (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void toggleModerator()} disabled={busy}>
-              {isModerator ? <ShieldX size={13} aria-hidden="true" /> : <Shield size={13} aria-hidden="true" />}
-              <span>{isModerator ? 'Revoke Moderator' : 'Make Moderator'}</span>
+            <button type="button" role="menuitem" onClick={() => void toggleModerator()} disabled={busy}>
+              {isModerator ? 'Revoke Moderator' : 'Make Moderator'}
             </button>
           )}
 
           {show.transfer && (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void offerOwnership()} disabled={busy}>
-              <KeyRound size={13} aria-hidden="true" />
-              <span>Offer ownership</span>
+            <button type="button" role="menuitem" onClick={() => void offerOwnership()} disabled={busy}>
+              Offer ownership
             </button>
           )}
 
           {show.remove && (
-            <button type="button" role="menuitem" className={`${styles.menuItem} ${styles.dangerItem}`} onClick={() => void removeUser()} disabled={busy}>
-              <UserMinus size={13} aria-hidden="true" />
-              <span>Remove (Kick)</span>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => void removeUser()} disabled={busy}>
+              Remove
             </button>
           )}
 
           {show.ban && (
-            <button type="button" role="menuitem" className={`${styles.menuItem} ${styles.dangerItem}`} onClick={() => void banUser()} disabled={busy}>
-              <ShieldAlert size={13} aria-hidden="true" />
-              <span>Ban User</span>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => void banUser()} disabled={busy}>
+              Ban
             </button>
           )}
         </div>

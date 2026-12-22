@@ -201,13 +201,10 @@ export interface SessionGoal {
 export type RoomPanelId =
   | 'session'
   | 'people'
-  | 'room'
-  | 'timer'
-  | 'music'
-  | 'ambience'
-  /* Phone sheets only */
   | 'chat'
+  | 'sound'
   | 'scene'
-  | 'menu'
-  | 'phase'
-  | 'sprint';
+  | 'timer'
+  | 'sprint'
+  | 'room'
+  | 'menu';

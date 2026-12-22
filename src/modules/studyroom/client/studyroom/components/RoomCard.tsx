@@ -3,176 +3,92 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Users, Lock } from 'lucide-react';
-import type { MockPeer, RoomDefinition } from '../types';
 import type { StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { getBackground } from '../data/backgroundCatalog';
 import { ParticipantAvatar } from './ParticipantAvatar';
 import styles from './RoomCard.module.css';
 
 export interface RoomCardProps {
-  room: RoomDefinition | StudyRoomCardDTO;
-  sampleCount?: number;
-  previewPeers?: readonly MockPeer[] | MockPeer[];
+  room: StudyRoomCardDTO;
+  /** The one room worth joining now: full-width, with its own join button. */
+  featured?: boolean;
 }
 
-function isStudyRoomCardDTO(room: RoomDefinition | StudyRoomCardDTO): room is StudyRoomCardDTO {
-  return 'onlineCount' in room && 'capacity' in room;
+export function isRoomFull(room: StudyRoomCardDTO): boolean {
+  return room.onlineCount >= room.capacity;
 }
 
-export const RoomCard = React.memo(function RoomCard({
-  room,
-  sampleCount,
-  previewPeers = [],
-}: RoomCardProps) {
+/** The single word that matters about a room you cannot simply walk into. */
+function roomNote(room: StudyRoomCardDTO): string | null {
+  if (room.status === 'DRAFT') return 'Draft';
+  if (room.status === 'CLOSED') return 'Closed';
+  if (room.status === 'ARCHIVED') return 'Archived';
+  if (room.listing === 'PRIVATE') return 'Private';
+  if (isRoomFull(room)) return 'Full';
+  if (room.listing === 'UNLISTED') return 'Link only';
+  return null;
+}
+
+export const RoomCard = React.memo(function RoomCard({ room, featured = false }: RoomCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
 
-  const isDTO = isStudyRoomCardDTO(room);
+  const background = getBackground(room.visualPresetId || 'library');
+  const image = background.image;
+  const ownerName = room.owner?.name || room.owner?.username || null;
+  const isLive = room.status === 'OPEN' && room.onlineCount > 0;
+  const note = roomNote(room);
 
-  // Background and cover image resolution
-  const backgroundId = isDTO
-    ? room.visualPresetId || 'library'
-    : room.defaultEnvironment.backgroundId;
-  const background = getBackground(backgroundId);
-
-  const previewImage = isDTO
-    ? room.thumbnail || background.image
-    : room.previewImage;
-
-  const title = room.title;
-  const description = isDTO
-    ? room.description || 'Focus and quiet company'
-    : room.atmosphere;
-
-  const onlineCount = isDTO ? room.onlineCount : sampleCount ?? 0;
-  const capacity = isDTO ? room.capacity : null;
-  const isFull = isDTO ? room.onlineCount >= room.capacity : false;
-  const isClosed = isDTO && room.status === 'CLOSED';
-  const isDraft = isDTO && room.status === 'DRAFT';
-
-  const ownerName = isDTO ? room.owner?.name || room.owner?.username : null;
-
-  const previewPeersSlice = previewPeers.slice(0, 3);
+  const presence = (
+    <span className={`${styles.presence} ${isLive ? styles.live : ''}`}>
+      {isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}
+    </span>
+  );
 
   return (
     <article
-      className={styles.card}
-      style={{ background: background.gradient }}
+      className={`${styles.card} ${featured ? styles.featured : ''}`}
       data-testid={`room-card-${room.slug}`}
     >
-      {/* Scope and Status Badges */}
-      {isDTO && (
-        <div className={styles.badgeRow}>
-          <span className={styles.scopeBadge}>
-            {room.scopeKind === 'COHORT' ? (
-              <>
-                <Users size={12} aria-hidden="true" />
-                <span>{room.cohortTitle || 'Cohort'}</span>
-              </>
-            ) : (
-              <span>Public</span>
-            )}
-          </span>
-
-          {isClosed ? (
-            <span className={styles.statusBadge}>Closed</span>
-          ) : isDraft ? (
-            <span className={styles.statusBadge} style={{ color: '#fef08a', borderColor: '#fef08a' }}>Draft</span>
-          ) : isFull ? (
-            <span className={styles.statusBadge} style={{ color: '#fdba74', borderColor: '#fdba74' }}>Full</span>
-          ) : room.listing === 'UNLISTED' ? (
-            <span className={styles.scopeBadge} style={{ color: '#cbd5e1' }}>
-              <Lock size={11} aria-hidden="true" />
-              <span>Unlisted</span>
-            </span>
-          ) : null}
-        </div>
-      )}
-
-      {/* Background illustration if available and not failed */}
-      <div className={styles.imageWrapper}>
-        {previewImage && !imageFailed && (
+      <div className={styles.art} style={{ background: background.gradient }}>
+        {image && !imageFailed && (
           <Image
-            src={previewImage}
+            src={image}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, 360px"
+            priority={featured}
+            sizes={featured ? '(max-width: 768px) 100vw, 1120px' : '(max-width: 768px) 200px, 400px'}
             onError={() => setImageFailed(true)}
-            className={styles.image}
           />
         )}
+        {note && <span className={styles.note}>{note}</span>}
       </div>
 
-      {/* Scrim for text readability */}
-      <div className={styles.scrim} aria-hidden="true" />
-
-      {/* Text and meta content */}
-      <div className={styles.content}>
-        <div>
-          <h2 className={styles.roomName}>{title}</h2>
-          <p className={styles.atmosphere}>{description}</p>
-        </div>
-
-        {isDTO && room.tags && room.tags.length > 0 && (
-          <div className={styles.tagRow}>
-            {room.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className={styles.tagPill}>
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className={styles.metaRow}>
-          <div className={styles.presenceInfo}>
-            <span
-              className={styles.pulseDot}
-              style={{
-                background: isClosed ? '#94a3b8' : isFull ? '#f97316' : '#22c55e',
-              }}
-              aria-hidden="true"
-            />
-            {isDTO ? (
-              <span>
-                {onlineCount} / {capacity} studying now
-              </span>
-            ) : (
-              <span>{onlineCount} studying now · demo</span>
-            )}
-          </div>
-
-          {ownerName && (
-            <div className={styles.owner}>
-              <ParticipantAvatar name={ownerName} src={isDTO ? room.owner.image : null} size={26} />
-              <span>{ownerName}</span>
-            </div>
-          )}
-
-          {previewPeersSlice.length > 0 && (
-            <div
-              className={styles.avatarStack}
-              aria-label={`${previewPeers.length} sample peers`}
-            >
-              {previewPeersSlice.map((peer) => (
-                <div key={peer.userId} className={styles.avatarItem}>
-                  <ParticipantAvatar name={peer.displayName} size={24} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className={styles.actionRow}>
-          <Link
-            href={`/studyroom/${room.slug}`}
-            prefetch={false}
-            className={styles.enterLink}
-          >
-            <span>{isClosed ? 'View room' : 'Enter room'}</span>
-            <ArrowRight size={16} aria-hidden="true" />
+      <div className={styles.text}>
+        {featured && presence}
+        <h2 className={styles.title}>
+          <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.link}>
+            {room.title}
           </Link>
+        </h2>
+        {featured && room.description && <p className={styles.description}>{room.description}</p>}
+        <div className={styles.meta}>
+          {!featured && presence}
+          {ownerName && (
+            <span className={styles.owner}>
+              {featured && <ParticipantAvatar name={ownerName} src={room.owner.image} size={24} />}
+              <span>{featured ? `Hosted by ${ownerName}` : ownerName}</span>
+            </span>
+          )}
+          {room.scopeKind === 'COHORT' && <span className={styles.owner}>{room.cohortTitle || 'Cohort'}</span>}
         </div>
       </div>
+
+      {/* The whole card is the link; this only says so. */}
+      {featured && (
+        <span className={styles.join} aria-hidden="true">
+          Join
+        </span>
+      )}
     </article>
   );
 });

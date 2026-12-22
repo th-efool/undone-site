@@ -1,33 +1,61 @@
 'use client';
 
 import { reportSiteFailure } from '@/src/client/feedback/site-failures';
-import React, { useState, useEffect } from 'react';
-import { Plus, Search, X, Loader2, RefreshCw, Compass, Users, User, Clock, SlidersHorizontal } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Armchair, Plus, Search, X } from 'lucide-react';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import { RoomCard } from './components/RoomCard';
+import { RoomCard, isRoomFull } from './components/RoomCard';
 import { CreateRoomModal } from './components/CreateRoomModal';
+import { LANGUAGES } from './data/languages';
+import { openSoloRoom } from './utils/openSoloRoom';
+import ui from './components/ui.module.css';
+import card from './components/RoomCard.module.css';
 import styles from './StudyRoomScreen.module.css';
 
 export interface StudyRoomScreenProps {
   initialRooms?: StudyRoomCardDTO[];
 }
 
+const TABS: readonly { id: DiscoveryTab; label: string; empty: string }[] = [
+  { id: 'discover', label: 'Discover', empty: 'No open rooms yet. The next one could be yours.' },
+  { id: 'cohorts', label: 'My cohorts', empty: 'None of your cohorts has an open room.' },
+  { id: 'my-rooms', label: 'My rooms', empty: 'Rooms you create or help run will be here.' },
+  { id: 'recent', label: 'Recent', empty: 'Rooms you visit will be here, so you can find your way back.' },
+];
+
+/** The busiest room anyone can still walk into. */
+function pickFeatured(rooms: StudyRoomCardDTO[]): StudyRoomCardDTO | null {
+  return rooms
+    .filter((room) => room.status === 'OPEN' && room.onlineCount > 0 && !isRoomFull(room))
+    .reduce<StudyRoomCardDTO | null>((best, room) => (best && best.onlineCount >= room.onlineCount ? best : room), null);
+}
+
 export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('discover');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [language, setLanguage] = useState('');
   const [availableOnly, setAvailableOnly] = useState(false);
 
   const [rooms, setRooms] = useState<StudyRoomCardDTO[]>(initialRooms ?? []);
+  /** The unfiltered directory. The headline room comes from here, so it stays put while someone browses. */
+  const [directory, setDirectory] = useState<StudyRoomCardDTO[] | null>(initialRooms ?? null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isError, setIsError] = useState(false);
+  const [isLoading, setIsLoading] = useState(!initialRooms);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [isOpeningSolo, setIsOpeningSolo] = useState(false);
+  const [soloError, setSoloError] = useState<string | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const query = debouncedQuery.trim();
+  const isFiltered = Boolean(query || language || availableOnly);
 
   // The create sheet needs the whole phone screen, so the bottom tab bar steps aside.
   useEffect(() => {
@@ -38,81 +66,71 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
     };
   }, [isCreateModalOpen]);
 
-  // Debounce search query input (300ms)
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 300);
+    const handler = setTimeout(() => setDebouncedQuery(searchQuery), 300);
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Fetch rooms on tab/search/filter change
+  // Coming back to the tab is the moment a stale head count would mislead.
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) setRefreshTrigger((prev) => prev + 1);
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+
+  const fetchRooms = useCallback(
+    async (cursor?: string) => {
+      const params = new URLSearchParams({ tab: activeTab, format: 'v2' });
+      if (query) params.set('query', query);
+      if (language) params.set('language', language);
+      if (availableOnly) params.set('availableOnly', 'true');
+      if (cursor) params.set('cursor', cursor);
+
+      const res = await fetch(`/api/studyroom?${params.toString()}`);
+      if (!res.ok) throw new Error(`Failed to load study rooms (${res.status})`);
+      const data = await res.json();
+      return {
+        rooms: (Array.isArray(data) ? data : data.rooms || []) as StudyRoomCardDTO[],
+        nextCursor: (data.nextCursor || null) as string | null,
+      };
+    },
+    [activeTab, query, language, availableOnly]
+  );
+
   useEffect(() => {
     let ignore = false;
 
     Promise.resolve().then(async () => {
       if (ignore) return;
       setIsLoading(true);
-      setIsError(false);
       setErrorMessage(null);
-
-      const params = new URLSearchParams();
-      params.set('tab', activeTab);
-      params.set('format', 'v2');
-      if (debouncedQuery.trim()) params.set('query', debouncedQuery.trim());
-      if (language) params.set('language', language);
-      if (availableOnly) params.set('availableOnly', 'true');
-
       try {
-        const res = await fetch(`/api/studyroom?${params.toString()}`);
-        if (!res.ok) {
-          throw new Error(`Failed to load study rooms (${res.status})`);
-        }
-
-        const data = await res.json();
-        if (!ignore) {
-          const incomingRooms: StudyRoomCardDTO[] = Array.isArray(data)
-            ? data
-            : data.rooms || [];
-          setRooms(incomingRooms);
-          setNextCursor(data.nextCursor || null);
-        }
+        const page = await fetchRooms();
+        if (ignore) return;
+        setRooms(page.rooms);
+        setNextCursor(page.nextCursor);
+        if (activeTab === 'discover' && !isFiltered) setDirectory(page.rooms);
       } catch (err: unknown) {
-        if (!ignore) {
-          setIsError(true);
-          setErrorMessage(err instanceof Error ? err.message : 'Unable to fetch study rooms.');
-        }
+        if (!ignore) setErrorMessage(err instanceof Error ? err.message : 'Unable to fetch study rooms.');
       } finally {
-        if (!ignore) {
-          setIsLoading(false);
-        }
+        if (!ignore) setIsLoading(false);
       }
     });
 
     return () => {
       ignore = true;
     };
-  }, [activeTab, debouncedQuery, language, availableOnly, refreshTrigger]);
+  }, [fetchRooms, activeTab, isFiltered, refreshTrigger]);
 
   const handleLoadMore = async () => {
     if (!nextCursor || isLoading) return;
     setIsLoading(true);
-
-    const params = new URLSearchParams();
-    params.set('tab', activeTab);
-    params.set('format', 'v2');
-    if (debouncedQuery.trim()) params.set('query', debouncedQuery.trim());
-    if (language) params.set('language', language);
-    if (availableOnly) params.set('availableOnly', 'true');
-    params.set('cursor', nextCursor);
-
     try {
-      const res = await fetch(`/api/studyroom?${params.toString()}`);
-      if (!res.ok) throw new Error(`Failed to load study rooms (${res.status})`);
-      const data = await res.json();
-      const incomingRooms: StudyRoomCardDTO[] = Array.isArray(data) ? data : data.rooms || [];
-      setRooms((prev) => [...prev, ...incomingRooms]);
-      setNextCursor(data.nextCursor || null);
+      const page = await fetchRooms(nextCursor);
+      setRooms((prev) => [...prev, ...page.rooms]);
+      setNextCursor(page.nextCursor);
     } catch {
       reportSiteFailure('room');
     } finally {
@@ -120,226 +138,208 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
     }
   };
 
-  const handleRoomCreated = () => {
-    setRefreshTrigger((prev) => prev + 1);
+  const handleFocusAlone = async () => {
+    setSoloError(null);
+    setIsOpeningSolo(true);
+    try {
+      router.push(`/studyroom/${await openSoloRoom()}`);
+    } catch (err: unknown) {
+      setSoloError(err instanceof Error ? err.message : 'Could not open your room.');
+      setIsOpeningSolo(false);
+    }
   };
 
-  const getEmptyStateMessage = () => {
-    if (debouncedQuery.trim()) {
-      return `No rooms match "${debouncedQuery}". Try another keyword or filter.`;
-    }
-    switch (activeTab) {
-      case 'cohorts':
-        return 'No cohort study rooms available. Join or create a cohort to study with group peers.';
-      case 'my-rooms':
-        return "You haven't created or been assigned to manage any study rooms yet.";
-      case 'recent':
-        return "No recently joined rooms. Explore the directory and find a room to settle into.";
-      case 'discover':
-      default:
-        return 'No study rooms available yet. Be the first to create one!';
-    }
+  const selectTab = (tab: DiscoveryTab) => {
+    if (tab === activeTab) return;
+    setRooms([]);
+    setNextCursor(null);
+    setIsLoading(true);
+    setActiveTab(tab);
   };
+
+  const toggleSearch = () => {
+    if (searchOpen) {
+      setSearchQuery('');
+      setLanguage('');
+      setAvailableOnly(false);
+    }
+    setSearchOpen(!searchOpen);
+  };
+
+  const featured = useMemo(() => pickFeatured(directory ?? []), [directory]);
+  const hidesFeatured = activeTab === 'discover' && !isFiltered;
+  // Rooms with people in them first; the server's order within each group.
+  const listed = useMemo(
+    () =>
+      rooms
+        .filter((room) => !hidesFeatured || room.id !== featured?.id)
+        .sort((a, b) => Number(b.onlineCount > 0) - Number(a.onlineCount > 0)),
+    [rooms, hidesFeatured, featured]
+  );
+
+  const createButton = (
+    <button
+      type="button"
+      className={featured ? styles.tile : ui.secondary}
+      onClick={() => setIsCreateModalOpen(true)}
+      data-testid="create-room-btn"
+    >
+      <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
+      <span>Create a room</span>
+    </button>
+  );
 
   return (
     <div className={styles.container}>
-      {/* Top Header */}
-      <div className={styles.headerRow}>
-        <header className={styles.header}>
-          <span className={styles.wordmark} aria-hidden="true">
-            Undone
-          </span>
-          <h1 className={styles.title}>Study Rooms</h1>
-          <p className={styles.subtitle}>
-            <span className={styles.subtitleLead}>Shared rooms for quiet, focused company. </span>Pick one and settle in.
-          </p>
-        </header>
-
+      <header className={styles.header}>
+        <span className={styles.wordmark} aria-hidden="true">
+          Undone
+        </span>
+        <h1 className={styles.title}>Study Rooms</h1>
         <button
           type="button"
-          className={styles.createBtn}
-          onClick={() => setIsCreateModalOpen(true)}
-          data-testid="create-room-btn"
+          className={styles.searchToggle}
+          onClick={toggleSearch}
+          aria-expanded={searchOpen}
+          aria-label={searchOpen ? 'Close search' : 'Search and filter rooms'}
         >
-          <Plus size={16} aria-hidden="true" />
-          <span>Create Room</span>
-        </button>
-      </div>
-
-      {/* Controls Bar: Tabs and Filters */}
-      <div className={styles.controlsBar}>
-        {/* Navigation Tabs */}
-        <div className={styles.tabsRow} role="tablist" aria-label="Study room categories">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'discover'}
-            className={`${styles.tabBtn} ${activeTab === 'discover' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('discover')}
-          >
-            <Compass size={16} aria-hidden="true" />
-            <span>Discover</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'cohorts'}
-            className={`${styles.tabBtn} ${activeTab === 'cohorts' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('cohorts')}
-          >
-            <Users size={16} aria-hidden="true" />
-            <span>My Cohorts</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'my-rooms'}
-            className={`${styles.tabBtn} ${activeTab === 'my-rooms' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('my-rooms')}
-          >
-            <User size={16} aria-hidden="true" />
-            <span>My Rooms</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'recent'}
-            className={`${styles.tabBtn} ${activeTab === 'recent' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('recent')}
-          >
-            <Clock size={16} aria-hidden="true" />
-            <span>Recent</span>
-          </button>
-        </div>
-
-        {/* Filters Row */}
-        <div className={styles.filtersRow}>
-          {/* Search Input */}
-          <div className={styles.searchWrapper}>
-            <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Search by title or topic..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={styles.searchInput}
-              aria-label="Search study rooms"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className={styles.clearSearchBtn}
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-              >
-                <X size={14} />
-              </button>
-            )}
-            <button
-              type="button"
-              className={`${styles.filterToggle} ${language || availableOnly ? styles.filterToggleOn : ''}`}
-              onClick={() => setFiltersOpen(!filtersOpen)}
-              aria-expanded={filtersOpen}
-              aria-label="Filters"
-            >
-              <SlidersHorizontal size={20} aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Additional Filter Selectors */}
-          <div className={`${styles.filterGroup} ${filtersOpen ? styles.filterGroupOpen : ''}`}>
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className={styles.filterSelect}
-              aria-label="Filter by language"
-            >
-              <option value="">All Languages</option>
-              <option value="en">English</option>
-              <option value="es">Español</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-              <option value="ja">日本語</option>
-              <option value="zh">中文</option>
-            </select>
-
-            <label className={styles.toggleLabel}>
-              <input
-                type="checkbox"
-                checked={availableOnly}
-                onChange={(e) => setAvailableOnly(e.target.checked)}
-                className={styles.checkbox}
-              />
-              <span>Available Seats Only</span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* Content Grid / States */}
-      {isLoading && rooms.length === 0 ? (
-        <div className={styles.emptyState} aria-busy="true">
-          <Loader2 size={32} className="animate-spin text-blue-500" />
-          <p>Finding study rooms...</p>
-        </div>
-      ) : isError && rooms.length === 0 ? (
-        <div className={styles.errorState} role="alert">
-          <p>{errorMessage || 'Failed to load study rooms.'}</p>
-          <button
-            type="button"
-            onClick={() => setRefreshTrigger((prev) => prev + 1)}
-            className={styles.retryBtn}
-          >
-            <RefreshCw size={14} className="inline mr-2" />
-            <span>Try Again</span>
-          </button>
-        </div>
-      ) : rooms.length === 0 ? (
-        <div className={styles.emptyState}>
-          <p>{getEmptyStateMessage()}</p>
-          {activeTab !== 'discover' && (
-            <button
-              type="button"
-              className={styles.retryBtn}
-              onClick={() => setActiveTab('discover')}
-            >
-              Browse Public Rooms
-            </button>
+          {searchOpen ? (
+            <X size={20} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Search size={20} strokeWidth={1.75} aria-hidden="true" />
           )}
+        </button>
+      </header>
+
+      {searchOpen && (
+        <div className={styles.filters} role="search">
+          <input
+            type="search"
+            className={ui.input}
+            placeholder="Search rooms"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search study rooms"
+            autoFocus
+          />
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className={ui.input}
+            aria-label="Filter by language"
+          >
+            <option value="">Any language</option>
+            {LANGUAGES.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <label className={styles.seats}>
+            <span>Free seats only</span>
+            <input
+              type="checkbox"
+              checked={availableOnly}
+              onChange={(e) => setAvailableOnly(e.target.checked)}
+              className={ui.switch}
+            />
+          </label>
         </div>
+      )}
+
+      {!isFiltered && directory && (
+        <section className={styles.lead} aria-label="Start here">
+          {featured ? (
+            <>
+              <RoomCard room={featured} featured />
+              <div className={styles.tiles}>
+                <button type="button" className={styles.tile} onClick={() => void handleFocusAlone()} disabled={isOpeningSolo}>
+                  <Armchair size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isOpeningSolo ? 'Opening your room' : 'Focus alone'}</span>
+                </button>
+                {createButton}
+              </div>
+            </>
+          ) : (
+            <div className={`${card.card} ${card.featured}`}>
+              <div className={card.art}>
+                <Image src="/images/studyrooms/scenes/library.webp" alt="" fill priority sizes="(max-width: 768px) 100vw, 1120px" />
+              </div>
+              <div className={card.text}>
+                <h2 className={card.title}>The desk is yours.</h2>
+                <p className={card.description}>
+                  Nobody is in right now. Start on your own, or open a room and bring someone along.
+                </p>
+              </div>
+              <div className={styles.soloActions}>
+                <button type="button" className={ui.primary} onClick={() => void handleFocusAlone()} disabled={isOpeningSolo}>
+                  {isOpeningSolo ? 'Opening your room' : 'Start focusing'}
+                </button>
+                {createButton}
+              </div>
+            </div>
+          )}
+          {soloError && (
+            <p className={ui.error} role="alert">
+              {soloError}{' '}
+              {/guest/i.test(soloError) && (
+                <Link href="/auth" className={styles.inlineLink}>
+                  Create a free account
+                </Link>
+              )}
+            </p>
+          )}
+        </section>
+      )}
+
+      <div className={styles.tabs} role="tablist" aria-label="Study room categories">
+        {TABS.map(({ id, label }) => (
+          <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading && rooms.length === 0 ? (
+        <p className={styles.message} aria-busy="true">
+          Looking for open rooms
+        </p>
+      ) : errorMessage && rooms.length === 0 ? (
+        <div className={styles.message} role="alert">
+          <p>{errorMessage}</p>
+          <button type="button" className={ui.secondary} onClick={() => setRefreshTrigger((prev) => prev + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : listed.length === 0 ? (
+        <p className={styles.message}>
+          {isFiltered
+            ? 'No rooms match. Try another word or fewer filters.'
+            : featured && hidesFeatured
+            ? 'That is the only open room right now.'
+            : TABS.find((tab) => tab.id === activeTab)?.empty}
+        </p>
       ) : (
         <>
           <div className={styles.grid}>
-            {rooms.map((room) => (
+            {listed.map((room) => (
               <RoomCard key={room.id || room.slug} room={room} />
             ))}
           </div>
-
-          {/* Load More Button */}
           {nextCursor && (
-            <div className={styles.loadMoreWrapper}>
-              <button
-                type="button"
-                className={styles.loadMoreBtn}
-                onClick={handleLoadMore}
-                disabled={isLoading}
-              >
-                {isLoading ? 'Loading more...' : 'Load more rooms'}
-              </button>
-            </div>
+            <button type="button" className={`${ui.secondary} ${styles.more}`} onClick={() => void handleLoadMore()} disabled={isLoading}>
+              {isLoading ? 'Loading' : 'Show more rooms'}
+            </button>
           )}
         </>
       )}
 
-      {/* Create Room Modal */}
-      {isCreateModalOpen && <CreateRoomModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onRoomCreated={handleRoomCreated}
-      />}
+      {isCreateModalOpen && (
+        <CreateRoomModal
+          onClose={() => setIsCreateModalOpen(false)}
+          onRoomCreated={() => setRefreshTrigger((prev) => prev + 1)}
+        />
+      )}
     </div>
   );
 }

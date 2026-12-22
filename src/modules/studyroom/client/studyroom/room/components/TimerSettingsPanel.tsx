@@ -1,434 +1,186 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
-import type { PomodoroSettings, PomodoroStatus } from '../../types';
-import {
-  DEFAULT_POMODORO_SETTINGS,
-  SETTING_LIMITS,
-} from '../../utils/pomodoroReducer';
-import DemoDataNote from './DemoDataNote';
-import { SheetHandle } from '../../mobile/Sheet';
-import sheet from '../../mobile/Sheet.module.css';
+import React, { useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import type { PomodoroPhase, PomodoroSettings, PomodoroStatus } from '../../types';
+import { SETTING_LIMITS } from '../../utils/pomodoroReducer';
+import { PHASES } from './RoomTimer';
+import ui from '../../components/ui.module.css';
 import styles from './TimerSettingsPanel.module.css';
 
 export interface TimerSettingsPanelProps {
+  phase: PomodoroPhase;
   settings: PomodoroSettings;
   status: PomodoroStatus;
-  phaseDurationMs: number;
+  onSelectPhase: (phase: PomodoroPhase) => void;
   onChange: (patch: Partial<PomodoroSettings>) => void;
   onRestoreDefaults: () => void;
-  onClose?: () => void;
 }
 
 type NumericSettingKey = keyof typeof SETTING_LIMITS;
 
-const getTrackBackground = (value: number, min: number, max: number) => {
-  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
-  return `linear-gradient(to right, #4f75fe 0%, #4f75fe ${pct}%, rgba(255, 255, 255, 0.14) ${pct}%, rgba(255, 255, 255, 0.14) 100%)`;
-};
+const RHYTHMS = [
+  { label: '25 / 5', name: '25 minutes focus, 5 minutes break', focusMinutes: 25, shortBreakMinutes: 5 },
+  { label: '50 / 10', name: '50 minutes focus, 10 minutes break', focusMinutes: 50, shortBreakMinutes: 10 },
+  { label: '90 / 15', name: '90 minutes focus, 15 minutes break', focusMinutes: 90, shortBreakMinutes: 15 },
+] as const;
+
+const FIELDS: readonly { key: NumericSettingKey; label: string; name: string; step: number }[] = [
+  { key: 'focusMinutes', label: 'Focus', name: 'Focus (min)', step: 5 },
+  { key: 'shortBreakMinutes', label: 'Short break', name: 'Short break (min)', step: 1 },
+  { key: 'longBreakMinutes', label: 'Long break', name: 'Long break (min)', step: 5 },
+  { key: 'longBreakEvery', label: 'Rounds before long break', name: 'Long break every (sessions)', step: 1 },
+];
 
 export function TimerSettingsPanel({
+  phase,
   settings,
   status,
+  onSelectPhase,
   onChange,
   onRestoreDefaults,
-  onClose,
 }: TimerSettingsPanelProps) {
-  const [prevSettings, setPrevSettings] = useState(settings);
-  const [drafts, setDrafts] = useState<Record<NumericSettingKey, string>>(() => ({
-    focusMinutes: String(settings.focusMinutes),
-    shortBreakMinutes: String(settings.shortBreakMinutes),
-    longBreakMinutes: String(settings.longBreakMinutes),
-    longBreakEvery: String(settings.longBreakEvery),
-  }));
+  return (
+    <>
+      <section className={ui.section}>
+        <div className={ui.segments} role="radiogroup" aria-label="Timer phase">
+          {PHASES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={phase === id}
+              onClick={() => phase !== id && onSelectPhase(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {status !== 'idle' && <p className={ui.note}>Switching starts the clock over.</p>}
+      </section>
 
-  const [errors, setErrors] = useState<Partial<Record<NumericSettingKey, string>>>({});
+      <section className={ui.section}>
+        <h3 className={ui.heading}>Rhythm</h3>
+        <div className={styles.rhythms}>
+          {RHYTHMS.map(({ label, name, focusMinutes, shortBreakMinutes }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={name}
+              aria-pressed={settings.focusMinutes === focusMinutes && settings.shortBreakMinutes === shortBreakMinutes}
+              onClick={() => onChange({ focusMinutes, shortBreakMinutes })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={ui.rows}>
+          {FIELDS.map(({ key, ...field }) => (
+            <SettingStepper key={key} {...field} settingKey={key} value={settings[key]} onChange={onChange} />
+          ))}
+        </div>
+        {status !== 'idle' && (
+          <p className={ui.note} role="status">
+            New lengths apply from the next round.
+          </p>
+        )}
+      </section>
 
-  // Sync draft state whenever settings are updated from outside
-  if (settings !== prevSettings) {
-    setPrevSettings(settings);
-    setDrafts({
-      focusMinutes: String(settings.focusMinutes),
-      shortBreakMinutes: String(settings.shortBreakMinutes),
-      longBreakMinutes: String(settings.longBreakMinutes),
-      longBreakEvery: String(settings.longBreakEvery),
-    });
-    setErrors({});
+      <div className={ui.rows}>
+        <label className={ui.row}>
+          <span className={ui.rowMain}>Start the next round by itself</span>
+          <input
+            type="checkbox"
+            className={ui.switch}
+            checked={settings.autoStartNext}
+            onChange={(e) => onChange({ autoStartNext: e.target.checked })}
+          />
+        </label>
+        <label className={ui.row}>
+          <span className={ui.rowMain}>Chime when time is up</span>
+          <input
+            type="checkbox"
+            className={ui.switch}
+            checked={settings.chimeEnabled}
+            onChange={(e) => onChange({ chimeEnabled: e.target.checked })}
+          />
+        </label>
+      </div>
+
+      <button type="button" className={ui.text} onClick={onRestoreDefaults}>
+        Restore defaults
+      </button>
+    </>
+  );
+}
+
+interface SettingStepperProps {
+  settingKey: NumericSettingKey;
+  label: string;
+  name: string;
+  step: number;
+  value: number;
+  onChange: (patch: Partial<PomodoroSettings>) => void;
+}
+
+function SettingStepper({ settingKey, label, name, step, value, onChange }: SettingStepperProps) {
+  const { min, max } = SETTING_LIMITS[settingKey];
+  const [draft, setDraft] = useState(String(value));
+  const [error, setError] = useState<string | null>(null);
+
+  const [savedValue, setSavedValue] = useState(value);
+  if (savedValue !== value) {
+    setSavedValue(value);
+    setDraft(String(value));
+    setError(null);
   }
 
-  // Handle escape key to close modal
-  useEffect(() => {
-    if (!onClose) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-
-  const handleSliderChange = (key: NumericSettingKey, value: number) => {
-    setDrafts((prev) => ({ ...prev, [key]: String(value) }));
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-    onChange({ [key]: value });
+  const save = (next: number) => {
+    const clamped = Math.max(min, Math.min(max, next));
+    if (clamped !== value) onChange({ [settingKey]: clamped });
   };
 
-  const handleDraftChange = (key: NumericSettingKey, value: string) => {
-    setDrafts((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const commitField = (key: NumericSettingKey) => {
-    const raw = drafts[key].trim();
-    const limits = SETTING_LIMITS[key];
-    const num = Number(raw);
-
-    if (raw === '' || !Number.isFinite(num)) {
-      setErrors((prev) => ({
-        ...prev,
-        [key]: `Enter a whole number from ${limits.min} to ${limits.max}.`,
-      }));
-      setDrafts((prev) => ({ ...prev, [key]: String(settings[key]) }));
+  const commit = () => {
+    const typed = Math.round(Number(draft));
+    if (draft.trim() !== '' && typed >= min && typed <= max) {
+      setError(null);
+      save(typed);
       return;
     }
-
-    const rounded = Math.round(num);
-    if (rounded < limits.min || rounded > limits.max) {
-      const clamped = Math.max(limits.min, Math.min(limits.max, rounded));
-      setErrors((prev) => ({
-        ...prev,
-        [key]: `Enter a whole number from ${limits.min} to ${limits.max}.`,
-      }));
-      setDrafts((prev) => ({ ...prev, [key]: String(clamped) }));
-      onChange({ [key]: clamped });
-      return;
-    }
-
-    // Valid value within limits
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-    setDrafts((prev) => ({ ...prev, [key]: String(rounded) }));
-    if (rounded !== settings[key]) {
-      onChange({ [key]: rounded });
-    }
-  };
-
-  const handleKeyDown = (
-    key: NumericSettingKey,
-    e: React.KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (e.key === 'Enter') {
-      e.currentTarget.blur();
-    }
-  };
-
-  const handleRestore = () => {
-    onRestoreDefaults();
-    setDrafts({
-      focusMinutes: String(DEFAULT_POMODORO_SETTINGS.focusMinutes),
-      shortBreakMinutes: String(DEFAULT_POMODORO_SETTINGS.shortBreakMinutes),
-      longBreakMinutes: String(DEFAULT_POMODORO_SETTINGS.longBreakMinutes),
-      longBreakEvery: String(DEFAULT_POMODORO_SETTINGS.longBreakEvery),
-    });
-    setErrors({});
+    // Out of range or not a number: keep the saved value and say what would work.
+    setError(`Enter a whole number from ${min} to ${max}.`);
+    setDraft(String(value));
   };
 
   return (
-    <div
-      className={`${styles.backdrop} ${sheet.overlay}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose?.();
-        }
-      }}
-    >
-      <div
-        className={`${styles.modal} ${sheet.panel}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="timer-settings-title"
-      >
-        <SheetHandle onClose={onClose} />
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.headerRow}>
-            <h2 id="timer-settings-title" className={styles.title}>
-              Timer settings
-            </h2>
-            <button
-              type="button"
-              className={styles.closeBtn}
-              onClick={() => onClose?.()}
-              aria-label="Close"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <div className={styles.restoreRow}>
-            <button
-              type="button"
-              className={styles.restoreBtn}
-              onClick={handleRestore}
-            >
-              Restore defaults
-            </button>
-          </div>
-        </div>
-
-        {/* Active timer advisory hint */}
-        {status !== 'idle' && (
-          <p className={styles.activeHint} role="status">
-            New durations apply the next time a phase starts or after Reset.
-          </p>
+    <div className={`${ui.row} ${styles.field}`}>
+      <span className={ui.rowMain}>
+        {label}
+        {error && (
+          <span className={`${ui.error} ${styles.fieldError}`} role="alert">
+            {error}
+          </span>
         )}
-
-        {/* Section 1: SESSION */}
-        <section className={styles.section}>
-          <h3 className={styles.sectionTitle}>Session</h3>
-          <div className={styles.slidersList}>
-            {/* 1. Focus duration */}
-            <div className={styles.sliderRow}>
-              <div className={styles.sliderLabelRow}>
-                <span className={styles.sliderLabel}>Focus duration</span>
-                <span className={styles.sliderValue}>{settings.focusMinutes} min</span>
-              </div>
-              <input
-                type="range"
-                aria-label="Focus duration"
-                min={SETTING_LIMITS.focusMinutes.min}
-                max={SETTING_LIMITS.focusMinutes.max}
-                value={settings.focusMinutes}
-                onChange={(e) =>
-                  handleSliderChange('focusMinutes', Number(e.target.value))
-                }
-                className={styles.rangeSlider}
-                style={{
-                  background: getTrackBackground(
-                    settings.focusMinutes,
-                    SETTING_LIMITS.focusMinutes.min,
-                    SETTING_LIMITS.focusMinutes.max
-                  ),
-                }}
-              />
-            </div>
-
-            {/* 2. Short break */}
-            <div className={styles.sliderRow}>
-              <div className={styles.sliderLabelRow}>
-                <span className={styles.sliderLabel}>Short break</span>
-                <span className={styles.sliderValue}>
-                  {settings.shortBreakMinutes} min
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Short break"
-                min={SETTING_LIMITS.shortBreakMinutes.min}
-                max={SETTING_LIMITS.shortBreakMinutes.max}
-                value={settings.shortBreakMinutes}
-                onChange={(e) =>
-                  handleSliderChange('shortBreakMinutes', Number(e.target.value))
-                }
-                className={styles.rangeSlider}
-                style={{
-                  background: getTrackBackground(
-                    settings.shortBreakMinutes,
-                    SETTING_LIMITS.shortBreakMinutes.min,
-                    SETTING_LIMITS.shortBreakMinutes.max
-                  ),
-                }}
-              />
-            </div>
-
-            {/* 3. Long break */}
-            <div className={styles.sliderRow}>
-              <div className={styles.sliderLabelRow}>
-                <span className={styles.sliderLabel}>Long break</span>
-                <span className={styles.sliderValue}>{settings.longBreakMinutes} min</span>
-              </div>
-              <input
-                type="range"
-                aria-label="Long break"
-                min={SETTING_LIMITS.longBreakMinutes.min}
-                max={SETTING_LIMITS.longBreakMinutes.max}
-                value={settings.longBreakMinutes}
-                onChange={(e) =>
-                  handleSliderChange('longBreakMinutes', Number(e.target.value))
-                }
-                className={styles.rangeSlider}
-                style={{
-                  background: getTrackBackground(
-                    settings.longBreakMinutes,
-                    SETTING_LIMITS.longBreakMinutes.min,
-                    SETTING_LIMITS.longBreakMinutes.max
-                  ),
-                }}
-              />
-            </div>
-
-            {/* 4. Session rounds */}
-            <div className={styles.sliderRow}>
-              <div className={styles.sliderLabelRow}>
-                <span className={styles.sliderLabel}>Session rounds</span>
-                <span className={styles.sliderValue}>
-                  {settings.longBreakEvery} rounds
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Session rounds"
-                min={SETTING_LIMITS.longBreakEvery.min}
-                max={SETTING_LIMITS.longBreakEvery.max}
-                value={settings.longBreakEvery}
-                onChange={(e) =>
-                  handleSliderChange('longBreakEvery', Number(e.target.value))
-                }
-                className={styles.rangeSlider}
-                style={{
-                  background: getTrackBackground(
-                    settings.longBreakEvery,
-                    SETTING_LIMITS.longBreakEvery.min,
-                    SETTING_LIMITS.longBreakEvery.max
-                  ),
-                }}
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Section 2: SPECIAL BREAKS */}
-        <section className={styles.specialBreaksSection}>
-          <h3 className={styles.sectionTitle}>Special Breaks</h3>
-          <div className={styles.specialBreaksGrid}>
-            <div className={styles.specialBreakBox}>
-              <span className={styles.specialBreakTime}>-- : --</span>
-              <span className={styles.specialBreakUnit}>min</span>
-            </div>
-            <div className={styles.specialBreakBox}>
-              <span className={styles.specialBreakTime}>-- : --</span>
-              <span className={styles.specialBreakUnit}>min</span>
-            </div>
-            <div className={styles.specialBreakBox}>
-              <span className={styles.specialBreakTime}>-- : --</span>
-              <span className={styles.specialBreakUnit}>min</span>
-            </div>
-            <div className={styles.specialBreakBox}>
-              <span className={styles.specialBreakTime}>-- : --</span>
-              <span className={styles.specialBreakUnit}>min</span>
-            </div>
-          </div>
-        </section>
-
-        {/* Hidden inputs & toggles for full accessibility & test compatibility */}
-        <div className={styles.srOnly}>
-          <label htmlFor="timer-focus-min">Focus (min)</label>
-          <input
-            id="timer-focus-min"
-            type="number"
-            inputMode="numeric"
-            min={SETTING_LIMITS.focusMinutes.min}
-            max={SETTING_LIMITS.focusMinutes.max}
-            value={drafts.focusMinutes}
-            onChange={(e) => handleDraftChange('focusMinutes', e.target.value)}
-            onBlur={() => commitField('focusMinutes')}
-            onKeyDown={(e) => handleKeyDown('focusMinutes', e)}
-            aria-invalid={Boolean(errors.focusMinutes)}
-            aria-describedby={errors.focusMinutes ? 'err-focus-min' : undefined}
-          />
-          {errors.focusMinutes && (
-            <p id="err-focus-min" role="alert">
-              {errors.focusMinutes}
-            </p>
-          )}
-
-          <label htmlFor="timer-short-min">Short break (min)</label>
-          <input
-            id="timer-short-min"
-            type="number"
-            inputMode="numeric"
-            min={SETTING_LIMITS.shortBreakMinutes.min}
-            max={SETTING_LIMITS.shortBreakMinutes.max}
-            value={drafts.shortBreakMinutes}
-            onChange={(e) => handleDraftChange('shortBreakMinutes', e.target.value)}
-            onBlur={() => commitField('shortBreakMinutes')}
-            onKeyDown={(e) => handleKeyDown('shortBreakMinutes', e)}
-            aria-invalid={Boolean(errors.shortBreakMinutes)}
-            aria-describedby={errors.shortBreakMinutes ? 'err-short-min' : undefined}
-          />
-          {errors.shortBreakMinutes && (
-            <p id="err-short-min" role="alert">
-              {errors.shortBreakMinutes}
-            </p>
-          )}
-
-          <label htmlFor="timer-long-min">Long break (min)</label>
-          <input
-            id="timer-long-min"
-            type="number"
-            inputMode="numeric"
-            min={SETTING_LIMITS.longBreakMinutes.min}
-            max={SETTING_LIMITS.longBreakMinutes.max}
-            value={drafts.longBreakMinutes}
-            onChange={(e) => handleDraftChange('longBreakMinutes', e.target.value)}
-            onBlur={() => commitField('longBreakMinutes')}
-            onKeyDown={(e) => handleKeyDown('longBreakMinutes', e)}
-            aria-invalid={Boolean(errors.longBreakMinutes)}
-            aria-describedby={errors.longBreakMinutes ? 'err-long-min' : undefined}
-          />
-          {errors.longBreakMinutes && (
-            <p id="err-long-min" role="alert">
-              {errors.longBreakMinutes}
-            </p>
-          )}
-
-          <label htmlFor="timer-long-interval">Long break every (sessions)</label>
-          <input
-            id="timer-long-interval"
-            type="number"
-            inputMode="numeric"
-            min={SETTING_LIMITS.longBreakEvery.min}
-            max={SETTING_LIMITS.longBreakEvery.max}
-            value={drafts.longBreakEvery}
-            onChange={(e) => handleDraftChange('longBreakEvery', e.target.value)}
-            onBlur={() => commitField('longBreakEvery')}
-            onKeyDown={(e) => handleKeyDown('longBreakEvery', e)}
-            aria-invalid={Boolean(errors.longBreakEvery)}
-            aria-describedby={errors.longBreakEvery ? 'err-long-interval' : undefined}
-          />
-          {errors.longBreakEvery && (
-            <p id="err-long-interval" role="alert">
-              {errors.longBreakEvery}
-            </p>
-          )}
-
-          <label>
-            Start next phase automatically
-            <input
-              type="checkbox"
-              checked={settings.autoStartNext}
-              onChange={(e) => onChange({ autoStartNext: e.target.checked })}
-            />
-          </label>
-
-          <label>
-            Play sound when a phase ends
-            <input
-              type="checkbox"
-              checked={settings.chimeEnabled}
-              onChange={(e) => onChange({ chimeEnabled: e.target.checked })}
-            />
-          </label>
-
-          <DemoDataNote />
-        </div>
+      </span>
+      <div className={styles.stepper}>
+        <button type="button" aria-label={`Less: ${name}`} disabled={value <= min} onClick={() => save((Math.ceil(value / step) - 1) * step)}>
+          <Minus size={18} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={name}
+          aria-invalid={Boolean(error)}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+        />
+        <button type="button" aria-label={`More: ${name}`} disabled={value >= max} onClick={() => save((Math.floor(value / step) + 1) * step)}>
+          <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+        </button>
       </div>
     </div>
   );
