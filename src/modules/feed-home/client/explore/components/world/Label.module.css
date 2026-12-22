@@ -1,0 +1,28 @@
+.defs { position: absolute; }
+
+.label, .pressed { position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.label svg, .pressed svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.label img, .pressed img { position: absolute; inset: 24%; width: 52%; height: 52%; object-fit: contain; }
+
+.name, .note { font-family: var(--sans); font-weight: 800; text-anchor: middle; text-transform: uppercase; }
+.name { font-size: 16px; letter-spacing: 1.2px; }
+.note { font-size: 13px; letter-spacing: 1.5px; }
+
+.label { filter: drop-shadow(0 3px 3px rgb(8 20 61 / 0.35)); }
+.label .paper { fill: #fffaf0; }
+.label .ring { fill: var(--ink); }
+.label .window { fill: #fbf1dc; stroke: var(--mustard); stroke-width: 3; }
+.label .name { fill: #fffaf0; }
+.label .note { fill: #f2c566; }
+
+/* Pushed into the leather: dark line, light lower edge. */
+.pressed { --dent: rgb(92 43 10 / 0.62); }
+.pressed svg { filter: drop-shadow(0 1px 0 rgb(255 214 160 / 0.6)); }
+.pressed .paper { fill: rgb(92 43 10 / 0.1); stroke: var(--dent); stroke-width: 2; }
+.pressed .ring { fill: none; }
+.pressed .window { fill: rgb(92 43 10 / 0.08); stroke: var(--dent); stroke-width: 2; }
+.pressed .name { fill: rgb(72 32 6 / 0.85); }
+/* The drawing itself, burnt into the leather: one brown, with its lines kept. */
+.pressed img { opacity: 0.6; filter: grayscale(1) contrast(1.25) sepia(1) saturate(2.6) hue-rotate(-14deg) brightness(0.72); }
+
+.progress { fill: none; stroke: #ffd777; stroke-width: 8; stroke-linecap: round; }

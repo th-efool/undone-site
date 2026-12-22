@@ -6,7 +6,7 @@
  * 1. Authoritative 3-tier precedence:
  *    Tier 1 (Route Policy) > Tier 2 (Saved Preference) > Tier 3 (System Preference) > Default (Light).
  * 2. Route Policy enforcement:
- *    /notes, /play, /explore, /message, /studyroom force 'dark' regardless of OS.
+ *    /notes, /play, /message, /studyroom force 'dark' and /explore 'light' regardless of OS.
  * 3. Document Root (<html>) theme ownership:
  *    applyThemeToDocument sets data-theme and colorScheme on document.documentElement.
  * 4. Portal Theme Inheritance:
@@ -71,7 +71,7 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
     it('Tier 1: Forced dark routes resolve to "dark" even when localStorage is "light"', () => {
       window.localStorage.setItem('undone_theme', 'light');
 
-      const mappedDarkRoutes = ['/notes', '/play', '/explore', '/message', '/studyroom'];
+      const mappedDarkRoutes = ['/notes', '/play', '/message', '/studyroom'];
       for (const route of mappedDarkRoutes) {
         expect(getRoutePolicy(route)).toBe('dark');
         expect(resolveEffectiveTheme(route)).toBe('dark');
@@ -84,8 +84,15 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
       expect(getRoutePolicy('/notes/notebook-123')).toBe('dark');
       expect(resolveEffectiveTheme('/notes/notebook-123')).toBe('dark');
 
-      expect(getRoutePolicy('/explore/tags/react')).toBe('dark');
-      expect(resolveEffectiveTheme('/explore/tags/react')).toBe('dark');
+      expect(getRoutePolicy('/message/room')).toBe('dark');
+      expect(resolveEffectiveTheme('/message/room')).toBe('dark');
+    });
+
+    it('Tier 1: /explore is always light, even when the saved preference is dark', () => {
+      window.localStorage.setItem('undone_theme', 'dark');
+
+      expect(getRoutePolicy('/explore')).toBe('light');
+      expect(resolveEffectiveTheme('/explore')).toBe('light');
     });
 
     it('Tier 2: Unmapped routes respect user saved preference in localStorage', () => {

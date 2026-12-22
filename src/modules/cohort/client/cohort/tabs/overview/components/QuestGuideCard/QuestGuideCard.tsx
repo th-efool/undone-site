@@ -18,6 +18,7 @@ export function QuestGuideCard({ creator, cohortId }: QuestGuideCardProps) {
       <div className={styles.profile}>
         <Image
           src={creator.avatarUrl || '/mock/avatars/a.webp'}
+          unoptimized
           alt=""
           width={64}
           height={64}

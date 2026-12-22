@@ -1,0 +1,105 @@
+/* Holds the torn edge outside the clipped sky, so no hairline of globe shows under it. */
+.stage { position: relative; }
+
+.sky {
+  position: relative;
+  height: 560px;
+  margin-top: 26px;
+  overflow: hidden;
+}
+
+.world {
+  --d: 1480px;
+  --r: 690px;
+  position: absolute;
+  left: 50%;
+  top: 226px;
+  width: var(--d);
+  height: var(--d);
+  margin-left: calc(var(--d) / -2);
+  cursor: grab;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.world:active { cursor: grabbing; }
+
+.disc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.place {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.place button {
+  position: absolute;
+  bottom: calc(var(--r) - 16px);
+  left: 0;
+  display: block;
+  width: 178px;
+  margin-left: -89px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: transform 0.25s;
+}
+
+.place button:hover { transform: scale(1.07); }
+.place button:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; border-radius: 8px; }
+
+.place img {
+  display: block;
+  width: 100%;
+  height: 172px;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform: rotate(var(--tilt));
+  transform-origin: 50% 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  color: var(--blue);
+  font: 600 27px/1 var(--hand);
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-3deg);
+}
+
+.cloudA, .cloudB, .balloon { position: absolute; pointer-events: none; }
+.cloudA { left: 5%; top: 10px; width: 200px; animation: drift 19s ease-in-out infinite alternate; }
+.cloudB { right: 5%; top: 150px; width: 140px; animation: drift 14s ease-in-out infinite alternate-reverse; }
+.balloon { right: 12%; top: 0; width: 118px; animation: float 6s ease-in-out infinite alternate; }
+
+@keyframes drift { to { transform: translateX(46px); } }
+@keyframes float { to { transform: translateY(16px) rotate(2deg); } }
+
+@media (max-width: 768px) {
+  .sky { height: 456px; margin-top: 14px; }
+  .world { --d: 840px; --r: 392px; top: 198px; }
+  .place button { width: 112px; margin-left: -56px; bottom: calc(var(--r) - 11px); }
+  .place img { height: 108px; }
+  .label { width: 104px; font-size: 20px; text-align: center; white-space: normal; }
+  .cloudA { left: -40px; width: 130px; }
+  .cloudB { right: -20px; width: 90px; top: 90px; }
+  .balloon { right: 5%; width: 46px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloudA, .cloudB, .balloon { animation: none; }
+}

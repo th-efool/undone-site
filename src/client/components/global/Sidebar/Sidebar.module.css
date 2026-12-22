@@ -100,7 +100,7 @@
   transform: translateY(-50%) translateX(-24px) !important;
 }
 
-/* Dedicated OLED dark sidebar styling for dark-themed routes (e.g. /explore, /message) */
+/* Dedicated OLED dark sidebar styling for dark-themed routes (e.g. /message) */
 .darkSidebar {
   background: #000000 !important;
   border-right: none !important;

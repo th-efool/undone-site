@@ -45,6 +45,7 @@ export function ExpeditionStatsCard({
             <Image
               key={`${avatarUrl}-${index}`}
               src={avatarUrl}
+              unoptimized
               alt=""
               width={38}
               height={38}

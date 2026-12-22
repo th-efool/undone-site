@@ -1,0 +1,292 @@
+/* One world speed (120px/s) drives everything: sleepers, wheel turns and rods stay in step. */
+.station {
+  --cw: 446px;
+  --ew: 470px;
+  --rail: 316px;
+  --play: paused;
+  position: relative;
+  padding: 84px 0 40px;
+}
+
+.station[data-stage='running'][data-visible] {
+  --play: running;
+}
+
+.head {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  width: 1240px;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+}
+
+.arrows {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  align-self: center;
+}
+
+.arrows button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.arrows button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.line {
+  position: relative;
+  display: flow-root;
+}
+
+/* ── scenery ─────────────────────────── */
+.scene {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--rail) + 22px);
+  overflow: hidden;
+}
+
+.hills,
+.poles,
+.sleepers {
+  position: absolute;
+  left: 0;
+  width: calc(100% + var(--period));
+  background-repeat: repeat-x;
+  animation: slide linear infinite;
+  animation-play-state: var(--play);
+  will-change: transform;
+}
+
+.hills {
+  --period: 1896px;
+  bottom: 22px;
+  height: 130px;
+  background-image: url('/images/explore/world/hills.webp');
+  background-size: 1896px 130px;
+  opacity: 0.42;
+  animation-duration: 95s;
+}
+
+.poles {
+  --period: 460px;
+  bottom: 22px;
+  height: 230px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='230' fill='none' stroke='%2308143d'%3E%3Cpath d='M60 28V230M34 44H86M40 60H80' stroke-width='5' stroke-opacity='.34'/%3E%3Cpath d='M60 42Q290 96 520 42M-400 42Q-170 96 60 42M60 58Q290 116 520 58M-400 58Q-170 116 60 58' stroke-width='1.4' stroke-opacity='.3'/%3E%3C/svg%3E");
+  animation-duration: 7.6s;
+}
+
+.sleepers {
+  --period: 26px;
+  bottom: 9px;
+  height: 9px;
+  background-image: linear-gradient(90deg, var(--ink) 13px, transparent 13px);
+  background-size: 26px 9px;
+  animation-duration: 0.217s;
+}
+
+.railTop {
+  position: absolute;
+  inset: auto 0 18px;
+  height: 4px;
+  background: var(--ink);
+}
+
+@keyframes slide {
+  to { transform: translateX(calc(-1 * var(--period))); }
+}
+
+/* ── the train ───────────────────────── */
+/* rtl makes the scroller start at the engine, with the newest wagon first. */
+.scroller {
+  position: relative;
+  z-index: 2;
+  overflow: auto hidden;
+  direction: rtl;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  /* Room for the steam, which would be cut off at the scroller's edge. */
+  margin-top: -90px;
+  padding-top: 90px;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.train {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: center;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 0 28px 44px;
+  list-style: none;
+  direction: ltr;
+}
+
+.station[data-stage='waiting'] .train {
+  transform: translateX(-112vw);
+}
+
+.station[data-stage='running'] .train {
+  transition: transform 2.8s cubic-bezier(0.1, 0.62, 0.18, 1);
+}
+
+.engine {
+  position: relative;
+  flex: none;
+  width: var(--ew);
+  padding-top: var(--rail);
+}
+
+.engineArt {
+  position: absolute;
+  inset: auto 0 calc(100% - var(--rail));
+  display: block;
+  animation: rock 0.9s ease-in-out infinite;
+  animation-play-state: var(--play);
+}
+
+.engineArt img {
+  display: block;
+  width: 100%;
+}
+
+.engineWheels,
+.wheels {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.wheel,
+.bigWheel,
+.smallWheel {
+  animation: turn linear infinite;
+  animation-play-state: var(--play);
+}
+
+.wheel { animation-duration: 0.84s; }
+.smallWheel { animation-duration: 1.1s; }
+.bigWheel { animation-duration: 1.99s; }
+
+/* Undoes the wheel's rotation, so the rod circles but stays level. */
+.level {
+  animation: turn 1.99s linear infinite reverse;
+  animation-play-state: var(--play);
+}
+
+.piston {
+  animation: piston 1.99s infinite;
+  animation-play-state: var(--play);
+}
+
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes piston {
+  0%, 100% { transform: rotate(0deg); animation-timing-function: ease-out; }
+  25% { transform: rotate(-9deg); animation-timing-function: ease-in; }
+  50% { transform: rotate(0deg); animation-timing-function: ease-out; }
+  75% { transform: rotate(9deg); animation-timing-function: ease-in; }
+}
+
+.steam {
+  position: absolute;
+  left: 76.7%;
+  top: calc(var(--rail) - var(--ew) * 0.42);
+  width: 0;
+  height: 0;
+}
+
+.steam img {
+  position: absolute;
+  left: -46px;
+  bottom: 0;
+  width: 92px;
+  max-width: none;
+  transform-origin: 50% 100%;
+  animation: puff 3.6s linear infinite;
+  animation-delay: calc(var(--i) * -0.9s);
+  animation-play-state: var(--play);
+}
+
+@keyframes puff {
+  0% { opacity: 0; transform: translate(0, 6px) scale(0.25); }
+  12% { opacity: 1; }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(-250px, -92px) scale(2.5); }
+}
+
+.car {
+  flex: none;
+  width: var(--cw);
+  height: var(--rail);
+  margin-right: -3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  animation: rock 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+  animation-play-state: var(--play);
+}
+
+/* The card stands on the deck, just inside the couplings. */
+.car > a {
+  width: calc(var(--cw) * 0.92);
+  margin: 0 auto -1px;
+}
+
+.flatcar {
+  position: relative;
+  display: block;
+}
+
+.flatcar img {
+  display: block;
+  width: 100%;
+}
+
+@keyframes rock {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-1.6px) rotate(0.16deg); }
+  65% { transform: translateY(0.4px) rotate(-0.14deg); }
+}
+
+@media (max-width: 768px) {
+  .station {
+    --cw: 330px;
+    --ew: 340px;
+    --rail: 236px;
+    --tile-title: 1.35rem;
+    padding-top: 56px;
+  }
+
+  .arrows { display: none; }
+  .train { padding-inline: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station * { animation: none; }
+  .steam img { opacity: 0.9; transform: translate(calc(var(--i) * -46px), calc(var(--i) * -16px)) scale(calc(0.7 + var(--i) * 0.3)); }
+}

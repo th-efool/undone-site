@@ -1,0 +1,177 @@
+.section { container-type: inline-size; }
+
+/* --u is one pixel of the 1376 by 900 design, so the whole wall scales together and fits the screen. */
+.room { --w: calc(100cqw / 1376); --u: clamp(var(--w) * 0.86, 100vh / 900, var(--w)); position: relative; box-sizing: border-box; height: calc(900 * var(--u)); overflow: hidden; padding-top: calc(26 * var(--u)); }
+.room h2, .lead { text-align: center; }
+.section .room h2 { font-size: max(40px, 58 * var(--u)); }
+.lead { margin: 6px 24px calc(18 * var(--u)); color: var(--grey); font-size: max(15px, 17 * var(--u)); line-height: 1.45; }
+.waiting { height: calc(502 * var(--u)); }
+/* On a screen too low for the full width, the floor sinks out of view and the heads stay where they are. */
+.people { position: absolute; bottom: calc(353 * (var(--u) - var(--w)) - 80 * var(--u)); left: 0; display: block; width: 100%; height: auto; pointer-events: none; }
+
+.wall {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template: "c main a" auto "d main b" 1fr / calc(258 * var(--u)) calc(730 * var(--u)) calc(258 * var(--u));
+  justify-content: center;
+  gap: calc(14 * var(--u)) calc(34 * var(--u));
+  padding: 0 calc(31 * var(--u));
+}
+.centre { grid-area: main; min-width: 0; }
+
+.frame {
+  display: block;
+  box-sizing: border-box;
+  padding: calc(7 * var(--u));
+  border: 2px solid var(--ink);
+  background: linear-gradient(135deg, #e6b655, #b98228 45%, #dca945);
+  box-shadow: 0 6px 12px rgb(8 20 61 / 18%);
+}
+.screen { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; outline: 2px solid var(--ink); background: var(--ink); }
+.player, .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.room .still { position: absolute; inset: 0; }
+
+
+/* The frame hangs still and the clips slide through it. Each is `--clip` of the frame wide and 16:9, the rest shows its neighbours. */
+.reel { --clip: 85%; position: relative; aspect-ratio: 16 / 7.65; overflow: hidden; background: #000; }
+.slide { position: absolute; inset: 0 calc((100% - var(--clip)) / 2); display: grid; place-items: center; overflow: hidden; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+.reel[data-held] .slide { transition: none; }
+.gone { visibility: hidden; }
+
+.touch { position: absolute; inset: 0; width: 100%; border: 0; background: none; cursor: grab; touch-action: pan-y; }
+.touch:active { cursor: grabbing; }
+.touch:focus-visible { outline: 4px solid var(--mustard); outline-offset: -4px; }
+.play { position: relative; display: grid; width: 70px; height: 70px; place-items: center; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 50%; background: rgb(14 14 20 / 0.78); color: #fff; transition: transform 0.2s ease; }
+.play svg { width: 30px; height: 30px; margin-left: 4px; }
+.reel:hover .play { transform: scale(1.07); }
+
+/* The feed's player (/play), at the size of a painting. */
+.stage { --violet: #5430ff; box-sizing: border-box; padding-top: calc(11 * var(--u)); outline: 2px solid var(--ink); background: #000; color: #fff; font-family: var(--sans); }
+.dashes { display: flex; justify-content: center; gap: 6px; }
+.dashes button { position: relative; width: 24px; height: 4px; padding: 0; border: 0; border-radius: 9px; background: rgb(255 255 255 / 0.2); cursor: pointer; }
+.dashes button::before { position: absolute; inset: -10px -3px; content: ''; }
+.dashes button:hover { background: rgb(255 255 255 / 0.45); }
+.dashes button[aria-current] { background: var(--violet); box-shadow: 0 0 10px rgb(84 48 255 / 0.65); }
+
+.head { display: flex; align-items: center; justify-content: center; gap: 11px; height: calc(56 * var(--u)); padding: 0 10px; }
+.head p { margin: 0; }
+.lesson { min-width: 0; text-align: right; }
+.stage .lesson h3 { overflow: hidden; margin: 0 0 2px; color: #fff; font: 600 max(16px, 17 * var(--u))/1.25 var(--sans); letter-spacing: -0.015em; text-overflow: ellipsis; white-space: nowrap; }
+.source { display: flex; align-items: center; justify-content: flex-end; color: #94a3b8; font-size: 12px; line-height: 1.3; white-space: nowrap; }
+.source span { color: #cbd5e1; font-size: 12px; }
+.source > div { flex: none; gap: 5px; }
+.source svg { color: #ef4444; }
+.source i { width: 3px; height: 3px; margin: 0 5px; border-radius: 50%; background: #64748b; }
+.course { display: flex; min-width: 0; max-width: 48%; flex: none; align-items: center; gap: 9px; padding-left: 11px; border-left: 1px solid rgb(255 255 255 / 0.16); }
+.ring { display: grid; width: 32px; height: 32px; flex: none; place-items: center; box-sizing: border-box; border: 3px solid rgb(255 255 255 / 0.12); border-radius: 50%; }
+.course p { min-width: 0; font-size: 12px; line-height: 1.3; }
+.course b { display: block; font-size: 14px; }
+.course p span { display: block; overflow: hidden; color: #94a3b8; text-overflow: ellipsis; white-space: nowrap; }
+
+.stage input { margin: 0; appearance: none; background: none; cursor: pointer; }
+.stage input::-webkit-slider-thumb { width: 12px; height: 12px; appearance: none; border: 0; border-radius: 50%; background: #fff; }
+.stage input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+.stage .timeline { display: block; width: 85%; margin: 0 auto; height: 14px; background: linear-gradient(90deg, var(--violet) var(--done), rgb(255 255 255 / 0.16) 0) top / 100% 5px no-repeat; }
+.timeline::-webkit-slider-thumb { margin-top: -9px; opacity: 0; }
+.timeline::-moz-range-thumb { opacity: 0; transform: translateY(-4px); }
+.timeline:hover::-webkit-slider-thumb, .timeline:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.timeline:hover::-moz-range-thumb, .timeline:focus-visible::-moz-range-thumb { opacity: 1; }
+.stage .timeline:disabled { cursor: default; }
+.timeline:disabled::-webkit-slider-thumb { opacity: 0; }
+
+.dock { display: flex; align-items: center; justify-content: center; gap: 10px; height: calc(46 * var(--u)); padding-bottom: calc(8 * var(--u)); }
+.dock > * { box-sizing: border-box; height: 38px; padding: 0 13px; border: 1px solid rgb(255 255 255 / 0.22); border-radius: 99px; background: #000; color: #fff; }
+.dock button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #fff; font: 500 13px/1 var(--sans); cursor: pointer; }
+.dock > button:hover { border-color: var(--violet); background: var(--violet); }
+.dock svg { width: 17px; height: 17px; }
+.volume { display: flex; align-items: center; gap: 10px; }
+.volume button { height: 100%; padding: 0; border: 0; background: none; }
+.volume input { width: 84px; height: 14px; background: linear-gradient(90deg, var(--violet) var(--done), rgb(255 255 255 / 0.2) 0); clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%); }
+
+.stage:fullscreen { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }
+.stage:fullscreen .reel { --clip: min(85vw, (100vh - 150px) * 16 / 9); width: 100vw; height: calc(var(--clip) * 9 / 16); aspect-ratio: auto; }
+.stage:fullscreen .timeline { width: min(85vw, (100vh - 150px) * 16 / 9); }
+.stage:fullscreen .head, .stage:fullscreen .dock { height: 62px; padding-bottom: 0; }
+.stage button:focus-visible, .stage input:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.stage .touch:focus-visible { outline-offset: -4px; }
+
+
+.under { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: calc(14 * var(--u)); }
+.plaque { box-sizing: border-box; display: block; width: max(290px, 310 * var(--u)); padding: calc(8 * var(--u)) 14px; border: 2px solid var(--ink); border-radius: 5px; background: linear-gradient(160deg, #f0c468, #dba53c); color: var(--ink); font-size: max(13px, 14 * var(--u)); line-height: 1.35; text-align: center; text-decoration: none; }
+.plaque b { display: block; font-size: max(16px, 17 * var(--u)); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.facts, .facts > span { display: flex; align-items: center; justify-content: center; gap: 4px 12px; }
+.facts { flex-wrap: wrap; margin-top: 3px; }
+.facts > span { gap: 6px; }
+.facts img { width: 22px; height: 22px; border-width: 1.5px; }
+.plaque strong { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 3px; color: var(--blue); font-weight: 700; }
+.plaque:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+.swipe { width: calc(96 * var(--u)); padding: 0; border: 0; background: none; color: var(--ink); font: 700 24px/1 var(--hand); text-align: center; cursor: pointer; }
+.swipe img { display: block; width: 100%; height: auto; margin-bottom: 4px; animation: point 1.8s ease-in-out infinite; }
+@keyframes point { 50% { transform: translateX(8px); } }
+
+.sides { display: contents; list-style: none; }
+.sides li { min-width: 0; }
+.sides li[data-step='1'] { grid-area: a; }
+.sides li[data-step='2'] { grid-area: b; }
+.sides li[data-step='-1'] { grid-area: c; }
+.sides li[data-step='-2'] { grid-area: d; }
+.sides button { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 400 max(13px, 14 * var(--u))/1.35 var(--sans); text-align: center; cursor: pointer; }
+.sides .frame { transition: transform 0.2s ease; }
+.sides button:hover .frame { transform: translateY(-4px); }
+.caption { display: block; min-height: max(56px, 62 * var(--u)); margin-top: calc(7 * var(--u)); } /* Room for a name on two lines, so the frames below never hop. */
+.caption small span { display: inline-block; white-space: pre; }
+.caption b { display: -webkit-box; overflow: hidden; font-size: max(14px, 16 * var(--u)); font-weight: 800; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.caption em { margin-right: 6px; color: var(--blue); font: 700 max(17px, 20 * var(--u))/1 var(--hand); white-space: nowrap; }
+.caption small { color: var(--grey); font-size: 13px; }
+.caption small strong { color: var(--blue); font-weight: 800; }
+
+.plaque:focus-visible, .swipe:focus-visible, .sides button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+/* Too narrow for three columns: the big frame, then its four neighbours in a row. */
+@container (max-width: 1150px) {
+  .room { --u: var(--w); height: auto; padding: 40px 0 calc(365 * var(--u)); }
+  .lead { margin-bottom: 22px; }
+  .waiting { height: 80cqw; }
+  .wall { grid-template: "main main main main" auto "a b c d" auto / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 24px 16px; padding: 0 28px; }
+  .centre { width: 84%; max-width: 720px; margin: 0 auto; }
+  .plaque { width: 310px; padding-block: 9px; }
+  .stage { padding-top: 12px; }
+  .head { height: 60px; }
+  .dock { height: 54px; padding-bottom: 4px; }
+  .swipe { width: 96px; }
+  .frame { padding: 6px; }
+  .caption { min-height: 0; margin-top: 8px; }
+  .caption small span:nth-last-child(2) { display: none; } /* The number of lessons: no room, and the plaque has it. */
+  .sides .frame { padding: 4px; }
+  .under { margin-top: 16px; }
+}
+
+@container (max-width: 600px) {
+  .room { padding: 32px 0 176px; }
+  .wall { grid-template: "main main" auto "a b" auto "c d" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 18px 14px; padding: 0 16px; }
+  .centre { width: 100%; max-width: none; }
+  .play { width: 60px; height: 60px; }
+  .reel { --clip: 100%; aspect-ratio: 16 / 9; }
+  .stage .timeline { width: 100%; }
+  .under { gap: 10px; }
+  .head { height: auto; flex-direction: column; gap: 4px; padding: 10px 12px; }
+  .lesson { max-width: 100%; text-align: center; }
+  .source { justify-content: center; }
+  .course { max-width: 100%; padding: 0; border: 0; }
+  .ring { display: none; }
+  .course p { display: flex; gap: 7px; }
+  .course b { font-size: 12px; }
+  .dock { gap: 6px; }
+  .dock > * { height: 40px; padding: 0 11px; }
+  .volume input { width: 46px; }
+  .plaque { flex: 1; width: auto; min-width: 0; padding-inline: 10px; }
+  .swipe { width: 72px; }
+  .people { right: 0; left: auto; width: 700px; max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe img { animation: none; }
+  .slide, .sides .frame, .play { transition: none; }
+}

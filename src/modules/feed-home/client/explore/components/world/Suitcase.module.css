@@ -1,0 +1,78 @@
+.section { container-type: inline-size; }
+
+/* --u is one pixel of the 1376 by 900 design, so everything scales together and fits the screen. */
+.room {
+  --u: clamp(100cqw / 1376 * 0.8, 100vh / 900, 100cqw / 1376);
+  display: grid;
+  grid-template: "head head" auto "case panel" auto / calc(920 * var(--u)) calc(322 * var(--u));
+  justify-content: center;
+  align-items: center;
+  gap: calc(6 * var(--u)) calc(54 * var(--u));
+  padding: calc(46 * var(--u)) 0;
+}
+
+.head { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; }
+.section .head h2 { font-size: max(40px, 58 * var(--u)); }
+.head p { margin: 8px 0 0; color: var(--grey); font-size: max(15px, 17 * var(--u)); line-height: 1.45; }
+.head .count { color: var(--blue); font: 700 max(24px, 28 * var(--u))/1 var(--hand); }
+.count b { font-size: 1.5em; }
+.count button { padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Rows of six and five, like a honeycomb. */
+.case {
+  grid-area: case;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-content: center;
+  aspect-ratio: 1494 / 973;
+  margin: 0;
+  padding: 10.6% 5.2% 3.4%;
+  background: url(/images/explore/world/suitcase.webp) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 14px 14px rgb(8 20 61 / 0.18));
+  list-style: none;
+}
+.case li { grid-column: span 2; margin: -2.4% 3.5%; }
+.case li:nth-child(11n + 7) { grid-column: 2 / span 2; }
+
+.case button { display: block; width: 100%; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.case button:hover { transform: scale(1.07); }
+.case button[data-empty] { opacity: 0.7; }
+.case button[aria-pressed='true'] { opacity: 1; outline: 3px solid #fffaf0; outline-offset: 3px; }
+.case button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+
+.panel { grid-area: panel; scroll-margin: 20px; }
+.about { text-align: center; }
+.big { display: block; width: calc(150 * var(--u)); margin: 0 auto calc(12 * var(--u)); }
+.panel h3 { margin: 0; font: 600 max(24px, 30 * var(--u))/1.1 var(--serif); }
+.panel p { margin: 8px 0 0; color: var(--grey); font-size: max(14px, 16 * var(--u)); line-height: 1.45; text-wrap: balance; }
+.panel p b { color: var(--ink); }
+.tiles { --tile-title: 1.3rem; display: grid; gap: calc(12 * var(--u)); margin-top: calc(18 * var(--u)); }
+
+.make, .all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 0; border-radius: 24px; font: 700 15px var(--sans); cursor: pointer; }
+.make { margin-top: 16px; padding: 0 26px; background: var(--ink); color: #fff; text-decoration: none; }
+.all { background: none; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
+.make:focus-visible, .all:focus-visible, .count button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+/* Too narrow for the panel beside it. */
+@container (max-width: 1100px) {
+  .room { --u: 1px; grid-template: "head" auto "case" auto "panel" auto / minmax(0, 860px); gap: 24px; padding: 48px 28px; }
+  .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 28px; }
+  .tiles { grid-template-columns: 1fr 1fr; margin: 0; }
+  .all { grid-column: 1 / -1; }
+  .big { width: 130px; }
+}
+
+@container (max-width: 600px) {
+  .room { gap: 18px; padding: 40px 16px; }
+  .section .head h2 { font-size: 42px; }
+  .case { display: flex; flex-wrap: wrap; justify-content: center; aspect-ratio: 800 / 1258; padding: 13.5% 5.5% 4%; background-image: url(/images/explore/world/suitcase-tall.webp); }
+  .case li, .case li:nth-child(11n + 7) { flex: none; width: 23%; margin: 0 1%; }
+  .panel { display: block; }
+  .about { display: flex; align-items: center; gap: 16px; text-align: left; }
+  .big { flex: none; width: 104px; margin: 0; }
+  .panel p { text-wrap: wrap; }
+  .tiles { grid-template-columns: 1fr; margin-top: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .case button { transition: none; } }
