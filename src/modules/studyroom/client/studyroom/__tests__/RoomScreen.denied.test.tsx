@@ -116,11 +116,12 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
     });
 
     expect(screen.getByTestId('room-denied-stage')).toBeTruthy();
-    expect(screen.getByText('Study Room is Full')).toBeTruthy();
+    expect(screen.getByText('This room is full')).toBeTruthy();
     expect(
-      screen.getByText(/This room has reached its maximum seat capacity/i)
+      screen.getByText(/Every seat is taken/)
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Browse Study Rooms/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See other rooms' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('renders honest closed card when eligibilityReason is ROOM_CLOSED', async () => {
@@ -153,8 +154,8 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
     });
 
     expect(screen.getByTestId('room-denied-stage')).toBeTruthy();
-    expect(screen.getByText('Study Room is Closed')).toBeTruthy();
-    expect(screen.getByText(/This room has been closed or archived by the host/i)).toBeTruthy();
+    expect(screen.getByText('This room is closed')).toBeTruthy();
+    expect(screen.getByText(/The host has closed it/)).toBeTruthy();
   });
 
   it('renders enrollment required card when eligibilityReason is ENROLLMENT_REQUIRED', async () => {
@@ -188,7 +189,7 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
     });
 
     expect(screen.getByTestId('room-denied-stage')).toBeTruthy();
-    expect(screen.getByText('Cohort Enrollment Required')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /View Cohort/i })).toBeTruthy();
+    expect(screen.getByText('For cohort members')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View the cohort' })).toBeTruthy();
   });
 });

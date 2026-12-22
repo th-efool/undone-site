@@ -1,8 +1,7 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { X, Loader2, Shield, UserMinus, ArrowRightLeft, History, Settings } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   STUDY_ROOM_LIMITS,
   type RoomStatus,
@@ -13,8 +12,9 @@ import {
   type RoomAuditEntryDTO,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import RoomInvitePanel from './RoomInvitePanel';
-import { SheetHandle, useVisualViewport } from '../mobile/Sheet';
-import sheet from '../mobile/Sheet.module.css';
+import { parseTags } from '../utils/parseTags';
+import { Sheet } from './Sheet';
+import ui from './ui.module.css';
 import styles from './RoomSettingsModal.module.css';
 
 export interface RoomSettingsModalProps {
@@ -35,9 +35,81 @@ export interface RoomSettingsModalProps {
   };
   onUpdated?: (updated: { revision: number; status?: RoomStatus }) => void;
   isOwner?: boolean;
+  /** People in the room now, offered by name when giving out a role or the room itself. */
+  people?: { userId: string; name: string }[];
 }
 
 type TabKey = 'settings' | 'controllers' | 'transfer' | 'audit';
+
+const STATUS_COPY: Record<RoomStatus, string> = {
+  DRAFT: 'Draft. Only you can see it.',
+  OPEN: 'Open. People can join.',
+  CLOSED: 'Closed. Nobody can join.',
+  ARCHIVED: 'Archived. Hidden from everyone.',
+};
+
+const LIFECYCLE: Record<RoomStatus, readonly { action: LifecycleAction; label: string; danger?: boolean }[]> = {
+  DRAFT: [{ action: 'PUBLISH', label: 'Open room' }],
+  OPEN: [{ action: 'CLOSE', label: 'Close room', danger: true }],
+  CLOSED: [
+    { action: 'REOPEN', label: 'Reopen room' },
+    { action: 'ARCHIVE', label: 'Archive room', danger: true },
+  ],
+  ARCHIVED: [{ action: 'RESTORE', label: 'Restore room' }],
+};
+
+/** 'ROOM_SETTINGS_UPDATED' reads as 'Room settings updated'. */
+function readable(action: string): string {
+  const words = action.toLowerCase().replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Picks someone in the room by name, or takes a user ID for someone who is not here. */
+function PersonField({
+  label,
+  people,
+  value,
+  onChange,
+}: {
+  label: string;
+  people: { userId: string; name: string }[];
+  value: string;
+  onChange: (userId: string) => void;
+}) {
+  const [typing, setTyping] = useState(people.length === 0);
+  return (
+    <>
+      {people.length > 0 && (
+        <label className={ui.field}>
+          {label}
+          <select
+            className={ui.input}
+            value={typing ? 'other' : value}
+            onChange={(e) => {
+              const isOther = e.target.value === 'other';
+              setTyping(isOther);
+              onChange(isOther ? '' : e.target.value);
+            }}
+          >
+            <option value="">Choose a person</option>
+            {people.map((person) => (
+              <option key={person.userId} value={person.userId}>
+                {person.name}
+              </option>
+            ))}
+            <option value="other">Someone who is not here</option>
+          </select>
+        </label>
+      )}
+      {typing && (
+        <label className={ui.field}>
+          User ID
+          <input type="text" className={ui.input} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
+        </label>
+      )}
+    </>
+  );
+}
 
 export function RoomSettingsModal({
   isOpen,
@@ -45,16 +117,15 @@ export function RoomSettingsModal({
   room,
   onUpdated,
   isOwner = true,
+  people = [],
 }: RoomSettingsModalProps) {
-  const overlayRef = useRef<HTMLDivElement>(null);
-  useVisualViewport(overlayRef, isOpen);
   const [activeTab, setActiveTab] = useState<TabKey>('settings');
 
   // Settings form state
   const [title, setTitle] = useState(room.title);
   const [description, setDescription] = useState(room.description || '');
   const [listing, setListing] = useState<RoomListing>(room.listing);
-  const [capacity, setCapacity] = useState(room.capacity);
+  const [capacity, setCapacity] = useState(String(room.capacity));
   const [tagsInput, setTagsInput] = useState(room.tags.join(', '));
   const [rules, setRules] = useState(room.rules || '');
   const [currentRevision, setCurrentRevision] = useState(room.revision);
@@ -133,6 +204,14 @@ export function RoomSettingsModal({
 
   if (!isOpen) return null;
 
+  const nameOf = (userId: string) => people.find((person) => person.userId === userId)?.name ?? userId;
+  const tabs: readonly { id: TabKey; label: string }[] = [
+    { id: 'settings', label: 'Room' },
+    { id: 'controllers', label: 'Helpers' },
+    ...(isOwner ? [{ id: 'transfer' as const, label: 'Owner' }] : []),
+    { id: 'audit', label: 'History' },
+  ];
+
   const handleSaveSettings = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -142,12 +221,6 @@ export function RoomSettingsModal({
       setErrorMessage('Room title cannot be empty.');
       return;
     }
-
-    const tags = tagsInput
-      .split(',')
-      .map((t) => t.trim().replace(/^#/, ''))
-      .filter(Boolean)
-      .slice(0, STUDY_ROOM_LIMITS.TAGS_MAX_COUNT);
 
     setIsSubmitting(true);
 
@@ -160,9 +233,9 @@ export function RoomSettingsModal({
           title: cleanTitle,
           description: description.trim() || null,
           listing,
-          capacity,
+          capacity: Number(capacity) || room.capacity,
           rules: rules.trim() || null,
-          tags,
+          tags: parseTags(tagsInput),
         }),
       });
 
@@ -175,7 +248,7 @@ export function RoomSettingsModal({
       }
 
       setCurrentRevision(data.revision);
-      setSuccessMessage('Settings updated successfully.');
+      setSuccessMessage('Saved.');
       setIsSubmitting(false);
 
       if (onUpdated) {
@@ -213,7 +286,7 @@ export function RoomSettingsModal({
 
       setCurrentStatus(data.status);
       setCurrentRevision(data.revision);
-      setSuccessMessage(`Room status changed to ${data.status}.`);
+      setSuccessMessage(STATUS_COPY[data.status as RoomStatus] ?? 'Saved.');
       setIsLifecycleLoading(false);
 
       if (onUpdated) {
@@ -243,7 +316,7 @@ export function RoomSettingsModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to assign controller');
 
-      setSuccessMessage(`Assigned ${target} as ${newControllerRole}.`);
+      setSuccessMessage(`${nameOf(target)} is now a ${newControllerRole.toLowerCase()}.`);
       setNewControllerUserId('');
       void loadControllers();
     } catch (err: unknown) {
@@ -264,7 +337,7 @@ export function RoomSettingsModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to revoke controller');
 
-      setSuccessMessage('Controller revoked.');
+      setSuccessMessage('Role removed.');
       void loadControllers();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to revoke controller');
@@ -293,7 +366,7 @@ export function RoomSettingsModal({
       if (!res.ok) throw new Error(data.error || 'Failed to propose ownership transfer');
 
       setPendingTransferId(data.transfer?.id || 'pending');
-      setSuccessMessage(`Ownership transfer proposal sent to ${recipient}.`);
+      setSuccessMessage(`Offered to ${nameOf(recipient)}. They need to accept it.`);
       setTransferRecipientId('');
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to propose transfer');
@@ -316,7 +389,7 @@ export function RoomSettingsModal({
       if (!res.ok) throw new Error(data.error || 'Failed to cancel ownership transfer');
 
       setPendingTransferId(null);
-      setSuccessMessage('Ownership transfer proposal cancelled.');
+      setSuccessMessage('Offer withdrawn.');
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to cancel transfer');
     } finally {
@@ -325,404 +398,252 @@ export function RoomSettingsModal({
   };
 
   return (
-    <div
-      ref={overlayRef}
-      className={`${styles.overlay} ${sheet.overlay}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="room-settings-title"
+    <Sheet
+      title="Manage room"
+      variant="dialog"
+      tall
+      onClose={onClose}
+      footer={
+        activeTab === 'settings' && (
+          <button
+            type="button"
+            className={ui.primary}
+            onClick={() => void handleSaveSettings()}
+            disabled={isSubmitting || isLifecycleLoading}
+          >
+            {isSubmitting ? 'Saving' : 'Save'}
+          </button>
+        )
+      }
     >
-      <div className={`${styles.modal} ${sheet.panel}`}>
-        <SheetHandle onClose={onClose} />
-        <div className={styles.header}>
-          <div>
-            <h2 id="room-settings-title" className={styles.title}>
-              Manage Room Settings
-            </h2>
-            <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>
-              Revision {currentRevision}
-            </span>
-          </div>
+      <div className={ui.segments} role="tablist" aria-label="Manage room">
+        {tabs.map(({ id, label }) => (
           <button
-            type="button"
-            className={styles.closeButton}
-            onClick={onClose}
-            aria-label="Close dialog"
-            disabled={isSubmitting || isLifecycleLoading}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className={styles.tabsBar} role="tablist">
-          <button
+            key={id}
             type="button"
             role="tab"
-            aria-selected={activeTab === 'settings'}
-            className={`${styles.tabBtn} ${activeTab === 'settings' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('settings')}
+            aria-selected={activeTab === id}
+            onClick={() => {
+              setErrorMessage(null);
+              setSuccessMessage(null);
+              setActiveTab(id);
+            }}
           >
-            <Settings size={14} style={{ display: 'inline', marginRight: 4 }} />
-            General
+            {label}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'controllers'}
-            className={`${styles.tabBtn} ${activeTab === 'controllers' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('controllers')}
-          >
-            <Shield size={14} style={{ display: 'inline', marginRight: 4 }} />
-            Controllers
-          </button>
-          {isOwner && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'transfer'}
-              className={`${styles.tabBtn} ${activeTab === 'transfer' ? styles.tabBtnActive : ''}`}
-              onClick={() => setActiveTab('transfer')}
-            >
-              <ArrowRightLeft size={14} style={{ display: 'inline', marginRight: 4 }} />
-              Transfer
-            </button>
-          )}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'audit'}
-            className={`${styles.tabBtn} ${activeTab === 'audit' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('audit')}
-          >
-            <History size={14} style={{ display: 'inline', marginRight: 4 }} />
-            Audit Log
-          </button>
-        </div>
-
-        <div className={styles.body}>
-          {errorMessage && !actionFailure && <div className={styles.errorBanner}>{errorMessage}</div>}
-          {successMessage && <div className={styles.successBanner}>{successMessage}</div>}
-
-          {/* TAB 1: GENERAL SETTINGS & LIFECYCLE */}
-          {activeTab === 'settings' && (
-            <>
-              {/* Lifecycle State Controls */}
-              <div className={styles.lifecycleSection}>
-                <div className={styles.lifecycleHeader}>
-                  <span className={styles.label}>Lifecycle Status</span>
-                  <span className={styles.lifecycleStatus}>{currentStatus}</span>
-                </div>
-                <div className={styles.lifecycleActions}>
-                  {currentStatus === 'DRAFT' && (
-                    <button
-                      type="button"
-                      className={styles.actionBtn}
-                      onClick={() => handleLifecycleAction('PUBLISH')}
-                      disabled={isLifecycleLoading || isSubmitting}
-                    >
-                      Publish Room (Open)
-                    </button>
-                  )}
-                  {currentStatus === 'OPEN' && (
-                    <button
-                      type="button"
-                      className={`${styles.actionBtn} ${styles.dangerBtn}`}
-                      onClick={() => handleLifecycleAction('CLOSE')}
-                      disabled={isLifecycleLoading || isSubmitting}
-                    >
-                      Close Room
-                    </button>
-                  )}
-                  {currentStatus === 'CLOSED' && (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.actionBtn}
-                        onClick={() => handleLifecycleAction('REOPEN')}
-                        disabled={isLifecycleLoading || isSubmitting}
-                      >
-                        Reopen Room
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.actionBtn} ${styles.dangerBtn}`}
-                        onClick={() => handleLifecycleAction('ARCHIVE')}
-                        disabled={isLifecycleLoading || isSubmitting}
-                      >
-                        Archive Room
-                      </button>
-                    </>
-                  )}
-                  {currentStatus === 'ARCHIVED' && (
-                    <button
-                      type="button"
-                      className={styles.actionBtn}
-                      onClick={() => handleLifecycleAction('RESTORE')}
-                      disabled={isLifecycleLoading || isSubmitting}
-                    >
-                      Restore to Closed
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Title */}
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Room Title</label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={title}
-                  maxLength={STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH}
-                  onChange={(e) => setTitle(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {/* Atmosphere / Description */}
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Atmosphere & Goals</label>
-                <textarea
-                  className={styles.textarea}
-                  value={description}
-                  maxLength={STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {room.listing === 'PRIVATE' && listing === 'PRIVATE' && (
-                <RoomInvitePanel roomSlug={room.slug} />
-              )}
-
-              {/* Listing & Capacity */}
-              <div className={styles.row}>
-                <div className={styles.formGroup}>
-                  <label className={styles.label}>Listing</label>
-                  <select
-                    className={styles.select}
-                    value={listing}
-                    onChange={(e) => setListing(e.target.value as RoomListing)}
-                    disabled={isSubmitting}
-                  >
-                    <option value="LISTED">Listed</option>
-                    <option value="UNLISTED">Unlisted (anyone with the link)</option>
-                    <option value="PRIVATE">Private (invite link only)</option>
-                  </select>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.label}>Capacity (Seats)</label>
-                  <input
-                    type="number"
-                    min={STUDY_ROOM_LIMITS.CAPACITY_MIN}
-                    max={STUDY_ROOM_LIMITS.CAPACITY_MAX}
-                    className={styles.input}
-                    value={capacity}
-                    onChange={(e) => setCapacity(parseInt(e.target.value, 10) || STUDY_ROOM_LIMITS.CAPACITY_DEFAULT)}
-                    disabled={isSubmitting}
-                  />
-                </div>
-              </div>
-
-              {/* Tags */}
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Tags (comma-separated)</label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {/* Rules */}
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Room Etiquette / Rules</label>
-                <textarea
-                  className={styles.textarea}
-                  value={rules}
-                  placeholder="e.g. Mic muted by default, quiet focus only"
-                  maxLength={STUDY_ROOM_LIMITS.RULES_MAX_LENGTH}
-                  onChange={(e) => setRules(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-            </>
-          )}
-
-          {/* TAB 2: CONTROLLER DELEGATION */}
-          {activeTab === 'controllers' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className={styles.inlineForm}>
-                <div className={styles.formGroup}>
-                  <label className={styles.label}>Assign User as Controller</label>
-                  <input
-                    type="text"
-                    className={styles.input}
-                    placeholder="User ID or username"
-                    value={newControllerUserId}
-                    onChange={(e) => setNewControllerUserId(e.target.value)}
-                  />
-                </div>
-                <div className={`${styles.formGroup} ${styles.roleGroup}`}>
-                  <label className={styles.label}>Role</label>
-                  <select
-                    className={styles.select}
-                    value={newControllerRole}
-                    onChange={(e) => setNewControllerRole(e.target.value as DelegatedRoomRole)}
-                  >
-                    <option value="HOST">Host</option>
-                    <option value="MODERATOR">Moderator</option>
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  className={styles.primaryBtn}
-                  onClick={() => void handleAssignController()}
-                  disabled={!newControllerUserId.trim() || isSubmitting}
-                >
-                  Assign
-                </button>
-              </div>
-
-              <span className={styles.label}>Active Delegated Controllers</span>
-              {loadingControllers ? (
-                <div className={styles.emptyText}>Loading controllers...</div>
-              ) : controllers.length === 0 ? (
-                <div className={styles.emptyText}>No delegated controllers assigned yet.</div>
-              ) : (
-                <ul className={styles.itemList}>
-                  {controllers.map((c) => (
-                    <li key={c.userId} className={styles.itemCard}>
-                      <div className={styles.itemInfo}>
-                        <span className={styles.itemTitle}>
-                          {c.name || c.username || c.userId}
-                        </span>
-                        <span className={styles.itemSubtitle}>
-                          Assigned {new Date(c.assignedAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className={styles.pillBadge}>{c.role}</span>
-                        {isOwner && (
-                          <button
-                            type="button"
-                            className={styles.actionBtn}
-                            onClick={() => void handleRevokeController(c.userId)}
-                            title="Revoke controller"
-                          >
-                            <UserMinus size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {/* TAB 3: OWNERSHIP TRANSFER */}
-          {activeTab === 'transfer' && isOwner && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <p style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.7)', margin: 0 }}>
-                Transfer ownership of this room to another registered user. Once accepted, you will relinquish owner privileges.
-              </p>
-
-              {pendingTransferId ? (
-                <div className={styles.itemCard}>
-                  <div className={styles.itemInfo}>
-                    <span className={styles.itemTitle}>Transfer Proposal Pending</span>
-                    <span className={styles.itemSubtitle}>Waiting for recipient to accept</span>
-                  </div>
-                  <button
-                    type="button"
-                    className={`${styles.actionBtn} ${styles.dangerBtn}`}
-                    onClick={() => void handleCancelTransfer()}
-                    disabled={isSubmitting}
-                  >
-                    Cancel Proposal
-                  </button>
-                </div>
-              ) : (
-                <div className={styles.inlineForm}>
-                  <div className={styles.formGroup}>
-                    <label className={styles.label}>New Owner User ID</label>
-                    <input
-                      type="text"
-                      className={styles.input}
-                      placeholder="Recipient User ID"
-                      value={transferRecipientId}
-                      onChange={(e) => setTransferRecipientId(e.target.value)}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    onClick={() => void handleProposeTransfer()}
-                    disabled={!transferRecipientId.trim() || isSubmitting}
-                  >
-                    Propose Transfer
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 4: AUDIT LOG */}
-          {activeTab === 'audit' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <span className={styles.label}>Recent Management History</span>
-              {loadingAudit ? (
-                <div className={styles.emptyText}>Loading audit log...</div>
-              ) : auditLogs.length === 0 ? (
-                <div className={styles.emptyText}>No audit entries recorded yet.</div>
-              ) : (
-                <ul className={styles.itemList}>
-                  {auditLogs.map((log) => (
-                    <li key={log.id} className={styles.itemCard}>
-                      <div className={styles.itemInfo}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span className={styles.pillBadge}>{log.action}</span>
-                          <span className={styles.itemTitle}>{log.actorName || log.actorId}</span>
-                        </div>
-                        <span className={styles.itemSubtitle}>
-                          {new Date(log.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className={styles.footer}>
-          <button
-            type="button"
-            className={styles.secondaryBtn}
-            onClick={onClose}
-            disabled={isSubmitting || isLifecycleLoading}
-          >
-            Close
-          </button>
-          {activeTab === 'settings' && (
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              onClick={handleSaveSettings}
-              disabled={isSubmitting || isLifecycleLoading}
-            >
-              {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : 'Save Settings'}
-            </button>
-          )}
-        </div>
+        ))}
       </div>
-    </div>
+
+      {errorMessage && !actionFailure && (
+        <p className={ui.error} role="alert">
+          {errorMessage}
+        </p>
+      )}
+      {successMessage && (
+        <p className={styles.success} role="status">
+          {successMessage}
+        </p>
+      )}
+
+      {activeTab === 'settings' && (
+        <div className={styles.fields}>
+          <label className={ui.field}>
+            Name
+            <input
+              type="text"
+              className={ui.input}
+              value={title}
+              maxLength={STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={isSubmitting}
+            />
+          </label>
+          <label className={ui.field}>
+            Who can join
+            <select
+              className={ui.input}
+              value={listing}
+              onChange={(e) => setListing(e.target.value as RoomListing)}
+              disabled={isSubmitting}
+            >
+              <option value="LISTED">Everyone</option>
+              <option value="UNLISTED">Anyone with the link</option>
+              <option value="PRIVATE">Invited people only</option>
+            </select>
+          </label>
+          {room.listing === 'PRIVATE' && listing === 'PRIVATE' && <RoomInvitePanel roomSlug={room.slug} />}
+          <label className={ui.field}>
+            What is it for?
+            <textarea
+              className={ui.input}
+              value={description}
+              maxLength={STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isSubmitting}
+            />
+          </label>
+          <label className={ui.field}>
+            House rules
+            <textarea
+              className={ui.input}
+              value={rules}
+              placeholder="Quiet focus only, breaks in chat"
+              maxLength={STUDY_ROOM_LIMITS.RULES_MAX_LENGTH}
+              onChange={(e) => setRules(e.target.value)}
+              disabled={isSubmitting}
+            />
+          </label>
+          <div className={`${ui.inline} ${styles.seatsRow}`}>
+            <label className={ui.field}>
+              Seats
+              <input
+                type="number"
+                inputMode="numeric"
+                min={STUDY_ROOM_LIMITS.CAPACITY_MIN}
+                max={STUDY_ROOM_LIMITS.CAPACITY_MAX}
+                className={ui.input}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                disabled={isSubmitting}
+              />
+            </label>
+            <label className={ui.field}>
+              Tags, separated by commas
+              <input
+                type="text"
+                className={ui.input}
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                disabled={isSubmitting}
+              />
+            </label>
+          </div>
+
+          <section className={styles.lifecycle} aria-label="Room status">
+            <p className={ui.note}>{STATUS_COPY[currentStatus]}</p>
+            <div className={ui.inline}>
+              {LIFECYCLE[currentStatus].map(({ action, label, danger }) => (
+                <button
+                  key={action}
+                  type="button"
+                  className={danger ? ui.danger : ui.secondary}
+                  onClick={() => void handleLifecycleAction(action)}
+                  disabled={isLifecycleLoading || isSubmitting}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'controllers' && (
+        <>
+          <p className={ui.note}>
+            Hosts change the scene, the sound and the group sprint. Moderators can also remove people.
+          </p>
+          {loadingControllers ? (
+            <p className={ui.note}>Loading</p>
+          ) : (
+            controllers.length > 0 && (
+              <ul className={ui.rows}>
+                {controllers.map((c) => (
+                  <li key={c.userId} className={ui.row}>
+                    <span className={ui.rowMain}>
+                      {c.name || c.username || c.userId}
+                      <small>{c.role === 'MODERATOR' ? 'Moderator' : 'Host'}</small>
+                    </span>
+                    {isOwner && (
+                      <button type="button" className={ui.text} onClick={() => void handleRevokeController(c.userId)}>
+                        Remove role
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          <div className={styles.fields}>
+            <PersonField
+              key={controllers.length}
+              label="Add a helper"
+              people={people.filter((person) => !controllers.some((c) => c.userId === person.userId))}
+              value={newControllerUserId}
+              onChange={setNewControllerUserId}
+            />
+            <div className={ui.inline}>
+              <label className={ui.field}>
+                Role
+                <select
+                  className={ui.input}
+                  value={newControllerRole}
+                  onChange={(e) => setNewControllerRole(e.target.value as DelegatedRoomRole)}
+                >
+                  <option value="HOST">Host</option>
+                  <option value="MODERATOR">Moderator</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className={ui.secondary}
+                onClick={() => void handleAssignController()}
+                disabled={!newControllerUserId.trim() || isSubmitting}
+              >
+                Give role
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === 'transfer' && isOwner && (
+        <>
+          <p className={ui.note}>Hand this room to someone else. You stay the owner until they accept.</p>
+          {pendingTransferId ? (
+            <div className={ui.row}>
+              <span className={ui.rowMain}>Waiting for them to accept</span>
+              <button type="button" className={ui.text} onClick={() => void handleCancelTransfer()} disabled={isSubmitting}>
+                Withdraw offer
+              </button>
+            </div>
+          ) : (
+            <div className={styles.fields}>
+              <PersonField label="New owner" people={people} value={transferRecipientId} onChange={setTransferRecipientId} />
+              <button
+                type="button"
+                className={`${ui.secondary} ${styles.wide}`}
+                onClick={() => void handleProposeTransfer()}
+                disabled={!transferRecipientId.trim() || isSubmitting}
+              >
+                Offer ownership
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeTab === 'audit' &&
+        (loadingAudit ? (
+          <p className={ui.note}>Loading</p>
+        ) : auditLogs.length === 0 ? (
+          <p className={ui.note}>Nothing has been changed yet.</p>
+        ) : (
+          <ul className={ui.rows}>
+            {auditLogs.map((log) => (
+              <li key={log.id} className={ui.row}>
+                <span className={ui.rowMain}>
+                  {readable(log.action)}
+                  <small>
+                    {log.actorName || log.actorId},{' '}
+                    {new Date(log.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </Sheet>
   );
 }
 

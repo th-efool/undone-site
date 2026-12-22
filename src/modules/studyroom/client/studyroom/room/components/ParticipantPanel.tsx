@@ -3,8 +3,9 @@
 import React, { useMemo } from 'react';
 import type { RoomParticipantView } from '../../types';
 import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import ParticipantRow from './ParticipantRow';
-import DemoDataNote from './DemoDataNote';
+import { ParticipantAvatar } from '../../components/ParticipantAvatar';
+import { formatElapsed } from '../../utils/formatTime';
+import ParticipantActionsMenu from './ParticipantActionsMenu';
 import styles from './ParticipantPanel.module.css';
 
 export interface ParticipantPanelProps {
@@ -19,6 +20,13 @@ export interface ParticipantPanelProps {
   onRosterMutated?: () => void;
 }
 
+function roleLabel({ role, isAdmin }: RoomParticipantView): string | null {
+  if (role === 'OWNER') return 'Owner';
+  if (role === 'MODERATOR') return 'Moderator';
+  if (role === 'HOST' || (isAdmin && !role)) return 'Host';
+  return null;
+}
+
 export function ParticipantPanel({
   participants,
   now,
@@ -30,52 +38,54 @@ export function ParticipantPanel({
   onNotify,
   onRosterMutated,
 }: ParticipantPanelProps) {
-  const sortedParticipants = useMemo(() => {
-    return [...participants].sort((a, b) => {
-      // 1. Current user first
-      if (a.isCurrentUser) return -1;
-      if (b.isCurrentUser) return 1;
-
-      // 2. Host (admin) second
-      if (a.isAdmin) return -1;
-      if (b.isAdmin) return 1;
-
-      // 3. Others ordered by joinedAt ascending (longest-present first)
-      return a.joinedAt - b.joinedAt;
-    });
-  }, [participants]);
-
-  const isAlone = participants.length === 1;
+  // You first, then whoever runs the room, then whoever has been here longest.
+  const sorted = useMemo(
+    () =>
+      [...participants].sort(
+        (a, b) =>
+          Number(b.isCurrentUser) - Number(a.isCurrentUser) ||
+          Number(b.isAdmin) - Number(a.isAdmin) ||
+          a.joinedAt - b.joinedAt
+      ),
+    [participants]
+  );
 
   return (
-    <div className={styles.panel}>
-      <ul className={styles.list} aria-label="Room participants">
-        {sortedParticipants.map((participant) => (
-          <ParticipantRow
-            key={participant.userId}
-            participant={participant}
-            now={now}
-            roomSlug={roomSlug}
-            canManageRoles={canManageRoles}
-            canManageParticipants={canManageParticipants}
-            capabilities={capabilities}
-            roomRevision={roomRevision}
-            onNotify={onNotify}
-            onRosterMutated={onRosterMutated}
-          />
-        ))}
-      </ul>
-
-      {isAlone && (
-        <p className={styles.aloneNotice}>
-          You&apos;re the only one here right now.
-        </p>
-      )}
-
-      <DemoDataNote>
-        Sample participants for preview. Live presence comes later.
-      </DemoDataNote>
-    </div>
+    <ul className={styles.list} aria-label="Room participants">
+      {sorted.map((person) => {
+        const name = person.displayName?.trim() || 'Guest';
+        const role = roleLabel(person);
+        const goal = person.publicGoal?.trim();
+        return (
+          <li key={person.userId} className={styles.person} data-testid={`participant-row-${person.userId}`}>
+            <ParticipantAvatar name={name} src={person.avatarUrl} size={40} />
+            <div className={styles.info}>
+              <p className={styles.name}>
+                <span>{name}</span>
+                {person.isCurrentUser && <small>You</small>}
+                {role && <small>{role}</small>}
+              </p>
+              <p className={styles.detail}>{goal || `Here ${formatElapsed(now - person.joinedAt).replace('Just joined', 'since just now')}`}</p>
+            </div>
+            {canManageParticipants && roomSlug && !person.isCurrentUser && person.role !== 'OWNER' && (
+              <ParticipantActionsMenu
+                roomSlug={roomSlug}
+                targetUserId={person.userId}
+                targetName={name}
+                targetRole={person.role}
+                canManageRoles={canManageRoles}
+                canManageParticipants={canManageParticipants}
+                capabilities={capabilities}
+                roomRevision={roomRevision}
+                onActionSuccess={(message) => onNotify?.(message)}
+                onActionError={(message) => onNotify?.(message)}
+                onRosterMutated={onRosterMutated}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -51,7 +51,7 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
     render(<RoomScreen roomSlug="cozy-library" />);
 
     expect(screen.getByTestId('room-loading-stage')).toBeTruthy();
-    expect(screen.getByText('Connecting to Study Room...')).toBeTruthy();
+    expect(screen.getByText('Finding your seat')).toBeTruthy();
   });
 
   it('renders switched_elsewhere stage when lease renewal reports stale_generation', async () => {
@@ -108,9 +108,9 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
     });
 
     expect(screen.getByTestId('room-switched-stage')).toBeTruthy();
-    expect(screen.getByText('Active Room Changed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Rejoin This Room/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Browse Study Rooms/i })).toBeTruthy();
+    expect(screen.getByText('You moved to another room')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Come back here' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See other rooms' })).toBeTruthy();
   });
 
   it('renders unavailable stage when room cannot be found', async () => {
@@ -125,9 +125,9 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
     });
 
     expect(screen.getByTestId('room-unavailable-stage')).toBeTruthy();
-    expect(screen.getByText('Room Unavailable')).toBeTruthy();
+    expect(screen.getByText('This room isn’t here')).toBeTruthy();
 
-    const browseBtn = screen.getByRole('button', { name: /Browse Study Rooms/i });
+    const browseBtn = screen.getByRole('button', { name: 'See other rooms' });
     fireEvent.click(browseBtn);
     expect(pushSpy).toHaveBeenCalledWith('/studyroom');
   });

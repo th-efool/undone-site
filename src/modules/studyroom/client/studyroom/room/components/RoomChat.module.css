@@ -1,0 +1,147 @@
+.feed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -24px -24px;
+  padding: 0 24px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(245, 241, 234, 0.18) transparent;
+  scrollbar-width: thin;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: auto;
+}
+
+.empty button {
+  flex: none;
+}
+
+.message {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0 12px;
+  padding-top: 18px;
+}
+
+/* The newest message sits by the composer even when there are only a few. */
+.message:first-child {
+  margin-top: auto;
+}
+
+.message[data-continued] {
+  padding-top: 4px;
+}
+
+.message > div {
+  grid-row: span 2;
+}
+
+.message p {
+  grid-column: 2;
+  margin: 0;
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.meta strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta time {
+  flex: none;
+  color: #9a978f;
+  font-size: 13px;
+}
+
+.body {
+  color: #dcd8cf;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.body[data-pending] {
+  opacity: 0.55;
+}
+
+.reactions {
+  display: flex;
+  gap: 10px;
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #eea294;
+  font-size: 14px;
+}
+
+.failed button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.composer {
+  position: relative;
+  flex: 1;
+}
+
+.composer input {
+  height: 52px;
+  padding: 0 56px 0 20px;
+  border-radius: 26px;
+}
+
+.composer button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #f5f1ea;
+  color: #12131a;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.composer button:disabled {
+  background: none;
+  color: #6d6a64;
+  cursor: default;
+}
+
+@media (max-width: 768px) {
+  .feed {
+    margin: 0 -20px -12px;
+    padding: 0 20px 8px;
+  }
+}

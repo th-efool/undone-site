@@ -1,0 +1,84 @@
+.screen {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: clip;
+  height: 100dvh;
+  padding: 26vh 24px 24px;
+  background: #08090c;
+  color: #f5f1ea;
+  letter-spacing: normal;
+  text-align: center;
+}
+
+.content {
+  position: relative;
+  z-index: 2;
+  max-width: 440px;
+}
+
+.title {
+  margin: 0;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.screen[aria-busy] .title {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.text {
+  margin: 14px 0 0;
+  color: #cfcbc2;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.actions button {
+  flex: none;
+  padding: 0 24px;
+}
+
+.actions button + button {
+  background: #1b1b1e;
+}
+
+.actions button:focus-visible {
+  outline: 2px solid #f5f1ea;
+  outline-offset: 2px;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (max-width: 768px) {
+  .actions {
+    flex-direction: column;
+    width: min(100%, 300px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen[aria-busy] .title {
+    animation: none;
+  }
+}

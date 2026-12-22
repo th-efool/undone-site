@@ -24,7 +24,7 @@ export const ROOM_CATALOG: readonly RoomDefinition[] = [
     slug: 'fireplace',
     title: 'Fireplace',
     atmosphere: 'Warm and cozy chats',
-    previewImage: '/images/studyrooms/scenes/fireplace.webp',
+    previewImage: '/images/studyrooms/scenes/cozy-fireplace.webp',
     adminUserId: 'viewer',
     adminDisplayName: 'You',
     defaultEnvironment: {

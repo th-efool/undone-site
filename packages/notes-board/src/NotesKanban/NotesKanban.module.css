@@ -1,114 +1,918 @@
-.kanbanContainer {
-  /* ── Fill workspace to cover dotted background, but let SVAR be content-height ── */
-  height: 100%;
-  flex: 1;
-  background: #000000;
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
+.board {
+  --cream: #f5f1ea;
+  --muted: #9a978f;
+  --ink: #08090c;
+  --surface: #17171a;
+  --raised: #1b1b1e;
+  --line: rgba(245, 241, 234, 0.08);
+  --danger: #ff8b80;
+
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  padding: 16px 20px 24px;
-
-
-  /* ── WillowDark CSS variable overrides ── */
-  --wx-background:             #000000;
-  --wx-background-alt:         #000000;
-  --wx-background-hover:       rgba(255, 255, 255, 0.05);
-  --wx-kanban-bg:              #000000;
-  --wx-kanban-column-bg:       #000000;
-  --wx-kanban-card-bg:         #080808;
-  --wx-kanban-border-color:    rgba(255, 255, 255, 0.06);
-  --wx-kanban-card-shadow:     none;
-  --wx-kanban-card-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.5);
-  --wx-kanban-card-shadow-drag: 0 16px 40px rgba(0, 0, 0, 0.8);
-  --wx-kanban-drop-placeholder-bg: rgba(255, 255, 255, 0.03);
-  --wx-kanban-column-over-limit-bg: rgba(239, 68, 68, 0.08);
-  --wx-kanban-tag-bg:          rgba(255, 255, 255, 0.07);
-  --wx-kanban-avatar-bg:       #2a2a2a;
-  --wx-kanban-progress-bg:     rgba(255, 255, 255, 0.06);
-  --wx-kanban-progress-fill:   #6366f1;
-  --wx-color:                  #ffffff;
-  --wx-color-font:             #ffffff;
-  --wx-color-font-alt:         rgba(255, 255, 255, 0.38);
-  --wx-color-font-disabled:    rgba(255, 255, 255, 0.2);
-  --wx-color-primary:          #6366f1;
-  --wx-color-danger:           #ef4444;
-  --wx-border-radius:          8px;
-  --wx-radius-major:           10px;
-  --wx-icon-border-radius:     6px;
-}
-
-/* WillowDark child — fill width, full height */
-.kanbanContainer > div:first-of-type:not(:global(.sqhq-editor)) {
   width: 100%;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--cream);
+  color-scheme: dark;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
-/* Board row: kanban + add-column button side by side */
-.boardRow {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 10px;
+.board *,
+.board *::before {
+  box-sizing: border-box;
+}
+
+.board :is(button, input, textarea, select) {
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.board button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.board :is(button, select):focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.board :is(input, textarea) {
+  outline: none;
+  box-shadow: none;
+}
+
+.board :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.board textarea {
+  display: block;
   width: 100%;
-  overflow-x: auto;
-  padding-bottom: 8px;
+  min-height: 0;
+  resize: none;
+  field-sizing: content;
 }
 
-/* Allow SVAR's kanban to shrink/grow with content */
-.boardRow :global(.wx-kanban),
-.boardRow :global(.wx-board) {
-  height: 100% !important;
-  min-height: 0 !important;
+.board :where(ul, h2, h3, p, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+.board[data-dragging],
+.board[data-dragging] * {
+  cursor: grabbing;
+}
+
+/* ── Columns ── */
+.boardTitle.boardTitle {
+  flex: none;
+  padding: 28px 32px 20px;
+  overflow: hidden;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 38px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The only positioned box around the cards: their offsets are measured from here. */
+.track {
+  position: relative;
+  display: flex;
   flex: 1;
+  gap: 28px;
+  min-height: 0;
+  padding: 0 32px 24px;
+  overflow: auto hidden;
+  scroll-padding: 0 32px;
+  overscroll-behavior-x: contain;
+  scrollbar-color: rgba(245, 241, 234, 0.16) transparent;
+  scrollbar-width: thin;
 }
 
-/* Scrollbar */
-.kanbanContainer ::-webkit-scrollbar {
-  width: 4px;
+.board[data-panel] .track {
+  padding-right: 420px;
+}
+
+.column {
+  display: flex;
+  flex: 0 0 288px;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.columnHeader {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+.columnHeader h3 {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 20px;
+}
+
+.columnHeader h3 span,
+.tabs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.board .columnNameField {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.board .icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.icon:hover {
+  color: var(--cream);
+}
+
+.list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.list > li {
+  flex: none;
+}
+
+.list > li[data-lifted] {
+  display: none;
+}
+
+/* ── Card ── */
+.board .card {
+  display: block;
+  width: 100%;
+  padding: 13px 16px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  transition: background 120ms;
+  -webkit-touch-callout: none;
+}
+
+.board .card,
+.board .card * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board .card:focus-visible {
+  outline-offset: -2px;
+}
+
+.board .card[data-open] {
+  background: #26262a;
+}
+
+.cover {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.cardTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.cardTitle[data-empty] {
+  color: var(--muted);
+}
+
+.cardNotes {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.meta span + span::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--muted);
+}
+
+.meta [data-strong] {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.meta [data-overdue] {
+  color: var(--danger);
+}
+
+.slot {
+  border-radius: 14px;
+  background: rgba(245, 241, 234, 0.05);
+}
+
+.board .ghost {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  background: #26262a;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* ── Adding ── */
+.board :is(.add, .addColumn) {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  transition: color 120ms;
+}
+
+.list:not(:empty) + .add {
+  margin-top: 4px;
+}
+
+.board .addColumn {
+  height: 36px;
+}
+
+/* A shared reset strips fields of their fill, so the box around them has it. */
+.addField {
+  flex: none;
+  padding: 13px 16px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  line-height: 21px;
+}
+
+.list:not(:empty) + .addField {
+  margin-top: 8px;
+}
+
+.board .collapsed {
+  flex: none;
+}
+
+.collapsed button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-height: 100%;
+  padding: 16px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  writing-mode: vertical-rl;
+}
+
+.collapsed[data-target] button {
+  background: #26262a;
+}
+
+@media (hover: hover) {
+  .board :is(.add, .addColumn):hover {
+    color: var(--cream);
+  }
+
+  .board .card:not([data-open]):hover {
+    background: #1f1f22;
+  }
+
+  .column:not(:hover, :focus-within) .columnHeader > .icon {
+    opacity: 0;
+  }
+}
+
+.menu {
+  inset: auto;
+  width: 184px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--cream);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.board .menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.menu button:hover {
+  background: rgba(245, 241, 234, 0.07);
+}
+
+.board [data-danger] {
+  color: var(--danger);
+}
+
+/* ── Card details ── */
+.panel,
+.sheet {
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--surface);
+  color: var(--cream);
+}
+
+.board dialog:focus-visible {
+  outline: none;
+}
+
+.board .sheet:focus-visible {
+  box-shadow: none;
+}
+
+.panel[open],
+.sheet[open] {
+  display: flex;
+}
+
+.panel {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  z-index: 5;
+  width: 380px;
+  height: auto;
+  max-height: calc(100% - 32px);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: panelIn 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  padding: 24px 24px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.board .titleField {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 27px;
+}
+
+.board .notesField {
+  margin-top: 8px;
+  min-height: 48px;
+  color: #c3bfb7;
+  line-height: 22px;
+}
+
+.choice.choice {
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice label {
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.board .choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice span {
+  display: block;
+  padding: 0 13px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(245, 241, 234, 0.07);
+  font-size: 14px;
+  line-height: 34px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    background 120ms,
+    color 120ms;
+}
+
+.choice input:checked + span {
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.choice input:focus-visible + span {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* A date field counts as keyboard focus even after a tap, so a ring would flash on phones. */
+.row label:has(:focus-visible) {
+  background: rgba(245, 241, 234, 0.07);
+  box-shadow: 0 0 0 8px rgba(245, 241, 234, 0.07);
+}
+
+.rows {
+  margin-top: 20px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.row label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border-radius: 6px;
+}
+
+.rowValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.board .row :is(input, select) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.row option {
+  background: var(--raised);
+  color: var(--cream);
+}
+
+.row .icon {
+  margin-right: -8px;
+}
+
+.sheetFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 12px 16px 16px;
+}
+
+.board .delete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.delete:hover {
+  color: var(--danger);
+}
+
+.board .done {
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.toast {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 32px);
+  height: 48px;
+  padding-left: 20px;
+  border-radius: 999px;
+  background: #26262a;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: toastIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board .toast button {
+  flex: none;
+  height: 48px;
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A tablet has the desktop layout but needs targets for a thumb. */
+@media (pointer: coarse) {
+  .board .icon,
+  .board .addColumn,
+  .board .menu button {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .choice span {
+    line-height: 44px;
+  }
+}
+
+/* ── Phone: one column per screen, tabs on top, adding in thumb reach ── */
+.tabs {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 10px 12px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.board .tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-width: 44px;
+  max-width: 64vw;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  transition:
+    background 160ms,
+    color 160ms;
+}
+
+.board .tabs [aria-current] {
+  padding: 0 12px 0 16px;
+  background: var(--raised);
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.board .tabs [data-target] {
+  background: #2e2e32;
+  color: var(--cream);
+}
+
+.tabs svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.tabs small:empty {
+  display: none;
+}
+
+.empty {
+  padding: 96px 32px 0;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 52px;
+  margin: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 0 4px 0 20px;
+  border-radius: 26px;
+  background: var(--raised);
+}
+
+.board .composer input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  font-size: 16px;
+}
+
+.board .composer button {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 var(--keyboard, 0px);
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 48px - var(--keyboard, 0px));
+  margin: 0;
+  border-radius: 24px 24px 0 0;
+  animation: sheetIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+  transition: opacity 200ms;
+}
+
+.sheet[data-closing]::backdrop {
+  opacity: 0;
+}
+
+.grip {
+  position: relative;
+  flex: none;
+  height: 32px;
+  margin-bottom: -12px;
+  touch-action: none;
+}
+
+.grip::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 36px;
   height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: rgba(245, 241, 234, 0.24);
 }
-.kanbanContainer ::-webkit-scrollbar-track  { background: transparent; }
-.kanbanContainer ::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.08); border-radius: 2px; }
-.kanbanContainer ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
 
-/* ── Mobile overrides ── */
+.sheetTitle.sheetTitle,
+.board .nameField {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board .actions button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 56px;
+  font-size: 16px;
+}
+
+.actions button + button {
+  border-top: 1px solid var(--line) !important;
+}
+
 @media (max-width: 768px) {
-  .kanbanContainer {
-    padding: 12px 12px calc(84px + env(safe-area-inset-bottom, 0px)); /* extra bottom pad for floating toolbar */
-    touch-action: auto;      /* rely on SVAR for drag and natural scrolling */
+  .board {
+    font-size: 16px;
   }
 
-  /* Each column: fixed swipeable width */
-  .kanbanContainer :global(.wx-column) {
-    min-width: 85vw !important;
-    max-width: 85vw !important;
-    flex-shrink: 0;
+  .track {
+    gap: 0;
+    padding: 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
 
-  /* Cards: full-width inside column */
-  .kanbanContainer :global(.wx-card) {
-    min-height: 60px !important;
+  .column {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 
-  /* Enlarge add-card button for thumb tapping */
-  .kanbanContainer :global(.sqhq-custom-add-btn) {
-    min-width: 40px;
-    min-height: 40px;
-    font-size: 20px;
+  .list {
+    flex: 1;
+    padding: 6px 16px 16px;
+  }
+
+  .board .card {
+    padding: 15px 18px 16px;
+    border-radius: 16px;
+  }
+
+  .board .card:active {
+    background: #1f1f22;
+  }
+
+  .cardTitle {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .slot {
+    border-radius: 16px;
+  }
+
+  .toast {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sheetBody {
+    padding: 16px 20px 8px;
+  }
+
+  .board .titleField {
+    font-size: 22px;
+    line-height: 29px;
+  }
+
+  .choice > div {
+    gap: 8px;
+  }
+
+  .choice span {
+    padding: 0 16px;
+  }
+
+  .row label {
+    height: 56px;
+  }
+
+  .row .icon {
+    margin-right: -12px;
+  }
+
+  .sheetFooter {
+    padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .board :is(.delete, .done) {
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .board .done {
+    padding: 0 28px;
   }
 }
 
-@media (orientation: landscape) and (max-height: 560px) {
-  .kanbanContainer {
-    padding: 8px 12px 24px;
-  }
-  .kanbanContainer :global(.wx-column) {
-    min-width: 280px !important;
-    max-width: 350px !important;
+@keyframes sheetIn {
+  from {
+    transform: translateY(100%);
   }
 }
 
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board *,
+  .sheet::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
