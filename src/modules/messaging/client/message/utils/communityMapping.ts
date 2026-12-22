@@ -112,6 +112,7 @@ export function mapCommunityDtoToConversationPreview(
       ? (dto.channels.length > 0 ? `#${dto.channels[0].name}` : 'Community chat')
       : 'Chat disabled',
     timestamp: '',
+    channelId: dto.channels[0]?.id,
     selected,
   };
 }

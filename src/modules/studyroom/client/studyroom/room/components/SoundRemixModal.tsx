@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import type { AmbientPresetId, SharedEnvironmentActions, SharedRoomEnvironment } from '../../types';
 import { AMBIENT_PRESETS } from '../../data/ambientCatalog';
+import { SheetHandle } from '../../mobile/Sheet';
+import sheet from '../../mobile/Sheet.module.css';
 import styles from './SoundRemixModal.module.css';
 
 export interface AmbientLayerItem {
@@ -389,7 +391,7 @@ export function SoundRemixModal({
 
   return (
     <div
-      className={styles.overlay}
+      className={`${styles.overlay} ${sheet.overlay}`}
       onClick={handleOverlayClick}
       role="presentation"
       data-testid="sound-remix-overlay"
@@ -399,9 +401,10 @@ export function SoundRemixModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sound-remix-title"
-        className={styles.modal}
+        className={`${styles.modal} ${sheet.panel}`}
         data-testid="sound-remix-modal"
       >
+        <SheetHandle onClose={onClose} />
         {/* Header */}
         <header className={styles.header}>
           <div className={styles.headerLeft}>

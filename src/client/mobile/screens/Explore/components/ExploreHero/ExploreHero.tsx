@@ -1,31 +1,28 @@
-import styles from './ExploreHero.module.css';
 import Image from 'next/image';
+import styles from './ExploreHero.module.css';
 
 export function ExploreHero() {
   return (
-    <section className={styles.hero}>
-      <div className={styles.bannerContainer}>
-        <Image
-          width={800}
-          height={400}
-          priority
-          fetchPriority="high"
-          src="/images/mobile/explore/explore-hero-banner-mobile.webp"
-          alt="Explore Banner"
-          className={styles.bannerImage}
-        />
+    <header className={styles.hero}>
+      <Image
+        src="/images/mobile/explore/explore-hero-dusk.webp"
+        alt=""
+        fill
+        priority
+        fetchPriority="high"
+        sizes="100vw"
+        className={styles.art}
+      />
+      <div className={styles.bar}>
+        <span className={styles.brand}>Undone</span>
+        <span className={styles.page}>Explore</span>
       </div>
-      
-      <div className={styles.content}>
-        <h1 className={styles.headline}>
-          <span className={styles.line1}>SINK DOWN</span>
-          <span className={styles.line2}>THE RABBIT HOLE.</span>
-        </h1>
-        <p className={styles.subheadline}>
-          <span className={styles.subline1}>SEE HOW FAR YOUR</span>
-          <span className={styles.subline2}>CURIOSITY TAKES YOU.</span>
-        </p>
-      </div>
-    </section>
+      <h2 className={styles.headline}>
+        Sink down
+        <br />
+        the rabbit hole
+      </h2>
+      <p className={styles.sub}>See how far your curiosity takes you.</p>
+    </header>
   );
 }

@@ -41,7 +41,7 @@
   display: inline-block;
   font-style: italic;
   font-weight: 800;
-  color: #4D1DF5;
+  color: var(--lp-accent, #4D1DF5);
   white-space: nowrap;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .pillTired {
-  background-color: #F2ECFC;
+  background-color: var(--lp-tint, #F2ECFC);
   color: #36256B;
 }
 
@@ -171,7 +171,7 @@
 }
 
 .panelTired {
-  background-color: #F8F6FE;
+  background-color: var(--lp-tint, #F8F6FE);
 }
 
 .panelBus {
@@ -193,7 +193,7 @@
   align-items: center;
   justify-content: center;
   background-color: #FFFFFF;
-  border: 1px solid #DDD7F0;
+  border: 1px solid var(--lp-line, #DDD7F0);
   border-radius: 999px;
   padding: 5px 14px;
   font-size: 12.5px;
@@ -218,11 +218,11 @@
 .segmentBar {
   height: 6px;
   border-radius: 999px;
-  background-color: #D8D1FA;
+  background-color: var(--lp-line, #D8D1FA);
 }
 
 .segmentBarActive {
-  background-color: #542CF6;
+  background-color: var(--lp-accent, #542CF6);
 }
 
 .orbsGraphic {
@@ -254,7 +254,7 @@
 .waveBar {
   width: 4.5px;
   border-radius: 999px;
-  background-color: #4F20F5;
+  background-color: var(--lp-accent, #4F20F5);
   flex-shrink: 0;
 }
 
@@ -304,7 +304,7 @@
   align-items: center;
   justify-content: center;
   background-color: #FFFFFF;
-  border: 1px solid #DFD9F2;
+  border: 1px solid var(--lp-line, #DFD9F2);
   border-radius: 999px;
   padding: 4px 12px;
   font-size: 12px;
@@ -386,19 +386,6 @@
 }
 
 @media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-
-  .heading {
-    font-size: 30px;
-  }
-
-  .subheading {
-    font-size: 16.5px;
-  }
-
   .tray {
     padding: 16px;
     border-radius: 22px;
@@ -429,5 +416,37 @@
 
   .visualPanel {
     min-height: 184px;
+  }
+
+  /* The four moments swipe sideways instead of stacking four tall cards. */
+  .tray {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .grid {
+    display: flex;
+    gap: 12px;
+    margin: 0 -20px;
+    padding: 0 20px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 20px;
+    scrollbar-width: none;
+  }
+
+  .card {
+    flex: 0 0 min(82%, 320px);
+    align-content: space-between;
+    scroll-snap-align: start;
+    box-shadow: none;
+  }
+
+  .bottomPill,
+  .ringPillPrimary,
+  .ringPillSecondary {
+    font-size: 13.5px;
   }
 }

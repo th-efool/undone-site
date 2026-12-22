@@ -11,6 +11,7 @@ import {
   CompoundingPayoffSection,
   FaqClosingSection,
 } from '@/src/modules/landing/client/landing';
+import styles from './page.module.css';
 
 const VideoExplainer = dynamic(
   () => import('@/src/modules/landing/client/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
@@ -244,7 +245,7 @@ export default function LandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <main id="main-content">
+      <main id="main-content" className={styles.page}>
         <Hero />
         <VideoExplainer />
         <CoreFlipSection />

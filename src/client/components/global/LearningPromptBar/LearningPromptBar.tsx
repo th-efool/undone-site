@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useId, useCallback } from 'react';
+import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useId, useCallback, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Link as LinkIcon,
   Paperclip,
+  Send,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -123,6 +124,11 @@ interface IntakeAlert {
   retryable: boolean;
 }
 
+const onResize = (onChange: () => void) => {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+};
+
 export const LearningPromptBar = React.memo(
   forwardRef<LearningPromptBarHandle, LearningPromptBarProps>(
     function LearningPromptBar(
@@ -130,7 +136,7 @@ export const LearningPromptBar = React.memo(
       value: controlledValue,
       onChange: controlledOnChange,
       onSubmit: customOnSubmit,
-      placeholder = 'What do you want to learn? Try “guitar basics” or “my biology class”…',
+      placeholder: customPlaceholder,
       className,
       maxWidth,
       autoFocus = false,
@@ -141,6 +147,10 @@ export const LearningPromptBar = React.memo(
   ) {
     const [internalQuery, setInternalQuery] = useState('');
     const query = controlledValue !== undefined ? controlledValue : internalQuery;
+    const isMobile = useSyncExternalStore(onResize, () => window.innerWidth <= 768, () => false);
+    const placeholder = customPlaceholder ?? (isMobile
+      ? 'What do you want to learn?'
+      : 'What do you want to learn? Try “guitar basics” or “my biology class”…');
 
     const linksRegionId = useId();
     const pasteRegionId = useId();
@@ -155,6 +165,8 @@ export const LearningPromptBar = React.memo(
     const [droppedLabels, setDroppedLabels] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [showTemplates, setShowTemplates] = useState(false);
+    /** Mobile only: the toolbar folds behind the paperclip. Wider screens always show it. */
+    const [showTools, setShowTools] = useState(false);
     const [selectedMode, setSelectedMode] = useState<'search' | 'plan'>('search');
     const [draftRestored, setDraftRestored] = useState(false);
     const [intakeStatus, setIntakeStatus] = useState<IntakeStatus | null>(null);
@@ -316,7 +328,7 @@ export const LearningPromptBar = React.memo(
     const isBusy = !draftRestored || submitting || composerAttachments.isExtracting;
     const isDisabledByServer = intakeStatus?.enabled === false && !customOnSubmit;
     const effectivePlaceholder = selectedMode === 'plan'
-      ? 'Tell us what you want to learn and a little about you. We’ll plan it together…'
+      ? isMobile ? 'Tell us your goal, we plan together' : 'Tell us what you want to learn and a little about you. We’ll plan it together…'
       : placeholder;
 
     const navigate = (href: string) => {
@@ -411,6 +423,7 @@ export const LearningPromptBar = React.memo(
       <div
         className={`${styles.promptBarContainer} ${selectedMode === 'plan' ? styles.planModeActive : ''} ${className || ''}`.trim()}
         style={maxWidth ? { maxWidth } : undefined}
+        data-tools={showTools || undefined}
       >
         {composerAttachments.files.length > 0 && (
           <div className={styles.attachmentTraySection}>
@@ -545,6 +558,16 @@ export const LearningPromptBar = React.memo(
                 <div className={styles.promptRightActions}>
                   <button
                     type="button"
+                    className={styles.toolsToggle}
+                    onClick={() => setShowTools((open) => !open)}
+                    aria-expanded={showTools}
+                    aria-label="Attachments and ideas"
+                  >
+                    <Paperclip size={22} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
                     className={`${styles.promptPlanBtn} ${selectedMode === 'plan' ? styles.promptPlanBtnActive : ''}`}
                     disabled={!draftRestored || submitting}
                     aria-pressed={selectedMode === 'plan'}
@@ -580,7 +603,8 @@ export const LearningPromptBar = React.memo(
                         ? 'Start planning'
                         : 'Begin journey'}
                     </span>
-                    <ArrowRight size={16} strokeWidth={2.0} />
+                    <ArrowRight size={16} strokeWidth={2.0} className={styles.beginArrow} />
+                    <Send size={20} strokeWidth={1.75} className={styles.beginSend} aria-hidden="true" />
                   </button>
                 </div>
               </div>

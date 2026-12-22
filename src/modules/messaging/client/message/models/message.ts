@@ -2,7 +2,7 @@ import type { PersonPreview, LiveSession, UpcomingEvent } from '@/src/client/typ
 export type { PersonPreview, LiveSession, UpcomingEvent };
 
 export type SidebarTab = 'community' | 'dm';
-export type ConversationFilter = 'all' | 'unread' | 'mentions' | 'pinned';
+export type ConversationFilter = 'all' | 'unread' | 'mentions' | 'pinned' | 'community' | 'dm';
 
 export interface ConversationPreview {
   id: string;
@@ -19,6 +19,9 @@ export interface ConversationPreview {
   pinned?: boolean;
   selected?: boolean;
   mutedUntil?: number | null; // Batch A
+  channelId?: string;
+  /** ISO time of the last message, for sorting and relative dates */
+  lastMessageAt?: string;
 }
 
 export interface RecentMessage {
@@ -78,6 +81,7 @@ export interface ReplyPreviewModel {
 export interface CommunityMessage {
   id: string;
   author: PersonPreview;
+  isOwn?: boolean;
   badge?: string;
   timestamp: string;
   body?: string;
@@ -150,13 +154,17 @@ export interface DMUser {
 export interface DMReaction {
   emoji: string;
   count: number;
+  reactedByMe?: boolean;
 }
 
 export interface DMMessage {
   id: string;
   type: DMMessageType;
   text: string;
+  isDeleted?: boolean;
   timestamp: string;
+  /** Sender, needed in group conversations where the user is the group itself */
+  author?: Pick<PersonPreview, 'name' | 'avatar'>;
   status?: DMMessageStatus;
   reactions?: DMReaction[];
   tail?: boolean;

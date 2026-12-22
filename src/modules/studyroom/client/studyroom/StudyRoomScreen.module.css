@@ -5,12 +5,6 @@
   color: #ffffff;
 }
 
-@media (max-width: 768px) {
-  .container {
-    padding: 24px 16px;
-  }
-}
-
 .headerRow {
   display: flex;
   align-items: flex-start;
@@ -31,6 +25,11 @@
   letter-spacing: -0.02em;
   color: #ffffff;
   margin: 0;
+}
+
+.wordmark,
+.filterToggle {
+  display: none;
 }
 
 .subtitle {
@@ -282,4 +281,254 @@
 
 .loadMoreBtn:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 768px) {
+  .container {
+    min-height: 100dvh;
+    padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 32px;
+    background: #08090c;
+    color: #f5f1ea;
+  }
+
+  .headerRow {
+    position: relative;
+    margin-bottom: 18px;
+  }
+
+  .header {
+    gap: 0;
+  }
+
+  .wordmark {
+    display: block;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .title {
+    margin-top: 8px;
+    color: #f5f1ea;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 34px;
+    font-weight: 500;
+    letter-spacing: normal;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    margin-top: 4px;
+    color: #a9a69e;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .subtitleLead {
+    display: none;
+  }
+
+  .createBtn,
+  .createBtn:hover {
+    position: absolute;
+    top: 0;
+    right: 0;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: #faebd0;
+    color: #12141c;
+    transform: none;
+  }
+
+  .createBtn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .createBtn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Search first, then the category chips. */
+  .controlsBar {
+    flex-direction: column-reverse;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .filtersRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .searchWrapper {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .searchIcon {
+    left: 18px;
+    width: 20px;
+    height: 20px;
+    color: #f5f1ea;
+  }
+
+  .searchInput {
+    height: 48px;
+    padding: 0 96px 0 52px;
+    border-color: transparent;
+    border-radius: 26px;
+    background: #1c1e25;
+    font-size: 16px;
+  }
+
+  .searchInput:focus {
+    border-color: #faebd0;
+    box-shadow: none;
+  }
+
+  .searchInput::placeholder {
+    color: #a9a69e;
+  }
+
+  .clearSearchBtn {
+    right: 48px;
+    width: 44px;
+    height: 44px;
+    color: #a9a69e;
+  }
+
+  .filterToggle {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #a9a69e;
+  }
+
+  .filterToggle[aria-expanded='true'] {
+    background: rgba(245, 241, 234, 0.1);
+    color: #f5f1ea;
+  }
+
+  /* A dot shows that a hidden filter is narrowing the list. */
+  .filterToggleOn::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #faebd0;
+  }
+
+  .filterGroup {
+    display: none;
+  }
+
+  .filterGroupOpen {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .filterSelect {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 24px;
+    font-size: 16px;
+  }
+
+  .filterSelect option {
+    color: #12141c;
+  }
+
+  .toggleLabel {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    accent-color: #faebd0;
+  }
+
+  .tabsRow {
+    gap: 10px;
+    margin: 0 -16px;
+    padding: 2px 16px;
+    border: 0;
+    scrollbar-width: none;
+  }
+
+  .tabBtn {
+    flex: none;
+    gap: 8px;
+    height: 40px;
+    padding: 0 15px;
+    border: 1px solid rgba(245, 241, 234, 0.16);
+    border-radius: 22px;
+    color: #f5f1ea;
+    font-size: 14px;
+  }
+
+  .tabActive {
+    border-color: #faebd0;
+    background: #faebd0;
+    color: #12141c;
+    font-weight: 500;
+  }
+
+  /* Tap area reaches 44px around the slimmer chip. */
+  .tabBtn::after {
+    content: '';
+    position: absolute;
+    inset: -3px 0;
+    height: auto;
+    background: none;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .emptyState,
+  .errorState {
+    padding: 56px 24px;
+    border: 0;
+    border-radius: 20px;
+    background: #15171d;
+    color: #a9a69e;
+  }
+
+  .retryBtn,
+  .loadMoreBtn {
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 24px;
+    font-size: 15px;
+  }
+
+  .loadMoreWrapper {
+    margin-top: 20px;
+  }
 }

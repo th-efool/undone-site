@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { resolveEffectiveTheme, applyThemeToDocument, getRouteTheme } from '@/src/client/config/routeThemeConfig';
 import { useExperience } from '@/src/client/hooks/useExperience';
-import { MobileNav } from '@/src/client/mobile/components/navigation/MobileNav/MobileNav';
+import { MobileNav, isImmersiveRoute } from '@/src/client/mobile/components/navigation/MobileNav/MobileNav';
 import { exploreRepository } from '@/src/client/repositories/exploreRepository';
 import { useSession } from 'next-auth/react';
 import { Sidebar } from '../Sidebar';
@@ -81,6 +81,8 @@ function DashboardInner({ children }: PropsWithChildren) {
     <RealtimeProvider userId={userId}>
       <div
         data-theme={isDark ? "dark" : "light"}
+        data-experience={experience}
+        data-immersive={isImmersiveRoute(pathname) || undefined}
         className={clsx(
           styles.shell,
           isPlayPage && styles.playShell,

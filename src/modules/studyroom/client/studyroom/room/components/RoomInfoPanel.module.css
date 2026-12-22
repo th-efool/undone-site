@@ -133,3 +133,43 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .hostSentence {
+    font-size: 15px;
+  }
+
+  .detailCard {
+    border-radius: 16px;
+  }
+
+  .iconWrapper {
+    width: 56px;
+    color: #faebd0;
+  }
+
+  .detailTitle,
+  .attribution {
+    color: #a9a69e;
+    font-size: 13px;
+  }
+
+  .detailTitle {
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .detailValue {
+    font-size: 16px;
+  }
+
+  .muteBtn {
+    min-height: 52px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .muteHelper {
+    font-size: 14px;
+  }
+}

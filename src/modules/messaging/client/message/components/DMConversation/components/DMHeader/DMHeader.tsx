@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, Check, MoreHorizontal, Phone, Video } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronLeft, Info, MoreHorizontal, Phone, Video } from 'lucide-react';
 import { DMUser } from '../../../../models';
+import { ChatAvatar } from '../../../shared';
 import { Tooltip } from '@/src/client/components/ui';
 import styles from './DMHeader.module.css';
 
@@ -43,13 +44,15 @@ export function DMHeader({ user, aboutOpen, onBack, onToggleAbout }: Props) {
           onClick={onBack}
           aria-label="Back to messages"
         >
-          <ArrowLeft size={22} />
+          <ArrowLeft size={22} className={styles.desktopIcon} />
+          <ChevronLeft size={26} strokeWidth={1.75} className={styles.mobileIcon} />
         </button>
       </Tooltip>
       <span className={styles.avatar}>
         <Image width={40} height={40} src={user.avatar} alt={user.name} className={styles.avatar} />
         {user.online && <i />}
       </span>
+      <ChatAvatar src={user.avatar} name={user.name} />
       <div className={styles.info}>
         <h1>{user.name}</h1>
         <p>{user.role === 'Group DM' ? (user.company || 'Group Chat') : (user.bio || 'Direct Message')}</p>
@@ -84,7 +87,8 @@ export function DMHeader({ user, aboutOpen, onBack, onToggleAbout }: Props) {
           aria-pressed={aboutOpen}
           onClick={onToggleAbout}
         >
-          <MoreHorizontal size={22} />
+          <MoreHorizontal size={22} className={styles.desktopIcon} />
+          <Info size={21} strokeWidth={1.6} className={styles.mobileIcon} />
         </button>
         {notificationsOpen && (
           <div className={styles.popover}>

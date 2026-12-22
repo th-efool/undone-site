@@ -50,6 +50,11 @@
   .panel { padding: 8px 16px 32px; max-width: 520px; width: 100%; margin: 0 auto; }
 }
 
+@media (max-width: 768px) {
+  .auth { align-content: center; background: #fbf7f0; }
+  .panel { padding: 14px 24px calc(10px + env(safe-area-inset-bottom)); max-width: 460px; }
+}
+
 .loading {
   display: flex;
   align-items: center;

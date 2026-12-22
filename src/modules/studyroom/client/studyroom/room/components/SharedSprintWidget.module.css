@@ -207,3 +207,68 @@
   font-size: 12px;
   outline: none;
 }
+
+@media (max-width: 768px) {
+  .widgetContainer {
+    flex: none;
+    max-width: none;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(245, 241, 234, 0.05);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .titleText {
+    color: #a9a69e;
+    font-size: 13px;
+  }
+
+  .statusPill,
+  .participantCount {
+    font-size: 14px;
+  }
+
+  .countdownDisplay {
+    font-size: 48px;
+    font-weight: 300;
+  }
+
+  .sprintMeta {
+    align-items: flex-end;
+  }
+
+  .sprintTitle {
+    max-width: 150px;
+    font-size: 15px;
+  }
+
+  .startSelectGroup,
+  .controllerControls {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 10px;
+  }
+
+  .durationSelect,
+  .btn {
+    height: 50px;
+    padding: 0 18px;
+    border-radius: 25px;
+    font-size: 16px;
+  }
+
+  .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .btnPrimary,
+  .btnPrimary:hover {
+    border-color: transparent;
+    background: #faebd0;
+    color: #12141c;
+  }
+}

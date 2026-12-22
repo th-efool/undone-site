@@ -28,23 +28,28 @@
     display: none;
   }
 }
-@media (max-width: 760px) {
-  .chat { min-width: 0; height: 100vh; min-height: 0; }
-  .main   { max-height: none; height: 100vh; min-height: 0; }
+.typing {
+  padding: 0 16px;
 }
 
-/* F1 + Batch C: Mobile layout — consolidate into single breakpoint */
 @media (max-width: 768px) {
-  .chat {
-    width: 100%;
-    min-width: 100%;
-  }
+  .community,
   .main {
     width: 100%;
-    position: relative;
-    padding-bottom: env(safe-area-inset-bottom, 12px);
+    height: 100%;
+    border: 0;
   }
-  .chat button {
-    min-height: var(--touch-target-min, 44px);
+  .main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+  }
+  /* Typing sits between the timeline and the composer */
+  .typing {
+    order: 1;
+  }
+  .main > form {
+    order: 2;
   }
 }

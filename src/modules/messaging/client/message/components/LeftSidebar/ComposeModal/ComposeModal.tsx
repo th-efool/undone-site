@@ -7,6 +7,7 @@ import {
   messagesRepository,
   type PersonSearchResult,
 } from '@/src/client/repositories/messagesRepository';
+import { ChatAvatar } from '../../shared';
 import styles from './ComposeModal.module.css';
 
 interface Props {
@@ -264,6 +265,7 @@ export function ComposeModal({ onSelect, onCreateDirect, onCreateGroup, onClose 
                     alt={user.name || 'User'}
                     style={{ borderRadius: '50%', objectFit: 'cover' }}
                   />
+                  <ChatAvatar src={user.image || ''} name={user.name || 'Anonymous User'} />
                   <div className={styles['user-info']} style={{ flex: 1 }}>
                     <span className={styles['user-name']}>{user.name || 'Anonymous User'}</span>
                     <span className={styles['user-role']}>

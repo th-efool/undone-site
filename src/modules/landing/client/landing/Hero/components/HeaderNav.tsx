@@ -12,6 +12,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useTheme } from '@/src/client/hooks/useTheme';
+import { MobileMenu } from './MobileMenu';
 import { ThemeToggle } from './ThemeToggle';
 import styles from '../Hero.module.css';
 
@@ -69,6 +70,9 @@ export function HeaderNav() {
           </>
         ) : (
           <>
+            <Link href="/auth" className={styles.mobileSignIn}>
+              Sign in
+            </Link>
             <span className={styles.contactPrompt}>Interested?</span>
             <a
               href="mailto:support@undone.in?subject=Interested%20in%20Undone"
@@ -78,6 +82,7 @@ export function HeaderNav() {
             </a>
           </>
         )}
+        <MobileMenu signedIn={Boolean(session)} />
       </div>
     </header>
   );

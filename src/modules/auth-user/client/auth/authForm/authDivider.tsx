@@ -9,7 +9,9 @@ export function AuthDivider() {
     >
       <span className={styles.line} />
 
-      <span className={styles.text}>OR</span>
+      <span className={styles.text}>
+        OR<span className={styles.long}> continue with email</span>
+      </span>
 
       <span className={styles.line} />
     </div>

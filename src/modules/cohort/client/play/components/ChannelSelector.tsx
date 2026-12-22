@@ -12,6 +12,7 @@ import {
   Headphones,
   Search,
   Circle,
+  ChevronDown,
 } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 
@@ -73,6 +74,8 @@ export interface ChannelSelectorProps {
   onOpenChange?: (open: boolean) => void;
   channelIcons?: Partial<Record<ChannelId, RadialIconComponent | null>>;
   holdThresholdMs?: number;
+  /** Mobile player: the trigger names the channel, and every option in a wider fan is labelled. */
+  showLabel?: boolean;
 }
 
 const DEFAULT_HOLD_THRESHOLD_MS = 200;
@@ -82,6 +85,7 @@ const VIEWPORT_PADDING = 10;
 const CENTER_DEADZONE_RADIUS = 22;
 const CENTER_MIN_MOVE_PX = 8;
 const OUTER_CANCEL_MARGIN = 48;
+const LABELLED_RADIUS = 128;
 const DRAG_EARLY_OPEN_SLOP_PX = 18;
 
 interface OriginPoint {
@@ -104,7 +108,7 @@ interface OriginPoint {
  * viewport edge (e.g. top-left), the outer channels fan out as an arc facing
  * into the viewport instead of the whole menu being shifted away.
  */
-function computeLayout(x: number, y: number): OriginPoint {
+function computeLayout(x: number, y: number, labelled = false): OriginPoint {
   const vw = typeof window !== 'undefined' ? window.innerWidth || 1024 : 1024;
   const vh = typeof window !== 'undefined' ? window.innerHeight || 768 : 768;
   const need = FULL_RING_RADIUS + NODE_HALF_SIZE + VIEWPORT_PADDING;
@@ -129,12 +133,24 @@ function computeLayout(x: number, y: number): OriginPoint {
   return {
     x,
     y,
-    radius: corner ? 112 : 92,
+    radius: labelled ? LABELLED_RADIUS : corner ? 112 : 92,
     startAngle: center - span / 2,
     span,
     full: false,
     dirX,
     dirY,
+  };
+}
+
+/**
+ * Pointer events already did the work, and they add or remove the menu under the finger. Without this the
+ * browser's follow-up click lands on whatever is there now (the center hub, or a control behind the menu).
+ */
+function dropGhostClick(el: HTMLElement | null) {
+  if (!el) return;
+  el.ontouchend = (e) => {
+    const button = (e.target as Element).closest('button');
+    if (e.cancelable && (!button || button === el)) e.preventDefault();
   };
 }
 
@@ -166,6 +182,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
   searchQuery,
   onSearchQueryChange,
   onPrefsUpdated,
+  showLabel = false,
 }: ChannelSelectorProps) {
   const [machineState, setMachineState] = useState<RadialSwitcherState>('idle');
   const [targetedChannel, setTargetedChannel] = useState<ChannelId | null>(null);
@@ -203,11 +220,11 @@ export const ChannelSelector = React.memo(function ChannelSelector({
     const rect = el.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
-    const nextOrigin = computeLayout(centerX || 93, centerY || 93);
+    const nextOrigin = computeLayout(centerX || 93, centerY || 93, showLabel);
     originRef.current = nextOrigin;
     setOrigin(nextOrigin);
     return nextOrigin;
-  }, []);
+  }, [showLabel]);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -673,6 +690,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
   );
 
   const isMenuOpen = machineState === 'open' || machineState === 'targeting';
+  const activeLabel = CHANNELS.find((c) => c.id === activeChannel)?.label ?? CHANNELS[0].label;
   const DefaultIcon = resolvedIcons.default;
   const targetedNode = targetedChannel
     ? radialNodes.find((n) => n.id === targetedChannel) || null
@@ -695,8 +713,9 @@ export const ChannelSelector = React.memo(function ChannelSelector({
 
   const constellationContent = isMenuOpen ? (
     <div
-      className={styles.radialOverlay}
+      className={`${styles.radialOverlay} ${showLabel ? styles.radialOverlayLabelled : ''}`}
       data-testid="radial-channel-overlay"
+      ref={dropGhostClick}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           e.stopPropagation();
@@ -710,7 +729,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
         role="menu"
         aria-label="Channel switcher"
         data-state={machineState}
-        className={styles.radialConstellation}
+        className={`${styles.radialConstellation} ${showLabel ? styles.radialConstellationLabelled : ''}`}
         style={{
           left: `${origin.x}px`,
           top: `${origin.y}px`,
@@ -785,6 +804,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
           ) : (
             <span className={styles.radialFallbackGlyph} aria-hidden="true">D</span>
           )}
+          {showLabel && <span className={styles.radialOptionLabel}>{CHANNELS[0].label}</span>}
         </button>
 
         {/* Seven radial channel option nodes */}
@@ -798,6 +818,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
               key={node.id}
               ref={(el) => {
                 optionRefs.current[node.id] = el;
+                dropGhostClick(el);
               }}
               type="button"
               role="menuitemradio"
@@ -868,6 +889,7 @@ export const ChannelSelector = React.memo(function ChannelSelector({
                   {node.label.charAt(0)}
                 </span>
               )}
+              {showLabel && <span className={styles.radialOptionLabel}>{node.label}</span>}
             </button>
           );
         })}
@@ -880,12 +902,15 @@ export const ChannelSelector = React.memo(function ChannelSelector({
       className={isInline ? styles.channelSelectorInline : styles.channelSelectorWrapper}
     >
       <button
-        ref={triggerRef}
+        ref={(el) => {
+          triggerRef.current = el;
+          dropGhostClick(el);
+        }}
         type="button"
-        className={`${styles.radialTrigger} ${
+        className={`${styles.radialTrigger} ${showLabel ? styles.radialTriggerLabelled : ''} ${
           machineState === 'pressed' ? styles.radialTriggerPressed : ''
         } ${isMenuOpen ? styles.radialTriggerOpen : ''}`}
-        aria-label="Open channel switcher"
+        aria-label={showLabel ? `${activeLabel} channel. Open channel switcher` : 'Open channel switcher'}
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}
         aria-controls={isMenuOpen ? 'radial-channel-menu' : undefined}
@@ -898,7 +923,14 @@ export const ChannelSelector = React.memo(function ChannelSelector({
         onKeyDown={handleTriggerKeyDown}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <Circle size={18} strokeWidth={2} aria-hidden="true" />
+        {showLabel ? (
+          <>
+            {activeLabel}
+            <ChevronDown size={18} strokeWidth={2} aria-hidden="true" />
+          </>
+        ) : (
+          <Circle size={18} strokeWidth={2} aria-hidden="true" />
+        )}
       </button>
 
       {portalTarget && constellationContent

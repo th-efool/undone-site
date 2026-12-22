@@ -19,6 +19,8 @@ type AuthInputProps = {
   onChange?: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   disabled?: boolean;
   name?: string;
+  autoComplete?: string;
+  inputMode?: 'text' | 'email';
 };
 
 function getDefaultIcon(label?: string, type?: string) {
@@ -41,6 +43,8 @@ export function AuthInput({
   onChange,
   disabled,
   name,
+  autoComplete,
+  inputMode,
 }: AuthInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -82,6 +86,11 @@ export function AuthInput({
             onChange={onChange}
             disabled={disabled}
             name={name}
+            aria-label={label}
+            autoComplete={autoComplete}
+            inputMode={inputMode}
+            autoCapitalize="none"
+            spellCheck={false}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
           />
@@ -95,6 +104,8 @@ export function AuthInput({
           type="button"
           className={styles.toggle}
           onClick={() => setShowPassword((v) => !v)}
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-pressed={showPassword}
         >
           {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
         </button>

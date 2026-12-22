@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { sheetDrag, useKeyboardInset } from './mobile/phone';
 import styles from './CohortBuilder.module.css';
 
 export interface BuilderDialogProps {
@@ -16,6 +17,7 @@ export interface BuilderDialogProps {
 export function BuilderDialog({ label, onClose, children, backdrop = false, className }: BuilderDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose); close.current = onClose;
+  useKeyboardInset(backdrop);
   useEffect(() => {
     const invokingControl = document.activeElement as HTMLElement | null;
     const node = dialog.current!;
@@ -41,7 +43,9 @@ export function BuilderDialog({ label, onClose, children, backdrop = false, clas
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
+      data-sheet=""
     >
+      {backdrop && <div className={styles.sheetHandle} aria-hidden="true" {...sheetDrag(onClose)} />}
       {children}
     </div>
   );

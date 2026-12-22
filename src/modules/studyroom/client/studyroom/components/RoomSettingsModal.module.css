@@ -100,6 +100,24 @@
   resize: vertical;
 }
 
+.inlineForm {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.inlineForm > .formGroup:first-child {
+  flex: 1;
+}
+
+.inlineForm > .roleGroup {
+  width: 130px;
+}
+
+.inlineForm > .primaryBtn {
+  height: 42px;
+}
+
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -296,4 +314,216 @@
   padding: 20px 0;
   font-size: 0.8125rem;
   color: rgba(255, 255, 255, 0.4);
+}
+
+@media (max-width: 768px) {
+  /* One height for every tab, so the tab row does not jump. */
+  .modal {
+    height: 88%;
+    overflow: hidden;
+  }
+
+  .header {
+    flex: none;
+    padding: 0 12px 10px 20px;
+    border: 0;
+  }
+
+  .title {
+    color: #f5f1ea;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .closeButton {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(245, 241, 234, 0.08);
+    color: #f5f1ea;
+  }
+
+  .body {
+    flex: 1 1 auto;
+    gap: 22px;
+    min-height: 0;
+    padding: 10px 20px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .formGroup {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .label {
+    color: #f5f1ea;
+    font-size: 15px;
+  }
+
+  .input,
+  .textarea,
+  .select {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .input::placeholder,
+  .textarea::placeholder {
+    color: #a9a69e;
+  }
+
+  .select option {
+    color: #12141c;
+  }
+
+  .textarea {
+    min-height: 104px;
+    padding: 14px 16px;
+  }
+
+  .input:focus,
+  .textarea:focus,
+  .select:focus {
+    border-color: #faebd0;
+    box-shadow: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .errorBanner {
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .footer {
+    flex: none;
+    gap: 10px;
+    padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+
+  .primaryBtn,
+  .secondaryBtn {
+    flex: 1;
+    justify-content: center;
+    height: 52px;
+    border: 0;
+    border-radius: 26px;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .primaryBtn,
+  .primaryBtn:hover {
+    background: #faebd0;
+    color: #12141c;
+  }
+
+  .successBanner {
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .inlineForm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .inlineForm > .roleGroup {
+    width: auto;
+  }
+
+  .inlineForm > .primaryBtn {
+    flex: none;
+    height: 52px;
+  }
+
+  .lifecycleSection {
+    border: 0;
+    border-radius: 18px;
+  }
+
+  .lifecycleStatus {
+    color: #faebd0;
+    font-size: 14px;
+  }
+
+  .actionBtn {
+    min-width: 44px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: 23px;
+    font-size: 15px;
+  }
+
+  .tabsBar {
+    flex: none;
+    gap: 8px;
+    padding: 0 20px 10px;
+    border: 0;
+    background: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabBtn {
+    flex: none;
+    height: 44px;
+    padding: 0 16px;
+    border: 1px solid rgba(245, 241, 234, 0.16);
+    border-radius: 22px;
+    color: #f5f1ea;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .tabBtnActive {
+    border-color: #faebd0;
+    background: #faebd0;
+    color: #12141c;
+  }
+
+  .itemCard {
+    gap: 12px;
+    border-radius: 16px;
+  }
+
+  .itemInfo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .itemInfo > div {
+    flex-wrap: wrap;
+  }
+
+  .itemTitle {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .itemSubtitle,
+  .pillBadge {
+    font-size: 13px;
+  }
+
+  .itemSubtitle,
+  .emptyText {
+    color: #a9a69e;
+  }
+
+  .emptyText {
+    font-size: 15px;
+  }
 }

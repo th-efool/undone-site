@@ -173,3 +173,73 @@
   font-size: 0.8125rem;
   color: #fca5a5;
 }
+
+@media (max-width: 768px) {
+  .overlay {
+    background: rgba(4, 5, 8, 0.6);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .content.content {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    overflow-y: auto;
+  }
+
+  .title {
+    font-family: var(--font-playfair-display), serif;
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .description {
+    color: #a9a69e;
+    font-size: 16px;
+  }
+
+  .handoverLabel,
+  .handoverError {
+    font-size: 14px;
+  }
+
+  .handoverSelect {
+    width: 100%;
+    height: 52px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .stayBtn,
+  .leaveBtn,
+  .leaveAllBtn {
+    flex: none;
+    height: 54px;
+    border-radius: 27px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .stayBtn,
+  .stayBtn:hover {
+    border: 0;
+    background: #faebd0;
+    color: #12141c;
+  }
+
+  .leaveAllBtn {
+    border-color: transparent;
+    background: none;
+    color: #ff9a8d;
+  }
+}

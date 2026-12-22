@@ -716,3 +716,177 @@
   color: #ffffff;
   font-weight: 600;
 }
+
+@media (max-width: 768px) {
+  .modal {
+    gap: 24px;
+    padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The handle adds its own space above the header. */
+  .header {
+    margin-top: -24px;
+  }
+
+  .headerIconBox,
+  .optionsBtn,
+  .layerOptionsBtn,
+  .trackSubtitle,
+  .seeAllLink,
+  .sliderIcon,
+  .chevronArrow {
+    display: none;
+  }
+
+  .title {
+    font-family: var(--font-playfair-display), serif;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .subtitle {
+    color: #a9a69e;
+    font-size: 14px;
+  }
+
+  .closeBtn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+    border-radius: 50%;
+    background: rgba(245, 241, 234, 0.08);
+    color: #f5f1ea;
+  }
+
+  .sectionTitle,
+  .trackName {
+    font-size: 16px;
+  }
+
+  .nowPlayingCard {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 18px;
+  }
+
+  .playbackControls {
+    gap: 4px;
+  }
+
+  .controlBtn,
+  .playPauseBtn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  .playPauseBtn {
+    background: #faebd0;
+  }
+
+  .masterSlider,
+  .layerSlider {
+    flex: 1;
+    min-width: 0;
+    background: linear-gradient(
+        to right,
+        #faebd0 var(--fill-percent, 50%),
+        rgba(255, 255, 255, 0.16) var(--fill-percent, 50%)
+      )
+      center / 100% 5px no-repeat;
+  }
+
+  .masterSlider,
+  .layerSlider {
+    height: 44px;
+    border-radius: 0;
+  }
+
+  .masterSlider::-webkit-slider-thumb,
+  .layerSlider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .volumePercent,
+  .layerPercent {
+    width: 42px;
+    font-size: 14px;
+  }
+
+  .addLayerBtn,
+  .addLayerBtn:hover {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    background: rgba(245, 241, 234, 0.1);
+    font-size: 14px;
+  }
+
+  .addMenuItem {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .layerRow {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 42px 44px;
+    gap: 0 12px;
+    padding: 10px 4px 4px 12px;
+    border-radius: 18px;
+  }
+
+  .layerThumb {
+    width: 44px;
+    height: 44px;
+  }
+
+  .layerInfo {
+    width: auto;
+  }
+
+  .layerLabel {
+    font-size: 16px;
+  }
+
+  .layerRemoveBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .layerSlider {
+    grid-row: 2;
+    grid-column: 1 / 4;
+    width: 100%;
+  }
+
+  .presetThumbBox {
+    width: 84px;
+    height: 60px;
+    border-radius: 14px;
+  }
+
+  .presetCardActive .presetThumbBox {
+    border-color: #faebd0;
+    box-shadow: none;
+  }
+
+  .checkBadge {
+    background: #1f2a8f;
+  }
+
+  .presetName {
+    font-size: 13px;
+  }
+
+  .presetsStrip {
+    margin: 0 -20px;
+    padding: 0 20px 4px;
+    scrollbar-width: none;
+  }
+}

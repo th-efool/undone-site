@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, Plus, Search, Upload, Link2, ArrowRight } from 'lucide-react';
+import { Check, ClipboardPaste, Plus, Search, Upload, Link2, ArrowRight } from 'lucide-react';
 import type { CohortAction, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import type { EntityRef } from 'interaction-builder/core';
 import type { YouTubeSearchItem } from '@/src/app/api/import/youtube/search/route';
@@ -17,6 +17,7 @@ import {
   parsePastedInput,
   type SourceOutcome,
 } from './sourceIntake';
+import { usePhone } from '../mobile/phone';
 import cards from './MaterialStageView.module.css';
 import styles from './SourcesView.module.css';
 
@@ -182,15 +183,17 @@ export function SourcesFooter({ label, disabledReason, busy, onPrimary, secondar
           </button>
         )}
       </div>
-      <button
-        type="button"
-        className={styles.primaryBtn}
-        disabled={Boolean(disabledReason) || busy}
-        aria-describedby={disabledReason ? reasonId : undefined}
-        onClick={onPrimary}
-      >
-        {label} <ArrowRight size={17} aria-hidden="true" />
-      </button>
+      <div data-dock="">
+        <button
+          type="button"
+          className={styles.primaryBtn}
+          disabled={Boolean(disabledReason) || busy}
+          aria-describedby={disabledReason ? reasonId : undefined}
+          onClick={onPrimary}
+        >
+          {label} <ArrowRight size={17} aria-hidden="true" />
+        </button>
+      </div>
     </footer>
   );
 }
@@ -444,6 +447,8 @@ const BUILD_STEPS = ['goal_setup', 'material_input', 'chat', 'review', 'discover
 
 export function SourcesView({ workspace, dispatchAction, mode = 'have_material' }: SourcesViewProps) {
   const runner = useSourceRunner();
+  const phone = usePhone();
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState('');
   const [dragging, setDragging] = useState(false);
   const [findRequested, setFindOpen] = useState(false);
@@ -490,6 +495,13 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
       }
       return { ok: errors.length === 0, error: errors.join(' ') || undefined, notice: notices.join(' ') || undefined };
     });
+
+  /** One tap on a phone instead of a long press. If the browser says no, the keyboard's own paste still works. */
+  const pasteFromClipboard = async () => {
+    const text = await navigator.clipboard?.readText().catch(() => '');
+    if (text) setDraft(text);
+    else pasteRef.current?.focus();
+  };
 
   const addFiles = (files: File[]) => runner.run(() => addFilesSequentially(dispatchAction, files, sources.length));
 
@@ -564,6 +576,7 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
           <label htmlFor={pasteId} className={styles.srOnly}>Paste a link or your notes</label>
           <textarea
             id={pasteId}
+            ref={pasteRef}
             rows={1}
             value={draft}
             disabled={runner.busy || atCapacity}
@@ -571,15 +584,27 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
             placeholder="Paste a link or your notes"
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // On a phone Enter is a new line; the Add button sits right there.
+              if (!phone && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void submitPaste();
               }
             }}
           />
+          {phone && !draft && !runner.busy ? (
+            <button
+              type="button"
+              className={`${styles.addSourceBtn} ${styles.pasteFromClipboard}`}
+              disabled={atCapacity}
+              onClick={() => void pasteFromClipboard()}
+            >
+              <ClipboardPaste size={17} aria-hidden="true" /> Paste
+            </button>
+          ) : (
             <button type="submit" className={styles.addSourceBtn} disabled={runner.busy || atCapacity || !draft.trim()}>
-            {runner.busy ? 'Adding…' : 'Add'}
-          </button>
+              {runner.busy ? 'Adding…' : 'Add'}
+            </button>
+          )}
         </div>
         <p id={hintId} className={atCapacity ? styles.hint : styles.srOnly}>
           {atCapacity
@@ -624,7 +649,7 @@ export function SourcesView({ workspace, dispatchAction, mode = 'have_material' 
       )}
 
       <SourcesFooter
-        label={sources.length ? `${sources.length} ${sources.length === 1 ? 'source' : 'sources'} · Build my cohort` : 'Build my cohort'}
+        label={sources.length && !phone ? `${sources.length} ${sources.length === 1 ? 'source' : 'sources'} · Build my cohort` : 'Build my cohort'}
         busy={runner.busy}
         disabledReason={disabledReason}
         onPrimary={() => void build()}

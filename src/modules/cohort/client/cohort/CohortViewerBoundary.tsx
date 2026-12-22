@@ -12,10 +12,10 @@ export function CohortViewerBoundary({
   cohort: CohortModel;
   children: React.ReactNode;
 }) {
-  const { isLoggedIn, isEnrolled } = useCohortViewer(cohort.id);
+  const { isLoggedIn, isEnrolled, isLoading } = useCohortViewer(cohort.id);
 
   return (
-    <Cohort cohort={cohort} isLoggedIn={isLoggedIn} isEnrolled={isEnrolled}>
+    <Cohort cohort={cohort} isLoggedIn={isLoggedIn} isEnrolled={isEnrolled} isViewerLoading={isLoading}>
       {children}
     </Cohort>
   );

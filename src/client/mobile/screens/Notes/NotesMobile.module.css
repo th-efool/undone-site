@@ -1,820 +1,465 @@
-/* ============================================================ */
-/* ROOT                                                         */
-/* ============================================================ */
 .mobileNotes {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  width: 100vw;
-  background: #09090b;
-  color: #f4f4f5;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  box-sizing: border-box;
+  background: #08090c;
+  color: #f5f1ea;
 }
 
-.loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100dvh;
-  color: #71717a;
-  font-size: 15px;
+.mobileNotes button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* ============================================================ */
-/* STEP CONTAINER + SLIDE ANIMATIONS                           */
-/* ============================================================ */
-.stepContainer {
+.mobileNotes h1,
+.mobileNotes h2 {
+  color: inherit;
+  letter-spacing: 0;
+}
+
+/* Layers: notebooks, list, note */
+.layer {
+  isolation: isolate;
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  will-change: transform;
+  background: #08090c;
 }
 
-@keyframes slideInFromRight {
-  from { transform: translateX(100%); }
-  to   { transform: translateX(0); }
+/* Stays painted until the next layer has slid over it. */
+.covered {
+  visibility: hidden;
+  transition: visibility 0s 220ms;
 }
 
-@keyframes slideInFromLeft {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(0); }
+.slideIn {
+  animation: slideIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-.slideInFromRight {
-  animation: slideInFromRight 0.28s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+  }
 }
 
-.slideInFromLeft {
-  animation: slideInFromLeft 0.28s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-/* ============================================================ */
-/* SCREEN SHELL (shared by all 3 screens)                       */
-/* ============================================================ */
-.screen {
+.scroll {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
-  overflow: hidden;
-  background: #09090b;
-}
-
-/* ============================================================ */
-/* TOP BAR — Notebooks & Workspace screens                      */
-/* ============================================================ */
-.screenHeader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  padding-top: max(12px, env(safe-area-inset-top, 12px));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  min-height: 56px;
-  flex-shrink: 0;
-}
-
-.screenTitle {
-  font-size: 17px;
-  font-weight: 700;
-  color: #f4f4f5;
-  margin: 0;
-  flex: 1;
-}
-
-.headerAction {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: none;
-  color: #f4f4f5;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.15s;
-}
-
-.headerAction:active {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.backBtn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: none;
-  border: none;
-  color: #818cf8;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  padding: 4px 0;
-  flex-shrink: 0;
-}
-
-/* ============================================================ */
-/* CANVAS SCREEN TOP BAR                                        */
-/* ============================================================ */
-.canvasHeader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  padding-top: max(12px, env(safe-area-inset-top, 12px));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  min-height: 52px;
-  flex-shrink: 0;
-  background: #09090b;
-}
-
-.canvasTitleWrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  overflow: hidden;
-  cursor: text;
-}
-
-.canvasTitle {
-  font-size: 15px;
-  font-weight: 600;
-  color: #f4f4f5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.canvasTitleInput {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #f4f4f5;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 0;
-  min-width: 0;
-}
-
-.moreBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: none;
-  border: none;
-  color: #a1a1aa;
-  cursor: pointer;
-}
-
-.moreBtn:active {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-/* ============================================================ */
-/* CANVAS / KANBAN AREA                                         */
-/* ============================================================ */
-.canvasArea {
-  flex: 1;
-  overflow: hidden;
-  position: relative;
-}
-
-.canvasLoading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: #71717a;
-  font-size: 14px;
-}
-
-
-/* ============================================================ */
-/* SEARCH                                                       */
-/* ============================================================ */
-.searchRow {
-  padding: 10px 16px 8px;
-  flex-shrink: 0;
-}
-
-.searchWrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.searchWrap:focus-within {
-  border-color: rgba(99, 102, 241, 0.5);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
-}
-
-.searchIcon {
-  color: #71717a;
-  flex-shrink: 0;
-}
-
-.searchInput {
-  background: transparent !important;
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-  color: #f4f4f5;
-  font-size: 14px;
-  width: 100%;
-}
-
-.searchInput:focus,
-.searchInput:focus-visible {
-  outline: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-}
-
-.searchInput::placeholder {
-  color: #52525b;
-}
-
-/* ============================================================ */
-/* SCROLLABLE LIST                                              */
-/* ============================================================ */
-.listScroll {
-  flex: 1;
-  min-height: 0;
+  padding: 0 20px calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 96px);
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 24px;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
-/* ============================================================ */
-/* NOTEBOOK ITEM (Screen 1)                                     */
-/* ============================================================ */
-.notebookItem {
+.scroll > * {
+  flex: none;
+}
+
+/* Notebooks screen head */
+.brandRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.headState {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 14px 16px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background 0.12s;
-}
-
-.notebookItem:active {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.notebookAvatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 17px;
-  font-weight: 700;
-  color: #ffffff;
-  flex-shrink: 0;
-}
-
-.notebookInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.notebookTitle {
-  font-size: 15px;
-  font-weight: 600;
-  color: #f4f4f5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notebookMeta {
-  display: flex;
-  align-items: center;
-  font-size: 12px;
-  color: #71717a;
-}
-
-.chevron {
-  color: #3f3f46;
-  flex-shrink: 0;
-}
-
-/* ============================================================ */
-/* NOTE ITEM (Screen 2)                                         */
-/* ============================================================ */
-.noteItem {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 14px 16px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background 0.12s;
-}
-
-.noteItem:active {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.noteTypeIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.noteItemInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.noteItemTitle {
-  font-size: 15px;
-  font-weight: 600;
-  color: #f4f4f5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.noteItemMeta {
-  font-size: 12px;
-  color: #71717a;
-}
-
-/* ============================================================ */
-/* EMPTY STATE                                                  */
-/* ============================================================ */
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  padding: 60px 32px;
-  text-align: center;
 }
 
-.emptyIcon {
-  color: #3f3f46;
-  margin-bottom: 8px;
-}
-
-.emptyTitle {
-  font-size: 16px;
-  font-weight: 600;
-  color: #71717a;
-  margin: 0;
-}
-
-.emptySubtitle {
-  font-size: 13px;
-  color: #52525b;
-  margin: 0;
-}
-
-/* ============================================================ */
-/* BOTTOM SHEET                                                 */
-/* ============================================================ */
-.sheetOverlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 40;
-  backdrop-filter: blur(2px);
-}
-
-.bottomSheet {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: #18181b;
-  border-radius: 20px 20px 0 0;
-  padding: 12px 16px;
-  padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
-  z-index: 50;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  animation: sheetUp 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@keyframes sheetUp {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
-}
-
-.sheetHandle {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
-  margin: 0 auto 16px;
-}
-
-.sheetTitle {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #71717a;
-  margin: 0 0 12px;
-}
-
-.sheetOption {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: #f4f4f5;
-}
-
-.sheetOption:last-child {
-  border-bottom: none;
-}
-
-.sheetOption:active {
-  opacity: 0.7;
-}
-
-.sheetOptionTitle {
-  display: block;
-  font-size: 15px;
-  font-weight: 500;
-  color: #f4f4f5;
-}
-
-.sheetOptionSub {
-  display: block;
-  font-size: 12px;
-  color: #71717a;
-  margin-top: 2px;
-}
-
-.sheetOptionDanger .sheetOptionTitle {
-  color: #ef4444;
-}
-
-/* ============================================================ */
-/* TOAST                                                        */
-/* ============================================================ */
-.mobileToast {
-  position: fixed;
-  bottom: max(88px, calc(56px + env(safe-area-inset-bottom, 0px)));
-  left: 50%;
-  transform: translateX(-50%);
-  background: #27272a;
-  color: #f4f4f5;
-  padding: 10px 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 60;
-  white-space: nowrap;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.toastUndo {
-  background: none;
-  border: none;
-  color: #818cf8;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-
-/* ============================================================ */
-/* LANDSCAPE MODE OPTIMIZATIONS                                 */
-/* ============================================================ */
-@media (orientation: landscape) and (max-height: 560px) {
-  /* Compact top headers to maximize vertical canvas real estate */
-  .screenHeader,
-  .canvasHeader {
-    min-height: 40px;
-    padding: 4px 16px;
-    padding-left: max(16px, env(safe-area-inset-left, 16px));
-    padding-right: max(16px, env(safe-area-inset-right, 16px));
-  }
-
-  .screenTitle,
-  .canvasTitle,
-  .canvasTitleInput {
-    font-size: 14px;
-  }
-
-  .headerAction,
-  .moreBtn {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-  }
-
-  .searchRow {
-    padding: 6px 16px 4px;
-    padding-left: max(16px, env(safe-area-inset-left, 16px));
-    padding-right: max(16px, env(safe-area-inset-right, 16px));
-  }
-
-  .searchWrap {
-    padding: 6px 10px;
-  }
-
-  /* Grid layout for Notebooks and Notes lists in landscape */
-  .listScroll {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    align-content: start;
-    gap: 8px;
-    padding: 8px 16px 20px;
-    padding-left: max(16px, env(safe-area-inset-left, 16px));
-    padding-right: max(16px, env(safe-area-inset-right, 16px));
-  }
-
-  .notebookItem,
-  .noteItem {
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.02);
-  }
-
-  .canvasArea {
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-  }
-
-  .mobileToast {
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
-  }
-}
-
-/* ============================================================ */
-/* WORKSPACE SCREEN - ANDROID NATIVE COMPONENTS                 */
-/* ============================================================ */
-
-/* Space Header (Hero) */
-.spaceHeader {
-  padding: 24px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.03), transparent);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.spaceHeaderIcon {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  font-weight: 700;
-  color: #fff;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
-}
-
-.spaceHeaderTitle {
-  font-size: 20px;
-  font-weight: 700;
-  color: #f4f4f5;
-  margin: 0;
-  text-align: center;
-}
-
-.spaceHeaderActions {
-  display: flex;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.spaceActionBtn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: none;
-  color: #a1a1aa;
-  cursor: pointer;
-  padding: 0;
-}
-
-.spaceActionIcon {
+/* The shared GitHub control as one quiet icon at thumb size. Its label stays for screen readers. */
+.headState [data-testid='connect-github-btn'],
+.headState [data-testid='sync-status-badge'] {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  display: flex;
-  align-items: center;
   justify-content: center;
-  color: #f4f4f5;
-}
-
-.spaceActionBtn:active .spaceActionIcon {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.spaceActionLabel {
-  font-size: 11px;
-  font-weight: 500;
-}
-
-/* Accordion Section */
-.accordionSection {
-  margin: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.accordionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  background: transparent;
-  border: none;
-  width: 100%;
-  color: #f4f4f5;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.accordionHeader:active {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.accordionContent {
   padding: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  color: #c9c5bc;
 }
 
-/* Segmented Control (Tabs) */
-.segmentControl {
-  display: flex;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
-  padding: 3px;
-  margin: 12px 16px;
+.headState [data-testid='connect-github-btn'] {
+  gap: 0;
+  border: 0;
+  font-size: 0;
 }
 
-.segmentBtn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: #a1a1aa;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
+.headState [data-testid='connect-github-btn'] svg,
+.headState [data-testid='sync-status-badge'] svg {
+  width: 22px;
+  height: 22px;
 }
 
-.segmentBtn.active {
-  background: #3f3f46;
-  color: #f4f4f5;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+.headState div:has(> [data-testid='connect-github-btn']) {
+  border: 0;
+  background: none;
 }
 
-/* Native Mobile Task Item */
-.nativeTaskItem {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.nativeTaskItem:last-child {
-  border-bottom: none;
-}
-
-.taskCheckbox {
-  color: #a1a1aa;
-}
-.taskCheckbox.completed {
-  color: #10b981; /* Green */
-}
-
-.taskContent {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.taskTitle {
-  font-size: 15px;
-  color: #f4f4f5;
-}
-.taskTitle.completed {
-  text-decoration: line-through;
-  color: #71717a;
-}
-
-.taskDate {
-  font-size: 12px;
-  color: #71717a;
-  margin-top: 2px;
-}
-
-/* Horizontal Pills for Recently Closed */
-.recentlyClosedList {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.recentlyClosedList::-webkit-scrollbar {
+/* Until GitHub is connected the one button is enough: no token settings, no queue badge */
+.headState [data-testid='github-settings-btn'],
+.headState div:has(> div > [data-testid='connect-github-btn']) [data-testid='sync-status-badge'] {
   display: none;
 }
 
-.recentPill {
+.wordmark {
+  font-family: var(--font-playfair-display), serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.saveState {
   display: flex;
+  min-width: 44px;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 20px;
-  padding: 6px 12px;
-  color: #f4f4f5;
+  color: #c9c5bc;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.saveState[data-state='offline'] {
+  color: #e5bd6a;
+}
+
+.saveState[data-state='error'] {
+  color: #ff8b80;
+}
+
+.pageTitle {
+  margin: 2px 0 14px;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 35px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.collections {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.collections button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #15171d;
+  color: #f5f1ea;
   font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.recentPillClose {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #a1a1aa;
-  margin-left: 4px;
+.collections button:active,
+.continueCard:active {
+  background: #1d2028;
 }
 
-/* Folder Item */
-.folderItem {
+.section {
+  margin-top: 26px;
+}
+
+.section h2,
+.empty h2 {
+  margin: 0;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.continueCard {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.01);
+  gap: 16px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: #15171d;
+  color: #9a978f;
+  font-size: 14px;
+  text-align: left;
 }
-.folderContent {
-  background: rgba(0, 0, 0, 0.2);
-  padding-left: 12px;
+
+.continueText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.continueTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-wrap: balance;
+}
+
+.list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Delayed so it never flashes while notes are still being read from the device. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 12px 0;
+  animation: appear 200ms 500ms backwards;
+  text-align: center;
+}
+
+.empty p {
+  max-width: 280px;
+  margin: 8px 0 0;
+  color: #9a978f;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.primary {
+  height: 52px;
+  margin-top: 24px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.fab {
+  position: absolute;
+  right: 20px;
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 24px);
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+.fab:active {
+  transform: scale(0.94);
+}
+
+/* List screen */
+.topBar {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 0;
+}
+
+.iconButton {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+}
+
+.listHead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 0 24px;
+}
+
+.listHead > div {
+  min-width: 0;
+}
+
+.listHead h1 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-wrap: balance;
+}
+
+.listHead p {
+  margin: 4px 0 0;
+  color: #9a978f;
+  font-size: 15px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 16px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #15171d;
+}
+
+.tabs button {
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #9a978f;
+  font-size: 15px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.tabs button[aria-selected='true'] {
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(245, 241, 234, 0.12);
+  background: none;
+  color: #f5f1ea;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.list li:last-child .task {
+  border-bottom: 0;
+}
+
+.task svg {
+  flex: none;
+  color: #9a978f;
+}
+
+.task span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task span[data-done] {
+  color: #9a978f;
+}
+
+.task small {
+  display: block;
+  margin-top: 3px;
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.calendar > div {
+  border: 0;
+  background: #15171d;
+  box-shadow: none;
+}
+
+.calendar button {
+  min-width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+/* Sits left of the create button. */
+.toast {
+  position: absolute;
+  right: 92px;
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 28px);
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 4px 0 16px;
+  border: 1px solid rgba(245, 241, 234, 0.14);
+  border-radius: 14px;
+  background: #1d2028;
+  color: #f5f1ea;
+  font-size: 14px;
+}
+
+/* In the editor there is no tab bar or create button, but there is a dock with buttons above it. */
+:global(body[data-mobile-nav='hidden']) .toast {
+  right: 20px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 124px);
+}
+
+.toast button {
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: #a9b7ff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideIn,
+  .empty {
+    animation: none;
+  }
+
+  .covered {
+    transition: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .scroll {
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-left: max(20px, env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 374px) {
+  .collections button {
+    font-size: 12px;
+  }
 }

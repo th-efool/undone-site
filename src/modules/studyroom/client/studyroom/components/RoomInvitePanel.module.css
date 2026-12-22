@@ -92,3 +92,46 @@
   font-size: 0.8125rem;
   color: #86efac;
 }
+
+@media (max-width: 768px) {
+  .panel {
+    flex: none;
+    border: 0;
+    border-radius: 18px;
+  }
+
+  .heading {
+    font-size: 16px;
+  }
+
+  .hint,
+  .error,
+  .status,
+  .confirm {
+    font-size: 14px;
+  }
+
+  .hint {
+    color: #a9a69e;
+  }
+
+  .linkInput {
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  .button,
+  .ghostButton,
+  .dangerButton {
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 24px;
+    font-size: 15px;
+  }
+
+  .ghostButton {
+    padding-left: 0;
+  }
+}

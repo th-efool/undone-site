@@ -31,11 +31,14 @@ export function MessageTimeline({
 }: Props) {
   const viewportRef = useRef<HTMLElement>(null);
   const previousCountRef = useRef(0);
+  const syncedTopRef = useRef<number | null>(null);
 
   // Sync scroll position when conversation changes or on initial mount
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
+    // Apply a stored position once: writing it back later would undo the jump to the newest message or cancel a scroll.
+    if (!viewport || scrollTop === syncedTopRef.current) return;
+    syncedTopRef.current = scrollTop;
     viewport.scrollTop = scrollTop;
   }, [conversation.id, scrollTop]);
 
@@ -58,7 +61,10 @@ export function MessageTimeline({
     <section
       ref={viewportRef}
       className={styles.timeline}
-      onScroll={(event) => onScrollChange(event.currentTarget.scrollTop)}
+      onScroll={(event) => {
+        syncedTopRef.current = event.currentTarget.scrollTop;
+        onScrollChange(event.currentTarget.scrollTop);
+      }}
     >
       {conversation.messages.length ? (
         conversation.messages.map((message, index) => {

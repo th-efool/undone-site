@@ -118,30 +118,3 @@
     justify-self: start;
   }
 }
-
-@media (max-width: 768px) {
-  .layout {
-    padding: var(--mobile-page-padding, 16px);
-  }
-
-  /* Task 2.1b #3: Mobile cohort back nav — always visible */
-  .backButton span {
-    display: inline;
-  }
-
-  .pillButton {
-    width: 100%;
-    min-height: var(--touch-target-min, 48px);
-  }
-  .content {
-    border-radius: var(--cohort-radius, 24px);
-    margin-top: 0;
-  }
-}
-
-/* Hide breadcrumbs on mobile — handled by CohortNavigation collapse */
-@media (max-width: 768px) {
-  .breadcrumbs {
-    display: none;
-  }
-}

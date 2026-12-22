@@ -10,9 +10,11 @@ import { apiUrl } from '@/src/shared/api/apiUrl';
 interface JoinCohortButtonProps {
   cohortId: string;
   isLoggedIn: boolean;
+  className?: string;
+  onJoined?: () => void;
 }
 
-export function JoinCohortButton({ cohortId, isLoggedIn }: JoinCohortButtonProps) {
+export function JoinCohortButton({ cohortId, isLoggedIn, className, onJoined }: JoinCohortButtonProps) {
   const router = useRouter();
   const [isJoined, setIsJoined] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -42,6 +44,7 @@ export function JoinCohortButton({ cohortId, isLoggedIn }: JoinCohortButtonProps
       if (response.ok) {
         setIsJoined(true);
         router.refresh();
+        onJoined?.();
       } else {
         setIsJoined(false);
         if (response.status === 401) {
@@ -75,7 +78,7 @@ export function JoinCohortButton({ cohortId, isLoggedIn }: JoinCohortButtonProps
       <button
         onClick={handleJoin}
         disabled={isJoined || isLoading}
-        className={`${styles.button} ${isJoined ? styles.buttonJoined : ''}`}
+        className={className ?? `${styles.button} ${isJoined ? styles.buttonJoined : ''}`}
       >
         {buttonText}
       </button>

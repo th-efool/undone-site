@@ -1,10 +1,12 @@
 .story { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px clamp(24px, 4vw, 72px); color: #08143d; }
 .brand { position: absolute; top: 28px; left: 40px; font: 600 30px/1 var(--font-caveat), cursive; color: #08143d; border-bottom: 3px solid #1f2a8f; border-radius: 0 0 40% 0; padding-bottom: 2px; }
 .motto { position: absolute; top: 24px; right: 28px; margin: 0; transform: rotate(-6deg); font: 500 20px/1.15 var(--font-caveat), cursive; color: #0b1a52; text-align: right; }
+.motto em { font-style: normal; }
 .headline { margin: 0; font: 500 clamp(42px, 4.6vw, 72px)/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; }
 .headline em { color: #1f2a8f; font-style: italic; font-weight: 700; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 10px; }
 .sub { margin: 14px 0 0; font-size: clamp(16px, 1.3vw, 20px); color: #1c2a5e; text-align: center; }
 .scene { width: min(100%, 940px); margin-top: clamp(28px, 5vh, 56px); }
+.story picture { display: contents; }
 .art { display: none; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .steps { margin-top: clamp(20px, 3vh, 36px) !important; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; width: min(100%, 920px); margin: 8px 0 0; padding: 0; list-style: none; }
@@ -20,4 +22,20 @@
   .art { display: block; order: -1; width: min(100%, 460px); height: auto; margin: 0 0 8px; }
   .headline { font-size: clamp(34px, 9vw, 48px); }
   .sub { font-size: 15px; max-width: 30ch; }
+}
+
+/* Phones: etched collage, wordmark, then the motto as the headline. The art gives way first on short screens. */
+@media (max-width: 768px) {
+  .story { padding: 12px 0 0; }
+  .art { width: auto; max-width: 100%; height: clamp(88px, calc(100dvh - 664px), 216px); margin: 0; }
+  .brand { position: static; margin-top: 10px; border: 0; padding: 0; font: 700 28px/1.2 var(--font-playfair-display), Georgia, serif; }
+  .brand::after { content: ''; display: inline-block; width: 13px; height: 13px; margin-left: 4px; background: currentColor; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+  .motto { position: static; display: block; margin: 6px 0 14px; transform: none; font: 500 clamp(32px, 9.4vw, 40px)/1.08 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.015em; color: #08143d; text-align: center; }
+  .motto em { font-style: italic; color: #1f2a8f; }
+  .headline { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sub { display: none; }
+
+  [data-theme='dark'] .brand,
+  [data-theme='dark'] .motto { color: #fff; }
+  [data-theme='dark'] .motto em { color: #a5b4fc; }
 }

@@ -34,7 +34,7 @@
 .highlight {
   font-style: italic;
   font-weight: 800;
-  color: #542cf6;
+  color: var(--lp-accent, #542cf6);
   padding-right: 0.04em;
 }
 
@@ -164,8 +164,8 @@
 
 /* Bottom Lane */
 .undoneLane {
-  background-color: #f8f6ff;
-  border: 1.5px solid #bfb0fa;
+  background-color: var(--lp-tint, #f8f6ff);
+  border: 1.5px solid var(--lp-line, #bfb0fa);
   border-radius: 18px;
   padding: 26px 26px 24px;
   margin-top: 22px;
@@ -177,7 +177,7 @@
   font-size: 17px;
   font-weight: 800;
   line-height: 1.3;
-  color: #4d1df5;
+  color: var(--lp-accent, #4d1df5);
 }
 
 .undoneFlowRow {
@@ -194,7 +194,7 @@
   align-items: center;
   gap: 7px;
   background-color: #ffffff;
-  border: 1px solid #d3c9fb;
+  border: 1px solid var(--lp-line, #d3c9fb);
   border-radius: 12px;
   padding: 12px 18px;
   font-size: 16px;
@@ -206,7 +206,7 @@
 }
 
 .purpleCheck {
-  color: #5324f6;
+  color: var(--lp-accent, #5324f6);
   flex-shrink: 0;
 }
 
@@ -222,7 +222,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: #5324f6;
+  background-color: var(--lp-accent, #5324f6);
   z-index: 2;
 }
 
@@ -246,8 +246,8 @@
 .skippedPill {
   display: inline-flex;
   align-items: center;
-  background-color: #eceaf6;
-  border: 1.5px dashed #bdb4e4;
+  background-color: var(--lp-tint, #eceaf6);
+  border: 1.5px dashed var(--lp-line, #bdb4e4);
   border-radius: 12px;
   padding: 12px 18px;
   font-size: 15.5px;
@@ -263,8 +263,8 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  background-color: #5427f6;
-  border: 1px solid #5427f6;
+  background-color: var(--lp-accent, #5427f6);
+  border: 1px solid var(--lp-accent, #5427f6);
   border-radius: 12px;
   padding: 12px 22px;
   font-size: 16px;
@@ -284,7 +284,7 @@
   display: inline-flex;
   align-items: center;
   background-color: #ffffff;
-  border: 1.5px solid #b7aaf7;
+  border: 1.5px solid var(--lp-line, #b7aaf7);
   border-radius: 12px;
   padding: 12px 20px;
   font-size: 16px;
@@ -317,7 +317,7 @@
 }
 
 .takeawayCheck {
-  color: #5324f6;
+  color: var(--lp-accent, #5324f6);
   width: 17px;
   height: 17px;
   flex-shrink: 0;
@@ -358,19 +358,6 @@
 
 /* Mobile */
 @media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-
-  .heading {
-    font-size: 31px;
-  }
-
-  .subheading {
-    font-size: 16.5px;
-  }
-
   .board {
     padding: 20px 16px;
     margin-top: 28px;
@@ -405,5 +392,46 @@
 
   .takeawayItem {
     font-size: 15px;
+  }
+
+  /* The lanes read top to bottom: one step per line, no arrows to follow sideways. */
+  .flowRow,
+  .undoneFlowRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .flowRow > div,
+  .undoneFlowRow > div:not(.skippedSlot),
+  .skippedPill {
+    flex: 1;
+    justify-content: space-between;
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .arrow,
+  .dashedArrow,
+  .fadedArrow,
+  .jumpArc,
+  .jumpOriginDot {
+    display: none;
+  }
+
+  .fadedPill {
+    color: #77736b;
+  }
+
+  .playingPill {
+    box-shadow: none;
+  }
+
+  .linearHeader,
+  .undoneHeader {
+    font-size: 16px;
+    text-wrap: wrap;
   }
 }

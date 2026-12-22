@@ -22,7 +22,7 @@ import styles from './TopicChip.module.css';
 
 import type { Topic } from '../../models';
 
-const iconMap: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+export const topicIcons: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   trending: Star,
   acting: Drama,
   design: Palette,
@@ -45,7 +45,7 @@ export interface TopicChipProps {
 }
 
 export function TopicChip({ item }: TopicChipProps) {
-  const IconComponent = iconMap[item.icon] || HelpCircle;
+  const IconComponent = topicIcons[item.icon] || HelpCircle;
 
   return (
     <Tooltip content="View topic details" placement="top">

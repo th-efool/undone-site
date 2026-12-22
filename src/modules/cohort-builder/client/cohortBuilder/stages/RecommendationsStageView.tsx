@@ -152,9 +152,11 @@ export function RecommendationsStageView({
             <strong>Ready to build?</strong>
             <p>Create your own cohort and I’ll help you build it.</p>
           </div>
-          <button type="button" onClick={handleCreateOwn}>
-            Create my own cohort <ArrowRight size={18} aria-hidden="true" />
-          </button>
+          <div data-dock="">
+            <button type="button" onClick={handleCreateOwn}>
+              Create my own cohort <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </div>
         </footer>
       </section>
     );
@@ -173,9 +175,11 @@ export function RecommendationsStageView({
           <strong>Want to skip ahead?</strong>
           <p>You can start creating your own cohort right away.</p>
         </div>
-        <button type="button" onClick={handleCreateOwn}>
-          Create my own cohort <ArrowRight size={18} aria-hidden="true" />
-        </button>
+        <div data-dock="">
+          <button type="button" onClick={handleCreateOwn}>
+            Create my own cohort <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </div>
       </footer>
     </div>
   );

@@ -59,6 +59,10 @@ export function FoundSources({
       <ul>
         {items.map(item => (
           <li key={item.id}>
+            {item.thumbnailUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img className={styles.foundThumb} src={item.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            )}
             <PlaySquare size={20} className={styles.foundIcon} aria-hidden="true" />
             <span className={styles.foundText}>
               <strong>{item.channelTitle || 'YouTube'}</strong>

@@ -1,149 +1,167 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
-import { TrendingContentCard } from '../components/TrendingContentCard/TrendingContentCard';
 import { ExploreMobile } from '../ExploreMobile';
 import type { UseExploreResult } from '@/src/modules/feed-home/client/explore/hooks/useExplore';
 
-describe('TrendingContentCard component', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('renders default static bottle content when no item is passed', () => {
-    render(<TrendingContentCard />);
-
-    expect(screen.getByText(/Your Content/i)).toBeTruthy();
-    expect(screen.getByText(/Consumption detox/i)).toBeTruthy();
-    expect(screen.getByText('trending')).toBeTruthy();
-    expect(screen.getByText('want to try')).toBeTruthy();
-  });
-
-  it('renders dynamic title, description, and link when item is provided', () => {
-    render(
-      <TrendingContentCard
-        item={{
-          id: 'test-quest-123',
-          cohortId: 'test-quest-123',
-          title: 'Dynamic Quest Title',
-          subtitle: 'A mindful journey into algorithms',
-          dailyGoal: '25 min/day',
-          thumbnail: '/images/rust.png',
-          participantCount: '48 learners',
-        }}
-        showPullTab={false}
-      />,
-    );
-
-    expect(screen.getByText('Dynamic Quest Title')).toBeTruthy();
-    expect(screen.getByText('A mindful journey into algorithms')).toBeTruthy();
-    expect(screen.getByText('25 min/day')).toBeTruthy();
-    expect(screen.getByText(/View Quest/i)).toBeTruthy();
-
-    const link = screen.getByRole('link', { name: /view quest/i });
-    expect(link.getAttribute('href')).toBe('/cohort/test-quest-123');
-  });
+const article = (id: string, title: string, author: string) => ({
+  id,
+  cohortId: `cohort-${id}`,
+  title,
+  author,
+  thumbnail: '/images/arch.png',
+  learnerCount: '75 learners',
+  publishedLabel: '2 days ago',
+  bookmarked: false,
 });
+
+const model: UseExploreResult = {
+  searchSuggestions: [],
+  peopleFinishing: [],
+  topics: [
+    { id: 'trending', name: 'Trending Now', icon: 'trending', color: '#EAB308' },
+    { id: 'it', name: 'Computer Science', icon: 'it', color: '#3B82F6' },
+    { id: 'music', name: 'Music Production', icon: 'music', color: '#EC4899' },
+  ],
+  trendingSideQuests: [],
+  trendingQuests: [
+    {
+      id: 'quest-1',
+      cohortId: 'quest-1',
+      title: 'Mastering TypeScript',
+      subtitle: 'Type safety from scratch',
+      dailyGoal: '15 min/day',
+      thumbnail: '/images/ts.png',
+      featuredParticipants: [],
+      participantCount: '150 participants',
+    },
+    {
+      id: 'quest-2',
+      cohortId: 'quest-2',
+      title: 'Become a Reader\nAgain',
+      subtitle: 'Read with intention',
+      dailyGoal: '',
+      thumbnail: '',
+      featuredParticipants: [],
+      participantCount: '0 participants',
+    },
+  ],
+  recentlyPublished: [article('1', 'Distributed Systems', 'Staff Guide')],
+  freshDiscoveries: [],
+  loadMoreFreshDiscoveries: async () => {},
+  hasMoreFreshDiscoveries: false,
+  isLoadingMoreFreshDiscoveries: false,
+  loading: false,
+  refreshing: false,
+  refreshFailed: false,
+  refresh: vi.fn(),
+};
+
+const emptyModel: UseExploreResult = { ...model, trendingQuests: [], recentlyPublished: [] };
+const search = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Search topics, cohorts'), { target: { value } });
 
 describe('ExploreMobile screen', () => {
   afterEach(() => {
     cleanup();
+    vi.clearAllMocks();
   });
 
-  const baseMockModel: UseExploreResult = {
-    searchSuggestions: [],
-    peopleFinishing: [],
-    topics: [
-      { id: '1', name: 'Design', icon: 'design', color: '#ec4899' },
-      { id: '2', name: 'Engineering', icon: 'code', color: '#6366f1' },
-    ],
-    trendingSideQuests: [
-      {
-        id: 'quest-1',
-        cohortId: 'quest-1',
-        title: 'Mastering TypeScript',
-        subtitle: 'Type safety from scratch',
-        dailyGoal: '15 min/day',
-        thumbnail: '/images/ts.png',
-        featuredParticipants: [],
-        participantCount: '150 participants',
-      },
-    ],
-    trendingQuests: [
-      {
-        id: 'quest-1',
-        cohortId: 'quest-1',
-        title: 'Mastering TypeScript',
-        subtitle: 'Type safety from scratch',
-        dailyGoal: '15 min/day',
-        thumbnail: '/images/ts.png',
-        featuredParticipants: [],
-        participantCount: '150 participants',
-      },
-    ],
-    recentlyPublished: [
-      {
-        id: 'article-1',
-        cohortId: 'cohort-art-1',
-        title: 'Architecture of Distributed Systems',
-        author: 'Staff Guide',
-        thumbnail: '/images/arch.png',
-        learnerCount: '75 learners',
-        publishedLabel: '2 days ago',
-        bookmarked: false,
-      },
-    ],
-    freshDiscoveries: [
-      {
-        id: 'article-1',
-        cohortId: 'cohort-art-1',
-        title: 'Architecture of Distributed Systems',
-        author: 'Staff Guide',
-        thumbnail: '/images/arch.png',
-        learnerCount: '75 learners',
-        publishedLabel: '2 days ago',
-        bookmarked: false,
-      },
-    ],
-    loadMoreFreshDiscoveries: async () => {},
-    hasMoreFreshDiscoveries: false,
-    isLoadingMoreFreshDiscoveries: false,
-    loading: false,
-  };
+  it('links every card to its cohort with real facts only', () => {
+    render(<ExploreMobile model={model} />);
 
-  it('renders real mobile explore shell without skeleton or shimmer when explore.loading is true', () => {
-    const loadingModel: UseExploreResult = {
-      ...baseMockModel,
-      loading: true,
-    };
-
-    const { container } = render(<ExploreMobile model={loadingModel} />);
-    expect(screen.getByRole('main')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /explore by topic/i })).toBeTruthy();
-    expect(container.querySelectorAll('[class*="skeleton"]').length).toBe(0);
-    expect(container.querySelectorAll('[class*="shimmer"]').length).toBe(0);
-  });
-
-  it('renders dynamic trending quests and fresh discoveries', () => {
-    render(<ExploreMobile model={baseMockModel} />);
-
-    expect(screen.getByText('Mastering TypeScript')).toBeTruthy();
-    expect(screen.getByText('Fresh Discoveries')).toBeTruthy();
-    expect(screen.getByText('Architecture of Distributed Systems')).toBeTruthy();
+    const quest = screen.getByRole('link', { name: /mastering typescript/i });
+    expect(quest.getAttribute('href')).toBe('/cohort/quest-1');
+    expect(quest.textContent?.replace(/\u00a0/g, ' ')).toContain('15 min/day · 150 participants');
+    expect(screen.getByRole('link', { name: /become a reader again/i }).textContent).not.toMatch(/0\sparticipants/);
+    expect(screen.getByRole('link', { name: /distributed systems/i }).getAttribute('href')).toBe('/cohort/cohort-1');
     expect(screen.getByText('By Staff Guide')).toBeTruthy();
   });
 
-  it('falls back to default bottle card if trendingQuests is empty', () => {
-    const emptyTrendingModel: UseExploreResult = {
-      ...baseMockModel,
-      trendingQuests: [],
-      trendingSideQuests: [],
-      freshDiscoveries: [],
-      recentlyPublished: [],
-    };
+  it('leaves out starter entries that have no cohort behind them', () => {
+    const starter = { ...model.trendingQuests![0], id: 'deep-work', cohortId: undefined, title: 'Deep Work Month' };
+    render(<ExploreMobile model={{ ...model, trendingQuests: [...model.trendingQuests!, starter] }} />);
+    expect(screen.queryByText('Deep Work Month')).toBeNull();
+  });
 
-    render(<ExploreMobile model={emptyTrendingModel} />);
-    expect(screen.getByText(/Your Content/i)).toBeTruthy();
+  it('finds a cohort by its author even when it is also trending', () => {
+    const both = { ...article('1', 'Mastering TypeScript', 'Staff Guide'), cohortId: 'quest-1' };
+    render(<ExploreMobile model={{ ...model, recentlyPublished: [both] }} />);
+    search('staff guide');
+    expect(screen.getAllByRole('link', { name: /mastering typescript/i })).toHaveLength(1);
+  });
+
+  it('swaps a missing or broken thumbnail for house art', () => {
+    const { container } = render(<ExploreMobile model={model} />);
+    const covers = [...container.querySelectorAll('li img')];
+    expect(covers[1].getAttribute('src')).toContain('creation%2Fthumbs');
+
+    fireEvent.error(covers[0]);
+    expect(container.querySelector('li img')?.getAttribute('src')).toContain('creation%2Fthumbs');
+  });
+
+  it('filters by topic and toggles the topic off again', () => {
+    render(<ExploreMobile model={model} />);
+    const chip = screen.getByRole('button', { name: 'Computer Science' });
+
+    fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('link', { name: /mastering typescript/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /become a reader/i })).toBeNull();
+
+    fireEvent.click(chip);
+    expect(screen.getByRole('link', { name: /become a reader/i })).toBeTruthy();
+  });
+
+  it('searches titles, authors and topics', () => {
+    render(<ExploreMobile model={model} />);
+
+    search('staff guide');
+    expect(screen.getByRole('status').textContent).toContain('1 cohort for "staff guide"');
+    search('computer science');
+    expect(screen.getByRole('link', { name: /mastering typescript/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /become a reader/i })).toBeNull();
+  });
+
+  it('offers a way forward when nothing matches', () => {
+    render(<ExploreMobile model={model} />);
+    search('origami');
+
+    const results = screen.getByRole('region', { name: 'No matches yet' });
+    expect(within(results).getByText(/nothing here covers "origami"/i)).toBeTruthy();
+    expect(within(results).getByRole('link', { name: 'Build a cohort' }).getAttribute('href')).toBe('/quest/start');
+    expect(screen.getByRole('link', { name: /mastering typescript/i })).toBeTruthy();
+
+    fireEvent.click(within(results).getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText('No matches yet')).toBeNull();
+  });
+
+  it('opens a section as a full grid from its arrow', () => {
+    render(<ExploreMobile model={model} />);
+    fireEvent.click(screen.getByRole('button', { name: 'See all of Trending side quests' }));
+    expect(screen.getByRole('button', { name: 'Show less of Trending side quests' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows still placeholders while the first load runs', () => {
+    const { container } = render(<ExploreMobile model={{ ...emptyModel, loading: true }} />);
+    expect(screen.getByRole('status', { name: 'Loading Explore' })).toBeTruthy();
+    expect(container.querySelectorAll('[class*="skeleton"], [class*="shimmer"]').length).toBe(0);
+  });
+
+  it('separates an empty catalog from a failed load', () => {
+    const { rerender } = render(<ExploreMobile model={emptyModel} />);
+    expect(screen.getByText('Nothing to explore yet')).toBeTruthy();
+
+    rerender(<ExploreMobile model={{ ...emptyModel, refreshFailed: true }} />);
+    expect(screen.queryByText('Nothing to explore yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(emptyModel.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps saved picks on screen when a refresh fails', () => {
+    render(<ExploreMobile model={{ ...model, refreshFailed: true }} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('link', { name: /mastering typescript/i })).toBeTruthy();
   });
 });

@@ -1,0 +1,87 @@
+.root {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .root { display: block; }
+
+  .trigger,
+  .close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .trigger { margin-right: -8px; color: #08143d; }
+
+  .sheet {
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: #fbf7f0;
+    color: #08143d;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet[open] { animation: rise 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .sheet::backdrop { background: rgba(8, 20, 61, 0.45); }
+
+  .panel { padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-manrope-next), sans-serif; }
+  .handle { display: block; width: 40px; height: 4px; margin: 0 auto 6px; border-radius: 4px; background: #d8cfbe; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .title { font: 600 26px/1.2 var(--font-playfair-display), Georgia, serif; }
+  .close { margin-right: -10px; }
+
+  .link,
+  .theme {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    border-bottom: 1px solid #e9e1d2;
+    color: inherit;
+    font-size: 17px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .link svg { color: #5d6479; }
+  .theme { border-bottom: 0; }
+  .theme button { width: 44px; height: 44px; }
+
+  .primary {
+    display: grid;
+    place-items: center;
+    height: 54px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: #1f2a8f;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .legal { display: flex; justify-content: center; gap: 24px; margin: 6px 0 0; }
+  .legal a { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: #4b556d; font-size: 15px; text-decoration: none; }
+
+  :global([data-theme='dark']) .trigger { color: #fff; }
+  :global([data-theme='dark']) .sheet { background: #15171d; color: #f5f1ea; }
+  :global([data-theme='dark']) .link { border-color: #2a2d36; }
+  :global([data-theme='dark']) .legal a { color: #b7bbc9; }
+}
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] { animation: none; }
+}

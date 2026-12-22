@@ -3,12 +3,9 @@ import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohor
 import { CohortViewerBoundary } from '@/src/modules/cohort/client/cohort/CohortViewerBoundary';
 import { PrivateCohortLayout } from './PrivateCohortLayout';
 
-export const revalidate = 3600;
-export const dynamicParams = true; // Render on demand, then cache (avoids build-time DB flooding)
-
-export async function generateStaticParams() {
-  return [];
-}
+// Private cohorts read the session, which a cached (ISR) route cannot do: it answered 500 in production.
+// Public cohort data is still cached for an hour in getPublicCohort.
+export const dynamic = 'force-dynamic';
 
 export default async function CohortRouteLayout({
   children,

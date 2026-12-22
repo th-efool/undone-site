@@ -113,4 +113,109 @@
   transform: scale(1.05);
 }
 
-@media (max-width: 768px) { .attachment { max-width: 100%; } }
+.playBadge,
+.cardTitle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .image,
+  .file {
+    margin: 8px -4px 0;
+    width: calc(100% + 8px);
+  }
+  .image {
+    position: relative;
+  }
+  .image img {
+    height: 170px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .image em {
+    right: 8px;
+    bottom: auto;
+    top: 138px;
+  }
+  .image figcaption {
+    gap: 8px;
+    padding: 0 4px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .card {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    align-content: center;
+    gap: 2px 8px;
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--chat-inset, rgba(255, 255, 255, 0.05));
+  }
+  .card img {
+    grid-area: 1 / 1 / 3 / 2;
+    height: 100%;
+    min-height: 68px;
+    max-height: 84px;
+    border-radius: 6px;
+  }
+  .playBadge {
+    display: grid;
+    grid-area: 1 / 1 / 3 / 2;
+    place-self: center;
+    place-items: center;
+    z-index: 1;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(8, 9, 12, 0.78);
+    color: #fff;
+  }
+  .cardTitle {
+    display: -webkit-box;
+    grid-column: 2;
+    overflow: hidden;
+    color: var(--message-text-primary);
+    align-self: end;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 17px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .card figcaption {
+    display: -webkit-box;
+    grid-column: 2;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    color: var(--message-text-secondary);
+    line-height: 17px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .card em,
+  .card figcaption span,
+  .card figcaption[data-repeats-title='true'] {
+    display: none;
+  }
+  .file {
+    border: 0;
+    border-radius: 14px;
+    background: var(--chat-inset, rgba(255, 255, 255, 0.05));
+    box-shadow: none;
+  }
+  .file > span {
+    background: var(--chat-inset, rgba(255, 255, 255, 0.07));
+    color: var(--message-text-primary);
+  }
+  .fileContent p {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .file button {
+    width: 44px;
+    height: 44px;
+  }
+}

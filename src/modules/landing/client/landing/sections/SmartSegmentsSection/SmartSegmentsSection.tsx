@@ -127,7 +127,7 @@ export function SmartSegmentsSection({
               >
                 <path
                   d="M3 10.5C68 4.2 192 2.6 277 5.8"
-                  stroke="#4D15F8"
+                  stroke="var(--lp-accent, #4D15F8)"
                   strokeWidth="3.6"
                   strokeLinecap="round"
                 />
@@ -157,12 +157,12 @@ export function SmartSegmentsSection({
                 <div className={styles.diagramConnector} />
                 <div className={styles.diagramCenterNode}>
                   <svg width="30" height="28" viewBox="0 0 30 28" fill="none">
-                    <circle cx="15" cy="6.5" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
-                    <circle cx="8" cy="21" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
-                    <circle cx="22" cy="21" r="3.2" stroke="#4D15F8" strokeWidth="2.1" />
+                    <circle cx="15" cy="6.5" r="3.2" stroke="var(--lp-accent, #4D15F8)" strokeWidth="2.1" />
+                    <circle cx="8" cy="21" r="3.2" stroke="var(--lp-accent, #4D15F8)" strokeWidth="2.1" />
+                    <circle cx="22" cy="21" r="3.2" stroke="var(--lp-accent, #4D15F8)" strokeWidth="2.1" />
                     <path
                       d="M13.4 9.3L9.4 18.1M16.6 9.3L20.6 18.1"
-                      stroke="#4D15F8"
+                      stroke="var(--lp-accent, #4D15F8)"
                       strokeWidth="2.1"
                       strokeLinecap="round"
                     />
@@ -191,28 +191,28 @@ export function SmartSegmentsSection({
               <path
                 d="M 0 178 C 96 178, 108 35, 220 35"
                 fill="none"
-                stroke="#8B6EF9"
+                stroke="var(--lp-accent-soft, #8B6EF9)"
                 strokeWidth="1.8"
                 vectorEffect="non-scaling-stroke"
               />
               <path
                 d="M 0 178 C 98 178, 114 119, 220 119"
                 fill="none"
-                stroke="#5222F6"
+                stroke="var(--lp-accent, #5222F6)"
                 strokeWidth="3.2"
                 vectorEffect="non-scaling-stroke"
               />
               <path
                 d="M 0 178 C 98 178, 114 203, 220 203"
                 fill="none"
-                stroke="#8B6EF9"
+                stroke="var(--lp-accent-soft, #8B6EF9)"
                 strokeWidth="1.8"
                 vectorEffect="non-scaling-stroke"
               />
               <path
                 d="M 0 178 C 96 178, 108 287, 220 287"
                 fill="none"
-                stroke="#8B6EF9"
+                stroke="var(--lp-accent-soft, #8B6EF9)"
                 strokeWidth="1.8"
                 vectorEffect="non-scaling-stroke"
               />

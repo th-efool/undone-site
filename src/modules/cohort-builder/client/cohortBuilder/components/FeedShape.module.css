@@ -37,17 +37,6 @@
 
 /* Android: matches the phone reference (no frame, wide moment card, rows, centred Go live) */
 .tagline { display: none; }
-@media (max-width: 720px) {
-  .feed { padding: 0 2px 110px; }
-  .display { font-size: 40px; margin: 6px 0 6px; }
-  .tagline { display: block; margin: 0 0 16px; font-family: var(--font-caveat-next), cursive; font-size: 21px; line-height: 1.05; color: #0b1747; max-width: 12ch; }
-  .grid { grid-template-columns: 1fr; gap: 18px; }
-  .phone { aspect-ratio: 16 / 10; max-height: none; border: 0; border-radius: 14px; box-shadow: 0 14px 28px rgba(8, 20, 61, .18); }
-  .phone img { height: 100%; border-radius: 0; }
-  .phone::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(8, 20, 61, .72)); }
-  .caption { z-index: 1; top: auto; left: 14px; right: 40%; bottom: 14px; padding: 0; background: none; color: #fff; text-align: left; box-shadow: none; clip-path: none; font-size: 19px; }
-  .swipe, .progress { display: none; }
-}
 
 /* One launch action, sitting with the content it launches. */
 .side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
@@ -78,11 +67,6 @@
 }
 .goLive:hover:not(:disabled) { transform: translateY(-2px); background: #08143d; }
 .goLive:disabled { background: #9aa0b6; box-shadow: none; cursor: not-allowed; }
-@media (max-width: 720px) {
-  .side { gap: 20px; }
-  .launch { flex-direction: column; align-items: stretch; gap: 16px; padding: 18px; }
-  .goLive { justify-content: center; height: 54px; }
-}
 @media (prefers-reduced-motion: reduce) { .goLive { transition: none; } }
 /* Check chips: icon + a few words, wrapping on small phones. */
 .launchCopy ul.checks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
@@ -98,4 +82,11 @@
   .grid { grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
   .phone { max-height: 400px; }
   .display { font-size: clamp(34px, 3.4vw, 48px); }
+}
+
+/* Phones */
+@media (max-width: 768px) {
+  .pacing { padding: 0; }
+  .pacing li { padding: 5px 12px; border-color: var(--creation-line); background: none; font-size: 14px; color: var(--creation-ink); }
+  .pacing svg { color: var(--creation-blue); }
 }

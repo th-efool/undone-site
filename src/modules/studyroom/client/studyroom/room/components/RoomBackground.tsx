@@ -73,11 +73,12 @@ export function RoomBackground({ backgroundId, onImageError }: RoomBackgroundPro
               alt=""
               fill
               priority={isInitial}
-              sizes="100vw"
+              sizes="(max-width: 768px) 178vh, 100vw"
               style={{
                 objectFit: 'cover',
                 objectPosition: bg.focal || 'center',
-              }}
+                '--focal-narrow': bg.focalNarrow ?? bg.focal,
+              } as React.CSSProperties}
               onError={() => handleImageError(id)}
             />
           </div>

@@ -158,7 +158,7 @@ describe('Notes Route Loading Boundary (Issue 4)', () => {
 
     // Mobile screen must be present
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeDefined();
-    expect(screen.getByPlaceholderText('Filter notebooks…')).toBeDefined();
+    expect(screen.getByPlaceholderText('Search notes')).toBeDefined();
 
     // Zero skeleton containers or shimmer elements
     expect(container.querySelectorAll('[class*="skeleton"]').length).toBe(0);

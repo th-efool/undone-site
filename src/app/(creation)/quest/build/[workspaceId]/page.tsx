@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { z } from 'zod';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
@@ -45,6 +46,7 @@ export default async function QuestBuildPage({
       ownerId={owner}
       initialView={ws.snapshot}
       initialRevision={ws.revision}
+      phoneHint={/Mobi/i.test((await headers()).get('user-agent') ?? '')}
     />
   );
 }

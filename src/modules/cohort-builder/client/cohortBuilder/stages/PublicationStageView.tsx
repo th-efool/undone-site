@@ -122,9 +122,11 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
       </p>
 
       <div className={live.actions}>
-        <a className={live.primary} href={sanitizeHref(playUrl)} onClick={startLearning} aria-label="Start learning">
-          Start swiping <ArrowUp size={17} aria-hidden="true" />
-        </a>
+        <div data-dock="">
+          <a className={live.primary} href={sanitizeHref(playUrl)} onClick={startLearning} aria-label="Start learning">
+            Start swiping <ArrowUp size={17} aria-hidden="true" />
+          </a>
+        </div>
         {isPublic && (
           <button type="button" className={live.secondary} onClick={() => void share()}>
             <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}

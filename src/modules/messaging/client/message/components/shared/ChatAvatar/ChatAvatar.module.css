@@ -1,0 +1,32 @@
+.avatar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .avatar {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--chat-avatar-size, 36px);
+    height: var(--chat-avatar-size, 36px);
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--message-bg-elevated);
+    color: #f0e9dc;
+    font-family: var(--font-playfair-display), serif;
+    font-size: calc(var(--chat-avatar-size, 36px) * 0.44);
+    font-weight: 600;
+    line-height: 1;
+  }
+  .square {
+    border-radius: 22%;
+  }
+  .avatar img {
+    object-fit: cover;
+  }
+  .avatar[data-tint='0'] { background: #4a3d63; }
+  .avatar[data-tint='1'] { background: #2f4a6b; }
+  .avatar[data-tint='2'] { background: #6b4f2f; }
+  .avatar[data-tint='3'] { background: #2f5a50; }
+}

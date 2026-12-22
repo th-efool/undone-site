@@ -1,173 +1,167 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, MoreHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { ChevronLeft, MoreHorizontal } from 'lucide-react';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
+import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
 import { useCanvasScene } from '@/src/modules/notes/client/notes/hooks/useCanvasScene';
 import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/useCanvasPersistence';
-import dynamic from 'next/dynamic';
 import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
+import { useOnline } from '../hooks';
+import styles from './CanvasScreen.module.css';
+
+const Loading = () => <p className={styles.message}>Opening your note...</p>;
 
 const NotesCanvas = dynamic(
   () => import('@/src/modules/notes/client/notes/components/CanvasEditorWrapper'),
-  { ssr: false, loading: () => <div style={{ color: '#a1a1aa', padding: 20 }}>Loading canvas…</div> },
+  { ssr: false, loading: Loading },
 );
 
 const NotesKanban = dynamic(
   () => import('@/src/modules/notes/client/notes/components/KanbanEditorWrapper'),
-  { ssr: false, loading: () => <div style={{ color: '#a1a1aa', padding: 20 }}>Loading kanban…</div> },
+  { ssr: false, loading: Loading },
 );
-import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
-import styles from '../NotesMobile.module.css';
+
+function TitleField({ title, onSave }: { title: string; onSave: (title: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  if (draft === null) {
+    return (
+      <button type="button" className={styles.title} aria-label={`Rename ${title}`} onClick={() => setDraft(title)}>
+        {title}
+      </button>
+    );
+  }
+  return (
+    <input
+      autoFocus
+      className={styles.titleInput}
+      data-composite-input=""
+      aria-label="Note title"
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (draft.trim() && draft.trim() !== title) onSave(draft.trim());
+        setDraft(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') setDraft(null);
+      }}
+    />
+  );
+}
 
 interface CanvasScreenProps {
   notes: UseNotesResult;
-  selected: NoteDocument;
+  note: NoteDocument;
   onBack: () => void;
+  onOptions: () => void;
 }
 
-export function CanvasScreen({ notes, selected, onBack }: CanvasScreenProps) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleValue, setTitleValue] = useState(selected.title);
-  const canvasAreaRef = useRef<HTMLDivElement>(null);
+export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const online = useOnline();
+  const isCanvas = note.contentType === 'canvas';
+  const canvasId = isCanvas ? note.id : null;
 
   const {
     initialScene,
-    loading: canvasLoading,
+    loading,
+    loadFailed,
+    retryLoad,
     canvasState,
     setCanvasState,
     handleSceneChange,
     sceneRef,
     isDirtyRef,
     saveTrigger,
-  } = useCanvasScene(selected.contentType === 'canvas' ? selected.id : null);
+  } = useCanvasScene(canvasId, notes.userId);
 
-  const handleSaveNote = useCallback(() => {
-    // Canvas persistence already commits directly to LocalWorkspace IndexedDB & outbox.
-  }, [selected.id, notes.actions]);
+  useCanvasPersistence(canvasId, sceneRef, isDirtyRef, setCanvasState, saveTrigger);
 
-  useCanvasPersistence(
-    selected.contentType === 'canvas' ? selected.id : null,
-    sceneRef,
-    isDirtyRef,
-    setCanvasState,
-    saveTrigger,
-    handleSaveNote,
-  );
-
-  // Visual viewport resize — shrink canvas when soft keyboard appears (e.g. text tool)
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv || !canvasAreaRef.current) return;
-
-    const handler = () => {
-      if (canvasAreaRef.current) {
-        canvasAreaRef.current.style.height = `${vv.height - 52}px`;
-      }
+    document.body.dataset.mobileNav = 'hidden';
+    return () => {
+      delete document.body.dataset.mobileNav;
     };
-
-    vv.addEventListener('resize', handler);
-    return () => vv.removeEventListener('resize', handler);
   }, []);
 
-  const handleTitleBlur = () => {
-    setEditingTitle(false);
-    if (titleValue.trim() && titleValue !== selected.title) {
-      notes.actions.patchNote(selected.id, { title: titleValue.trim() });
-    }
-  };
+  // Phone keyboards cover the page instead of resizing it: fit the editor to what is visible.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      const root = rootRef.current;
+      if (!root || viewport.scale > 1.01) return;
+      root.style.height = `${viewport.height}px`;
+      root.style.top = `${viewport.offsetTop}px`;
+    };
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, []);
 
-  const handleMoreAction = (action: 'duplicate' | 'archive' | 'delete') => {
-    setMoreOpen(false);
-    if (action === 'duplicate') notes.actions.duplicateNote(selected.id);
-    if (action === 'archive') notes.actions.archiveNote(selected.id);
-    if (action === 'delete') {
-      notes.actions.deleteNote(selected.id);
-      onBack();
-    }
-  };
+  // "Add card" opens its form on touchend, and the form closes on any mousedown outside it. Cancel the
+  // mouse events a phone sends after that touch, or the form closes as soon as it opens.
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const onTouchEnd = (event: TouchEvent) => {
+      if ((event.target as Element).closest('.sqhq-custom-add-btn')) event.preventDefault();
+    };
+    board.addEventListener('touchend', onTouchEnd, true);
+    return () => board.removeEventListener('touchend', onTouchEnd, true);
+  }, []);
+
+  // The canvas reports its own saves; a board, a blank canvas and offline use the notes status.
+  const canvasReports =
+    canvasState.status === 'saving' ||
+    canvasState.status === 'error' ||
+    (canvasState.status === 'saved' && online);
+  const notesStatus = notes.syncStatus === 'saved' && !online ? 'offline' : notes.syncStatus;
 
   return (
-    <div className={styles.screen}>
-      {/* Top bar */}
-      <header className={styles.canvasHeader}>
-        <button className={styles.backBtn} onClick={onBack} aria-label="Back to workspace">
-          <ArrowLeft size={18} />
+    <div ref={rootRef} className={styles.editor}>
+      <header className={styles.bar}>
+        <button type="button" className={styles.iconButton} aria-label="Back" onClick={onBack}>
+          <ChevronLeft size={26} strokeWidth={1.75} />
         </button>
-
-        <div className={styles.canvasTitleWrap} onClick={() => setEditingTitle(true)}>
-          {editingTitle ? (
-            <input
-              autoFocus
-              className={styles.canvasTitleInput}
-              value={titleValue}
-              onChange={(e) => setTitleValue(e.target.value)}
-              onBlur={handleTitleBlur}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-                if (e.key === 'Escape') {
-                  setTitleValue(selected.title);
-                  setEditingTitle(false);
-                }
-              }}
-            />
-          ) : (
-            <span className={styles.canvasTitle}>{selected.title || 'Untitled Note'}</span>
-          )}
-          {selected.contentType === 'canvas' && (
-            <NotesSaveStatus state={canvasState} />
-          )}
+        <div className={styles.heading}>
+          <TitleField
+            title={note.title || 'Untitled Note'}
+            onSave={(title) => notes.actions.patchNote(note.id, { title })}
+          />
+          <div role="status">
+            <NotesSaveStatus state={isCanvas && canvasReports ? canvasState : undefined} syncStatus={notesStatus} />
+          </div>
         </div>
-
-        <button
-          className={styles.moreBtn}
-          onClick={() => setMoreOpen((o) => !o)}
-          aria-label="More options"
-        >
-          <MoreHorizontal size={20} />
+        <button type="button" className={styles.iconButton} aria-label="Note options" onClick={onOptions}>
+          <MoreHorizontal size={22} />
         </button>
       </header>
 
-      {/* Canvas / Kanban area */}
-      <div className={styles.canvasArea} ref={canvasAreaRef}>
-        {selected.contentType === 'kanban' ? (
-          <NotesKanban key={selected.id} noteId={selected.id} notes={notes} />
-        ) : canvasLoading ? (
-          <div className={styles.canvasLoading}>Loading canvas…</div>
-        ) : (
-          <NotesCanvas
-            key={selected.id}
-            noteId={selected.id}
-            initialScene={initialScene}
-            onSceneChange={handleSceneChange}
-          />
-        )}
-      </div>
-
-      {/* More menu bottom sheet */}
-      {moreOpen && (
-        <>
-          <div className={styles.sheetOverlay} onClick={() => setMoreOpen(false)} />
-          <div className={styles.bottomSheet}>
-            <div className={styles.sheetHandle} />
-            <button className={styles.sheetOption} onClick={() => handleMoreAction('duplicate')}>
-              <span className={styles.sheetOptionTitle}>Duplicate note</span>
-            </button>
-            <button className={styles.sheetOption} onClick={() => handleMoreAction('archive')}>
-              <span className={styles.sheetOptionTitle}>
-                {selected.archived ? 'Restore note' : 'Archive note'}
-              </span>
-            </button>
-            <button
-              className={`${styles.sheetOption} ${styles.sheetOptionDanger}`}
-              onClick={() => handleMoreAction('delete')}
-            >
-              <span className={styles.sheetOptionTitle}>Delete note</span>
+      <div ref={boardRef} className={isCanvas ? styles.canvas : styles.board}>
+        {!isCanvas ? (
+          <NotesKanban noteId={note.id} notes={notes} />
+        ) : loading ? (
+          <Loading />
+        ) : loadFailed ? (
+          <div className={styles.message} role="alert">
+            <p>{canvasState.errorMessage}</p>
+            <button type="button" onClick={retryLoad}>
+              Try again
             </button>
           </div>
-        </>
-      )}
+        ) : (
+          <NotesCanvas noteId={note.id} initialScene={initialScene} onSceneChange={handleSceneChange} />
+        )}
+      </div>
     </div>
   );
 }

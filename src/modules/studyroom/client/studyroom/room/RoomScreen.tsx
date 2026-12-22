@@ -46,6 +46,11 @@ import MusicSettingsModal from './components/MusicSettingsModal';
 import SoundRemixModal from './components/SoundRemixModal';
 import RoomSettingsModal from '../components/RoomSettingsModal';
 
+import { MobileRoom } from '../mobile/MobileRoom';
+import { MusicContent, SceneContent } from '../mobile/MobileEnvironment';
+import { copyRoomLink } from '../utils/copyRoomLink';
+import { RoomBans } from './components/RoomBans';
+
 import styles from './RoomScreen.module.css';
 
 export interface RoomScreenProps {
@@ -192,8 +197,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     getMobileSnapshot,
     getMobileServerSnapshot
   );
-  const [userHiddenOverride, setUserHiddenOverride] = useState<boolean | null>(null);
-  const playerHidden = userHiddenOverride ?? isMobile;
+  const [playerHidden, setPlayerHidden] = useState(false);
 
   const [leaveOpen, setLeaveOpen] = useState<boolean>(false);
   const [musicModalOpen, setMusicModalOpen] = useState<boolean>(false);
@@ -303,10 +307,25 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     });
   }, []);
 
-  const renderPanelContent = () => {
-    switch (activePanel) {
+  const notify = (text: string) => setToast({ id: Date.now(), text });
+  const envActions = canControlEnv ? env.actions : undefined;
+  const canEditRoom = viewer.capabilities?.canEditRoom ?? (viewer.role === 'admin');
+  const canManageParticipants = viewer.capabilities?.canManageParticipants ?? (viewer.role === 'admin');
+
+  const isPrivate = roomBootstrap?.room?.listing === 'PRIVATE';
+  const invitePanel = isPrivate && viewer.capabilities?.canManageInvites && <RoomInvitePanel roomSlug={roomSlug} />;
+
+  const renderPanelContent = (panel: RoomPanelId | null) => {
+    switch (panel) {
       case 'session':
-        return <SessionPanel goal={goal} tasks={tasks} onClose={closePanel} />;
+        return (
+          <SessionPanel
+            goal={goal}
+            tasks={tasks}
+            onClose={closePanel}
+            initialDate={isMobile ? new Date(mountedAt) : undefined}
+          />
+        );
       case 'people':
         return (
           <ParticipantPanel
@@ -314,10 +333,10 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
             participants={participants}
             now={now}
             roomSlug={roomSlug}
-            canManageParticipants={viewer.capabilities?.canManageParticipants ?? (viewer.role === 'admin')}
+            canManageParticipants={canManageParticipants}
             capabilities={viewer.capabilities}
             roomRevision={roomBootstrap?.room?.revision}
-            onNotify={(text) => setToast({ id: Date.now(), text })}
+            onNotify={notify}
             onRosterMutated={() => void refreshRoster()}
           />
         );
@@ -332,25 +351,15 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
               onToggleMute={() => setMutedForMe((prev) => !prev)}
               onUnlock={ambience.unlock}
             />
-            {viewer.capabilities?.canManageInvites && roomBootstrap?.room?.listing === 'PRIVATE' && (
-              <RoomInvitePanel roomSlug={roomSlug} />
-            )}
+            {invitePanel}
           </>
-        );
-      case 'timer':
-        return (
-          <TimerSettingsPanel
-            settings={pomodoro.state.settings}
-            status={pomodoro.state.status}
-            phaseDurationMs={pomodoro.state.phaseDurationMs}
-            onChange={pomodoro.updateSettings}
-            onRestoreDefaults={pomodoro.restoreDefaults}
-          />
         );
       default:
         return null;
     }
   };
+
+  const panelContent = renderPanelContent(activePanel);
 
   const getPanelTitle = () => {
     switch (activePanel) {
@@ -376,6 +385,12 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
           </div>
           <h2 className={styles.deniedTitle}>Connecting to Study Room...</h2>
           <p className={styles.deniedText}>Verifying seat allocation and setting up your workspace.</p>
+          {/* Phones have no navigation in a room, so a stalled connection needs its own way out. */}
+          {isMobile && (
+            <button type="button" className={styles.secondaryBtn} onClick={handleConfirmLeave}>
+              Leave room
+            </button>
+          )}
         </div>
       </main>
     );
@@ -513,6 +528,37 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     );
   }
 
+  const socialProps = {
+    participants,
+    viewer,
+    onOpenPeople: (trigger: HTMLElement) => togglePanel('people', trigger),
+    onNotify: notify,
+    roomSlug,
+    canManageParticipants,
+    roomRevision: roomBootstrap?.room?.revision,
+    onRosterMutated: () => void refreshRoster(),
+    cohortTitle: roomBootstrap?.room?.cohortId ? 'Cohort' : null,
+    channelId: canParticipate ? roomBootstrap?.channelId : null,
+    streamGeneration: roomBootstrap?.chatGeneration,
+  };
+
+  const transferBanner =
+    Boolean(roomBootstrap?.pendingTransfer) &&
+    roomBootstrap?.pendingTransfer?.recipientId === viewer.userId &&
+    roomBootstrap?.pendingTransfer?.status === 'PENDING' && (
+      <aside className={styles.transferBanner} role="alert">
+        <span>You have been invited to become the owner of this study room.</span>
+        <button
+          type="button"
+          className={styles.acceptTransferBtn}
+          onClick={() => void handleAcceptTransfer(roomBootstrap.pendingTransfer!.id)}
+          disabled={isAcceptingTransfer}
+        >
+          {isAcceptingTransfer ? 'Accepting...' : 'Accept Ownership'}
+        </button>
+      </aside>
+    );
+
   return (
     <section
       className={styles.stage}
@@ -526,115 +572,136 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         onImageError={handleBackgroundError}
       />
 
-      {/* 2. Top Bar & persistent chrome */}
-      <RoomTopBar
-        room={room}
-        viewer={viewer}
-        participants={participants}
-        activePanel={activePanel}
-        onTogglePanel={togglePanel}
-        onLeave={handleRequestLeave}
-        customizeOpen={customizeDockOpen}
-        onToggleCustomize={() => setCustomizeDockOpen((prev) => !prev)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
-      />
-
-      {/* Pending Ownership Transfer Banner */}
-      {Boolean(roomBootstrap?.pendingTransfer) &&
-        roomBootstrap?.pendingTransfer?.recipientId === viewer.userId &&
-        roomBootstrap?.pendingTransfer?.status === 'PENDING' && (
-          <aside className={styles.transferBanner} role="alert">
-            <span>You have been invited to become the owner of this study room.</span>
-            <button
-              type="button"
-              className={styles.acceptTransferBtn}
-              onClick={() => void handleAcceptTransfer(roomBootstrap.pendingTransfer!.id)}
-              disabled={isAcceptingTransfer}
-            >
-              {isAcceptingTransfer ? 'Accepting...' : 'Accept Ownership'}
-            </button>
-          </aside>
-        )}
-
-      {/* 3. Main Cockpit: Floating Focus Timer, Open Center Scene, Floating Social Column */}
-      <div className={styles.cockpit}>
-        <div className={styles.focusContainer}>
-          <FocusBar
-            state={pomodoro.state}
-            onStart={pomodoro.start}
-            onPause={pomodoro.pause}
-            onResume={pomodoro.resume}
-            onReset={pomodoro.reset}
-            onSkip={pomodoro.skip}
-            onSelectPhase={pomodoro.selectPhase}
-            onOpenSettings={(trigger) => togglePanel('timer', trigger)}
-            settingsOpen={activePanel === 'timer'}
-            announcement={pomodoro.announcement}
-            onOpenMusic={() => setMusicModalOpen(true)}
-            onToggleAmbience={() => setSoundRemixOpen((prev) => !prev)}
-            ambienceOpen={soundRemixOpen || activePanel === 'ambience'}
-          />
-
-          <SharedSprintWidget sprintHook={roomSprint} />
-        </div>
-
-        <div className={styles.centerSpace} aria-hidden="true" />
-
-        <div className={styles.socialContainer}>
-          <RoomSocial
-            participants={participants}
+      {isMobile ? (
+        <MobileRoom
+          room={room}
+          viewer={viewer}
+          participants={participants}
+          pomodoro={pomodoro}
+          sprint={roomSprint}
+          goalText={goal.committed.text}
+          activePanel={activePanel}
+          onOpenPanel={setActivePanel}
+          onClosePanel={closePanel}
+          covered={soundRemixOpen || settingsModalOpen || leaveOpen}
+          onLeave={handleRequestLeave}
+          onOpenSoundMixer={() => setSoundRemixOpen(true)}
+          onOpenSettings={canEditRoom ? () => setSettingsModalOpen(true) : undefined}
+          onInvite={isPrivate ? undefined : () => void copyRoomLink(roomSlug, socialProps.cohortTitle, notify)}
+          banner={transferBanner}
+          tasks={renderPanelContent('session')}
+          people={
+            <>
+              {invitePanel}
+              {renderPanelContent('people')}
+            </>
+          }
+          bans={canManageParticipants && <RoomBans slug={roomSlug} />}
+          info={renderPanelContent('room')}
+          music={
+            <MusicContent
+              environment={env.environment}
+              actions={envActions}
+              playerHidden={playerHidden}
+              onTogglePlayer={() => setPlayerHidden(!playerHidden)}
+              ambienceStatus={ambience.status}
+              mutedForMe={mutedForMe}
+              onToggleMute={() => setMutedForMe((prev) => !prev)}
+              onUnlock={() => void ambience.unlock()}
+              onOpenRoomInfo={() => setActivePanel('room')}
+              onNotify={notify}
+            />
+          }
+          scene={<SceneContent environment={env.environment} actions={envActions} />}
+          renderChat={(onLatestMessage) => (
+            <RoomSocial {...socialProps} showPeople={false} onLatestMessage={onLatestMessage} />
+          )}
+        />
+      ) : (
+        <>
+          {/* 2. Top Bar & persistent chrome */}
+          <RoomTopBar
+            room={room}
             viewer={viewer}
-            onOpenPeople={(trigger) => togglePanel('people', trigger)}
-            onNotify={(text) => setToast({ id: Date.now(), text })}
-            showPeople={true}
-            roomSlug={roomSlug}
-            canManageParticipants={viewer.capabilities?.canManageParticipants ?? (viewer.role === 'admin')}
-            roomRevision={roomBootstrap?.room?.revision}
-            onRosterMutated={() => void refreshRoster()}
-            cohortTitle={roomBootstrap?.room?.cohortId ? 'Cohort' : null}
-            channelId={canParticipate ? roomBootstrap?.channelId : null}
-            streamGeneration={roomBootstrap?.chatGeneration}
+            participants={participants}
+            activePanel={activePanel}
+            onTogglePanel={togglePanel}
+            onLeave={handleRequestLeave}
+            customizeOpen={customizeDockOpen}
+            onToggleCustomize={() => setCustomizeDockOpen((prev) => !prev)}
+            onOpenSettings={() => setSettingsModalOpen(true)}
           />
-        </div>
-      </div>
 
-      {/* 4. Bottom Dock: Ambience Audio Player & Scene / Color Picker (shown when admin toggles Customize room) */}
-      {customizeDockOpen && (
-        <footer id="room-background-dock" className={styles.dockContainer}>
-          <SceneDock
-            environment={env.environment}
-            actions={canControlEnv ? env.actions : undefined}
-            status={ambience.status}
-            muted={mutedForMe}
-            onMute={() => setMutedForMe((prev) => !prev)}
-            onUnlock={ambience.unlock}
-            onCustomize={(trigger) => togglePanel('room', trigger)}
-            onClose={() => setCustomizeDockOpen(false)}
-          />
-        </footer>
-      )}
+          {transferBanner}
 
-      {/* 5. Persistent Music Player Dock if background room music is active */}
-      {env.environment.music && (
-        <div className={styles.musicDockAnchor}>
-          <MusicPlayerDock
-            music={env.environment.music}
-            hidden={playerHidden}
-            onToggleHidden={() => setUserHiddenOverride(!playerHidden)}
-          />
-        </div>
-      )}
+          {/* 3. Main Cockpit: Floating Focus Timer, Open Center Scene, Floating Social Column */}
+          <div className={styles.cockpit}>
+            <div className={styles.focusContainer}>
+              <FocusBar
+                state={pomodoro.state}
+                onStart={pomodoro.start}
+                onPause={pomodoro.pause}
+                onResume={pomodoro.resume}
+                onReset={pomodoro.reset}
+                onSkip={pomodoro.skip}
+                onSelectPhase={pomodoro.selectPhase}
+                onOpenSettings={(trigger) => togglePanel('timer', trigger)}
+                settingsOpen={activePanel === 'timer'}
+                announcement={pomodoro.announcement}
+                onOpenMusic={() => setMusicModalOpen(true)}
+                onToggleAmbience={() => setSoundRemixOpen((prev) => !prev)}
+                ambienceOpen={soundRemixOpen || activePanel === 'ambience'}
+              />
 
-      {/* 4. Panel Layer: at most ONE drawer/bottom sheet active */}
-      {activePanel && activePanel !== 'timer' && activePanel !== 'ambience' && (
-        <PanelShell
-          id="room-panel"
-          title={getPanelTitle()}
-          onClose={closePanel}
-          variant={activePanel === 'session' ? 'modal' : 'drawer'}
-        >
-          {renderPanelContent()}
-        </PanelShell>
+              <SharedSprintWidget sprintHook={roomSprint} />
+            </div>
+
+            <div className={styles.centerSpace} aria-hidden="true" />
+
+            <div className={styles.socialContainer}>
+              <RoomSocial {...socialProps} showPeople={true} />
+            </div>
+          </div>
+
+          {/* 4. Bottom Dock: Ambience Audio Player & Scene / Color Picker (shown when admin toggles Customize room) */}
+          {customizeDockOpen && (
+            <footer id="room-background-dock" className={styles.dockContainer}>
+              <SceneDock
+                environment={env.environment}
+                actions={envActions}
+                status={ambience.status}
+                muted={mutedForMe}
+                onMute={() => setMutedForMe((prev) => !prev)}
+                onUnlock={ambience.unlock}
+                onCustomize={(trigger) => togglePanel('room', trigger)}
+                onClose={() => setCustomizeDockOpen(false)}
+              />
+            </footer>
+          )}
+
+          {/* 5. Persistent Music Player Dock if background room music is active */}
+          {env.environment.music && (
+            <div className={styles.musicDockAnchor}>
+              <MusicPlayerDock
+                music={env.environment.music}
+                hidden={playerHidden}
+                onToggleHidden={() => setPlayerHidden(!playerHidden)}
+              />
+            </div>
+          )}
+
+          {/* 4. Panel Layer: at most ONE drawer/bottom sheet active */}
+          {panelContent && (
+            <PanelShell
+              id="room-panel"
+              title={getPanelTitle()}
+              onClose={closePanel}
+              variant={activePanel === 'session' ? 'modal' : 'drawer'}
+            >
+              {panelContent}
+            </PanelShell>
+          )}
+        </>
       )}
 
       {/* Floating Timer Settings Modal */}
@@ -711,7 +778,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
             language: roomBootstrap?.room?.language || 'en',
             revision: roomBootstrap?.room?.revision || 1,
           }}
-          isOwner={viewer.capabilities?.canEditRoom ?? (viewer.role === 'admin')}
+          isOwner={canEditRoom}
           onUpdated={() => {
             void refreshBootstrap();
           }}

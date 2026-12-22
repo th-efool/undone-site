@@ -42,7 +42,7 @@
   display: inline-block;
   font-style: italic;
   font-weight: 800;
-  color: #510BF6;
+  color: var(--lp-accent, #510BF6);
   white-space: nowrap;
 }
 
@@ -262,7 +262,7 @@
 /* Right Card: Adapted to Your Life */
 .adaptedCard {
   background-color: #FFFFFF;
-  border: 1.5px solid #A992FA;
+  border: 1.5px solid var(--lp-accent-soft, #A992FA);
   border-radius: 22px;
   min-height: 456px;
   padding: 28px 30px;
@@ -276,7 +276,7 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background-color: #510BF6;
+  background-color: var(--lp-accent, #510BF6);
   flex-shrink: 0;
 }
 
@@ -284,7 +284,7 @@
   margin: 0;
   font-size: 24px;
   font-weight: 800;
-  color: #510BF6;
+  color: var(--lp-accent, #510BF6);
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -299,8 +299,8 @@
 }
 
 .routingRow {
-  background-color: #FAF9FE;
-  border: 1px solid #ECE9F8;
+  background-color: var(--lp-tint, #FAF9FE);
+  border: 1px solid var(--lp-tint, #ECE9F8);
   border-radius: 14px;
   min-height: 68px;
   padding: 10px 18px;
@@ -330,7 +330,7 @@
 }
 
 .rowArrow {
-  color: #510BF6;
+  color: var(--lp-accent, #510BF6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -379,19 +379,6 @@
 
 /* Mobile */
 @media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-
-  .heading {
-    font-size: 29px;
-  }
-
-  .subtitle {
-    font-size: 16.5px;
-  }
-
   .grid {
     margin-top: 32px;
     gap: 22px;
@@ -455,9 +442,10 @@
 
   .routingRow {
     grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 12px 14px;
+    gap: 8px;
+    padding: 10px;
     min-height: 60px;
+    background: none;
   }
 
   .rowIconCircle {
@@ -466,13 +454,21 @@
   }
 
   .rowCondition {
-    font-size: 15.5px;
+    font-size: clamp(14px, 4vw, 15.5px);
+    white-space: nowrap;
+  }
+
+  .rowArrow {
+    display: none;
   }
 
   .rowPill {
-    grid-column: 2 / -1;
-    justify-self: start;
-    font-size: 13.5px;
-    padding: 6px 14px;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+
+  .adaptedCard {
+    padding: 22px 12px;
+    box-shadow: none;
   }
 }

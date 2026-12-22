@@ -16,7 +16,7 @@ export function Home(props: {
   const home = useHome(props);
 
   if (experience === 'mobile') {
-    return <HomeMobile model={home} />;
+    return <HomeMobile model={home} userName={props.userName} />;
   }
 
   return <HomeDesktop model={home} userName={props.userName} />;

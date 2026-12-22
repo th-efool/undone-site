@@ -235,3 +235,214 @@
 .helpText, .error { margin: 5px 10px 10px; font-size: .78rem; line-height: 1.5; }
 .error { color: #b91c1c; }
 :global([data-theme='dark']) .form input[type='date'] { color-scheme: dark; }
+
+/* ─── Mobile: cover on top, text below, menus as bottom sheets ───────────── */
+
+.scrim, .mobileOnly { display: none; }
+.popover .mobileOnly { display: none; }
+
+@media (max-width: 768px) {
+  .card {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: auto;
+    border: 1px solid rgba(8, 20, 61, 0.12);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .card:hover { transform: none; box-shadow: none; }
+
+  .imageWrapper {
+    position: relative;
+    flex: none;
+    height: auto;
+    aspect-ratio: var(--cover-ratio, 4 / 5);
+    border-radius: 0;
+    background: #08143d;
+  }
+
+  /* Any cover, photo or screenshot, reads as one navy print next to the etchings. */
+  .image { filter: grayscale(1) contrast(1.1) brightness(0.86); mix-blend-mode: screen; }
+  .card:hover .image { transform: none; }
+  .card[data-paused] .image { opacity: 0.4; }
+
+  .overlayGradient { background: linear-gradient(to bottom, rgba(8, 20, 61, 0.7), transparent 36%); }
+
+  .kebabBtn,
+  .iconButton {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+  }
+
+  .kebabBtn { top: 0; right: 0; }
+  .statusControls { top: 0; left: 0; }
+
+  /* Pausing lives in the menu; only a paused card shows its state on the cover. */
+  .iconButton:not([data-paused]) { display: none; }
+
+  .iconButton[data-paused='true'] { background: transparent; box-shadow: none; }
+
+  .iconButton[data-paused='true'] svg {
+    box-sizing: content-box;
+    padding: 8px;
+    border-radius: 50%;
+    background: #fbf7f0;
+    color: #08143d;
+  }
+
+  .bottomContent {
+    position: static;
+    flex: 1;
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .title {
+    display: -webkit-box;
+    min-height: 40px;
+    color: #08143d;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-shadow: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .metaRow,
+  .progressGroup {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .metaRow { gap: 12px; margin-top: auto; }
+
+  .memberCountText {
+    overflow: hidden;
+    color: #4d587c;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-overflow: ellipsis;
+    text-shadow: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .progressBarTrack { width: 100%; height: 6px; background: #dee1ea; }
+  .progressBarFill { background: #1f2a8f; }
+
+  .progressText {
+    color: #08143d;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    text-shadow: none;
+  }
+
+  .popover .mobileOnly { display: flex; }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: block;
+    background: rgba(8, 20, 61, 0.5);
+    touch-action: none;
+  }
+
+  .popover {
+    inset: auto 0 0 !important;
+    z-index: 1101;
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: #fbf7f0;
+    color: #08143d;
+    font-size: 16px;
+    overscroll-behavior: contain;
+    animation: sheetRise 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .popover::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: calc(50% - 20px);
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(8, 20, 61, 0.2);
+  }
+
+  .popoverHeader { padding: 0 0 8px; }
+
+  .popoverHeader strong {
+    min-width: 0;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .popover button { min-height: 52px; gap: 14px; padding: 8px 4px; font-size: 16px; }
+  .popover .dismiss { justify-content: center; width: 44px; min-height: 44px; margin-right: -8px; }
+  .popover button svg { width: 20px; height: 20px; }
+  .popover button:hover { background: transparent; }
+
+  .popover .primary,
+  .popover .primary:hover { margin-top: 8px; border-radius: 999px; background: #08143d; }
+
+  .form { gap: 10px; padding: 0; }
+  .form label, .form legend { font-size: 15px; }
+
+  .form input:not([type='checkbox']), .form select {
+    min-height: 52px;
+    padding: 0 14px;
+    border: 1px solid rgba(8, 20, 61, 0.2);
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  .form select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2308143d' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") right 14px center no-repeat;
+  }
+
+  .weekdays { grid-template-columns: repeat(7, 1fr); gap: 4px; }
+
+  .weekdays label {
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    border: 1px solid rgba(8, 20, 61, 0.16);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 13px;
+  }
+
+  .weekdays input { position: absolute; inset: 0; opacity: 0; }
+  .weekdays label:has(:checked) { border-color: #1f2a8f; background: #1f2a8f; color: #fff; }
+  .weekdays label:focus-within { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+
+  .helpText, .error { margin: 0 0 12px; font-size: 15px; }
+}
+
+@keyframes sheetRise { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .popover { animation: none; }
+}

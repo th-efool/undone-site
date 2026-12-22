@@ -1,0 +1,82 @@
+/* Shared by /policy and /terms. Wide screens keep the plain page. */
+.bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: 0 20px calc(48px + env(safe-area-inset-bottom));
+    background: #fbf7f0;
+    color: #08143d;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e3dbcb;
+  }
+
+  .bar a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2a8f;
+  }
+
+  .bar a:first-child {
+    font: 700 24px/1 var(--font-playfair-display), Georgia, serif;
+    color: inherit;
+  }
+
+  .page h1 {
+    margin-bottom: 8px;
+    font: 500 38px/1.12 var(--font-playfair-display), Georgia, serif;
+    letter-spacing: -0.015em;
+    color: inherit;
+  }
+
+  .page h1 + p {
+    margin: 0 0 28px;
+    font-size: 14px;
+    color: #4b556d;
+  }
+
+  .page h2 {
+    font: 600 23px/1.25 var(--font-playfair-display), Georgia, serif;
+    letter-spacing: 0;
+    color: inherit;
+  }
+
+  .page section :is(p, li) {
+    font: 400 17px/1.65 var(--font-lora), Georgia, serif;
+    overflow-wrap: break-word;
+  }
+
+  .page li::marker {
+    color: #1f2a8f;
+  }
+
+  [data-theme='dark'] .page {
+    background: #0b0d14;
+    color: #eef0f8;
+  }
+
+  [data-theme='dark'] .bar {
+    border-color: #262b3d;
+  }
+
+  [data-theme='dark'] .bar a:last-child,
+  [data-theme='dark'] .page li::marker {
+    color: #a5b4fc;
+  }
+
+  [data-theme='dark'] .page h1 + p {
+    color: #a3aabf;
+  }
+}

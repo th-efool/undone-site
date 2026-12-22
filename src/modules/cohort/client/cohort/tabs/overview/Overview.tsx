@@ -1,5 +1,8 @@
 'use client';
 
+import { useExperience } from '@/src/client/hooks/useExperience';
+import { OverviewMobile } from '@/src/client/mobile/screens/Cohort/OverviewMobile';
+
 import { AboutSection } from './components/AboutSection/AboutSection';
 import { ExpeditionProgressCard } from './components/ExpeditionProgressCard/ExpeditionProgressCard';
 import { ExpeditionStatsCard } from './components/ExpeditionStatsCard/ExpeditionStatsCard';
@@ -19,6 +22,9 @@ interface OverviewProps {
 }
 
 export function Overview({ cohortId, cohort, isEnrolled = true, isLoggedIn = true }: OverviewProps) {
+  const experience = useExperience();
+  if (experience === 'mobile') return <OverviewMobile cohort={cohort} />;
+
   const { overview } = cohort;
 
   return (

@@ -9,6 +9,16 @@ import { SIDEBAR_ITEMS } from '@/src/client/components/global/Sidebar/sidebar.da
 
 import styles from './MobileNav.module.css';
 
+const TAB_ORDER = ['/home', '/explore', '/play', '/message', '/notes'];
+const TABS = SIDEBAR_ITEMS.filter((item) => !item.hidden && !item.disabled).sort(
+  (a, b) => TAB_ORDER.indexOf(a.href) - TAB_ORDER.indexOf(b.href),
+);
+
+/** Full-screen routes bring their own controls. Other views can hide the bar with <body data-mobile-nav="hidden">. */
+export function isImmersiveRoute(pathname: string): boolean {
+  return pathname === '/play' || /^\/studyroom\/[^/]+/.test(pathname);
+}
+
 export function MobileNav() {
   const pathname = usePathname();
   const isDarkTheme = getRouteTheme(pathname) === 'dark';
@@ -23,9 +33,7 @@ export function MobileNav() {
       navRef.current?.classList.toggle(styles.keyboardHidden, keyboardOpen);
     };
 
-    // Watch for global advertMode variable
-    // @ts-expect-error Window.advertMode is an injected global property
-    if (typeof window.advertMode === 'undefined') window.advertMode = true;
+    // Set window.advertMode = true by hand to hide the bar while recording promos.
     const advertInterval = setInterval(() => {
       // @ts-expect-error Window.advertMode is an injected global property
       if (window.advertMode) {
@@ -65,6 +73,8 @@ export function MobileNav() {
     };
   }, []);
 
+  if (isImmersiveRoute(pathname)) return null;
+
   return (
     <nav
       ref={navRef}
@@ -72,9 +82,17 @@ export function MobileNav() {
       aria-label="Mobile Navigation"
     >
       <div className={styles.navigation}>
-        {SIDEBAR_ITEMS.filter((item) => !item.hidden && !item.disabled).map((item) => {
+        {TABS.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href || (item.href !== '/home' && pathname.startsWith(item.href));
+
+          if (item.href === '/play') {
+            return (
+              <Link key={item.href} href={item.href} prefetch={true} className={styles.playItem} aria-label={item.label}>
+                <Icon size={18} fill="currentColor" aria-hidden="true" />
+              </Link>
+            );
+          }
 
           return (
             <Link
@@ -82,9 +100,10 @@ export function MobileNav() {
               href={item.href}
               prefetch={true}
               className={clsx(styles.navItem, isActive && styles.active)}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
             >
-              <Icon size={20} />
-              <span>{item.label}</span>
+              <Icon size={22} strokeWidth={isActive ? 2.1 : 1.6} aria-hidden="true" />
             </Link>
           );
         })}

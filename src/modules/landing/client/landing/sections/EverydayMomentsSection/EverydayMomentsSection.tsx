@@ -10,21 +10,21 @@ export interface EverydayMomentsSectionProps {
 }
 
 const WAVEFORM_BARS: ReadonlyArray<{ height: number; color: string }> = [
-  { height: 10, color: '#C5BBFA' },
-  { height: 18, color: '#B4A6F9' },
-  { height: 34, color: '#9E8DF8' },
-  { height: 14, color: '#B8AAF9' },
-  { height: 24, color: '#9A87F7' },
-  { height: 40, color: '#7D63F6' },
-  { height: 30, color: '#6947F6' },
-  { height: 64, color: '#4F20F5' },
-  { height: 48, color: '#4F20F5' },
-  { height: 36, color: '#6E4DF6' },
-  { height: 18, color: '#9E8CF8' },
-  { height: 28, color: '#9784F7' },
-  { height: 38, color: '#9582F7' },
-  { height: 22, color: '#B3A5F9' },
-  { height: 12, color: '#C7BDFB' },
+  { height: 10, color: 'var(--lp-line, #C5BBFA)' },
+  { height: 18, color: 'var(--lp-line, #B4A6F9)' },
+  { height: 34, color: 'var(--lp-accent-soft, #9E8DF8)' },
+  { height: 14, color: 'var(--lp-line, #B8AAF9)' },
+  { height: 24, color: 'var(--lp-accent-soft, #9A87F7)' },
+  { height: 40, color: 'var(--lp-accent-soft, #7D63F6)' },
+  { height: 30, color: 'var(--lp-accent, #6947F6)' },
+  { height: 64, color: 'var(--lp-accent, #4F20F5)' },
+  { height: 48, color: 'var(--lp-accent, #4F20F5)' },
+  { height: 36, color: 'var(--lp-accent, #6E4DF6)' },
+  { height: 18, color: 'var(--lp-accent-soft, #9E8CF8)' },
+  { height: 28, color: 'var(--lp-accent-soft, #9784F7)' },
+  { height: 38, color: 'var(--lp-accent-soft, #9582F7)' },
+  { height: 22, color: 'var(--lp-line, #B3A5F9)' },
+  { height: 12, color: 'var(--lp-line, #C7BDFB)' },
 ];
 
 const RING_RADIUS = 66;
@@ -57,13 +57,13 @@ export function EverydayMomentsSection({
               >
                 <path
                   d="M3 10.5C68 5.2 178 4.4 276 8.8"
-                  stroke="#4D1DF5"
+                  stroke="var(--lp-accent, #4D1DF5)"
                   strokeWidth="4.2"
                   strokeLinecap="round"
                 />
                 <path
                   d="M16 11.4C92 7.2 195 6.8 268 10.1"
-                  stroke="#4D1DF5"
+                  stroke="var(--lp-accent, #4D1DF5)"
                   strokeWidth="2"
                   strokeLinecap="round"
                   opacity="0.7"
@@ -87,19 +87,19 @@ export function EverydayMomentsSection({
             {/* 3 purple spark / chirp lines above-right */}
             <path
               d="M66 13L67.5 4.5"
-              stroke="#5222F6"
+              stroke="var(--lp-accent, #5222F6)"
               strokeWidth="2.4"
               strokeLinecap="round"
             />
             <path
               d="M72 16L78 9.5"
-              stroke="#5222F6"
+              stroke="var(--lp-accent, #5222F6)"
               strokeWidth="2.4"
               strokeLinecap="round"
             />
             <path
               d="M75.5 21L83 18.5"
-              stroke="#5222F6"
+              stroke="var(--lp-accent, #5222F6)"
               strokeWidth="2.4"
               strokeLinecap="round"
             />
@@ -183,15 +183,15 @@ export function EverydayMomentsSection({
                   fill="none"
                   aria-hidden="true"
                 >
-                  <circle cx="48" cy="41" r="26" fill="#542CF6" fillOpacity="0.18" />
+                  <circle cx="48" cy="41" r="26" fill="var(--lp-accent, #542CF6)" fillOpacity="0.18" />
                   <circle cx="148" cy="41" r="26" fill="#F5A623" fillOpacity="0.24" />
                   <path
                     d="M48 41C78 24 114 64 148 41"
-                    stroke="#6133F6"
+                    stroke="var(--lp-accent, #6133F6)"
                     strokeWidth="2.2"
                     strokeLinecap="round"
                   />
-                  <circle cx="48" cy="41" r="5.5" fill="#542CF6" />
+                  <circle cx="48" cy="41" r="5.5" fill="var(--lp-accent, #542CF6)" />
                   <circle cx="148" cy="41" r="4.5" fill="#F5A623" fillOpacity="0.8" />
                 </svg>
 
@@ -237,13 +237,13 @@ export function EverydayMomentsSection({
                   {/* Soundwave arcs */}
                   <path
                     d="M38 9.5C41.8 10 44.5 12.8 45 16.5"
-                    stroke="#5B35F5"
+                    stroke="var(--lp-accent, #5B35F5)"
                     strokeWidth="1.6"
                     strokeLinecap="round"
                   />
                   <path
                     d="M38.5 5.5C44.5 6.2 48.5 10.4 49 16.5"
-                    stroke="#5B35F5"
+                    stroke="var(--lp-accent, #5B35F5)"
                     strokeWidth="1.6"
                     strokeLinecap="round"
                   />
@@ -328,7 +328,7 @@ export function EverydayMomentsSection({
                       cx="77"
                       cy="77"
                       r={RING_RADIUS}
-                      stroke="#501DF5"
+                      stroke="var(--lp-accent, #501DF5)"
                       strokeWidth="11"
                       strokeLinecap="round"
                       strokeDasharray={RING_DASHARRAY}
@@ -348,7 +348,7 @@ export function EverydayMomentsSection({
                       >
                         <path
                           d="M2.5 7.4L5.6 10.5L11.5 3.8"
-                          stroke="#501DF5"
+                          stroke="var(--lp-accent, #501DF5)"
                           strokeWidth="2.1"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -405,25 +405,25 @@ export function EverydayMomentsSection({
                       cy="38"
                       r="4.2"
                       fill="#FFFFFF"
-                      stroke="#501DF5"
+                      stroke="var(--lp-accent, #501DF5)"
                       strokeWidth="2"
                     />
                     <path
                       d="M18 39C31 39 42 36 53 29"
-                      stroke="#9F8DF7"
+                      stroke="var(--lp-accent-soft, #9F8DF7)"
                       strokeWidth="2.6"
                       strokeLinecap="round"
                       strokeDasharray="1 7"
                     />
                     <path
                       d="M57 26C66 20 75 18 89 19"
-                      stroke="#501DF5"
+                      stroke="var(--lp-accent, #501DF5)"
                       strokeWidth="2.4"
                       strokeLinecap="round"
                     />
                     <path
                       d="M83 14L90.5 19.2L82.5 23.8"
-                      stroke="#501DF5"
+                      stroke="var(--lp-accent, #501DF5)"
                       strokeWidth="2.4"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -439,18 +439,18 @@ export function EverydayMomentsSection({
                       {/* 8 radial rays */}
                       <path
                         d="M28 5V10M28 46V51M5 28H10M46 28H51M12 12L15.5 15.5M40.5 40.5L44 44M44 12L40.5 15.5M15.5 40.5L12 44"
-                        stroke="#9D84F7"
+                        stroke="var(--lp-accent-soft, #9D84F7)"
                         strokeWidth="1.8"
                         strokeLinecap="round"
                       />
                       {/* 4-point compass star */}
                       <path
                         d="M28 13L31.8 24.2L43 28L31.8 31.8L28 43L24.2 31.8L13 28L24.2 24.2L28 13Z"
-                        fill="#5A2DF6"
+                        fill="var(--lp-accent, #5A2DF6)"
                       />
                       <path
                         d="M28 13L31.8 24.2L28 28V13Z"
-                        fill="#8464FA"
+                        fill="var(--lp-accent-soft, #8464FA)"
                       />
                     </svg>
                   </div>

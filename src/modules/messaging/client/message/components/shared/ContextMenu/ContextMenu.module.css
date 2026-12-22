@@ -73,14 +73,97 @@
   font-family: inherit;
 }
 
+.sheetHead,
+.reactions,
+.mobile {
+  display: none;
+}
+
 @media (max-width: 768px) {
-  .menu {
-    position: fixed !important;
-    bottom: env(safe-area-inset-bottom, 20px);
-    left: 50% !important;
-    transform: translateX(-50%) translateY(0);
-    min-width: calc(100vw - 32px);
-    max-width: 400px;
-    margin: 0 auto;
+  .overlay {
+    background: rgba(0, 0, 0, 0.6);
+    touch-action: none;
   }
+  .menu {
+    position: fixed;
+    inset: auto 0 0 !important;
+    max-height: 80dvh;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: 24px 24px 0 0;
+    background: var(--message-bg-elevated);
+    animation: sheetUp 0.22s ease-out;
+  }
+  .sheetHead {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 52px;
+    background: inherit;
+  }
+  .sheetHead i {
+    position: absolute;
+    top: 8px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--message-border-strong);
+  }
+  .sheetHead button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--message-text-secondary);
+  }
+  .reactions {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--message-border);
+  }
+  .reactions button {
+    display: grid;
+    place-items: center;
+    height: 48px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--message-text-secondary);
+    font-size: 24px;
+  }
+  .allEmojis {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .allEmojis button {
+    background: none;
+  }
+  .item {
+    min-height: 52px;
+    gap: 14px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .item.mobile {
+    display: flex;
+  }
+  .desktop,
+  .kbd {
+    display: none;
+  }
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
 }

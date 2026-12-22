@@ -81,7 +81,7 @@ describe('Home Route Loading and Error Boundaries (FH-09)', () => {
     expect(screen.queryByText(/replica set/i)).toBeNull();
     expect(screen.getByText('Home could not load')).toBeDefined();
 
-    const retryBtn = screen.getByRole('button', { name: /retry/i });
+    const retryBtn = screen.getByRole('button', { name: /try again/i });
     fireEvent.click(retryBtn);
     expect(reset).toHaveBeenCalledOnce();
   });

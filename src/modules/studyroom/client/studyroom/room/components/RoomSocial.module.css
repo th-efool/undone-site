@@ -332,8 +332,132 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 1100px) {
+@media (min-width: 769px) and (max-width: 1100px) {
   .social {
     display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Phones show only the chat card, filling the Chat sheet. */
+  .social {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .chatCard {
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  /* The sheet already says Chat, so only the refresh button stays, next to its close button. */
+  .chatCard .cardHeader {
+    position: absolute;
+    top: 24px;
+    right: 64px;
+    margin: 0;
+  }
+
+  .cardTitle {
+    display: none;
+  }
+
+  .moreBtn {
+    width: 44px;
+    height: 44px;
+    color: #f5f1ea;
+  }
+
+  .messageFeed {
+    gap: 20px;
+    padding: 4px 0 16px;
+    overscroll-behavior: contain;
+  }
+
+  .senderName {
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .messageTime,
+  .statusPending,
+  .statusFailed {
+    flex: none;
+    color: #a9a69e;
+    font-size: 13px;
+  }
+
+  .messageBody {
+    color: #f5f1ea;
+    font-size: 16px;
+  }
+
+  .statusFailed {
+    color: #ff9a8d;
+  }
+
+  .retryBtn {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  .emptyChat {
+    color: #a9a69e;
+    font-size: 16px;
+    font-style: normal;
+  }
+
+  .composerForm {
+    padding: 10px 0 calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  .composerInput {
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 24px;
+    background: rgba(245, 241, 234, 0.07);
+    font-size: 16px;
+  }
+
+  /* The sheet edge would cut the global focus ring. */
+  .chatCard .composerInput.composerInput:focus-visible {
+    border-color: #faebd0;
+    box-shadow: none;
+    outline: none;
+  }
+
+  .composerInput::placeholder {
+    color: #a9a69e;
+  }
+
+  .emojiBtn,
+  .sendBtn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  .emojiBtn {
+    color: #a9a69e;
+  }
+
+  .sendBtn,
+  .sendBtn:hover:not(:disabled) {
+    background: #faebd0;
+    color: #12141c;
   }
 }

@@ -85,16 +85,6 @@
   }
 }
 
-@media (max-width: 768px) {
-  .overview {
-    padding: var(--mobile-page-padding, 16px);
-    gap: var(--mobile-section-gap, 16px);
-  }
-  .mainCard, .rightColumn > * {
-    padding: var(--mobile-card-padding, 16px);
-  }
-}
-
 .joinContainer {
   margin-top: 1rem;
   padding: 1.5rem;

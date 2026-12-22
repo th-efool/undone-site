@@ -1,7 +1,7 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Loader2, Shield, UserMinus, ArrowRightLeft, History, Settings } from 'lucide-react';
 import {
   STUDY_ROOM_LIMITS,
@@ -13,6 +13,8 @@ import {
   type RoomAuditEntryDTO,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import RoomInvitePanel from './RoomInvitePanel';
+import { SheetHandle, useVisualViewport } from '../mobile/Sheet';
+import sheet from '../mobile/Sheet.module.css';
 import styles from './RoomSettingsModal.module.css';
 
 export interface RoomSettingsModalProps {
@@ -44,6 +46,8 @@ export function RoomSettingsModal({
   onUpdated,
   isOwner = true,
 }: RoomSettingsModalProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useVisualViewport(overlayRef, isOpen);
   const [activeTab, setActiveTab] = useState<TabKey>('settings');
 
   // Settings form state
@@ -321,8 +325,15 @@ export function RoomSettingsModal({
   };
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="room-settings-title">
-      <div className={styles.modal}>
+    <div
+      ref={overlayRef}
+      className={`${styles.overlay} ${sheet.overlay}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="room-settings-title"
+    >
+      <div className={`${styles.modal} ${sheet.panel}`}>
+        <SheetHandle onClose={onClose} />
         <div className={styles.header}>
           <div>
             <h2 id="room-settings-title" className={styles.title}>
@@ -545,8 +556,8 @@ export function RoomSettingsModal({
           {/* TAB 2: CONTROLLER DELEGATION */}
           {activeTab === 'controllers' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                <div className={styles.formGroup} style={{ flex: 1 }}>
+              <div className={styles.inlineForm}>
+                <div className={styles.formGroup}>
                   <label className={styles.label}>Assign User as Controller</label>
                   <input
                     type="text"
@@ -556,7 +567,7 @@ export function RoomSettingsModal({
                     onChange={(e) => setNewControllerUserId(e.target.value)}
                   />
                 </div>
-                <div className={styles.formGroup} style={{ width: 130 }}>
+                <div className={`${styles.formGroup} ${styles.roleGroup}`}>
                   <label className={styles.label}>Role</label>
                   <select
                     className={styles.select}
@@ -572,7 +583,6 @@ export function RoomSettingsModal({
                   className={styles.primaryBtn}
                   onClick={() => void handleAssignController()}
                   disabled={!newControllerUserId.trim() || isSubmitting}
-                  style={{ height: 42 }}
                 >
                   Assign
                 </button>
@@ -638,8 +648,8 @@ export function RoomSettingsModal({
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div className={styles.formGroup} style={{ flex: 1 }}>
+                <div className={styles.inlineForm}>
+                  <div className={styles.formGroup}>
                     <label className={styles.label}>New Owner User ID</label>
                     <input
                       type="text"
@@ -654,7 +664,6 @@ export function RoomSettingsModal({
                     className={styles.primaryBtn}
                     onClick={() => void handleProposeTransfer()}
                     disabled={!transferRecipientId.trim() || isSubmitting}
-                    style={{ height: 42 }}
                   >
                     Propose Transfer
                   </button>

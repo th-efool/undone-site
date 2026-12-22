@@ -578,7 +578,7 @@
   /* ═══════════════════════════════════════════════════════════════════════════
      9. MOBILE & VIEWPORT INSETS
      ═══════════════════════════════════════════════════════════════════════════ */
-  --ud-height-bottom-nav: 56px;
+  --ud-height-bottom-nav: 50px;
   --ud-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --ud-safe-area-top: env(safe-area-inset-top, 0px);
   --ud-touch-target-min: 44px;

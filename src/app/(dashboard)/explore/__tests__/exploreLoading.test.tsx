@@ -104,12 +104,15 @@ describe('Explore Route Loading Boundary (Issue 3)', () => {
           hasMoreFreshDiscoveries: false,
           isLoadingMoreFreshDiscoveries: false,
           loading: true,
+          refreshing: true,
+          refreshFailed: false,
+          refresh: vi.fn(),
         }}
       />
     );
 
     expect(screen.getByRole('main')).toBeDefined();
-    expect(screen.getByRole('heading', { name: /explore by topic/i })).toBeDefined();
+    expect(screen.getByRole('status', { name: 'Loading Explore' })).toBeDefined();
 
     // Zero skeleton containers or shimmer elements
     expect(container.querySelectorAll('[class*="skeleton"]').length).toBe(0);

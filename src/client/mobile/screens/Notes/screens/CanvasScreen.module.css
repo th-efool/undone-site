@@ -1,0 +1,500 @@
+.editor {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: clip;
+  background: #08090c;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: env(safe-area-inset-top, 0px) 4px 0;
+  border-bottom: 1px solid rgba(245, 241, 234, 0.1);
+}
+
+.iconButton {
+  display: grid;
+  width: 48px;
+  height: 56px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+}
+
+.heading {
+  flex: 1;
+  padding-left: 2px;
+  min-width: 0;
+}
+
+.title,
+.titleInput.titleInput {
+  display: block;
+  width: 100%;
+  height: 44px;
+  /* A 44px target around a 24px line. */
+  margin: -10px 0;
+  padding: 10px 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas,
+.board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.message {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  padding: 24px;
+  place-content: center;
+  color: #9a978f;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.message button {
+  height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
+   Drawing editor. Excalidraw keeps its tools at the top and its actions at the
+   bottom; on a phone both move to thumb reach: one scrolling dock with the tools,
+   and the actions as loose round buttons just above it.
+   --------------------------------------------------------------------------- */
+.canvas {
+  --dock: 56px;
+  --dock-space: calc(var(--dock) + env(safe-area-inset-bottom, 0px));
+}
+
+.canvas :global(.excalidraw .App-top-bar) {
+  inset: auto 0 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  height: var(--dock-space);
+  gap: 0;
+  padding: 6px 12px 0;
+  overflow-x: auto;
+  border: 0 !important;
+  border-top: 1px solid rgba(245, 241, 234, 0.1) !important;
+  border-radius: 0;
+  background: #15171d;
+  box-shadow: none !important;
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .App-toolbar),
+.canvas :global(.excalidraw .App-toolbar-container .mobile-misc-tools-container) {
+  position: static;
+  display: flex;
+  flex: none;
+  width: max-content;
+  max-width: none;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.canvas :global(.excalidraw .mobile-misc-tools-container) {
+  flex-direction: row;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .Stack) {
+  display: flex;
+  width: max-content;
+  max-width: none;
+  gap: 0;
+}
+
+.canvas :global(.excalidraw .App-toolbar__divider) {
+  display: none;
+}
+
+.canvas :global(.excalidraw) {
+  --color-primary: #4f6bff !important;
+  --color-primary-darkest: #a9b7ff !important;
+  --color-primary-light: rgba(79, 107, 255, 0.24) !important;
+  --ui-font: inherit;
+}
+
+/* Writing and drawing first, shapes after. */
+.canvas :global(.excalidraw .App-toolbar .ToolIcon) {
+  order: 2;
+}
+
+.canvas :global(.excalidraw .App-toolbar .ToolIcon:has([data-testid='toolbar-selection'])),
+.canvas :global(.excalidraw .App-toolbar .ToolIcon:has([data-testid='toolbar-freedraw'])),
+.canvas :global(.excalidraw .App-toolbar .ToolIcon:has([data-testid='toolbar-text'])),
+.canvas :global(.excalidraw .App-toolbar .ToolIcon:has([data-testid='toolbar-eraser'])) {
+  order: 1;
+}
+
+.canvas :global(.excalidraw .App-toolbar__extra-tools-trigger) {
+  order: 3;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .ToolIcon),
+.canvas :global(.excalidraw .App-toolbar-container .ToolIcon__icon),
+.canvas :global(.excalidraw .App-toolbar-container .sidebar-trigger),
+.canvas :global(.excalidraw .App-toolbar__extra-tools-trigger) {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 12px !important;
+  background: none;
+  box-shadow: none;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .ToolIcon__icon svg),
+.canvas :global(.excalidraw .App-toolbar-container .sidebar-trigger svg),
+.canvas :global(.excalidraw .App-toolbar__extra-tools-trigger svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .ToolIcon input:checked + .ToolIcon__icon) {
+  background: #f5f1ea;
+}
+
+.canvas :global(.excalidraw .App-toolbar-container .ToolIcon input:checked + .ToolIcon__icon svg) {
+  color: #08090c;
+}
+
+/* The hint line describes mouse gestures and would push the dock up. */
+.canvas :global(.excalidraw .HintViewer) {
+  display: none;
+}
+
+/* Opens above the dock. Fixed, so the scrolling dock does not clip it. */
+.canvas :global(.excalidraw .App-toolbar__extra-tools-dropdown) {
+  position: fixed;
+  inset: auto 12px calc(var(--dock-space) + 64px) auto;
+  z-index: 5;
+  width: 260px;
+  margin: 0;
+}
+
+.canvas :global(.excalidraw .App-toolbar__extra-tools-dropdown .dropdown-menu-container) {
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas :global(.excalidraw .App-toolbar__extra-tools-dropdown .dropdown-menu-item) {
+  width: 100%;
+  height: 44px;
+}
+
+/* Actions: menu on the left, undo and redo on the right, the page stays drawable between them. */
+.canvas :global(.excalidraw .App-bottom-bar) {
+  inset: 0 12px calc(var(--dock-space) + 10px);
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar > .Island) {
+  width: 100%;
+  max-width: none;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar .App-toolbar-content) {
+  height: 44px;
+  gap: 8px;
+  padding: 0;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar .App-toolbar-content > div:last-child) {
+  display: flex;
+  gap: 8px;
+  order: 1;
+  margin-left: auto;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar .App-mobile-menu) {
+  max-height: 46dvh;
+  padding: 8px;
+  margin-bottom: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(245, 241, 234, 0.1);
+  border-radius: 20px;
+  background: #15171d;
+  pointer-events: auto;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar .ToolIcon_type_button--show),
+.canvas :global(.excalidraw .App-bottom-bar .main-menu-trigger) {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border: 1px solid rgba(245, 241, 234, 0.1);
+  border-radius: 50%;
+  background: #15171d;
+  box-shadow: none;
+  pointer-events: auto;
+}
+
+.canvas :global(.excalidraw .App-bottom-bar .ToolIcon__icon) {
+  background: none;
+}
+
+.canvas :global(.excalidraw .App-mobile-menu .buttonList label),
+.canvas :global(.excalidraw .App-mobile-menu .buttonList button) {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.canvas :global(.excalidraw .App-mobile-menu .color-picker__button) {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+}
+
+.canvas :global(.excalidraw .App-mobile-menu .color-picker-container),
+.canvas :global(.excalidraw .App-mobile-menu .color-picker__top-picks) {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: auto;
+  gap: 8px;
+}
+
+.canvas :global(.excalidraw .App-mobile-menu .agy-slider-labels) {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Board editor. One column fills most of the width and the next one peeks in.
+   --------------------------------------------------------------------------- */
+.board :global(.sqhq-kanban-wrapper) {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: #08090c;
+}
+
+.board :global(.sqhq-kanban-wrapper *) {
+  font-family: var(--font-sans), sans-serif;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-kanban),
+.board :global(.sqhq-kanban-wrapper .wx-board) {
+  background: none !important;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-column) {
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: #101217 !important;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-column-header) {
+  min-height: 56px;
+  padding: 6px 6px 6px 16px !important;
+  border: 0 !important;
+  background: none !important;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-column-header .wx-title) {
+  color: #f5f1ea !important;
+  font-size: 16px !important;
+}
+
+.board :global(.sqhq-custom-add-btn) {
+  width: 44px;
+  height: 44px;
+  color: #f5f1ea;
+  font-size: 24px;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-column-cards) {
+  max-height: calc(100dvh - 170px);
+  padding: 0 8px 8px !important;
+  gap: 8px !important;
+}
+
+.board :global(.sqhq-kanban-wrapper .wx-card) {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #1b1e26 !important;
+}
+
+.board :global(.sqhq-kcard__body) {
+  padding: 4px 14px 14px;
+}
+
+.board :global(.sqhq-kcard__toprow) {
+  margin-bottom: 0;
+}
+
+.board :global(.sqhq-kcard__menu) {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -12px 0 0 !important;
+  color: #9a978f;
+}
+
+.board :global(.sqhq-kcard__title) {
+  color: #f5f1ea;
+  font-size: 16px;
+}
+
+.board :global(.sqhq-kcard__desc) {
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.board :global(.sqhq-kcard__priority-label),
+.board :global(.sqhq-kcard__due-date),
+.board :global(.sqhq-kcard__type),
+.board :global(.sqhq-kcard__time) {
+  font-size: 12px;
+}
+
+.board :global(.sqhq-kcard__due-date),
+.board :global(.sqhq-kcard__type),
+.board :global(.sqhq-kcard__time) {
+  color: #9a978f;
+}
+
+.board :global(.sqhq-add-col-btn) {
+  height: 56px;
+  max-height: none;
+  border-radius: 20px;
+  color: #c9c5bc;
+  font-size: 15px;
+}
+
+/* Card form as a bottom sheet. Its position comes from inline styles. */
+.board :global(.sqhq-editor.sqhq-editor) {
+  inset: auto 0 0 !important;
+  transform: none !important;
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+  max-height: calc(100% - 64px);
+  gap: 14px;
+  padding: 24px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  border: 0;
+  border-top: 1px solid rgba(245, 241, 234, 0.1);
+  border-radius: 24px 24px 0 0;
+  background: #15171d;
+}
+
+.board :global(.sqhq-editor) label {
+  height: auto;
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.board :global(.sqhq-editor) :is(input, textarea, select) {
+  min-height: 48px !important;
+  color: #f5f1ea;
+  font-size: 16px;
+}
+
+.board :global(.sqhq-editor) select {
+  border: 0 !important;
+}
+
+.board :global(.sqhq-editor) :is(input:not([type='date']), textarea) {
+  padding: 10px 0 !important;
+}
+
+.board :global(.sqhq-editor) button {
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.board :global(.sqhq-editor) > :last-child button {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+.board :global(.sqhq-editor) > :last-child button:last-child {
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+/* A shared reset strips these inputs of fill and border, so their wrappers draw both. */
+.board :global(.sqhq-editor) div:is(:has(> input:not([type='date'])), :has(> textarea)) {
+  border-bottom: 1px solid rgba(245, 241, 234, 0.16);
+}
+
+.board :global(.sqhq-editor) div:is(:has(> select), :has(> input[type='date'])) {
+  border-radius: 12px;
+  background: #08090c;
+}
+
+.board :global(.sqhq-editor) :is(input, textarea)::placeholder {
+  color: #9a978f;
+}
+
+.board :global(.sqhq-col-rename-dialog) {
+  border-radius: 20px;
+  background: #15171d;
+}
+
+.board :global(.sqhq-col-rename-btn) {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.board :global(.sqhq-col-rename-btn:last-child) {
+  border-color: #f5f1ea;
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+/* Its text asks for a double click. The card menu edits the description on a phone. */
+.board :global(span.sqhq-kcard__desc-input[class*='empty']) {
+  display: none;
+}
