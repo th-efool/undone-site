@@ -1,6 +1,4 @@
-export * from './CoreFlipSection';
-export * from './PlayerShowcaseSection';
-export * from './SmartSegmentsSection';
+export * from './DayStorySection';
 export * from './WhyFeedMattersSection';
 export * from './FlexibleOrderSection';
 export * from './EverydayMomentsSection';

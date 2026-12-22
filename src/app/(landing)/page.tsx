@@ -2,9 +2,7 @@ import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import {
   Hero,
-  CoreFlipSection,
-  PlayerShowcaseSection,
-  SmartSegmentsSection,
+  DayStorySection,
   WhyFeedMattersSection,
   FlexibleOrderSection,
   EverydayMomentsSection,
@@ -248,9 +246,7 @@ export default function LandingPage() {
       <main id="main-content" className={styles.page}>
         <Hero />
         <VideoExplainer />
-        <CoreFlipSection />
-        <PlayerShowcaseSection />
-        <SmartSegmentsSection />
+        <DayStorySection />
         <WhyFeedMattersSection />
         <FlexibleOrderSection />
         <EverydayMomentsSection />
