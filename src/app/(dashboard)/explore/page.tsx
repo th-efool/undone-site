@@ -1,6 +1,8 @@
 import { Metadata } from 'next';
-import React, { Suspense } from 'react';
 import { Explore } from '@/src/modules/feed-home/client/explore';
+import { getExploreCatalog } from '@/src/modules/feed-home/server/explore/catalog.service';
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Explore',
@@ -19,7 +21,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ExplorePage() {
+export default async function ExplorePage() {
+  // If the database is down the browser asks /api/explore itself and can offer a retry.
+  const catalog = await getExploreCatalog().catch((error: unknown) => {
+    console.error('[Explore] catalogue failed:', error);
+    return undefined;
+  });
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -34,9 +41,7 @@ export default function ExplorePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <h1 className="sr-only">Explore Undone</h1>
-      <Suspense fallback={<Explore />}>
-        <Explore />
-      </Suspense>
+      <Explore initial={catalog} />
     </>
   );
 }

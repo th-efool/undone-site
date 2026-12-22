@@ -1,0 +1,175 @@
+.section {
+  --r: 248px;
+  --w: 204px;
+  --h: 132px;
+  --turn: 100s;
+  --top: 10px;
+  position: relative;
+  overflow: clip;
+  isolation: isolate; /* Back to front: hills, wheel, fair, cards. */
+  padding-top: 40px;
+}
+
+/* The same hills the train runs past. */
+.hills {
+  position: absolute;
+  inset: auto 0 150px;
+  height: 105px;
+  background: url('/images/explore/world/hills.webp') 0 100% / auto 105px repeat-x;
+  opacity: 0.55;
+}
+
+.ride {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--r) * 2 + var(--w));
+  align-items: center;
+  width: 1280px;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+}
+
+.copy { position: relative; z-index: 3; padding-bottom: 120px; }
+.copy p { max-width: 300px; margin: 20px 0 0; color: var(--grey); font-size: 19px; line-height: 1.5; }
+
+.wheel {
+  position: relative;
+  height: calc(var(--top) + var(--r) * 2 + 16px + var(--h));
+}
+
+.rim, .legs {
+  max-width: none;
+  position: absolute;
+  left: 50%;
+  overflow: visible;
+}
+
+.rim {
+  top: var(--top);
+  width: calc(var(--r) * 2.147);
+  margin: calc(var(--r) * -0.0735) 0 0 calc(var(--r) * -1.0735);
+  animation: turn var(--turn) linear infinite;
+}
+
+.legs {
+  top: calc(var(--top) + var(--r) - 350px);
+  width: 700px;
+  margin-left: -350px;
+}
+
+.gondolas {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + var(--r));
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: turn var(--turn) linear infinite;
+}
+
+/* Out along the spoke, then turned back upright. */
+.gondolas li {
+  position: absolute;
+  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(calc(var(--a) * -1));
+}
+
+/* Turns against the wheel around its own hook, so the card always hangs level. */
+.gondola {
+  position: absolute;
+  left: calc(var(--w) / -2);
+  top: 0;
+  width: var(--w);
+  padding-top: 16px;
+  transform-origin: 50% 0;
+  animation: turn var(--turn) linear infinite reverse;
+}
+
+.gondola::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 18px;
+  height: 27px;
+  margin-left: -9px;
+  border-radius: 9px;
+  background: #c39a45;
+  border: 3px solid var(--ink);
+}
+
+.gondola > a {
+  height: var(--h);
+  box-shadow: 0 0 0 5px var(--ink), 0 14px 26px rgb(8 20 61 / 0.3);
+}
+
+.gondola > a:focus-visible { outline: 3px solid var(--blue); outline-offset: 8px; }
+
+/* The goal line sits on all kinds of art; the shared blue disappears on some of it. */
+.gondola h3 + span { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.75); }
+.gondolas .gondola h3 { max-width: none; font-size: 19px; }
+.gondola a > div:last-child { padding: 12px 14px; }
+/* The breaks are written into the text, and there are no learners to leave room for. */
+.gondolas .gondola p { max-width: none !important; font-size: 11px; }
+.gondola p + div > div:empty { display: none; }
+
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.fair {
+  position: relative;
+  z-index: 2;
+  aspect-ratio: 1536 / 333;
+  min-height: 236px;
+  margin-top: -170px;
+  background: url('/images/explore/world/fairground.webp') 48% 100% / cover no-repeat;
+}
+
+@media (max-width: 1040px) {
+  .ride { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .copy { padding-bottom: 20px; text-align: center; }
+  .copy p { max-width: none; margin-top: 12px; font-size: 17px; }
+  .wheel { width: calc(var(--r) * 2 + var(--w)); }
+  .fair { margin-top: -130px; }
+}
+
+/* Phones: the wheel is bigger than the screen and one card at a time comes to the top. */
+@media (max-width: 760px) {
+  .section { --r: 290px; --w: 232px; --h: 148px; --step: 251px; --top: 28px; padding-top: 32px; }
+  .ride { display: block; justify-items: normal; max-width: none; width: auto; }
+  .copy { padding: 0 24px; }
+  .wheel { --p: 0; width: auto; height: calc(var(--top) + var(--r)); overflow-x: clip; }
+  .rim { animation: none; transform: rotate(calc(var(--p) * -60deg)); }
+  .gondolas {
+    left: 0;
+    right: 0;
+    top: 0;
+    display: flex;
+    gap: calc(var(--step) - var(--w));
+    padding: var(--top) calc(50% - var(--w) / 2) 165px;
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    animation: none;
+  }
+  .gondolas::-webkit-scrollbar { display: none; }
+  .gondolas li { position: static; flex: none; width: var(--w); scroll-snap-align: center; transform: none; }
+  /* Swiping moves a card sideways; this bends that line into the curve of the rim (60 degrees a card). */
+  .gondola {
+    --d: clamp(-1, var(--i) - var(--p), 1);
+    position: relative;
+    left: auto;
+    animation: none;
+    transform: translate(
+      calc(sin(var(--d) * 60deg) * var(--r) - var(--d) * var(--step)),
+      calc((1 - cos(var(--d) * 60deg)) * var(--r))
+    );
+  }
+  .gondolas .gondola h3 { font-size: 22px; }
+  .gondolas .gondola p { font-size: 12px; }
+  .fair { height: 230px; min-height: 0; aspect-ratio: auto; margin-top: -4px; }
+  .hills { bottom: 110px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rim, .gondolas, .gondola { animation: none; }
+}

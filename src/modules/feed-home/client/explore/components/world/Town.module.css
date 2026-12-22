@@ -1,0 +1,114 @@
+.town {
+  --legs: 210px;
+  position: relative;
+  margin-top: 70px;
+  background: linear-gradient(var(--paper) 4px, transparent 0), radial-gradient(circle at 50% 400px, #f9dda3 0 330px, transparent 331px), #f0bf6d;
+}
+
+.town h2 { position: relative; padding: 104px 24px 0; font-size: clamp(46px, 5.6vw, 78px); text-align: center; }
+
+.birds {
+  position: absolute;
+  left: 9%;
+  top: 120px;
+  width: 200px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: glide 16s ease-in-out infinite alternate;
+}
+
+@keyframes glide { to { transform: translate(90px, -22px); } }
+
+/* The legs run down behind the houses, so every board stands on a roof at any width. */
+.boards {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 40px;
+  margin: 0 0 calc(var(--legs) * -1);
+  padding: 58px 24px var(--legs);
+  list-style: none;
+}
+
+.board {
+  --tile-title: 1.6rem;
+  position: relative;
+  flex: 0 1 366px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 28px;
+  background: var(--ink);
+  box-shadow: 0 14px 30px rgb(8 20 61 / 0.26);
+}
+
+.board:nth-child(2) { order: -1; }
+
+.board::after {
+  content: '';
+  position: absolute;
+  inset: 100% 16% auto;
+  z-index: -1;
+  height: var(--legs);
+  border: solid var(--ink);
+  border-width: 0 9px;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 2.5px), var(--ink) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2.5px)),
+    linear-gradient(to bottom right, transparent calc(50% - 2.5px), var(--ink) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2.5px));
+}
+
+/* The most talked about: bigger, higher and framed in bulbs. */
+.board:first-child {
+  --tile-title: 2.4rem;
+  flex-basis: 510px;
+  flex-shrink: 0.6;
+  margin-bottom: 44px;
+  padding: 22px;
+  border-radius: 42px;
+}
+
+.board:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 9px dotted #ffdf94;
+  border-radius: 36px;
+  filter: drop-shadow(0 0 5px #ffc94d);
+  animation: bulbs 1.1s steps(1) infinite;
+}
+
+@keyframes bulbs { 50% { opacity: 0.55; } }
+
+.street {
+  position: relative;
+  height: 496px;
+  background: url('/images/explore/world/town.webp') 50% 0 / 960px 496px repeat-x;
+  pointer-events: none;
+}
+
+@media (max-width: 1320px) {
+  .boards { gap: 26px; }
+  .board { --tile-title: 1.35rem; }
+  .board:first-child { --tile-title: 2rem; }
+}
+
+@media (max-width: 960px) {
+  .town { --legs: 150px; margin-top: 40px; background: linear-gradient(var(--paper) 4px, transparent 0), radial-gradient(circle at 50% 300px, #f9dda3 0 190px, transparent 191px), #f0bf6d; }
+  .town h2 { padding-top: 78px; }
+  .birds { left: 4%; top: 52px; width: 96px; }
+  .boards { justify-content: flex-start; gap: 18px; padding: 34px 20px var(--legs); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 20px; scrollbar-width: none; }
+  .boards::-webkit-scrollbar { display: none; }
+  .board { flex: 0 0 306px; scroll-snap-align: start; }
+  .board:nth-child(2) { order: 0; }
+  .board:first-child { --tile-title: 1.55rem; flex: 0 0 322px; margin-bottom: 24px; padding: 18px; }
+  .board:first-child::before { inset: 5px; border-width: 7px; border-radius: 38px; }
+  .street { height: 336px; background-size: 650px 336px; }
+  .town > svg[data-side='bottom'] { height: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .birds, .board:first-child::before { animation: none; }
+}

@@ -6,6 +6,7 @@ import { cohortWorkspaceSchema } from '@/src/modules/cohort-builder/shared/cohor
 import { validateCohortReadiness, CohortReadinessError } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
 import { releaseWorkspace } from '@/src/modules/cohort-builder/server/cohort-builder/release-service';
 import { cohortTag } from '@/src/modules/cohort/server/cohort/public-cohort';
+import { EXPLORE_CATALOG_TAG } from '@/src/modules/feed-home/shared/explore/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -146,6 +147,8 @@ export async function POST(
         revalidatePath(`/cohort/${result.receipt.cohortId}/archives`);
         revalidatePath(`/cohort/${result.receipt.cohortId}/events`);
         revalidatePath(`/cohort/${result.receipt.cohortId}/hall-of-fame`);
+        // Expire now, not stale-while-revalidate: a new cohort should be on the next Explore train.
+        revalidateTag(EXPLORE_CATALOG_TAG, { expire: 0 });
         revalidatePath('/explore');
         revalidatePath('/sitemap.xml');
       } catch (cacheError) {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import React from 'react';
 
@@ -8,12 +8,21 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/src/modules/feed-home/client/explore', () => ({
-  Explore: () => <div data-testid="explore-content">Explore Main Content</div>,
+  Explore: ({ initial }: { initial?: { cohorts: unknown[] } }) => (
+    <div data-testid="explore-content">{initial ? `${initial.cohorts.length} cohorts` : 'no catalogue'}</div>
+  ),
 }));
+
+const getExploreCatalog = vi.hoisted(() => vi.fn());
+vi.mock('@/src/modules/feed-home/server/explore/catalog.service', () => ({ getExploreCatalog }));
 
 import ExplorePage, { metadata } from '../page';
 
 describe('ExplorePage (src/app/(dashboard)/explore/page.tsx)', () => {
+  beforeEach(() => {
+    getExploreCatalog.mockResolvedValue({ cohorts: [{}, {}] });
+  });
+
   afterEach(() => {
     cleanup();
   });
@@ -31,8 +40,8 @@ describe('ExplorePage (src/app/(dashboard)/explore/page.tsx)', () => {
     });
   });
 
-  it('renders accessibility heading and schema.org JSON-LD tag', () => {
-    const { container } = render(<ExplorePage />);
+  it('renders accessibility heading and schema.org JSON-LD tag', async () => {
+    const { container } = render(await ExplorePage());
 
     const heading = screen.getByRole('heading', { level: 1, name: /explore undone/i });
     expect(heading).toBeTruthy();
@@ -46,10 +55,15 @@ describe('ExplorePage (src/app/(dashboard)/explore/page.tsx)', () => {
     expect(jsonLd.name).toBe('Undone > Explore');
   });
 
-  it('renders the Explore content wrapped in Suspense with fallback', async () => {
-    render(<ExplorePage />);
+  it('hands the server-loaded catalogue to the page', async () => {
+    render(await ExplorePage());
+    expect(screen.getByTestId('explore-content').textContent).toBe('2 cohorts');
+  });
 
-    const content = await screen.findByTestId('explore-content');
-    expect(content).toBeTruthy();
+  it('still renders when the catalogue cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    getExploreCatalog.mockRejectedValue(new Error('database down'));
+    render(await ExplorePage());
+    expect(screen.getByTestId('explore-content').textContent).toBe('no catalogue');
   });
 });

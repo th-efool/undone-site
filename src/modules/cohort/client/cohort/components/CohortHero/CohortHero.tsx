@@ -37,6 +37,7 @@ export function CohortHero({ cohort, isEnrolled = true, isLoggedIn = true }: Coh
         <div className={styles.wave} />
         <Image
           src={coverImage}
+          unoptimized
           alt=""
           width={210}
           height={150}
@@ -65,6 +66,7 @@ export function CohortHero({ cohort, isEnrolled = true, isLoggedIn = true }: Coh
         <div className={styles.leaderRow}>
           <Image
             src={cohort.creator.avatarUrl || '/mock/avatars/a.webp'}
+            unoptimized
             alt=""
             width={42}
             height={42}

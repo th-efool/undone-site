@@ -1,0 +1,111 @@
+.tile {
+  --edge: 0 0 3px rgb(0 0 0 / 0.9), 0 2px 6px rgb(0 0 0 / 0.85);
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9; /* The shape of a video still, so nothing is cropped. */
+  overflow: hidden;
+  border-radius: 22px;
+  background: #0f172a;
+  color: #fff;
+  text-decoration: none;
+  user-select: none;
+  container-type: inline-size;
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+
+.tile:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgb(15 23 42 / 0.22); }
+.tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+
+.tile > .cover { position: absolute; inset: 0; }
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.94) 0%, rgb(0 0 0 / 0.68) 36%, rgb(0 0 0 / 0.2) 65%, rgb(0 0 0 / 0.05) 100%);
+}
+
+.pills {
+  position: absolute;
+  inset: 14px 14px auto;
+  display: flex;
+  justify-content: space-between;
+}
+
+.pills > span {
+  padding: 5px 11px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 99px;
+  background: rgb(18 18 18 / 0.74);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  font: 600 12px/1.2 var(--sans);
+}
+
+.pills > .length { margin-left: auto; }
+
+.bottom {
+  position: absolute;
+  inset: auto 20px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: -0.16em;
+  padding: 4px 0 0.16em; /* Keeps letter tails inside the clipped box. */
+  font: 800 var(--tile-title, 1.8rem)/1.12 var(--sans);
+  letter-spacing: -0.02em;
+  text-shadow: var(--edge);
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 700 13px/1.2 var(--sans);
+  text-shadow: var(--edge);
+}
+
+.source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.crowd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.faces { display: flex; }
+
+.faces img {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.faces img + img { margin-left: -8px; }
+
+/* Small cards: tighter, so the source and the learners still fit on one line. */
+@container (max-width: 360px) {
+  .bottom { inset: auto 14px 13px; }
+  .footer { gap: 8px; font-size: 12px; }
+  .source span { font-size: 12px; }
+  .faces img { width: 23px; height: 23px; border-width: 1.5px; }
+  .crowd { gap: 5px; }
+}
+
+@container (max-width: 290px) {
+  .footer { gap: 4px; }
+  .source { gap: 4px; }
+  .faces img:nth-child(3) { display: none; }
+}
