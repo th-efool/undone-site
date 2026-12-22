@@ -91,6 +91,9 @@ export interface HomeProgress {
   lessons: number;
   pieces: number;
   startedAt: string | null;
+  lastLearnedAt: string | null;
+  /** When this was read, so the page and its server copy agree on what day it is. */
+  now: string;
   /** Share of everything learned by each evenly spaced moment since the start, 0 to 1. */
   hill: number[];
   journeys: CohortJourney[];

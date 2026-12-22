@@ -3,12 +3,13 @@ import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HomeProgress } from '../../../models';
-import { ProgressHero, getMilestone, hillPath } from '../ProgressHero';
+import { getMilestone } from '../MilestoneBoard';
+import { ProgressHero, hillPath } from '../ProgressHero';
 
 vi.mock('next/image', () => ({ default: () => <span /> }));
 afterEach(cleanup);
 
-const progress: HomeProgress = { seconds: 0, days: 0, lessons: 0, pieces: 0, startedAt: null, hill: [], journeys: [] };
+const progress: HomeProgress = { seconds: 0, days: 0, lessons: 0, pieces: 0, startedAt: null, lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [], journeys: [] };
 
 describe('ProgressHero', () => {
   it('shows time and days once there is enough of it', () => {

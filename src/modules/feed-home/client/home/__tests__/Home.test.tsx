@@ -20,7 +20,7 @@ const cohort = (index: number, extra: Partial<ActiveCohort> = {}): ActiveCohort 
 });
 const paused = (index: number): PausedCohort => ({ ...cohort(index), title: `Paused ${index}`, resumeLabel: 'Paused' });
 const progress: HomeProgress = {
-  seconds: 0, days: 0, lessons: 1, pieces: 1, startedAt: null, hill: [1],
+  seconds: 0, days: 0, lessons: 1, pieces: 1, startedAt: null, lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [1],
   journeys: ['c1', 'c2'].map((id) => ({
     id, title: `Journey ${id}`, thumbnail: '/x.webp', moreSeasons: 2,
     seasons: [{ label: 'Season 1', title: 'Basics', done: 1, total: 2, state: 'open' as const, lessons: [{ title: 'Hills', done: true }, { title: 'Trees', done: false }] }],

@@ -59,6 +59,8 @@ export function summariseProgress(records: ProgressRecord[], lessons: number, no
     pieces: learned.filter((record) => record.done).length,
     days: new Set(learned.map((record) => new Date(record.at).toISOString().slice(0, 10))).size,
     startedAt: first ? new Date(first).toISOString() : null,
+    lastLearnedAt: learned.length ? new Date(Math.max(...learned.map((record) => record.at))).toISOString() : null,
+    now: now.toISOString(),
     hill: total === 0 ? [] : Array.from({ length: HILL_POINTS }, (_, index) => {
       const until = first + (span * (index + 1)) / HILL_POINTS;
       const part = learned.reduce((sum, record) => sum + (record.at <= until ? weight(record) : 0), 0);

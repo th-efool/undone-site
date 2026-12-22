@@ -75,6 +75,6 @@ describe('summariseProgress', () => {
   });
 
   it('is empty for someone who has not started', () => {
-    expect(summariseProgress([], 0, new Date())).toEqual({ seconds: 0, days: 0, pieces: 0, lessons: 0, startedAt: null, hill: [] });
+    expect(summariseProgress([], 0, new Date(at(1)))).toEqual({ seconds: 0, days: 0, pieces: 0, lessons: 0, startedAt: null, lastLearnedAt: null, now: at(1), hill: [] });
   });
 });
