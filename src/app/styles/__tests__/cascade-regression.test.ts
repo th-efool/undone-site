@@ -311,11 +311,8 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
       expect(hasMojibakeInDialog).toBe(false);
       expect(hasMojibakeInNotesComponents).toBe(false);
 
-      // 2. Clean UTF-8 quotes and shortcut symbols
+      // 2. Clean UTF-8 quotes
       expect(shareDialogSource).toContain('Share “{displayTitle}”');
-      expect(notesComponentsSource).toContain('⇧E');
-      expect(notesComponentsSource).toContain('⇧B');
-      expect(notesComponentsSource).toContain('⇧N');
     });
   });
 

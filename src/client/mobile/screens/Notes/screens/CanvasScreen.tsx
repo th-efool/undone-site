@@ -8,7 +8,7 @@ import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes
 import { useCanvasScene } from '@/src/modules/notes/client/notes/hooks/useCanvasScene';
 import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/useCanvasPersistence';
 import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
-import { useOnline } from '../hooks';
+import { useOnline } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import styles from './CanvasScreen.module.css';
 
 const Loading = () => <p className={styles.message}>Opening your note...</p>;

@@ -306,6 +306,16 @@ export class CanvasRepository {
     return { ok: false, error: 'Canvas exceeds the local storage limit and was not saved' };
   }
 
+  /** Writes a drawing into another note, used when a note is duplicated or a deleted one comes back. */
+  async copyTo(doc: CanvasDocument, noteId: string, meta: { title: string; notebookId: string }): Promise<void> {
+    const receipt = await LocalWorkspace.getLocalWorkspace(this.getEffectiveUserId()).saveCanvasScene(
+      noteId,
+      JSON.parse(doc.scene),
+      meta,
+    );
+    if (!receipt.ok) throw new Error(receipt.error || 'The drawing could not be copied');
+  }
+
   /**
    * Synchronous emergency backup — writes immediately to a separate localStorage key
    * and updates live in-memory editor buffer in LocalWorkspace.

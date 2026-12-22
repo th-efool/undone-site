@@ -6,7 +6,7 @@ import { Copy, Pencil, RotateCcw, Share2, Star, Trash2 } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { ShareDialog } from '@/src/modules/notes/client/notes/components/ShareDialog';
-import { NOTEBOOK_TONES } from '../notesMobile.utils';
+import { NOTEBOOK_TONES } from '@/src/modules/notes/client/notes/notes.utils';
 import { Sheet, SheetAction } from './Sheet';
 import styles from './ItemSheets.module.css';
 

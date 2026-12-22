@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, MoreHorizontal, PenLine, SquareKanban, Star } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
-import { countLabel, notebookTone, timeAgo } from '../notesMobile.utils';
+import { countLabel, notebookTone, timeAgo } from '@/src/modules/notes/client/notes/notes.utils';
 import styles from './Rows.module.css';
 
 export function NotebookCover({ color, large }: { color: string; large?: boolean }) {

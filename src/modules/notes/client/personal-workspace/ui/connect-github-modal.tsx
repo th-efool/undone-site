@@ -182,7 +182,7 @@ export function ConnectGitHubModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 transition-opacity duration-200"
       data-testid="modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isLoading) {
@@ -194,31 +194,22 @@ export function ConnectGitHubModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-github-title"
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl text-zinc-900 dark:text-zinc-100 transition-all"
+        className="w-full max-w-[440px] overflow-hidden rounded-3xl bg-[#17171a] border border-[#f5f1ea]/8 shadow-2xl text-[#f5f1ea]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/80 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">
-              <Github className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 id="connect-github-title" className="text-base font-semibold leading-none">
-                {connected ? 'GitHub Sync Settings' : 'Connect GitHub'}
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                {connected
-                  ? 'Manage versioned synchronization'
-                  : 'Local-first backup and version control'}
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center justify-between px-6 pt-5">
+          <h2
+            id="connect-github-title"
+            className="m-0 text-[22px] font-semibold tracking-normal font-[family-name:var(--font-playfair-display)] text-[#f5f1ea]"
+          >
+            {connected ? 'GitHub sync' : 'Connect GitHub'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isLoading}
             aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 cursor-pointer"
+            className="rounded-lg p-1.5 text-[#9a978f] hover:text-[#f5f1ea] hover:bg-[#f5f1ea]/12 transition-colors disabled:opacity-50 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -229,35 +220,35 @@ export function ConnectGitHubModal({
           <div className="p-6 space-y-5">
             {/* Connected Banner / Account Card */}
             <div
-              className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 space-y-3"
+              className="p-4 rounded-xl bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-[#f5f1ea] space-y-3"
               data-testid="connected-banner"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                  <div className="p-2 rounded-lg bg-[#f5f1ea]/6 text-[#f5f1ea]">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold">Repository Connected</h3>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                    <p className="text-[13px] text-[#f5f1ea]">
                       Private snapshot repository linked
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-[#f5f1ea]/6 text-[#f5f1ea]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f5f1ea] animate-pulse" />
                   Active
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/70 dark:bg-zinc-900/80 border border-emerald-200/60 dark:border-emerald-800/40 font-mono text-xs">
+              <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#17171a] border border-[#f5f1ea]/8 text-[13px]">
                 <span className="truncate font-medium">{connectedRepo || repoFullName}</span>
                 <div className="flex items-center gap-2 shrink-0 ml-2">
                   <a
                     href={`https://github.com/${connectedRepo || repoFullName}`}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-[#f5f1ea] hover:underline"
                   >
                     <span>View</span>
                     <ExternalLink className="w-3 h-3" />
@@ -267,35 +258,35 @@ export function ConnectGitHubModal({
 
               {/* Distinct "Manage Repository Access on GitHub" Action Card */}
               {effectiveManageUrl ? (
-                <div className="p-3 rounded-lg bg-zinc-100/70 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-700/60 space-y-2">
+                <div className="p-3 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
-                      <Settings className="w-3.5 h-3.5 text-zinc-500" />
+                    <span className="text-[13px] font-semibold text-[#f5f1ea] flex items-center gap-1.5">
+                      <Settings className="w-3.5 h-3.5 text-[#9a978f]" />
                       GitHub App Access
                     </span>
                     <a
                       href={effectiveManageUrl}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                      className="inline-flex items-center gap-1 text-[13px] font-medium text-[#f5f1ea] hover:underline"
                       data-testid="link-manage-access"
                     >
                       <span>Configure on GitHub</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                  <p className="text-xs text-[#9a978f] leading-snug">
                     Add or remove repositories granted to Undone in your GitHub App installation settings.
                   </p>
                 </div>
               ) : authType === 'pat' ? (
-                <div className="p-2.5 rounded-lg bg-zinc-100/60 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-700/40 text-[11px] text-zinc-600 dark:text-zinc-400">
+                <div className="p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-xs text-[#9a978f]">
                   Connected via Personal Access Token.{' '}
                   <a
                     href="https://github.com/settings/tokens"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5"
+                    className="text-[#f5f1ea] hover:underline inline-flex items-center gap-0.5"
                   >
                     Manage PATs <ExternalLink className="w-2.5 h-2.5" />
                   </a>
@@ -303,7 +294,7 @@ export function ConnectGitHubModal({
               ) : null}
 
               {lastSyncedAt ? (
-                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80">
+                <p className="text-xs text-[#f5f1ea]">
                   Last synced: {new Date(lastSyncedAt).toLocaleTimeString()}
                 </p>
               ) : null}
@@ -326,7 +317,7 @@ export function ConnectGitHubModal({
                   }
                 }}
                 disabled={isLoading || isSyncing}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                className="flex items-center justify-center gap-2 p-3 rounded-xl border border-[#f5f1ea]/8 bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] text-[13px] font-medium transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${isSyncing || isLoading ? 'animate-spin' : ''}`}
@@ -341,7 +332,7 @@ export function ConnectGitHubModal({
                     await onExportBackup();
                   }
                 }}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors cursor-pointer shadow-xs"
+                className="flex items-center justify-center gap-2 p-3 rounded-xl border border-[#f5f1ea]/8 bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] text-[13px] font-medium transition-colors cursor-pointer shadow-xs"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Backup</span>
@@ -349,16 +340,16 @@ export function ConnectGitHubModal({
             </div>
 
             {/* Security Note */}
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+            <div className="flex items-center gap-1.5 text-xs text-[#9a978f]">
               <Lock className="w-3 h-3 shrink-0" />
               <span>Tokens and session data are encrypted at rest with AES-GCM.</span>
             </div>
 
             {/* Bottom Actions with Disconnect Confirmation */}
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between pt-3 border-t border-[#f5f1ea]/8">
               {isConfirmingDisconnect ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                  <span className="text-[13px] text-[#ff8b80] font-medium">
                     Disconnect sync?
                   </span>
                   <button
@@ -366,14 +357,14 @@ export function ConnectGitHubModal({
                     onClick={handleDisconnect}
                     disabled={isLoading}
                     data-testid="btn-disconnect-confirm"
-                    className="px-2.5 py-1 text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-md transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-[13px] font-medium text-[#08090c] bg-[#ff8b80] hover:bg-[#ff9f96] rounded-[10px] transition-colors cursor-pointer"
                   >
                     Yes, Disconnect
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsConfirmingDisconnect(false)}
-                    className="px-2 py-1 text-xs text-zinc-600 dark:text-zinc-400 hover:underline cursor-pointer"
+                    className="px-2 py-1 text-[13px] text-[#9a978f] hover:underline cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -384,7 +375,7 @@ export function ConnectGitHubModal({
                   onClick={() => setIsConfirmingDisconnect(true)}
                   disabled={isLoading}
                   data-testid="btn-disconnect"
-                  className="px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 text-[13px] font-medium text-[#ff8b80] bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 hover:bg-[#f5f1ea]/6 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                 >
                   {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                   Disconnect
@@ -405,7 +396,7 @@ export function ConnectGitHubModal({
                     }}
                     disabled={isLoading || isCheckingAccess}
                     data-testid="btn-check-access"
-                    className="px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                    className="px-3 py-2 text-[13px] font-medium text-[#c9c5bc] hover:bg-[#f5f1ea]/12 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                   >
                     <RefreshCw className={`w-3 h-3 ${isCheckingAccess ? 'animate-spin' : ''}`} />
                     Check Access
@@ -417,7 +408,7 @@ export function ConnectGitHubModal({
                   onClick={onClose}
                   disabled={isLoading}
                   data-testid="btn-close"
-                  className="px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 text-[13px] font-medium text-[#c9c5bc] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 rounded-lg transition-colors cursor-pointer"
                 >
                   Close
                 </button>
@@ -427,48 +418,28 @@ export function ConnectGitHubModal({
         ) : (
           /* VIEW 2: Connect through the GitHub App (the only supported connection method). */
           <div className="p-6 space-y-4">
-            <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50/70 via-zinc-50 to-zinc-100 dark:from-indigo-950/30 dark:via-zinc-800/60 dark:to-zinc-800/30 border border-indigo-200/60 dark:border-indigo-800/40 space-y-3.5 shadow-xs">
-              <div className="flex items-start gap-3">
-                <div className="p-2.5 rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shrink-0 shadow-xs">
-                  <Github className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Connect with GitHub</h3>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                    Install the Undone GitHub App on one private repository. Your notes sync there; no tokens to copy.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleOAuthConnect}
-                disabled={isOAuthLoading}
-                data-testid="btn-oauth-connect"
-                className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {isOAuthLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" data-testid="spinner-oauth" />
-                    <span>Connecting with GitHub...</span>
-                  </>
-                ) : (
-                  <>
-                    <Github className="w-4 h-4" />
-                    <span>Connect with GitHub</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="flex items-center justify-end pt-3 border-t border-zinc-100 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={onClose}
-                data-testid="btn-close"
-                className="px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+            <p className="text-sm text-[#9a978f] leading-relaxed">
+              Install the Undone GitHub App on one private repository. Your notes sync there; no tokens to copy.
+            </p>
+            <button
+              type="button"
+              onClick={handleOAuthConnect}
+              disabled={isOAuthLoading}
+              data-testid="btn-oauth-connect"
+              className="w-full h-11 px-4 text-sm font-medium bg-[#f5f1ea] text-[#08090c] hover:bg-white rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {isOAuthLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" data-testid="spinner-oauth" />
+                  <span>Connecting with GitHub...</span>
+                </>
+              ) : (
+                <>
+                  <Github className="w-4 h-4" />
+                  <span>Connect with GitHub</span>
+                </>
+              )}
+            </button>
           </div>
         )}
       </div>

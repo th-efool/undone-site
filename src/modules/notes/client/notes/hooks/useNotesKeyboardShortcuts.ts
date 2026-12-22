@@ -1,66 +1,40 @@
 import { useEffect, useRef } from 'react';
-import type { useNotes } from './useNotes';
-import type { NoteDocument } from '../models/notes.models';
 
-type NotesContextType = ReturnType<typeof useNotes>;
+interface NotesShortcuts {
+  /** The drawing editor has its own letter keys (N, O and S are its tools), so ours are off there. */
+  canvasOpen: boolean;
+  onNewNote: () => void;
+  onNewNotebook: () => void;
+  onShare: () => void;
+  onToggleSidebar: () => void;
+  onSearch: () => void;
+}
 
-export function useNotesKeyboardShortcuts({
-  notes,
-  selected,
-  setIsNavigationExpanded,
-  setSidebarTab,
-  setShareOpen,
-}: {
-  notes: NotesContextType;
-  selected: NoteDocument | null;
-  setIsNavigationExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  setSidebarTab: React.Dispatch<React.SetStateAction<'explorer' | 'search' | 'bookmarks'>>;
-  setShareOpen: React.Dispatch<React.SetStateAction<boolean>>;
-}) {
-  const latestRef = useRef({ notes, selected, setIsNavigationExpanded, setSidebarTab, setShareOpen });
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || Boolean(target.closest('input, textarea, select, dialog, [role="dialog"]')));
+
+/** `/` search, `[` sidebar, and outside a drawing: N note, Shift+N notebook, O share. */
+export function useNotesKeyboardShortcuts(shortcuts: NotesShortcuts) {
+  const latestRef = useRef(shortcuts);
   useEffect(() => {
-    latestRef.current = { notes, selected, setIsNavigationExpanded, setSidebarTab, setShareOpen };
+    latestRef.current = shortcuts;
   });
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input, textarea, or contenteditable
-      if (
-        e.target instanceof HTMLInputElement || 
-        e.target instanceof HTMLTextAreaElement || 
-        e.target instanceof HTMLSelectElement ||
-        (e.target as HTMLElement).isContentEditable
-      ) {
-        return;
-      }
-      
-      const current = latestRef.current;
-      
-      if (e.key === 'n' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.notes.actions.createNote();
-      } else if (e.key === 'N' && e.shiftKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.notes.actions.createNotebook();
-      } else if (e.key === '[' && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.setIsNavigationExpanded(prev => !prev);
-      } else if (e.key === 'E' && e.shiftKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.setSidebarTab('explorer');
-      } else if (e.key === 's' && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.setSidebarTab('search');
-      } else if (e.key === 'B' && e.shiftKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        current.setSidebarTab('bookmarks');
-      } else if (e.key === 'o' && !e.metaKey && !e.ctrlKey && current.selected) {
-        e.preventDefault();
-        current.setShareOpen(true);
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+      const now = latestRef.current;
+      const run = {
+        '/': now.onSearch,
+        '[': now.onToggleSidebar,
+        ...(now.canvasOpen ? {} : { n: now.onNewNote, N: now.onNewNotebook, o: now.onShare }),
+      }[event.key];
+      if (!run) return;
+      event.preventDefault();
+      run();
     };
-    
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 }

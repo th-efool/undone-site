@@ -1,25 +1,7 @@
-import {
-  Bookmark,
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronsUpDown,
-  FileText,
-  Layout,
-  Folder,
-  FolderPlus,
-  PanelLeftClose,
-  Search,
-  SortAsc,
-  SquarePen,
-  Star,
-} from 'lucide-react';
-import { MouseEvent, ReactNode, useState } from 'react';
+import { Check, ChevronDown, FileText, Layout } from 'lucide-react';
+import { type MouseEvent, useEffect, useState } from 'react';
 
-import { useNotes } from '../hooks/useNotes';
-import type { NoteDocument, NotebookListItem, Permission } from '../models/notes.models';
-import { Tooltip } from '@/src/client/components/ui/Tooltip';
-import { ShareDialog, type ShareDialogProps } from './ShareDialog';
+import type { NoteDocument } from '../models/notes.models';
 
 import styles from '../Notes.module.css';
 
@@ -55,8 +37,14 @@ export function CanvasSwitcher({
   const selectedNote = notes.find((note) => note.id === selectedId);
   const displayTitle = title ?? selectedNote?.title ?? 'Select note';
 
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener('pointerdown', onClose);
+    return () => window.removeEventListener('pointerdown', onClose);
+  }, [open, onClose]);
+
   return (
-    <div className={styles.canvasSwitcher}>
+    <div className={styles.canvasSwitcher} onPointerDown={(event) => event.nativeEvent.stopPropagation()}>
       <div className={styles.canvasSwitchControl}>
         {selectedId && onTitleChange ? (
           <input
@@ -155,156 +143,4 @@ export function CanvasSwitcher({
       )}
     </div>
   );
-}
-
-export interface SidebarNavHeaderProps {
-  activeTab?: 'explorer' | 'search' | 'bookmarks';
-  onTabChange?: (tab: 'explorer' | 'search' | 'bookmarks') => void;
-  onToggleSidebar?: () => void;
-  onNewNote?: () => void;
-  onNewNotebook?: () => void;
-  onToggleSort?: () => void;
-  onToggleExpandAll?: () => void;
-  allCollapsed?: boolean;
-  onToggleExpandCollapseAll?: () => void;
-  onCreateNotebook?: () => void;
-  onCreateNote?: () => void;
-}
-
-export function SidebarNavHeader({
-  activeTab = 'explorer',
-  onTabChange,
-  onToggleSidebar,
-  onNewNote,
-  onNewNotebook,
-  onToggleSort,
-  onToggleExpandAll,
-  allCollapsed,
-  onToggleExpandCollapseAll,
-  onCreateNotebook,
-  onCreateNote,
-}: SidebarNavHeaderProps) {
-  const handleToggleExpand = onToggleExpandCollapseAll || onToggleExpandAll;
-  const handleCreateNote = onCreateNote || onNewNote;
-  const handleCreateNotebook = onCreateNotebook || onNewNotebook;
-
-  return (
-    <div className={styles.sidebarNavHeader}>
-      {/* Row 1: Mini-Tabs */}
-      <div className={styles.navHeaderRow}>
-        <div className={styles.miniTabsGroup} role="tablist" aria-label="Sidebar Navigation">
-          <Tooltip content={<>Explorer <kbd className={styles.kbd}>⇧E</kbd></>} placement="top">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'explorer'}
-              aria-label="Explorer"
-              className={`${styles.miniTabBtn} ${activeTab === 'explorer' ? styles.miniTabBtnActive : ''}`}
-              onClick={() => onTabChange?.('explorer')}
-            >
-              <Folder size={16} />
-            </button>
-          </Tooltip>
-
-          <Tooltip content={<>Search <kbd className={styles.kbd}>S</kbd></>} placement="top">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'search'}
-              aria-label="Search"
-              className={`${styles.miniTabBtn} ${activeTab === 'search' ? styles.miniTabBtnActive : ''}`}
-              onClick={() => onTabChange?.('search')}
-            >
-              <Search size={16} />
-            </button>
-          </Tooltip>
-
-          <Tooltip content={<>Bookmarks <kbd className={styles.kbd}>⇧B</kbd></>} placement="top">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'bookmarks'}
-              aria-label="Bookmarks"
-              className={`${styles.miniTabBtn} ${activeTab === 'bookmarks' ? styles.miniTabBtnActive : ''}`}
-              onClick={() => onTabChange?.('bookmarks')}
-            >
-              <Bookmark size={16} />
-            </button>
-          </Tooltip>
-        </div>
-
-        <Tooltip content={<>Collapse sidebar <kbd className={styles.kbd}>[</kbd></>} placement="top">
-          <button
-            type="button"
-            aria-label="Collapse sidebar"
-            className={styles.headerActionBtn}
-            onClick={onToggleSidebar}
-          >
-            <PanelLeftClose size={16} />
-          </button>
-        </Tooltip>
-      </div>
-
-      {/* Row 2: Actions */}
-      <div className={styles.headerActionsRow}>
-        <Tooltip content={<>New note <kbd className={styles.kbd}>N</kbd></>} placement="top">
-          <button
-            type="button"
-            aria-label="New note"
-            onClick={handleCreateNote}
-          >
-            <SquarePen size={16} />
-          </button>
-        </Tooltip>
-
-        <Tooltip content={<>New notebook <kbd className={styles.kbd}>⇧N</kbd></>} placement="top">
-          <button
-            type="button"
-            aria-label="New notebook"
-            onClick={handleCreateNotebook}
-          >
-            <FolderPlus size={16} />
-          </button>
-        </Tooltip>
-
-        <Tooltip content="Sort menu" placement="top">
-          <button
-            type="button"
-            aria-label="Sort menu toggle"
-            onClick={onToggleSort}
-          >
-            <SortAsc size={16} />
-          </button>
-        </Tooltip>
-
-        <Tooltip content={allCollapsed ? "Expand all" : "Collapse all"} placement="top">
-          <button
-            type="button"
-            aria-label="Expand or collapse all"
-            onClick={handleToggleExpand}
-          >
-            <ChevronsUpDown size={16} />
-          </button>
-        </Tooltip>
-      </div>
-    </div>
-  );
-}
-
-export function Menu({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className={styles.menu}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {children}
-    </div>
-  );
-}
-
-export { ShareDialog } from './ShareDialog';
-export type { ShareDialogProps } from './ShareDialog';
-
-export function ShareModal(props: ShareDialogProps) {
-  return <ShareDialog {...props} />;
 }
