@@ -47,17 +47,17 @@
   display: none !important;
 }
 
+/* The art is already dark behind the clock. This only steadies the top bar and the dock. */
 .baseScrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0.12) 28%,
-    rgba(0, 0, 0, 0.12) 58%,
-    rgba(0, 0, 0, 0.62) 100%
+    rgba(8, 9, 12, 0.6) 0%,
+    rgba(8, 9, 12, 0.28) 20%,
+    rgba(8, 9, 12, 0.28) 58%,
+    rgba(8, 9, 12, 0.5) 100%
   );
-  pointer-events: none;
 }
 
 .extraScrim {
@@ -68,20 +68,8 @@
 }
 
 @media (max-width: 768px) {
-  /* Phones show a narrow slice of the landscape art and put bare text on it. */
+  /* Phones show a narrow slice of the landscape art. */
   .image img {
     object-position: var(--focal-narrow) !important;
-  }
-
-  .baseScrim {
-    background:
-      radial-gradient(ellipse 80% 30% at 50% 40%, rgba(6, 8, 16, 0.5), transparent),
-      linear-gradient(
-        to bottom,
-        rgba(6, 8, 16, 0.72) 0%,
-        rgba(6, 8, 16, 0.36) 16%,
-        rgba(6, 8, 16, 0.36) 66%,
-        rgba(6, 8, 16, 0.7) 100%
-      );
   }
 }

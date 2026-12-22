@@ -35,7 +35,6 @@ const commonOptions = {
     'react-dom',
     'react/jsx-runtime',
     '@excalidraw/excalidraw',
-    '@svar-ui/react-kanban',
     'clsx',
     'lucide-react',
   ],
@@ -93,7 +92,6 @@ export type GridSettingsConfig = any;
     fs.writeFileSync('dist/kanban.d.ts', `
 import React from 'react';
 export declare const NotesKanban: React.FC<any>;
-export declare const ColIdInjector: React.FC<any>;
 export type Column = { id: string; label: string };
 `, 'utf8');
   }

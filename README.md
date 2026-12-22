@@ -67,7 +67,7 @@ An integrated knowledge capture environment:
 - Styling: Vanilla CSS Modules, CSS Variables, Tailwind CSS
 - State Management: Redux Toolkit, TanStack Query (React Query)
 - Motion & Interactions: Framer Motion
-- Visual Workspace: Excalidraw, SVAR Kanban
+- Visual Workspace: Excalidraw, own Kanban board
 - Mobile Shell: Capacitor 8 (Android runtime)
 
 ### Backend & Data Infrastructure

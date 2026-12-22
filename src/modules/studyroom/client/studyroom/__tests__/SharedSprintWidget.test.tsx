@@ -2,12 +2,14 @@
 import React from 'react';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
 const render = (ui: React.ReactNode) => testingRender(<ToastProvider>{ui}</ToastProvider>);
-import { render as testingRender, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render as testingRender, screen, fireEvent, cleanup } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import SharedSprintWidget from '../room/components/SharedSprintWidget';
 import type { UseRoomSprintReturn } from '../hooks/useRoomSprint';
 
 describe('SharedSprintWidget component', () => {
+  afterEach(cleanup);
+
   const createMockHook = (overrides?: Partial<UseRoomSprintReturn>): UseRoomSprintReturn => ({
     sprint: null,
     isLoading: false,
@@ -30,12 +32,10 @@ describe('SharedSprintWidget component', () => {
     const mockHook = createMockHook({ canControl: false });
     render(<SharedSprintWidget sprintHook={mockHook} />);
 
-    expect(screen.getByText('Group Sprint')).toBeDefined();
-    expect(screen.getByText('Idle')).toBeDefined();
     expect(
-      screen.getByText('No group sprint in progress. Hosts can start a sprint.')
+      screen.getByText('No sprint is running. A host can start one.')
     ).toBeDefined();
-    expect(screen.queryByText('Start Group Sprint')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('renders start sprint controls for room controller in idle state', () => {
@@ -43,12 +43,12 @@ describe('SharedSprintWidget component', () => {
     const mockHook = createMockHook({ canControl: true, startSprint: startSprintMock });
     render(<SharedSprintWidget sprintHook={mockHook} />);
 
-    expect(screen.getByRole('combobox', { name: /sprint duration/i })).toBeDefined();
+    fireEvent.click(screen.getByRole('radio', { name: '45 min' }));
     const startBtn = screen.getByRole('button', { name: /start group sprint/i });
     expect(startBtn).toBeDefined();
 
     fireEvent.click(startBtn);
-    expect(startSprintMock).toHaveBeenCalledWith(25);
+    expect(startSprintMock).toHaveBeenCalledWith(45);
   });
 
   it('renders active sprint state with countdown, members, and controller controls', () => {
@@ -85,24 +85,22 @@ describe('SharedSprintWidget component', () => {
 
     render(<SharedSprintWidget sprintHook={mockHook} />);
 
-    expect(screen.getByText('Active')).toBeDefined();
     expect(screen.getByText('23:40')).toBeDefined();
-    expect(screen.getByText('Math Marathon')).toBeDefined();
-    expect(screen.getByText('3 members')).toBeDefined();
+    expect(screen.getByText('3 people in')).toBeDefined();
 
     // Joined button
-    const joinedBtn = screen.getByRole('button', { name: /joined/i });
+    const joinedBtn = screen.getByRole('button', { name: 'Leave sprint' });
     expect(joinedBtn).toBeDefined();
     fireEvent.click(joinedBtn);
     expect(leaveSprintMock).toHaveBeenCalled();
 
     // Pause button
-    const pauseBtn = screen.getByRole('button', { name: /pause group sprint/i });
+    const pauseBtn = screen.getByRole('button', { name: 'Pause for all' });
     fireEvent.click(pauseBtn);
     expect(pauseSprintMock).toHaveBeenCalled();
 
     // Stop button
-    const stopBtn = screen.getByRole('button', { name: /stop group sprint/i });
+    const stopBtn = screen.getByRole('button', { name: 'End sprint' });
     fireEvent.click(stopBtn);
     expect(stopSprintMock).toHaveBeenCalled();
   });

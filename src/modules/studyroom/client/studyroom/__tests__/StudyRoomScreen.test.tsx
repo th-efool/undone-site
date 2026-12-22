@@ -79,29 +79,22 @@ describe('StudyRoomScreen discovery component (Phase 3)', () => {
 
     render(<StudyRoomScreen />);
 
-    // 1. Heading and subtitle
     expect(screen.getByRole('heading', { level: 1, name: 'Study Rooms' })).toBeTruthy();
-    expect(screen.getByRole('banner').textContent).toContain(
-      'Shared rooms for quiet, focused company. Pick one and settle in.'
-    );
-
-    // 2. Create room button and tabs
-    expect(screen.getByTestId('create-room-btn')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /discover/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /my cohorts/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /my rooms/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /recent/i })).toBeTruthy();
 
-    // 3. Rooms rendered after fetch
     await waitFor(() => {
       expect(screen.getByTestId('room-card-library')).toBeTruthy();
       expect(screen.getByTestId('room-card-fireplace')).toBeTruthy();
     });
+    expect(screen.getByTestId('create-room-btn')).toBeTruthy();
 
     const libraryCard = screen.getByTestId('room-card-library');
     expect(within(libraryCard).getByRole('heading', { level: 2, name: 'Library' })).toBeTruthy();
-    expect(within(libraryCard).getByText('4 / 25 studying now')).toBeTruthy();
-    expect(within(libraryCard).getByText('Public')).toBeTruthy();
+    expect(within(libraryCard).getByText('4 of 25 here')).toBeTruthy();
+    expect(within(libraryCard).getByText('Hosted by Alice')).toBeTruthy();
   });
 
   it('switches tabs and triggers fetch with updated tab query parameter', async () => {
@@ -139,7 +132,7 @@ describe('StudyRoomScreen discovery component (Phase 3)', () => {
     render(<StudyRoomScreen />);
 
     await waitFor(() => {
-      expect(screen.getByText('No study rooms available yet. Be the first to create one!')).toBeTruthy();
+      expect(screen.getByText('No open rooms yet. The next one could be yours.')).toBeTruthy();
     });
   });
 
@@ -179,11 +172,34 @@ describe('StudyRoomScreen discovery component (Phase 3)', () => {
 
     render(<StudyRoomScreen />);
 
-    const createBtn = screen.getByTestId('create-room-btn');
+    const createBtn = await screen.findByTestId('create-room-btn');
     fireEvent.click(createBtn);
 
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Create Study Room' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Create a room' })).toBeTruthy();
+  });
+
+  it('says honestly that nobody is in, and offers to start alone', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ rooms: mockRooms.map((room) => ({ ...room, onlineCount: 0 })), nextCursor: null }),
+    } as any);
+    render(<StudyRoomScreen />);
+
+    expect(await screen.findByRole('button', { name: 'Start focusing' })).toBeTruthy();
+    expect(screen.getAllByText('Nobody in yet')).toHaveLength(2);
+    expect(screen.queryByText('Join')).toBeNull();
+  });
+
+  it('never leads with a full room', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ rooms: [{ ...mockRooms[0], onlineCount: 25 }, mockRooms[1]], nextCursor: null }),
+    } as any);
+    render(<StudyRoomScreen />);
+
+    expect(within(await screen.findByTestId('room-card-fireplace')).getByText('Join')).toBeTruthy();
+    expect(within(screen.getByTestId('room-card-library')).getByText('Full')).toBeTruthy();
   });
 
   it('hides image on error while preserving room card and fallback base', async () => {

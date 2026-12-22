@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, RefreshCw } from 'lucide-react';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import type { RoomInviteDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import styles from './RoomInvitePanel.module.css';
+import ui from './ui.module.css';
 
 export interface RoomInvitePanelProps {
   roomSlug: string;
@@ -54,42 +53,55 @@ export function RoomInvitePanel({ roomSlug }: RoomInvitePanelProps) {
   }, [roomSlug]);
 
   return (
-    <section className={styles.panel} aria-label="Invite link">
-      <h3 className={styles.heading}>Invite link</h3>
-      <p className={styles.hint}>
-        This room is private. Only people with this link can join, and they can come back later without it.
-      </p>
+    <section className={ui.section} aria-label="Invite link">
+      <h3 className={ui.heading}>Invite link</h3>
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {error && (
+        <p className={ui.error} role="alert">
+          {error}
+        </p>
+      )}
 
       {invite && (
         <>
-          <div className={styles.linkRow}>
-            <input className={styles.linkInput} readOnly value={fullUrl} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className={styles.button} onClick={() => void copy()}>
-              <Copy size={14} aria-hidden="true" /> Copy
+          <div className={ui.inline}>
+            <input
+              className={ui.input}
+              readOnly
+              value={fullUrl}
+              aria-label="Invite link"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button type="button" className={ui.primary} onClick={() => void copy()}>
+              Copy
             </button>
           </div>
 
           {confirmingReset ? (
-            <div className={styles.confirm}>
-              <span>The old link will stop working. People already admitted keep access.</span>
-              <button type="button" className={styles.dangerButton} onClick={() => void reset()} disabled={busy}>
-                {busy ? 'Resetting…' : 'Reset link'}
-              </button>
-              <button type="button" className={styles.button} onClick={() => setConfirmingReset(false)} disabled={busy}>
-                Cancel
-              </button>
-            </div>
+            <>
+              <p className={ui.note}>The old link will stop working. People who already joined keep access.</p>
+              <div className={ui.inline}>
+                <button type="button" className={ui.danger} onClick={() => void reset()} disabled={busy}>
+                  {busy ? 'Resetting' : 'Reset link'}
+                </button>
+                <button type="button" className={ui.secondary} onClick={() => setConfirmingReset(false)} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </>
           ) : (
-            <button type="button" className={styles.ghostButton} onClick={() => setConfirmingReset(true)}>
-              <RefreshCw size={13} aria-hidden="true" /> Reset invite link
+            <button type="button" className={ui.text} onClick={() => setConfirmingReset(true)}>
+              Reset invite link
             </button>
           )}
         </>
       )}
 
-      {status && <p className={styles.status} role="status">{status}</p>}
+      {status && (
+        <p className={ui.note} role="status">
+          {status}
+        </p>
+      )}
     </section>
   );
 }

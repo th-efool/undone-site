@@ -1,46 +1,64 @@
 'use client';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Kanban, WillowDark } from '@svar-ui/react-kanban';
-import '@svar-ui/react-kanban/all.css';
-import './kanban-dark.css';
-import styles from './NotesKanban.module.css';
-import { KanbanCard } from './KanbanCard';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import { AddCardRow, Composer } from './AddCard';
 import { CardEditor } from './CardEditor';
+import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
+import { KanbanCard } from './KanbanCard';
+import {
+  DEFAULT_PRIORITY,
+  DEFAULT_TYPE,
+  moveCard,
+  newId,
+  restore,
+  type Card,
+  type CardId,
+  type Column,
+} from './board';
+import { reducedMotion, useCardMotion, usePhone } from './motion';
+import { useCardDrag } from './useCardDrag';
+import styles from './NotesKanban.module.css';
 
-/* ── Status dot CSS class per column ── */
-const colCssMap: Record<string, string> = {
-  todo:        'sqhq-col-todo',
-  inprogress:  'sqhq-col-inprogress',
-  review:      'sqhq-col-review',
-  done:        'sqhq-col-done',
-};
-
-/** Saved boards keep their ids, so a counter that restarts on reload would repeat them. */
-const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+export type { Column } from './board';
 
 const INITIAL_COLUMNS: Column[] = [
-  { id: 'todo',       label: 'To Do'       },
+  { id: 'todo', label: 'To Do' },
   { id: 'inprogress', label: 'In Progress' },
-  { id: 'review',     label: 'Review'      },
-  { id: 'done',       label: 'Done'        },
+  { id: 'review', label: 'Review' },
+  { id: 'done', label: 'Done' },
 ];
 
-const INITIAL_CARDS: any[] = [];
+const TOAST_MS = 7000;
+/** Width of the desktop side panel with its margins. */
+const PANEL_SPACE = 420;
 
-export interface Column { id: string; label: string }
+interface Toast {
+  message: string;
+  action: string;
+  run: () => void;
+}
 
-export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
+export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
   const note = notes?.state?.notes?.find((n: any) => n.id === noteId);
+  const phone = usePhone();
 
   const [columns, _setColumns] = useState<Column[]>(
-    note?.kanbanColumns?.length ? note.kanbanColumns : INITIAL_COLUMNS
+    note?.kanbanColumns?.length ? note.kanbanColumns : INITIAL_COLUMNS,
   );
-  const [cards, _setCards]     = useState<any[]>(
-    Array.isArray(note?.kanbanCards) ? note.kanbanCards : INITIAL_CARDS
+  const [cards, _setCards] = useState<Card[]>(
+    Array.isArray(note?.kanbanCards) ? note.kanbanCards : [],
   );
 
-  // Latest values for event handlers registered once per SVAR api instance (U4): reading
-  // them through refs means a handler never writes to a previous note or stale actions.
+  // Handlers read the latest values through refs, so none of them writes to a previous
+  // note, stale actions or an outdated list (U4).
   const columnsRef = useRef(columns);
   const cardsRef = useRef(cards);
   const noteIdRef = useRef(noteId);
@@ -57,7 +75,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
   });
 
   /** Updates local state, then the parent. Never calls the parent inside a state updater (U5). */
-  const commit = useCallback((patch: { kanbanColumns?: Column[]; kanbanCards?: any[] }) => {
+  const commit = useCallback((patch: { kanbanColumns?: Column[]; kanbanCards?: Card[] }) => {
     if (patch.kanbanColumns) {
       columnsRef.current = patch.kanbanColumns;
       lastAppliedRef.current.columns = patch.kanbanColumns;
@@ -70,21 +88,6 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
     }
     patchNoteRef.current?.(noteIdRef.current, patch);
   }, []);
-
-  const setColumns = (updater: Column[] | ((prev: Column[]) => Column[])) => {
-    commit({ kanbanColumns: typeof updater === 'function' ? updater(columnsRef.current) : updater });
-  };
-
-  const setCards = (updater: any[] | ((prev: any[]) => any[])) => {
-    commit({ kanbanCards: typeof updater === 'function' ? updater(cardsRef.current) : updater });
-  };
-
-  const [editingColId, setEditingColId] = useState<string | null>(null);
-  const [editingColVal, setEditingColVal] = useState('');
-  const [editorCard, setEditorCard]     = useState<any | null>(null);
-  const [editorAnchor, setEditorAnchor] = useState<{ x: number; y: number } | null>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [api, setApi] = useState<any>(null);
 
   // Adopt changes made elsewhere (sidebar, another tab, a sync pull), ignoring the echo of
   // this board's own last commit so in-between local edits are not dropped.
@@ -102,274 +105,492 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
     }
   }, [note?.kanbanColumns, note?.kanbanCards]);
 
-  /* ── Listen to SVAR internal drag-and-drop / sort events to persist them ── */
-  const registeredApis = useRef(new WeakSet<object>());
-  useEffect(() => {
-    if (!api || registeredApis.current.has(api)) return;
-    // SVAR offers no handler removal, so register exactly once per api instance (U4).
-    registeredApis.current.add(api);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
+  const landedRef = useRef<string | null>(null);
+  const focusRef = useRef<CardId | null>(null);
+  const scrollEndRef = useRef<string | null>(null);
 
-    const syncState = () => {
-      const currentCards = api.getCards();
-      const currentColumns = api.getState().columns;
-      const patch: { kanbanColumns?: Column[]; kanbanCards?: any[] } = {};
-      if (JSON.stringify(cardsRef.current) !== JSON.stringify(currentCards)) patch.kanbanCards = currentCards;
-      if (JSON.stringify(columnsRef.current) !== JSON.stringify(currentColumns)) patch.kanbanColumns = currentColumns;
-      if (patch.kanbanCards || patch.kanbanColumns) commit(patch);
-    };
+  const [visible, setVisible] = useState(0);
+  const [openCard, setOpenCard] = useState<{ id: CardId; column: string } | null>(null);
+  const [sheetColumn, setSheetColumn] = useState<{ id: string; isNew: boolean } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
-    api.on('move-card', syncState);
-    api.on('update-card', syncState);
-    api.on('add-card', syncState);
-    api.on('delete-card', syncState);
-    api.on('update-column', syncState);
-  }, [api, commit]);
+  const shown = columns[Math.min(visible, columns.length - 1)];
+  const editing = openCard && cards.find((card) => card.id === openCard.id);
+  const columnElement = (id: string) =>
+    [...(trackRef.current?.children ?? [])].find(
+      (el) => (el as HTMLElement).dataset.column === id,
+    ) as HTMLElement | undefined;
 
-  /* ── Intercept double-click (desktop) + double-tap (mobile) for rename ── */
-  useEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-
-    const triggerRename = (target: Element) => {
-      const titleEl = target.closest('.wx-title');
-      const colEl   = target.closest('[data-col-id]') as HTMLElement | null;
-      if (!titleEl || !colEl) return;
-      const colId = colEl.dataset.colId;
-      if (!colId) return;
-      const col = columns.find(c => c.id === colId);
-      if (!col) return;
-      setEditingColId(colId);
-      setEditingColVal(col.label);
-    };
-
-    const dblClickHandler = (e: MouseEvent) => {
-      e.preventDefault();
-      triggerRename(e.target as Element);
-    };
-
-    // Mobile: detect two taps within 300ms on the same column title
-    let lastTapTarget: Element | null = null;
-    let lastTapTime = 0;
-    const touchEndHandler = (e: TouchEvent) => {
-      const now = Date.now();
-      const target = e.target as Element;
-      if (now - lastTapTime < 300 && lastTapTarget === target.closest('.wx-title')) {
-        e.preventDefault();
-        triggerRename(target);
-      }
-      lastTapTarget = target.closest('.wx-title');
-      lastTapTime = now;
-    };
-
-    wrapper.addEventListener('dblclick', dblClickHandler);
-    wrapper.addEventListener('touchend', touchEndHandler, { passive: false });
-    return () => {
-      wrapper.removeEventListener('dblclick', dblClickHandler);
-      wrapper.removeEventListener('touchend', touchEndHandler);
-    };
-  }, [columns]);
-
-
-  /* ── Native dragging (SVAR handles touch natively, removing custom pointer intercept to fix mobile) ── */
-
-
-  /* ── Card menu open: open editor near card ── */
-  const handleCardMenu = useCallback((card: any, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    setEditorCard(card);
-    setEditorAnchor({ x: rect.right + 8, y: rect.top });
+  const showColumn = useCallback((target: string | number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const index =
+      typeof target === 'string'
+        ? columnsRef.current.findIndex(({ id }) => id === target)
+        : Math.round(track.scrollLeft / track.clientWidth) + target;
+    if (index < 0 || index >= columnsRef.current.length) return;
+    track.scrollTo({
+      left: index * track.clientWidth,
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+    });
   }, []);
 
-  const handleSaveCard = (updated: any) => {
-    if (updated.isNew) {
-      const { isNew, ...cardToSave } = updated;
-      setCards((prev: any[]) => [...prev, cardToSave]);
-    } else {
-      setCards((prev: any[]) => prev.map(c => c.id === updated.id ? { ...c, ...updated } : c));
-    }
-    setEditorCard(null);
+  /* ── Cards ── */
+  const addCard = (column: string, label: string) => {
+    const card: Card = {
+      id: newId('card'),
+      column,
+      label,
+      description: '',
+      type: DEFAULT_TYPE,
+      priority: DEFAULT_PRIORITY,
+      updatedAt: new Date().toISOString(),
+    };
+    scrollEndRef.current = column;
+    commit({ kanbanCards: [...cardsRef.current, card] });
   };
 
-  /* ── Add column ── */
+  const updateCard = (id: CardId, changes: Partial<Card>) =>
+    commit({
+      kanbanCards: cardsRef.current.map((card) =>
+        card.id === id ? { ...card, ...changes, updatedAt: new Date().toISOString() } : card,
+      ),
+    });
+
+  const place = (id: CardId, column: string, before: CardId | null = null) => {
+    const next = moveCard(cardsRef.current, id, column, before);
+    if (next === cardsRef.current) return;
+    commit({ kanbanCards: next });
+    const list = next.filter((card) => card.column === column);
+    const label = columnsRef.current.find((item) => item.id === column)?.label;
+    setAnnouncement(
+      `${label}, position ${list.findIndex((card) => card.id === id) + 1} of ${list.length}`,
+    );
+  };
+
+  const deleteCard = (id: CardId) => {
+    const index = cardsRef.current.findIndex((card) => card.id === id);
+    const item = cardsRef.current[index];
+    setOpenCard(null);
+    commit({ kanbanCards: cardsRef.current.filter((card) => card.id !== id) });
+    setToast({
+      message: 'Card deleted',
+      action: 'Undo',
+      run: () => commit({ kanbanCards: restore(cardsRef.current, [{ item, index }]) }),
+    });
+  };
+
+  const closeCard = () => {
+    if (openCard && editing) {
+      focusRef.current = editing.id;
+      const to = columns.find(({ id }) => id === editing.column);
+      if (phone && to && editing.column !== openCard.column) {
+        setToast({ message: `Moved to ${to.label}`, action: 'Show', run: () => showColumn(to.id) });
+      }
+    }
+    setOpenCard(null);
+  };
+
+  const open = useCallback((card: Card) => setOpenCard({ id: card.id, column: card.column }), []);
+
+  /** Alt+arrows move the focused card without a mouse. */
+  const moveByKey = (event: KeyboardEvent<HTMLElement>, card: Card) => {
+    if (!event.altKey || !event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+    focusRef.current = card.id;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const at = columnsRef.current.findIndex(({ id }) => id === card.column);
+      const to = columnsRef.current[at + (event.key === 'ArrowLeft' ? -1 : 1)];
+      if (!to) return;
+      setCollapsed((prev) => new Set([...prev].filter((id) => id !== to.id)));
+      place(card.id, to.id);
+      if (phone) showColumn(to.id);
+      return;
+    }
+    const list = cardsRef.current.filter(({ column }) => column === card.column);
+    const at = list.findIndex(({ id }) => id === card.id);
+    if (event.key === 'ArrowUp' && at > 0) place(card.id, card.column, list[at - 1].id);
+    if (event.key === 'ArrowDown' && at < list.length - 1)
+      place(card.id, card.column, list[at + 2]?.id ?? null);
+  };
+  const moveByKeyRef = useRef(moveByKey);
+  moveByKeyRef.current = moveByKey;
+  const onCardKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLElement>, card: Card) => moveByKeyRef.current(event, card),
+    [],
+  );
+
+  const { target: drop, startDrag } = useCardDrag({
+    root: rootRef,
+    track: trackRef,
+    ghostClass: styles.ghost,
+    phone,
+    showColumn,
+    onDrop: ({ id, column, before }) => {
+      // The board draws ids as text, but older cards may have numbers.
+      const real = (text: string | null) =>
+        cardsRef.current.find((card) => String(card.id) === text)?.id ?? null;
+      landedRef.current = id;
+      place(real(id)!, column, real(before));
+    },
+  });
+
+  /* ── Columns ── */
+  const actions: ColumnActions = {
+    rename: (id, label) =>
+      commit({
+        kanbanColumns: columnsRef.current.map((column) =>
+          column.id === id ? { ...column, label } : column,
+        ),
+      }),
+    move: (id, step) => {
+      const next = [...columnsRef.current];
+      const at = next.findIndex((column) => column.id === id);
+      const [column] = next.splice(at, 1);
+      next.splice(at + step, 0, column);
+      commit({ kanbanColumns: next });
+      requestAnimationFrame(() =>
+        phone
+          ? showColumn(id)
+          : columnElement(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      );
+    },
+    remove: (id) => {
+      const index = columnsRef.current.findIndex((column) => column.id === id);
+      const column = columnsRef.current[index];
+      const lost = cardsRef.current.flatMap((item, at) =>
+        item.column === id ? [{ item, index: at }] : [],
+      );
+      setOpenCard(null);
+      commit({
+        kanbanColumns: columnsRef.current.filter((item) => item.id !== id),
+        kanbanCards: cardsRef.current.filter((card) => card.column !== id),
+      });
+      const and = lost.length ? ` and ${lost.length} card${lost.length > 1 ? 's' : ''}` : '';
+      setToast({
+        message: `Deleted ${column.label}${and}`,
+        action: 'Undo',
+        run: () =>
+          commit({
+            kanbanColumns: restore(columnsRef.current, [{ item: column, index }]),
+            kanbanCards: restore(cardsRef.current, lost),
+          }),
+      });
+    },
+  };
+
   const addColumn = () => {
     const id = newId('col');
-    setColumns((prev: any[]) => [...prev, { id, label: 'New Column' }]);
-    // Start renaming immediately
-    setEditingColId(id);
-    setEditingColVal('New Column');
+    commit({ kanbanColumns: [...columnsRef.current, { id, label: 'New Column' }] });
+    if (phone) setSheetColumn({ id, isNew: true });
+    else setRenaming(id);
+    requestAnimationFrame(() =>
+      phone ? showColumn(id) : trackRef.current?.scrollTo({ left: trackRef.current.scrollWidth }),
+    );
   };
 
-  /* ── Commit column rename ── */
-  const commitColRename = () => {
-    if (!editingColId) return;
-    const trimmed = editingColVal.trim();
-    if (trimmed) {
-      setColumns((prev: any[]) => prev.map(c => c.id === editingColId ? { ...c, label: trimmed } : c));
+  /* ── After a render ── */
+  useCardMotion(trackRef, landedRef);
+
+  useLayoutEffect(() => {
+    if (scrollEndRef.current !== null) {
+      const list = columnElement(scrollEndRef.current)?.querySelector('[data-list]');
+      list?.scrollTo({ top: list.scrollHeight });
+      scrollEndRef.current = null;
     }
-    setEditingColId(null);
-  };
+    if (focusRef.current !== null) {
+      const id = String(focusRef.current);
+      const card = [...(trackRef.current?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].find(
+        (el) => el.dataset.card === id,
+      );
+      card?.querySelector('button')?.focus({
+        preventScroll: phone,
+        // After typing, browsers would ring the card on a phone too.
+        ...(phone && { focusVisible: false }),
+      } as FocusOptions);
+      focusRef.current = null;
+    }
+  });
 
-  /* ── Add card to column ── */
-  const addCard = useCallback((colId: string) => {
-    const id = newId('card');
-    const card = { id, column: colId, label: '', description: '', type: 'Task', priority: 'medium', updatedAt: new Date().toISOString(), isNew: true };
-    setEditorCard(card);
-    setEditorAnchor(null); // center-screen fallback
-  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-  const columnCss = (_cards: any[], column: any): string =>
-    colCssMap[column.id as string] ?? 'sqhq-col-custom';
+  // Slide the open card out from under the side panel.
+  useEffect(() => {
+    const track = trackRef.current;
+    const column = openCard && !phone && columnElement(openCard.column);
+    if (!track || !column) return;
+    const hidden =
+      column.getBoundingClientRect().right - (track.getBoundingClientRect().right - PANEL_SPACE);
+    if (hidden > 0)
+      track.scrollBy?.({ left: hidden, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [openCard, phone]);
+
+  // Keep the current tab in the middle of its strip, but still while a card is held over a tab.
+  const dragging = !!drop;
+  useEffect(() => {
+    if (dragging) return;
+    const strip = tabsRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-current]');
+    if (!strip || !tab) return;
+    strip.scrollTo?.({
+      left: tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2,
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+    });
+  }, [visible, phone, columns.length, dragging]);
+
+  const slot = drop && (
+    <li
+      className={styles.slot}
+      data-slot=""
+      style={{ height: drop.height }}
+    />
+  );
+  const sheet = sheetColumn && columns.find(({ id }) => id === sheetColumn.id);
 
   return (
-    <div className={`${styles.kanbanContainer} sqhq-kanban-wrapper`} ref={wrapperRef}>
-      {/* Column rename dialog — centered modal */}
-      {editingColId && (
-        <div className="sqhq-col-rename-backdrop" onClick={commitColRename}>
-          <div className="sqhq-col-rename-dialog" onClick={e => e.stopPropagation()}>
-            <label className="sqhq-col-rename-label">Rename column</label>
-            <input
-              className="sqhq-col-rename-input-dialog"
-              autoFocus
-              value={editingColVal}
-              onChange={e => setEditingColVal(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') commitColRename();
-                if (e.key === 'Escape') setEditingColId(null);
-              }}
-              onBlur={commitColRename}
+    <div
+      ref={rootRef}
+      className={styles.board}
+      data-dragging={drop ? '' : undefined}
+      data-panel={!phone && openCard ? '' : undefined}
+      onClick={(event) => {
+        // The side panel leaves the board usable, so a click on empty board closes it.
+        if (
+          !phone &&
+          openCard &&
+          !(event.target as Element).closest('button, dialog, input, textarea, [popover]')
+        )
+          closeCard();
+      }}
+    >
+      {phone ? (
+        <nav
+          ref={tabsRef}
+          className={styles.tabs}
+          aria-label="Columns"
+        >
+          {columns.map((column, index) => {
+            const current = column.id === shown.id;
+            return (
+              <button
+                key={column.id}
+                type="button"
+                data-tab={column.id}
+                data-target={drop?.column === column.id || undefined}
+                aria-current={current || undefined}
+                aria-haspopup={current ? 'dialog' : undefined}
+                onClick={() =>
+                  current
+                    ? setSheetColumn({ id: column.id, isNew: false })
+                    : showColumn(index - visible)
+                }
+              >
+                <span>{column.label}</span>
+                <small>{cards.filter((card) => card.column === column.id).length || ''}</small>
+                {current && (
+                  <ChevronDown
+                    size={16}
+                    aria-label="Column options"
+                  />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-label="Add column"
+            onClick={addColumn}
+          >
+            <Plus
+              size={20}
+              aria-hidden="true"
             />
-            <div className="sqhq-col-rename-actions">
-              <button className="sqhq-col-rename-btn" onClick={() => setEditingColId(null)}>Cancel</button>
-              <button className="sqhq-col-rename-btn primary" onClick={commitColRename}>Save</button>
-            </div>
-          </div>
+          </button>
+        </nav>
+      ) : (
+        <h2 className={styles.boardTitle}>{note?.title || 'Untitled'}</h2>
+      )}
+
+      <div
+        ref={trackRef}
+        className={styles.track}
+        onScroll={(event) => {
+          const { scrollLeft, clientWidth } = event.currentTarget;
+          if (phone && clientWidth)
+            setVisible(
+              Math.max(0, Math.min(columns.length - 1, Math.round(scrollLeft / clientWidth))),
+            );
+        }}
+      >
+        {columns.map((column, index) => {
+          const list = cards.filter((card) => card.column === column.id);
+          if (!phone && collapsed.has(column.id)) {
+            return (
+              <section
+                key={column.id}
+                className={styles.collapsed}
+                data-column={column.id}
+                data-target={drop?.column === column.id || undefined}
+              >
+                <button
+                  type="button"
+                  aria-label={`Expand ${column.label}`}
+                  onClick={() =>
+                    setCollapsed((prev) => new Set([...prev].filter((id) => id !== column.id)))
+                  }
+                >
+                  <span>{column.label}</span>
+                  <small>{list.length || ''}</small>
+                </button>
+              </section>
+            );
+          }
+          return (
+            <section
+              key={column.id}
+              className={styles.column}
+              data-column={column.id}
+              aria-label={column.label}
+            >
+              {!phone && (
+                <header className={styles.columnHeader}>
+                  {renaming === column.id ? (
+                    <ColumnName
+                      column={column}
+                      className={styles.columnNameField}
+                      onRename={actions.rename}
+                      onDone={() => setRenaming(null)}
+                    />
+                  ) : (
+                    <h3 onDoubleClick={() => setRenaming(column.id)}>
+                      <span>{column.label}</span>
+                      <small>{list.length || ''}</small>
+                    </h3>
+                  )}
+                  <ColumnMenu
+                    column={column}
+                    index={index}
+                    count={columns.length}
+                    actions={actions}
+                    onRename={() => setRenaming(column.id)}
+                    onCollapse={() => setCollapsed((prev) => new Set(prev).add(column.id))}
+                  />
+                </header>
+              )}
+              <ul
+                className={styles.list}
+                data-list=""
+              >
+                {list.map((card) => (
+                  <Fragment key={card.id}>
+                    {drop?.column === column.id && drop.before === String(card.id) && slot}
+                    <KanbanCard
+                      card={card}
+                      open={!phone && openCard?.id === card.id}
+                      lifted={drop?.id === String(card.id)}
+                      onOpen={open}
+                      onPointerDown={startDrag}
+                      onKeyDown={onCardKeyDown}
+                    />
+                  </Fragment>
+                ))}
+                {drop?.column === column.id && drop.before === null && slot}
+                {phone && !list.length && !drop && (
+                  <li className={styles.empty}>
+                    {cards.length
+                      ? 'Nothing here yet.'
+                      : 'What needs doing? Add your first card below.'}
+                  </li>
+                )}
+              </ul>
+              {!phone && (
+                <AddCardRow
+                  column={column.label}
+                  onAdd={(title) => addCard(column.id, title)}
+                />
+              )}
+            </section>
+          );
+        })}
+        {!phone && (
+          <button
+            type="button"
+            className={styles.addColumn}
+            onClick={addColumn}
+          >
+            <Plus
+              size={16}
+              aria-hidden="true"
+            />
+            Add column
+          </button>
+        )}
+      </div>
+
+      {phone && (
+        <Composer
+          column={shown.label}
+          onAdd={(title) => addCard(shown.id, title)}
+        />
+      )}
+
+      <p
+        className={styles.announcer}
+        aria-live="polite"
+      >
+        {announcement}
+      </p>
+      {toast && (
+        <div
+          className={styles.toast}
+          role="status"
+        >
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.run();
+              setToast(null);
+            }}
+          >
+            {toast.action}
+          </button>
         </div>
       )}
 
-      <WillowDark>
-        <div className="sqhq-board-row">
-          {/* Inject data-col-id on each column for our dblclick handler and custom add button */}
-          <ColIdInjector columns={columns} onAddCard={addCard} root={wrapperRef} />
-
-          <Kanban
-            init={setApi}
-            cards={cards}
-            columns={columns}
-            columnCss={columnCss}
-            cardContent={(props: any) => (
-              <KanbanCard
-                {...props}
-                onMenuClick={(e: React.MouseEvent) => handleCardMenu(props.card, e)}
-                onUpdateCard={(id: string | number, updates: any) => {
-                  setCards((prev: any[]) => prev.map(c => c.id === id ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c));
-                }}
-              />
-            )}
-            card={{
-              priority:    false,
-              deadline:    false,
-              progress:    false,
-              tags:        false,
-              description: false,
-              menu:        false,  // we own the 3-dot via cardContent
-            }}
-          />
-
-          {/* ＋ Add column button — wrapped to prevent flex stretching */}
-          <div>
-            <button
-              className="sqhq-add-col-btn"
-              onClick={addColumn}
-              onTouchEnd={(e) => {
-                // Ensure immediate execution on mobile
-                e.preventDefault();
-                addColumn();
-              }}
-            >
-              <span className="sqhq-add-col-icon">+</span>
-              <span className="sqhq-add-col-label">Add column</span>
-            </button>
-          </div>
-        </div>
-      </WillowDark>
-
-      {editorCard && (
+      {openCard && editing && (
         <CardEditor
-          card={editorCard}
-          anchor={editorAnchor}
-          mode={editorCard.isNew ? 'create' : 'edit'}
-          onSave={handleSaveCard}
-          onClose={() => setEditorCard(null)}
+          key={openCard.id}
+          card={editing}
+          columns={columns}
+          phone={phone}
+          onChange={(changes) => updateCard(editing.id, changes)}
+          onMove={(column) => place(editing.id, column)}
+          onDelete={() => deleteCard(editing.id)}
+          onClose={closeCard}
+        />
+      )}
+      {phone && sheetColumn && sheet && (
+        <ColumnSheet
+          key={sheet.id}
+          column={sheet}
+          index={columns.indexOf(sheet)}
+          count={columns.length}
+          actions={actions}
+          isNew={sheetColumn.isNew}
+          onClose={() => setSheetColumn(null)}
         />
       )}
     </div>
   );
 }
-
-/**
- * Injects `data-col-id` attributes onto SVAR column DOM nodes
- * and a custom Add button to bypass SVAR native card addition.
- */
-export function ColIdInjector({
-  columns,
-  onAddCard,
-  root,
-}: {
-  columns: Column[];
-  onAddCard: (colId: string) => void;
-  /** This board's wrapper; without it two open boards would cross-wire their columns (U7). */
-  root?: React.RefObject<HTMLElement | null>;
-}) {
-  useEffect(() => {
-    const cleanups: Array<() => void> = [];
-    const colEls = root?.current
-      ? root.current.querySelectorAll<HTMLElement>('.wx-column')
-      : document.querySelectorAll<HTMLElement>('.sqhq-kanban-wrapper .wx-column');
-
-    colEls.forEach((el, idx) => {
-      const col = columns[idx];
-      if (!col) return;
-      el.dataset.colId = col.id;
-
-      const header = el.querySelector('.wx-column-header');
-      if (header && !header.querySelector('.sqhq-custom-add-btn')) {
-        const addBtn = document.createElement('button');
-        addBtn.className = 'sqhq-custom-add-btn';
-        addBtn.innerHTML = '+';
-        addBtn.title = 'Add Card';
-
-        let lastTouchTime = 0;
-        const handleAdd = (e: Event) => {
-          e.stopPropagation();
-          // Prevent synthetic click from firing after touchend
-          if (e.type === 'click' && Date.now() - lastTouchTime < 500) {
-            e.preventDefault();
-            return;
-          }
-          if (e.type === 'touchend') {
-            lastTouchTime = Date.now();
-          }
-          onAddCard(col.id);
-        };
-
-        addBtn.addEventListener('click', handleAdd);
-        addBtn.addEventListener('touchend', handleAdd);
-        header.appendChild(addBtn);
-
-        cleanups.push(() => {
-          addBtn.removeEventListener('click', handleAdd);
-          addBtn.removeEventListener('touchend', handleAdd);
-          addBtn.remove();
-        });
-      }
-    });
-
-    return () => {
-      cleanups.forEach((cleanup) => cleanup());
-    };
-  }, [columns, onAddCard, root]);
-
-  return null;
-}
-

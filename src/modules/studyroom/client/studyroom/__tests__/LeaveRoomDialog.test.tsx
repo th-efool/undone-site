@@ -21,14 +21,14 @@ describe('LeaveRoomDialog (Phase 5)', () => {
 
     expect(screen.getByText('Leave this room?')).toBeTruthy();
     expect(
-      screen.getByText('Your timer, tasks and goal live only in this session and will be cleared.')
+      screen.getByText('Tasks you added in this session will be cleared.')
     ).toBeTruthy();
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave room' });
     fireEvent.click(leaveBtn);
     expect(handleLeave).toHaveBeenCalledTimes(1);
 
-    const leaveAllBtn = screen.getByRole('button', { name: 'Leave all devices' });
+    const leaveAllBtn = screen.getByRole('button', { name: 'Leave on all my devices' });
     fireEvent.click(leaveAllBtn);
     expect(handleLeaveAll).toHaveBeenCalledTimes(1);
 
@@ -45,6 +45,6 @@ describe('LeaveRoomDialog (Phase 5)', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: 'Leave all devices' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Leave on all my devices' })).toBeNull();
   });
 });

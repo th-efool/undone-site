@@ -46,6 +46,8 @@ export function useNotes() {
   // The state as last loaded from or saved to IndexedDB. Saves persist only the difference
   // from it, and dirtiness is a reference check instead of serializing the workspace (U2).
   const baselineRef = useRef<NotesStateEntity | null>(state);
+  /** Runs the save that is still waiting for its delay, if any. */
+  const pendingSaveRef = useRef<(() => Promise<void>) | null>(null);
   const [prevUserId, setPrevUserId] = useState(userId);
   if (prevUserId !== userId) {
     setPrevUserId(userId);
@@ -86,10 +88,13 @@ export function useNotes() {
   }, [userId, sessionReady]);
 
   useEffect(() => {
+    pendingSaveRef.current = null;
     if (!state || !hasLoadedRemote) return;
     const base = baselineRef.current;
     if (base && base.notes === state.notes && base.notebooks === state.notebooks) return;
-    const t = setTimeout(async () => {
+    const save = async () => {
+      clearTimeout(t);
+      pendingSaveRef.current = null;
       baselineRef.current = state;
       try {
         const res = await notesRepository.save(state, userId, base);
@@ -99,9 +104,26 @@ export function useNotes() {
         baselineRef.current = base;
         setSyncStatus('error');
       }
-    }, 1000);
+    };
+    const t = setTimeout(save, 1000);
+    pendingSaveRef.current = save;
     return () => clearTimeout(t);
   }, [state, hasLoadedRemote, userId]);
+
+  // Leaving Notes, or putting the browser in the background, saves the last edit right away.
+  useEffect(() => {
+    const flush = () => void pendingSaveRef.current?.();
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   // Another tab (or a sync pull) changed the workspace: re-read it when this tab has no
   // unsaved edits, so this tab never keeps editing an outdated copy (S1).

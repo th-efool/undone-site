@@ -38,7 +38,7 @@ export function RoomToast({ message, onDismiss }: RoomToastProps) {
       aria-live="polite"
     >
       <div className={styles.toast}>
-        <span className={styles.text}>{message.text}</span>
+        <span>{message.text}</span>
         <button
           type="button"
           onClick={onDismiss}

@@ -166,7 +166,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /moderation actions for charlie/i }));
 
-      const kickBtn = screen.getByRole('menuitem', { name: /remove \(kick\)/i });
+      const kickBtn = screen.getByRole('menuitem', { name: 'Remove' });
       await act(async () => {
         fireEvent.click(kickBtn);
       });
@@ -196,7 +196,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       revision: 2,
     };
 
-    it('switches between General, Controllers, Transfer, and Audit tabs', async () => {
+    it('switches between Room, Helpers, Owner and History tabs', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({ controllers: [], logs: [] }),
@@ -212,29 +212,29 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
         />
       );
 
-      expect(screen.getByRole('tab', { name: /general/i }).getAttribute('aria-selected')).toBe('true');
+      expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
       expect(screen.getByDisplayValue('Test Focus Room')).toBeTruthy();
 
       // Switch to Controllers tab
       await act(async () => {
-        fireEvent.click(screen.getByRole('tab', { name: /controllers/i }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Helpers' }));
       });
-      expect(screen.getByText(/assign user as controller/i)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Give role' })).toBeTruthy();
 
       // Switch to Transfer tab
       await act(async () => {
-        fireEvent.click(screen.getByRole('tab', { name: /transfer/i }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Owner' }));
       });
-      expect(screen.getByText(/transfer ownership of this room/i)).toBeTruthy();
+      expect(screen.getByText(/Hand this room to someone else/)).toBeTruthy();
 
       // Switch to Audit tab
       await act(async () => {
-        fireEvent.click(screen.getByRole('tab', { name: /audit log/i }));
+        fireEvent.click(screen.getByRole('tab', { name: 'History' }));
       });
-      expect(screen.getByText(/recent management history/i)).toBeTruthy();
+      expect(screen.getByText('Nothing has been changed yet.')).toBeTruthy();
     });
 
-    it('allows assigning a new controller in Controllers tab', async () => {
+    it('allows assigning a helper by user ID', async () => {
       const fetchMock = vi.fn().mockImplementation((url: string, opts?: any) => {
         if (opts?.method === 'PUT') {
           return Promise.resolve({
@@ -259,13 +259,13 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       );
 
       await act(async () => {
-        fireEvent.click(screen.getByRole('tab', { name: /controllers/i }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Helpers' }));
       });
 
-      const input = screen.getByPlaceholderText(/user id or username/i);
+      const input = screen.getByLabelText('User ID');
       fireEvent.change(input, { target: { value: 'target-user-123' } });
 
-      const assignBtn = screen.getByRole('button', { name: /assign/i });
+      const assignBtn = screen.getByRole('button', { name: 'Give role' });
       await act(async () => {
         fireEvent.click(assignBtn);
       });
@@ -317,10 +317,10 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
 
       // The banner should appear
       expect(
-        screen.getByText(/you have been invited to become the owner of this study room/i)
+        screen.getByText('You have been offered this room.')
       ).toBeTruthy();
 
-      const acceptBtn = screen.getByRole('button', { name: /accept ownership/i });
+      const acceptBtn = screen.getByRole('button', { name: 'Accept' });
       await act(async () => {
         fireEvent.click(acceptBtn);
       });
