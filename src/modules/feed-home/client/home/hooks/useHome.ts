@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import { homeRepository } from '@/src/client/repositories/homeRepository';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
-import type { ActiveCohort, PausedCohort, CompletedCourse } from '../models';
+import type { ActiveCohort, PausedCohort, CompletedCourse, HomeProgress } from '../models';
 import type { CohortLearningSettings } from '../components/ActiveCohorts/ActiveCohorts';
 import {
   getActiveCohorts,
@@ -58,6 +58,7 @@ export function useHome(props?: {
   activeCohorts?: ActiveCohort[];
   continueLater?: PausedCohort[];
   recentlyCompleted?: CompletedCourse[];
+  progress?: HomeProgress;
 }) {
   const { data: session, status: authStatus } = useSafeSession();
   const isAuthenticated = authStatus === 'authenticated' && !!session?.user?.id;
@@ -416,6 +417,7 @@ export function useHome(props?: {
     isAuthenticated,
     ...home,
     summaries,
+    progress: props?.progress,
     activeCohorts,
     continueLater,
     actions: {

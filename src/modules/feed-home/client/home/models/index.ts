@@ -1,10 +1,13 @@
 export type {
   ActiveCohort,
+  CohortJourney,
   CompletedCourse,
   GoalSummary,
   HomeHeroContent,
   HomeModel,
+  HomeProgress,
   HomeSectionContent,
+  JourneySeason,
   LearningSchedule,
   PauseOption,
   PausedCohort,

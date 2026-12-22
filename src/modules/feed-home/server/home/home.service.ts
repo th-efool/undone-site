@@ -2,10 +2,12 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
 import { normalizeCohortId } from './cohortOrder.service';
+import { lastTouchedByCohort, pickJourneys, summariseProgress, type JourneyCohort, type ProgressRecord } from './homeProgress';
 import { getResumeLabel } from '@/src/modules/feed-home/client/home/utils';
 import type {
   ActiveCohort,
   CompletedCourse,
+  HomeProgress,
   PausedCohort,
   Weekday,
 } from '@/src/modules/feed-home/client/home/models/home';
@@ -90,6 +92,7 @@ export interface HomeServerPayload {
   activeCohorts: ActiveCohort[];
   recentlyCompleted: CompletedCourse[];
   continueLater: PausedCohort[];
+  progress: HomeProgress;
 }
 
 export async function loadHomeForUser(userId: string): Promise<HomeServerPayload> {
@@ -103,10 +106,14 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
       },
     },
     seasons: {
+      orderBy: { order: 'asc' },
       select: {
+        title: true,
         lessons: {
+          orderBy: { order: 'asc' },
           select: {
             id: true,
+            title: true,
             chunks: true,
             progress: {
               where: { userId },
@@ -154,29 +161,6 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     })),
   ];
 
-  const allChunkIdsSet = new Set<string>();
-  for (const item of allUserCohorts) {
-    for (const season of item.cohort.seasons) {
-      for (const lesson of season.lessons) {
-        if (Array.isArray(lesson.chunks)) {
-          for (const raw of lesson.chunks) {
-            if (raw && typeof raw === 'object') {
-              const chunkObj = raw as Record<string, unknown>;
-    const rawId = chunkObj.id ?? chunkObj.chunkId;
-              if (typeof rawId === 'string' || typeof rawId === 'number') {
-                const s = String(rawId).trim();
-                if (s.length > 0 && s.length <= 128) {
-                  allChunkIdsSet.add(s);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-  const allChunkIds = Array.from(allChunkIdsSet);
-
   const [userCohortConfigs, progressMap] = await Promise.all([
     (async () => {
       const { connectToMongoDB } = await import('@/src/server/infrastructure/db/mongodb/client');
@@ -184,9 +168,8 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
       await connectToMongoDB();
       return await UserCohortConfig.find({ userId }).lean().exec();
     })(),
-    allChunkIds.length > 0
-      ? ChunkProgressService.getUserProgressMap(userId, allChunkIds)
-      : Promise.resolve(new Map<string, CompletionRecord>()),
+    // Everything the learner has done, so time learned in cohorts they left still counts.
+    ChunkProgressService.getUserProgressMap(userId),
   ]);
 
   type MongoCohortConfig = {
@@ -216,19 +199,25 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
   const recentlyCompleted: CompletedCourse[] = [];
   const continueLater: PausedCohort[] = [];
   const now = new Date();
+  const records: ProgressRecord[] = Array.from(progressMap.values());
+  const lastTouched = lastTouchedByCohort(records);
+  const journeyCohorts: JourneyCohort[] = [];
+  let finishedLessons = 0;
 
   for (const ec of allUserCohorts) {
     let totalLessons = 0;
     let completedLessons = 0;
 
-    for (const season of ec.cohort.seasons) {
-      totalLessons += season.lessons.length;
-      for (const lesson of season.lessons) {
-        if (isLessonCompleted(lesson, ec.cohortId, progressMap as ReadonlyMap<string, CompletionRecord>)) {
-          completedLessons += 1;
-        }
-      }
-    }
+    const seasons = ec.cohort.seasons.map((season) => ({
+      title: season.title,
+      lessons: season.lessons.map((lesson) => {
+        const done = isLessonCompleted(lesson, ec.cohortId, progressMap as ReadonlyMap<string, CompletionRecord>);
+        totalLessons += 1;
+        if (done) completedLessons += 1;
+        return { id: lesson.id, title: lesson.title, done, pieces: Array.isArray(lesson.chunks) ? lesson.chunks.length : 0 };
+      }),
+    }));
+    finishedLessons += completedLessons;
 
     const progressPercent = totalLessons === 0 ? 0 : Math.round((completedLessons / totalLessons) * 100);
     const cohortId = ec.cohortId;
@@ -242,6 +231,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
       provider: ec.cohort.creator?.name || 'Unknown',
       thumbnail: ec.cohort.coverImage || '/images/landing/screen.webp',
       progressPercent,
+      lastLearnedAt: lastTouched.has(cohortId) ? new Date(lastTouched.get(cohortId)!).toISOString() : undefined,
     };
 
     if (progressPercent >= 100 && totalLessons > 0) {
@@ -283,6 +273,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
         resumeLabel: pausedUntil ? getResumeLabel(pausedUntil) : 'Paused',
       });
     } else {
+      journeyCohorts.push({ id: cohortId, title: cohortData.title, thumbnail: cohortData.thumbnail, seasons });
       activeCohorts.push({
         ...cohortData,
         rank,
@@ -304,5 +295,9 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     activeCohorts,
     recentlyCompleted,
     continueLater,
+    progress: {
+      ...summariseProgress(records, finishedLessons, now),
+      journeys: pickJourneys(journeyCohorts, records),
+    },
   };
 }

@@ -1,0 +1,37 @@
+.card { --lit: #ffc13d; --empty: rgba(255, 255, 255, 0.13); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 22px; background: #08143d; color: #fff; }
+.card h2 { font-size: 22px; }
+.card p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; opacity: 0.86; }
+.card[data-board='windows'] { background: #3d6f95; }
+.card[data-board='books'] { background: #fff; color: #08143d; box-shadow: inset 0 0 0 1px #eadfca; }
+.card[data-board='flowers'] { background: #2a5a41; }
+.board { display: block; width: 100%; max-height: 220px; overflow: visible; }
+
+.lit { fill: var(--lit); }
+.empty { fill: var(--empty); }
+.dark { fill: #21466a; }
+.gap { fill: #fbf7f0; stroke: #cdbf9f; stroke-width: 1.4; stroke-dasharray: 4 4; }
+.stem { fill: #8fbf7a; stroke: #8fbf7a; stroke-width: 2; }
+.bud { fill: #8fbf7a; }
+.route, .joined { fill: none; stroke-linejoin: round; }
+.route { stroke: rgba(255, 255, 255, 0.2); stroke-width: 2.5; }
+.joined { stroke: rgba(255, 212, 119, 0.55); stroke-width: 1.8; stroke-dasharray: 1; animation: draw 1.6s 0.3s ease-out both; }
+.shelf { stroke: #a8713c; stroke-width: 5; }
+.soil { stroke: rgba(0, 0, 0, 0.28); stroke-width: 3; }
+.wall { fill: #f8ecd2; }
+.roof { fill: #b93822; }
+
+.piece, .next { transform-box: fill-box; transform-origin: 50% 100%; }
+.piece[data-filled] { animation: pop 0.5s calc(0.25s + var(--i) * 45ms) cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+/* The one waiting to be earned breathes. */
+.next { transform-origin: center; animation: breathe 2.4s ease-in-out infinite; }
+.card[data-full] .piece { animation: pop 0.5s calc(0.25s + var(--i) * 45ms) cubic-bezier(0.3, 1.6, 0.6, 1) both, hop 3.2s calc(1.8s + var(--i) * 70ms) ease-in-out infinite; }
+[data-board='flowers'] .piece[data-filled] { animation: pop 0.6s calc(0.25s + var(--i) * 45ms) cubic-bezier(0.3, 1.6, 0.6, 1) both, sway 4s calc(var(--i) * -0.7s) ease-in-out infinite alternate; }
+
+@keyframes pop { from { scale: 0; } to { scale: 1; } }
+@keyframes breathe { 50% { opacity: 0.45; scale: 0.9; } }
+@keyframes hop { 0%, 14%, 100% { translate: 0 0; } 7% { translate: 0 -5px; } }
+@keyframes sway { from { rotate: -3deg; } to { rotate: 3deg; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@media (max-width: 768px) { .card h2 { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .card *, .card[data-board] .piece { animation: none; } }

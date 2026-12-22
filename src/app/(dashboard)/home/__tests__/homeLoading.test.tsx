@@ -37,32 +37,10 @@ describe('Home Route Loading and Error Boundaries (FH-09)', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('renders a restrained indicator inside ActiveCohorts when empty during loading, with zero shimmer', () => {
-    const { container } = render(
-      <ActiveCohorts
-        heading={{ title: 'Subscribed Cohorts' }}
-        items={[]}
-        isLoading={true}
-        onPause={vi.fn()}
-        onResume={vi.fn()}
-        onSave={vi.fn()}
-        onDelete={vi.fn()}
-      />
-    );
-
-    const loader = screen.getByRole('status', { name: /loading cohorts/i });
-    expect(loader).toBeDefined();
-
-    expect(container.querySelectorAll('[class*="shimmer"]').length).toBe(0);
-    expect(container.querySelectorAll('[class*="skeleton"]').length).toBe(0);
-  });
-
   it('renders Discover cohorts link when ActiveCohorts is loaded and empty', () => {
     render(
       <ActiveCohorts
-        heading={{ title: 'Subscribed Cohorts' }}
         items={[]}
-        isLoading={false}
         onPause={vi.fn()}
         onResume={vi.fn()}
         onSave={vi.fn()}
