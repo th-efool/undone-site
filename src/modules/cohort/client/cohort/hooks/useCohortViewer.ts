@@ -7,7 +7,7 @@ export function useCohortViewer(cohortId: string) {
   const { data: session, status } = useSession();
   const isLoggedIn = status === 'authenticated' && !!session?.user;
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['cohort-viewer', cohortId, session?.user?.id],
     queryFn: async () => {
       const res = await fetch(`/api/cohort/${cohortId}/viewer`);
@@ -23,5 +23,6 @@ export function useCohortViewer(cohortId: string) {
   return {
     isLoggedIn,
     isEnrolled: isLoggedIn && Boolean(data?.enrolled),
+    isLoading: status === 'loading' || isLoading,
   };
 }

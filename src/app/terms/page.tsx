@@ -1,4 +1,6 @@
 import { Metadata } from 'next';
+import Link from 'next/link';
+import styles from '../policy/legal.module.css';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -10,7 +12,11 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen py-24 px-6 md:px-12 bg-background text-text font-sans">
+    <main className={`${styles.page} min-h-screen py-24 px-6 md:px-12 bg-background text-text font-sans`}>
+      <nav className={styles.bar} aria-label="Undone">
+        <Link href="/">Undone</Link>
+        <Link href="/policy">Privacy</Link>
+      </nav>
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl md:text-5xl font-bold font-serif mb-4">Terms of Service</h1>
         <p className="text-sm text-text/60">Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>

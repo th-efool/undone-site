@@ -14,13 +14,6 @@
   padding: 12px;
 }
 
-@media (max-width: 768px) {
-  .dock {
-    width: 100%;
-    border-radius: 12px;
-  }
-}
-
 .dockCollapsed {
   padding: 8px 14px;
   height: 48px;
@@ -129,5 +122,39 @@
   .toggleBtn,
   .troubleLink {
     transition: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .dock {
+    flex: none;
+    width: 100%;
+    padding: 12px;
+    border-radius: 18px;
+    background: rgba(245, 241, 234, 0.05);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .dockCollapsed {
+    height: auto;
+  }
+
+  .title,
+  .collapsedTitle {
+    font-size: 16px;
+  }
+
+  .toggleBtn {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  .troubleLink {
+    padding: 12px 0;
+    font-size: 14px;
   }
 }

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { DMConversationModel } from '../../../../models';
+import { ChatAvatar, MuteToggle } from '../../../shared';
 import { AboutCard } from '../AboutCard/AboutCard';
 import { NotificationCard } from '../NotificationCard/NotificationCard';
 import { QuickActions } from '../QuickActions/QuickActions';
@@ -8,9 +9,12 @@ import { UserHero } from '../UserHero/UserHero';
 import styles from './DMProfileSidebar.module.css';
 interface Props {
   conversation: DMConversationModel;
+  /** Account-level mute, shown on mobile */
+  muted: boolean;
+  onToggleMuted(): void;
   onClose(): void;
 }
-export function DMProfileSidebar({ conversation, onClose }: Props) {
+export function DMProfileSidebar({ conversation, muted, onToggleMuted, onClose }: Props) {
   return (
     <aside
       className={styles.sidebar}
@@ -26,16 +30,20 @@ export function DMProfileSidebar({ conversation, onClose }: Props) {
       </button>
       <button
         type="button"
-        className={styles.close}
+        className={`${styles.close} ${styles.desktopOnly}`}
         aria-label="Close profile"
       >
         <X size={22} />
       </button>
+      <ChatAvatar src={conversation.user.avatar} name={conversation.user.name} className={styles.picture} />
       <UserHero user={conversation.user} />
-      <QuickActions />
-      <AboutCard user={conversation.user} />
-      <ResourceList resources={conversation.resources} />
-      <NotificationCard notifications={conversation.notifications} />
+      <MuteToggle muted={muted} onToggle={onToggleMuted} />
+      <div className={styles.desktopOnly}>
+        <QuickActions />
+        <AboutCard user={conversation.user} />
+        <ResourceList resources={conversation.resources} />
+        <NotificationCard notifications={conversation.notifications} />
+      </div>
     </aside>
   );
 }

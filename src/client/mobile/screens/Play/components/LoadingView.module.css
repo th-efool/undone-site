@@ -1,0 +1,43 @@
+.pulse {
+  animation: pulse 1.6s ease-in-out infinite alternate;
+}
+
+.lines {
+  display: grid;
+  gap: 12px;
+}
+
+.lines i {
+  height: 14px;
+  border-radius: 7px;
+  background: #15171d;
+}
+
+.lines i:nth-child(1) { width: 45%; }
+.lines i:nth-child(2) { width: 85%; height: 30px; }
+.lines i:nth-child(3) { width: 60%; height: 30px; }
+.lines i:nth-child(4) { width: 38%; }
+
+.panel {
+  box-sizing: border-box;
+  height: 164px;
+}
+
+.primary {
+  flex: 1;
+  height: 56px;
+  border-radius: 999px;
+  background: #20232b;
+}
+
+@keyframes pulse {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .lines,
+  .panel {
+    display: none;
+  }
+}

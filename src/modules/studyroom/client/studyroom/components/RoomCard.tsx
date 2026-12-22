@@ -50,6 +50,8 @@ export const RoomCard = React.memo(function RoomCard({
   const isClosed = isDTO && room.status === 'CLOSED';
   const isDraft = isDTO && room.status === 'DRAFT';
 
+  const ownerName = isDTO ? room.owner?.name || room.owner?.username : null;
+
   const previewPeersSlice = previewPeers.slice(0, 3);
 
   return (
@@ -138,6 +140,13 @@ export const RoomCard = React.memo(function RoomCard({
               <span>{onlineCount} studying now · demo</span>
             )}
           </div>
+
+          {ownerName && (
+            <div className={styles.owner}>
+              <ParticipantAvatar name={ownerName} src={isDTO ? room.owner.image : null} size={26} />
+              <span>{ownerName}</span>
+            </div>
+          )}
 
           {previewPeersSlice.length > 0 && (
             <div

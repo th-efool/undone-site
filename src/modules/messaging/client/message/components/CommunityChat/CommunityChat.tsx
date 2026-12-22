@@ -28,6 +28,10 @@ interface Props {
   isTyping?: boolean;
   typingUsernames?: string[];
   onRetry?(messageId: string): void;
+  onDeleteMessage?(messageId: string): void;
+  /** Account-level mute, offered in the mobile about sheet */
+  muted: boolean;
+  onToggleMuted(): void;
 }
 
 export function CommunityChat({
@@ -47,6 +51,9 @@ export function CommunityChat({
   isTyping = false,
   typingUsernames = [],
   onRetry,
+  onDeleteMessage,
+  muted,
+  onToggleMuted,
 }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [dismissedPinned, setDismissedPinned] = useState(false);
@@ -121,6 +128,7 @@ export function CommunityChat({
           onReaction={onReaction}
           onReply={onReply}
           onRetry={onRetry}
+          onDeleteMessage={onDeleteMessage}
         />
         <MessageComposer
           value={draft}
@@ -132,7 +140,7 @@ export function CommunityChat({
           channelName={community.selectedChannel}
         />
         {isTyping && (
-          <div style={{ padding: '0 16px' }}>
+          <div className={styles.typing}>
             <TypingIndicator usernames={typingUsernames} />
           </div>
         )}
@@ -142,6 +150,8 @@ export function CommunityChat({
           community={community}
           mutedChannels={mutedChannels}
           onToggleMute={handleToggleMute}
+          muted={muted}
+          onToggleMuted={onToggleMuted}
           onClose={() => setAboutOpen(false)}
         />
       )}

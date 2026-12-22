@@ -114,3 +114,25 @@
   background: rgba(255, 255, 255, 0.08);
   color: #f8fafc;
 }
+
+@media (max-width: 768px) {
+  .iconBadge,
+  .subtitle {
+    display: none;
+  }
+
+  .title {
+    color: #08143d;
+    font-family: var(--font-playfair-display), serif;
+    font-size: 25px;
+    font-weight: 500;
+  }
+
+  .toggleBtn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+  }
+}

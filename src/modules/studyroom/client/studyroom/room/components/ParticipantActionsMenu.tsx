@@ -174,7 +174,14 @@ export function ParticipantActionsMenu({
       </button>
 
       {isOpen && (
-        <div className={styles.dropdown} role="menu">
+        <div
+          className={styles.dropdown}
+          role="menu"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsOpen(false);
+          }}
+        >
+          <p className={styles.menuTitle} aria-hidden="true">{targetName}</p>
           {show.host && (
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void toggleHost()} disabled={busy}>
               {isHost ? <ShieldX size={13} aria-hidden="true" /> : <Crown size={13} aria-hidden="true" />}

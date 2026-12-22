@@ -1,5 +1,6 @@
 import type { NotesStateEntity } from '../models/notes.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
+import { toKanbanNoteData } from '../adapters/kanban.adapter';
 import { canvasRepository } from './canvas.repository';
 import { canonicalJsonStringify, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 
@@ -317,10 +318,7 @@ export class NotesRepository {
         const effectiveCols = (note.kanbanColumns && note.kanbanColumns.length > 0)
           ? note.kanbanColumns
           : defaultKanbanColumns;
-        const nextKanbanData = {
-          columns: effectiveCols.map((c, i) => ({ id: c.id, title: c.label, order: i })),
-          cards: note.kanbanCards || [],
-        };
+        const nextKanbanData = toKanbanNoteData(effectiveCols, note.kanbanCards);
         if (
           existingNote &&
           existingNote.contentType === 'kanban' &&

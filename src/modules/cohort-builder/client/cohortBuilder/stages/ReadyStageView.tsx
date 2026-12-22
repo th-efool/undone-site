@@ -34,7 +34,7 @@ export function ReadyStageView({ workspace, dispatchAction, onAskUndone }: Ready
       </h1>
 
       <div className={styles.deck}>
-      <ol className={styles.cards} aria-label="Seasons">
+      <ol className={styles.cards} aria-label="Seasons" data-scroll-x="">
         {shown.map((season, index) => (
           <li key={season.key} className={styles.card} style={{ '--i': index, '--n': shown.length } as React.CSSProperties}>
             <span className={styles.cardLabel}>Season {index + 1}</span>
@@ -62,9 +62,11 @@ export function ReadyStageView({ workspace, dispatchAction, onAskUndone }: Ready
       <p className={styles.caption}>Bite-sized: every moment is 60–240 s.</p>
 
       <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={!ready} onClick={() => void dispatchAction({ type: 'open_review' })}>
-          See your feed <ArrowRight size={17} aria-hidden="true" />
-        </button>
+        <div data-dock="">
+          <button type="button" className={styles.primary} disabled={!ready} onClick={() => void dispatchAction({ type: 'open_review' })}>
+            See your feed <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
         {onAskUndone && (
           <button type="button" className={styles.secondary} onClick={onAskUndone}>
             Ask Undone to tweak it

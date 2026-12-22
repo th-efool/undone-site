@@ -413,4 +413,58 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
       expect(await workspace.getRepository().getNotebook('nb-keep')).toBeTruthy();
     });
   });
+
+  const stamp = '2026-01-01T00:00:00Z';
+  const testNotebook = {
+    id: 'nb', title: 'Notebook', description: '', color: '#123456', favorite: false, shared: false,
+    archived: false, collapsed: false, order: 0, createdAt: stamp, updatedAt: stamp,
+  };
+  const stateWith = (note: Partial<NotesStateEntity['notes'][number]>): NotesStateEntity => ({
+    notebooks: [testNotebook],
+    notes: [{
+      id: 'note', notebookId: 'nb', title: 'Note', contentType: 'canvas', order: 0, createdAt: stamp, updatedAt: stamp,
+      ownerId: null, permission: 'owner', tags: [], favorite: false, shared: false, archived: false, sharedWith: [],
+      publicLink: false, linkedConceptIds: [], linkedResourceIds: [], learningPathId: null, revision: 1, ...note,
+    }],
+    selectedNotebookId: 'nb', selectedNoteId: 'note', notebookSort: 'manual', noteSort: 'manual', filter: 'all',
+  });
+
+  it('saves a board with cards from the editor and gives the same cards back on reload', async () => {
+    const saved = await notesRepository.save(
+      stateWith({
+        contentType: 'kanban',
+        kanbanColumns: [{ id: 'todo', label: 'To Do' }, { id: 'done', label: 'Done' }],
+        kanbanCards: [
+          { id: 11, column: 'done', label: 'Read chapter', description: 'Ch. 2', type: 'Task', priority: 'high', deadline: '' },
+          { id: 11, column: 'todo', label: 'Repeated id', priority: 'not-a-priority' },
+        ],
+      }),
+      TEST_USER,
+    );
+    expect(saved).toMatchObject({ ok: true });
+
+    LocalWorkspace.getLocalWorkspace(TEST_USER);
+    const [note] = (await notesRepository.load(TEST_USER)).notes;
+    expect(note.kanbanColumns).toEqual([{ id: 'todo', label: 'To Do' }, { id: 'done', label: 'Done' }]);
+    expect(note.kanbanCards).toEqual([
+      { id: '11', column: 'done', label: 'Read chapter', description: 'Ch. 2', type: 'Task', priority: 'high', deadline: '' },
+      { id: '11-2', column: 'todo', label: 'Repeated id' },
+    ]);
+  });
+
+  it('recovers a drawing a phone saved into the anonymous workspace, without replacing the user\'s own', async () => {
+    const drawing = (id: string) => ({ elements: [{ id, type: 'rectangle' }], appState: {}, files: {} });
+    const user = LocalWorkspace.getLocalWorkspace(TEST_USER);
+    await notesRepository.save(stateWith({}), TEST_USER);
+    await LocalWorkspace.getLocalWorkspace('local-user').saveCanvasScene('note', drawing('phone'));
+
+    const repository = new CanvasRepository();
+    repository.setActiveUserId(TEST_USER);
+    const idsIn = async () => JSON.parse((await repository.load('note'))!.scene).elements.map((e: { id: string }) => e.id);
+    expect(await idsIn()).toEqual(['phone']);
+    expect((await user.getRepository().getNote('note'))?.title).toBe('Note');
+
+    await user.saveCanvasScene('note', drawing('mine'));
+    expect(await idsIn()).toEqual(['mine']);
+  });
 });

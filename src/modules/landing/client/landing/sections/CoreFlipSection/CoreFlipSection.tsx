@@ -22,9 +22,9 @@ const ROUTING_ITEMS: RoutingItem[] = [
     id: 'tired',
     condition: 'Tired',
     outcome: 'Lighter part',
-    circleBg: '#EFE9FE',
-    pillBg: '#EAE2FE',
-    pillColor: '#4A18D9',
+    circleBg: 'var(--lp-tint, #EFE9FE)',
+    pillBg: 'var(--lp-tint, #EAE2FE)',
+    pillColor: 'var(--lp-accent, #4A18D9)',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -101,9 +101,9 @@ const ROUTING_ITEMS: RoutingItem[] = [
     id: 'curious',
     condition: 'Curious',
     outcome: 'Exploratory part',
-    circleBg: '#F8E9FB',
-    pillBg: '#F1E2FC',
-    pillColor: '#5B13B5',
+    circleBg: 'var(--lp-tint, #F8E9FB)',
+    pillBg: 'var(--lp-tint, #F1E2FC)',
+    pillColor: 'var(--lp-accent, #5B13B5)',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -143,11 +143,11 @@ export function CoreFlipSection({ id = 'core-flip', className }: CoreFlipSection
               >
                 <path
                   d="M3 11.5C48 5.2 138 3.8 217 8.4C144 9.1 56 10.5 3 13.5Z"
-                  fill="#510BF6"
+                  fill="var(--lp-accent, #510BF6)"
                 />
                 <path
                   d="M4 11.5C52 6.8 142 5.4 216 8.6"
-                  stroke="#510BF6"
+                  stroke="var(--lp-accent, #510BF6)"
                   strokeWidth="4.2"
                   strokeLinecap="round"
                 />

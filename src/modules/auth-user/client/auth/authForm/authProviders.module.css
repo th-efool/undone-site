@@ -55,6 +55,7 @@
 .provider[data-soon] { cursor: not-allowed; background: #faf7f1; color: #8a8f9f; }
 .provider[data-soon] img { filter: grayscale(1); opacity: 0.6; }
 .soon { position: absolute; top: 6px; right: 8px; padding: 2px 7px; border-radius: 999px; background: #efe8da; color: #6b6253; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; }
+.prefix { display: none; }
 @media (max-width: 1100px) {
   /* Phones: the working providers as full-width native buttons; the coming-soon ones small underneath. */
   .providers { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -64,4 +65,16 @@
   .provider:not([data-soon]) img { filter: brightness(0) invert(1); }
   .provider[data-soon] { height: 44px; font-size: 13px; }
   .soon { position: static; }
+}
+@media (max-width: 768px) {
+  /* Only the providers that work, as outlined pills. */
+  .providers { grid-template-columns: 1fr; }
+  .provider:not([data-soon]),
+  .provider:not([data-soon]):nth-child(2) { height: 50px; border: 1px solid #08143d; border-radius: 999px; background: #fffdf8; color: #08143d; font-size: 16px; box-shadow: none; }
+  .provider:not([data-soon]) img { filter: none; }
+  .provider[data-soon] { display: none; }
+  .prefix { display: inline; }
+
+  [data-theme='dark'] .provider:not([data-soon]) { border-color: #4a5170; background: #141722; color: #fff; }
+  [data-theme='dark'] .provider:not([data-soon]) img[src*='github'] { filter: invert(1); }
 }

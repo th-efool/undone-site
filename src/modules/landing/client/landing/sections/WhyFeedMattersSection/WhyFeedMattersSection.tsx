@@ -37,11 +37,11 @@ export function WhyFeedMattersSection({
               >
                 <path
                   d="M4 8.5C72 4.2 214 3.4 316 9.2C264 10.8 118 11.2 4 8.5Z"
-                  fill="#5123F5"
+                  fill="var(--lp-accent, #5123F5)"
                 />
                 <path
                   d="M10 8.5C82 5.2 216 4.8 312 9.4"
-                  stroke="#5123F5"
+                  stroke="var(--lp-accent, #5123F5)"
                   strokeWidth="2.4"
                   strokeLinecap="round"
                 />
@@ -274,26 +274,26 @@ export function WhyFeedMattersSection({
               >
                 <path
                   d="M120 0V10C120 13.3137 117.314 16 114 16H64C60.6863 16 58 18.6863 58 22V33"
-                  stroke="#5528F6"
+                  stroke="var(--lp-accent, #5528F6)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
                 <path
                   d="M53.5 28.5L58 33.5L62.5 28.5"
-                  stroke="#5528F6"
+                  stroke="var(--lp-accent, #5528F6)"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M120 0V10C120 13.3137 122.686 16 126 16H176C179.314 16 182 18.6863 182 22V33"
-                  stroke="#5528F6"
+                  stroke="var(--lp-accent, #5528F6)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
                 <path
                   d="M177.5 28.5L182 33.5L186.5 28.5"
-                  stroke="#5528F6"
+                  stroke="var(--lp-accent, #5528F6)"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -309,7 +309,7 @@ export function WhyFeedMattersSection({
                     fill="none"
                     aria-hidden="true"
                   >
-                    <path d="M1 1.5L11 7L1 12.5V1.5Z" fill="#5528F6" />
+                    <path d="M1 1.5L11 7L1 12.5V1.5Z" fill="var(--lp-accent, #5528F6)" />
                   </svg>
                   <span>7 min</span>
                 </div>
@@ -322,7 +322,7 @@ export function WhyFeedMattersSection({
                     fill="none"
                     aria-hidden="true"
                   >
-                    <path d="M1 1.5L11 7L1 12.5V1.5Z" fill="#5528F6" />
+                    <path d="M1 1.5L11 7L1 12.5V1.5Z" fill="var(--lp-accent, #5528F6)" />
                   </svg>
                   <span>9 min</span>
                 </div>

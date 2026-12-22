@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, MessageCircle, Play, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, Play, Sparkles, X } from 'lucide-react';
 import { InteractionProvider } from '@/src/client/interaction/provider';
 import { createInteractionStore, type InteractionTransport } from 'interaction-builder/client';
 import { devLogger } from '@/src/shared/lib/dev-logger';
@@ -25,6 +25,8 @@ import { playUrlFor } from './components/ReleasePanel';
 import styles from './CohortBuilder.module.css';
 import { REF_ART_BANDS } from './components/collagePieces';
 import { createCohortTransport } from './transport';
+import { PhoneProvider, sheetDrag, useKeyboardInset, usePhone } from './mobile/phone';
+import { QuestSteps, QuestTopBar } from './mobile/QuestHeader';
 
 interface AttachedEntity {
   entity: EntityRef;
@@ -36,6 +38,8 @@ interface CohortInteractionScreenProps {
   ownerId?: string;
   initialView: CohortWorkspace;
   initialRevision?: number;
+  /** The request came from a phone, so the first paint can already use the phone layout. */
+  phoneHint?: boolean;
 }
 
 interface InnerBuilderScreenProps {
@@ -109,6 +113,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
   const [unreadChat, setUnreadChat] = useState(false);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const { theme, isDark } = useTheme();
+  const phone = usePhone();
 
   useEffect(() => {
     const handleHighlight = () => {
@@ -164,6 +169,17 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
 
   const isChatStep = journeyStep === 'chat' || isRecommendationsSearching;
   const isCenteredChat = isChatStep || chatFocus;
+  const sheetOpen = phone && !isCenteredChat && pane === 'chat';
+  useKeyboardInset(phone && (isCenteredChat || pane === 'chat'));
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPane('workspace');
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [sheetOpen]);
 
   const [layoutAnnouncement, setLayoutAnnouncement] = useState('');
   const prevCenteredRef = useRef(isCenteredChat);
@@ -254,15 +270,28 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
             onClick={() => showPane('chat')}
             aria-label={unreadChat ? 'Ask Undone, new reply' : 'Ask Undone'}
           >
-            <MessageCircle size={17} strokeWidth={2.2} aria-hidden="true" />
+            {phone ? <Sparkles size={19} strokeWidth={2} aria-hidden="true" /> : <MessageCircle size={17} strokeWidth={2.2} aria-hidden="true" />}
             Ask Undone
             {unreadChat && <span className={styles.unreadDot} aria-hidden="true" />}
           </button>
         </nav>
       )}
 
-      <aside className={styles.rail} aria-label={isCenteredChat ? 'Conversational cohort planning' : 'Creation conversation'}>
-        <header className={styles.brandHeader} aria-label={isCenteredChat ? 'Plan chat header' : undefined}>
+      {sheetOpen && <div className={styles.sheetBackdrop} aria-hidden="true" onClick={() => showPane('workspace')} />}
+
+      <aside
+        className={styles.rail}
+        aria-label={isCenteredChat ? 'Conversational cohort planning' : 'Creation conversation'}
+        data-sheet={isCenteredChat ? undefined : ''}
+        {...(sheetOpen ? { role: 'dialog', 'aria-modal': true } : {})}
+      >
+        {phone && isCenteredChat && <QuestTopBar />}
+        {phone && isRecommendationsSearching && <QuestSteps current={0} />}
+        <header
+          className={styles.brandHeader}
+          aria-label={isCenteredChat ? 'Plan chat header' : undefined}
+          {...(sheetOpen ? sheetDrag(() => showPane('workspace')) : {})}
+        >
           <Link className={styles.brand} href="/" aria-label="Undone home">
             <Image
               src={isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
@@ -340,6 +369,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
               />
             ))}
           </div>
+          {phone ? <QuestTopBar /> : (
           <header className={styles.canvasHeader} aria-label="Cohort toolbar">
             <Link className={styles.canvasBrand} href="/" aria-label="Undone home">
               <Image
@@ -372,6 +402,7 @@ function InnerBuilderScreen({ workspaceId, ownerId, onRefreshWorkspace }: InnerB
               </Link>
             </div>
           </header>
+          )}
 
           <div className={styles.canvasContent}>
             <CohortWorkspacePane
@@ -401,6 +432,7 @@ export function CohortInteractionScreen({
   initialView,
   initialRevision,
   ownerId,
+  phoneHint,
 }: CohortInteractionScreenProps) {
   const logger = useMemo(() => devLogger.scoped('CohortInteractionScreen'), []);
   const { data: session, status } = useSession();
@@ -449,7 +481,9 @@ export function CohortInteractionScreen({
       key={`${ownerId}:${workspaceId}`}
       store={store}
     >
-      <InnerBuilderScreen workspaceId={workspaceId} ownerId={ownerId} onRefreshWorkspace={refreshable.refresh} />
+      <PhoneProvider hint={phoneHint}>
+        <InnerBuilderScreen workspaceId={workspaceId} ownerId={ownerId} onRefreshWorkspace={refreshable.refresh} />
+      </PhoneProvider>
     </InteractionProvider>
   );
 }

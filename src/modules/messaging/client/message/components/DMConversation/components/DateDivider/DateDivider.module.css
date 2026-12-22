@@ -11,4 +11,12 @@
   background: var(--message-bg, #050505);
 }
 
-@media (max-width: 768px) { .divider { margin: var(--space-2) 0; font-size: var(--text-xs); } }
+@media (max-width: 768px) {
+  .divider {
+    align-items: center;
+    margin: 0;
+    padding: 24px 14px 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}

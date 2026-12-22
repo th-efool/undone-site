@@ -108,7 +108,7 @@ export function CompoundingPayoffSection({
               >
                 <path
                   d="M3 13.5C68 5.5 178 3.5 277 11.5C228 9.2 114 9.5 18 15.5"
-                  stroke="#481BF5"
+                  stroke="var(--lp-accent, #481BF5)"
                   strokeWidth="3.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"

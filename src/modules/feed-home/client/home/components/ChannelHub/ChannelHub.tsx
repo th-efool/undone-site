@@ -15,6 +15,7 @@ import {
   ChevronDown,
   RotateCcw,
   HelpCircle,
+  Leaf,
   SlidersHorizontal,
   Check,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
   type ChannelId,
   type SaveStatus,
 } from '@/src/client/repositories/homeStorageAdapter';
+import { HomeSheet } from '@/src/client/mobile/screens/Home/components/HomeSheet';
 import styles from './ChannelHub.module.css';
 
 function useSafeSession() {
@@ -249,6 +251,8 @@ export const CHANNELS: LearningChannel[] = [
     ],
   },
 ];
+
+const COMPACT_CHANNELS = [{ id: 'default' as ChannelId, name: 'Balanced', Icon: Leaf }, ...CHANNELS];
 
 const DEFAULT_PREFS = {
   weeklyGoal: '8 hours',
@@ -625,7 +629,8 @@ function syncChannelUrlParam(channelId: ChannelId) {
 
 // ─── ChannelHub Main Component ───────────────────────────────────────────────
 
-export function ChannelHub() {
+/** `compact` is the mobile layout: a rail of channel chips with the tuning in a bottom sheet. */
+export function ChannelHub({ compact = false }: { compact?: boolean }) {
   const { data: session, status: authStatus } = useSafeSession();
   const userId = session?.user?.id ?? null;
   const isAuthenticated = authStatus === 'authenticated' && !!userId;
@@ -838,6 +843,77 @@ export function ChannelHub() {
   const activeChannelConfig =
     CHANNELS.find((c) => c.id === selectedChannel) || CHANNELS[0];
 
+  const sliders = (
+    <div className={styles.slidersList}>
+      {activeChannelConfig.params.map((param) => {
+        const key = `${selectedChannel}_${param.id}`;
+        const val = channelParams[key] ?? param.defaultVal;
+        return (
+          <CustomTrackSlider
+            key={key}
+            label={param.label}
+            tooltip={param.tooltip}
+            minLabel={param.minLabel}
+            maxLabel={param.maxLabel}
+            value={val}
+            onChange={(newVal) => handleParamChange(selectedChannel, param.id, newVal)}
+          />
+        );
+      })}
+    </div>
+  );
+
+  if (compact) {
+    const isBalanced = selectedChannel === 'default';
+    const chips = COMPACT_CHANNELS.map(({ id, name, Icon }) => (
+      <button
+        key={id}
+        type="button"
+        className={styles.chip}
+        aria-pressed={id === selectedChannel}
+        onClick={() => handleChannelSelect(id)}
+      >
+        <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+        {name}
+      </button>
+    ));
+    const saveError = saveStatus === 'error' && (
+      <p className={styles.saveError} role="alert">
+        Changes not saved.{' '}
+        <button type="button" onClick={() => homeStorageAdapter.retrySave(userId)}>Retry</button>
+      </p>
+    );
+
+    return (
+      <section aria-label="Learning style">
+        <div className={styles.chipRow}>
+          <div className={styles.chipRail}>{chips}</div>
+          <HomeSheet
+            title="Fine-tune your feed"
+            description={isBalanced ? 'Balanced mixes every style. Pick one to tune it.' : activeChannelConfig.tagline}
+            trigger={
+              <button type="button" className={styles.tuneButton} aria-label="Fine-tune your feed">
+                <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            }
+          >
+            <div className={styles.chipWrap}>{chips}</div>
+            {!isBalanced && (
+              <>
+                {sliders}
+                <button type="button" className={styles.resetWide} onClick={handleReset}>
+                  Reset to defaults
+                </button>
+              </>
+            )}
+            {saveError}
+          </HomeSheet>
+        </div>
+        {saveError}
+      </section>
+    );
+  }
+
   return (
     <section className={styles.card} aria-label="Fine-tune your feed">
       {/* ─── Header ──────────────────────────────────────────────────────── */}
@@ -956,23 +1032,7 @@ export function ChannelHub() {
             </div>
 
             {/* Sliders list: strictly 0.00 to 1.00 with custom pointer engine */}
-            <div className={styles.slidersList}>
-              {activeChannelConfig.params.map((param) => {
-                const key = `${selectedChannel}_${param.id}`;
-                const val = channelParams[key] ?? param.defaultVal;
-                return (
-                  <CustomTrackSlider
-                    key={key}
-                    label={param.label}
-                    tooltip={param.tooltip}
-                    minLabel={param.minLabel}
-                    maxLabel={param.maxLabel}
-                    value={val}
-                    onChange={(newVal) => handleParamChange(selectedChannel, param.id, newVal)}
-                  />
-                );
-              })}
-            </div>
+            {sliders}
           </div>
 
           {/* Right Column: Daily Preferences with Bespoke Popovers */}

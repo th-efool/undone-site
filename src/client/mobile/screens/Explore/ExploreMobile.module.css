@@ -1,125 +1,184 @@
-.mobileExplore {
+.page {
   display: flex;
   flex-direction: column;
+  gap: 18px;
   width: 100%;
-  max-width: 100vw;
-  box-sizing: border-box;
-  background: #f9f1e8; /* match hero cream background */
-  color: #1a202c;
-  min-height: 100vh;
-  /* Make sure there's no overall padding so components can bleed to edge if needed */
+  min-height: calc(100dvh - var(--bottom-nav-height) - var(--safe-area-bottom));
+  padding-bottom: 32px;
+  background: #08090c;
+  color: #f5f1ea;
 }
 
-/* The grey container for TrendingContentCard and discovery sections starts here */
-.bottomSection {
-  background-color: #f3f4f6; /* matches the topic carousel background */
-  padding: 0 16px 16px 16px;
-  padding-bottom: calc(72px + env(safe-area-inset-bottom, 16px));
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.topics {
+  margin-top: -4px;
 }
 
-.recentlyPublishedSection {
-  margin-top: 20px;
+.header {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sectionHeader {
-  display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-}
-
-.sectionTitle {
-  margin: 0;
-  font-family: var(--font-serif, serif);
-  font-size: 18px;
-  font-weight: 600;
-  color: #1a202c;
-}
-
-.sectionSubtitle {
-  font-family: var(--font-sans, sans-serif);
-  font-size: 12px;
-  color: #64748b;
-}
-
-.horizontalScroll {
-  display: flex;
   gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  min-height: 44px;
+  padding: 0 20px;
 }
 
-.horizontalScroll::-webkit-scrollbar {
-  display: none;
-}
-
-.articleCard {
-  display: flex;
-  flex-direction: column;
-  width: 160px;
-  flex-shrink: 0;
-  background: #ffffff;
-  border-radius: 14px;
-  overflow: hidden;
-  text-decoration: none;
-  color: inherit;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.articleCard:active {
-  transform: scale(0.98);
-}
-
-.articleThumbnailWrap {
-  position: relative;
-  width: 100%;
-  height: 100px;
-  background-color: #0c0d26;
-}
-
-.articleThumbnail {
-  object-fit: cover;
-}
-
-.articleInfo {
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.articleTitle {
+.title {
   margin: 0;
-  font-family: var(--font-sans, sans-serif);
-  font-size: 13px;
-  font-weight: 600;
-  color: #1e293b;
-  line-height: 1.25;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.articleAuthor {
-  margin: 0;
-  font-family: var(--font-sans, sans-serif);
-  font-size: 11px;
-  color: #64748b;
-}
-
-.articleLearners {
-  font-family: var(--font-sans, sans-serif);
-  font-size: 10px;
+  color: #f5f1ea;
+  font-family: var(--font-playfair-display), serif;
+  font-size: 23px;
   font-weight: 500;
-  color: #ea580c;
-  margin-top: 2px;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.arrow {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  color: #c9c5bd;
+}
+
+.textButton {
+  min-height: 44px;
+  padding-left: 16px;
+  color: #c9c5bd;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Cards */
+.questTrack,
+.discoveryTrack {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 4px 20px 0;
+  scroll-padding-inline: 20px;
+  scroll-snap-type: x mandatory;
+}
+
+.questTrack {
+  gap: 14px;
+}
+
+.questTrack > li {
+  flex: 0 0 calc(100% - 32px);
+  scroll-snap-align: start;
+}
+
+.questTrack > li:only-child {
+  flex-basis: 100%;
+}
+
+.discoveryTrack {
+  gap: 14px;
+}
+
+.discoveryTrack > li {
+  flex: 0 0 calc((100% - 28px) / 3);
+  scroll-snap-align: start;
+}
+
+.discoveryList {
+  display: grid;
+  gap: 16px;
+  padding: 4px 20px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 4px 20px 0;
+}
+
+/* Tall enough for the search field to stay at the top while typing. */
+.results .grid {
+  align-content: start;
+  min-height: calc(100dvh - 290px);
+}
+
+/* Headings outside a .header row */
+.results > .title {
+  padding: 10px 20px 4px;
+}
+
+.count {
+  margin: 0;
+  padding: 0 20px 12px;
+  color: #9a978f;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.primary {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 40px);
+  height: 52px;
+  margin: 4px 20px 0;
+  border-radius: 26px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.build {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 20px;
+  padding: 18px;
+  border: 1px solid rgba(245, 241, 234, 0.12);
+  border-radius: 16px;
+  background: #15171d;
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.build strong {
+  display: block;
+  color: #f5f1ea;
+  font-size: 16px;
+}
+
+.primary:hover {
+  color: #08090c;
+}
+
+.build:hover {
+  color: #9a978f;
+}
+
+/* Still placeholders for the very first load */
+.waiting {
+  display: grid;
+  gap: 32px;
+  padding: 0 20px;
+}
+
+.waitingCard {
+  aspect-ratio: 318 / 230;
+  width: calc(100% - 32px);
+  border-radius: 16px;
+  background: #15171d;
+}
+
+.waitingRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.waitingRow span {
+  aspect-ratio: 104 / 78;
+  border-radius: 10px;
+  background: #15171d;
 }

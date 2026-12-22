@@ -14,7 +14,10 @@ import { AuthButton } from './authButton';
 import { AuthLegal } from './authLegal';
 
 export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
-  const [activeTab, setActiveTab] = useState<'signup' | 'login'>('signup');
+  // Phones open on log in, wide screens on sign up. The form only ever mounts in the browser, after the session check.
+  const [activeTab, setActiveTab] = useState<'signup' | 'login'>(() =>
+    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)')?.matches ? 'login' : 'signup',
+  );
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
@@ -172,6 +175,9 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
           <AuthInput
             label="Email"
             type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
             placeholder="you@email.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -180,6 +186,8 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
           <AuthInput
             label="Password"
             type="password"
+            name="new-password"
+            autoComplete="new-password"
             placeholder="At least 6 characters"
             value={signUpPassword}
             onChange={(e) => setSignUpPassword(e.target.value)}
@@ -197,6 +205,9 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
           <AuthInput
             label="Email or Username"
             type="text"
+            name="username"
+            autoComplete="username"
+            inputMode="email"
             placeholder="Email or username"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
@@ -205,6 +216,8 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
           <AuthInput
             label="Password"
             type="password"
+            name="password"
+            autoComplete="current-password"
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -220,7 +233,12 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
         Continue as guest
       </button>
 
-      {error && !actionFailure && <p role="alert" className={styles.error}>{error}</p>}
+      {/* The toast already announces an outage; phones also keep it in view above the fields. */}
+      {error && (
+        <p role={actionFailure ? undefined : 'alert'} className={styles.error} data-toasted={actionFailure ? '' : undefined}>
+          {error}
+        </p>
+      )}
 
       <p className={styles.footerText}>
         {isSignUp ? 'Already have an account?' : 'New to Undone?'}{' '}

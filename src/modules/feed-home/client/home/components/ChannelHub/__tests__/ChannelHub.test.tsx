@@ -62,4 +62,22 @@ describe('ChannelHub component', () => {
 
     expect(homeStorageAdapter.getChannelPreferences('test-user-hub').weeklyGoal).toBe('8 hours');
   });
+
+  it('compact layout picks a channel from the chips and tunes it in a sheet', () => {
+    render(<ChannelHub compact />);
+    const balanced = screen.getByRole('button', { name: 'Balanced' });
+    fireEvent.click(balanced);
+    expect(balanced.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Build' }));
+    expect(homeStorageAdapter.getSelectedChannel('test-user-hub')).toBe('build');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fine-tune your feed' }));
+    const guidance = screen.getByRole('slider', { name: 'Guidance' });
+    fireEvent.keyDown(guidance, { key: 'End' });
+    expect(homeStorageAdapter.getChannelParam('build', 'guidance', 0, 'test-user-hub')).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+    expect(homeStorageAdapter.getChannelParam('build', 'guidance', 0, 'test-user-hub')).toBe(0.4);
+  });
 });

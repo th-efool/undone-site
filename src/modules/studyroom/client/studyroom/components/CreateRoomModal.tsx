@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { X, Loader2, Sparkles } from 'lucide-react';
 import { SCENE_BACKGROUNDS } from '../data/backgroundCatalog';
 import { STUDY_ROOM_LIMITS, type RoomScopeKind, type RoomListing } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { SheetHandle, useVisualViewport } from '../mobile/Sheet';
+import sheet from '../mobile/Sheet.module.css';
 import styles from './CreateRoomModal.module.css';
 
 export interface CreateRoomModalProps {
@@ -16,6 +18,8 @@ export interface CreateRoomModalProps {
 
 export function CreateRoomModal({ isOpen, onClose, onRoomCreated }: CreateRoomModalProps) {
   const router = useRouter();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useVisualViewport(overlayRef, isOpen);
   const request = React.useRef<{intent:string; id:string} | null>(null);
 
   const [title, setTitle] = useState('');
@@ -119,8 +123,15 @@ export function CreateRoomModal({ isOpen, onClose, onRoomCreated }: CreateRoomMo
   };
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="create-room-title">
-      <div className={styles.modal}>
+    <div
+      ref={overlayRef}
+      className={`${styles.overlay} ${sheet.overlay}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-room-title"
+    >
+      <div className={`${styles.modal} ${sheet.panel}`}>
+        <SheetHandle onClose={onClose} />
         <div className={styles.header}>
           <h2 id="create-room-title" className={styles.title}>
             Create Study Room

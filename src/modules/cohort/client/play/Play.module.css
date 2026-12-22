@@ -940,6 +940,59 @@
   }
 }
 
+/* Mobile player variant (showLabel): a pill that names the channel, and a wider labelled fan. */
+.channelSelectorInline .radialTriggerLabelled {
+  gap: 8px;
+  width: auto;
+  height: 44px;
+  padding: 0 14px 0 18px;
+  /* 40px pill inside a 44px touch target */
+  border: 2px solid transparent !important;
+  border-radius: 999px;
+  background: var(--play-chip, #20232b) padding-box !important;
+  color: var(--play-ink, #f5f1ea) !important;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.channelSelectorInline .radialTriggerLabelled:focus-visible {
+  outline: 2px solid #4f6bff;
+  outline-offset: 2px;
+}
+
+.radialOverlayLabelled {
+  background: rgba(0, 0, 0, 0.78);
+}
+
+.radialConstellationLabelled .radialCenterHub,
+.radialConstellationLabelled .radialOption {
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border: 0;
+  background: #20232b !important;
+  color: #f5f1ea !important;
+}
+
+.radialConstellationLabelled .radialOptionCurrent,
+.radialConstellationLabelled .radialHubTargeted,
+.radialConstellationLabelled .radialOptionTargeted {
+  background: #f5f1ea !important;
+  color: #08090c !important;
+}
+
+.radialOptionLabel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  color: #f5f1ea;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .radialTrigger,
   .radialCenterHub,

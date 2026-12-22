@@ -44,6 +44,7 @@ import type {
   NotesFilter,
   Permission,
 } from '@/src/modules/notes/client/notes/models/notes.models';
+import { toBoard } from '@/src/modules/notes/client/notes/adapters/kanban.adapter';
 import {
   PersonalWorkspaceRepository,
   sanitizeCanvasAppStateForStorage,
@@ -955,8 +956,9 @@ export class LocalWorkspace {
       };
 
       if (note.contentType === 'kanban' && note.kanbanData) {
-        base.kanbanColumns = note.kanbanData.columns.map((c) => ({ id: c.id, label: c.title }));
-        base.kanbanCards = note.kanbanData.cards;
+        const board = toBoard(note.kanbanData);
+        base.kanbanColumns = board.columns;
+        base.kanbanCards = board.cards;
       }
 
       return base;

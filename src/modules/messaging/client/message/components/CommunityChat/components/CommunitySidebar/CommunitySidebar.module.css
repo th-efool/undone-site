@@ -103,12 +103,6 @@
   color: #fff;
 }
 
-@media (max-width: 768px) {
-  .sidebar {
-    display: none;
-  }
-}
-
 .muteCard {
   background: #141620;
   border-color: rgba(255, 255, 255, 0.08);
@@ -145,4 +139,87 @@
   background: rgba(239, 68, 68, 0.25);
   border-color: #ef4444;
   color: #fff;
+}
+
+.hero {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Full-height sheet; the wide shadow dims what stays visible above it */
+  .sidebar {
+    position: fixed;
+    inset: calc(8px + env(safe-area-inset-top, 0px)) 0 0;
+    z-index: 30;
+    width: auto;
+    min-width: 0;
+    padding: 0 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: var(--message-bg);
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6);
+    overscroll-behavior: contain;
+    animation: sheetUp 0.24s ease-out;
+  }
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--message-border-strong);
+  }
+  .close {
+    top: 12px;
+    width: 44px;
+    height: 44px;
+    margin: 12px -8px 0 0;
+    border-radius: 50%;
+    background: var(--message-bg-elevated);
+    color: var(--message-text-primary);
+  }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    clear: both;
+    padding: 0 0 28px;
+    text-align: center;
+    --chat-avatar-size: 96px;
+  }
+  .hero h2 {
+    margin: 16px 0 4px;
+    color: var(--message-text-primary);
+    font-family: var(--font-playfair-display), serif;
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 32px;
+  }
+  .hero p {
+    margin: 0;
+    color: var(--message-text-muted);
+    font-size: 15px;
+  }
+  .card {
+    border: 0;
+    border-radius: 16px;
+    background: var(--message-bg-elevated);
+    box-shadow: none;
+  }
+  /* Local-only mute, placeholder copy, empty sections and links without a target */
+  .muteCard,
+  .desktopCard,
+  .card header button {
+    display: none;
+  }
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { animation: none; }
 }

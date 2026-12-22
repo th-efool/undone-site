@@ -22,13 +22,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-}
-
 .inner {
   width: 100%;
   max-width: 1200px;
@@ -54,7 +47,7 @@
 .headlineAccent {
   font-style: italic;
   font-weight: 800;
-  color: #5327f5;
+  color: var(--lp-accent, #5327f5);
   text-decoration: none;
 }
 
@@ -179,6 +172,8 @@
     border-radius: 22px;
     padding: 18px 14px 20px;
     min-height: auto;
+    background: #08143d;
+    box-shadow: none;
   }
 }
 
@@ -228,7 +223,7 @@
 }
 
 .moodBtn:focus-visible {
-  outline: 2px solid #5d3bf6;
+  outline: 2px solid var(--lp-accent, #5d3bf6);
   outline-offset: 2px;
 }
 
@@ -258,10 +253,25 @@
 
 @media (max-width: 767px) {
   .moodWheel {
-    position: relative;
-    top: 0;
-    left: 0;
-    margin: 0 auto 12px;
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    width: auto;
+    height: auto;
+    margin-bottom: 18px;
+  }
+
+  .wheelRingSvg {
+    position: static;
+    margin: 0 calc(50% - 39px);
+  }
+
+  .moodBtn {
+    position: static;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -283,7 +293,7 @@
 }
 
 .progressPillActive {
-  background: #562ce9;
+  background: var(--lp-accent, #562ce9);
 }
 
 @media (max-width: 767px) {
@@ -501,7 +511,7 @@
   width: 45%;
   height: 100%;
   border-radius: 999px;
-  background: #4e22f5;
+  background: var(--lp-accent, #4e22f5);
 }
 
 /* Bottom Legend Row */

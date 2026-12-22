@@ -328,6 +328,8 @@ export function usePlayback() {
   const [muted, setMuted] = useState(false);
   const [playbackSpeed, setPlaybackSpeedState] = useState(1);
   const [currentTimeSeconds, setCurrentTimeSeconds] = useState(0);
+  // YouTube keeps reporting the old time while it buffers a seek; hold the requested one until it catches up.
+  const pendingSeekRef = useRef<{ target: number; until: number } | null>(null);
   const [chunkDurationSeconds, setChunkDurationSeconds] = useState(180);
   const [bookmarked, setBookmarkedState] = useState(false);
   const [activeTool, setActiveTool] = useState<PlayerTool | null>('scribe');
@@ -860,6 +862,7 @@ export function usePlayback() {
     }
     const dur = curItem.endSeconds - curItem.startSeconds || parseDurationToSeconds(curItem.chunkDuration);
     setChunkDurationSeconds(prev => (prev === dur ? prev : dur));
+    pendingSeekRef.current = null;
     setCurrentTimeSeconds(prev => (prev === 0 ? prev : 0));
     setMediaError(prev => (prev === null ? prev : null));
     setCompletionError(null);
@@ -1085,6 +1088,11 @@ export function usePlayback() {
           const rawCurrent = playerRef.current.getCurrentTime();
           const relCurrent = Math.max(0, rawCurrent - startSecs);
           const clamped = Math.min(relCurrent, totalChunkDur);
+          const pendingSeek = pendingSeekRef.current;
+          if (pendingSeek) {
+            if (Date.now() < pendingSeek.until && Math.abs(clamped - pendingSeek.target) > 3) return;
+            pendingSeekRef.current = null;
+          }
           setCurrentTimeSeconds(prev => (Math.abs(prev - clamped) >= 0.2 ? clamped : prev));
 
           if (rawCurrent >= endSecs - 0.5 && isPlayingRef.current) {
@@ -1184,6 +1192,7 @@ export function usePlayback() {
     }
 
     if (playerRef.current && isPlayerReady) {
+      pendingSeekRef.current = { target: targetRelSecs, until: Date.now() + 8000 };
       try { playerRef.current.seekTo(targetAbsSecs, true); } catch {}
     }
   }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, isPlayerReady]);
@@ -1200,6 +1209,7 @@ export function usePlayback() {
     }
 
     if (playerRef.current && isPlayerReady) {
+      pendingSeekRef.current = { target: newRel, until: Date.now() + 8000 };
       try { playerRef.current.seekTo(targetAbsSecs, true); } catch {}
     }
   }, [activeItem, chunkDurationSeconds, currentTimeSeconds, activeMediaSource.isDirectVideo, isPlayerReady]);

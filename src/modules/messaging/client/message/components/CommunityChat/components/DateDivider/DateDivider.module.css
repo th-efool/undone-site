@@ -25,4 +25,20 @@
   letter-spacing: 0.03em;
 }
 
-@media (max-width: 768px) { .divider { padding: 8px var(--space-3) 4px; } }
+@media (max-width: 768px) {
+  .divider {
+    position: static;
+    justify-content: center;
+    padding: 24px 14px 0;
+  }
+  .divider::before,
+  .divider::after {
+    display: none;
+  }
+  .divider span {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}

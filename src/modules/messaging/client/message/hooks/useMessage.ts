@@ -47,13 +47,18 @@ function useSafeRealtime() {
   }
 }
 
-function matchesSearch(conversation: ConversationPreview, query: string): boolean {
+export function matchesSearch(conversation: ConversationPreview, query: string): boolean {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return true;
 
   return [conversation.name, conversation.sender, conversation.preview].some((value) =>
     value?.toLowerCase().includes(normalized)
   );
+}
+
+/** Keyed by last message, so a newer message shows as unread again. */
+function readKey(item: ConversationPreview): string {
+  return `${item.id}:${item.lastMessageAt ?? ''}`;
 }
 
 function readDrafts(): Record<string, string> {
@@ -81,6 +86,10 @@ export function useMessage() {
   }, [currentUserId]);
   const pendingPreferences = useRef(new Set<string>());
   const realtime = useSafeRealtime();
+  // Not the context object: every subscribe() replaces it, so an effect that depends on it never settles.
+  const subscribe = realtime?.subscribe;
+  // subscribe() throws until the provider has a client, for example when a link opens a chat directly.
+  const canSubscribe = Boolean(realtime && realtime.status !== 'disconnected');
 
   const [selectedView, setSelectedView] = useState<MessageView>('landing');
   const [selectedSidebarTab, setSelectedSidebarTab] = useState<SidebarTab>('community');
@@ -297,10 +306,11 @@ export function useMessage() {
 
   // Active channel based on current view/selection
   const currentActiveChannelId = useMemo(() => {
-    if (selectedSidebarTab === 'community') return activeChannelId;
-    if (selectedSidebarTab === 'dm') return activeDMChannelId;
+    // Follows the open chat, so a chat that was left does not keep polling and marking itself read.
+    if (selectedView === 'community') return activeChannelId;
+    if (selectedView === 'dm') return activeDMChannelId;
     return null;
-  }, [selectedSidebarTab, activeChannelId, activeDMChannelId]);
+  }, [selectedView, activeChannelId, activeDMChannelId]);
 
   // Fetch channel messages on selection and poll in background for live peer updates
   useEffect(() => {
@@ -436,19 +446,19 @@ export function useMessage() {
 
   // Realtime subscription via Centrifugo for active channel / conversation
   useEffect(() => {
-    if (!realtime) return;
+    if (!subscribe || !canSubscribe) return;
 
     let topic: string | null = null;
-    if (selectedSidebarTab === 'community' && activeChannelId) {
+    if (selectedView === 'community' && activeChannelId) {
       topic = `community:${activeChannelId}:g1`;
-    } else if (selectedSidebarTab === 'dm' && activeConversation) {
+    } else if (selectedView === 'dm' && activeConversation) {
       const prefix = activeConversation.kind === 'GROUP' ? 'group' : 'dm';
       topic = `${prefix}:${activeConversation.id}:g${activeConversation.accessGeneration || 1}`;
     }
 
     if (!topic) return;
 
-    const unsubscribe = realtime.subscribe(topic, (publication: any) => {
+    const unsubscribe = subscribe(topic, (publication: any) => {
       const raw = publication?.data ?? publication?.payload ?? publication;
       if (!raw) return;
 
@@ -584,7 +594,7 @@ export function useMessage() {
     return () => {
       unsubscribe();
     };
-  }, [realtime, selectedSidebarTab, activeChannelId, activeConversation, currentActiveChannelId, currentUserId]);
+  }, [subscribe, canSubscribe, selectedView, activeChannelId, activeConversation, currentActiveChannelId, currentUserId]);
 
   // Conversations list
   const communityConversations = useMemo<ConversationPreview[]>(() => {
@@ -613,6 +623,8 @@ export function useMessage() {
           (conv.kind === 'GROUP' ? `${conv.participantCount} members` : 'No messages yet'),
         timestamp: conv.lastMessage ? formatMessageTime(conv.lastMessage.createdAt) : '',
         unreadCount: conv.unreadCount ?? 0,
+        channelId: conv.channelId,
+        lastMessageAt: conv.lastMessage?.createdAt,
         statusLabel: conv.kind === 'GROUP' ? `${conv.participantCount} members` : undefined,
       };
     });
@@ -641,7 +653,7 @@ export function useMessage() {
         return source.indexOf(a) - source.indexOf(b);
       })
       .map((item) => {
-        const isMarkedRead = markedAsRead.has(item.id);
+        const isMarkedRead = markedAsRead.has(readKey(item));
         return {
           ...item,
           selected:
@@ -662,6 +674,18 @@ export function useMessage() {
     selectedCommunityId,
     selectedDMId,
   ]);
+
+  // Communities and direct messages together, unfiltered: the mobile inbox lists both at once
+  const allConversations = useMemo<ConversationPreview[]>(
+    () =>
+      [...communityConversations, ...dmConversations].map((item) => ({
+        ...item,
+        pinned: pinnedConversations.has(item.id),
+        mutedUntil: mutedConversations[item.id] > Date.now() ? mutedConversations[item.id] : null,
+        unreadCount: markedAsRead.has(readKey(item)) ? 0 : item.unreadCount,
+      })),
+    [communityConversations, dmConversations, pinnedConversations, mutedConversations, markedAsRead]
+  );
 
   // View models
   const communityChat = useMemo(() => {
@@ -690,9 +714,10 @@ export function useMessage() {
 
     return {
       ...baseChat,
-      messages: channelMsgs,
+      // Decided here, not when a message is mapped: a direct link can load messages before the session.
+      messages: channelMsgs.map((m) => ({ ...m, isOwn: m.author.id === (currentUserId ?? 'me') })),
     };
-  }, [currentCommunity, activeChannelId, messagesByChannel, selectedCommunityId]);
+  }, [currentCommunity, activeChannelId, messagesByChannel, selectedCommunityId, currentUserId]);
 
   const dmConversation = useMemo<DMConversationModel>(() => {
     if (!activeConversation) {
@@ -721,6 +746,9 @@ export function useMessage() {
       id: m.id,
       type: m.author.id === currentUserId ? 'outgoing' : 'incoming',
       text: m.body || '',
+      author: m.author,
+      isDeleted: m.badge === 'deleted',
+      reactions: m.reactions,
       timestamp: m.timestamp,
       status: m.status === 'failed' ? 'failed' : m.status === 'sending' ? 'sending' : 'sent',
       replyTo: m.replyTo,
@@ -1348,9 +1376,11 @@ export function useMessage() {
     }, [conversationsList, communities, currentUserId]
   );
 
-  const markAllRead = useCallback(() => {
-    setMarkedAsRead((prev) => new Set([...prev, ...conversations.map((c) => c.id)]));
-  }, [conversations]);
+  const markRead = useCallback((items: ConversationPreview[]) => {
+    setMarkedAsRead((prev) => new Set([...prev, ...items.map(readKey)]));
+  }, []);
+
+  const markAllRead = useCallback(() => markRead(conversations), [markRead, conversations]);
 
   return {
     view: selectedView,
@@ -1362,6 +1392,9 @@ export function useMessage() {
     sidebarTabs,
     conversationFilters,
     conversations,
+    allConversations,
+    /** The open chat exists in the loaded lists (false for a stale or foreign link) */
+    hasActiveChat: selectedView === 'community' ? Boolean(currentCommunity) : Boolean(activeConversation),
     communityChat,
     dmConversation,
     communityScrollTop: scrollPositions[selectedCommunityId ?? ''] ?? 0,
@@ -1369,6 +1402,8 @@ export function useMessage() {
     communityDraft: drafts[selectedCommunityId ?? ''] ?? '',
     dmDraft: drafts[selectedDMId ?? ''] ?? '',
     isLoadingCommunities,
+    isLoadingConversations,
+    isLoadingMessages: Boolean(currentActiveChannelId) && messagesByChannel[currentActiveChannelId!] === undefined,
     communityError,
     // Zero fake items for empty / unconfigured entities
     liveSessions: [],
@@ -1410,6 +1445,7 @@ export function useMessage() {
       deleteDMMessage,
       togglePinConversation,
       muteConversation,
+      markRead,
       markAllRead,
       setReplyContext,
       clearReply,

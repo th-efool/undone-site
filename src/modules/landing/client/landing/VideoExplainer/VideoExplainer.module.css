@@ -272,3 +272,28 @@
   height: 1.5rem;
   color: #ffffff;
 }
+
+/* Phones: a plain 16:9 film on the page. No three-screen scroll stage, nothing loads before a tap. */
+@media (max-width: 768px) {
+  .sectionContainer { height: auto; }
+  .stickyViewport { position: static; height: auto; background: none; }
+  .motionContainer {
+    position: relative;
+    inset: auto;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #0e1738 url('/images/hero-poster.webp') center / cover;
+    /* The scroll stage sets these inline. */
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
+  .videoElement { background: none; }
+  .overlayCenter { background-color: rgba(8, 20, 61, 0.25); }
+  .playButton { width: 72px; height: 72px; background: #1f2a8f; border: 0; }
+  .playIcon { width: 30px; height: 30px; }
+  .exitButton { display: none; }
+  .soundButton { top: 12px; right: 12px; width: 44px; height: 44px; box-shadow: none; opacity: 1 !important; }
+  .soundPill { display: none; }
+}

@@ -289,39 +289,3 @@
     gap: 10px;
   }
 }
-
-@media (max-width: 768px) {
-  .dock {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .player {
-    padding: 10px 14px;
-    min-height: 72px;
-  }
-  .cover {
-    width: 48px;
-    height: 48px;
-  }
-  .playback {
-    gap: 4px;
-  }
-  .playBtn {
-    width: 38px;
-    height: 38px;
-  }
-  .volume {
-    display: none;
-  }
-  .scenesSection {
-    padding: 8px 12px;
-  }
-  .scene {
-    flex-basis: 72px;
-  }
-  .thumb {
-    width: 72px;
-    height: 44px;
-  }
-}

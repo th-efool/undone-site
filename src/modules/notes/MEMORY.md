@@ -126,3 +126,5 @@
 - Kanban: `NotesKanban` commits via refs outside state updaters, ignores its own echoes (`lastAppliedRef`), and registers SVAR handlers once per api instance.
 - Conflicts (S10): `ConflictPanel` lets the user keep mine / take other / keep both; `resolveConflict` queues the chosen version. Publish is a delta (S5): only outbox-named records plus `assetRefs` for assets uploaded via `POST github/assets` (S6); the server reuses unchanged blobs and merges the previous manifest. `TabLockCoordinator` is broadcast-only (D1).
 - Not done: worker hashing (S14), component splits (U18). See `plans/notes-sync/continue-here.md`.
+- Phones: `src/client/mobile/screens/Notes/` (home, list, editor). `HomeScreen` mounts `WorkspaceSyncControl` for the whole visit, so phones sync to GitHub too. `CanvasRepository.rescueAnonymousDrawing` copies drawings older phone builds saved under `local-user` into the user's still-blank note, once.
+- Boards: the editor uses `{id, column, label}`, storage uses `{id: string, columnId, title, order}`. Convert only through `client/notes/adapters/kanban.adapter.ts`.

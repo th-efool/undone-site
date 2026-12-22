@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { SheetHandle } from '../../mobile/Sheet';
+import sheet from '../../mobile/Sheet.module.css';
 import styles from './LeaveRoomDialog.module.css';
 
 export interface OwnerHandoverCandidate {
@@ -48,7 +50,7 @@ export function LeaveRoomDialog({ open, onStay, onLeave, onLeaveAll, ownerHandov
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content
-          className={styles.content}
+          className={`${styles.content} ${sheet.panel}`}
           onOpenAutoFocus={(event) => {
             // Default focus on Stay button
             event.preventDefault();
@@ -56,6 +58,7 @@ export function LeaveRoomDialog({ open, onStay, onLeave, onLeaveAll, ownerHandov
             stayBtn?.focus();
           }}
         >
+          <SheetHandle onClose={onStay} />
           <Dialog.Title className={styles.title}>
             Leave this room?
           </Dialog.Title>

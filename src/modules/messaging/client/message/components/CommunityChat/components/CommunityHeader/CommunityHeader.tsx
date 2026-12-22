@@ -1,8 +1,9 @@
 import Image from 'next/image';
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, Check, MoreHorizontal, Phone, UsersRound, Video } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronLeft, Info, MoreHorizontal, Phone, UsersRound, Video } from 'lucide-react';
 import { CommunityChatModel } from '../../../../models';
+import { ChatAvatar } from '../../../shared';
 import { Tooltip } from '@/src/client/components/ui';
 import styles from './CommunityHeader.module.css';
 
@@ -25,6 +26,11 @@ export function CommunityHeader({ community, aboutOpen, onBack, onToggleAbout }:
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [selected, setSelected] = useState(settings[0]);
   const ref = useRef<HTMLDivElement>(null);
+  const subtitle = community.members.length
+    ? `${community.members.length} members${community.onlineCount ? ` · ${community.onlineCount} online` : ''}`
+    : community.channels.length > 1
+      ? `${community.channels.length} channels`
+      : community.channels[0]?.label ?? community.description;
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -44,13 +50,16 @@ export function CommunityHeader({ community, aboutOpen, onBack, onToggleAbout }:
           onClick={onBack}
           aria-label="Back to messages"
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={20} className={styles.desktopIcon} />
+          <ChevronLeft size={26} strokeWidth={1.75} className={styles.mobileIcon} />
         </button>
       </Tooltip>
       <Image width={44} height={44} className={styles.avatar} src={community.avatar} alt="" />
+      <ChatAvatar src={community.avatar} name={community.name} square />
       <div className={styles.info}>
         <h1>{community.name}</h1>
         {community.description && <p className={styles.description}>{community.description}</p>}
+        <p className={styles.subtitle}>{subtitle}</p>
       </div>
       <div
         className={styles.actions}
@@ -95,7 +104,8 @@ export function CommunityHeader({ community, aboutOpen, onBack, onToggleAbout }:
           aria-pressed={aboutOpen}
           onClick={onToggleAbout}
         >
-          <MoreHorizontal size={18} />
+          <MoreHorizontal size={18} className={styles.desktopIcon} />
+          <Info size={21} strokeWidth={1.6} className={styles.mobileIcon} />
         </button>
         {notificationsOpen && (
           <div className={styles.popover}>

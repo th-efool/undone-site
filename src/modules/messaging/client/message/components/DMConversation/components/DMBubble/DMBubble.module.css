@@ -18,11 +18,6 @@
   justify-content: flex-start;
 }
 
-@media (max-width: 768px) {
-  .wrap { max-width: 80%; }
-  .avatar img { width: 44px; height: 44px; }
-}
-
 .avatar {
   position: relative;
   width: 34px;
@@ -204,4 +199,102 @@
 .replyActionBtn:hover {
   background: rgba(99, 102, 241, 0.25) !important;
   color: #818cf8 !important;
+}
+
+.groupSender {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .row {
+    align-items: flex-start;
+    margin: 0;
+    padding: 14px 14px 0;
+  }
+  div:has(> .outgoing) + div > .outgoing:first-child,
+  div:has(> .incoming) + div > .incoming:first-child:not(:has(.groupAvatar)) {
+    padding-top: 3px;
+  }
+  /* A run from one person shows its time once, under the last one */
+  div:has(+ div > .outgoing:first-child) > .outgoing .meta:not(:has(button)),
+  div:has(+ div > .incoming:first-child) > .incoming:not(:has(.groupAvatar)) .meta {
+    display: none;
+  }
+  .row:hover {
+    background: none;
+  }
+  .avatar > :not(span:first-child),
+  .avatar:not(.groupAvatar),
+  .senderName,
+  .quickReactions,
+  .incoming .meta span {
+    display: none;
+  }
+  .groupAvatar {
+    width: 32px;
+    min-width: 32px;
+    --chat-avatar-size: 32px;
+  }
+  .wrap {
+    max-width: 78%;
+    -webkit-touch-callout: none;
+  }
+  .wrap,
+  .wrap * {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .groupSender {
+    display: block;
+    margin: 0 0 4px 12px;
+    color: var(--message-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+  }
+  .incoming .bubble,
+  .outgoing .bubble {
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 6px 20px 20px;
+    background: var(--message-bubble-in);
+    box-shadow: none;
+    color: var(--message-text-primary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+  }
+  .incoming .bubble {
+    align-self: flex-start;
+  }
+  .outgoing .bubble {
+    border-radius: 20px 6px 20px 20px;
+    background: var(--message-bubble-out);
+  }
+  .outgoing .bubble:not(.deleted) {
+    --message-text-primary: var(--message-on-out);
+    --message-text-secondary: rgba(23, 21, 15, 0.74);
+    --message-text-muted: rgba(23, 21, 15, 0.62);
+    --chat-inset: rgba(23, 21, 15, 0.08);
+  }
+  .tail::after {
+    display: none;
+  }
+  .bubble > span {
+    min-height: 21px;
+  }
+  .meta {
+    order: 1;
+    margin: 4px 12px 0;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 14px;
+  }
+  .row .deleted {
+    border: 1px solid var(--message-border);
+    background: none;
+    color: var(--message-text-muted);
+    font-style: italic;
+  }
 }

@@ -41,22 +41,6 @@
 @media (prefers-reduced-motion: reduce) { .eyebrow, .headline, .card, .note { animation: none; } }
 
 @media (max-width: 1100px) { .note { display: none; } }
-@media (max-width: 720px) {
-  .ready { padding: 6px 16px 90px; }
-  .eyebrow { font-size: 11px; letter-spacing: .24em; }
-  .headline { font-size: 38px; margin-bottom: 22px; }
-  .cards { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; width: 100%; padding: 10px 6px 20px; scroll-snap-type: x mandatory; }
-  .card { flex: 0 0 150px; transform: rotate(var(--tilt)); scroll-snap-align: start; margin: 0 4px; }
-  .card:first-child:not(:only-child), .card:last-child:not(:only-child) { margin-top: 0; }
-  .cards { scroll-padding-left: 6px; }
-  .deck { width: 100%; }
-  .card strong { font-size: 17px; }
-  .stats { margin: 18px 0 22px; }
-  .stats div { padding: 0 16px; }
-  .stats dd { font-size: 24px; white-space: nowrap; }
-  .actions { flex-direction: column; width: 100%; gap: 12px; }
-  .primary, .secondary { justify-content: center; }
-}
 
 /* Phase C: icon + big number stats */
 .stats div { gap: 2px; }
@@ -64,16 +48,34 @@
 .stats { margin-bottom: 8px; }
 .stats dd { font-size: 40px; line-height: 1; color: #08143d; }
 .caption { margin: 0 0 26px; font: 500 14px var(--font-manrope-next), sans-serif; color: #4a5272; text-align: center; }
-@media (max-width: 480px) {
-  .stats dd { font-size: 28px; }
-  .stats div { padding: 0 12px; }
-  .stats dt { letter-spacing: .16em; font-size: 11px; }
-  .caption { margin-bottom: 18px; font-size: 13px; }
-}
 /* Tablet / laptop: the deck shrinks to the column instead of spilling into the side art. */
-@media (min-width: 721px) {
+@media (min-width: 769px) {
   .deck { max-width: 100%; }
   .card { width: auto; flex: 0 1 196px; min-width: 0; padding: clamp(10px, 1.2vw, 16px); }
   .card strong { font-size: clamp(15px, 1.4vw, 19px); }
 }
-@media (min-width: 721px) and (max-height: 860px) { .headline { margin-bottom: 22px; } .card img { aspect-ratio: 4 / 3; } }
+@media (min-width: 769px) and (max-height: 860px) { .headline { margin-bottom: 22px; } .card img { aspect-ratio: 4 / 3; } }
+
+/* Phones */
+@media (max-width: 768px) {
+  .ready { padding: 26px 0 0; max-width: none; color: var(--creation-ink); }
+  .eyebrow { font: 500 15px/1.4 var(--font-lora), Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--creation-muted); }
+  .headline { margin: 6px 0 0; font: 500 clamp(38px, 11vw, 48px)/1.08 var(--font-playfair-display), Georgia, serif; letter-spacing: -.015em; color: var(--creation-ink); text-wrap: balance; }
+  .headline em { color: var(--creation-blue); }
+  .deck { width: 100%; }
+  .cards { justify-content: safe center; gap: 10px; margin: 18px -20px 0; padding: 14px 24px 20px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .card { flex: 0 0 168px; margin: 0; padding: 12px 12px 16px; background: #fdfaf3; color: #0b1747; box-shadow: 0 3px 9px rgba(8, 20, 61, .13); scroll-snap-align: start; --tilt: calc((var(--i) - (var(--n) - 1) / 2) * 1.6deg); }
+  .card:first-child:not(:only-child), .card:last-child:not(:only-child) { margin-top: 0; }
+  .card:only-child { flex-basis: 220px; }
+  .cardLabel { font: 500 14px/1.2 var(--font-lora), Georgia, serif; letter-spacing: 0; text-transform: none; color: #4a5272; font-variant-numeric: lining-nums; }
+  .card strong { font-size: 18px; }
+  .card small { font-size: 14px; }
+  .stats { margin: 14px 0 0; }
+  .stats div { padding: 0 20px; }
+  .stats div + div { border-color: var(--creation-line); }
+  .stats dd { font-size: 32px; color: var(--creation-ink); font-variant-numeric: lining-nums; white-space: nowrap; }
+  .stats dt { margin-top: 6px; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--creation-muted); }
+  .statIcon { color: var(--creation-blue); }
+  .caption { margin: 18px 0 0; font-size: 15px; color: var(--creation-muted); }
+  .actions .secondary { display: none; }
+}

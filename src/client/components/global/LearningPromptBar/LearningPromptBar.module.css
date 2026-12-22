@@ -830,13 +830,200 @@
   cursor: pointer;
 }
 
-@media (max-width: 640px) {
-  .promptToolbar {
-    flex-wrap: wrap;
-    row-gap: 10px;
+/* Mobile: one line with a paperclip and a round send button. The paperclip unfolds the toolbar. */
+.toolsToggle,
+.beginSend {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .promptBarContainer .inputCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 48px;
+    align-items: end;
+    gap: 0 4px;
+    padding: 6px 6px 6px 20px;
+    border-radius: 31px;
   }
 
-  .promptRightActions {
-    margin-left: auto;
+  .promptBarContainer .inputCard > div:first-child {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+
+  .promptBarContainer .inputCard > div:last-child,
+  .promptToolbar,
+  .promptRightActions,
+  .templateWrapper {
+    display: contents;
+  }
+
+  .promptBarContainer .textInput {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  /* The placeholder never wraps, so the empty bar stays one line high. */
+  .promptBarContainer .textInput::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .toolsToggle,
+  .promptBeginBtn {
+    display: grid;
+    grid-area: 1 / 2;
+    place-items: center;
+    width: 44px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .toolsToggle {
+    background: transparent;
+    color: inherit;
+  }
+
+  .promptBeginBtn {
+    grid-column: 3;
+    width: 48px;
+    background-color: #08143d;
+  }
+
+  /* The label stays available to screen readers. */
+  .promptBeginBtn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .beginArrow,
+  .promptDivider {
+    display: none;
+  }
+
+  .beginSend {
+    display: block;
+    fill: currentColor;
+    transform: translate(-1px, 1px);
+  }
+
+  /* The fold line of the filled paper plane. */
+  .beginSend path:last-child {
+    stroke: #08143d;
+  }
+
+  .promptBeginBtn[aria-busy='true'] .beginSend {
+    animation: sendPulse 700ms ease-in-out infinite alternate;
+  }
+
+  .promptPillGroup,
+  .promptPlanBtn {
+    display: none;
+  }
+
+  [data-tools] .promptPillGroup {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 8px 8px 0 -6px;
+  }
+
+  [data-tools] .promptPlanBtn {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    margin: 8px 8px 8px -6px;
+    border-color: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  .promptPill,
+  .promptPlanBtn {
+    justify-content: center;
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .templateMenu {
+    position: static;
+    grid-column: 1 / -1;
+    width: auto;
+    max-height: 46dvh;
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: none;
+  }
+
+  .templateMenuTitle,
+  .templateItemTitle {
+    font-size: 15px;
+  }
+
+  .templateMenuSubtitle,
+  .templateItemDesc {
+    font-size: 14px;
+  }
+
+  .templateBadge {
+    font-size: 11px;
+  }
+
+  .inlineLinks,
+  .legacySourceDetails,
+  .promptCounter {
+    grid-column: 1 / -1;
+    width: auto;
+    margin-right: 14px;
+  }
+
+  .inlineLinks input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .inlineLinksHeader,
+  .promptCounter {
+    font-size: 14px;
+  }
+
+  .inlineLinksClose {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
+  }
+
+  .pasteTextarea {
+    font-size: 16px;
+  }
+
+  .intakeErrorDismiss {
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px 0;
+  }
+}
+
+@keyframes sendPulse {
+  to { opacity: 0.35; }
+}
+
+@media (max-width: 380px) {
+  .promptBarContainer .inputCard {
+    gap: 0;
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .promptBeginBtn[aria-busy='true'] .beginSend {
+    animation: none;
+    opacity: 0.6;
   }
 }

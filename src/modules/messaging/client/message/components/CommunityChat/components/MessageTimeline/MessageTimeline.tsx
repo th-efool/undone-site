@@ -15,6 +15,7 @@ interface Props {
   onReply?(messageId: string, senderName: string, previewText: string, senderAvatar?: string): void;
   /** Retry failed message */
   onRetry?(messageId: string): void;
+  onDeleteMessage?(messageId: string): void;
 }
 
 /** Extract a date label from the timestamp string for fallback grouping. */
@@ -24,15 +25,18 @@ function extractDateLabel(msg: CommunityMessage): string {
   return match ? match[1] : msg.timestamp.split(/\s/)[0];
 }
 
-export function MessageTimeline({ messages, scrollTop, onScrollChange, onReaction, onReply, onRetry }: Props) {
+export function MessageTimeline({ messages, scrollTop, onScrollChange, onReaction, onReply, onRetry, onDeleteMessage }: Props) {
   const viewportRef = useRef<HTMLElement>(null);
   const previousCountRef = useRef(0);
+  const syncedTopRef = useRef<number | null>(null);
   const wasNearBottomRef = useRef(true);
 
   // Sync scroll position when conversation/community changes or on initial mount
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
+    // Apply a stored position once: writing it back later would undo the jump to the newest message or cancel a scroll.
+    if (!viewport || scrollTop === syncedTopRef.current) return;
+    syncedTopRef.current = scrollTop;
     viewport.scrollTop = scrollTop;
   }, [messages, scrollTop]);
 
@@ -40,7 +44,7 @@ export function MessageTimeline({ messages, scrollTop, onScrollChange, onReactio
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const isLatestMessageFromMe = messages[messages.length - 1]?.author?.id === 'me';
+    const isLatestMessageFromMe = messages[messages.length - 1]?.isOwn;
     if (
       previousCountRef.current &&
       messages.length > previousCountRef.current &&
@@ -61,6 +65,7 @@ export function MessageTimeline({ messages, scrollTop, onScrollChange, onReactio
       className={styles.timeline}
       onScroll={(event) => {
         const el = event.currentTarget;
+        syncedTopRef.current = el.scrollTop;
         wasNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
         onScrollChange(el.scrollTop);
       }}
@@ -92,9 +97,13 @@ export function MessageTimeline({ messages, scrollTop, onScrollChange, onReactio
                 message={message}
                 isAdjacentReply={isAdjacentReply}
                 hasAdjacentReplyBelow={hasAdjacentReplyBelow}
+                isContinuation={
+                  !showDateDivider && !message.replyTo && previousMessage?.author.id === message.author.id
+                }
                 onReaction={onReaction}
                 onReply={onReply}
                 onRetry={onRetry}
+                onDeleteMessage={onDeleteMessage}
               />
             </div>
           );

@@ -3,7 +3,8 @@ import styles from './Home.module.css';
 
 export function HomeLoading() {
   return (
-    <div className={styles.home} role="status" aria-label="Loading dashboard">
+    <div className={styles.home} data-desktop role="status" aria-label="Loading dashboard">
+      <div className={styles.mobileSkeleton} aria-hidden="true" />
       <div className={styles.pageGrid}>
         <main className={styles.leftCol}>
           <div

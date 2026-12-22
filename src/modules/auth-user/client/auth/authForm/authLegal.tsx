@@ -12,7 +12,7 @@ export function AuthLegal() {
       </a>{' '}
       and{' '}
       <a
-        href="/privacy"
+        href="/policy"
         className={styles.link}
       >
         Privacy Policy

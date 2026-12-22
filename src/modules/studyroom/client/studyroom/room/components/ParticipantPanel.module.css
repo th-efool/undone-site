@@ -173,3 +173,62 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .row {
+    min-height: 60px;
+    padding: 8px 8px 8px 12px;
+    border-color: transparent;
+    border-radius: 16px;
+  }
+
+  .currentUserRow {
+    background: rgba(250, 235, 208, 0.1);
+  }
+
+  .info {
+    flex: 1 1 0;
+  }
+
+  .nameRow {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .name {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .youBadge,
+  .hostBadge,
+  .ownerBadge,
+  .modBadge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+
+  .youBadge {
+    border-color: transparent;
+    background: rgba(250, 235, 208, 0.16);
+    color: #faebd0;
+  }
+
+  .elapsed,
+  .publicGoal {
+    color: #a9a69e;
+    font-size: 14px;
+  }
+
+  .elapsed {
+    padding-right: 4px;
+  }
+
+  .aloneNotice {
+    border: 0;
+    background: none;
+    color: #a9a69e;
+    font-size: 15px;
+  }
+}

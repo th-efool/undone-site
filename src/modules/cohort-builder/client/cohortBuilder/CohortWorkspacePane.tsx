@@ -42,6 +42,8 @@ import {
 } from './stage-selectors';
 
 import { PublicationStageView } from './stages/PublicationStageView';
+import { usePhone } from './mobile/phone';
+import { QuestSteps, questStep } from './mobile/QuestHeader';
 
 /** Plain-language step names (the shared view model already uses learner-facing labels). */
 function stageDisplayLabel(stage: BuilderStage): string | undefined {
@@ -94,6 +96,7 @@ function InnerCohortWorkspacePane({
   onAskUndone,
   onReleased,
 }: CohortWorkspacePaneProps) {
+  const phone = usePhone();
   const drafts = useCohortDrafts();
   const interactionState = useInteractionState<CohortWorkspace>();
   const workspaceId =
@@ -142,6 +145,7 @@ function InnerCohortWorkspacePane({
       className={styles.rightPane}
       aria-label="Cohort builder"
     >
+      {phone && <QuestSteps current={questStep(viewModel.activeStage)} />}
       {!viewModel.invariants.valid && (
         <div
           data-testid="workspace-invariant-banner"

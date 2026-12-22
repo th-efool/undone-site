@@ -19,4 +19,3 @@
 @media (min-width: 1100px) { .peopleButton { display: none; } }
 @media (max-width: 1250px) { .hostBadge, .hostText { display: none; } }
 @media (max-width: 1000px) { .btnLabel { display: none; } .toolBtn { width: 44px; padding: 10px; } .avatarStack { display: none; } .peopleButton::after { content: '•••'; font-size: 16px; } }
-@media (max-width: 768px) { .topBar { padding: 14px 12px 0; gap: 8px; } .toolbar { gap: 5px; } .toolBtn { min-height: 42px; width: 38px; padding: 8px; border-radius: 10px; } .titleBadge { padding: 8px 12px; min-height: 42px; } .roomTitle { font-size: 16px; } .atmosphere { font-size: 10px; flex-wrap: wrap; gap: 5px; } .separator { margin: 0; } }

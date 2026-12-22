@@ -15,8 +15,8 @@ const colCssMap: Record<string, string> = {
   done:        'sqhq-col-done',
 };
 
-let nextColId = 100;
-let nextCardId = 10;
+/** Saved boards keep their ids, so a counter that restarts on reload would repeat them. */
+const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 const INITIAL_COLUMNS: Column[] = [
   { id: 'todo',       label: 'To Do'       },
@@ -193,7 +193,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
 
   /* ── Add column ── */
   const addColumn = () => {
-    const id = `col_${++nextColId}`;
+    const id = newId('col');
     setColumns((prev: any[]) => [...prev, { id, label: 'New Column' }]);
     // Start renaming immediately
     setEditingColId(id);
@@ -212,7 +212,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string, notes: any }) {
 
   /* ── Add card to column ── */
   const addCard = useCallback((colId: string) => {
-    const id = ++nextCardId;
+    const id = newId('card');
     const card = { id, column: colId, label: '', description: '', type: 'Task', priority: 'medium', updatedAt: new Date().toISOString(), isNew: true };
     setEditorCard(card);
     setEditorAnchor(null); // center-screen fallback

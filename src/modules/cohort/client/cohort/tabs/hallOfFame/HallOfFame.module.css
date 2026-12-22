@@ -345,13 +345,6 @@
     flex-direction: column;
   }
 }
-@media (max-width: 560px) {
-  .filters,
-  .grid,
-  .legendRows {
-    grid-template-columns: 1fr;
-  }
-}
 
 .page {
   gap: var(--cohort-panel-gap, 18px);
@@ -407,16 +400,6 @@
   align-self: start;
 }
 
-@media (max-width: 768px) {
-  .page {
-    padding: var(--mobile-page-padding, 16px);
-    gap: var(--mobile-section-gap, 16px);
-  }
-  .mainCard, .legends, .sideCard {
-    padding: var(--mobile-card-padding, 16px);
-  }
-}
-
 .emptyNotice {
   padding: 36px 20px;
   margin-top: 12px;
@@ -439,4 +422,3 @@
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
 }
-

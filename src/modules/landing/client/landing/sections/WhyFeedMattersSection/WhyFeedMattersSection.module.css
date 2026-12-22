@@ -42,7 +42,7 @@
   font-family: var(--ud-font-serif-display), Georgia, serif;
   font-weight: 700;
   font-style: italic;
-  color: #5123F5;
+  color: var(--lp-accent, #5123F5);
   white-space: nowrap;
 }
 
@@ -87,7 +87,7 @@
 
 .cardFeatured {
   background-color: #FFFFFF;
-  border: 2px solid #5528F6;
+  border: 2px solid var(--lp-accent, #5528F6);
   box-shadow: 0 22px 54px rgba(85, 40, 246, 0.14);
 }
 
@@ -114,7 +114,7 @@
 }
 
 .pillUndone {
-  background-color: #5222F6;
+  background-color: var(--lp-accent, #5222F6);
   color: #FFFFFF;
 }
 
@@ -233,7 +233,7 @@
 .playerFill {
   width: 4%;
   height: 100%;
-  background-color: #5528F6;
+  background-color: var(--lp-accent, #5528F6);
   border-radius: 9999px;
 }
 
@@ -245,7 +245,7 @@
   width: 9px;
   height: 9px;
   border-radius: 9999px;
-  background-color: #5528F6;
+  background-color: var(--lp-accent, #5528F6);
 }
 
 .playerTime {
@@ -364,8 +364,8 @@
 .undoneBox {
   flex: 1;
   margin: 16px 0 18px;
-  background-color: #F7F5FE;
-  border: 1px solid #E7E1FC;
+  background-color: var(--lp-tint, #F7F5FE);
+  border: 1px solid var(--lp-tint, #E7E1FC);
   border-radius: 14px;
   padding: 18px;
   display: flex;
@@ -377,7 +377,7 @@
 .playlistCard {
   width: 100%;
   background-color: #FFFFFF;
-  border: 1px solid #D9D0FB;
+  border: 1px solid var(--lp-line, #D9D0FB);
   border-radius: 12px;
   padding: 13px 14px 14px;
   box-sizing: border-box;
@@ -402,22 +402,22 @@
   width: 100%;
   height: 8px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #AA94FB 0%, #8568F8 100%);
+  background: linear-gradient(90deg, var(--lp-accent-soft, #AA94FB) 0%, var(--lp-accent-soft, #8568F8) 100%);
 }
 
 .stemConnector {
   width: 2px;
   height: 20px;
-  background-color: #6B42F6;
+  background-color: var(--lp-accent, #6B42F6);
 }
 
 .matchedPill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #EFEAFE;
-  border: 1.5px solid #8568F8;
-  color: #4A18D9;
+  background-color: var(--lp-tint, #EFEAFE);
+  border: 1.5px solid var(--lp-accent-soft, #8568F8);
+  color: var(--lp-accent, #4A18D9);
   border-radius: 9999px;
   padding: 5px 16px;
   font-size: 13.5px;
@@ -440,7 +440,7 @@
 
 .durationCard {
   background-color: #FFFFFF;
-  border: 1px solid #DDD6FC;
+  border: 1px solid var(--lp-line, #DDD6FC);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
@@ -481,19 +481,6 @@
 }
 
 @media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-
-  .heading {
-    font-size: 30px;
-  }
-
-  .subtitle {
-    font-size: 16.5px;
-  }
-
   .grid {
     grid-template-columns: 1fr;
     max-width: 100%;
@@ -510,5 +497,13 @@
   .summaryBox,
   .undoneBox {
     padding: 16px;
+  }
+
+  .slideGrid > :nth-child(n + 9) {
+    display: none;
+  }
+
+  .playerTime {
+    font-size: 13px;
   }
 }

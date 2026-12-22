@@ -21,13 +21,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  .section {
-    min-height: auto;
-    padding: 3.5rem 1.25rem;
-  }
-}
-
 .container {
   max-width: 1264px;
   margin: 0 auto;
@@ -40,9 +33,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #EAE4FD;
-  border: 1px solid #C8B8FA;
-  color: #4D15F8;
+  background-color: var(--lp-tint, #EAE4FD);
+  border: 1px solid var(--lp-line, #C8B8FA);
+  color: var(--lp-accent, #4D15F8);
   font-size: 13px;
   font-weight: 800;
   text-transform: uppercase;
@@ -73,7 +66,7 @@
 }
 
 .accent {
-  color: #4D15F8;
+  color: var(--lp-accent, #4D15F8);
   font-weight: 800;
   font-style: italic;
 }
@@ -197,7 +190,7 @@
   width: 68px;
   height: 50px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #E2DAFF 0%, #CBBDFC 100%);
+  background: linear-gradient(135deg, var(--lp-tint, #E2DAFF) 0%, var(--lp-line, #CBBDFC) 100%);
   box-shadow: 0 0 24px rgba(140, 108, 252, 0.38);
   display: flex;
   align-items: center;
@@ -217,7 +210,7 @@
   width: 54%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #6E3CF8 0%, #9668FF 100%);
+  background: linear-gradient(90deg, var(--lp-accent, #6E3CF8) 0%, var(--lp-accent-soft, #9668FF) 100%);
 }
 
 .courseTitle {
@@ -265,7 +258,7 @@
   height: 14px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background-color: #5222F6;
+  background-color: var(--lp-accent, #5222F6);
   border: 3px solid #FFFFFF;
   box-shadow: 0 0 0 4px rgba(82, 34, 246, 0.2), 0 4px 12px rgba(82, 34, 246, 0.35);
   box-sizing: content-box;
@@ -279,14 +272,14 @@
   height: 10px;
   transform: translate(50%, -50%);
   border-radius: 50%;
-  background-color: #8B6EF9;
+  background-color: var(--lp-accent-soft, #8B6EF9);
   pointer-events: none;
 }
 
 .targetDotActive {
   width: 12px;
   height: 12px;
-  background-color: #5222F6;
+  background-color: var(--lp-accent, #5222F6);
   border: 2.5px solid #FFFFFF;
   box-shadow: 0 0 0 3px rgba(82, 34, 246, 0.18);
   box-sizing: content-box;
@@ -315,7 +308,7 @@
 }
 
 .capsuleHighlighted {
-  border: 2px solid #5B32F6;
+  border: 2px solid var(--lp-accent, #5B32F6);
   box-shadow: 0 10px 28px rgba(91, 50, 246, 0.14);
 }
 
@@ -348,7 +341,7 @@
 
 .capsuleMetaAccent {
   font-weight: 600;
-  color: #4D15F8;
+  color: var(--lp-accent, #4D15F8);
 }
 
 /* Keep 140px+ Bezier fan-out room on 1024px-1200px screens */
@@ -404,15 +397,6 @@
 
 /* Mobile */
 @media (max-width: 767px) {
-  .heading {
-    font-size: 30px;
-    line-height: 1.15;
-  }
-
-  .subtitle {
-    font-size: 16px;
-  }
-
   .board {
     margin-top: 28px;
     padding: 22px 16px;
@@ -438,12 +422,24 @@
     gap: 12px;
   }
 
-  .iconBadge {
-    width: 44px;
-    height: 44px;
-  }
-
   .capsuleText {
     font-size: 14px;
+  }
+
+  .courseCard,
+  .iconBadge {
+    background-color: #08143d;
+    box-shadow: none;
+  }
+
+  .iconBadge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .capsule {
+    gap: 10px;
+    padding-right: 12px;
+    box-shadow: none;
   }
 }

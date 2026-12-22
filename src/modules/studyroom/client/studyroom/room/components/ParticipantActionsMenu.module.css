@@ -43,6 +43,10 @@
   gap: 2px;
 }
 
+.menuTitle {
+  display: none;
+}
+
 .menuItem {
   display: flex;
   align-items: center;
@@ -80,4 +84,64 @@
 .disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .triggerBtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #f5f1ea;
+  }
+
+  .triggerBtn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* An action sheet: a dropdown would be cut off by the scrolling people list. */
+  .dropdown {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    left: 12px;
+    gap: 4px;
+    padding: 12px;
+    border-radius: 22px;
+    background: #21242d;
+    box-shadow: 0 0 0 100vmax rgba(4, 5, 8, 0.6);
+  }
+
+  /* Catches taps outside the menu so they do not land on the list behind it. */
+  .dropdown::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .menuTitle {
+    display: block;
+    margin: 0;
+    padding: 6px 12px 8px;
+    overflow: hidden;
+    color: #a9a69e;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menuItem {
+    gap: 14px;
+    min-height: 50px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  .menuItem svg {
+    width: 20px;
+    height: 20px;
+  }
 }

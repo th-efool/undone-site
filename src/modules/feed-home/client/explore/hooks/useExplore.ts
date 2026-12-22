@@ -5,7 +5,7 @@ import type { ArticlePreview } from '../models';
 import type { ExploreModel } from '../models';
 
 export function useExplore() {
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['explore'],
     queryFn: async () => exploreRepository.getExplore(),
     initialData: () => exploreRepository.getInitialExplore(),
@@ -70,6 +70,9 @@ export function useExplore() {
     hasMoreFreshDiscoveries,
     isLoadingMoreFreshDiscoveries: isLoadingMore,
     loading: isLoading as boolean,
+    refreshing: isFetching,
+    refreshFailed: isError,
+    refresh: refetch,
   };
 }
 

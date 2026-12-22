@@ -50,16 +50,38 @@
 
 @media (max-width: 768px) {
   .tabs {
+    flex: none;
+    gap: 4px;
+    margin-top: 0;
+    padding: 0 12px 4px;
     overflow-x: auto;
-    flex-wrap: nowrap;
+    border-bottom: 0;
     scrollbar-width: none;
-    /* F4: Right-edge gradient fade to indicate more content */
-    mask-image: linear-gradient(to right, transparent 0%, #000 calc(100% - 48px), #fff);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 calc(100% - 48px), #fff);
+  }
+  /* One channel needs no switcher: the header already names it */
+  .tabs:not(:has(button + button)) {
+    display: none;
   }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button {
     flex-shrink: 0;
-    min-height: 40px;
+    height: 40px;
+    padding: 0 12px;
+    color: var(--message-text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .tabs button:hover,
+  .tabs .active {
+    color: var(--message-text-primary);
+  }
+  .active::after {
+    inset: 4px 0;
+    height: auto;
+    background: var(--message-brand-soft);
+  }
+  .badge {
+    color: var(--message-on-out);
   }
 }

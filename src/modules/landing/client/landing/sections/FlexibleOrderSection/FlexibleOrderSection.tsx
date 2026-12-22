@@ -125,11 +125,11 @@ function BrushUnderlineSvg() {
     >
       <path
         d="M4 14.2C88 8.4 222 4.6 354 7.8C356.5 7.9 357 9.4 353.5 9.8C234 8.2 104 11.2 7.5 16.5C3.5 16.7 1.2 14.4 4 14.2Z"
-        fill="#542CF6"
+        fill="var(--lp-accent, #542CF6)"
       />
       <path
         d="M24 15.6C125 10.6 244 8.1 339 9.7"
-        stroke="#7C5DFA"
+        stroke="var(--lp-accent-soft, #7C5DFA)"
         strokeWidth="1.6"
         strokeLinecap="round"
         opacity="0.65"
@@ -148,14 +148,14 @@ function JumpArcSvg() {
     >
       <path
         d="M3 56C56 4 210 2 276 36"
-        stroke="#5324F6"
+        stroke="var(--lp-accent, #5324F6)"
         strokeWidth="2.5"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
       <path
         d="M267.5 36.5L277.5 37L272.5 28"
-        stroke="#5324F6"
+        stroke="var(--lp-accent, #5324F6)"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"

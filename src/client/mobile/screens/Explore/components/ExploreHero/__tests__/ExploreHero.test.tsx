@@ -9,16 +9,16 @@ describe('ExploreHero', () => {
     cleanup();
   });
 
-  it('renders the explore banner image with priority and fetchPriority', () => {
-    render(<ExploreHero />);
-    const banner = screen.getByAltText('Explore Banner');
-    expect(banner).toBeTruthy();
-    expect(banner.getAttribute('fetchpriority')).toBe('high');
+  it('loads the hero art first and hides it from screen readers', () => {
+    const { container } = render(<ExploreHero />);
+    const art = container.querySelector('img');
+    expect(art?.getAttribute('fetchpriority')).toBe('high');
+    expect(art?.getAttribute('alt')).toBe('');
   });
 
-  it('renders the headline text', () => {
+  it('renders the headline and supporting line', () => {
     render(<ExploreHero />);
-    expect(screen.getByText('SINK DOWN')).toBeTruthy();
-    expect(screen.getByText('THE RABBIT HOLE.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /sink down\s*the rabbit hole/i })).toBeTruthy();
+    expect(screen.getByText('See how far your curiosity takes you.')).toBeTruthy();
   });
 });

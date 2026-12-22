@@ -1,81 +1,79 @@
 .mobileNav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  top: auto;
+  inset: auto 0 0;
   z-index: 1000;
-
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-around;
-
-  width: 100%;
-  height: calc(56px + env(safe-area-inset-bottom, 0px));
-  padding: 2px var(--space-2);
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
-
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #fbf7f0;
   border-top: 1px solid var(--ud-color-border-subtle, var(--color-border));
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.04);
-
   transition: transform var(--duration-fast, 200ms) var(--ease-standard, ease);
 }
 
 .navigation {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  justify-content: space-around;
-  width: 100%;
   height: 100%;
 }
 
 .navItem {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px 8px;
-  color: var(--color-text-muted, #64748b);
-  text-decoration: none;
-  font-size: 11px;
-  font-weight: 500;
-  border-radius: 8px;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #7a8299;
+  transition: color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.navItem:hover,
-.navItem:focus-visible {
-  color: var(--color-text-primary, #0f172a);
+.navItem:focus-visible,
+.playItem:focus-visible {
+  outline: 2px solid var(--ud-color-brand, #4f46e5);
+  outline-offset: 2px;
 }
 
 .active {
-  color: var(--ud-color-brand, var(--color-accent, #4f46e5));
+  color: #08143d;
 }
 
-.keyboardHidden {
-  transform: translateY(100%);
+.playItem {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: #08143d;
+  color: #fbf7f0;
+  box-shadow: 0 4px 12px rgba(8, 20, 61, 0.2);
+  transition: transform 120ms ease;
+}
+
+.playItem:active {
+  transform: scale(0.94);
+}
+
+.keyboardHidden,
+:global(body[data-mobile-nav='hidden']) .mobileNav {
+  transform: translateY(150%);
 }
 
 .darkNav {
-  background: rgba(0, 0, 0, 0.95);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.7);
+  background: #08090c;
+  border-top-color: rgba(245, 241, 234, 0.07);
 }
 
 .darkNav .navItem {
-  color: #94a3b8;
-}
-
-.darkNav .navItem:hover {
-  color: #f8fafc;
+  color: #85827b;
 }
 
 .darkNav .active {
-  color: #818cf8;
+  color: #f5f1ea;
+}
+
+.darkNav .playItem {
+  background: #f5f1ea;
+  color: #08090c;
+  box-shadow: 0 0 18px rgba(245, 241, 234, 0.12);
 }

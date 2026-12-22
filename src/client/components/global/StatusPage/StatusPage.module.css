@@ -1,0 +1,61 @@
+.page {
+  --status-bg: #fbf7f0;
+  --status-ink: #08143d;
+  --status-soft: #5b678a;
+
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px calc(48px + env(safe-area-inset-bottom, 0px));
+  background: var(--status-bg);
+  color: var(--status-ink);
+  text-align: center;
+}
+
+:global(html[data-theme='dark']) .page {
+  --status-bg: #08090c;
+  --status-ink: #f5f1ea;
+  --status-soft: #9a978f;
+}
+
+.art {
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+}
+
+.page h1 {
+  margin: 20px 0 8px;
+  color: inherit;
+  font-family: var(--font-playfair-display), serif;
+  font-size: clamp(30px, 8vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.page p {
+  max-width: 34ch;
+  margin: 0 0 28px;
+  color: var(--status-soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.page a,
+.page button {
+  display: inline-grid;
+  place-items: center;
+  height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--status-ink);
+  color: var(--status-bg);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}

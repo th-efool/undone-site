@@ -1,0 +1,418 @@
+/* Rendered only below 768px, so no media query is needed here. */
+.stage {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  color: #fff;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+.stage button:focus-visible {
+  outline: 2px solid #faebd0;
+  outline-offset: 2px;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 4px 0;
+}
+
+.iconBtn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+
+.title {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: inherit;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.presence {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 2px 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.avatars {
+  display: flex;
+  text-shadow: none;
+}
+
+.avatars > * + * {
+  margin-left: -9px;
+}
+
+.sprintPill {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  height: 44px;
+  margin-top: 12px;
+  padding: 0 6px 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: rgba(20, 22, 32, 0.78);
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 14px;
+  text-shadow: none;
+}
+
+.sprintPill strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sprintState {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 600;
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+/* Spacers keep the clock in the upper middle and the goal in the lower third at any height. */
+.center::before {
+  content: '';
+  flex: 1.95;
+}
+
+.center::after {
+  content: '';
+  flex: 1.3;
+}
+
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.clock {
+  font-size: 74px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.phaseBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  margin-top: 2px;
+  padding: 0 12px 0 34px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.phaseBtn svg {
+  opacity: 0.75;
+}
+
+.rounds {
+  display: flex;
+  gap: 10px;
+}
+
+.rounds > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+}
+
+.rounds > .roundLit {
+  background: #faebd0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  text-shadow: none;
+}
+
+.roundBtn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 22, 32, 0.78);
+  color: #f5f1ea;
+}
+
+.roundBtn:disabled {
+  color: rgba(245, 241, 234, 0.4);
+}
+
+.primaryBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 128px;
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 27px;
+  background: #faebd0;
+  color: #12141c;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.primaryBtn:active,
+.roundBtn:active {
+  transform: scale(0.96);
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(76%, 340px);
+  min-height: 52px;
+  margin-top: clamp(24px, 11dvh, 104px);
+  padding: 8px 14px 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 27px;
+  background: rgba(28, 28, 38, 0.8);
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-shadow: none;
+}
+
+.goal svg {
+  flex: none;
+}
+
+.goalText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Swiping up on the dock opens Tasks. */
+.dock::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: calc(50% - 16px);
+  width: 32px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(245, 241, 234, 0.45);
+}
+
+.dock {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  touch-action: none;
+  padding: 28px 8px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px 28px 0 0;
+  background: rgba(22, 24, 34, 0.94);
+  text-shadow: none;
+}
+
+.dockItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #e6e3dd;
+  font: inherit;
+  font-size: 12px;
+}
+
+.dockIcon {
+  position: relative;
+  display: grid;
+}
+
+.unread {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #161822;
+  border-radius: 50%;
+  background: #faebd0;
+}
+
+/* Sheet contents */
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(245, 241, 234, 0.05);
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+
+.menuLabel {
+  flex: 1;
+}
+
+.menuNote {
+  color: #a9a69e;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.radio {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #9a978f;
+  border-radius: 50%;
+}
+
+[aria-checked='true'] > .radio {
+  border: 6px solid #faebd0;
+}
+
+.danger {
+  margin-top: 8px;
+  color: #ff9a8d;
+}
+
+.hint,
+.about {
+  margin: 0;
+  color: #a9a69e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.about strong {
+  display: block;
+  color: #f5f1ea;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.inviteBtn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 52px;
+  border: 0;
+  border-radius: 26px;
+  background: #faebd0;
+  color: #12141c;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* RoomBans has no styles of its own. */
+.bans button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(245, 241, 234, 0.08);
+  color: #f5f1ea;
+  font: inherit;
+  font-size: 15px;
+}
+
+.bans p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 0;
+  color: #a9a69e;
+  font-size: 15px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

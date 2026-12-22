@@ -20,6 +20,10 @@
   align-items: start;
 }
 
+.mobileSkeleton {
+  display: none;
+}
+
 .leftCol {
   display: flex;
   flex-direction: column;
@@ -203,6 +207,35 @@
   .searchBar {
     width: 100%;
     margin-bottom: 0;
+  }
+
+  /* The server always renders the desktop tree. DashboardShell hides it on phones, which see this skeleton until the mobile tree mounts. */
+  .home[data-desktop] {
+    padding: 0;
+    background: #fbf7f0;
+  }
+
+  .home[data-desktop] > .pageGrid {
+    display: none;
+  }
+
+  .mobileSkeleton {
+    display: block;
+    visibility: visible;
+    height: 100dvh;
+    background:
+      linear-gradient(#eceae8 0 0) 20px 396px / calc(100% - 40px) 44px no-repeat,
+      linear-gradient(#eceae8 0 0) 20px 480px / 45% 28px no-repeat,
+      linear-gradient(#eceae8 0 0) 20px 528px / calc(100% - 40px) 240px no-repeat;
+  }
+
+  .mobileSkeleton::before {
+    content: '';
+    display: block;
+    height: calc(356px + env(safe-area-inset-top, 0px));
+    margin: 0 8px;
+    border-radius: 0 0 28px 28px;
+    background: #08143d;
   }
 }
 

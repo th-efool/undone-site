@@ -1,0 +1,44 @@
+.field {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  flex: none;
+  padding-left: 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #15171d;
+  color: #9a978f;
+}
+
+.field:focus-within {
+  border-color: #4f6bff;
+}
+
+.field svg {
+  flex: none;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 16px 0 12px;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font-size: 16px;
+}
+
+.field input::placeholder {
+  color: #9a978f;
+}
+
+.field button {
+  display: grid;
+  width: 48px;
+  height: 46px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+}

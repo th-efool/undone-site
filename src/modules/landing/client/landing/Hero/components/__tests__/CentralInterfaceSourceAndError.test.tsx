@@ -10,6 +10,9 @@ vi.mock('next/navigation', () => ({
 import { CentralInterface } from '../CentralInterface';
 import { saveIntakeDraft } from '@/src/modules/cohort-builder/client/cohortBuilder/intake-draft';
 
+// jsdom has no matchMedia; the prompt bar reads it to pick the phone layout.
+window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+
 describe('CentralInterface Source Text & Error Banner UI (ISSUE-25)', () => {
   beforeEach(() => {
     sessionStorage.clear();

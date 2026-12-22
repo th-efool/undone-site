@@ -12,6 +12,7 @@ import { stageSuggestions } from './chat-suggestions';
 import { buildVariedSearchSummary } from './chat-progress-variations';
 import type { EntityRef } from 'interaction-builder/core';
 import styles from './CohortBuilder.module.css';
+import { usePhone } from './mobile/phone';
 import { SearchingHero } from './components/SearchingHero';
 import { ProcessingChecklist } from './stages/ProcessingChecklist';
 import dynamic from 'next/dynamic';
@@ -182,6 +183,7 @@ interface SendFailure {
 }
 
 export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: ChatPaneProps) {
+  const phone = usePhone();
   const messages = useWorkspaceMessages();
   const sendMessage = useSendMessage();
   const dispatchAction = useDispatchAction<CohortAction>();
@@ -241,7 +243,7 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [input]);
+  }, [input, phone]);
 
   useEffect(() => {
     if (isInitialMount.current) {
@@ -493,7 +495,10 @@ export function ChatPane({ attachedEntity, onClearAttachedEntity, layout }: Chat
     </div>
   );
 
-  const placeholder = step === 'chat'
+  // Longer hints wrap to three lines on a phone.
+  const placeholder = phone
+    ? 'Ask, or paste a link'
+    : step === 'chat'
     ? 'What do you want to learn? Ask a question, explore topics, or paste links...'
     : step === 'recommendations'
     ? 'Describe what you want to learn...'

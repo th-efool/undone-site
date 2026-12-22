@@ -75,3 +75,23 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .toastContainer {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    bottom: auto;
+    width: calc(100vw - 32px);
+  }
+
+  .toast {
+    padding: 6px 6px 6px 16px;
+    border-radius: 16px;
+    font-size: 15px;
+  }
+
+  .dismissBtn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}

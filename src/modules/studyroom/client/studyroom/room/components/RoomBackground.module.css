@@ -66,3 +66,22 @@
   pointer-events: none;
   transition: background-color 0.4s ease-in-out;
 }
+
+@media (max-width: 768px) {
+  /* Phones show a narrow slice of the landscape art and put bare text on it. */
+  .image img {
+    object-position: var(--focal-narrow) !important;
+  }
+
+  .baseScrim {
+    background:
+      radial-gradient(ellipse 80% 30% at 50% 40%, rgba(6, 8, 16, 0.5), transparent),
+      linear-gradient(
+        to bottom,
+        rgba(6, 8, 16, 0.72) 0%,
+        rgba(6, 8, 16, 0.36) 16%,
+        rgba(6, 8, 16, 0.36) 66%,
+        rgba(6, 8, 16, 0.7) 100%
+      );
+  }
+}

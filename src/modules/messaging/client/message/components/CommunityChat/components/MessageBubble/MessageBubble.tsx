@@ -1,8 +1,10 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { Copy, MoreHorizontal, Reply, SmilePlus } from 'lucide-react';
+import { Check, Copy, MoreHorizontal, Reply, RotateCcw, SmilePlus, Trash2 } from 'lucide-react';
+import { reactionEmojis } from '../../../../constants';
+import { useLongPress } from '../../../../hooks/useLongPress';
 import { CommunityMessage } from '../../../../models';
-import { ContextMenu } from '../../../shared';
+import { ChatAvatar, ContextMenu } from '../../../shared';
 import { AvatarConnector } from '../AvatarConnector/AvatarConnector';
 import { InReplyTo } from '../InReplyTo/InReplyTo';
 import { MessageAttachment } from '../MessageAttachment/MessageAttachment';
@@ -11,29 +13,20 @@ import { ReplyPreview } from '../ReplyPreview/ReplyPreview';
 import styles from './MessageBubble.module.css';
 
 const quickEmojis = ['❤️', '👍', '🔥'];
-const fullEmojiRepository = [
-  '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '🥹', '😊',
-  '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙',
-  '😋', '😛', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🤩', '🥳',
-  '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '😣', '😖', '😫',
-  '😩', '🥺', '😢', '😭', '😤', '😠', '😡', '🤬', '🤯', '😳',
-  '😱', '😨', '😰', '😥', '😓', '🤗', '🫡', '🤔', '🤭', '🫢',
-  '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💖',
-  '💗', '💓', '💞', '💕', '🔥', '✨', '⭐', '🌟', '💥', '💯',
-  '👍', '👎', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✌️', '🤞',
-  '🤟', '🤘', '🤙', '🖐️', '✋', '👌', '🎯', '🚀', '🎉', '💡',
-];
 
 interface Props {
   message: CommunityMessage;
   isAdjacentReply?: boolean;
   hasAdjacentReplyBelow?: boolean;
+  /** Follows a message from the same person: the mobile layout drops the repeated avatar and name */
+  isContinuation?: boolean;
   onReaction(messageId: string, emoji: string): void;
   onReply?(messageId: string, senderName: string, previewText: string, senderAvatar?: string): void;
   onRetry?(messageId: string): void;
+  onDeleteMessage?(messageId: string): void;
 }
 
-export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentReplyBelow = false, onReaction, onReply, onRetry }: Props) {
+export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentReplyBelow = false, isContinuation = false, onReaction, onReply, onRetry, onDeleteMessage }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [cardHovered, setCardHovered] = useState(false);
@@ -42,6 +35,10 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
     e.preventDefault();
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
+
+  const longPress = useLongPress((point) => setContextMenu(point));
+  const isDeleted = message.badge === 'deleted';
+  const isDelivered = (message.status ?? 'sent') === 'sent' && !isDeleted;
 
   const handleCopy = () => {
     if (message.body) {
@@ -69,7 +66,13 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
   return (
     <article
       id={`msg-${message.id}`}
-      className={`${styles.message} ${isAdjacentReply ? styles.adjacentReply : ''}`}
+      className={[
+        styles.message,
+        isAdjacentReply && styles.adjacentReply,
+        message.isOwn && styles.own,
+        isContinuation && styles.continuation,
+        isDeleted && styles.deleted,
+      ].filter(Boolean).join(' ')}
       onContextMenu={handleContextMenu}
     >
       <div className={styles.avatarWrap}>
@@ -85,10 +88,11 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
           </>
         )}
         <Image width={400} height={300} className={styles.avatar} src={message.author.avatar} alt=""  />
+        <ChatAvatar src={message.author.avatar} name={message.author.name} />
         {hasAdjacentReplyBelow && <AvatarConnector type="bottom" />}
       </div>
 
-      <div className={styles.content}>
+      <div className={styles.content} {...longPress}>
         {/* Non-adjacent reply inline reference row (aligned with top 20px faded avatar) */}
         {message.replyTo && !isAdjacentReply && (
           <InReplyTo
@@ -126,11 +130,14 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
               ⚠️ Failed {onRetry ? '(retry)' : ''}
             </button>
           )}
+          {message.isOwn && isDelivered && <Check size={14} className={styles.sentIcon} aria-label="Sent" />}
         </div>
 
-        {message.body && <p>{message.body}</p>}
+        <div className={styles.body}>
+          {message.body && <p>{message.body}</p>}
 
-        {message.attachment && <MessageAttachment attachment={message.attachment} />}
+          {message.attachment && <MessageAttachment attachment={message.attachment} />}
+        </div>
 
         {message.reactions && (
           <ReactionBar reactions={message.reactions} onReaction={react} />
@@ -173,7 +180,7 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
                 <button type="button" onClick={() => setPickerOpen(false)}>×</button>
               </div>
               <div className={styles.pickerGrid}>
-                {fullEmojiRepository.map((emoji) => (
+                {reactionEmojis.map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
@@ -218,11 +225,14 @@ export function MessageBubble({ message, isAdjacentReply = false, hasAdjacentRep
           items={[
             ...(onReply ? [{ label: 'Reply', icon: <Reply size={16} />, onClick: () => onReply?.(message.id, message.author.name, message.body || '', message.author.avatar) }] : []),
             ...(message.body ? [{ label: 'Copy', icon: <Copy size={16} />, kbd: '⌘C', onClick: handleCopy }] : []),
-            { label: 'React', icon: <SmilePlus size={16} />, onClick: () => setPickerOpen(true) },
+            { label: 'React', only: 'desktop', icon: <SmilePlus size={16} />, onClick: () => setPickerOpen(true) },
+            ...(onRetry && message.status === 'failed' ? [{ label: 'Try again', only: 'mobile' as const, icon: <RotateCcw size={16} />, onClick: () => onRetry(message.id) }] : []),
+            ...(onDeleteMessage && message.isOwn && isDelivered ? [{ label: 'Delete', only: 'mobile' as const, danger: true, icon: <Trash2 size={16} />, onClick: () => onDeleteMessage(message.id) }] : []),
           ]}
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
+          onReact={isDelivered ? react : undefined}
         />
       )}
     </article>
