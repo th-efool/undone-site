@@ -1,7 +1,8 @@
-/* --u is one pixel of a 1440 by 900 design; upright, of a 390 by 720 one. --y* are the places the two designs do not share. */
+/* --u is one pixel of a 1440 by 900 design; upright, of a 390 by 720 one. --y* are the places the two designs do not share.
+   The audience sits on the bottom edge, so the hall grows when the browser bar folds away. */
 .hall { --bar: #3d1731; --u: min(100vw / 1440, 100svh / 900); --out: cubic-bezier(0.16, 1, 0.3, 1); --gold: #eeb33b; --cream: #fbf3e2; --ink: #0b1640;
   --open: 0.36; --size: 46; --wide: 700; --screen-y: 158; --bar-from: 572; --bar-to: 180; --phone-y: 221; --phone-w: 262; --phone-h: calc(516 * var(--u) + var(--spare) * 0.5); --spare: calc(100svh - 900 * var(--u)); --drop: calc(var(--spare) * 0.2);
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 42%, #4a2036, #241026 58%, #12091a); color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; isolation: isolate; }
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 42%, #4a2036, #241026 58%, #12091a); color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; isolation: isolate; }
 .hall p, .hall h2 { margin: 0; color: inherit; }
 
 /* ---------- the words, always in the same place ---------- */
