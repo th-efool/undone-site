@@ -17,7 +17,7 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'test-user-123' } }, status: 'authenticated' }),
 }));
 
-import { LearningPromptBar } from '../LearningPromptBar';
+import { LearningPromptBar, type LearningPromptBarHandle } from '../LearningPromptBar';
 import { readIntakeDraft, saveIntakeDraft } from '@/src/modules/cohort-builder/client/cohortBuilder/intake-draft';
 
 describe('LearningPromptBar Component (Unit B)', () => {
@@ -143,6 +143,27 @@ describe('LearningPromptBar Component (Unit B)', () => {
     });
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/quest/build/ws-slow-1'));
     expect(posts()).toHaveLength(1);
+  });
+
+  it('a picked goal never brings up the keyboard on a touch screen, but still puts the cursor there with a mouse', () => {
+    const box = React.createRef<LearningPromptBarHandle>();
+    render(<LearningPromptBar ref={box} />);
+    const input = screen.getByLabelText<HTMLTextAreaElement>('What do you want to learn about?');
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
+    act(() => box.current!.setPrompt('Guitar, finally'));
+    expect(input.value).toBe('Guitar, finally');
+    expect(document.activeElement).not.toBe(input);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    act(() => box.current!.setPrompt('Everything about space'));
+    expect(document.activeElement).toBe(input);
+    vi.unstubAllGlobals();
+  });
+
+  it('an empty box sends the example it is showing', async () => {
+    const onSubmit = vi.fn();
+    render(<LearningPromptBar suggestion="Guitar, finally" onSubmit={onSubmit} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Begin journey/i })); });
+    expect(onSubmit).toHaveBeenCalledWith('Guitar, finally');
   });
 
   it('Enter submits in the selected mode; Shift+Enter inserts a newline', async () => {

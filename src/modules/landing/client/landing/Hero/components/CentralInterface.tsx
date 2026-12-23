@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { LearningPromptBar, type LearningPromptBarHandle } from '@/src/client/components/global/LearningPromptBar';
 import Image from 'next/image';
 import { Play } from 'lucide-react';
@@ -13,13 +13,28 @@ export interface CentralInterfaceProps {
   /** The world on screen, and the goal being typed into the empty box. */
   at?: number;
   typed?: string;
-  onChoose?: (world: number) => void;
+  onChoose?: (world: number, button: HTMLElement) => void;
   onType?: (text: string) => void;
 }
 
 export function CentralInterface({ at = 0, typed = WORLDS[0].goal, onChoose, onType }: CentralInterfaceProps) {
   const { id, finds } = WORLDS[at];
   const prompt = useRef<LearningPromptBarHandle>(null);
+  const asks = useRef<HTMLDivElement>(null);
+  // While an example is still being typed, the world on screen is the one before it.
+  const typing = typed.replace('|', '');
+  const named = typing.length > 2 ? WORLDS.findIndex(({ goal }) => goal.startsWith(typing)) : -1;
+  /** The place the box is naming. It answers at once, even while the painting of it is still on its way. */
+  const asked = named < 0 ? at : named;
+
+  // On a phone the places run off the side, so the one you are in is brought to the middle.
+  useEffect(() => {
+    const row = asks.current;
+    const button = row?.children[asked] as HTMLElement | undefined;
+    if (!row || !button || row.scrollWidth <= row.clientWidth) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollTo({ left: button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2, behavior: still ? 'instant' : 'smooth' });
+  }, [asked]);
 
   return (
     <div className={styles.heroContent}>
@@ -37,12 +52,12 @@ export function CentralInterface({ at = 0, typed = WORLDS[0].goal, onChoose, onT
       <p className={styles.subtitle}>Drop in a book, a playlist or just an obsession. It comes back as a feed you can’t put down.</p>
 
       <div className={styles.prompt} onInput={(event) => onType?.((event.target as HTMLTextAreaElement).value ?? '')}>
-        <LearningPromptBar ref={prompt} placeholder={typed} />
+        <LearningPromptBar ref={prompt} placeholder={typed} suggestion={WORLDS[asked].goal} />
       </div>
 
-      <div className={styles.asks} role="group" aria-label="Places to start">
+      <div ref={asks} className={styles.asks} role="group" aria-label="Places to start">
         {WORLDS.map(({ id, goal }, index) => (
-          <button key={id} type="button" data-on={index === at || undefined} onClick={() => { prompt.current?.setPrompt(goal); onChoose?.(index); }}>
+          <button key={id} type="button" data-on={index === asked || undefined} aria-pressed={index === asked} onClick={(event) => { prompt.current?.setPrompt(goal); onChoose?.(index, event.currentTarget); }}>
             {goal}
           </button>
         ))}

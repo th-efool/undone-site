@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { ChoosingSection, DayStorySection, GoodPartsSection, NeighboursSection, PileSection } from '..';
-import { BEATS, PHONES, beatAt, pieceBeat, restOf } from '../DayStorySection/beats';
+import { BEATS, beatAt, pieceBeat, restOf } from '../DayStorySection/beats';
 import { SCENES } from '../DayStorySection/story';
 
 class Observer { observe() {} unobserve() {} disconnect() {} }
@@ -26,9 +26,8 @@ describe('the story in beats', () => {
   it('lands every beat on its own resting place and shows each moment before its piece', () => {
     BEATS.forEach((_, beat) => expect(beatAt(restOf(beat))).toBe(beat));
     expect([beatAt(-1), beatAt(2)]).toEqual([0, BEATS.length - 1]);
-    SCENES.slice(1).forEach(({ id }, index) => {
+    SCENES.slice(1).forEach((_, index) => {
       expect(BEATS[pieceBeat(index + 1) - 1]).toEqual({ kind: 'place', scene: index + 1 });
-      expect(PHONES[id]).toHaveLength(2);
     });
   });
 });

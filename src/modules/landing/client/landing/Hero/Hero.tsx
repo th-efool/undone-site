@@ -44,6 +44,13 @@ export function Hero() {
   const { scrollYProgress } = useScroll({ target: frame, offset: ['start start', 'end start'] });
   const sink = useTransform(scrollYProgress, [0, 1], ['0%', '16%']);
 
+  /** The new world opens from under the finger, because that is where the eye is. */
+  const enter = (index: number, button: HTMLElement) => {
+    const [hero, place] = [frame.current!.getBoundingClientRect(), button.getBoundingClientRect()];
+    frame.current!.style.setProperty('--from', `${Math.round(place.left + place.width / 2 - hero.left)}px ${Math.round(place.top + place.height / 2 - hero.top)}px`);
+    choose(index);
+  };
+
   /** A picture that failed counts as arrived too: the sky behind it is still there. */
   const here = (index: number) => ({ onLoad: () => arrived(index), onError: () => arrived(index) });
 
@@ -74,7 +81,7 @@ export function Hero() {
 
       <HeaderNav onDark={tone === 'dark'} />
       <div ref={root} className={styles.middle} id="explore">
-        <CentralInterface at={at} typed={typed} onChoose={choose} onType={follow} />
+        <CentralInterface at={at} typed={typed} onChoose={enter} onType={follow} />
       </div>
       <div className={styles.quests}>
         <p>or fall down one with other people</p>

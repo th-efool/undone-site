@@ -51,6 +51,8 @@ export interface LearningPromptBarProps {
   onChange?: (val: string) => void;
   onSubmit?: (val: string) => void;
   placeholder?: string;
+  /** What an empty box sends: the example it is showing. */
+  suggestion?: string;
   'aria-label'?: string;
   ariaLabel?: string;
   className?: string;
@@ -126,6 +128,9 @@ interface IntakeAlert {
   retryable: boolean;
 }
 
+/** On a touch screen a cursor brings the keyboard up over the page, so only the visitor's own tap on the box may do that. */
+const typesByTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
 const onResize = (onChange: () => void) => {
   window.addEventListener('resize', onChange);
   return () => window.removeEventListener('resize', onChange);
@@ -139,6 +144,7 @@ export const LearningPromptBar = React.memo(
       onChange: controlledOnChange,
       onSubmit: customOnSubmit,
       placeholder: customPlaceholder,
+      suggestion,
       className,
       maxWidth,
       autoFocus = false,
@@ -244,7 +250,7 @@ export const LearningPromptBar = React.memo(
       handleQueryChange(template.prompt);
       setShowTemplates(false);
       warmStatus();
-      if (inputRef.current) {
+      if (inputRef.current && !typesByTouch()) {
         inputRef.current.focus();
         if ('setSelectionRange' in inputRef.current) {
           const len = template.prompt.length;
@@ -264,7 +270,7 @@ export const LearningPromptBar = React.memo(
     useImperativeHandle(ref, () => ({
       setPrompt: (text: string) => {
         handleQueryChange(text);
-        if (inputRef.current) {
+        if (inputRef.current && !typesByTouch()) {
           inputRef.current.focus();
           if ('setSelectionRange' in inputRef.current) {
             const len = Math.min(text.length, INTAKE_LIMITS.promptChars);
@@ -351,6 +357,8 @@ export const LearningPromptBar = React.memo(
       if (!textToSearch && (ready.length > 0 || sourceText.trim())) {
         textToSearch = ready.length > 0 ? `Study plan for ${ready[0].label}` : 'Study plan from my notes';
       }
+
+      if (!textToSearch && suggestion) textToSearch = suggestion;
 
       if (!textToSearch) {
         inputRef.current?.focus();
@@ -577,7 +585,7 @@ export const LearningPromptBar = React.memo(
                     aria-pressed={selectedMode === 'plan'}
                     onClick={() => {
                       setSelectedMode(current => current === 'plan' ? 'search' : 'plan');
-                      inputRef.current?.focus();
+                      if (!typesByTouch()) inputRef.current?.focus();
                     }}
                     title="Talk it through with Undone before building"
                   >

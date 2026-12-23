@@ -65,7 +65,6 @@ export function HandGoodParts({ id = 'good-parts', className }: { id?: string; c
             <span>{clockAt(value)}</span>
             <input type="range" min={0} max={100} value={Math.round(value * 100)} onChange={(event) => drag(Number(event.target.value) / 100)} disabled={open} aria-label="Play the long video" aria-valuetext={clockAt(value)} />
           </div>
-          <p data-on={open || undefined}>It’s all here, a few minutes at a time.</p>
           <button type="button" onClick={() => { triggerHaptic('light'); if (open) drag(0); else { drag(1); setUndone(true); } }}>
             {open ? <><RotateCcw aria-hidden="true" />Watch it the long way</> : <><Play fill="currentColor" aria-hidden="true" />Skip to the good part</>}
           </button>

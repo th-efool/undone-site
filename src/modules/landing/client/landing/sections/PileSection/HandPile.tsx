@@ -56,12 +56,12 @@ function Drawing({ thing }: { thing: Thing }) {
 
   return (
     <li ref={item} data-done={done || undefined}>
+      <p><b>{thing.name}</b><span>{thing.left}</span><em aria-hidden={!done}>{thing.done}</em></p>
       <svg viewBox="0 0 200 160" aria-hidden="true">
         <path className={styles.glow} d={path} /><path className={styles.glow} d={path} />
         {lines.map(([a, b]) => <line key={`${a}-${b}`} x1={stars[a][0]} y1={stars[a][1]} x2={stars[b][0]} y2={stars[b][1]} pathLength={1} data-on={(lit > a && lit > b) || undefined} />)}
         {stars.map(([x, y], star) => <g key={star} transform={`translate(${x} ${y})`} data-on={lit > star || undefined} style={{ '--late': `${(star % 5) * 0.5}s` } as CSSProperties}><circle r="1.6" /><path d={TWINKLE} /></g>)}
       </svg>
-      <p><b>{thing.name}</b><span key={String(done)}>{done ? thing.done : thing.left}</span></p>
     </li>
   );
 }

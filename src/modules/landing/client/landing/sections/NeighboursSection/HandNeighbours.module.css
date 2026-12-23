@@ -1,13 +1,14 @@
 .section { --u: min(100vw / 390, 100svh / 720); --out: cubic-bezier(0.16, 1, 0.3, 1); overflow: hidden; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 .section.section { padding: 0; background: #14284a; }
-.roof { padding: calc(64 * var(--u)) calc(24 * var(--u)) calc(38 * var(--u)); background: #efe2c3; border-bottom: 4px solid #0b1640; box-shadow: 0 12px 0 #d9c79e, 0 15px 0 #0b1640; position: relative; z-index: 1; }
+.roof { padding: calc(64 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u)); background: #efe2c3; }
 .section .roof p { margin: 0 0 calc(8 * var(--u)); color: #1f2a8f; font: 700 calc(27 * var(--u))/1.05 var(--font-caveat-next), cursive; }
 .section h2 { margin: 0; color: inherit; font: 500 calc(43 * var(--u))/1.04 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.022em; }
 .section h2 em { display: block; color: #a43a22; }
 
-/* A stone ledge under each floor carries the words. */
+/* A stone ledge above each floor carries the words. */
 .floor { position: relative; z-index: 1; padding: calc(24 * var(--u)) calc(24 * var(--u)) calc(28 * var(--u)); border: solid #0b1640; border-width: 4px 0; background: #efe2c3; box-shadow: 0 12px 0 #d9c79e, 0 15px 0 #0b1640; }
-.floor:last-child { margin-bottom: 0; box-shadow: none; padding-bottom: calc(44 * var(--u)); }
+.roof + .floor { border-top: 0; }
+.room { padding-bottom: calc(34 * var(--u)); }
 .section h3 { margin: 0; color: inherit; font: 500 calc(32 * var(--u))/1.1 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.018em; }
 .section .floor p { max-width: 30em; margin: calc(8 * var(--u)) 0 0; color: #333e5e; font-weight: 500; font-size: calc(17 * var(--u)); line-height: 1.45; }
 

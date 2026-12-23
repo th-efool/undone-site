@@ -1,14 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useMotionValueEvent, useScroll } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, ChevronLeft, Volume2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { CHANNEL_ICONS, KIND_ICONS } from './FeedPlayer';
-import { BEATS, PHONES, beatAt, pieceBeat, restOf } from './beats';
+import { BEATS, PHONE, beatAt, pieceBeat, restOf } from './beats';
 import { CHANNELS, PARTS, SCENES } from './story';
 import type { Clip, Scene } from './story';
 import type { DayStorySectionProps } from './DayStorySection';
@@ -23,6 +23,8 @@ const STRIP = ['clip-light', 'page-book', 'clip-gold', 'page-pdf', 'clip-dark', 
 const nameOf = ({ channel }: Scene) => CHANNELS.find(({ id }) => id === channel)!.label;
 /** "She taps Listen. Undone reads the page out loud." is two moments here: her tap, then what comes. */
 const [taps, does] = [0, 1].map((part) => (scene: Scene) => scene.why.split(/(?<=\.) /)[part]);
+/** Undone's own line, in two halves like every headline: "Undone picks / a video that fits." */
+const said = (scene: Scene) => does(scene).split(/ (?=(?:a|the) )/, 2);
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function HandStory({ id = 'how-it-works', className }: DayStorySectionProps) {
@@ -62,7 +64,6 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
 
   const beat = BEATS[now];
   const scene = 'scene' in beat ? beat.scene : beat.kind === 'end' ? MOMENTS.length : 1;
-  const played = MOMENTS.filter((_, index) => now >= pieceBeat(index + 1));
 
   return (
     <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)} style={{ '--beats': END } as CSSProperties}>
@@ -70,34 +71,35 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
       <div className={styles.stage} data-beat={beat.kind} data-awake={awake || undefined} {...swipe}>
 
         {MOMENTS.map((moment, index) => (
-          <div key={moment.id} className={styles.place} data-place={moment.id} data-on={scene === index + 1 || undefined} data-here={(beat.kind === 'place' && scene === index + 1) || undefined}>
-            <Painting name={`day-${moment.id}`} tap={PHONES[moment.id]} />
+          <div key={moment.id} className={styles.place} data-place={moment.id} data-on={scene === index + 1 || undefined}>
+            <Painting name={`day-${moment.id}`} />
+            {/* One voice, always in this spot: first what she is up to, then what Undone does about it. */}
             <div className={styles.words}>
               <p className={styles.time}>{moment.time}</p>
-              <p className={styles.line}>{moment.lead} <em>{moment.accent}</em></p>
+              <div className={styles.turn}>
+                <p className={styles.line} data-on={now === pieceBeat(index + 1) - 1 || undefined}>{moment.lead} <em>{moment.accent}</em></p>
+                <p className={styles.line} data-on={now === pieceBeat(index + 1) || undefined}>{said(moment)[0]} <em>{said(moment)[1]}</em></p>
+              </div>
             </div>
-            <p className={styles.taps}>{taps(moment)}</p>
           </div>
         ))}
 
-        {/* What she taps comes out of her phone and fills yours. */}
+        {/* What she taps opens out of the button she tapped, under the words. */}
         {MOMENTS.map((moment, index) => {
           const own = pieceBeat(index + 1);
-          const [x, y] = PHONES[(now > own ? MOMENTS[Math.min(index + 1, MOMENTS.length - 1)] : moment).id];
           return (
-            <div key={moment.id} className={styles.piece} data-kind={moment.clip.kind} data-open={now === own || undefined} style={{ '--px': x, '--py': y } as CSSProperties} aria-hidden={now !== own}>
-              <div className={styles.head}><ChevronLeft /><b>{CHANNEL_ICONS[moment.channel]}{nameOf(moment)}</b><Bookmark /></div>
-              {moment.clip.kind === 'video' ? <Video clip={moment.clip} on={awake && now === own} /> : <Reading clip={moment.clip} on={awake && now === own} />}
-              <div className={styles.foot}>
-                <p>{does(moment)}</p>
-                <i>{PARTS.map((minutes, part) => <u key={part} style={{ flexGrow: minutes }} data-lit={played.some(({ clip }) => clip.part === part + 1) || undefined} data-now={(now === own && moment.clip.part === part + 1) || undefined} />)}</i>
+            <div key={moment.id} className={styles.piece} data-kind={moment.clip.kind} data-open={now === own || undefined} style={{ '--button': index } as CSSProperties} aria-hidden={now !== own}>
+              <div className={styles.head}>
+                <b>{CHANNEL_ICONS[moment.channel]}{nameOf(moment)}{moment.clip.kind === 'book' && <i data-run={(awake && now === own) || undefined}><u /><u /><u /><u /><u /></i>}</b>
+                <span>{KIND_ICONS[moment.clip.kind]}{KINDS[moment.clip.kind]}, {moment.clip.minutes} min</span>
               </div>
+              {moment.clip.kind === 'video' ? <Video clip={moment.clip} on={awake && now === own} /> : <Reading clip={moment.clip} on={awake && now === own} />}
             </div>
           );
         })}
 
         {/* The pile, the long strip and the pieces it comes apart into, before the day begins. */}
-        <div className={styles.before} data-open={now < PIECES || undefined} style={{ '--px': PHONES.bus[0], '--py': PHONES.bus[1] } as CSSProperties}>
+        <div className={styles.before} data-open={now < PIECES || undefined} style={{ '--px': PHONE[0], '--py': PHONE[1] } as CSSProperties}>
           <Painting name="pile" />
           <div className={styles.words} data-on={beat.kind === 'pile' || undefined}>
             <p className={styles.time}>What is Undone?</p>
@@ -119,8 +121,9 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
 
         <div className={styles.channels} role="group" aria-label="Pick what you are in the mood for" data-on={beat.kind === 'place' || undefined}>
           {MOMENTS.map((moment, index) => (
-            <button key={moment.id} type="button" tabIndex={beat.kind === 'place' ? 0 : -1} aria-pressed={scene === index + 1} onClick={() => { triggerHaptic('light'); goTo(pieceBeat(index + 1)); }}>
+            <button key={moment.id} type="button" tabIndex={beat.kind === 'place' ? 0 : -1} aria-pressed={scene === index + 1} aria-label={nameOf(moment)} onClick={() => { triggerHaptic('light'); goTo(pieceBeat(index + 1)); }}>
               <b>{CHANNEL_ICONS[moment.channel]}</b><span>{nameOf(moment)}</span>
+              {beat.kind === 'place' && scene === index + 1 && <em>{taps(moment)}</em>}
             </button>
           ))}
         </div>
@@ -153,39 +156,46 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   );
 }
 
-/** A painting that covers the screen, and the glow on the phone in it. */
-function Painting({ name, tap }: { name: string; tap?: [number, number] }) {
+/** A painting that covers the screen. */
+function Painting({ name }: { name: string }) {
   return (
     <div className={styles.painting} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- already the right size for a phone, and placed by its own shape */}
       <img src={`/images/landing/hand/${name}.webp`} alt="" width={864} height={1536} loading="lazy" fetchPriority="low" decoding="async" draggable={false} />
-      {tap && <i className={styles.tap} style={{ left: `${tap[0] * 100}%`, top: `${tap[1] * 100}%` }} />}
     </div>
   );
 }
 
-const lineStyle = (n: number, of: number) => ({ '--line': n, '--lines': of }) as CSSProperties;
+/** A line someone is saying. Its words light up as they are spoken, so there is never a doubt about where to read. */
+function Spoken({ line, n, of }: { line: string; n: number; of: number }) {
+  const words = line.split(' ');
+  return (
+    <p style={{ '--line': n, '--lines': of, '--words': words.length } as CSSProperties}>
+      {words.map((word, at) => <Fragment key={at}><span style={{ '--at': at } as CSSProperties}>{word}</span> </Fragment>)}
+    </p>
+  );
+}
 
+/** What is said in a video is written on the video, where you are looking already. */
 function Video({ clip, on }: { clip: Clip; on: boolean }) {
   return (
     <div className={styles.video}>
-      <div className={styles.film} style={{ backgroundImage: `url(${clip.image})` }}><i data-run={on || undefined} /></div>
+      <div className={styles.film} style={{ backgroundImage: `url(${clip.image})` }}>
+        <div className={styles.says} data-run={on || undefined}>{clip.captions.map((line, n) => <Spoken key={line} line={line} n={n} of={clip.captions.length} />)}</div>
+        <i data-run={on || undefined} />
+      </div>
       <p className={styles.title}>{clip.title}</p>
-      <p className={styles.meta}>{KIND_ICONS[clip.kind]}{KINDS[clip.kind]}, {clip.minutes} minutes</p>
-      <div className={styles.says} data-run={on || undefined}>{clip.captions.map((line, n) => <p key={line} style={lineStyle(n, clip.captions.length)}>{line}</p>)}</div>
     </div>
   );
 }
 
-/** A page as the real reader shows it. A book page is being read out, and the line being spoken is tinted. */
+/** A page as the real reader shows it. A book page is being read out, and the words being spoken light up. */
 function Reading({ clip, on }: { clip: Clip; on: boolean }) {
   return (
     <div className={styles.reading} data-run={(on && clip.kind === 'book') || undefined}>
       {clip.kind === 'article' && <div className={styles.film} style={{ backgroundImage: 'url(/images/landing/day/clip-dark.webp)' }} />}
       <p className={styles.title}>{clip.title}</p>
-      <p className={styles.meta}>{KIND_ICONS[clip.kind]}{KINDS[clip.kind]}, {clip.minutes} minutes</p>
-      {clip.captions.map((line, n) => <p key={line} style={lineStyle(n, clip.captions.length)}>{line}</p>)}
-      {clip.kind === 'book' && <span><Volume2 aria-hidden="true" /><i /><i /><i /><i /><i /><i /><i />reading to her</span>}
+      <div className={styles.page}>{clip.captions.map((line, n) => <Spoken key={line} line={line} n={n} of={clip.captions.length} />)}</div>
     </div>
   );
 }
