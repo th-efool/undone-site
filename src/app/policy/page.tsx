@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'Privacy Policy for Undone',
   alternates: {
-    canonical: 'https://undone.in/policy',
+    canonical: 'https://www.undone.one/policy',
   },
 };
 

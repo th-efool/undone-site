@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LandingClient } from '@/src/app/_archived_pages/landing/page.client';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
   title: 'Microlearning App — Learn Anything in 5 Minutes a Day',
@@ -12,27 +13,20 @@ export const metadata: Metadata = {
     'Undone',
   ],
   alternates: {
-    canonical: 'https://undone.in/features/microlearning',
+    canonical: 'https://www.undone.one/features/microlearning',
   },
   openGraph: {
     title: 'Undone > Microlearning App — Learn Anything in 5 Minutes a Day',
     description: 'Master any topic in 5 minutes a day with Undone. Convert long courses, videos, and articles into bite-sized daily lessons and build permanent knowledge.',
-    url: 'https://undone.in/features/microlearning',
+    url: 'https://www.undone.one/features/microlearning',
     type: 'website',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Undone > Microlearning App',
-      },
-    ],
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > Microlearning App — Learn Anything in 5 Minutes a Day',
     description: 'Master any topic in 5 minutes a day with Undone. Convert long courses and videos into bite-sized daily lessons.',
-    images: ['/twitter-image.png'],
+    images: [SHARE_IMAGE],
   },
 };
 
@@ -42,7 +36,7 @@ export default function MicrolearningFeature() {
     '@type': 'WebPage',
     name: 'Undone > Microlearning App',
     description: 'Master any topic in 5 minutes a day with Undone. Convert long courses, videos, and articles into bite-sized daily lessons.',
-    url: 'https://undone.in/features/microlearning',
+    url: 'https://www.undone.one/features/microlearning',
   };
 
   return (

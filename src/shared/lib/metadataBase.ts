@@ -1,4 +1,4 @@
-const FALLBACK_METADATA_BASE = 'https://undone.in';
+const FALLBACK_METADATA_BASE = 'https://www.undone.one';
 
 /** Optional public metadata configuration must not prevent the application from rendering. */
 export function resolveMetadataBase(value: string | undefined): URL {

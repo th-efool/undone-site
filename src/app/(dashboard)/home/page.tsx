@@ -5,6 +5,7 @@ import { Home } from '@/src/modules/feed-home/client/home';
 import { HomeLoading } from '@/src/modules/feed-home/client/home/HomeLoading';
 import { redirect } from 'next/navigation';
 import { loadHomeForUser } from '@/src/modules/feed-home/server/home/home.service';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -12,11 +13,13 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Undone > Dashboard',
     description: 'View your progress, active quests, and stats on your Undone dashboard.',
-    url: 'https://undone.in/home',
+    url: 'https://www.undone.one/home',
     type: 'website',
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [SHARE_IMAGE],
     title: 'Undone > Dashboard',
     description: 'View your progress, active quests, and stats on your Undone dashboard.',
   },

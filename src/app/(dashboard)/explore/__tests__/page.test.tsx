@@ -32,7 +32,7 @@ describe('ExplorePage (src/app/(dashboard)/explore/page.tsx)', () => {
     expect(metadata.description).toContain('Discover new cohorts');
     expect(metadata.openGraph).toMatchObject({
       title: 'Undone > Explore',
-      url: 'https://undone.in/explore',
+      url: 'https://www.undone.one/explore',
     });
     expect(metadata.twitter).toMatchObject({
       card: 'summary_large_image',

@@ -9,6 +9,7 @@ import { SessionProvider } from 'next-auth/react';
 import { DevLoggerInit } from '@/src/client/providers/DevLoggerInit';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
 import './globals.css';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -109,22 +110,14 @@ export const metadata: Metadata = {
     siteName: 'Undone',
     title: 'Undone > For a more curious you',
     description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life — without managing courses or schedules.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Undone — Turn curiosity into lasting understanding',
-        type: 'image/png',
-      },
-    ],
+    images: [SHARE_IMAGE],
   },
 
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > For a more curious you',
     description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life.',
-    images: ['/twitter-image.png'],
+    images: [SHARE_IMAGE],
     creator: '@Undone',
   },
 

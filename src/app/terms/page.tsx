@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Terms of Service',
   description: 'Terms of Service for Undone',
   alternates: {
-    canonical: 'https://undone.in/terms',
+    canonical: 'https://www.undone.one/terms',
   },
 };
 
