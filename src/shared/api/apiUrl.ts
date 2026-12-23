@@ -1,4 +1,4 @@
-const DEFAULT_API_ORIGIN = 'https://undone.in';
+const DEFAULT_API_ORIGIN = 'https://www.undone.one';
 
 /**
  * Resolves API paths for web (same-origin) and Capacitor static builds (remote origin).

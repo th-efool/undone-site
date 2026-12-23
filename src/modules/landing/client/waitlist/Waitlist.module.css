@@ -3,11 +3,14 @@
    and is measured from it. --px is the middle of the phone. */
 .night { --u: min(100vw / 1440, 100svh / 900); --gold: #ffce63; --cream: #fbf3e2; --ink: #0b1640; --out: cubic-bezier(0.16, 1, 0.3, 1); --pop: cubic-bezier(0.16, 1.5, 0.4, 1);
   --floor: 26; --px: calc(50vw + 160 * var(--u)); --bed: 626; --bed-x: calc(50vw - 640 * var(--u)); --table: 384; --phone: 234; --phone-y: 270; --card: 344; --burst: 724; --way: 1;
-  position: relative; min-height: 100svh; overflow: hidden; background: #0a1236 url('/images/waitlist/room.webp') left bottom / 150% 100%; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; isolation: isolate; }
+  position: relative; min-height: 100dvh; overflow: hidden; background: #0a1236 url('/images/waitlist/room.webp') left bottom / 150% 100%; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; isolation: isolate; }
+/* The site makes every page at least as tall as a phone with its address bar hidden. Here that is a blank strip to scroll into. */
+:global(body):has(.night) { min-height: 0; background: #0a1236; }
+:global(html):has(.night) { background: #0a1236; overscroll-behavior: none; }
 .night p, .night h1 { margin: 0; color: inherit; }
 
 /* Light from the phone. */
-.glow { position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse calc(560 * var(--u)) calc(130 * var(--u)) at calc(var(--px) + var(--way) * 210 * var(--u)) calc(100svh - 84 * var(--u)), rgb(255 190 92 / 44%), transparent), radial-gradient(circle at var(--px) calc(100svh - (var(--phone-y) + 190) * var(--u)), rgb(255 206 99 / 62%), rgb(214 120 40 / 26%) 32%, transparent 64%); opacity: 0.1; transition: opacity 0.9s; }
+.glow { position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse calc(560 * var(--u)) calc(130 * var(--u)) at calc(var(--px) + var(--way) * 210 * var(--u)) calc(100% - 84 * var(--u)), rgb(255 190 92 / 44%), transparent), radial-gradient(circle at var(--px) calc(100% - (var(--phone-y) + 190) * var(--u)), rgb(255 206 99 / 62%), rgb(214 120 40 / 26%) 32%, transparent 64%); opacity: 0.1; transition: opacity 0.9s; }
 :is([data-warmth='1'], [data-stirring]) .glow { opacity: 0.44; }
 [data-warmth='2'] .glow { opacity: 0.7; }
 [data-warmth='3'] .glow { opacity: 1; }

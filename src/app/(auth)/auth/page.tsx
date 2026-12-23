@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOwner';
 import { signInErrorMessage } from '@/src/modules/auth-user/shared/auth/signInError';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
   title: 'Sign In',
@@ -14,9 +15,11 @@ export const metadata: Metadata = {
     description: 'Sign in or create an account to start tracking and completing your learning journey.',
     url: '/auth',
     type: 'website',
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [SHARE_IMAGE],
     title: 'Undone > Sign In',
     description: 'Sign in or create an account to start tracking and completing your learning journey.',
   }

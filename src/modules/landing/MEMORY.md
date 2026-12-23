@@ -80,4 +80,4 @@
 - `POST /api/waitlist` → `server/waitlist.ts` → table `waitlist_signups` (`prisma/sql/landing/waitlist-signups.sql`, run by hand). One row for each email and number together, so a stranger cannot replace someone's number. 60 an hour for one address (a campus shares one), counted in `rate_limit_buckets`. Nothing is sent out yet: the messages on opening day still have to be built.
 - Idle, every fourth buzz is a good one (`isGood`, `data-stirring`): it opens the phone on a piece and brings the sleeping picture (`.asleep`, `.dormant`: the same `burst.webp`) into colour, so a stranger sees the product before signing up.
 - The form stays disabled until the page is alive, and then reads what was already typed.
-- Art is in `public/images/waitlist/`; `hole.webp` is the final phone screen and `share.jpg` the link preview.
+- Art is in `public/images/waitlist/`; `hole.webp` is the final phone screen and the link preview is `public/images/share/waitlist.jpg`. Every other page shares `SHARE_IMAGE` (`src/shared/lib/shareImage.ts`), except cohorts with a cover.

@@ -11,8 +11,9 @@ import {
   FaqClosingSection,
 } from '@/src/modules/landing/client/landing';
 import styles from './page.module.css';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one';
 
 export const metadata: Metadata = {
   title: 'Finish Anything Long, a Little at a Time',
@@ -42,22 +43,14 @@ export const metadata: Metadata = {
     title: 'Undone > Finish Anything Long, a Little at a Time',
     description:
       'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Undone > Finish Anything Long, a Little at a Time',
-        type: 'image/png',
-      },
-    ],
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > Finish Anything Long, a Little at a Time',
     description:
       'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
-    images: ['/twitter-image.png'],
+    images: [SHARE_IMAGE],
     creator: '@Undone',
     site: '@Undone',
   },

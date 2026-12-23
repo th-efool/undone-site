@@ -1,8 +1,9 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import type { CohortSeo } from '@/src/modules/cohort-builder/shared/cohort-builder/seo';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
-const BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in').replace(/\/$/, '');
+const BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one').replace(/\/$/, '');
 export const cohortUrl = (id: string, tab: 'overview' | 'questline' = 'overview') => `${BASE}/cohort/${id}/${tab}`;
 
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '\u2026');
@@ -22,7 +23,7 @@ export function buildCohortMetadata(row: any, seo: CohortSeo | null, tab: 'overv
   const suffix = tab === 'questline' ? ' - Curriculum' : '';
   const cleanTitle = r.title.replace(/^Undone\s*[-—–]\s*/i, '').replace(/\s*\|\s*Undone$/i, '');
   const pageTitle = `${cleanTitle}${suffix}`;
-  const image = row.coverImage ? [{ url: row.coverImage, width: 1200, height: 630, alt: r.ogAlt }] : undefined;
+  const image = [row.coverImage ? { url: row.coverImage, width: 1200, height: 630, alt: r.ogAlt } : SHARE_IMAGE];
   return {
     title: pageTitle,
     description: r.description,
@@ -52,7 +53,7 @@ export function buildCohortMetadata(row: any, seo: CohortSeo | null, tab: 'overv
       card: 'summary_large_image',
       title: `Undone > ${pageTitle}`,
       description: r.description,
-      images: row.coverImage ? [row.coverImage] : undefined,
+      images: [row.coverImage || SHARE_IMAGE],
     },
   };
 }

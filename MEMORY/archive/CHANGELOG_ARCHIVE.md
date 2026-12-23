@@ -40,3 +40,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-19: Review screen: season shelves stack name above strip at all desktop widths; narrower phone preview and one-line headline on laptops.
 - 2026-12-19: Responsive pass 2: home hero header compacts (no text nav <900px, smaller brand <640px, Dashboard link hidden <480px); Ask Undone is a bottom sheet up to 820px; side-art margins apply only while the chat is closed.
 - 2026-12-20: Neon 100-DAU budget: feed catalog fingerprint cache, dev worker off against Neon unless INTERACTION_WORKER=1, hidden-tab pause for conversation list and roster polls (plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md).
+- 2026-12-20: Neon 100-DAU assessment patches: consolidated feedCatalog onto BoundedMemoryCache (50 entries, wired to invalidateFeedCatalogCache), added visibilitychange refresh handlers, dev.mjs log/env fixes, and cache/visibility unit tests.

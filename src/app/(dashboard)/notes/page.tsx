@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { Notes } from '@/src/modules/notes/client/notes';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
   title: 'Notes',
@@ -9,9 +10,11 @@ export const metadata: Metadata = {
     title: 'Undone > Notes',
     description: 'Manage and review your study notes on Undone. Keep your thoughts organized and accessible.',
     type: 'website',
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [SHARE_IMAGE],
     title: 'Undone > Notes',
     description: 'Manage and review your study notes on Undone. Keep your thoughts organized and accessible.',
   },

@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { Explore } from '@/src/modules/feed-home/client/explore';
 import { getExploreCatalog } from '@/src/modules/feed-home/server/explore/catalog.service';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const revalidate = 300;
 
@@ -10,12 +11,14 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Undone > Explore',
     description: 'Discover new cohorts, quests, and events on Undone. Join the community and start your journey.',
-    url: 'https://undone.in/explore',
+    url: 'https://www.undone.one/explore',
     siteName: 'Undone',
     type: 'website',
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [SHARE_IMAGE],
     title: 'Undone > Explore',
     description: 'Discover new cohorts, quests, and events on Undone. Join the community and start your journey.',
   },
