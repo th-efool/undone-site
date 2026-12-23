@@ -32,7 +32,9 @@
 ## In the hand (phones and upright tablets)
 
 - Taller than 11/10 is a different composition, not a rearranged desktop. `sections/Screens.tsx` picks: the server sends both, CSS shows the right one, and once alive only that one stays. Each section keeps its two versions side by side (`HandStory`, `HandPile`, `HandGoodParts`, `HandChoosing`, `HandNeighbours`) with shared words in `story.ts`, `pile.ts`, `hall.ts`, `pieces.ts`, `windows.ts`. Change copy there and both follow. The hero is one component with its own upright block of CSS.
-- The idea: the phone in the visitor's hand is her phone. A painting fills the screen, she taps, and the piece opens out of her phone and takes the whole screen (`beats.ts`; `PHONES` says where the phone is in each painting).
+- The idea: the phone in the visitor's hand is her phone. A painting fills the screen, she taps a button, and the piece opens out of that button as a sheet under the words.
+- Nobody may have to look for the next sentence. Undone's voice is always top left and turns over in place; the words come before the picture they are about; one thing moves at a time (words, then the tap, then the result); a tap answers where the finger is; anything spoken is written on the thing that speaks, and lights up word by word (`Spoken`).
+- Only the visitor's own tap on the box opens the keyboard (`typesByTouch` in `LearningPromptBar`). Picking a place in the hero fills the box, opens the world from under the finger (`--from`) and slides the chosen chip to the middle. An empty box sends the example it shows (`suggestion`).
 - Only the story is pinned, and it moves in whole beats with timed transitions, so a flick never lands half way. Everything else is normal scroll or a native sideways swipe. Never hold the scroll.
 - What you touch is at the bottom, targets are 44px or more, and body text is at least 14px. `--u` is one pixel of 390x720 (600x900 from 600px wide). Stages use `svh` so the browser bar does not make them jump.
 - `HandBar` slides in when you scroll back up, and never over the story. `MobileMenu` serves every width under 1100px.

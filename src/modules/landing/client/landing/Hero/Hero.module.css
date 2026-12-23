@@ -14,7 +14,7 @@
 .world[data-state='on'], .world[data-state='first'] { z-index: 2; }
 /* It opens out of the search box. */
 .world[data-state='on'] { animation: open 1.7s cubic-bezier(0.6, 0, 0.2, 1); }
-@keyframes open { from { clip-path: circle(0 at 50% 47%); } to { clip-path: circle(76vmax at 50% 47%); } }
+@keyframes open { from { clip-path: circle(0 at var(--from, 50% 47%)); } to { clip-path: circle(120vmax at var(--from, 50% 47%)); } }
 
 .scene { --w: max(100cqw, 177.78cqh); position: absolute; bottom: 6%; left: calc(50% - var(--w) / 2); width: var(--w); aspect-ratio: 16 / 9; mask-image: linear-gradient(#000 88%, transparent); }
 .scene img { width: 100%; height: 100%; object-fit: cover; scale: 1.03; }
@@ -125,7 +125,9 @@
 
 /* ---------- in the hand: the place fills one whole screen, she is in the middle of it, and the box is where the thumb is ---------- */
 @media (max-aspect-ratio: 11/10) {
-  .heroWrapper { --u: min(100vw / 390, 100svh / 720); --floor: #0e1528; min-height: 0; background: var(--floor); transition: color 0.9s, background 1.2s; }
+  .heroWrapper { --u: min(100vw / 390, 100svh / 720); --floor: #0e1528; min-height: 0; background: var(--floor); transition: color 0.35s 0.6s, background 1.2s; }
+  /* The world rises from the thumb, so the words at the top change colour when it gets to them. */
+  .headline em { transition: color 0.35s 0.6s; }
   .heroWrapper[data-at='space'] { --floor: #0c1828; }
   .heroWrapper[data-at='sea'] { --floor: #112231; }
   .heroWrapper[data-at='egypt'] { --floor: #ef9c2b; }

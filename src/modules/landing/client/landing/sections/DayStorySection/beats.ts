@@ -20,5 +20,5 @@ export const beatAt = (p: number) => Math.min(BEATS.length - 1, Math.max(0, Math
 export const restOf = (beat: number) => beat / (BEATS.length - 1);
 export const pieceBeat = (scene: number) => BEATS.findIndex((beat) => beat.kind === 'piece' && beat.scene === scene);
 
-/** Where the phone is in each painting, as fractions of it. The piece opens out of it and closes back into it. */
-export const PHONES: Record<string, [number, number]> = { bus: [0.61, 0.57], ten: [0.67, 0.485], curious: [0.63, 0.5], tired: [0.19, 0.49] };
+/** Where her phone is in the first painting, as fractions of it. The opening closes into it, so the eye lands on it. */
+export const PHONE = [0.61, 0.57];

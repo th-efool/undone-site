@@ -19,7 +19,7 @@
 .hall[data-undone] .rail { visibility: visible; }
 .rail li { position: relative; flex: none; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; width: calc(262 * var(--u)); height: calc(330 * var(--u)); padding: calc(20 * var(--u)); border-radius: calc(26 * var(--u)); background: center / cover; color: rgb(255 255 255 / 82%); font-weight: 600; font-size: calc(15 * var(--u)); scroll-snap-align: start; isolation: isolate; opacity: 0; transform: translateY(calc(60 * var(--u))) rotate(6deg) scale(0.8); }
 .rail li::before { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(transparent 35%, rgb(5 5 20 / 88%)); content: ''; }
-.hall[data-undone] .rail li { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.9s cubic-bezier(0.16, 1.2, 0.3, 1); transition-delay: calc(var(--n) * 90ms); }
+.hall[data-undone] .rail li { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.9s cubic-bezier(0.16, 1.2, 0.3, 1); transition-delay: calc(0.45s + var(--n) * 90ms); }
 .rail b { margin-bottom: calc(5 * var(--u)); color: #fff; font: 500 calc(27 * var(--u))/1.12 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.01em; text-wrap: balance; }
 .rail svg { position: absolute; top: calc(18 * var(--u)); left: calc(18 * var(--u)); box-sizing: border-box; width: calc(46 * var(--u)); height: calc(46 * var(--u)); padding: calc(13 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(14 * var(--u)); border-radius: 50%; background: #5430ff; color: #fff; }
 
@@ -35,7 +35,6 @@
 .dock { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; display: grid; justify-items: center; padding: calc(74 * var(--u)) calc(22 * var(--u)) calc(24 * var(--u)); background: linear-gradient(transparent, rgb(18 9 26 / 92%) 42%); }
 .dock > * { grid-column: 1; }
 .dock > div { grid-row: 1; display: flex; align-items: center; gap: calc(14 * var(--u)); width: 100%; max-width: 640px; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
-.section .dock p { grid-row: 1; align-self: center; margin: 0; color: #f0e2cf; font-weight: 600; font-size: calc(17 * var(--u)); opacity: 0; transition: opacity 0.3s; }
 .section .dock > [data-on] { opacity: 1; visibility: visible; }
 .dock span { min-width: 4.2em; font-weight: 700; font-size: calc(17 * var(--u)); font-variant-numeric: tabular-nums; }
 .dock input { flex: 1; min-width: 0; height: 48px; margin: 0; background: none; appearance: none; touch-action: pan-y; }

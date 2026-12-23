@@ -10,10 +10,9 @@
 .copy p { max-width: 20em; }
 .section .but { padding: calc(110 * var(--u)) calc(24 * var(--u)) 0; color: #fbf3e2; }
 
-.pile { display: grid; gap: calc(74 * var(--u)); margin: 0; padding: calc(60 * var(--u)) calc(26 * var(--u)) 0; list-style: none; }
-.pile li { width: calc(310 * var(--u)); }
-.pile li:nth-child(even) { justify-self: end; }
-.pile svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pile { display: grid; gap: calc(84 * var(--u)); margin: 0; padding: calc(64 * var(--u)) calc(24 * var(--u)) 0; list-style: none; }
+/* Its name comes first, always on the same edge as the headlines, and then you watch it get finished. */
+.pile svg { display: block; width: calc(300 * var(--u)); margin: calc(20 * var(--u)) auto 0; height: auto; overflow: visible; }
 .pile line { stroke: #ffd978; stroke-width: 1.1; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
 .pile line[data-on] { stroke-dashoffset: 0; opacity: 0.8; transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
 .pile g circle { fill: #a9baf0; }
@@ -25,11 +24,12 @@
 .pile li[data-done] .glow { opacity: 0.14; }
 .pile li[data-done] .glow + .glow { opacity: 0.22; }
 .pile li[data-done] line { stroke-width: 1.7; opacity: 1; }
-.section .pile p { display: grid; justify-items: center; gap: calc(3 * var(--u)); color: inherit; text-align: center; }
-.pile b { font-weight: 700; font-size: calc(18 * var(--u)); }
-.pile span { color: #a9b8e6; font: 700 calc(27 * var(--u))/1.1 var(--font-caveat-next), cursive; animation: arrive 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
-.pile li[data-done] span { color: #ffce63; }
-@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+.section .pile p { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(5 * var(--u)) calc(12 * var(--u)); margin: 0; color: inherit; }
+.pile b { flex: 0 0 100%; font-weight: 700; font-size: calc(21 * var(--u)); line-height: 1.2; }
+.pile span { color: #a9b8e6; font: 700 calc(27 * var(--u))/1.1 var(--font-caveat-next), cursive; background: linear-gradient(#ffce63, #ffce63) 0 56% / 0 2px no-repeat; transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s; }
+.pile li[data-done] span { background-size: 100% 2px; color: #7f8fc4; }
+.section .pile em { color: #ffce63; font: 700 calc(27 * var(--u))/1.1 var(--font-caveat-next), cursive; opacity: 0; transform: translateX(-10px) rotate(-3deg); transition: opacity 0.2s, transform 0.3s; }
+.section .pile li[data-done] em { opacity: 1; transform: none; transition: opacity 0.3s 0.35s, transform 0.6s cubic-bezier(0.16, 1.5, 0.4, 1) 0.35s; }
 
 /* Down on the roof, with everything lit above. */
 .roof { position: relative; height: 100svh; margin-top: calc(20 * var(--u)); }
@@ -47,7 +47,7 @@
   .section { --u: min(100vw / 600, 100svh / 900); }
   .copy, .section .but, .roof > div { padding-right: calc(48 * var(--u)); padding-left: calc(48 * var(--u)); }
   .section h2, .section .but, .section .line { font-size: calc(48 * var(--u)); }
-  .pile { gap: calc(10 * var(--u)); padding: calc(60 * var(--u)) calc(44 * var(--u)) 0; }
-  .pile li { width: calc(290 * var(--u)); }
+  .pile { grid-template-columns: 1fr 1fr; gap: calc(76 * var(--u)) calc(30 * var(--u)); padding: calc(60 * var(--u)) calc(48 * var(--u)) 0; }
+  .pile svg { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .section *, .section *::before { transition: none !important; animation: none !important; } .roof > div { opacity: 1; transform: none; } }
