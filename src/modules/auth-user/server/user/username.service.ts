@@ -24,6 +24,7 @@ export const RESERVED_USERNAMES = new Set([
   'login',
   'signup',
   'explore',
+  'waitlist',
   'studyroom',
   'cohort',
   'channel',
