@@ -1,5 +1,5 @@
 .section { --u: min(100vw / 390, 100svh / 720); --out: cubic-bezier(0.16, 1, 0.3, 1); color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
-.section.section { padding: 0; background: #f1a357; }
+.section.section { --bar: #f1a357; padding: 0; background: #f1a357; }
 /* The words sit on the same wall as the first kitchen, so one runs into the other. */
 .copy { padding: calc(76 * var(--u)) calc(24 * var(--u)) calc(56 * var(--u)); }
 .section .copy p { margin: 0 0 calc(8 * var(--u)); color: #8c2a14; font: 700 calc(27 * var(--u))/1.05 var(--font-caveat-next), cursive; }

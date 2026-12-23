@@ -1,6 +1,10 @@
 /* The hero is a place, not a page: whatever is asked in the box becomes the world around it.
    --u is one pixel of a 1440 by 900 design. Words take --ink and --em from the sky they sit on. */
 .heroWrapper { --u: min(100vw / 1440, 100svh / 900); --ink: #0b1640; --em: #1f2a8f; --halo: #ffe3b0; position: relative; display: flex; flex-direction: column; width: 100%; min-height: max(100svh, 720px); overflow: hidden; background: #45203a; color: var(--ink); isolation: isolate; transition: color 0.9s; }
+.heroWrapper[data-at='music'] { --bar: #45203a; }
+.heroWrapper[data-at='space'] { --bar: #14263d; }
+.heroWrapper[data-at='egypt'] { --bar: #fddead; }
+.heroWrapper[data-at='sea'] { --bar: #1d4a66; }
 .heroWrapper[data-tone='dark'] { --ink: #fbf3e2; --em: #ffce63; --halo: #0c1a36; }
 
 /* ---------- the worlds ---------- */

@@ -1,4 +1,4 @@
-.section.section { position: relative; padding: 0; background: #fbf3e2; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.section.section { --bar: #fbf3e2; position: relative; padding: 0; background: #fbf3e2; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: clamp(32px, 6vw, 110px); max-width: 1290px; margin: 0 auto; padding: clamp(64px, 7.5vw, 118px) clamp(20px, 5vw, 64px) 0; }
 
 .start { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: clamp(560px, 55vw, 800px); }

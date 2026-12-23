@@ -32,7 +32,7 @@ export function HandGoodParts({ id = 'good-parts', className }: { id?: string; c
 
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
-      <div ref={root} className={styles.hall} data-undone={open || undefined} style={{ '--t': value } as CSSProperties}>
+      <div ref={root} data-stop="" className={styles.hall} data-undone={open || undefined} style={{ '--t': value } as CSSProperties}>
         <div className={styles.copy}>
           <h2 id={`${id}-heading`} data-on={!open || undefined}>The best part is an hour in. <em>By then, everyone’s left.</em></h2>
           <p data-on={open || undefined}>So start <em>at the good part.</em></p>

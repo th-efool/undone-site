@@ -1,4 +1,4 @@
-.section { --u: min(100vw / 390, 100svh / 720); position: relative; overflow: hidden; color: #fbf3e2; font-family: var(--font-manrope-next), system-ui, sans-serif; text-align: left; isolation: isolate; }
+.section { --u: min(100vw / 390, 100svh / 720); --bar: #0a1436; position: relative; overflow: clip; color: #fbf3e2; font-family: var(--font-manrope-next), system-ui, sans-serif; text-align: left; isolation: isolate; }
 .section.section { padding: 0; background: linear-gradient(#0a1436, #051f57 45%, #0a2a68); }
 .field { position: absolute; z-index: -1; inset: 0 0 60svh; }
 .field i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0.4; }
@@ -10,9 +10,9 @@
 .copy p { max-width: 20em; }
 .section .but { padding: calc(110 * var(--u)) calc(24 * var(--u)) 0; color: #fbf3e2; }
 
-.pile { display: grid; gap: calc(84 * var(--u)); margin: 0; padding: calc(64 * var(--u)) calc(24 * var(--u)) 0; list-style: none; }
+.pile { display: grid; gap: calc(38 * var(--u)); margin: 0; padding: calc(64 * var(--u)) calc(24 * var(--u)) 0; list-style: none; }
 /* Its name comes first, always on the same edge as the headlines, and then you watch it get finished. */
-.pile svg { display: block; width: calc(300 * var(--u)); margin: calc(20 * var(--u)) auto 0; height: auto; overflow: visible; }
+.pile svg { display: block; width: calc(268 * var(--u)); margin: calc(12 * var(--u)) auto 0; height: auto; overflow: visible; }
 .pile line { stroke: #ffd978; stroke-width: 1.1; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
 .pile line[data-on] { stroke-dashoffset: 0; opacity: 0.8; transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
 .pile g circle { fill: #a9baf0; }
@@ -43,7 +43,10 @@
 .roof[data-home] .shooting + .shooting { animation-delay: 3.1s; }
 @keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 18%, 100% { opacity: 0; transform: translateX(-110vw); } }
 
+/* Two drawings to a screen; on a tablet all four are one stop. */
+.pile li[data-stop] { scroll-margin-top: calc(26 * var(--u)); }
 @media (min-width: 600px) {
+  .section .pile li[data-stop] + li + li { scroll-snap-align: none; }
   .section { --u: min(100vw / 600, 100svh / 900); }
   .copy, .section .but, .roof > div { padding-right: calc(48 * var(--u)); padding-left: calc(48 * var(--u)); }
   .section h2, .section .but, .section .line { font-size: calc(48 * var(--u)); }

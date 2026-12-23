@@ -1,4 +1,4 @@
-.section { --u: min(100vw / 390, 100svh / 720); --out: cubic-bezier(0.16, 1, 0.3, 1); overflow: hidden; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.section { --u: min(100vw / 390, 100svh / 720); --out: cubic-bezier(0.16, 1, 0.3, 1); --bar: #efe2c3; overflow: clip; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 .section.section { padding: 0; background: #14284a; }
 .roof { padding: calc(64 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u)); background: #efe2c3; }
 .section .roof p { margin: 0 0 calc(8 * var(--u)); color: #1f2a8f; font: 700 calc(27 * var(--u))/1.05 var(--font-caveat-next), cursive; }
@@ -41,7 +41,10 @@
 .room[data-lit] .clock b { transform: none; }
 .room span:nth-child(n + 7) { display: none; }
 
+/* On a phone the last floor is a little taller than the screen, so its lower edge is a place to rest too. */
+.section .windows.room[data-stop] { scroll-snap-align: end; }
 @media (min-width: 600px) {
+  .section .windows.room[data-stop] { scroll-snap-align: none; }
   .section { --u: min(100vw / 600, 100svh / 900); }
   .roof, .floor { padding-right: calc(48 * var(--u)); padding-left: calc(48 * var(--u)); }
   .section h2 { font-size: calc(54 * var(--u)); }
