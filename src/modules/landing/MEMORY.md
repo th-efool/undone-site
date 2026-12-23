@@ -25,7 +25,7 @@
 
 ## Loading
 
-- `Hero/Curtain.tsx` is the spinner. It lifts when every picture visible in section 1 is decoded and the fonts are in, at most after 10 s. `pageOpen.ts` decides, as an inline script, because waiting for React would hold it seconds longer on a slow phone. There is no `loading.tsx` for this route: the curtain does that job.
+- `Hero/Curtain.tsx` is the loading screen: she falls down a rabbit hole of cut-paper layers, inside the logo ring, which closes with `--loaded` (real progress). Then she drops into the light and the layers fly past until the page is what is at the bottom. Drawn in code apart from two small cut-outs (`public/images/landing/fall/`, 32 KB). Night blue on purpose: her mustard, red and the cat are the warm things, with one gold rim at the light (an all-warm version was turned down). Move only transforms and opacity here: the page is busy starting up underneath. Reduced motion: still picture, plain fade. It lifts when every picture visible in section 1 is decoded and the fonts are in, at most after 10 s. `pageOpen.ts` decides, as an inline script, because waiting for React would hold it seconds longer on a slow phone. There is no `loading.tsx` for this route: the curtain does that job.
 - Order: the first world, then (`whenOpen`) the other worlds one by one, and each section below when it is two screens away (`Screens`, `data-near`). A world is never shown before both its pictures have arrived. Anything new that is heavy must wait for `whenOpen` too.
 - Measured on the production build at 1.6 Mbit/s with a 4x slower processor: section 1 complete at 3.3 s (first paint alone was 5.1 s before).
 
