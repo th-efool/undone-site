@@ -14,7 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-20: Home hero collage keeps its original pieces and silhouette; its photos are now navy etching art (public/images/home/*.webp), text scraps removed (kraft list, notes, disciplines, collect/repeat, banner text), and new lower pieces (telescope, compass, tile scraps) carry the art down past the prompt cards.
 - 2026-12-22: Mobile redesign of every user-facing page (`src/client/mobile/screens`, module phone rules, new bottom nav, `useExperience` rewrite). Also: avatar hosts allowed in next/image, chat realtime loop and direct-link crash fixed, sign-in privacy link, seek position held while buffering.
 - 2026-12-22: Private cohorts no longer 500 in production (cohort route is `force-dynamic`, data still cached); boards with cards save (`kanban.adapter.ts`); phone notes sync and drawings land in the right workspace; icon-only 50px dock; cream chat restyle; not-found page.
 - 2026-12-22: Kanban board has its own renderer (SVAR removed): column tabs and snap paging on phones, Enter-to-add, live-saving card sheet/panel, touch and mouse drag, column move/delete with Undo. Notes save the pending edit when the page closes or goes to the background.
@@ -42,5 +41,6 @@
 - 2026-12-23: Landing day story: switching channel now shows its cause. She makes a wish, taps the button, the real `/play` menu fans out, she taps the matching channel and the piece opens out of it (computer and phone). Buttons play a scene at its own pace.
 - 2026-12-23: Landing cinema section rebuilt as a scroll story (computer and phone): one lecture empties the hall before its good part, then the same lecture on Undone opens with it and questions pull up the rest. Slider, "long way" button and the grid of videos are gone.
 - 2026-12-23: Landing friends section (`#community`) rebuilt as a scroll story: alone her light is off by Thursday; with friends (link, group chat, study room) every window is lit. It and the cinema now share `sections/Played.tsx`.
+- 2026-12-23: New `/waitlist` page (email plus optional WhatsApp or text number) with a painted bedroom scene, `POST /api/waitlist` and table `waitlist_signups`. Run `prisma/sql/landing/waitlist-signups.sql` before deploying.
 - 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
 - 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.

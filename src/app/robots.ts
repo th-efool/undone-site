@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
           '/features/microlearning',
           '/features/ai-study-planner',
           '/cohort/*',
+          '/waitlist',
           '/policy',
           '/terms',
           '/auth',

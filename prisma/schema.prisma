@@ -1555,3 +1555,19 @@ model SocialEvent {
   @@index([userId, createdAt])
   @@map("social_events")
 }
+
+/// Early access sign-ups from /waitlist.
+model WaitlistSignup {
+  id        String   @id @default(cuid())
+  email     String
+  /// With its country code, or empty when none was left.
+  phone     String   @default("")
+  /// "whatsapp" or "sms", or empty without a number.
+  channel   String   @default("")
+  /// Version of the words agreed to (CONSENT in landing/shared/waitlist.ts).
+  consent   String
+  createdAt DateTime @default(now())
+
+  @@unique([email, phone])
+  @@map("waitlist_signups")
+}
