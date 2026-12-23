@@ -1,7 +1,8 @@
 /* --u is one pixel of a 390 by 720 phone. Upright tablets get a calmer, slightly larger drawing. */
-.section { --ink: #0b1640; --cream: #fbf3e2; --mustard: #eeb33b; --violet: #5430ff; --out: cubic-bezier(0.16, 1, 0.3, 1); position: relative; height: calc(100svh + var(--beats) * 54svh); }
+.section { --ink: #0b1640; --cream: #fbf3e2; --mustard: #eeb33b; --violet: #5430ff; --out: cubic-bezier(0.16, 1, 0.3, 1); position: relative; height: calc(100lvh + var(--beats) * 100svh); }
 .section.section { padding: 0; background: #0e2a4a; }
-.anchor { position: absolute; top: calc(var(--rest) * 54svh); }
+.anchor { position: absolute; top: calc(var(--rest) * 100svh); width: 1px; height: 100svh; pointer-events: none; }
+.view { --bar: #143150; position: absolute; inset: 0; }
 .stage { --u: min(100vw / 390, 100svh / 720); --w: max(100vw, 56.25svh); --lift: 0.55; position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0e2a4a; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; touch-action: pan-y pinch-zoom; user-select: none; isolation: isolate; }
 /* When the browser bar folds away, the picture grows into the space it leaves. */
 @supports (height: 100dvh) { .stage { height: 100dvh; --w: max(100vw, 56.25lvh); } }
@@ -13,6 +14,10 @@
 /* ---------- where she is ---------- */
 .place { position: absolute; inset: 0; visibility: hidden; --text: var(--cream); --accent: #ffce63; }
 .place[data-on] { visibility: visible; }
+.place[data-place='bus'] { --bar: #f2dbae; }
+.place[data-place='ten'] { --bar: #f1c56c; }
+.place[data-place='curious'] { --bar: #113771; }
+.place[data-place='tired'] { --bar: #1a3832; }
 .place[data-place='bus'], .place[data-place='ten'] { --text: var(--ink); --accent: #1f2a8f; }
 .place .painting img { transform: scale(1.09); transform-origin: 60% 55%; transition: transform 0s; }
 .place[data-on] .painting img { transform: none; transition: transform 2.6s var(--out); }

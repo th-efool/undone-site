@@ -25,7 +25,10 @@ it('opens only when the pictures of section 1 are there', async () => {
   await vi.advanceTimersByTimeAsync(3000);
   expect(isOpen()).toBe(false);
   finish();
+  // The ring glides shut first, and never takes long over it.
   await vi.advanceTimersByTimeAsync(0);
+  expect(isOpen()).toBe(false);
+  await vi.advanceTimersByTimeAsync(1200);
   expect(isOpen()).toBe(true);
   expect(then).toHaveBeenCalledOnce();
 });

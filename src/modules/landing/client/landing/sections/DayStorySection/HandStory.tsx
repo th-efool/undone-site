@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { useMotionValueEvent, useScroll } from 'framer-motion';
+import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { CHANNEL_ICONS, KIND_ICONS } from './FeedPlayer';
@@ -25,33 +25,57 @@ const nameOf = ({ channel }: Scene) => CHANNELS.find(({ id }) => id === channel)
 const [taps, does] = [0, 1].map((part) => (scene: Scene) => scene.why.split(/(?<=\.) /)[part]);
 /** Undone's own line, in two halves like every headline: "Undone picks / a video that fits." */
 const said = (scene: Scene) => does(scene).split(/ (?=(?:a|the) )/, 2);
+/** The least time a beat is on screen on the way forward. A hard swipe plays what it passed instead of dropping it. */
+const LOOK = 1000;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function HandStory({ id = 'how-it-works', className }: DayStorySectionProps) {
   const track = useRef<HTMLElement>(null);
   const [now, setNow] = useState(0);
   const [awake, setAwake] = useState(false);
+  /** `on` is the beat shown, `to` the one the scroll is at, `goal` one that was asked for by name. */
+  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false });
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
-  useMotionValueEvent(scrollYProgress, 'change', (p) => { if (!still()) setNow(beatAt(p)); });
-  useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => setAwake(entry.isIntersecting), { threshold: 0.02 });
-    seen.observe(track.current!);
-    return () => seen.disconnect();
+  const follow = useCallback(function step() {
+    const at = pace.current;
+    window.clearTimeout(at.timer);
+    const show = (beat: number) => { at.on = beat; at.since = performance.now(); setNow(beat); };
+    if (at.goal >= 0) {
+      if (at.on !== at.goal) show(at.goal);
+      if (at.to === at.goal) at.goal = -1;
+    } else if (!at.here || at.to < at.on) {
+      if (at.on !== at.to) show(at.to);
+    } else if (at.to > at.on) {
+      const wait = at.since + LOOK - performance.now();
+      if (wait <= 0) show(at.on + 1);
+      if (at.to > at.on) at.timer = window.setTimeout(step, Math.max(wait, 0) || LOOK);
+    }
   }, []);
+  useMotionValueEvent(scrollYProgress, 'change', (p) => { if (!still()) { pace.current.to = beatAt(p); follow(); } });
+  // The picture leans in while you pull and settles once you let go, so the finger always moves something.
+  const lean = useTransform(scrollYProgress, (p) => (p && !still() ? 1 + 0.014 * (1 - Math.cos(2 * Math.PI * p * END)) : 1));
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => { setAwake(entry.isIntersecting); pace.current.here = entry.isIntersecting; if (!still()) follow(); }, { threshold: 0.001 });
+    seen.observe(track.current!);
+    const at = pace.current;
+    return () => { seen.disconnect(); window.clearTimeout(at.timer); };
+  }, [follow]);
 
   const goTo = useCallback((beat: number) => {
     const node = track.current;
     const next = Math.min(END, Math.max(0, beat));
     if (!node) return;
     if (still()) return setNow(next);
+    pace.current.goal = next;
+    follow();
     window.scrollTo({ top: node.getBoundingClientRect().top + window.scrollY + restOf(next) * (node.offsetHeight - window.innerHeight), behavior: 'smooth' });
-  }, []);
+  }, [follow]);
 
   // A sideways swipe turns the page too, because that is what a thumb tries on a feed.
   const swipe = {
-    onPointerDown: (event: PointerEvent) => { touch.current = { x: event.clientX, y: event.clientY }; },
+    onPointerDown: (event: PointerEvent) => { pace.current.goal = -1; touch.current = { x: event.clientX, y: event.clientY }; },
     onPointerUp: (event: PointerEvent) => {
       const from = touch.current;
       touch.current = null;
@@ -67,8 +91,10 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
 
   return (
     <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)} style={{ '--beats': END } as CSSProperties}>
+      {BEATS.map((_, index) => <span key={index} data-stop="" className={styles.anchor} style={{ '--rest': index } as CSSProperties} aria-hidden="true" />)}
       <span id="player-showcase" className={styles.anchor} style={{ '--rest': pieceBeat(1) } as CSSProperties} aria-hidden="true" />
       <div className={styles.stage} data-beat={beat.kind} data-awake={awake || undefined} {...swipe}>
+        <motion.div className={styles.view} style={{ scale: lean }}>
 
         {MOMENTS.map((moment, index) => (
           <div key={moment.id} className={styles.place} data-place={moment.id} data-on={scene === index + 1 || undefined}>
@@ -151,6 +177,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           <button type="button" aria-label="Back in the story" onClick={() => goTo(now - 1)}><ArrowLeft aria-hidden="true" /></button>
           <button type="button" aria-label="On in the story" onClick={() => goTo(now + 1)}><ArrowRight aria-hidden="true" /></button>
         </div>
+        </motion.div>
       </div>
     </section>
   );

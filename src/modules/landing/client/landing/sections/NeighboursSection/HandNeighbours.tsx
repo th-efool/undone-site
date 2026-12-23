@@ -19,7 +19,7 @@ export function HandNeighbours({ id = 'community', className }: { id?: string; c
   const { ref: study, seen: studying } = useSeen<HTMLDivElement>(0.2);
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
-      <div className={styles.roof}>
+      <div data-stop="" className={styles.roof}>
         <p>Nobody skips the gym when a friend is waiting.</p>
         <h2 id={`${id}-heading`}>Some things stick <em>better with friends.</em></h2>
       </div>
@@ -30,13 +30,13 @@ export function HandNeighbours({ id = 'community', className }: { id?: string; c
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength={1} d="M25 25H75V75H25Z" /></svg>
       </div>
 
-      <div className={styles.floor}><h3>{talk.name}</h3><p>{talk.line}</p></div>
+      <div data-stop="" className={styles.floor}><h3>{talk.name}</h3><p>{talk.line}</p></div>
       <ul ref={chat} className={styles.chat} data-lit={talking || undefined}>
         {FRIENDS.map((index, n) => <li key={index} style={crop(index, n)}><i aria-hidden="true" /><p>{WINDOWS[index].says}</p></li>)}
       </ul>
 
-      <div className={styles.floor}><h3>{room.name}</h3><p>{room.line}</p></div>
-      <div ref={study} className={clsx(styles.windows, styles.room)} data-lit={studying || undefined} aria-hidden="true">
+      <div data-stop="" className={styles.floor}><h3>{room.name}</h3><p>{room.line}</p></div>
+      <div ref={study} data-stop="" className={clsx(styles.windows, styles.room)} data-lit={studying || undefined} aria-hidden="true">
         {OTHERS.map((index, n) => <span key={index} style={crop(index, n)}><i /><b>{WINDOWS[index].goal}</b></span>)}
         <div className={styles.clock}><SharedTimer /></div>
       </div>

@@ -44,7 +44,7 @@ const THINGS = [
 
 /**
  * The rabbit hole, shown until section 1 has all its pictures. She drifts down it inside the ring of the logo, the ring
- * closes as the pictures arrive, and then the page itself is what is at the bottom. See pageOpen.ts.
+ * closes at a steady pace, and then the page itself is what is at the bottom. See pageOpen.ts.
  */
 export function Curtain() {
   const [gone, setGone] = useState(false);
@@ -79,7 +79,7 @@ export function Curtain() {
           {THINGS.map((thing, index) => <i key={index} style={{ '--n': index } as CSSProperties}><svg viewBox="-7 -7 14 14"><g stroke="#0b1640" strokeWidth="0.7" strokeLinejoin="round" strokeLinecap="round">{thing}</g></svg></i>)}
         </div>
         <div className={styles.fall} aria-hidden="true">
-          <svg className={styles.ring} viewBox="-25 -25 50 50"><circle r="21.6" /><circle r="21.6" pathLength={1} /><g><circle cx="21.6" r="2.1" /></g></svg>
+          <div className={styles.ring}><div><i data-ring="1" /></div><div><i data-ring="2" /></div><b data-ring="0" /></div>
           {['her', 'cat'].map((name) => (
             <picture key={name} className={styles[name]}>
               <source type="image/avif" srcSet={`/images/landing/fall/${name}.avif`} />

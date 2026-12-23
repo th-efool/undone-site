@@ -17,12 +17,17 @@
 @keyframes spiral { from { transform: rotate(calc(var(--n) * 137deg)); } to { transform: rotate(calc(var(--n) * 137deg + 200deg)); } }
 @keyframes sink { 0% { opacity: 1; transform: translateX(calc(95 * var(--v))) rotate(0) scale(1.5); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(19 * var(--v))) rotate(-300deg) scale(0.18); } }
 
-/* The ring of the logo. It closes as the pictures arrive. */
-.ring { position: absolute; top: 50%; left: 50%; width: calc(50 * var(--v)); height: calc(50 * var(--v)); margin: calc(-25 * var(--v)); overflow: visible; transform: rotate(107deg); }
-.ring circle { fill: none; stroke: rgb(11 22 64 / 14%); stroke-width: 2.5; }
-.ring > circle + circle { stroke: #0b1640; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--loaded, 0.06)); transition: stroke-dashoffset 0.45s cubic-bezier(0.3, 0.7, 0.3, 1); }
-.ring g { transform: rotate(calc(var(--loaded, 0.06) * 360deg)); transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1); }
-.ring g circle { fill: #ffb000; stroke: #0b1640; stroke-width: 0.7; }
+/* The ring of the logo, closing. Two half rings turn out from behind the middle line, one after the other, because a turn is something the browser can do on its own. */
+.ring { --wide: calc(45.7 * var(--v)); --line: calc(2.5 * var(--v)); position: absolute; top: 50%; left: 50%; width: var(--wide); height: var(--wide); margin: calc(-22.85 * var(--v)); transform: rotate(197deg); }
+.ring::before { content: ''; position: absolute; inset: 0; border: var(--line) solid rgb(11 22 64 / 14%); border-radius: 50%; }
+/* The round end it starts from. */
+.ring::after { content: ''; position: absolute; top: 0; left: 50%; width: var(--line); height: var(--line); margin-left: calc(var(--line) / -2); border-radius: 50%; background: #0b1640; }
+.ring div { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; overflow: hidden; }
+.ring div + div { left: 0; }
+.ring i { position: absolute; top: 0; right: 100%; width: 100%; height: 100%; border: var(--line) solid #0b1640; border-right: 0; border-radius: var(--wide) 0 0 var(--wide); transform-origin: 100% 50%; will-change: transform; }
+.ring div + div i { right: auto; left: 100%; border-right: var(--line) solid #0b1640; border-left: 0; border-radius: 0 var(--wide) var(--wide) 0; transform-origin: 0 50%; }
+.ring b { position: absolute; z-index: 1; inset: 0; will-change: transform; }
+.ring b::before { content: ''; position: absolute; top: calc(var(--line) / 2 - 2.45 * var(--v)); left: calc(50% - 2.45 * var(--v)); width: calc(4.9 * var(--v)); height: calc(4.9 * var(--v)); border: calc(0.7 * var(--v)) solid #0b1640; border-radius: 50%; background: #ffb000; }
 
 .her, .cat { position: absolute; display: block; }
 .her { top: calc(26 * var(--v)); left: calc(28.5 * var(--v)); width: calc(38 * var(--v)); animation: drift 4.6s ease-in-out infinite alternate; }

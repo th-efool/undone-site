@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-19: Release now writes a workspace.committed event with the new snapshot (was cohort.released with none), so open builder tabs move to Live after publishing instead of hanging on the launch dialog.
 - 2026-12-19: Builder view switcher reduced to one Ask Undone button (hidden while chat is open; round icon button on phones); goal-only builds fail because the Gemini key's project has no API access (billing).
 - 2026-12-19: Cohort creation responsive pass: Ask Undone pill bottom-right with chat icon; stages reserve the side-art margins (19vw) from 821px; Live summary drops to a slim strip below cards under 1560px; Building stacks under 1500px with one stepper and an opaque sticky footer; Ready cards shrink; tablet review preview capped and season labels stacked; phone source titles visible again.
 - 2026-12-19: Review screen: season shelves stack name above strip at all desktop widths; narrower phone preview and one-line headline on laptops.
@@ -44,3 +43,4 @@
 - 2026-12-23: Landing has its own phone and upright tablet version (`Screens`, `Hand*` sections, `HandBar`): full-screen paintings, pieces that take over the screen, controls at the thumb; menu also on tablets. Spinner holds until section 1 is complete; the rest loads after.
 - 2026-12-23: Landing loading screen redrawn as a night-blue rabbit hole: she falls inside the logo ring, which closes as section 1 really loads, then the page opens through the hole.
 - 2026-12-23: Landing on phones: picking a topic no longer opens the keyboard (also on /home); one narrator spot, words before pictures, spoken words light up on the video or page; an empty box sends its example.
+- 2026-12-23: Landing on phones: one swipe is one scene however hard it is, and missed story scenes play instead of being skipped; the loading ring closes at a steady speed; the browser bar takes the colour of the scene.

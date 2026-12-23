@@ -1,4 +1,4 @@
-.section.section { padding: 0; background: #12091a; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.section.section { --bar: #3d1731; padding: 0; background: #12091a; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 /* --spare is what a tall phone has beyond the drawing: it goes between the parts, not into one gap. */
 .hall { --u: min(100vw / 390, 100svh / 720); --spare: calc(100svh - 720 * var(--u)); --out: cubic-bezier(0.16, 1, 0.3, 1); position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: radial-gradient(ellipse 100% 60% at 50% 34%, #5a2440, #2b1230 60%, #12091a); color: #fbf3e2; isolation: isolate; }
 

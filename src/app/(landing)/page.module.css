@@ -39,3 +39,16 @@
     padding-bottom: 0;
   }
 }
+
+/* In the hand one swipe is one step: the page stops at every `data-stop`, however hard it is thrown. Off while typing,
+   when the browser has to be free to bring the box above the keyboard. */
+@media (max-aspect-ratio: 11/10) and (pointer: coarse) {
+  .page img { -webkit-touch-callout: none; user-select: none; }
+}
+@media (max-aspect-ratio: 11/10) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page) { scroll-snap-type: y mandatory; }
+  :global(html):has(.page textarea:focus) { scroll-snap-type: none; }
+  /* The first and last sections are taller than the screen and scroll freely inside. */
+  .page :is([id='hero'], [id='faq'], [data-stop]) { scroll-snap-align: start; scroll-snap-stop: always; }
+  .page section[id] { scroll-margin-top: 0; }
+}

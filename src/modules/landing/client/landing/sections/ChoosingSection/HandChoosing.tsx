@@ -40,11 +40,11 @@ export function HandChoosing({ id = 'why-the-feed', className }: { id?: string; 
 
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
-      <div className={styles.copy}>
+      <div data-stop="" className={styles.copy}>
         <p>Ten minutes free. Nine spent choosing.</p>
         <h2 id={`${id}-heading`}>Here, she just presses play. <em>And it’s just what she needed.</em></h2>
       </div>
-      <div className={styles.frame}>
+      <div data-stop="" className={styles.frame}>
         <div ref={rail} className={styles.rail}>
           {MOMENTS.map(({ id: key, name, feels, orders }, index) => {
             const { title, kind, minutes } = PIECES[orders[2][0]];
