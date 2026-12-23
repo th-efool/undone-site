@@ -1,60 +1,44 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import clsx from 'clsx';
-import { Play, RotateCcw } from 'lucide-react';
-import { useSweep } from '../useSweep';
-import { REEL, ROWS, clockAt } from './hall';
+import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
+import { glideTo, restsOf } from '../../pace/cadence';
 import { Screens } from '../Screens';
+import { Cinema } from './Cinema';
+import type { CinemaHandle } from './Cinema';
 import { HandGoodParts } from './HandGoodParts';
+import { LAST, READY, TIMES } from './hall';
 import styles from './GoodPartsSection.module.css';
 
+const CADENCE = restsOf(READY.map((beat, index) => [beat / LAST, TIMES[index]]));
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function GoodPartsWide({ id = 'good-parts', className }: { id?: string; className?: string }) {
-  const { root, value, drag } = useSweep(1, [{ to: 1, ms: 7600 }], 0);
-  const atEnd = value > 0.995;
-  const [opened, setOpened] = useState(true);
-  // Alone with the best part for a moment, then the film opens up into all its good parts and everyone is back.
+  const track = useRef<HTMLElement>(null);
+  const hall = useRef<CinemaHandle>(null);
+  const at = useRef(0);
+  const paint = useCallback((p: number) => { at.current = p * LAST; hall.current?.paint(at.current); }, []);
+
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  const smooth = useSpring(scrollYProgress, { stiffness: 900, damping: 48, mass: 0.35 });
+  useMotionValueEvent(smooth, 'change', (p) => { if (!still()) paint(p); });
   useEffect(() => {
-    const timer = window.setTimeout(() => setOpened(atEnd), atEnd ? 2400 : 0);
-    return () => window.clearTimeout(timer);
-  }, [atEnd]);
-  const undone = atEnd && opened;
-  const scene = REEL.find(({ until }) => value < until)!;
+    const frame = requestAnimationFrame(() => paint(still() ? 0 : smooth.get()));
+    return () => cancelAnimationFrame(frame);
+  }, [paint, smooth]);
+
+  const step = (by: 1 | -1) => {
+    const node = track.current!;
+    const here = READY.reduce((best, beat, index) => (Math.abs(beat - at.current) < Math.abs(READY[best] - at.current) ? index : best), 0);
+    const p = READY[Math.min(READY.length - 1, Math.max(0, here + by))] / LAST;
+    if (still()) paint(p);
+    else glideTo(node.getBoundingClientRect().top + window.scrollY + p * (node.offsetHeight - window.innerHeight));
+  };
 
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
-      <div ref={root} className={styles.hall} data-undone={undone || undefined} style={{ '--t': value } as CSSProperties}>
-        <div className={styles.copy}>
-          <h2 id={`${id}-heading`} data-on={!undone || undefined}>The best part is an hour in. <em>By then, everyone’s left.</em></h2>
-          <p className={styles.answer} data-on={undone || undefined}>So start <em>at the good part.</em></p>
-        </div>
-
-        <div className={styles.screen} aria-hidden="true">
-          <i className={styles.film} style={{ backgroundImage: `url(/images/landing/day/${scene.image}.webp)` }} />
-          <p>{scene.says}</p>
-          <ul>{Array.from({ length: 20 }, (_, index) => <li key={index} style={{ '--x': index % 5, '--y': Math.floor(index / 5), '--late': `${((index * 7) % 20) * 26}ms` } as CSSProperties}><i /></li>)}</ul>
-        </div>
-
-        <div className={styles.controls}>
-          <span>{clockAt(value)}</span>
-          <input type="range" min={0} max={100} value={Math.round(value * 100)} onChange={(event) => drag(Number(event.target.value) / 100)} aria-label="Play the long video" aria-valuetext={clockAt(value)} />
-          <button type="button" onClick={() => { if (undone) { drag(0); } else { drag(1); setOpened(true); } }}>
-            {undone ? <><RotateCcw aria-hidden="true" />Watch it the long way</> : <><Play fill="currentColor" aria-hidden="true" />Skip to the good part</>}
-          </button>
-        </div>
-        <p className={styles.note} data-on={undone || undefined}>Once you’ve seen the good part, you want the rest. It’s all here, a few minutes at a time.</p>
-
-        <div className={styles.seats} aria-hidden="true">
-          {ROWS.map((row, line) => (
-            <div key={line} style={{ '--n': row.length, '--line': line } as CSSProperties}>
-              {row.map(({ who, goes, side }, seat) => (
-                <span key={seat} data-gone={(!undone && value > goes) || undefined} style={{ '--who': who, '--side': side, '--late': `${((seat * 5 + line * 3) % 11) * 70}ms` } as CSSProperties}><i /><b /></span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+    <section ref={track} id={id} {...CADENCE} aria-labelledby={`${id}-heading`} className={clsx(styles.wide, className)}>
+      <Cinema ref={hall} id={id} onStep={step} />
     </section>
   );
 }

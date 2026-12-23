@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-19: Review screen: season shelves stack name above strip at all desktop widths; narrower phone preview and one-line headline on laptops.
 - 2026-12-19: Responsive pass 2: home hero header compacts (no text nav <900px, smaller brand <640px, Dashboard link hidden <480px); Ask Undone is a bottom sheet up to 820px; side-art margins apply only while the chat is closed.
 
 - 2026-12-20: Neon 100-DAU budget: feed catalog fingerprint cache, dev worker off against Neon unless INTERACTION_WORKER=1, hidden-tab pause for conversation list and roster polls (plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md).
@@ -44,3 +43,4 @@
 - 2026-12-23: Landing on phones: one swipe is one scene however hard it is, and missed story scenes play instead of being skipped; the loading ring closes at a steady speed; the browser bar takes the colour of the scene.
 - 2026-12-23: Landing on a computer follows the wheel, trackpad and keys at once, carries each scene on at its own pace and settles on a finished picture (`pace/ride.ts`). The loading screen now holds the page still at its top (`data-page-held`).
 - 2026-12-23: Landing day story: switching channel now shows its cause. She makes a wish, taps the button, the real `/play` menu fans out, she taps the matching channel and the piece opens out of it (computer and phone). Buttons play a scene at its own pace.
+- 2026-12-23: Landing cinema section rebuilt as a scroll story (computer and phone): one lecture empties the hall before its good part, then the same lecture on Undone opens with it and questions pull up the rest. Slider, "long way" button and the grid of videos are gone.
