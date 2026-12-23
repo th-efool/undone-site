@@ -4,10 +4,10 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';
 
 export const metadata: Metadata = {
   title: 'For a more curious you',
-  description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life — without managing courses or schedules.',
+  description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
   openGraph: {
     title: 'Undone > For a more curious you',
-    description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life without managing courses or schedules.',
+    description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     url: siteUrl,
     type: 'website',
     images: [
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > For a more curious you',
-    description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in everyday moments.',
+    description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: ['/twitter-image.png'],
   },
 };
@@ -37,7 +37,7 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
         url: siteUrl,
         name: 'Undone',
         description:
-          'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life.',
+          'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
         potentialAction: {
           '@type': 'SearchAction',
           target: {
@@ -71,7 +71,7 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
         operatingSystem: 'Web, iOS, Android',
         url: siteUrl,
         description:
-          'AI-powered microlearning platform converting long-form video into bite-sized daily lessons with streak tracking and cohorts.',
+          'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
         offers: {
           '@type': 'Offer',
           price: '0',
@@ -85,12 +85,11 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
           worstRating: '1',
         },
         featureList: [
-          'Convert YouTube playlists into interactive courses',
-          '5-minute bite-sized microlearning chunks',
-          'Distraction-free focus media player',
-          '12D pedagogical vector learning engine',
-          'Daily streak and habit consistency tracking',
-          'Collaborative cohort study rooms',
+          'Finish long videos, books and articles in a few minutes at a time',
+          'Press play and get something that suits the moment',
+          'Have a page read to you when your hands are full',
+          'Learn the same thing with friends and talk about it',
+          'Study rooms with one timer for everyone',
         ],
       },
     ],

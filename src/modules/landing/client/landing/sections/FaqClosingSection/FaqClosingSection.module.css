@@ -1,354 +1,46 @@
-.section {
-  background-color: #FAF6F2;
-  color: #0F1117;
-  width: 100%;
-  box-sizing: border-box;
-  position: relative;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-}
+.section.section { position: relative; padding: 0; background: #fbf3e2; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: clamp(32px, 6vw, 110px); max-width: 1290px; margin: 0 auto; padding: clamp(64px, 7.5vw, 118px) clamp(20px, 5vw, 64px) 0; }
 
-@media (min-width: 1024px) {
-  .section {
-    min-height: 810px;
-    padding: 48px 24px 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
+.start { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: clamp(560px, 55vw, 800px); }
+.section .ask { margin: 0 0 10px; color: #a43a22; font: 700 clamp(28px, 2.6vw, 38px)/1.1 var(--font-caveat-next), cursive; }
+.section .closing { margin: 0; color: inherit; font: 500 clamp(38px, 4.8vw, 70px)/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.025em; text-wrap: balance; }
+.closing em { display: block; color: #1f2a8f; }
+.cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; margin-top: clamp(22px, 2.4vw, 34px); padding: 18px 28px; border: 3px solid #0b1640; border-radius: 99px; background: #eeb33b; color: #0b1640; font-weight: 800; font-size: clamp(17px, 1.3vw, 19px); text-decoration: none; box-shadow: 0 6px 0 #0b1640; transition: transform 0.15s ease, box-shadow 0.15s ease; }.section .free { margin: 18px 0 0; color: #3f4966; font-weight: 600; font-size: 16px; }
+.cta svg { width: 22px; height: 22px; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.cta:hover { transform: translateY(2px); box-shadow: 0 4px 0 #0b1640; }
+.cta:hover svg { transform: translateX(5px); }
+.cta:active { transform: translateY(6px); box-shadow: 0 0 0 #0b1640; }
+/* She walks in along the pavement the footer is made of. */
+.her { position: absolute; bottom: -6px; left: 56%; width: auto; height: clamp(270px, 24vw, 350px); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .her { animation: stroll linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    @keyframes stroll { from { transform: translateX(-150%); } }
   }
 }
 
-@media (max-width: 1023px) {
-  .section {
-    min-height: auto;
-    padding: 4.5rem 2rem 0;
-  }
+.questions { padding-bottom: clamp(56px, 6vw, 96px); }
+.section .questions h2 { margin: 0 0 12px; color: #a43a22; font: 700 clamp(32px, 2.8vw, 42px)/1 var(--font-caveat-next), cursive; letter-spacing: 0; }
+.item { border-bottom: 2px solid rgb(11 22 64 / 16%); }
+.item button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; padding: clamp(18px, 1.7vw, 25px) 0; border: 0; background: none; color: inherit; font: 500 clamp(19px, 1.65vw, 25px)/1.28 var(--font-playfair-display), Georgia, serif; text-align: left; cursor: pointer; }
+.item button:hover { color: #1f2a8f; }
+.item button:focus-visible, .footer a:focus-visible, .cta:focus-visible { border-radius: 8px; outline: 3px solid #1f2a8f; outline-offset: 4px; }
+.cta:focus-visible { border-radius: 99px; }
+.item svg { flex: none; width: 26px; height: 26px; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.item[data-open] svg { transform: rotate(45deg); }
+.panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s; }
+.item[data-open] .panel { grid-template-rows: 1fr; visibility: visible; }
+.panel > div { overflow: hidden; }
+.section .panel p { max-width: 58ch; margin: 0; padding-bottom: 24px; color: #3f4966; font-size: 17px; line-height: 1.6; }
+
+.footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 30px; padding: 20px; border-top: 4px solid #0b1640; background: #0b1640; color: #c4cdec; font-weight: 500; font-size: 15px; }
+.footer a { padding: 12px 0; color: #fbf3e2; text-decoration: none; }
+.footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 860px) {
+  .inner { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 48px; }
+  .questions { order: -1; padding-bottom: 56px; }
+  .start { min-height: 560px; align-items: center; text-align: center; }
+  .her { left: 50%; height: 290px; margin-left: -73px; }
 }
-
-.inner {
-  width: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.heading {
-  margin: 0;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 38px;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: #0F1117;
-  text-align: center;
-}
-
-/* 5-Row White Accordion Card */
-.accordionCard {
-  width: 100%;
-  max-width: 912px;
-  background-color: #FFFFFF;
-  border: 1px solid #E5E1D8;
-  border-radius: 16px;
-  margin: 24px auto 0;
-  box-shadow: 0 8px 24px rgba(15, 17, 23, 0.04);
-  overflow: hidden;
-}
-
-.accordionItem + .accordionItem {
-  border-top: 1px solid #EAE6DE;
-}
-
-.accordionTrigger {
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 24px;
-  background: transparent;
-  border: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  text-align: left;
-  cursor: pointer;
-  color: #0F1117;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.35;
-  transition: background-color 0.15s ease;
-}
-
-.accordionTrigger:hover {
-  background-color: rgba(15, 17, 23, 0.02);
-}
-
-.accordionTrigger:focus-visible {
-  outline: 2px solid var(--lp-accent, #5528F6);
-  outline-offset: -2px;
-}
-
-@media (max-width: 767px) {
-  .accordionTrigger {
-    min-height: 52px;
-    padding: 14px 18px;
-    font-size: 15px;
-  }
-}
-
-.questionText {
-  flex: 1;
-}
-
-.plusIcon {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #6B6760;
-}
-
-.plusBarVertical {
-  transition: transform 0.2s ease, opacity 0.2s ease;
-  transform-origin: center;
-}
-
-.accordionTrigger[aria-expanded='true'] .plusBarVertical {
-  transform: rotate(90deg) scaleY(0);
-  opacity: 0;
-}
-
-.accordionPanel {
-  padding: 0 24px 18px;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.6;
-  color: #4A4742;
-}
-
-@media (max-width: 767px) {
-  .accordionPanel {
-    padding: 0 18px 16px;
-    font-size: 14px;
-  }
-}
-
-.accordionPanel[hidden] {
-  display: none;
-}
-
-/* Undone App Icon Mark */
-.appIconMark {
-  margin: 54px auto 0;
-  width: 88px;
-  height: 88px;
-  border-radius: 22px;
-  background-color: #0D0E12;
-  box-shadow: 0 14px 32px rgba(13, 14, 18, 0.16);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Closing Headline */
-.closingHeadline {
-  margin: 18px auto 0;
-  max-width: none;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 44px;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: #0F1117;
-  text-align: center;
-  text-wrap: nowrap;
-}
-
-@media (min-width: 1180px) {
-  .closingHeadline {
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 1023px) {
-  .closingHeadline {
-    font-size: 38px;
-    text-wrap: balance;
-  }
-}
-
-.highlightWrap {
-  position: relative;
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.highlightText {
-  font-family: var(--ud-font-serif-display), Georgia, serif;
-  font-weight: 700;
-  font-style: italic;
-  color: var(--lp-accent, #5528F6);
-  letter-spacing: -0.01em;
-}
-
-.brushUnderline {
-  position: absolute;
-  left: -3%;
-  bottom: -6px;
-  width: 106%;
-  height: 14px;
-  pointer-events: none;
-  overflow: visible;
-}
-
-/* Primary CTA Pill */
-.ctaButton {
-  margin-top: 24px;
-  height: 58px;
-  padding: 0 40px;
-  border-radius: 999px;
-  background-color: var(--lp-accent, #5528F6);
-  color: #FFFFFF;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-weight: 700;
-  font-size: 18px;
-  line-height: 1;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-shadow: 0 12px 28px rgba(85, 40, 246, 0.3);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-}
-
-.ctaButton:hover {
-  background-color: var(--lp-accent, #491EE5);
-  transform: translateY(-1px);
-  box-shadow: 0 16px 32px rgba(85, 40, 246, 0.36);
-}
-
-.ctaButton:active {
-  transform: translateY(0);
-}
-
-.ctaButton:focus-visible {
-  outline: 3px solid rgba(85, 40, 246, 0.45);
-  outline-offset: 3px;
-}
-
-/* Semantic Footer Navigation Row */
-.footer {
-  margin-top: 30px;
-  width: 100%;
-  font-family: var(--ud-font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.6;
-  color: #6B6760;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 10px;
-  text-align: center;
-}
-
-.footerLink {
-  color: #6B6760;
-  text-decoration: none;
-  padding: 4px 2px;
-  border-radius: 4px;
-  transition: color 0.15s ease;
-}
-
-.footerLink:hover {
-  color: #0F1117;
-}
-
-.footerLink:focus-visible {
-  outline: 2px solid var(--lp-accent, #5528F6);
-  outline-offset: 2px;
-}
-
-.footerDot {
-  color: #8E8980;
-  user-select: none;
-}
-
-/* Crow Finale */
-.crowFinale {
-  margin-top: 16px;
-  display: flex;
-  justify-content: center;
-  line-height: 0;
-}
-
-.crowSvg {
-  display: block;
-  width: 96px;
-  height: 52px;
-}
-
-@media (max-width: 767px) {
-  .appIconMark {
-    display: none;
-  }
-
-  .ctaButton {
-    width: 100%;
-    height: 54px;
-    box-shadow: none;
-  }
-
-  .footer {
-    margin-top: 16px;
-    gap: 0 14px;
-  }
-
-  .footerLink {
-    display: grid;
-    place-items: center;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .footerDot {
-    display: none;
-  }
-
-  /* The crow looks over the same torn blue cloud that closes the hero. */
-  .crowFinale {
-    flex-direction: column;
-    align-items: center;
-    width: 100vw;
-    margin-top: 0;
-  }
-
-  .crowFinale::after {
-    content: '';
-    width: 100%;
-    aspect-ratio: 780 / 190;
-    margin-top: -9%;
-    background: url('/images/mobile/landing-clouds.webp') center / 100% 100% no-repeat;
-  }
-
-  .closingHeadline {
-    margin-top: 56px;
-    font: 500 34px/1.14 var(--font-playfair-display), Georgia, serif;
-    letter-spacing: -0.015em;
-    color: #08143d;
-  }
-
-  .highlightText {
-    font: inherit;
-  }
-
-  .footer > span:first-child {
-    flex-basis: 100%;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .panel, .item svg, .cta, .cta svg { transition: none; } }

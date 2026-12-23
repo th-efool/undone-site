@@ -1,0 +1,52 @@
+.section.section { position: relative; padding: 0; background: #14284a; color: #fbf3e2; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+
+/* The stone band under the roof. It stays in reach while the windows go by. */
+.frieze { position: sticky; z-index: 3; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px clamp(24px, 5vw, 90px); padding: clamp(18px, 2.2vw, 34px) clamp(18px, 5.8vw, 112px); border: solid #0b1640; border-width: 4px 0; background: #efe2c3; box-shadow: 0 12px 0 #d9c79e, 0 15px 0 #0b1640, 0 34px 40px rgb(5 10 35 / 35%); color: #0b1640; }
+.section .frieze .ask { margin: 0 0 4px; color: #1f2a8f; font: 700 clamp(23px, 2.2vw, 32px)/1.1 var(--font-caveat-next), cursive; }
+.section .frieze h2 { margin: 0; color: inherit; font: 500 clamp(32px, 4vw, 60px)/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; }
+.section .frieze h2 em { color: #a43a22; white-space: nowrap; }
+.pick { flex: none; width: clamp(420px, 42.5vw, 610px); }
+.ways { display: flex; gap: 8px; }
+.ways button { flex: 1; min-height: 48px; padding: 0 14px; border: 2.5px solid #0b1640; border-radius: 99px; background: #fbf3e2; color: #0b1640; font: 700 clamp(14px, 1.1vw, 16px)/1.1 var(--font-manrope-next), sans-serif; cursor: pointer; transition: background 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.ways button:hover { transform: translateY(-2px); }
+.ways button[aria-pressed='true'] { background: #eeb33b; }
+.ways button:focus-visible { outline: 3px solid #1f2a8f; outline-offset: 3px; }
+.section .frieze .reason { max-width: 27em; margin: 10px 0 0; color: #3f4966; font-weight: 600; font-size: clamp(14.5px, 1.15vw, 17px); line-height: 1.4; }
+.timer { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; background: #0b1640; color: #ffce63; font-weight: 700; font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer svg { width: 16px; height: 16px; }
+.section .pick .what { display: flex; align-items: center; gap: 16px; min-height: 4.2em; margin: 10px 0 0; color: inherit; font-weight: 600; font-size: clamp(15px, 1.15vw, 17px); line-height: 1.4; }
+
+.house { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 15px; }
+.window { position: relative; display: block; aspect-ratio: 320 / 314.33; margin: 0; padding: 0; border: 0; background: url('/images/landing/after/windows.webp') calc(var(--col) * 33.3333%) calc(var(--row) * 50%) / 400% 300%; cursor: pointer; }
+/* Only the glass goes dark. */
+.window i { position: absolute; inset: 14.4% 18.4% 13.8% 19.4%; background: linear-gradient(160deg, #101d44, #0a1230 60%, #14224f); opacity: 0.9; box-shadow: 0 0 0 rgb(255 205 110 / 0%); transition: opacity 0.5s ease, box-shadow 0.8s ease; transition-delay: calc(var(--turn) * 55ms); }
+.window[data-lit] i { background: none; opacity: 1; box-shadow: 0 0 90px 12px rgb(255 205 110 / 42%); }
+.window span { position: absolute; z-index: 1; bottom: 2.2%; left: 50%; padding: 0.42em 0.95em; border: 2.5px solid #0b1640; border-radius: 99px; background: #fbf3e2; color: #0b1640; font: 700 clamp(12px, 1.2vw, 18px)/1.1 var(--font-manrope-next), sans-serif; text-align: center; text-wrap: balance; width: max-content; max-width: 74%; box-sizing: border-box; opacity: 0; transform: translate(-50%, 40%) scale(0.8); transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.16, 1.5, 0.4, 1); transition-delay: calc(var(--turn) * 55ms + 120ms); }
+.window[data-lit] span { opacity: 1; transform: translateX(-50%); }
+/* In the chat, the label becomes something said out of the window. */
+.window[data-chat][data-lit] span { bottom: auto; top: 3%; z-index: 2; border-radius: 1.1em 1.1em 1.1em 0.2em; background: #fff; animation: say 0.5s cubic-bezier(0.16, 1.5, 0.4, 1) calc(var(--turn) * 160ms) backwards; }
+@keyframes say { from { opacity: 0; transform: translate(-50%, 60%) scale(0.6); } }
+.window:not([data-lit]):hover i { opacity: 0.45; transition-delay: 0s; }
+
+.thread { position: absolute; inset: 15px 0 0; width: 100%; height: calc(100% - 15px); pointer-events: none; }
+.thread path { fill: none; stroke: #ffce63; stroke-width: 1.3; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; filter: drop-shadow(0 0 2px rgb(255 206 99 / 90%)); transition: stroke-dashoffset 0.5s ease, opacity 0.3s ease; }
+.house:not([data-way='room'])[data-home] .thread path { stroke-dashoffset: 0; opacity: 0.85; transition: stroke-dashoffset 1.9s cubic-bezier(0.5, 0, 0.2, 1) 0.5s, opacity 0.2s ease 0.5s; }
+.tall { display: none; }
+.pavement { display: block; height: clamp(26px, 3vw, 46px); border-top: 4px solid #0b1640; background: repeating-linear-gradient(90deg, #cdbb92 0 158px, #0b1640 158px 161px); }
+
+@media (max-width: 860px) {
+  .frieze { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 14px 12px; }
+  .section .frieze h2, .section .frieze .ask { text-align: center; }
+  .pick { width: 100%; }
+  .ways { gap: 6px; }
+  .ways button { padding: 0 6px; border-width: 2px; font-size: 13.5px; }
+  .section .frieze .reason { margin: 6px auto 0; text-align: center; text-wrap: balance; }
+  .section .pick .what { justify-content: center; font-size: 14.5px; }
+}
+@media (max-width: 600px) {
+  .house { grid-template-columns: repeat(3, 1fr); }
+  .wide { display: none; }
+  .tall { display: block; }
+  .window span { max-width: 92%; padding: 0.4em 0.7em; border-width: 2px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .section *, .section *::before { transition: none !important; animation: none !important; } }

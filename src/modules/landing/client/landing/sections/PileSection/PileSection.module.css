@@ -1,0 +1,74 @@
+/* --u is one pixel of a 1440 by 900 design (390 by 780 upright), as in the day story. */
+.section.section { position: relative; height: 420vh; padding: 0; background: #051f57; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.stage { --u: min(100vw / 1440, 100svh / 900); position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #051f57; color: #fbf3e2; isolation: isolate; }
+
+/* The point just above her head keeps its place on every screen shape. */
+.roof { position: absolute; z-index: -1; inset: 0; background: url('/images/landing/after/roof.webp') 50% 63% / cover no-repeat; }
+.her { position: absolute; top: 65%; left: 47.5%; }
+.field { position: absolute; top: 0; left: 0; width: 100%; height: 64%; fill: #fff; opacity: 0.4; }
+
+.copy { position: absolute; top: calc(76 * var(--u)); left: calc(84 * var(--u)); width: calc(400 * var(--u)); }
+.copy > div { position: absolute; top: 0; right: 0; left: 0; opacity: 0; transform: translateY(calc(16 * var(--u))); transition: opacity 0.4s, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.stage[data-part='pile'] [data-for='pile'], .stage[data-part='minutes'] [data-for='minutes'], .stage[data-part='done'] [data-for='done'] { opacity: 1; transform: none; transition-delay: 0.2s; }
+.section .copy h2, .section .copy .line { margin: 0; color: inherit; font: 500 calc(50 * var(--u))/1.09 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.copy em { display: block; color: #eeb33b; }
+.section .copy p { margin: calc(20 * var(--u)) 0 0; color: #dbe2f7; font-weight: 500; font-size: max(14px, 19.5 * var(--u)); line-height: 1.45; }
+
+.pile { position: absolute; top: calc(50 * var(--u)); left: calc(50% - 170 * var(--u)); width: calc(800 * var(--u)); margin: 0; padding: 0; list-style: none; }
+.pile li { position: absolute; width: calc(230 * var(--u)); }
+.pile li[data-thing='talk'] { top: 0; left: 0; }
+.pile li[data-thing='book'] { top: calc(44 * var(--u)); left: calc(296 * var(--u)); }
+.pile li[data-thing='guitar'] { top: 0; left: calc(590 * var(--u)); }
+.pile li[data-thing='article'] { top: calc(312 * var(--u)); left: calc(440 * var(--u)); }
+.pile svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pile line { stroke: #ffd978; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.pile line[data-on] { stroke-dashoffset: 0; opacity: 0.75; transition: stroke-dashoffset 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.1s, opacity 0.2s 0.1s; }
+.pile g circle { fill: #a9baf0; }
+.pile g path { fill: #ffd978; opacity: 0; transform: scale(0.1) rotate(-60deg); transition: opacity 0.25s, transform 0.7s cubic-bezier(0.16, 1.6, 0.4, 1); }
+.pile g[data-on] circle { opacity: 0; }
+.pile g[data-on] path { opacity: 1; transform: none; }
+.pile .spark { fill: #fff3cf; stroke: rgb(255 217 120 / 45%); stroke-width: 4; opacity: 0; }
+/* Finished: the drawing glows and keeps breathing. */
+/* The glow is two wide soft strokes. A blur filter here froze the first scroll on a cold browser. */
+.pile .glow { fill: none; stroke: #ffce63; stroke-linecap: round; stroke-linejoin: round; stroke-width: 9; opacity: 0; transition: opacity 0.8s; }
+.pile .glow + .glow { stroke-width: 4.5; }
+.pile li[data-done] .glow { opacity: 0.13; }
+.pile li[data-done] .glow + .glow { opacity: 0.2; }
+.pile li[data-done] line { stroke-width: 2.2; opacity: 1; }
+.stage[data-part='done'] .pile g { animation: breathe 2.6s ease-in-out var(--late) infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+.section .pile p { display: grid; justify-items: center; gap: calc(2 * var(--u)); margin: calc(12 * var(--u)) calc(-30 * var(--u)) 0; color: inherit; font-size: max(12.5px, 16.5 * var(--u)); line-height: 1.25; text-align: center; }
+.pile b { font-weight: 700; }
+.pile span { color: #a9b8e6; font: 700 calc(24 * var(--u))/1.1 var(--font-caveat-next), cursive; animation: arrive 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.pile li[data-done] span { color: #ffce63; }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+
+.shooting { position: absolute; top: 12%; left: 84%; width: calc(190 * var(--u)); height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); opacity: 0; rotate: -24deg; }
+.shooting + .shooting { top: 30%; left: 96%; }
+.stage[data-part='done'] .shooting { animation: shoot 5s ease-in 0.5s infinite; }
+.stage[data-part='done'] .shooting + .shooting { animation-delay: 2.7s; }
+@keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 16%, 100% { opacity: 0; transform: translateX(-46vw); } }
+
+@media (max-aspect-ratio: 11/10) {
+  .section.section { height: 380vh; }
+  .stage { --u: min(100vw / 390, 100svh / 780); }
+  .roof { top: auto; height: 54%; background-position: 50% 100%; background-size: auto 100%; mask-image: linear-gradient(transparent, #000 30%); }
+  .her { top: 80%; left: 47%; }
+  .copy { top: calc(24 * var(--u)); right: calc(14 * var(--u)); left: calc(14 * var(--u)); width: auto; text-align: center; }
+  .section .copy h2, .section .copy .line { font-size: calc(30 * var(--u)); }
+  .section .copy p { margin-top: calc(8 * var(--u)); font-size: calc(14.5 * var(--u)); }
+  .pile { top: calc(184 * var(--u)); left: calc(50% - 176 * var(--u)); width: calc(352 * var(--u)); }
+  .pile li { width: calc(150 * var(--u)); }
+  .pile li[data-thing='talk'] { left: calc(8 * var(--u)); }
+  .pile li[data-thing='book'] { top: calc(8 * var(--u)); left: calc(196 * var(--u)); }
+  .pile li[data-thing='article'] { top: calc(204 * var(--u)); left: calc(8 * var(--u)); }
+  .pile li[data-thing='guitar'] { top: calc(204 * var(--u)); left: calc(196 * var(--u)); }
+  .section .pile p { margin: calc(7 * var(--u)) calc(-14 * var(--u)) 0; font-size: calc(12.5 * var(--u)); }
+  .pile span { font-size: calc(18 * var(--u)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .section.section { height: auto; }
+  .stage { position: relative; }
+  .stage *, .stage *::before { transition: none !important; animation: none !important; }
+}

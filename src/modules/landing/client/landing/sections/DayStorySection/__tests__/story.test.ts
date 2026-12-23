@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { END, MINUTES_TODAY, PARTS, RESTS, SCENES, TURN, COURSE_MINUTES, frameAt, percentWatched, playedScenes } from '../story';
+import { END, PARTS, PICK, RESTS, SCENES, TURN, aimAt, frameAt, percentWatched, playedScenes } from '../story';
 
 describe('the day story timeline', () => {
-  it('adds up: the parts make 2h 14m and each clip is as long as its part', () => {
-    expect(COURSE_MINUTES).toBe(134);
+  it('keeps each piece as long as its part of the strip', () => {
     for (const { clip } of SCENES) expect(PARTS[clip.part - 1]).toBe(clip.minutes);
-    expect(MINUTES_TODAY).toBe(26);
     expect(percentWatched(0)).toBe(3);
     expect(percentWatched(4)).toBe(22);
   });
@@ -16,14 +14,31 @@ describe('the day story timeline', () => {
   });
 
   it('stands still on every scene and never runs backwards', () => {
-    RESTS.forEach((rest, scene) => expect(frameAt(rest).day).toBeCloseTo(scene, 5));
-    expect(frameAt(TURN)).toEqual({ day: 0, made: 1, ended: 0 });
-    expect(frameAt(END)).toEqual({ day: 4, made: 1, ended: 1 });
+    RESTS.forEach((rest, scene) => {
+      const frame = frameAt(rest);
+      for (const value of [frame.day, frame.turned, frame.feed]) expect(value).toBeCloseTo(scene, 5);
+      expect(frame.dial).toBeCloseTo(0, 5);
+    });
+    expect(frameAt(TURN)).toEqual({ day: 0, turned: 0, feed: 0, dial: 0, stretch: 1, made: 1, ended: 0 });
+    expect(frameAt(PICK)).toMatchObject({ day: 0, turned: 0, dial: 1 });
+    expect(frameAt(END)).toMatchObject({ day: 4, turned: 4, feed: 4, made: 1, ended: 1 });
     let last = -1;
     for (let p = 0; p <= 1; p += 0.005) {
       const { day } = frameAt(p);
       expect(day).toBeGreaterThanOrEqual(last);
       last = day;
+    }
+  });
+
+  it('turns the dial to each scene’s channel after the place changes and before the clip does', () => {
+    SCENES.forEach((scene, index) => expect(aimAt(index).channel).toBe(scene.channel));
+    for (let p = 0; p <= 1; p += 0.002) {
+      const { day, turned, feed, dial } = frameAt(p);
+      expect(day).toBeGreaterThanOrEqual(turned - 1e-9);
+      expect(turned).toBeGreaterThanOrEqual(feed - 1e-9);
+      expect(dial).toBeGreaterThan(-1e-9);
+      expect(dial).toBeLessThan(1 + 1e-9);
+      if (turned % 1 > 0.01 && turned % 1 < 0.99) expect(dial).toBeGreaterThan(0.9);
     }
   });
 
