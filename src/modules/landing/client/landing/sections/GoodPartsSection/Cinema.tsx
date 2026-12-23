@@ -1,8 +1,9 @@
 'use client';
 
 import { useImperativeHandle, useRef, useState } from 'react';
-import type { CSSProperties, Ref } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, ChevronLeft, Circle } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { Bookmark, ChevronLeft, Circle } from 'lucide-react';
+import type { StageProps } from '../Played';
 import { BITS, LEAVING, LECTURE, LINES, PARTS, REEL, ROWS, clockAt, hallAt, partOf } from './hall';
 import styles from './Cinema.module.css';
 
@@ -22,10 +23,8 @@ const stepsOf = (beat: number) => {
   };
 };
 
-export interface CinemaHandle { paint: (beat: number) => void }
-
-/** The hall itself. Whoever holds it decides how the beat moves: the wheel on a computer, whole swipes in the hand. */
-export function Cinema({ ref, id, onStep }: { ref: Ref<CinemaHandle>; id: string; onStep: (by: 1 | -1) => void }) {
+/** The hall itself. */
+export function Cinema({ ref, id, onStep }: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
   const [now, setNow] = useState(() => stepsOf(0));
@@ -104,11 +103,6 @@ export function Cinema({ ref, id, onStep }: { ref: Ref<CinemaHandle>; id: string
           ? <div key={asks} {...bubble} data-last="" aria-hidden={now.asking !== index}>{asks}</div>
           : <button key={asks} type="button" {...bubble} tabIndex={now.asking === index ? 0 : -1} data-on={now.asking === index || undefined} onClick={() => onStep(1)}>{asks}</button>;
       })}
-
-      <div className={styles.steps}>
-        <button type="button" aria-label="Back in the lecture" onClick={() => onStep(-1)}><ArrowLeft aria-hidden="true" /></button>
-        <button type="button" aria-label="On in the lecture" onClick={() => onStep(1)}><ArrowRight aria-hidden="true" /></button>
-      </div>
     </div>
   );
 }

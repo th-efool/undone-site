@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 
 afterEach(() => {
   cleanup();
@@ -57,7 +57,7 @@ describe('Landing sections after the film', () => {
       'Everyone has a pile of things they meant to finish.',
       'Two hours on black holes. Everyone’s here for it.',
       'Here, she just presses play. And it’s just what she needed.',
-      'Some things stick better with friends.',
+      'Learning on your own, it’s easy to stop.',
       'Good to know',
     ]) {
       expect(screen.getByRole('heading', { name })).toBeTruthy();
@@ -105,12 +105,17 @@ describe('Landing sections after the film', () => {
     vi.useRealTimers();
   });
 
-  it('shows what friends can do together', () => {
-    render(<NeighboursSection />);
-    const ways = within(screen.getByRole('group', { name: 'What friends can do together' }));
-    fireEvent.click(ways.getByRole('button', { name: 'Help each other' }));
-    expect(ways.getByRole('button', { name: 'Help each other' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(/share one group chat/)).toBeTruthy();
+  it('tells what friends change in words, in order', () => {
+    const { container } = render(<NeighboursSection />);
+    expect([...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent)).toEqual([
+      'Learning on your own, it’s easy to stop.',
+      'By Thursday, her light is off.',
+      'So this time she sends her friends the link.',
+      'Same rabbit hole. Everyone in their own minutes.',
+      'Stuck on something? Somebody’s just been there.',
+      'The night she’d have skipped, somebody’s waiting.',
+      'Thursday again, and every light is on.',
+    ]);
   });
 
   it('toggles FAQ accordion items accessibly', () => {

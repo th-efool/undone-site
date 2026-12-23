@@ -1,7 +1,0 @@
-/* The way through the hall: pinned and followed by the wheel on a computer, one swipe for each scene in the hand. */
-.wide.wide, .hand.hand { --bar: #3d1731; position: relative; padding: 0; background: #12091a; }
-/* 6.3 beats of 60vh, and the screen itself. */
-.wide { height: 478vh; }
-.hand { height: calc(100lvh + var(--beats) * 100svh); }
-.anchor { position: absolute; top: calc(var(--rest) * 100svh); width: 1px; height: 100svh; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .wide, .hand { height: auto; } }

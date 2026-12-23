@@ -1,3 +1,5 @@
+import { ramp } from '../ramp';
+
 /**
  * One lecture, shown twice. First from the beginning, so the hall empties before it gets good. Then on Undone, which opens
  * with the good part, so everyone stays, asks, and ends up having seen all of it. Everything on screen follows one number, the
@@ -55,9 +57,6 @@ export const READY = [0.08, 1, 2, 3.25, 4.25, 5.25, 6.3];
 export const LAST = READY[READY.length - 1];
 /** How long it takes to get to each, in milliseconds. */
 export const TIMES = [950, 1500, 2700, 2700, 1900, 1900, 2400];
-
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-export const ramp = (x: number, from: number, to: number) => { const y = clamp((x - from) / (to - from)); return y * y * (3 - 2 * y); };
 
 /** The curtain falls between these. */
 const FALLS = 2.12;
