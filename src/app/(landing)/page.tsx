@@ -1,45 +1,32 @@
 import type { Metadata } from 'next';
-import dynamic from 'next/dynamic';
 import {
   Hero,
-  CoreFlipSection,
-  PlayerShowcaseSection,
-  SmartSegmentsSection,
-  WhyFeedMattersSection,
-  FlexibleOrderSection,
-  EverydayMomentsSection,
-  CompoundingPayoffSection,
+  DayStorySection,
+  PileSection,
+  GoodPartsSection,
+  ChoosingSection,
+  NeighboursSection,
   FaqClosingSection,
 } from '@/src/modules/landing/client/landing';
 import styles from './page.module.css';
 
-const VideoExplainer = dynamic(
-  () => import('@/src/modules/landing/client/landing/VideoExplainer').then((mod) => mod.VideoExplainer),
-  {
-    loading: () => <div style={{ minHeight: '100vh', backgroundColor: '#0E1738' }} />,
-  }
-);
-
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in';
 
 export const metadata: Metadata = {
-  title: 'Turn Any Rabbit Hole & Video into Bite-Sized Learning Quests',
+  title: 'Finish Anything Long, a Little at a Time',
   description:
-    'Master any skill in 5 minutes a day. Undone converts long YouTube playlists, courses, and articles into interactive microlearning quests with AI guidance, distraction-free playback, and habit streaks.',
+    'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
   keywords: [
     'Undone',
-    'AI microlearning',
+    'finish what you started',
     'microlearning app',
     'turn YouTube into courses',
     'convert YouTube playlist to course',
-    'AI study planner',
-    'habit tracking',
-    'spaced repetition',
-    'cohort-based learning',
-    'distraction-free video player',
+    'learn from books and PDFs',
+    'learn in short sessions',
+    'learn with friends',
+    'online study rooms',
     'bite-sized courses',
-    'learning streaks',
-    'interstitial learning',
     'self-directed learning',
   ],
   alternates: {
@@ -50,24 +37,24 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: siteUrl,
     siteName: 'Undone',
-    title: 'Undone > Turn Any Rabbit Hole & Video into Bite-Sized Learning Quests',
+    title: 'Undone > Finish Anything Long, a Little at a Time',
     description:
-      'Master any skill in 5 minutes a day. Undone converts long YouTube playlists, courses, and articles into interactive microlearning quests with AI guidance, distraction-free playback, and habit streaks.',
+      'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Undone > Turn Any Rabbit Hole & Video into Bite-Sized Learning Quests',
+        alt: 'Undone > Finish Anything Long, a Little at a Time',
         type: 'image/png',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Undone > Turn Any Rabbit Hole & Video into Bite-Sized Learning Quests',
+    title: 'Undone > Finish Anything Long, a Little at a Time',
     description:
-      'Master any skill in 5 minutes a day. Undone converts long YouTube playlists, courses, and articles into interactive microlearning quests with AI guidance and habit streaks.',
+      'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: ['/twitter-image.png'],
     creator: '@Undone',
     site: '@Undone',
@@ -95,7 +82,7 @@ export default function LandingPage() {
         url: siteUrl,
         name: 'Undone',
         description:
-          'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life.',
+          'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
         potentialAction: {
           '@type': 'SearchAction',
           target: {
@@ -129,7 +116,7 @@ export default function LandingPage() {
         operatingSystem: 'Web, iOS, Android',
         url: siteUrl,
         description:
-          'AI-powered microlearning platform converting long-form video into bite-sized daily lessons with streak tracking and cohorts.',
+          'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
         offers: {
           '@type': 'Offer',
           price: '0',
@@ -143,12 +130,11 @@ export default function LandingPage() {
           worstRating: '1',
         },
         featureList: [
-          'Convert YouTube playlists into interactive courses',
-          '5-minute bite-sized microlearning chunks',
-          'Distraction-free focus media player',
-          '12D pedagogical vector learning engine',
-          'Daily streak and habit consistency tracking',
-          'Collaborative cohort study rooms',
+          'Finish long videos, books and articles in a few minutes at a time',
+          'Press play and get something that suits the moment',
+          'Have a page read to you when your hands are full',
+          'Learn the same thing with friends and talk about it',
+          'Study rooms with one timer for everyone',
         ],
       },
       {
@@ -157,42 +143,42 @@ export default function LandingPage() {
         mainEntity: [
           {
             '@type': 'Question',
-            name: 'Do courses need to be designed as microlearning first?',
+            name: 'What do I have to do?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'No. Bring any full-length lecture, tutorial, or playlist — Undone automatically breaks long-form material into situation-matched segments without losing depth.',
+              text: 'Add a link, a file or some text. Undone breaks it into pieces that take a few minutes and lines them up. You just start.',
             },
           },
           {
             '@type': 'Question',
-            name: 'Can I paste any normal YouTube video or playlist?',
+            name: 'What can I bring?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Yes. Paste any public YouTube video, recorded lecture, or saved playlist URL and Undone turns it into a structured, distraction-free learning feed.',
+              text: 'Videos and playlists from YouTube, PDFs, books saved as a PDF, articles, web pages and your own notes. Nothing in mind? Type what you want to learn.',
             },
           },
           {
             '@type': 'Question',
-            name: 'Do I have to watch chapters in strict order?',
+            name: 'Can my friends join?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'No. When a heavy chapter would stall your momentum, Undone routes you to an audio-friendly, lighter, or exploratory segment that fits your moment and saves dense theory for when you are sharp.',
+              text: 'Yes. Share the link and they get the same pieces and a group chat with you. You can also meet in a study room.',
             },
           },
           {
             '@type': 'Question',
-            name: 'How is Undone different from 2-minute summary apps?',
+            name: 'Do I have to go in order?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Summary apps strip out the real depth of a course. Undone keeps 100% of the original material you chose and adapts how it is served to your time and energy.',
+              text: 'No. Follow the order Undone suggests or jump to what you feel like. It remembers what you’ve done.',
             },
           },
           {
             '@type': 'Question',
-            name: 'Is Undone free to start?',
+            name: 'Is it free?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Yes. You can start for free with your saved playlists, use the distraction-free adaptive player, and build daily momentum right away.',
+              text: 'Yes, you can start for free. No credit card needed.',
             },
           },
         ],
@@ -200,41 +186,30 @@ export default function LandingPage() {
       {
         '@type': 'HowTo',
         '@id': `${siteUrl}/#howto`,
-        name: 'How to Turn Any YouTube Playlist or Topic into a Microlearning Quest',
+        name: 'How to Finally Finish Something Long',
         description:
-          'Step-by-step walkthrough on converting long videos and sprawling playlists into structured 5-minute daily microlearning quests with Undone.',
+          'Bring the thing you never finished, and enjoy it a few minutes at a time.',
         totalTime: 'PT5M',
         step: [
           {
             '@type': 'HowToStep',
             position: 1,
-            name: 'Drop In Any Source',
-            text: 'Paste a 2-hour YouTube video, course playlist, Notion document, or topic in the Undone search interface.',
+            name: 'Bring what you never finished',
+            text: 'A long video, a book as a PDF, an article, or just something you have always wondered about.',
           },
           {
             '@type': 'HowToStep',
             position: 2,
-            name: 'AI Pedagogical Chunking',
-            text: 'Our 12D vector space algorithm slices content into logical, 5-minute interactive quest chunks with automated notes and takeaways.',
+            name: 'Press play when you have a minute',
+            text: 'On the bus, over the dishes, before bed. There is always something that suits the moment.',
           },
           {
             '@type': 'HowToStep',
             position: 3,
-            name: 'Learn & Build Compounding Streaks',
-            text: 'Watch distraction-free video chunks, maintain your daily study streak, and retain knowledge with spaced repetition checkpoints.',
+            name: 'Watch the pile disappear',
+            text: 'A few minutes most days, on your own or with friends, until nothing is left undone.',
           },
         ],
-      },
-      {
-        '@type': 'VideoObject',
-        '@id': `${siteUrl}/#video-explainer`,
-        name: 'Undone — Curiosity with a Finish Line',
-        description:
-          'Watch how Undone turns fragmented interstitial moments and long-form YouTube videos into compounding knowledge.',
-        thumbnailUrl: [`${siteUrl}/images/hero-poster.webp`, `${siteUrl}/og-image.png`],
-        uploadDate: '2026-01-01T08:00:00+00:00',
-        contentUrl: process.env.NEXT_PUBLIC_EXPLAINER_VIDEO_MP4_URL || `${siteUrl}/videos/undone-investor-film.mp4`,
-        embedUrl: `${siteUrl}/#video-explainer`,
       },
     ],
   };
@@ -247,14 +222,11 @@ export default function LandingPage() {
       />
       <main id="main-content" className={styles.page}>
         <Hero />
-        <VideoExplainer />
-        <CoreFlipSection />
-        <PlayerShowcaseSection />
-        <SmartSegmentsSection />
-        <WhyFeedMattersSection />
-        <FlexibleOrderSection />
-        <EverydayMomentsSection />
-        <CompoundingPayoffSection />
+        <DayStorySection />
+        <PileSection />
+        <GoodPartsSection />
+        <ChoosingSection />
+        <NeighboursSection />
         <FaqClosingSection />
       </main>
     </>

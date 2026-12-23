@@ -13,13 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-19: Launch dialog: visibility is a segmented switch with one caption line, app-sized sans buttons, and a bottom sheet on phones.
-- 2026-12-19: Source cards: one icon-led meta line per type (YouTube/PDF/article/notes/code/guide), preview tiles (handwritten notes, site host, PDF sheet), playlist count rail instead of repeated text, URLs never shown as titles; launch stats fit 360px.
-- 2026-12-19: Every cohort topic now gets reference-style edge art (topic-studio for creative topics, topic-learn otherwise); scattered-pieces fallback removed. Plan: plans/cohort-builder/2026-12-19-information-display.md.
-- 2026-12-19: Information display pass (plan 2026-12-19-information-display): season chips + duration strips + icon launch checks + pacing chips (review), icon stepper + chip row (search/recs), segmented pipeline + skeletons, icon stats, big-number live. Moment length estimated at 150 s until lessons carry durations.
-- 2026-12-19: Credentials sign-in throws CredentialsSignin code 'unavailable' when the DB fails; the auth form shows 'Sign-in is unavailable right now' instead of blaming guest sign-in.
-- 2026-12-19: Auth page redesigned from generated ref: 'Finish what you start' story (playlist → moments → together) + single card form (email/password only; unused age/gender and optional name/username fields dropped; Google/Apple marked Soon); phones get native full-width provider buttons.
-- 2026-12-19: Auth story is now hand-built HTML (sources incl. playlist/book/PDF → animated Undone feed → together circle); provider tiles show just the name. Dev DB profiles: npm run db -- list|save|use <name> (profiles in gitignored .env.db/).
 - 2026-12-19: Dev DB moved to Neon project bold-sky-11861982 (neon init; neon.ts + @neon/config/@neon/env added). Schema created with prisma db push + prisma/sql/*; DIRECT_URL = Neon's DATABASE_URL_UNPOOLED. Old DB kept as db profile neon-old.
 - 2026-12-19: Auth story scene redrawn on a 960x440 board matching ref A (playlist, Atomic Hobbits book, podcast; landscape phone showing the real /play layout; friends circle).
 - 2026-12-19: `npm run db:seed-dev` (prisma/seed.ts rewritten: dev_-prefixed guest/learner/cohort data with real YouTube moments), `npm run db:pull` + docker-compose.yml local Postgres copy (profile `local`), interaction worker idle poll backs off 200 ms→5 s (Neon quota; plans/architecture-and-refactor/2026-12-19-neon-quota.md).
@@ -44,3 +37,10 @@
 - 2026-12-22: Notes on PC redesigned: one sidebar with search and notebook tree, a library page with paper previews, tasks panel, own menus and dialogs, trash with Undo, warm black drawing editor. Duplicate and Undo now keep drawings. Code in `notes/desktop`.
 - 2026-12-22: `/home` rebuilt as one responsive page: progress hill, "How far you've come" by season and lesson (3 most recent cohorts), six-card "Your cohorts" with Show all, search and Finished; new `progress` payload (`homeProgress.ts`). `HomeDesktop`, `HomeMobile`, `HomeStreakWidget` removed.
 - 2026-12-23: Home's progress hill and milestone card now vary: 9 animated scenes, 5 boards, seasonal weather and special days, picked by `pickLook` from the payload (`progress` gained `now` and `lastLearnedAt`).
+- 2026-12-23: Landing: CoreFlip, PlayerShowcase and SmartSegments merged into one scroll story, `DayStorySection` (a day from desk to sofa, `/play` player in a thought cloud, a channel switch per moment). Art in `public/images/landing/day`.
+- 2026-12-23: Landing below the day story rebuilt: WhyFeed, FlexibleOrder, EverydayMoments and CompoundingPayoff replaced by NothingCut, HardPart, Finished and Neighbours (`#community`); FAQ and closing redesigned. Art in `public/images/landing/after`.
+- 2026-12-23: Landing copy after the film rewritten for a first-time visitor: one example, each section answers a question, product words explained or removed; FAQ and its JSON-LD match.
+- 2026-12-23: Landing no longer reads as video-only: books, PDFs, articles and videos in the first frame and player (a page read aloud, an article), piece counts removed, and `#community` rebuilt around why friends help.
+- 2026-12-23: Landing: NothingCut, HardPart and Finished replaced by Pile (first after the day story), GoodParts and Choosing, each opening on a shared problem and selling the experience; landing metadata and JSON-LD no longer describe the algorithm.
+- 2026-12-23: Landing: film section and its player removed; the day story follows the hero. The film files stay in `public/videos`, unused.
+- 2026-12-23: Landing hero rebuilt as "What’s your next rabbit hole?": four painted worlds (guitar, space, Egypt, sea), feed pieces falling out of the prompt box; collage hero, `LearningSearchBox` and `SuggestionPromptRow` removed.

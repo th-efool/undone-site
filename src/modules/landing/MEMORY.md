@@ -2,13 +2,43 @@
 
 > Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
 
-## Landing investor film storage
+## The investor film is off the page
 
-- `.gitattributes`: exact `public/videos/undone-investor-film.mp4` and `public/videos/hls/*.ts` overrides disable filter/diff/merge/text; these assets belong to normal Git, not LFS. Other LFS rules remain.
-- `public/videos/undone-investor-film.mp4`: current working tree asset is H.264/AAC, 14,264,660 bytes, 1920x1080 at 60 fps, 62.416667 seconds (CRF 22 encode). `public/videos/hls/explainer.m3u8` references 16 matching segments totaling 15,102,869 bytes.
-- `src/modules/landing/client/landing/VideoExplainer/`: existing player still uses original URLs. Source files and playback logic are unchanged by the storage migration.
-- Playback policy: section 2 waits for a user play action and starts audible. Do not restore muted scroll autoplay: browsers block audible autoplay and the old fallback silently muted playback.
-- Phones (max-width 768px): the film is a plain 16:9 card on the page (no 300vh scroll stage) over `/images/hero-poster.webp`; it still loads and plays only on tap. Sections take their accents from `--lp-accent`, `--lp-accent-soft`, `--lp-line`, `--lp-tint`, set in `src/app/(landing)/page.module.css`; the purple fallbacks in the section CSS are the desktop values.
-- Transfer policy: HLS.js may fetch the small VOD manifest on mount, but `autoStartLoad: false` prevents segment downloads until the user presses Play; the play action starts segment loading. The media element uses `preload="none"`, including for native HLS and the MP4 fallback. HLS fatal fallback only calls `load()` after playback was requested.
-- Migration verification: all 22 staged blob sizes and SHA-256 hashes match their original LFS declarations. Commit/deploy is required to publish the actual bytes; old history retains LFS pointers.
-- `plans/architecture-and-refactor/landing-investor-film-IdiotHandOffGuide.md`: S0 storage conversion applied locally; S1–S5 build guard, versioned output and release verification remain proposed, not implemented.
+- The film section and its player were removed on 2026-12-23. The files stay in the repo, unused: `public/videos/undone-investor-film.mp4` and `public/videos/hls/` (normal Git, not LFS: `.gitattributes` has exact overrides), poster `public/images/hero-poster.webp`.
+- Sections take their accents from `--lp-accent`, `--lp-accent-soft`, `--lp-line`, `--lp-tint`, set in `src/app/(landing)/page.module.css`.
+
+## Words on the page
+
+- Write for someone who has never heard of Undone. Everything after the hero follows one person and one pile: a book, PDFs, videos and articles they saved about space. Never present Undone as video-only. Each section opens on a problem everyone knows (a pile of unfinished things, a good part nobody reaches, an evening lost to choosing), then shows it gone. Never open on a doubt about Undone ("Will I ever finish it?", "So it’s a summary?"): it plants the doubt and sounds defensive.
+- Sell the experience, never the machinery. The page shows the right thing arriving and how it feels. It never says what the feed weighs, names a score, a vector, a signal or an algorithm, and never says "AI". The same goes for `metadata` and the JSON-LD in `src/app/(landing)`. Equally, do not shrink the feed to one simple rule ("you’ve slept, so now it’s the hard one").
+- No product words without their meaning beside them: channels carry a gloss (`means` in `CHANNELS`), a cohort is "your friends" with a link and a group chat, a chunk is "a piece". No match percentages, no season or episode codes, no counts of pieces: a number needs a reason a stranger would care about (minutes free on a bus do, "20 clips" does not).
+- Give the reason before the feature ("Nobody skips the gym when a friend is waiting" comes before the group chat).
+- Claim only what works: YouTube videos and playlists, text PDFs, public articles and web pages, pasted notes. No audio or podcast files yet, no private friend groups, no seeing a friend’s progress.
+
+## The hero
+
+- The idea: name an obsession or drop something in, and it comes back as a feed you fall into. Two ways it went wrong before: questions in the box (reads as a search engine) and dated steps like "Today, your first chord" (reads as a course). No schedules, levels, lessons or equal rows of steps, and don’t list what people may bring as if it were a limit ("a hobby or a subject").
+- `Hero/worlds.ts` holds the four worlds: what someone throws in, four finds from the feed (a clip, a page, a sound, a friend; the facts must be true), tone, and the words that open each one. Guitar plays first. To add one: a 16:9 painting with its subjects at the edges, a tall crop, a cut-out of her, and a CSS block for sky, ground and her place.
+- `useWorlds.ts` types each goal into the empty box and then opens its world. It waits while the box is in use, the tab is hidden or the hero is off screen, and stops for good once the visitor chooses. No autoplay with reduced motion.
+- Words take their colour from the sky (`data-tone`), not the theme; only Egypt is a light sky, and the dark theme turns it to night.
+- `public/images/hero-collage/` is no longer used by the hero, but other pages use some of it.
+
+## The day story (section after the hero)
+
+- `sections/DayStorySection/`: one pinned section (740vh, 640vh upright) that replaced CoreFlip, PlayerShowcase and SmartSegments. Ids `how-it-works` and `player-showcase` are kept for menu and footer links.
+- `story.ts` holds the script: five scenes, the parts of the strip, and `frameAt(p)`. Everything on screen is painted from scroll progress by `paint`, so words, room, clip and lit part cannot disagree. Change times and copy there; `__tests__/story.test.ts` guards the sums.
+- The first frame states the whole premise to a stranger: headline, the pile (`sources.webp`), and four small moments it fits into (`gap-*` pictures). Keep it readable without scrolling.
+- Every moment runs in the same order: the place changes, she turns the channel dial, then the feed follows (`day`, `turned`, `feed`, `dial` in `frameAt`). Bus is Listen (a book page read aloud), coffee queue is Quick (video), dusk walk is Explore (video), sofa is Spark (article). `clip.kind` decides whether the player shows film or a page in the reader’s look. Names and icons match `CHANNELS` in the player's `ChannelSelector`.
+- The woman and her words hold still while each room's wall wipes past them. A swipe on the player moves the same day. `--u` is one pixel of the 1440x900 design (390x780 when upright): size everything with it.
+- `FeedPlayer` copies the look of `/play`, minus the match percentages and episode code, which mean nothing to a visitor. If the real player's layout changes, update it here too.
+- Art is in `public/images/landing/day/`: `her-*` (cut-outs, one scale), `place-*` (rooms; the bus windows are see-through and `explore/world/town.webp` rolls behind them), `gap-*` (small pictures for the first frame, composed from the other two), `clip-*` (photographic, so the player reads as real video).
+- Reduced motion: no pinning and no sliding; the moment buttons and two arrows change a still scene.
+
+## Below the day story (each section makes one point with one mechanism)
+
+- `PileSection` (`the-pile`), right after the day story: pinned (420vh, 380vh upright). Four things she started are constellations with three stars out; sparks from her light the rest and the drawing appears. `pile.ts` holds the drawings and `pileAt(p)`.
+- `GoodPartsSection` (`good-parts`): a cinema that empties as a long video drags on, then opens into all its good parts. The slider plays it, the button skips. People are cells of `audience.webp` (11 people, then the empty seat); the top 58% of a cell is the person, the seat always stays. Uses `useSweep`.
+- `ChoosingSection` (`why-the-feed`): four moments at home; the pile circles her in 3D and the right piece rises to her. `pieces.ts` holds the order for each moment, which is the real answer of `generateFeed`; `pieces.test.ts` reruns the engine and fails if they part ways. That is a check for us, not something the page may say.
+- `NeighboursSection` (`community`, the header link): one painted wall of 12 windows (`WINDOWS` follows the picture). The three buttons are what friends do for each other: learn the same thing (a shared link), help each other (group chat, shown as speech bubbles), stay on track (a study room, goals and one ticking timer). It plays through once. It says no invented names or member numbers; keep it so.
+- `FaqClosingSection` (`faq`): questions, the call to action and the footer links. The same five questions are in the JSON-LD in `src/app/(landing)/page.tsx`.
+- Art is in `public/images/landing/after/`; hills and clouds come from `explore/world/`. Reduced motion: every section rests on its finished picture and still answers to its control.
