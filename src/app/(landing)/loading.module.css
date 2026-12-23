@@ -4,7 +4,7 @@
   width: 100vw;
   height: 100vh;
   z-index: 99999;
-  background-color: #FAF7F2;
+  background-color: #45203a;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -80,7 +80,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(14, 23, 56, 0.09);
+  border: 1.5px solid rgba(251, 243, 226, 0.16);
 }
 
 .spinnerOuter {
@@ -88,8 +88,8 @@
   inset: 0;
   border-radius: 50%;
   border: 2px solid transparent;
-  border-top-color: #1F299D;
-  border-right-color: rgba(31, 41, 157, 0.45);
+  border-top-color: #EEB33B;
+  border-right-color: rgba(238, 179, 59, 0.45);
   animation: spinSmooth 0.85s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
@@ -98,8 +98,8 @@
   inset: 8px;
   border-radius: 50%;
   border: 1.5px solid transparent;
-  border-bottom-color: #0E1738;
-  border-left-color: rgba(14, 23, 56, 0.35);
+  border-bottom-color: #FBF3E2;
+  border-left-color: rgba(251, 243, 226, 0.35);
   animation: spinReverse 1.3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
@@ -107,8 +107,8 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background-color: #1F299D;
-  box-shadow: 0 0 8px rgba(31, 41, 157, 0.6);
+  background-color: #EEB33B;
+  box-shadow: 0 0 8px rgba(238, 179, 59, 0.6);
   animation: breatheDot 1.6s ease-in-out infinite alternate;
 }
 
@@ -155,88 +155,13 @@
   font-weight: 700;
   letter-spacing: 0.3em;
   text-indent: 0.3em;
-  color: #0E1738;
+  color: #FBF3E2;
   text-transform: uppercase;
 }
 
 .brandTagline {
   font-family: var(--font-caveat-next), cursive;
   font-size: 14px;
-  color: #8E867A;
+  color: #DCCFB4;
   letter-spacing: 0.02em;
-}
-
-/* Dark mode aesthetic styling */
-:global([data-theme="dark"]) .container {
-  background-color: #090C12;
-}
-
-:global([data-theme="dark"]) .textureOverlay {
-  opacity: 0.03;
-  mix-blend-mode: screen;
-}
-
-:global([data-theme="dark"]) .aura {
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, rgba(9, 12, 18, 0) 70%);
-}
-
-:global([data-theme="dark"]) .spinnerTrack {
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-:global([data-theme="dark"]) .spinnerOuter {
-  border-top-color: #818CF8;
-  border-right-color: rgba(129, 140, 248, 0.5);
-}
-
-:global([data-theme="dark"]) .spinnerInner {
-  border-bottom-color: #C7D2FE;
-  border-left-color: rgba(199, 210, 254, 0.4);
-}
-
-:global([data-theme="dark"]) .spinnerCenterDot {
-  background-color: #818CF8;
-  box-shadow: 0 0 10px rgba(129, 140, 248, 0.8);
-}
-
-:global([data-theme="dark"]) .brandTitle {
-  color: #F8FAFC;
-}
-
-:global([data-theme="dark"]) .brandTagline {
-  color: #94A3B8;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .container {
-    background-color: #090C12;
-  }
-  :global(:root:not([data-theme="light"])) .textureOverlay {
-    opacity: 0.03;
-    mix-blend-mode: screen;
-  }
-  :global(:root:not([data-theme="light"])) .aura {
-    background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, rgba(9, 12, 18, 0) 70%);
-  }
-  :global(:root:not([data-theme="light"])) .spinnerTrack {
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-  :global(:root:not([data-theme="light"])) .spinnerOuter {
-    border-top-color: #818CF8;
-    border-right-color: rgba(129, 140, 248, 0.5);
-  }
-  :global(:root:not([data-theme="light"])) .spinnerInner {
-    border-bottom-color: #C7D2FE;
-    border-left-color: rgba(199, 210, 254, 0.4);
-  }
-  :global(:root:not([data-theme="light"])) .spinnerCenterDot {
-    background-color: #818CF8;
-    box-shadow: 0 0 10px rgba(129, 140, 248, 0.8);
-  }
-  :global(:root:not([data-theme="light"])) .brandTitle {
-    color: #F8FAFC;
-  }
-  :global(:root:not([data-theme="light"])) .brandTagline {
-    color: #94A3B8;
-  }
 }

@@ -16,8 +16,10 @@ import { MobileMenu } from './MobileMenu';
 import { ThemeToggle } from './ThemeToggle';
 import styles from '../Hero.module.css';
 
-export function HeaderNav() {
+/** `onDark`: the header sits on a dark sky, whatever the theme is. */
+export function HeaderNav({ onDark }: { onDark?: boolean }) {
   const { isDark, mounted } = useTheme();
+  const pale = onDark ?? (mounted && isDark);
   const { data: session } = useSession();
 
   return (
@@ -26,7 +28,7 @@ export function HeaderNav() {
       <Link href={session ? '/home' : '/'} className={styles.brandGroup}>
         {/* THIS IS UPDATED NEW LOGO & DONT CLEAN UP - Using Undone brand logo instead of star */}
         <Image
-          src={mounted && isDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
+          src={pale ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
           alt="UNDONE"
           width={59}
           height={59}
@@ -42,17 +44,14 @@ export function HeaderNav() {
 
       {/* Center navigation */}
       <nav className={styles.navLinks} aria-label="Main Navigation">
-        <Link href="#explore" className={styles.navLink}>
-          Explore
-        </Link>
-        <Link href="#features" className={styles.navLink}>
-          Features
+        <Link href="#how-it-works" className={styles.navLink}>
+          How it works
         </Link>
         <Link href="#community" className={styles.navLink}>
-          Community
+          With friends
         </Link>
-        <Link href="#pricing" className={styles.navLink}>
-          Pricing
+        <Link href="#faq" className={styles.navLink}>
+          Good to know
         </Link>
       </nav>
 

@@ -43,3 +43,4 @@
 - 2026-12-23: Landing no longer reads as video-only: books, PDFs, articles and videos in the first frame and player (a page read aloud, an article), piece counts removed, and `#community` rebuilt around why friends help.
 - 2026-12-23: Landing: NothingCut, HardPart and Finished replaced by Pile (first after the day story), GoodParts and Choosing, each opening on a shared problem and selling the experience; landing metadata and JSON-LD no longer describe the algorithm.
 - 2026-12-23: Landing: film section and its player removed; the day story follows the hero. The film files stay in `public/videos`, unused.
+- 2026-12-23: Landing hero rebuilt as "What’s your next rabbit hole?": four painted worlds (guitar, space, Egypt, sea), feed pieces falling out of the prompt box; collage hero, `LearningSearchBox` and `SuggestionPromptRow` removed.
