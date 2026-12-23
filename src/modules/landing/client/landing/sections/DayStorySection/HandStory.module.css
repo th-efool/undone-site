@@ -35,35 +35,76 @@
 .section .stage .turn .line { grid-area: 1 / 1; opacity: 0; transform: translateY(calc(-14 * var(--u))); transition: opacity 0.2s, transform 0.3s; }
 .section .stage .turn .line + .line { transform: translateY(calc(14 * var(--u))); }
 .section .stage .turn .line[data-on] { opacity: 1; transform: none; transition: opacity 0.4s 0.2s, transform 0.7s var(--out) 0.2s; }
+/* What Undone does is said when it does it. Until then her own line stays. */
+.section .stage[data-beat='piece']:not([data-brief]) .turn .line { transition-delay: 1.24s; }
+.section .stage[data-beat='piece']:not([data-brief]) .turn .line[data-on] { transition-delay: 1.4s; }
 
-.channels { position: absolute; z-index: 3; right: calc(14 * var(--u)); bottom: calc(18 * var(--u)); left: calc(14 * var(--u)); display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(8 * var(--u)); visibility: hidden; opacity: 0; transform: translateY(calc(40 * var(--u))); transition: opacity 0.2s, transform 0.2s, visibility 0.2s; }
-.channels[data-on] { visibility: visible; opacity: 1; transform: none; transition: opacity 0.4s 0.35s, transform 0.7s var(--out) 0.35s; }
-.channels button { display: grid; align-content: center; justify-items: center; gap: calc(5 * var(--u)); height: calc(74 * var(--u)); min-width: 0; padding: 0; border: 2px solid var(--ink); border-radius: calc(20 * var(--u)); background: var(--cream); color: var(--ink); font: 700 calc(14 * var(--u))/1 var(--font-manrope-next), sans-serif; cursor: pointer; transition: transform 0.12s; -webkit-tap-highlight-color: transparent; }
-.channels button:active { transform: scale(0.95); }
-.channels b { display: grid; }
-.channels svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
-/* First the words, then this: a finger lands on one button, the button says so itself, and the others step back. */
-.channels button { position: relative; }
-.channels[data-on] button[aria-pressed='true'] { z-index: 1; animation: chosen 0.5s var(--out) 1.5s both; }
-.channels[data-on] button:not([aria-pressed='true']) { animation: aside 0.5s 1.5s both; }
-@keyframes chosen { 40% { transform: scale(0.9); } to { background: var(--mustard); transform: scale(1.06); } }
-@keyframes aside { to { background: #cfc9bd; color: #535b75; } }
-.stage[data-awake] .channels[data-on] button[aria-pressed='true']::before { position: absolute; top: 50%; left: 50%; width: calc(58 * var(--u)); height: calc(58 * var(--u)); margin: calc(-29 * var(--u)); border: 3px solid #fff; border-radius: 50%; background: rgb(255 255 255 / 45%); opacity: 0; animation: tap 2.6s ease-out 1.15s infinite; content: ''; pointer-events: none; }
-@keyframes tap { 0% { opacity: 0; transform: scale(1.7); } 14% { opacity: 1; transform: scale(0.6); } 55%, 100% { opacity: 0; transform: scale(2); } }
-.channels em { position: absolute; bottom: calc(100% + 15 * var(--u)); left: 50%; padding: calc(10 * var(--u)) calc(16 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--ink); color: #fff; font: 700 calc(17 * var(--u))/1.1 var(--font-manrope-next), sans-serif; white-space: nowrap; translate: -50%; transform-origin: 50% 130%; animation: speak-up 0.5s cubic-bezier(0.16, 1.4, 0.4, 1) 1.5s backwards; }
-.channels button:first-child em { left: calc(-2 * var(--u)); translate: none; transform-origin: 20% 130%; }
-.channels button:last-child em { right: calc(-2 * var(--u)); left: auto; translate: none; transform-origin: 80% 130%; }
-.channels em::after { position: absolute; top: 100%; left: 50%; margin: -1px 0 0 calc(-8 * var(--u)); border: calc(8 * var(--u)) solid transparent; border-top-color: var(--ink); content: ''; }
-.channels button:first-child em::after { left: calc(42 * var(--u)); }
-.channels button:last-child em::after { right: calc(34 * var(--u)); left: auto; }
-@keyframes speak-up { from { opacity: 0; transform: scale(0.5); } }
-.channels button:focus-visible, .today a:focus-visible, .steps button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* ---------- she wishes, and taps twice ---------- */
+/* The middle of the button is --foot above the lower edge. Everything else is placed from there. */
+.stage { --foot: calc(74 * var(--u)); }
+.choose { position: absolute; z-index: 4; inset: 0; visibility: hidden; }
+.choose[data-on] { visibility: visible; }
+.scrim { position: absolute; inset: 0; background: rgb(4 6 18 / 82%); opacity: 0; }
+.section .stage .wish { position: absolute; bottom: calc(var(--foot) + 62 * var(--u)); left: 50%; padding: calc(13 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u)); border-radius: 99px; background: var(--ink); color: #fff; font: italic 500 calc(31 * var(--u))/1.1 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.015em; white-space: nowrap; translate: -50%; }
+.choose[data-on] .wish { animation: speak-up 0.6s cubic-bezier(0.16, 1.3, 0.4, 1) 0.95s backwards; }
+@keyframes speak-up { from { opacity: 0; transform: translateY(calc(16 * var(--u))) scale(0.7); } }
+/* A thought, not speech: two small puffs trail up towards her. */
+.wish::before, .wish::after { position: absolute; border-radius: 50%; background: var(--ink); content: ''; }
+.wish::before { top: calc(-13 * var(--u)); left: 58%; width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+.wish::after { top: calc(-29 * var(--u)); left: 65%; width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
+
+.choose button { position: absolute; bottom: calc(var(--foot) - 27 * var(--u)); left: 50%; display: flex; align-items: center; gap: calc(9 * var(--u)); height: calc(54 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(19 * var(--u)); border: 2px solid rgb(255 255 255 / 85%); border-radius: 99px; background: #20232b; color: #f5f1ea; font: 700 calc(18 * var(--u))/1 var(--font-manrope-next), sans-serif; white-space: nowrap; cursor: pointer; translate: -50%; -webkit-tap-highlight-color: transparent; }
+.choose[data-on] button { animation: rise 0.6s var(--out) 0.35s backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(calc(40 * var(--u))); } }
+.choose button svg { width: calc(21 * var(--u)); height: calc(21 * var(--u)); }
+.choose button:focus-visible, .today a:focus-visible, .steps button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.fan { position: absolute; bottom: var(--foot); left: 50%; width: 0; height: 0; visibility: hidden; }
+.fan span { position: absolute; top: calc(-27 * var(--u)); left: calc(-50 * var(--u)); display: grid; justify-items: center; gap: calc(7 * var(--u)); width: calc(100 * var(--u)); color: #f5f1ea; font-weight: 600; font-size: calc(14 * var(--u)); line-height: 1; white-space: nowrap; transform: translate(calc(var(--nx) * var(--u)), calc(var(--ny) * var(--u))); }
+.fan b { display: grid; place-items: center; width: calc(54 * var(--u)); height: calc(54 * var(--u)); border-radius: 50%; background: #20232b; }
+/* The wish and the channel that grants it say the same words. */
+.fan small { margin-top: calc(-2 * var(--u)); color: #aeb6cc; font-weight: 500; font-size: calc(11.5 * var(--u)); }
+.fan svg { width: calc(23 * var(--u)); height: calc(23 * var(--u)); }
+
+/* The fingertip is at 32.6% of the picture’s top edge. It waits beside the button, and makes a small tap at it so you know what comes. */
+.choose img { position: absolute; top: calc(100% - var(--foot)); left: 50%; width: calc(88 * var(--u)); height: auto; max-width: none; margin-left: calc(-28.7 * var(--u)); transform-origin: 32.6% 0; transform: translate(calc(66 * var(--u)), calc(10 * var(--u))) rotate(-24deg); filter: drop-shadow(0 calc(5 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 45%)); pointer-events: none; }
+.choose[data-on] img { animation: come 0.7s var(--out) 1.35s backwards; }
+@keyframes come { from { opacity: 0; transform: translate(calc(120 * var(--u)), calc(150 * var(--u))) rotate(-10deg); } }
+
+/* The swipe is answered by her finger, at once. Then the menu, then the channel, and only then the piece, which takes the menu’s place. */
+.stage:not([data-brief]) .choose[data-go] { animation: gone 0.4s 1.45s both; }
+@keyframes gone { to { opacity: 0; visibility: hidden; } }
+.stage:not([data-brief]) .choose[data-go] .scrim { animation: dim 0.3s 0.16s both; }
+@keyframes dim { to { opacity: 1; } }
+.stage:not([data-brief]) .choose[data-go] button { animation: pressed 0.36s both; }
+@keyframes pressed { 45% { background: #f5f1ea; color: #08090c; transform: scale(0.9); } 100% { background: #20232b; transform: none; } }
+.stage:not([data-brief]) .choose[data-go] .fan { visibility: visible; }
+.stage:not([data-brief]) .choose[data-go] .fan span { animation: fan-out 0.42s cubic-bezier(0.16, 1.2, 0.4, 1) 0.2s backwards; }
+@keyframes fan-out { from { opacity: 0; transform: scale(0.4); } }
+.stage:not([data-brief]) .choose[data-go] .fan [data-aim] b { animation: picked 0.3s 1.02s both; }
+.stage:not([data-brief]) .choose[data-go] .fan [data-aim] small { animation: granted 0.2s 1.02s both; }
+@keyframes granted { to { color: #ffce63; } }
+@keyframes picked { to { background: #f5f1ea; color: #08090c; transform: scale(1.22); } }
+.stage:not([data-brief]) .choose[data-go] .wish { animation: wish-up 0.42s var(--out) 0.16s both; }
+@keyframes wish-up { to { background: transparent; transform: translateY(calc(-170 * var(--u))) scale(1.06); } }
+.choose[data-go] .wish::before, .choose[data-go] .wish::after { opacity: 0; }
+.stage:not([data-brief]) .choose[data-go] img { animation: two-taps 1.45s ease-in-out both; }
+@keyframes two-taps {
+  0% { transform: translate(calc(66 * var(--u)), calc(10 * var(--u))) rotate(-24deg); }
+  9%, 14% { transform: translate(calc(14 * var(--u)), calc(6 * var(--u))) rotate(-24deg) scale(0.92); }
+  34% { transform: translate(calc(14 * var(--u)), calc(9 * var(--u))) rotate(-24deg); }
+  66% { transform: translate(calc((var(--nx) + 9) * var(--u)), calc((var(--ny) + 12) * var(--u))) rotate(-18deg); }
+  73%, 79% { transform: translate(calc((var(--nx) + 9) * var(--u)), calc((var(--ny) + 12) * var(--u))) rotate(-18deg) scale(0.9); }
+  100% { transform: translate(calc((var(--nx) + 12) * var(--u)), calc((var(--ny) + 22) * var(--u))) rotate(-18deg); }
+}
 
 /* ---------- the piece comes up under the words ---------- */
 .before { --cx: calc(50vw + (var(--px) - 0.5) * var(--w)); --cy: calc((100svh - var(--w) * 16 / 9) * var(--lift) + var(--py) * var(--w) * 16 / 9); inset: 0; --wide: 125vmax; }
-.piece { --cx: calc(12.5% + var(--button) * 25%); --cy: calc(100% - 55 * var(--u)); --wide: 150%; top: calc(162 * var(--u) + env(safe-area-inset-top, 0px)); right: 0; bottom: 0; left: 0; }
+.piece { --cx: calc(50% + var(--nx) * var(--u)); --cy: calc(100% - var(--foot) + var(--ny) * var(--u)); --wide: 150%; top: calc(162 * var(--u) + env(safe-area-inset-top, 0px)); right: 0; bottom: 0; left: 0; }
 .piece, .before { position: absolute; z-index: 2; overflow: hidden; clip-path: circle(0 at var(--cx) var(--cy)); visibility: hidden; transition: clip-path 0.6s cubic-bezier(0.6, 0, 0.2, 1), visibility 0s 0.6s; }
 .piece[data-open], .before[data-open] { z-index: 5; clip-path: circle(var(--wide) at var(--cx) var(--cy)); visibility: visible; transition: clip-path 0.95s cubic-bezier(0.6, 0, 0.2, 1), visibility 0s; }
+/* It waits for her second tap. */
+.stage:not([data-brief]) .piece[data-open] { transition-delay: 1.24s; }
 .piece { display: flex; flex-direction: column; padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(20 * var(--u)); box-sizing: border-box; border-radius: calc(30 * var(--u)) calc(30 * var(--u)) 0 0; background: #0a0a10; color: #f5f1ea; }
 .piece[data-kind='book'] { background: #fbf6ec; color: #1f1b17; }
 .head { display: flex; flex: none; align-items: center; justify-content: space-between; padding-right: calc(8 * var(--u)); }
@@ -153,8 +194,7 @@
   .words { top: calc(38 * var(--u)); right: calc(44 * var(--u)); left: calc(44 * var(--u)); }
   .section .stage .line { font-size: calc(46 * var(--u)); }
   .section .stage .huge { font-size: calc(104 * var(--u)); }
-  .channels { right: auto; left: 50%; bottom: calc(28 * var(--u)); width: calc(440 * var(--u)); margin-left: calc(-220 * var(--u)); }
-  .piece { --cx: calc(50% + (var(--button) - 1.5) * 112 * var(--u)); top: calc(206 * var(--u)); right: calc(50% - 265 * var(--u)); left: calc(50% - 265 * var(--u)); padding: calc(18 * var(--u)) calc(18 * var(--u)) calc(28 * var(--u)); }
+  .piece { top: calc(206 * var(--u)); right: calc(50% - 265 * var(--u)); left: calc(50% - 265 * var(--u)); padding: calc(18 * var(--u)) calc(18 * var(--u)) calc(28 * var(--u)); }
   .section .stage .title { font-size: calc(36 * var(--u)); }
   .section .stage .says p { font-size: calc(30 * var(--u)); }
   .reading .film { flex-basis: calc(280 * var(--u)); }
@@ -170,7 +210,6 @@
   .section { height: auto; }
   .stage { position: relative; }
   .stage *, .stage *::before, .stage *::after { transition: none !important; animation: none !important; }
-  .channels[data-on] button[aria-pressed='true'] { background: var(--mustard); }
   .says p:first-child { opacity: 1 !important; }
   .steps { position: absolute; z-index: 6; top: calc(12 * var(--u)); right: calc(14 * var(--u)); display: flex; gap: 8px; }
   .steps button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); color: var(--ink); }

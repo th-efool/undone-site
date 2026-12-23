@@ -5,12 +5,12 @@ import type { CSSProperties, PointerEvent } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { CHANNEL_ICONS, KIND_ICONS } from './FeedPlayer';
 import { BEATS, PHONE, beatAt, pieceBeat, restOf } from './beats';
-import { CHANNELS, PARTS, SCENES } from './story';
-import type { Clip, Scene } from './story';
+import { CHANNELS, FAN, PARTS, SCENES } from './story';
+import type { ChannelId, Clip, Scene } from './story';
 import type { DayStorySectionProps } from './DayStorySection';
 import styles from './HandStory.module.css';
 
@@ -21,36 +21,50 @@ const KINDS: Record<Clip['kind'], string> = { video: 'Video', book: 'From a book
 /** The long strip, and the pieces it comes apart into. */
 const STRIP = ['clip-light', 'page-book', 'clip-gold', 'page-pdf', 'clip-dark', 'page-article', 'clip-leavitt', 'clip-distance', 'clip-blackhole'].map((name, index) => ({ image: `/images/landing/day/${name}.webp`, minutes: PARTS[index] }));
 const nameOf = ({ channel }: Scene) => CHANNELS.find(({ id }) => id === channel)!.label;
-/** "She taps Listen. Undone reads the page out loud." is two moments here: her tap, then what comes. */
-const [taps, does] = [0, 1].map((part) => (scene: Scene) => scene.why.split(/(?<=\.) /)[part]);
 /** Undone's own line, in two halves like every headline: "Undone picks / a video that fits." */
-const said = (scene: Scene) => does(scene).split(/ (?=(?:a|the) )/, 2);
+const said = (scene: Scene) => scene.gets.split(/ (?=(?:a|her) )/, 2);
+/** The channel menu of the real player on a phone: a half circle around the button, here opening upwards and a little taller, so each name has room. Pixels of the design. */
+const spotOf = (channel: ChannelId) => {
+  const angle = Math.PI * (1 + FAN.findIndex(({ id }) => id === channel) / (FAN.length - 1));
+  return { '--nx': (Math.cos(angle) * 150).toFixed(1), '--ny': (Math.sin(angle) * 177).toFixed(1) } as CSSProperties;
+};
 /** The least time a beat is on screen on the way forward. A hard swipe plays what it passed instead of dropping it. */
 const LOOK = 1000;
+/** A piece needs longer: first she taps. */
+const TAPS = 1250;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function HandStory({ id = 'how-it-works', className }: DayStorySectionProps) {
   const track = useRef<HTMLElement>(null);
   const [now, setNow] = useState(0);
+  /** Straight to the piece, without the taps: on the way back, and for someone who has already swiped on. */
+  const [brief, setBrief] = useState(false);
   const [awake, setAwake] = useState(false);
   /** `on` is the beat shown, `to` the one the scroll is at, `goal` one that was asked for by name. */
-  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false });
+  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: LOOK });
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
   const follow = useCallback(function step() {
     const at = pace.current;
     window.clearTimeout(at.timer);
-    const show = (beat: number) => { at.on = beat; at.since = performance.now(); setNow(beat); };
+    const show = (beat: number) => {
+      const hurry = beat < at.on || (at.goal < 0 && at.to > beat);
+      setBrief(hurry);
+      at.look = LOOK + (BEATS[beat].kind === 'piece' && !hurry ? TAPS : 0);
+      at.on = beat;
+      at.since = performance.now();
+      setNow(beat);
+    };
     if (at.goal >= 0) {
       if (at.on !== at.goal) show(at.goal);
       if (at.to === at.goal) at.goal = -1;
     } else if (!at.here || at.to < at.on) {
       if (at.on !== at.to) show(at.to);
     } else if (at.to > at.on) {
-      const wait = at.since + LOOK - performance.now();
+      const wait = at.since + at.look - performance.now();
       if (wait <= 0) show(at.on + 1);
-      if (at.to > at.on) at.timer = window.setTimeout(step, Math.max(wait, 0) || LOOK);
+      if (at.to > at.on) at.timer = window.setTimeout(step, Math.max(wait, 0) || at.look);
     }
   }, []);
   useMotionValueEvent(scrollYProgress, 'change', (p) => { if (!still()) { pace.current.to = beatAt(p); follow(); } });
@@ -87,13 +101,14 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   };
 
   const beat = BEATS[now];
+  const choosing = beat.kind === 'place' || beat.kind === 'piece';
   const scene = 'scene' in beat ? beat.scene : beat.kind === 'end' ? MOMENTS.length : 1;
 
   return (
     <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)} style={{ '--beats': END } as CSSProperties}>
       {BEATS.map((_, index) => <span key={index} data-stop="" className={styles.anchor} style={{ '--rest': index } as CSSProperties} aria-hidden="true" />)}
       <span id="player-showcase" className={styles.anchor} style={{ '--rest': pieceBeat(1) } as CSSProperties} aria-hidden="true" />
-      <div className={styles.stage} data-beat={beat.kind} data-awake={awake || undefined} {...swipe}>
+      <div className={styles.stage} data-beat={beat.kind} data-brief={brief || undefined} data-awake={awake || undefined} {...swipe}>
         <motion.div className={styles.view} style={{ scale: lean }}>
 
         {MOMENTS.map((moment, index) => (
@@ -110,11 +125,11 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           </div>
         ))}
 
-        {/* What she taps opens out of the button she tapped, under the words. */}
+        {/* What she taps opens out of the channel she tapped, under the words. */}
         {MOMENTS.map((moment, index) => {
           const own = pieceBeat(index + 1);
           return (
-            <div key={moment.id} className={styles.piece} data-kind={moment.clip.kind} data-open={now === own || undefined} style={{ '--button': index } as CSSProperties} aria-hidden={now !== own}>
+            <div key={moment.id} className={styles.piece} data-kind={moment.clip.kind} data-open={now === own || undefined} style={spotOf(moment.channel)} aria-hidden={now !== own}>
               <div className={styles.head}>
                 <b>{CHANNEL_ICONS[moment.channel]}{nameOf(moment)}{moment.clip.kind === 'book' && <i data-run={(awake && now === own) || undefined}><u /><u /><u /><u /><u /></i>}</b>
                 <span>{KIND_ICONS[moment.clip.kind]}{KINDS[moment.clip.kind]}, {moment.clip.minutes} min</span>
@@ -130,7 +145,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           <div className={styles.words} data-on={beat.kind === 'pile' || undefined}>
             <p className={styles.time}>What is Undone?</p>
             <h2 id={`${id}-heading`} className={styles.line}>{SCENES[0].lead} <em>{SCENES[0].accent}</em></h2>
-            <p className={styles.why}>{SCENES[0].why} On your own or with friends.</p>
+            <p className={styles.why}>{SCENES[0].gets} On your own or with friends.</p>
           </div>
           <div className={styles.strip} aria-hidden="true">
             {[...STRIP, ...STRIP].map(({ image, minutes }, index) => <span key={index} style={{ backgroundImage: `url(${image})`, '--n': index } as CSSProperties}><b>{minutes} min</b></span>)}
@@ -145,13 +160,20 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           <span className={styles.onward} data-on={beat.kind === 'pile' || undefined}><ArrowDown aria-hidden="true" /></span>
         </div>
 
-        <div className={styles.channels} role="group" aria-label="Pick what you are in the mood for" data-on={beat.kind === 'place' || undefined}>
-          {MOMENTS.map((moment, index) => (
-            <button key={moment.id} type="button" tabIndex={beat.kind === 'place' ? 0 : -1} aria-pressed={scene === index + 1} aria-label={nameOf(moment)} onClick={() => { triggerHaptic('light'); goTo(pieceBeat(index + 1)); }}>
-              <b>{CHANNEL_ICONS[moment.channel]}</b><span>{nameOf(moment)}</span>
-              {beat.kind === 'place' && scene === index + 1 && <em>{taps(moment)}</em>}
-            </button>
-          ))}
+        {/* A wish, then two taps as in the real player: the button that names the channel, and the channel that says what she wished for. */}
+        <div key={choosing ? scene : 0} className={styles.choose} data-on={choosing || undefined} data-go={beat.kind === 'piece' || undefined} style={spotOf(SCENES[scene].channel)}>
+          <i className={styles.scrim} />
+          <p className={styles.wish}>“{SCENES[scene].wish}”</p>
+          <div className={styles.fan} aria-hidden="true">
+            {FAN.map(({ id: channel, label, means }) => (
+              <span key={channel} style={spotOf(channel)} data-aim={channel === SCENES[scene].channel || undefined}><b>{CHANNEL_ICONS[channel]}</b>{label}<small>{means}</small></span>
+            ))}
+          </div>
+          <button type="button" tabIndex={beat.kind === 'place' ? 0 : -1} aria-label={`${nameOf(SCENES[scene - 1])} channel. Choose another`} onClick={() => { triggerHaptic('light'); goTo(pieceBeat(scene)); }}>
+            {CHANNEL_ICONS[SCENES[scene - 1].channel]}{nameOf(SCENES[scene - 1])}<ChevronDown aria-hidden="true" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small cut-out that has to be there the moment she taps */}
+          <img src="/images/landing/day/hand.webp" alt="" width={300} height={849} loading="lazy" draggable={false} />
         </div>
 
         <div className={styles.end} data-on={beat.kind === 'end' || undefined} aria-hidden={beat.kind !== 'end'}>

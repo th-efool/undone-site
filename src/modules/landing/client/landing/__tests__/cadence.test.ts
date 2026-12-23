@@ -41,6 +41,18 @@ describe('the ride through the page', () => {
     way.slice(2, 130).forEach((y, n) => expect(y - way[n + 1]).toBeGreaterThan(0.5));
   });
 
+  it('plays one scene at its own pace for a button too, and hurries only past several', () => {
+    const took = (to: number) => {
+      const ride = createRide();
+      ride.glideTo(0, to, road);
+      let ms = 0;
+      while (ride.moving() && ms < 9000) ride.after(16, ms += 16);
+      return ms;
+    };
+    expect(took(900)).toBeGreaterThan(1700);
+    expect(took(2700)).toBeLessThan(3000);
+  });
+
   it('turns round at once', () => {
     const way = play([[0, 100], [500, -100]]);
     expect(way[42]).toBeLessThan(way[36]);

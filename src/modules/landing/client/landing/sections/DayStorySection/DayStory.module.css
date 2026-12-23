@@ -6,7 +6,8 @@
   --serif: var(--font-playfair-display), Georgia, serif;
   --hand: var(--font-caveat-next), cursive;
   position: relative;
-  height: 740vh;
+  /* 13.2 beats of 64vh, and the screen itself. */
+  height: 945vh;
 }
 .section.section { padding: 0; background: var(--ink); }
 .anchor { position: absolute; top: 131vh; }
@@ -43,6 +44,8 @@
 }
 .stage .line, .last { transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
 .stage .why { margin-top: calc(14 * var(--u)); color: var(--text); font-weight: 500; font-size: max(12px, 20 * var(--u)); line-height: 1.35; }
+.stage .gets { font-weight: 700; opacity: 0; transform: translateY(calc(12 * var(--u))); transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.stage .gets[data-on] { opacity: 1; transform: none; }
 .stage .promise { opacity: clamp(0, 1 - var(--stretch, 0) * 4, 1); }
 .promise b { display: block; color: var(--accent); font-weight: 700; }
 .stage .line em { display: block; color: var(--accent); font-style: italic; }
@@ -141,7 +144,7 @@
 .total li svg { width: 1.2em; height: 1.2em; color: var(--mustard); }
 .total a { padding: calc(15 * var(--u)) calc(30 * var(--u)); border-radius: 99px; background: #fff; color: var(--ink); font-weight: 700; font-size: max(15px, 17 * var(--u)); text-decoration: none; transition: transform 0.2s ease; }
 .total a:hover { transform: translateY(-2px); }
-.total a:focus-visible, .chips button:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+.total a:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
 
 .parts { position: absolute; z-index: 4; inset: 0; opacity: 0; pointer-events: none; }
 .stage[data-ready] .parts { opacity: 1; }
@@ -168,14 +171,6 @@
 .parts b { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--ink); opacity: clamp(0, var(--ended, 0) * 2 - 1, 1); }
 .parts b svg { width: calc(19 * var(--u)); height: calc(19 * var(--u)); }
 
-/* ---------- pick a moment ---------- */
-.chips { position: absolute; z-index: 4; bottom: calc(74 * var(--u)); left: calc(948 * var(--u)); display: flex; gap: calc(12 * var(--u)); transform: translateX(-50%); opacity: clamp(0, var(--made, 0) * 3 - 2, 1); }
-.stage:not([data-pick]) .chips, .stage[data-ended] .chips { visibility: hidden; }
-.chips button { display: flex; align-items: center; gap: calc(9 * var(--u)); min-height: max(42px, 50 * var(--u)); padding: 0 calc(20 * var(--u)); border: max(1.5px, 2.5 * var(--u)) solid var(--ink); border-radius: 99px; background: var(--cream); color: var(--ink); font: 700 max(13px, 16 * var(--u))/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; transition: background 0.3s ease, color 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-.chips button:hover { transform: translateY(-3px); }
-.chips button[aria-pressed='true'] { background: var(--mustard); }
-.chips svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); min-width: 16px; min-height: 16px; }
-
 /* ---------- things that move by themselves ---------- */
 .street { position: absolute; inset: 0; overflow: hidden; background: #a9cbe8; }
 .street i { position: absolute; bottom: 22%; left: 0; width: 400%; height: 66%; background: url('/images/explore/world/town.webp') 0 100% / auto 100% repeat-x; }
@@ -194,8 +189,6 @@
   .stage { position: relative; }
   .stage *, .stage *::before, .stage *::after { transition: none !important; animation: none !important; }
   .wall { display: none; }
-  .chips { opacity: 1; }
-  .stage:not([data-pick]) .chips { visibility: visible; }
   .steps { position: absolute; z-index: 5; right: calc(24 * var(--u)); bottom: calc(24 * var(--u)); display: flex; gap: 8px; }
   .steps button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); color: var(--ink); }
 }

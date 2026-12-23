@@ -99,6 +99,9 @@ export function createRide() {
       const far = Math.abs(heading - at);
       way = Math.sign(heading - at);
       glide = Math.max(200, (far * 1350) / (700 + 600 * Math.min(2.5, far / road.screen)));
+      // One scene on: there is something to watch on the way, so it plays at its own pace.
+      const [here, goal] = [at, heading];
+      if (goal < road.free && !road.stops.some(({ y }) => (y - here) * way > 1 && (goal - y) * way > 1)) glide = Math.min(glide, pace());
     },
     /** Where the page is `ms` later. */
     after(ms: number, time: number): number {

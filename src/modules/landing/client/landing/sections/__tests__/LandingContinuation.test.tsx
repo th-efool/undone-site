@@ -25,6 +25,7 @@ import {
   NeighboursSection,
   FaqClosingSection,
 } from '..';
+import { FAN } from '../DayStorySection/story';
 
 describe('Landing sections after the film', () => {
   it('renders every section with expected landmark IDs and headings', () => {
@@ -63,22 +64,21 @@ describe('Landing sections after the film', () => {
     }
   });
 
-  it('tells the whole story in words and offers a button for each channel', () => {
+  it('tells the whole story in words and opens the same menu as the player', () => {
     const { container } = render(<DayStorySection />);
     for (const line of [
       'Finish anything long, a little at a time.',
       'Undone breaks it up. Now each bit takes minutes.',
       'No two moments are alike, so she picks what fits.',
-      'On the bus, her book reads itself.',
+      'On the bus, she’d rather look outside.',
       'In the coffee queue, she has six minutes.',
       'Walking home, she starts to wonder.',
-      'On the sofa, she wants something fun.',
+      'On the sofa, she’s done being serious.',
       'No study time needed. It just fit in.',
     ]) {
       expect([...container.querySelectorAll('h2, p')].some((p) => p.textContent === line)).toBe(true);
     }
-    const moments = within(screen.getByRole('group', { name: 'Pick what you are in the mood for' })).getAllByRole('button');
-    expect(moments.map((button) => button.textContent)).toEqual(['Listen', 'Quick', 'Explore', 'Spark']);
+    expect(FAN.map(({ label, means }) => screen.getByRole('button', { name: `${label}: ${means}` }).textContent)).toEqual(FAN.map(({ label, means }) => label + means));
     expect(container.querySelector('#player-showcase')).not.toBeNull();
   });
 

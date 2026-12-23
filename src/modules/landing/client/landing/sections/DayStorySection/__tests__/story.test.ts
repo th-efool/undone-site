@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END, PARTS, PICK, RESTS, SCENES, TURN, aimAt, frameAt, percentWatched, playedScenes } from '../story';
+import { CHANNELS, END, PARTS, PICK, READY, RESTS, SCENES, TURN, WISHES, frameAt, percentWatched, playedScenes, spotOf } from '../story';
 
 describe('the day story timeline', () => {
   it('keeps each piece as long as its part of the strip', () => {
@@ -13,32 +13,44 @@ describe('the day story timeline', () => {
     expect(order).not.toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('stands still on every scene and never runs backwards', () => {
-    RESTS.forEach((rest, scene) => {
-      const frame = frameAt(rest);
-      for (const value of [frame.day, frame.turned, frame.feed]) expect(value).toBeCloseTo(scene, 5);
-      expect(frame.dial).toBeCloseTo(0, 5);
-    });
-    expect(frameAt(TURN)).toEqual({ day: 0, turned: 0, feed: 0, dial: 0, stretch: 1, made: 1, ended: 0 });
-    expect(frameAt(PICK)).toMatchObject({ day: 0, turned: 0, dial: 1 });
-    expect(frameAt(END)).toMatchObject({ day: 4, turned: 4, feed: 4, made: 1, ended: 1 });
+  it('rests on every wish and on every piece, and never runs backwards', () => {
+    RESTS.slice(1).forEach((rest, index) => expect(frameAt(rest)).toMatchObject({ day: index + 1, feed: index + 1, moment: index + 1, hole: 1, tapped: true, hand: { there: 0 } }));
+    WISHES.forEach((wish, index) => expect(frameAt(wish)).toMatchObject({ day: index + 1, feed: index, moment: index + 1, fan: 0, wish: 1, hole: 0, lit: false, hand: { there: 1 } }));
+    expect(frameAt(TURN)).toMatchObject({ day: 0, feed: 0, veil: 0, fan: 0, stretch: 1, made: 1, ended: 0 });
+    expect(frameAt(PICK)).toMatchObject({ day: 0, feed: 0, fan: 1, lit: false });
+    expect(frameAt(END)).toMatchObject({ day: 4, feed: 4, made: 1, ended: 1 });
+    expect(READY).toEqual([...READY].sort((a, b) => a - b));
     let last = -1;
-    for (let p = 0; p <= 1; p += 0.005) {
+    for (let p = 0; p <= 1; p += 0.002) {
       const { day } = frameAt(p);
       expect(day).toBeGreaterThanOrEqual(last);
       last = day;
     }
   });
 
-  it('turns the dial to each scene’s channel after the place changes and before the clip does', () => {
-    SCENES.forEach((scene, index) => expect(aimAt(index).channel).toBe(scene.channel));
-    for (let p = 0; p <= 1; p += 0.002) {
-      const { day, turned, feed, dial } = frameAt(p);
-      expect(day).toBeGreaterThanOrEqual(turned - 1e-9);
-      expect(turned).toBeGreaterThanOrEqual(feed - 1e-9);
-      expect(dial).toBeGreaterThan(-1e-9);
-      expect(dial).toBeLessThan(1 + 1e-9);
-      if (turned % 1 > 0.01 && turned % 1 < 0.99) expect(dial).toBeGreaterThan(0.9);
+  it('never lets anything happen without the tap that causes it', () => {
+    let before = frameAt(0);
+    for (let p = 0; p <= 1; p += 0.0005) {
+      const frame = frameAt(p);
+      const { hand, veil, fan, hole, feed, moment } = frame;
+      // The menu grows only while her finger is on the button.
+      if (moment === before.moment && fan > before.fan + 1e-6 && before.fan < 0.05) expect(Math.hypot(hand.x, hand.y)).toBeLessThan(30);
+      // A channel is chosen only with her finger on it, and only then does the piece come through.
+      if (frame.tapped && !before.tapped) {
+        const [x, y] = spotOf(SCENES[moment].channel);
+        expect(Math.hypot(hand.x - x, hand.y - y)).toBeLessThan(30);
+        expect(fan).toBe(1);
+      }
+      if (hole > 0 && hole < 1) expect(frame.tapped).toBe(true);
+      // The piece is swapped out of sight.
+      if (feed % 1 > 0.001 && feed % 1 < 0.999) expect([veil, hole]).toEqual([1, 0]);
+      before = frame;
+    }
+  });
+
+  it('wishes for exactly what the channel says it brings', () => {
+    for (const { channel, wish } of SCENES.slice(1)) {
+      expect(wish.toLowerCase()).toBe(`${CHANNELS.find(({ id }) => id === channel)!.means}.`);
     }
   });
 
