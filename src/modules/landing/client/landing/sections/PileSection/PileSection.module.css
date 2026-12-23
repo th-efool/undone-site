@@ -1,4 +1,4 @@
-/* --u is one pixel of a 1440 by 900 design (390 by 780 upright), as in the day story. */
+/* --u is one pixel of a 1440 by 900 design, as in the day story. */
 .section.section { position: relative; height: 420vh; padding: 0; background: #051f57; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 .stage { --u: min(100vw / 1440, 100svh / 900); position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #051f57; color: #fbf3e2; isolation: isolate; }
 
@@ -40,7 +40,7 @@
 
 .section .pile p { display: grid; justify-items: center; gap: calc(2 * var(--u)); margin: calc(12 * var(--u)) calc(-30 * var(--u)) 0; color: inherit; font-size: max(12.5px, 16.5 * var(--u)); line-height: 1.25; text-align: center; }
 .pile b { font-weight: 700; }
-.pile span { color: #a9b8e6; font: 700 calc(24 * var(--u))/1.1 var(--font-caveat-next), cursive; animation: arrive 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.pile span { color: #a9b8e6; font: 700 max(14px, 24 * var(--u))/1.1 var(--font-caveat-next), cursive; animation: arrive 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
 .pile li[data-done] span { color: #ffce63; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 
@@ -50,23 +50,6 @@
 .stage[data-part='done'] .shooting + .shooting { animation-delay: 2.7s; }
 @keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 16%, 100% { opacity: 0; transform: translateX(-46vw); } }
 
-@media (max-aspect-ratio: 11/10) {
-  .section.section { height: 380vh; }
-  .stage { --u: min(100vw / 390, 100svh / 780); }
-  .roof { top: auto; height: 54%; background-position: 50% 100%; background-size: auto 100%; mask-image: linear-gradient(transparent, #000 30%); }
-  .her { top: 80%; left: 47%; }
-  .copy { top: calc(24 * var(--u)); right: calc(14 * var(--u)); left: calc(14 * var(--u)); width: auto; text-align: center; }
-  .section .copy h2, .section .copy .line { font-size: calc(30 * var(--u)); }
-  .section .copy p { margin-top: calc(8 * var(--u)); font-size: calc(14.5 * var(--u)); }
-  .pile { top: calc(184 * var(--u)); left: calc(50% - 176 * var(--u)); width: calc(352 * var(--u)); }
-  .pile li { width: calc(150 * var(--u)); }
-  .pile li[data-thing='talk'] { left: calc(8 * var(--u)); }
-  .pile li[data-thing='book'] { top: calc(8 * var(--u)); left: calc(196 * var(--u)); }
-  .pile li[data-thing='article'] { top: calc(204 * var(--u)); left: calc(8 * var(--u)); }
-  .pile li[data-thing='guitar'] { top: calc(204 * var(--u)); left: calc(196 * var(--u)); }
-  .section .pile p { margin: calc(7 * var(--u)) calc(-14 * var(--u)) 0; font-size: calc(12.5 * var(--u)); }
-  .pile span { font-size: calc(18 * var(--u)); }
-}
 @media (prefers-reduced-motion: reduce) {
   .section.section { height: auto; }
   .stage { position: relative; }

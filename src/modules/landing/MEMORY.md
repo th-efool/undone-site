@@ -18,25 +18,41 @@
 ## The hero
 
 - The idea: name an obsession or drop something in, and it comes back as a feed you fall into. Two ways it went wrong before: questions in the box (reads as a search engine) and dated steps like "Today, your first chord" (reads as a course). No schedules, levels, lessons or equal rows of steps, and don’t list what people may bring as if it were a limit ("a hobby or a subject").
-- `Hero/worlds.ts` holds the four worlds: what someone throws in, four finds from the feed (a clip, a page, a sound, a friend; the facts must be true), tone, and the words that open each one. Guitar plays first. To add one: a 16:9 painting with its subjects at the edges, a tall crop, a cut-out of her, and a CSS block for sky, ground and her place.
+- `Hero/worlds.ts` holds the four worlds: what someone throws in, four finds from the feed (a clip, a page, a sound, a friend; the facts must be true), tone, and the words that open each one. Guitar plays first. To add one: a 16:9 painting with its subjects at the edges, an upright one in `hand/` (avif and webp), a cut-out of her (avif and webp), and a CSS block for sky, ground and her place.
 - `useWorlds.ts` types each goal into the empty box and then opens its world. It waits while the box is in use, the tab is hidden or the hero is off screen, and stops for good once the visitor chooses. No autoplay with reduced motion.
 - Words take their colour from the sky (`data-tone`), not the theme; only Egypt is a light sky, and the dark theme turns it to night.
 - `public/images/hero-collage/` is no longer used by the hero, but other pages use some of it.
 
+## Loading
+
+- `Hero/Curtain.tsx` is the spinner. It lifts when every picture visible in section 1 is decoded and the fonts are in, at most after 10 s. `pageOpen.ts` decides, as an inline script, because waiting for React would hold it seconds longer on a slow phone. There is no `loading.tsx` for this route: the curtain does that job.
+- Order: the first world, then (`whenOpen`) the other worlds one by one, and each section below when it is two screens away (`Screens`, `data-near`). A world is never shown before both its pictures have arrived. Anything new that is heavy must wait for `whenOpen` too.
+- Measured on the production build at 1.6 Mbit/s with a 4x slower processor: section 1 complete at 3.3 s (first paint alone was 5.1 s before).
+
+## In the hand (phones and upright tablets)
+
+- Taller than 11/10 is a different composition, not a rearranged desktop. `sections/Screens.tsx` picks: the server sends both, CSS shows the right one, and once alive only that one stays. Each section keeps its two versions side by side (`HandStory`, `HandPile`, `HandGoodParts`, `HandChoosing`, `HandNeighbours`) with shared words in `story.ts`, `pile.ts`, `hall.ts`, `pieces.ts`, `windows.ts`. Change copy there and both follow. The hero is one component with its own upright block of CSS.
+- The idea: the phone in the visitor's hand is her phone. A painting fills the screen, she taps, and the piece opens out of her phone and takes the whole screen (`beats.ts`; `PHONES` says where the phone is in each painting).
+- Only the story is pinned, and it moves in whole beats with timed transitions, so a flick never lands half way. Everything else is normal scroll or a native sideways swipe. Never hold the scroll.
+- What you touch is at the bottom, targets are 44px or more, and body text is at least 14px. `--u` is one pixel of 390x720 (600x900 from 600px wide). Stages use `svh` so the browser bar does not make them jump.
+- `HandBar` slides in when you scroll back up, and never over the story. `MobileMenu` serves every width under 1100px.
+- Art is in `public/images/landing/hand/` (864x1536, plain top third for the words). Reduced motion: the story is one screen with two arrows.
+- A phone held sideways gets the wide version.
+
 ## The day story (section after the hero)
 
-- `sections/DayStorySection/`: one pinned section (740vh, 640vh upright) that replaced CoreFlip, PlayerShowcase and SmartSegments. Ids `how-it-works` and `player-showcase` are kept for menu and footer links.
+- `sections/DayStorySection/`: one pinned section (740vh) that replaced CoreFlip, PlayerShowcase and SmartSegments. Ids `how-it-works` and `player-showcase` are kept for menu and footer links.
 - `story.ts` holds the script: five scenes, the parts of the strip, and `frameAt(p)`. Everything on screen is painted from scroll progress by `paint`, so words, room, clip and lit part cannot disagree. Change times and copy there; `__tests__/story.test.ts` guards the sums.
 - The first frame states the whole premise to a stranger: headline, the pile (`sources.webp`), and four small moments it fits into (`gap-*` pictures). Keep it readable without scrolling.
 - Every moment runs in the same order: the place changes, she turns the channel dial, then the feed follows (`day`, `turned`, `feed`, `dial` in `frameAt`). Bus is Listen (a book page read aloud), coffee queue is Quick (video), dusk walk is Explore (video), sofa is Spark (article). `clip.kind` decides whether the player shows film or a page in the reader’s look. Names and icons match `CHANNELS` in the player's `ChannelSelector`.
-- The woman and her words hold still while each room's wall wipes past them. A swipe on the player moves the same day. `--u` is one pixel of the 1440x900 design (390x780 when upright): size everything with it.
+- The woman and her words hold still while each room's wall wipes past them. A swipe on the player moves the same day. `--u` is one pixel of the 1440x900 design : size everything with it.
 - `FeedPlayer` copies the look of `/play`, minus the match percentages and episode code, which mean nothing to a visitor. If the real player's layout changes, update it here too.
 - Art is in `public/images/landing/day/`: `her-*` (cut-outs, one scale), `place-*` (rooms; the bus windows are see-through and `explore/world/town.webp` rolls behind them), `gap-*` (small pictures for the first frame, composed from the other two), `clip-*` (photographic, so the player reads as real video).
 - Reduced motion: no pinning and no sliding; the moment buttons and two arrows change a still scene.
 
 ## Below the day story (each section makes one point with one mechanism)
 
-- `PileSection` (`the-pile`), right after the day story: pinned (420vh, 380vh upright). Four things she started are constellations with three stars out; sparks from her light the rest and the drawing appears. `pile.ts` holds the drawings and `pileAt(p)`.
+- `PileSection` (`the-pile`), right after the day story: pinned (420vh). Four things she started are constellations with three stars out; sparks from her light the rest and the drawing appears. `pile.ts` holds the drawings and `pileAt(p)`.
 - `GoodPartsSection` (`good-parts`): a cinema that empties as a long video drags on, then opens into all its good parts. The slider plays it, the button skips. People are cells of `audience.webp` (11 people, then the empty seat); the top 58% of a cell is the person, the seat always stays. Uses `useSweep`.
 - `ChoosingSection` (`why-the-feed`): four moments at home; the pile circles her in 3D and the right piece rises to her. `pieces.ts` holds the order for each moment, which is the real answer of `generateFeed`; `pieces.test.ts` reruns the engine and fails if they part ways. That is a check for us, not something the page may say.
 - `NeighboursSection` (`community`, the header link): one painted wall of 12 windows (`WINDOWS` follows the picture). The three buttons are what friends do for each other: learn the same thing (a shared link), help each other (group chat, shown as speech bubbles), stay on track (a study room, goals and one ticking timer). It plays through once. It says no invented names or member numbers; keep it so.

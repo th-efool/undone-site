@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
   display: 'swap',
-  preload: true,
+  preload: false,
 });
 
 const manrope = Manrope({
@@ -60,7 +60,7 @@ const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
   style: ['normal', 'italic'],
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 

@@ -1,5 +1,5 @@
 .section.section { padding: 0; background: #12091a; font-family: var(--font-manrope-next), system-ui, sans-serif; }
-/* --u is one pixel of a 1440 by 900 design (390 by 780 upright). */
+/* --u is one pixel of a 1440 by 900 design. */
 .hall { --u: min(100vw / 1440, 100svh / 900); position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 42%, #4a2036, #241026 58%, #12091a); color: #fbf3e2; isolation: isolate; }
 /* Curtains either side of the screen. */
 .hall::before, .hall::after { position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: max(0px, 50% - 470 * var(--u)); background: linear-gradient(90deg, #12091a, transparent 70%), repeating-linear-gradient(90deg, #7a1d1c 0 calc(16 * var(--u)), #9b2a24 calc(30 * var(--u)), #56131a calc(52 * var(--u))); content: ''; }
@@ -47,19 +47,4 @@
 .seats b { background-position-x: 100%; }
 .seats span[data-gone] i { opacity: 0; transform: translate(calc(var(--side) * 90%), 6%); transition: transform 1s cubic-bezier(0.5, 0, 0.7, 0.4), opacity 0.45s 0.5s; }
 
-@media (max-aspect-ratio: 11/10) {
-  .hall { --u: min(100vw / 390, 100svh / 780); }
-  .hall::before, .hall::after { width: calc(26 * var(--u)); }
-  .copy { top: calc(26 * var(--u)); height: calc(84 * var(--u)); }
-  .section .copy h2, .section .copy .answer { font-size: calc(29 * var(--u)); }
-  .copy em { display: block; }
-  .screen { top: calc(118 * var(--u)); width: calc(350 * var(--u)); border-radius: calc(5 * var(--u)); }
-  .screen > p { bottom: calc(10 * var(--u)); font-size: calc(13.5 * var(--u)); }
-  .screen li i { inset: calc(1.8 * var(--u)); border-radius: calc(4 * var(--u)); }
-  .screen li i::after { bottom: 3px; left: 4px; border-width: calc(3.5 * var(--u)); border-right: 0; border-left-width: calc(6 * var(--u)); }
-  .controls { top: calc(326 * var(--u)); width: calc(350 * var(--u)); flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
-  .controls input { flex: 1 1 60%; }
-  .section .note { top: calc(432 * var(--u)); width: calc(340 * var(--u)); font-size: calc(14 * var(--u)); }
-  .seats div { --w: calc((92 + var(--line) * 34) * var(--u)); bottom: calc((176 - var(--line) * 92) * var(--u)); }
-}
 @media (prefers-reduced-motion: reduce) { .hall *, .hall *::after { transition: none !important; } }

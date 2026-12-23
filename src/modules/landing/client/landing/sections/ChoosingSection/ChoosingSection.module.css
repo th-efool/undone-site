@@ -1,4 +1,4 @@
-/* --u is one pixel of a 1440 by 900 design (390 by 780 upright). */
+/* --u is one pixel of a 1440 by 900 design. */
 .section.section { --u: min(100vw / 1440, 100svh / 900); --ink: #0b1640; --em: #a43a22; position: relative; height: 100svh; min-height: 540px; padding: 0; overflow: hidden; background: #f4c78d; color: var(--ink); font-family: var(--font-manrope-next), system-ui, sans-serif; isolation: isolate; transition: color 0.9s; }
 .section[data-moment='rotten'], .section[data-moment='sleep'] { --ink: #fbf3e2; --em: #ffce63; }
 
@@ -58,23 +58,4 @@
 .section .feels p { position: absolute; inset: 0; margin: 0; color: inherit; font: italic 500 calc(27 * var(--u))/1.3 var(--font-playfair-display), Georgia, serif; text-align: center; text-wrap: balance; opacity: 0; transform: translateY(calc(10 * var(--u))); transition: opacity 0.3s; }
 .section .feels p[data-on] { opacity: 1; transform: none; transition: opacity 0.7s 1.1s, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.1s; }
 
-@media (max-aspect-ratio: 11/10) {
-  .section.section { --u: min(100vw / 390, 100svh / 780); }
-  .air { background-position: 0 0; }
-  .copy { top: calc(24 * var(--u)); right: calc(14 * var(--u)); left: calc(14 * var(--u)); width: auto; text-align: center; transform: none; }
-  .section .copy .ask { margin-bottom: calc(5 * var(--u)); font-size: calc(22 * var(--u)); }
-  .section .copy h2 { font-size: calc(27 * var(--u)); }
-  .moments { grid-template-columns: 1fr 1fr; justify-items: stretch; gap: calc(6 * var(--u)); margin-top: calc(14 * var(--u)); }
-  .moments button { min-height: 44px; padding: 4px 8px; font-size: max(13px, 12.5 * var(--u)); }
-  .stage { top: calc(50% - 390 * var(--u)); left: 50%; height: calc(780 * var(--u)); perspective: calc(900 * var(--u)); perspective-origin: 0 77%; }
-  .rug { top: calc(572 * var(--u)); left: calc(-168 * var(--u)); width: calc(336 * var(--u)); height: calc(70 * var(--u)); }
-  .halo { top: calc(300 * var(--u)); left: calc(-165 * var(--u)); width: calc(330 * var(--u)); }
-  .world { --size: 0.52; top: calc(606 * var(--u)); }
-  .pick { top: calc(256 * var(--u)); left: calc(-118 * var(--u)); width: calc(236 * var(--u)); border-radius: calc(12 * var(--u)); transform: translateY(calc(300 * var(--u))) scale(0.2); }
-  .pick > b { width: calc(42 * var(--u)); }
-  .section .pick p { padding: calc(32 * var(--u)) calc(11 * var(--u)) calc(9 * var(--u)); font-size: calc(11 * var(--u)); }
-  .pick strong { font-size: calc(13 * var(--u)); }
-  .feels { bottom: calc(50% - 366 * var(--u)); left: 50%; width: calc(340 * var(--u)); height: calc(54 * var(--u)); }
-  .section .feels p { font-size: calc(18.5 * var(--u)); }
-}
 @media (prefers-reduced-motion: reduce) { .section *, .section { transition: none !important; animation: none !important; } }

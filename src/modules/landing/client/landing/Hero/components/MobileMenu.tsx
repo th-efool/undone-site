@@ -7,15 +7,14 @@ import { ThemeToggle } from './ThemeToggle';
 import styles from './MobileMenu.module.css';
 
 const LINKS = [
-  { label: 'Explore', href: '#explore' },
-  { label: 'Match your moment', href: '#player-showcase' },
   { label: 'How it works', href: '#how-it-works' },
+  { label: 'With friends', href: '#community' },
+  { label: 'Good to know', href: '#faq' },
   { label: 'Microlearning', href: '/features/microlearning' },
   { label: 'AI study planner', href: '/features/ai-study-planner' },
-  { label: 'FAQ', href: '#faq' },
 ];
 
-/** Phone-only menu: the header links, contact, theme and legal pages in one bottom sheet. */
+/** The menu wherever the header has no room for its links, phones and tablets alike: the header links, contact, theme and legal pages in one bottom sheet. */
 export function MobileMenu({ signedIn }: { signedIn: boolean }) {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const close = () => sheetRef.current?.close();

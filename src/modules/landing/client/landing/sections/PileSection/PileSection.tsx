@@ -5,6 +5,8 @@ import type { CSSProperties } from 'react';
 import clsx from 'clsx';
 import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { COMING, THINGS, pileAt } from './pile';
+import { Screens } from '../Screens';
+import { HandPile } from './HandPile';
 import styles from './PileSection.module.css';
 
 /** The quiet stars behind it all. Fixed positions, so server and browser agree. */
@@ -16,7 +18,7 @@ const FIELD = Array.from({ length: 130 }, (_, index) => ({
 const FLIGHT = 0.035;
 const TWINKLE = 'M0-7.5 L1.6-1.6 7.5 0 1.6 1.6 0 7.5-1.6 1.6-7.5 0-1.6-1.6Z';
 
-export function PileSection({ id = 'the-pile', className }: { id?: string; className?: string }) {
+function PileWide({ id = 'the-pile', className }: { id?: string; className?: string }) {
   const track = useRef<HTMLElement>(null);
   const her = useRef<HTMLElement>(null);
   const skies = useRef<(SVGSVGElement | null)[]>([]);
@@ -111,4 +113,8 @@ export function PileSection({ id = 'the-pile', className }: { id?: string; class
       </div>
     </section>
   );
+}
+
+export function PileSection(props: { id?: string; className?: string }) {
+  return <Screens wide={<PileWide {...props} />} hand={<HandPile {...props} />} />;
 }

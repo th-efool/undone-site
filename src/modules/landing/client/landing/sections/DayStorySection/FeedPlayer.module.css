@@ -98,39 +98,6 @@ button.round:focus-visible { outline: 3px solid #eeb33b; outline-offset: 2px; }
 
 .map { width: 94%; height: calc(11 * var(--u)); margin-top: calc(17 * var(--u)); }
 
-@media (max-aspect-ratio: 11/10) {
-  .player { inset: calc(36 * var(--u)) calc(20 * var(--u)) calc(26 * var(--u)); }
-  .channel { position: static; gap: calc(6 * var(--u)); height: calc(26 * var(--u)); padding: 0 calc(11 * var(--u)) 0 calc(9 * var(--u)); font-size: calc(13 * var(--u)); }
-  .channel svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
-  .dial { inset: calc(-4 * var(--u)); border-radius: calc(36 * var(--u)); }
-  .orbit { --r: calc(92 * var(--u)); --node: calc(42 * var(--u)); margin-top: calc(-40 * var(--u)); }
-  .orbit small { font-size: calc(10.5 * var(--u)); }
-  .orbit span { gap: calc(4 * var(--u)); font-size: calc(12.5 * var(--u)); }
-  .finger { translate: calc(15 * var(--u)) calc(14 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin: calc(-10 * var(--u)); }
-  .head { padding-left: 0; height: calc(50 * var(--u)); }
-  .lesson { text-align: center; }
-  .title { font-size: calc(16 * var(--u)); }
-  .meta { justify-content: center; gap: calc(7 * var(--u)); font-size: calc(11.5 * var(--u)); }
-  .rule, .course { display: none; }
-  .reel { --wide: 88%; width: calc(100% + 12 * var(--u)); aspect-ratio: 350 / 174; }
-  .slide { border-radius: calc(10 * var(--u)); }
-  .page { padding: calc(12 * var(--u)) calc(18 * var(--u)) 0; }
-  .page p { margin: 0 calc(-5 * var(--u)) calc(1 * var(--u)); padding: calc(1.5 * var(--u)) calc(5 * var(--u)); border-radius: calc(5 * var(--u)); font-size: calc(11.5 * var(--u)); line-height: 1.32; }
-  .page .heading { margin-bottom: calc(3 * var(--u)); font-size: calc(15.5 * var(--u)); }
-  .page span { right: calc(9 * var(--u)); bottom: calc(9 * var(--u)); gap: calc(2 * var(--u)); height: calc(21 * var(--u)); padding: 0 calc(8 * var(--u)); font-size: calc(10.5 * var(--u)); }
-  .page span svg { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
-  .page span i { width: calc(2 * var(--u)); height: calc(10 * var(--u)); }
-  .captions { bottom: calc(12 * var(--u)); }
-  .captions p { padding: calc(2 * var(--u)) calc(6 * var(--u)); font-size: calc(11.5 * var(--u)); }
-  .stalled { font-size: calc(12.5 * var(--u)); }
-  .progress { height: calc(3 * var(--u)); }
-  .controls { gap: calc(8 * var(--u)); margin-top: calc(8 * var(--u)); }
-  .round, .volume, .speed { height: calc(32 * var(--u)); font-size: calc(11.5 * var(--u)); }
-  .round { width: calc(32 * var(--u)); }
-  .controls svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
-  .volume i { width: calc(56 * var(--u)); }
-  .map { height: calc(7 * var(--u)); margin-top: calc(10 * var(--u)); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .captions p { opacity: 0; }

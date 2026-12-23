@@ -2,7 +2,8 @@
   display: none;
 }
 
-@media (max-width: 768px) {
+/* Below 1100px the links in the header are hidden, so this holds them. */
+@media (max-width: 1100px) {
   .root { display: block; }
 
   .trigger,
@@ -76,6 +77,13 @@
   :global([data-theme='dark']) .sheet { background: #15171d; color: #f5f1ea; }
   :global([data-theme='dark']) .link { border-color: #2a2d36; }
   :global([data-theme='dark']) .legal a { color: #b7bbc9; }
+}
+
+/* On a tablet a sheet across the whole width would be mostly empty, so it is a card. */
+@media (min-width: 600px) and (max-width: 1100px) {
+  .sheet { width: 440px; margin: auto; border-radius: 28px; }
+  .handle { display: none; }
+  .panel { padding: 20px 26px 18px; }
 }
 
 @keyframes rise {

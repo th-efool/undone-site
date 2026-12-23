@@ -1,0 +1,53 @@
+.section { --u: min(100vw / 390, 100svh / 720); position: relative; overflow: hidden; color: #fbf3e2; font-family: var(--font-manrope-next), system-ui, sans-serif; text-align: left; isolation: isolate; }
+.section.section { padding: 0; background: linear-gradient(#0a1436, #051f57 45%, #0a2a68); }
+.field { position: absolute; z-index: -1; inset: 0 0 60svh; }
+.field i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0.4; }
+
+.section h2, .section .but, .section .line { margin: 0; color: inherit; font: 500 calc(39 * var(--u))/1.06 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.022em; text-wrap: balance; }
+.section em { display: block; color: #eeb33b; font-style: italic; }
+.section p { margin: calc(14 * var(--u)) 0 0; color: #dbe2f7; font-weight: 500; font-size: calc(17 * var(--u)); line-height: 1.45; }
+.copy { padding: calc(88 * var(--u)) calc(24 * var(--u)) 0; }
+.copy p { max-width: 20em; }
+.section .but { padding: calc(110 * var(--u)) calc(24 * var(--u)) 0; color: #fbf3e2; }
+
+.pile { display: grid; gap: calc(74 * var(--u)); margin: 0; padding: calc(60 * var(--u)) calc(26 * var(--u)) 0; list-style: none; }
+.pile li { width: calc(310 * var(--u)); }
+.pile li:nth-child(even) { justify-self: end; }
+.pile svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pile line { stroke: #ffd978; stroke-width: 1.1; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.pile line[data-on] { stroke-dashoffset: 0; opacity: 0.8; transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
+.pile g circle { fill: #a9baf0; }
+.pile g path { fill: #ffd978; opacity: 0; transform: scale(0.1) rotate(-60deg); transition: opacity 0.2s, transform 0.6s cubic-bezier(0.16, 1.6, 0.4, 1); }
+.pile g[data-on] circle { opacity: 0; }
+.pile g[data-on] path { opacity: 1; transform: none; }
+.pile .glow { fill: none; stroke: #ffce63; stroke-linecap: round; stroke-linejoin: round; stroke-width: 8; opacity: 0; transition: opacity 0.8s; }
+.pile .glow + .glow { stroke-width: 4; }
+.pile li[data-done] .glow { opacity: 0.14; }
+.pile li[data-done] .glow + .glow { opacity: 0.22; }
+.pile li[data-done] line { stroke-width: 1.7; opacity: 1; }
+.section .pile p { display: grid; justify-items: center; gap: calc(3 * var(--u)); color: inherit; text-align: center; }
+.pile b { font-weight: 700; font-size: calc(18 * var(--u)); }
+.pile span { color: #a9b8e6; font: 700 calc(27 * var(--u))/1.1 var(--font-caveat-next), cursive; animation: arrive 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.pile li[data-done] span { color: #ffce63; }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+
+/* Down on the roof, with everything lit above. */
+.roof { position: relative; height: 100svh; margin-top: calc(20 * var(--u)); }
+.roof::before { position: absolute; z-index: -1; inset: 0; background: url('/images/landing/after/roof.webp') 47.4% 100% / auto 74svh no-repeat; mask-image: linear-gradient(transparent 26%, #000 52%); content: ''; }
+.roof > div { padding: calc(70 * var(--u)) calc(24 * var(--u)) 0; opacity: 0; transform: translateY(24px); transition: opacity 0.6s, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+.roof[data-home] > div { opacity: 1; transform: none; }
+.section .line { color: #fbf3e2; }
+.shooting { position: absolute; top: 34%; left: 88%; width: calc(150 * var(--u)); height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); opacity: 0; rotate: -24deg; }
+.shooting + .shooting { top: 46%; left: 98%; }
+.roof[data-home] .shooting { animation: shoot 5s ease-in 0.9s infinite; }
+.roof[data-home] .shooting + .shooting { animation-delay: 3.1s; }
+@keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 18%, 100% { opacity: 0; transform: translateX(-110vw); } }
+
+@media (min-width: 600px) {
+  .section { --u: min(100vw / 600, 100svh / 900); }
+  .copy, .section .but, .roof > div { padding-right: calc(48 * var(--u)); padding-left: calc(48 * var(--u)); }
+  .section h2, .section .but, .section .line { font-size: calc(48 * var(--u)); }
+  .pile { gap: calc(10 * var(--u)); padding: calc(60 * var(--u)) calc(44 * var(--u)) 0; }
+  .pile li { width: calc(290 * var(--u)); }
+}
+@media (prefers-reduced-motion: reduce) { .section *, .section *::before { transition: none !important; animation: none !important; } .roof > div { opacity: 1; transform: none; } }

@@ -1,0 +1,11 @@
+.bar { display: none; }
+@media (max-aspect-ratio: 11/10) {
+  .bar { position: fixed; z-index: 40; top: calc(8px + env(safe-area-inset-top, 0px)); right: 10px; left: 10px; display: flex; align-items: center; gap: 10px; max-width: 620px; height: 56px; margin: 0 auto; padding: 0 16px 0 14px; border: 2px solid #0b1640; border-radius: 99px; background: #fbf3e2; color: #0b1640; font-family: var(--font-manrope-next), system-ui, sans-serif; visibility: hidden; transform: translateY(-90px); transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s; }
+  .bar[data-shown] { visibility: visible; transform: none; }
+  .bar > a:first-child { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; color: inherit; font-size: 18px; text-decoration: none; }
+  .bar .start { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 99px; background: #eeb33b; color: #0b1640; font-weight: 700; font-size: 16px; text-decoration: none; }
+  .bar a:focus-visible { outline: 3px solid #1f2a8f; outline-offset: 2px; }
+  /* The bar stays cream at night, so its menu button stays ink. */
+  .bar > div > button { color: #0b1640 !important; }
+}
+@media (prefers-reduced-motion: reduce) { .bar { transition: none !important; } }

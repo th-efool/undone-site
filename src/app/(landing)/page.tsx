@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import {
+  HandBar,
   Hero,
   DayStorySection,
   PileSection,
@@ -221,6 +222,7 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <main id="main-content" className={styles.page}>
+        <HandBar />
         <Hero />
         <DayStorySection />
         <PileSection />
