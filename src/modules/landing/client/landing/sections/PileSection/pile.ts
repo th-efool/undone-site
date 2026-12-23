@@ -52,8 +52,8 @@ export const THINGS: Thing[] = [
 
 /** Stars already out when we find the pile. */
 export const STARTED = 3;
-const FROM = 0.27;
-const TO = 0.86;
+const FROM = 0.05;
+const TO = 0.94;
 
 /** Every star still to come, in the order it lights. */
 export const COMING = THINGS.flatMap(({ stars }, thing) => stars.slice(STARTED).map((_, n) => ({
@@ -69,5 +69,5 @@ export function pileAt(p: number): { lit: number[]; part: Part } {
   const lit = THINGS.map(() => STARTED);
   for (const { thing, at } of COMING) if (p >= at) lit[thing] += 1;
   const done = lit.every((count, thing) => count === THINGS[thing].stars.length);
-  return { lit, part: done ? 'done' : p < FROM - 0.05 ? 'pile' : 'minutes' };
+  return { lit, part: done ? 'done' : p < 0.006 ? 'pile' : 'minutes' };
 }

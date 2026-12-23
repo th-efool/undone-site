@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { whenOpen } from '../../pageOpen';
+import { whenOpen } from '../pageOpen';
 
 /** What the whole page does when it is held upright, whichever section is on screen. */
 export function useHandPage() {

@@ -3,6 +3,11 @@
  * This runs as an inline script, straight after section 1 in the page, because waiting for React to start would
  * hold the curtain for seconds longer on a slow phone. Ten seconds is the most it ever waits.
  *
+ * Until then, and until she has fallen through, the page is held still (`data-page-held`, see Curtain.module.css) and at its
+ * top, or whoever scrolls while waiting would come out somewhere in the middle of the story. The top is set again on opening,
+ * because after a reload the browser puts back part of the old place in between, and it goes on trying until everything
+ * is loaded (`remember`).
+ *
  * The ring does not show the real progress: that comes in jumps, one for each picture. It travels at one steady speed,
  * easing off only if loading takes long, and when all is there it carries on from its own speed and glides shut. Its
  * whole way is handed to the browser at once as rotations, so a page that is busy starting up cannot make it stutter.
@@ -11,7 +16,14 @@ export const OPENING = `(function(){
 var root=document.documentElement;
 if(root.dataset.pageOpen||window.__opening)return;
 window.__opening=true;
-function open(){if(root.dataset.pageOpen)return;root.dataset.pageOpen='1';window.__opening=false;window.dispatchEvent(new Event('undone:open'))}
+root.dataset.pageHeld='1';
+function top(){if(!location.hash)scrollTo(0,0)}
+history.scrollRestoration='manual';
+function remember(){setTimeout(function(){history.scrollRestoration='auto'},1000)}
+if(document.readyState==='complete')remember();else addEventListener('load',remember,{once:true});
+top();
+function free(){delete root.dataset.pageHeld}
+function open(){if(root.dataset.pageOpen)return;root.dataset.pageOpen='1';window.__opening=false;top();setTimeout(free,1400);window.dispatchEvent(new Event('undone:open'))}
 var run,closing=false;
 function way(t){return t<2600?0.55*t/2600:0.94-0.39*Math.exp((2600-t)/1844)}
 function turn(at,ms){

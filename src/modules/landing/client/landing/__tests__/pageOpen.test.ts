@@ -8,6 +8,7 @@ let finish: () => void;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  window.scrollTo = vi.fn() as never;
   document.body.innerHTML = '<div id="hero"><img alt=""></div>';
   const hero = document.getElementById('hero')!;
   Object.defineProperty(hero, 'offsetHeight', { value: 800 });
@@ -16,7 +17,7 @@ beforeEach(() => {
   picture.decode = () => new Promise<void>((resolve) => { finish = resolve; });
   Object.defineProperty(document, 'fonts', { value: { ready: Promise.resolve() }, configurable: true });
 });
-afterEach(() => { vi.useRealTimers(); delete document.documentElement.dataset.pageOpen; delete (window as { __opening?: boolean }).__opening; });
+afterEach(() => { vi.useRealTimers(); delete document.documentElement.dataset.pageOpen; delete document.documentElement.dataset.pageHeld; delete (window as { __opening?: boolean }).__opening; });
 
 it('opens only when the pictures of section 1 are there', async () => {
   const then = vi.fn();
@@ -31,6 +32,19 @@ it('opens only when the pictures of section 1 are there', async () => {
   await vi.advanceTimersByTimeAsync(1200);
   expect(isOpen()).toBe(true);
   expect(then).toHaveBeenCalledOnce();
+});
+
+it('holds the page still at its top until she has fallen through', async () => {
+  const isHeld = () => 'pageHeld' in document.documentElement.dataset;
+  run();
+  expect(isHeld()).toBe(true);
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  finish();
+  await vi.advanceTimersByTimeAsync(1200);
+  expect([isOpen(), isHeld()]).toEqual([true, true]);
+  expect(window.scrollTo).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1400);
+  expect(isHeld()).toBe(false);
 });
 
 it('never waits longer than ten seconds', async () => {

@@ -9,9 +9,11 @@ import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { CHANNEL_ICONS, FeedPlayer, KIND_ICONS } from './FeedPlayer';
 import {
-  CHANNELS, END, PARTS, PART_SPANS, PICK, RESTS, SCENES, TURN, aimAt, cloudPath, frameAt, percentWatched, playedScenes, ramp,
+  CHANNELS, END, PARTS, PART_SPANS, PICK, RESTS, SCENES, READY, TURN, aimAt, cloudPath, frameAt, percentWatched, playedScenes, ramp,
 } from './story';
 import type { ChannelId, Scene } from './story';
+import type { Rest } from '../../pace/cadence';
+import { glideTo, restsOf } from '../../pace/cadence';
 import { Screens } from '../Screens';
 import { HandStory } from './HandStory';
 import styles from './DayStory.module.css';
@@ -29,6 +31,8 @@ const CLOUD = cloudPath();
 const FRAMES = ['page-pdf', 'clip-gold', 'page-book', 'clip-light', 'page-article', 'clip-leavitt', 'clip-dark'].map((name) => `/images/landing/day/${name}.webp`);
 const TODAY = [{ kind: 'book', text: 'a book chapter' }, { kind: 'video', text: 'two videos' }, { kind: 'article', text: 'an article' }] as const;
 const STOPS = [RESTS[0], TURN, PICK, ...RESTS.slice(1), END];
+/** One push of the wheel plays from one of these to the next. Slow enough to see her move, turn the dial, and the feed follow. */
+const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 900, 1400, 800, 1900, 1900, 1900, 1900, 1100][index]]));
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -49,7 +53,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   const [awake, setAwake] = useState(false);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
-  const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.35 });
+  const smooth = useSpring(scrollYProgress, { stiffness: 900, damping: 48, mass: 0.35 });
 
   const paint = useCallback((p: number) => {
     place.current = p;
@@ -144,12 +148,16 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
 
   useMotionValueEvent(smooth, 'change', (p) => { if (!reducedMotion()) paint(p); });
 
-  const goTo = useCallback((p: number, behavior: ScrollBehavior = 'smooth') => {
+  const goTo = useCallback((p: number, behavior: 'glide' | 'instant' = 'glide') => {
     const node = track.current;
     if (!node) return;
     if (reducedMotion()) return paint(p);
     const top = node.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + p * (node.offsetHeight - window.innerHeight), behavior });
+    // The same place where the wheel would have stopped, so the next push goes on from there.
+    const rest = READY.reduce((best, at) => (Math.abs(at - p) < Math.abs(best - p) ? at : best));
+    const y = top + rest * (node.offsetHeight - window.innerHeight);
+    if (behavior === 'glide') glideTo(y);
+    else window.scrollTo({ top: y, behavior });
   }, [paint]);
 
   const step = (by: 1 | -1) => {
@@ -203,7 +211,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   const active = now.made && !now.ended ? SCENES[now.feed] : null;
 
   return (
-    <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
+    <section ref={track} id={id} {...CADENCE} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
       <span id="player-showcase" className={styles.anchor} aria-hidden="true" />
       <div ref={stage} className={styles.stage} data-scene={SCENES[now.scene].id} data-made={now.made || undefined} data-pick={now.pick || undefined} data-ended={now.ended || undefined} data-awake={awake || undefined}>
         {SCENES.map((scene, index) => (

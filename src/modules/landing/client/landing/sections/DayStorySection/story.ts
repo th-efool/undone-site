@@ -157,6 +157,11 @@ export const RESTS = [0, 1, 2, 3, 4].map((scene) => (scene === 0 ? 0 : at(startO
 export const TURN = at(2.05);
 export const PICK = at(2.62);
 export const END = 1;
+/**
+ * Where the page rests on a computer: each scene has settled and the next change is a hair away, so a push shows at once.
+ * The pile, the long strip, the pieces, the dial, the four moments and the end.
+ */
+export const READY = [0.18, 0.96, 2.23, startOf(1) + 0.05, startOf(2) + 0.05, startOf(3) + 0.05, startOf(4) + 0.05, 9.33, 10].map(at);
 
 export interface Frame {
   /** Where the day is: 0 is the desk, 4 is the sofa. */
