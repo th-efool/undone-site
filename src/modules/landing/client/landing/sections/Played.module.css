@@ -1,0 +1,14 @@
+/* The way through the story: pinned and followed by the wheel on a computer, one swipe for each scene in the hand. */
+.wide.wide, .hand.hand { position: relative; padding: 0; background: #12091a; }
+.wide { height: calc(100vh + var(--beats) * 60vh); }
+.hand { height: calc(100lvh + var(--beats) * 100svh); }
+.anchor { position: absolute; top: calc(var(--rest) * 100svh); width: 1px; height: 100svh; pointer-events: none; }
+.steps { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wide, .hand { height: auto; }
+  .wide > div:first-of-type, .hand > div:first-of-type { position: relative; }
+  .steps { position: absolute; z-index: 7; right: 18px; bottom: 18px; display: flex; gap: 8px; }
+  .steps button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid #0b1640; border-radius: 50%; background: #fbf3e2; color: #0b1640; }
+  .steps button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+}
