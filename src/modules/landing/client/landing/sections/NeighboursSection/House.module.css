@@ -1,10 +1,11 @@
 /* --u is one pixel of a 1440 by 900 design; upright, of a 390 by 720 one. Her window is the point everything is measured from:
-   it stands at --far-* while the whole building shows, and at --near-* once we are with the three friends. */
+   it stands at --far-* while the whole building shows, and at --near-* once we are with the three friends.
+   As tall as the screen ever gets: nothing hangs from the bottom, so when the browser bar folds away there is more wall, not a gap. */
 .street { --bar: #0a1236; --u: min(100vw / 1440, 100svh / 900); --spare: calc(100svh - 900 * var(--u)); --out: cubic-bezier(0.16, 1, 0.3, 1); --pop: cubic-bezier(0.16, 1.5, 0.4, 1); --gold: #ffce63; --cream: #fbf3e2; --ink: #0b1640;
   --cell: calc(460 * var(--u)); --tall: calc(var(--cell) * 0.983); --small: 0.47; --cols: 5; --mid: 2; --floor: 1; --size: 44;
   --far-x: 50vw; --far-y: calc(690 * var(--u) + var(--spare) * 0.3); --near-x: 50vw; --near-y: calc(424 * var(--u) + var(--spare) * 0.3);
   --moon-y: calc(234 * var(--u) + var(--spare) * 0.24); --moon: 116;
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0a1236 url('/images/landing/after/house-sky.webp') center / cover; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; isolation: isolate; }
+  position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #0a1236 url('/images/landing/after/house-sky.webp') center / cover; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; isolation: isolate; }
 .street p, .street h2 { margin: 0; color: inherit; }
 
 /* ---------- the building ---------- */
