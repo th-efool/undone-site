@@ -7,6 +7,7 @@ import { useTheme } from '@/src/client/hooks/useTheme';
 import { HeaderNav } from './components/HeaderNav';
 import { CentralInterface } from './components/CentralInterface';
 import { FeaturedCohortsStrip } from './components/FeaturedCohortsStrip';
+import { Curtain } from './Curtain';
 import { useWorlds } from './useWorlds';
 import { WORLDS } from './worlds';
 import styles from './Hero.module.css';
@@ -23,7 +24,7 @@ const still = { stiffness: 60, damping: 18, mass: 0.6 };
 
 export function Hero() {
   const { isDark, mounted } = useTheme();
-  const { root, at, was, typed, choose, follow } = useWorlds();
+  const { root, at, was, held, arrived, typed, choose, follow } = useWorlds();
   const night = mounted && isDark;
   const tone = night ? 'dark' : WORLDS[at].tone;
 
@@ -43,23 +44,29 @@ export function Hero() {
   const { scrollYProgress } = useScroll({ target: frame, offset: ['start start', 'end start'] });
   const sink = useTransform(scrollYProgress, [0, 1], ['0%', '16%']);
 
+  /** A picture that failed counts as arrived too: the sky behind it is still there. */
+  const here = (index: number) => ({ onLoad: () => arrived(index), onError: () => arrived(index) });
+
   return (
-    <div ref={frame} className={styles.heroWrapper} data-tone={tone} data-night={night || undefined} onPointerMove={lean}>
+    <div ref={frame} id="hero" className={styles.heroWrapper} data-tone={tone} data-at={WORLDS[at].id} data-night={night || undefined} onPointerMove={lean}>
       <motion.div className={styles.worlds} style={{ y: sink }} aria-hidden="true">
         {WORLDS.map(({ id }, index) => (
           <div key={id} className={styles.world} data-world={id} data-state={index === at ? (was === null ? 'first' : 'on') : index === was ? 'was' : undefined}>
             <motion.div className={styles.scene} style={{ x: farX }}>
-              <picture>
-                <source media="(max-width: 768px), (max-aspect-ratio: 1/1)" srcSet={`/images/landing/worlds/${id}-tall.webp`} />
-                <img src={`/images/landing/worlds/${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" />
-              </picture>
+              {held.includes(index) && <picture>
+                <source media="(max-aspect-ratio: 11/10)" type="image/avif" srcSet={`/images/landing/hand/world-${id}.avif`} />
+                <source media="(max-aspect-ratio: 11/10)" srcSet={`/images/landing/hand/world-${id}.webp`} />
+                <img src={`/images/landing/worlds/${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" {...here(index)} />
+              </picture>}
             </motion.div>
             <div className={styles.adrift}>
               {ADRIFT.map((place, n) => <i key={n} style={place}>{id === 'music' ? '♪♫♩'[n % 3] : null}</i>)}
             </div>
             <motion.div className={styles.her} style={{ x: nearX, y: nearY }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a cut-out moved as a layer, already the right size */}
-              <img src={`/images/landing/worlds/her-${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" />
+              {held.includes(index) && <picture>
+                <source type="image/avif" srcSet={`/images/landing/worlds/her-${id}.avif`} />
+                <img src={`/images/landing/worlds/her-${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" {...here(index)} />
+              </picture>}
             </motion.div>
           </div>
         ))}
@@ -73,6 +80,7 @@ export function Hero() {
         <p>or fall down one with other people</p>
         <FeaturedCohortsStrip />
       </div>
+      <Curtain />
     </div>
   );
 }

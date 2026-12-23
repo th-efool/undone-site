@@ -12,6 +12,8 @@ import {
   CHANNELS, END, PARTS, PART_SPANS, PICK, RESTS, SCENES, TURN, aimAt, cloudPath, frameAt, percentWatched, playedScenes, ramp,
 } from './story';
 import type { ChannelId, Scene } from './story';
+import { Screens } from '../Screens';
+import { HandStory } from './HandStory';
 import styles from './DayStory.module.css';
 
 export interface DayStorySectionProps {
@@ -32,7 +34,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 interface Box { x: number; y: number; w: number; h: number }
 
-export function DayStorySection({ id = 'how-it-works', className }: DayStorySectionProps) {
+function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const scenes = useRef<(HTMLDivElement | null)[]>([]);
@@ -319,4 +321,8 @@ function Place({ scene }: { scene: Scene }) {
       <Image src={`/images/landing/day/place-${scene.id}.webp`} alt="" fill sizes="(max-aspect-ratio: 11/10) 180vh, 118vw" className={styles.back} />
     </div>
   );
+}
+
+export function DayStorySection(props: DayStorySectionProps) {
+  return <Screens wide={<DayStoryWide {...props} />} hand={<HandStory {...props} />} />;
 }

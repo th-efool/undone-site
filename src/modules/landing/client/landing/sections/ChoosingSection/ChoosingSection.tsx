@@ -5,13 +5,15 @@ import type { CSSProperties } from 'react';
 import clsx from 'clsx';
 import { Play } from 'lucide-react';
 import { MOMENTS, OPEN, PIECES, places } from './pieces';
+import { Screens } from '../Screens';
+import { HandChoosing } from './HandChoosing';
 import styles from './ChoosingSection.module.css';
 
 /** When the pile stirs, and when the right one comes, in milliseconds after a moment begins. */
 const BEATS = [350, 1150, 1950, 2900];
 const HOLD = 4600;
 
-export function ChoosingSection({ id = 'why-the-feed', className }: { id?: string; className?: string }) {
+function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; className?: string }) {
   const root = useRef<HTMLElement>(null);
   const timers = useRef<number[]>([]);
   const [{ at, step }, setNow] = useState({ at: 0, step: OPEN });
@@ -91,4 +93,8 @@ export function ChoosingSection({ id = 'why-the-feed', className }: { id?: strin
       </div>
     </section>
   );
+}
+
+export function ChoosingSection(props: { id?: string; className?: string }) {
+  return <Screens wide={<ChoosingWide {...props} />} hand={<HandChoosing {...props} />} />;
 }

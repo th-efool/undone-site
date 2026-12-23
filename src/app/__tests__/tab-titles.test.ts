@@ -67,7 +67,7 @@ describe('Browser tab titles across the Undone site', () => {
     { name: 'Terms of Service', metadata: termsMetadata, expectedTitle: 'Undone > Terms of Service' },
     { name: 'AI Study Planner & Tracker', metadata: aiPlannerMetadata, expectedTitle: 'Undone > AI Study Planner & Tracker' },
     { name: 'Microlearning App', metadata: microlearningMetadata, expectedTitle: 'Undone > Microlearning App — Learn Anything in 5 Minutes a Day' },
-    { name: 'Landing Page', metadata: landingMetadata, expectedTitle: 'Undone > Turn Any Rabbit Hole & Video into Bite-Sized Learning Quests' },
+    { name: 'Landing Page', metadata: landingMetadata, expectedTitle: 'Undone > Finish Anything Long, a Little at a Time' },
     { name: 'Archives', metadata: archivesMetadata, expectedTitle: 'Undone > Archives' },
     { name: 'Events', metadata: eventsMetadata, expectedTitle: 'Undone > Events' },
     { name: 'Hall of Fame', metadata: hallOfFameMetadata, expectedTitle: 'Undone > Hall of Fame' },

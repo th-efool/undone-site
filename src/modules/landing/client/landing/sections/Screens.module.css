@@ -1,0 +1,12 @@
+.wide { display: contents; }
+.hand { display: none; }
+@media (max-aspect-ratio: 11/10) {
+  .wide { display: none; }
+  .hand { display: contents; }
+}
+/* Without scripts nothing would ever say it is near, so then everything loads. */
+@media (scripting: enabled) {
+  :is(.wide, .hand):not([data-near]) * { background-image: none !important; }
+  :is(.wide, .hand):not([data-near]) *::before,
+  :is(.wide, .hand):not([data-near]) *::after { background-image: none !important; }
+}

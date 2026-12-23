@@ -3,44 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import clsx from 'clsx';
-import { Timer } from 'lucide-react';
+import { SharedTimer } from './SharedTimer';
+import { WAYS, WINDOWS } from './windows';
+import type { Way } from './windows';
+import { Screens } from '../Screens';
+import { HandNeighbours } from './HandNeighbours';
 import styles from './NeighboursSection.module.css';
-
-type Way = 'same' | 'talk' | 'room';
-
-/**
- * The twelve windows of the painting, left to right and top to bottom. The four with telescopes are one group of
- * friends learning about space; `says` is what they write in the group chat. Everyone else has a goal in the study room.
- */
-const WINDOWS: { says?: string; goal?: string }[] = [
-  { goal: 'Learning one song' },
-  { says: 'The black hole one!!' },
-  { goal: 'Better bread' },
-  { goal: 'Painting trees' },
-  { says: 'Why is it orange?' },
-  { goal: 'Chess openings' },
-  { goal: 'Chapter two' },
-  { says: 'Hot gas, spinning' },
-  { goal: 'Keep ferns alive' },
-  { says: 'No spoilers, I’m behind!' },
-  { goal: 'Left hand only' },
-  { goal: 'Exam on Friday' },
-];
-const WAYS: { id: Way; name: string; line: string }[] = [
-  { id: 'same', name: 'Learn the same thing', line: 'Send your friends a link. Everyone gets the same videos and chapters, and enjoys them whenever they have a minute.' },
-  { id: 'talk', name: 'Help each other', line: 'You share one group chat. If something makes no sense, ask. Someone has just been there.' },
-  { id: 'room', name: 'Stay on track', line: 'Learning different things? Meet in an online study room. One timer runs for everyone, so nobody drifts off.' },
-];
-
-/** One timer for the whole building. */
-function SharedTimer() {
-  const [left, setLeft] = useState(24 * 60 + 12);
-  useEffect(() => {
-    const tick = window.setInterval(() => setLeft((old) => (old > 0 ? old - 1 : 25 * 60)), 1000);
-    return () => window.clearInterval(tick);
-  }, []);
-  return <b className={styles.timer} aria-hidden="true"><Timer />{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</b>;
-}
 
 /** A string of light through the windows of one cohort, for a wall of `columns`. */
 function thread(columns: number): string {
@@ -63,7 +31,7 @@ function Thread({ columns, className }: { columns: 3 | 4; className: string }) {
   );
 }
 
-export function NeighboursSection({ id = 'community', className }: { id?: string; className?: string }) {
+function NeighboursWide({ id = 'community', className }: { id?: string; className?: string }) {
   const house = useRef<HTMLDivElement>(null);
   const [way, setWay] = useState<Way>('same');
   const [home, setHome] = useState(false);
@@ -128,4 +96,8 @@ export function NeighboursSection({ id = 'community', className }: { id?: string
       <i className={styles.pavement} />
     </section>
   );
+}
+
+export function NeighboursSection(props: { id?: string; className?: string }) {
+  return <Screens wide={<NeighboursWide {...props} />} hand={<HandNeighbours {...props} />} />;
 }

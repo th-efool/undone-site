@@ -96,10 +96,10 @@
 @keyframes tumble { from { opacity: 0; transform: translateY(-130px) rotate(var(--spin, 14deg)) scale(0.5); } }
 .finds .watch { height: calc(136 * var(--h)); overflow: hidden; border: 4px solid #fffaf0; border-radius: 14px; background: #0b1640 center / cover; color: #fff; rotate: -3deg; }
 .finds { --h: max(var(--u), 0.86px); }
-.finds[data-world='music'] .watch { background-image: url('/images/landing/worlds/music-tall.webp'); background-position: 60% 58%; }
-.finds[data-world='space'] .watch { background-image: url('/images/landing/worlds/space-tall.webp'); background-position: 60% 40%; }
-.finds[data-world='egypt'] .watch { background-image: url('/images/landing/worlds/egypt-tall.webp'); background-position: 60% 70%; }
-.finds[data-world='sea'] .watch { background-image: url('/images/landing/worlds/sea-tall.webp'); background-position: 60% 30%; }
+.finds[data-world='music'] .watch { background-image: url('/images/landing/worlds/music.webp'); }
+.finds[data-world='space'] .watch { background-image: url('/images/landing/worlds/space.webp'); }
+.finds[data-world='egypt'] .watch { background-image: url('/images/landing/worlds/egypt.webp'); }
+.finds[data-world='sea'] .watch { background-image: url('/images/landing/worlds/sea.webp'); }
 .watch i { position: absolute; top: 34%; left: 50%; display: grid; place-items: center; width: 42px; height: 42px; padding-left: 3px; border-radius: 50%; background: #fffaf0; color: #1f2a8f; translate: -50% -50%; }
 .watch span { position: absolute; right: 0; bottom: 0; left: 0; padding: 26px 12px 9px; background: linear-gradient(transparent, rgb(5 10 40 / 88%) 55%); font: 700 14.5px/1.22 var(--font-manrope-next), sans-serif; }
 .finds .read { padding: 18px 16px 20px; border-radius: 3px; background: #fffaf0; font: 600 max(17px, 20 * var(--u))/1.2 var(--font-playfair-display), Georgia, serif; rotate: 2.5deg; translate: 0 10px; --spin: -20deg; animation-delay: 0.1s; }
@@ -123,46 +123,83 @@
 @media (max-width: 1360px) { .asks button { padding: 0 12px; font-size: 13px; } }
 @media (max-width: 1100px) { .navLinks { display: none; } }
 
-/* ---------- upright screens: the big thing on the right, her on the left, both below the words ---------- */
-@media (max-width: 768px), (max-aspect-ratio: 1/1) {
-  .middle { align-items: start; padding-top: 4svh; }
-  .scene { right: 0; bottom: 20%; left: auto; width: auto; height: max(66cqh, 104cqw); aspect-ratio: 845 / 864; mask-image: linear-gradient(transparent, #000 26%, #000 90%, transparent); }
+/* ---------- in the hand: the place fills one whole screen, she is in the middle of it, and the box is where the thumb is ---------- */
+@media (max-aspect-ratio: 11/10) {
+  .heroWrapper { --u: min(100vw / 390, 100svh / 720); --floor: #0e1528; min-height: 0; background: var(--floor); transition: color 0.9s, background 1.2s; }
+  .heroWrapper[data-at='space'] { --floor: #0c1828; }
+  .heroWrapper[data-at='sea'] { --floor: #112231; }
+  .heroWrapper[data-at='egypt'] { --floor: #ef9c2b; }
+  .heroWrapper[data-at='egypt'][data-night] { --floor: #2c3570; }
+  .worlds { bottom: auto; height: 100svh; }
+  .world { background: var(--sky); }
+  .world::before { height: 40%; opacity: 0.5; }
+  .world .scene { --w: max(100cqw, 56.25cqh); top: calc((100cqh - var(--w) * 16 / 9) * 0.6); bottom: auto; aspect-ratio: 9 / 16; mask-image: linear-gradient(#000 90%, transparent); }
   .world .scene::after { display: none; }
-  .finds { margin-top: max(212px, 27svh); }
-  .her { bottom: 39%; left: 2cqw; width: 44cqw; }
-  .world[data-world='sea'] .her { bottom: 39%; left: 2.5cqw; width: 36cqw; }
-  .world[data-world='egypt'] .her { bottom: 36.5%; left: 1cqw; width: 41cqw; }
-  .world[data-world='music'] .her { bottom: 39.5%; left: 1cqw; width: 45cqw; }
-}
 
-/* ---------- phones ---------- */
-@media (max-width: 768px) {
-  .heroWrapper { min-height: max(100svh, 1010px); }
-  .header { height: 60px; padding: 0 18px; }
-  .brandGroup { gap: 8px; min-height: 44px; }
-  .brandLogo { width: 30px; height: 30px; }
-  .brandName { font-size: 21px; }
+  /* Nothing drifts across the words. */
+  .adrift { mask-image: linear-gradient(transparent 32%, #000 40%); }
+
+  .header { height: calc(58 * var(--u)); padding: 0 calc(20 * var(--u)); }
+  .middle { display: block; box-sizing: border-box; flex: none; height: calc(100svh - 58 * var(--u)); padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(18 * var(--u)); }
+  .heroContent { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; }
+  .headline { padding: 0 calc(6 * var(--u)); font-size: calc(48 * var(--u)); line-height: 1.02; white-space: nowrap; }
+  .headline br { display: none; }
+  .headline em { display: block; width: fit-content; }
+  .subtitle { max-width: 21em; margin: calc(14 * var(--u)) 0 0; padding: 0 calc(6 * var(--u)); font-size: calc(17 * var(--u)); text-wrap: balance; }
+  .finds { order: 1; position: relative; display: block; flex: 1; min-height: 0; margin: 0; }
+  .asks { order: 2; }
+  .prompt { order: 3; margin-top: calc(12 * var(--u)); border-radius: 31px; }
+
+  /* They rise out of the box and settle around her. */
+  .finds p { position: absolute; width: max-content; max-width: calc(190 * var(--u)); translate: none; animation: surface 1.1s cubic-bezier(0.2, 1.1, 0.4, 1) backwards; }
+  @keyframes surface { from { opacity: 0; transform: translateY(calc(220 * var(--u))) rotate(var(--spin, 14deg)) scale(0.4); } }
+  .finds .watch { right: 0; bottom: calc(14 * var(--u)); width: calc(172 * var(--u)); height: calc(112 * var(--u)); animation-delay: 0.35s; }
+  .finds .read { top: calc(26 * var(--u)); right: calc(2 * var(--u)); max-width: calc(140 * var(--u)); padding: calc(13 * var(--u)) calc(14 * var(--u)); font-size: calc(16.5 * var(--u)); animation-delay: 0.6s; }
+  .finds .friend { bottom: calc(18 * var(--u)); left: 0; max-width: calc(158 * var(--u)); font-size: calc(15 * var(--u)); animation-delay: 0.9s; }
+  .finds .hear { display: none; }
+  .finds[data-world='music'] .watch { background-image: image-set(url('/images/landing/hand/world-music.avif') type('image/avif'), url('/images/landing/hand/world-music.webp') type('image/webp')); background-position: 50% 62%; }
+  .finds[data-world='space'] .watch { background-image: image-set(url('/images/landing/hand/world-space.avif') type('image/avif'), url('/images/landing/hand/world-space.webp') type('image/webp')); background-position: 50% 60%; }
+  .finds[data-world='egypt'] .watch { background-image: image-set(url('/images/landing/hand/world-egypt.avif') type('image/avif'), url('/images/landing/hand/world-egypt.webp') type('image/webp')); background-position: 50% 60%; }
+  .finds[data-world='sea'] .watch { background-image: image-set(url('/images/landing/hand/world-sea.avif') type('image/avif'), url('/images/landing/hand/world-sea.webp') type('image/webp')); background-position: 50% 45%; }
+
+  .her { bottom: auto; top: 37cqh; left: calc(6 * var(--u)); width: calc(226 * var(--u)); }
+  .world[data-world='sea'] .her { bottom: auto; top: 37cqh; left: calc(18 * var(--u)); width: calc(184 * var(--u)); }
+  .world[data-world='egypt'] .her { bottom: auto; top: 38cqh; left: calc(8 * var(--u)); width: calc(198 * var(--u)); }
+  .world[data-world='music'] .her { bottom: auto; top: 38cqh; left: calc(4 * var(--u)); width: calc(236 * var(--u)); }
+
+  .asks { left: calc(-16 * var(--u)); flex-wrap: nowrap; justify-content: flex-start; box-sizing: border-box; width: 100vw; max-width: none; margin: 0; padding: 2px calc(16 * var(--u)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; translate: none; }
+  .asks::-webkit-scrollbar { display: none; }
+  .asks button { flex: none; min-height: 44px; padding: 0 16px; background: rgb(8 16 48 / 62%); font-size: max(14px, 14.5 * var(--u)); }
+
+  .quests { padding: calc(34 * var(--u)) 0 calc(44 * var(--u)); }
+  .quests > p { margin: 0 calc(22 * var(--u)) calc(14 * var(--u)); font-size: calc(28 * var(--u)); text-align: left; text-shadow: none; }
+  .cohortsStrip a { flex-basis: calc(286 * var(--u)); height: calc(180 * var(--u)); }
+
+  .brandGroup { gap: 9px; min-height: 44px; }
+  .brandLogo { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+  .brandName { font-size: calc(22 * var(--u)); }
   .brandTagline, .contactPrompt, .headerActions > .themeToggleBtn, .headerActions > .getStartedBtn { display: none; }
   .headerActions { gap: 10px; }
-  .mobileSignIn, .signInLink { display: flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 16px; }
-
-  .middle { padding: 14px 16px 0; }
-  .headline { font-size: clamp(34px, 9.6vw, 56px); }
-  .subtitle { margin: 14px 0 16px; font-size: 16px; }
-  .prompt { border-radius: 31px; }
-  .finds { grid-template-columns: 1.12fr 1fr; gap: 12px 14px; }
-  .finds .watch { height: 108px; }
-  .finds .read { font-size: 17px; }
-  .finds .hear { padding: 11px 13px; }
-  .hear i { height: 24px; margin-bottom: 6px; }
-  .asks { left: -16px; flex-wrap: nowrap; justify-content: flex-start; width: 100vw; max-width: none; margin: 14px 0 0; translate: none; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
-  .asks button { flex: none; min-height: 44px; padding: 0 16px; font-size: 14px; }
-  .her { bottom: 45.5%; }
-  .world[data-world='sea'] .her { bottom: 44.5%; }
-  .world[data-world='egypt'] .her { bottom: 44.5%; }
-  .world[data-world='music'] .her { bottom: 46.5%; }
-  .quests { padding: 10px 0 20px; }
-  .cohortsStrip a { flex-basis: 280px; height: 176px; }
+  .mobileSignIn, .signInLink { display: flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: calc(16 * var(--u)); }
 }
+
+/* Upright tablets: the same place with more air. The box comes up to the words, because two hands hold a tablet. */
+@media (max-aspect-ratio: 11/10) and (min-width: 600px) {
+  .heroWrapper { --u: min(100vw / 600, 100svh / 900); }
+  .header { padding: 0 calc(34 * var(--u)); }
+  .world .scene { top: calc((100cqh - var(--w) * 16 / 9) * 0.2); }
+  .middle { padding: calc(26 * var(--u)) calc(34 * var(--u)) calc(30 * var(--u)); }
+  .headline { font-size: calc(70 * var(--u)); }
+  .subtitle { font-size: calc(20 * var(--u)); }
+  .asks { left: 0; flex-wrap: wrap; width: 100%; padding: 0; }
+  .finds .watch { right: calc(10 * var(--u)); bottom: calc(40 * var(--u)); width: calc(230 * var(--u)); height: calc(150 * var(--u)); }
+  .finds .read { top: calc(40 * var(--u)); right: calc(30 * var(--u)); max-width: calc(180 * var(--u)); font-size: calc(21 * var(--u)); }
+  .finds .friend { bottom: calc(40 * var(--u)); left: calc(10 * var(--u)); max-width: calc(200 * var(--u)); }
+  .world .her, .world[data-world] .her { top: 36cqh; left: calc(80 * var(--u)); width: calc(310 * var(--u)); }
+  .world[data-world='sea'] .her { left: calc(120 * var(--u)); width: calc(250 * var(--u)); }
+}
+
+/* Nothing starts to move until the curtain is up. */
+:global(html:not([data-page-open])) .heroWrapper :is(.finds p, .her img, .adrift i) { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) { .heroWrapper *, .heroWrapper *::before, .heroWrapper *::after { transition: none !important; animation: none !important; } .world[data-world='sea'] .adrift i { top: var(--y); } }
