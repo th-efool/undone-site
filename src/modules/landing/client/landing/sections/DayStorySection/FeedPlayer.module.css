@@ -18,22 +18,48 @@
 .ring circle + circle { stroke: var(--violet); stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
 .ring svg:last-child { width: 40%; height: 40%; }
 
-.channel { position: absolute; top: calc(14 * var(--u)); left: 0; display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(42 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(13 * var(--u)); border-radius: 99px; background: var(--violet); font-weight: 700; font-size: calc(16 * var(--u)); animation: picked 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-.channel svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
-@keyframes picked { from { transform: scale(0.86); } }
+/* ---------- choosing a channel: the menu of the real player, drawn larger. --hub is the middle of its button. ---------- */
+.player { --hubx: calc(28 * var(--u)); --huby: calc(36 * var(--u)); }
+.veil { position: absolute; z-index: 3; inset: calc(-14 * var(--u)) calc(-28 * var(--u)) calc(34 * var(--u)); border-radius: calc(60 * var(--u)); background: #000; opacity: var(--veil, 0); pointer-events: none; --at: calc((56 + var(--cx, 0)) * var(--u)) calc((50 + var(--cy, 0)) * var(--u)); mask-image: radial-gradient(circle at var(--at), transparent calc(var(--hole, 0) * 1000 * var(--u) - 1px), #000 calc(var(--hole, 0) * 1000 * var(--u))); }
 
-/* The channel dial: Default in the middle, six around it, and her finger turning to the one she wants. */
-.dial { position: absolute; z-index: 3; inset: calc(-6 * var(--u)) calc(-24 * var(--u)); display: grid; place-items: center; border-radius: calc(60 * var(--u)); background: radial-gradient(closest-side, #000 62%, rgb(0 0 0 / 93%)); opacity: var(--dial, 0); pointer-events: none; }
-.orbit { --r: calc(178 * var(--u)); --node: calc(72 * var(--u)); position: relative; width: calc(2 * var(--r)); height: calc(2 * var(--r)); margin-top: calc(-50 * var(--u)); border: 1px solid rgb(255 255 255 / 18%); border-radius: 50%; transform: scale(calc(0.8 + 0.2 * var(--dial, 0))); }
-.orbit span { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; gap: calc(6 * var(--u)); width: calc(120 * var(--u)); margin-left: calc(-60 * var(--u)); color: #b9c0d6; font-weight: 600; font-size: calc(16 * var(--u)); line-height: 1; white-space: nowrap; transform: translate(calc(cos(var(--spot)) * var(--r)), calc(sin(var(--spot)) * var(--r) - var(--node) / 2)); }
-.orbit small { margin-top: calc(-1 * var(--u)); color: #9aa3bf; font-weight: 500; font-size: calc(14 * var(--u)); line-height: 1; }
-.orbit [data-hub] { transform: translateY(calc(var(--node) / -2)); }
-.orbit b { display: grid; place-items: center; width: var(--node); height: var(--node); border: 1px solid rgb(255 255 255 / 22%); border-radius: 50%; background: #14161d; color: #fff; transition: background 0.15s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-.orbit b svg { width: 38%; height: 38%; }
-.orbit [data-aim] { color: #fff; }
-.orbit [data-aim] b { background: var(--violet); border-color: var(--violet); transform: scale(1.14); }
-.spoke { position: absolute; top: 50%; left: 50%; width: calc(var(--r) * var(--reach, 0)); height: 0; border-top: calc(2 * var(--u)) dashed rgb(129 140 248 / 70%); transform: rotate(var(--angle, 90deg)); transform-origin: 0 50%; }
-.finger { position: absolute; top: 50%; left: 50%; width: calc(30 * var(--u)); height: calc(30 * var(--u)); margin: calc(-15 * var(--u)); border-radius: 50%; background: rgb(255 255 255 / 60%); box-shadow: 0 0 0 calc(7 * var(--u)) rgb(255 255 255 / 20%); translate: calc(24 * var(--u)) calc(22 * var(--u)); transform: rotate(var(--angle, 90deg)) translateX(calc(var(--r) * var(--reach, 0))); }
+.channel { position: absolute; z-index: 5; top: calc(var(--huby) - 28 * var(--u)); left: calc(var(--hubx) - 28 * var(--u)); display: flex; align-items: center; height: calc(56 * var(--u)); padding: 0; border: 1px solid rgb(255 255 255 / 26%); border-radius: 99px; background: #000; color: #fff; font: 700 calc(18 * var(--u))/1 var(--font-manrope-next), sans-serif; cursor: pointer; transform: scale(calc(1 - var(--hubpress, 0) * 0.14)); transform-origin: var(--hubx) 50%; transition: background 0.2s ease; }
+.channel b { display: grid; place-items: center; width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
+.channel svg { width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
+.channel span { padding-right: calc(20 * var(--u)); margin-left: calc(-4 * var(--u)); animation: named 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes named { from { opacity: 0; transform: translateX(-8px); } }
+.channel[data-open], .channel[data-named] { border-color: var(--violet); background: var(--violet); }
+.channel:focus-visible, .fan button:focus-visible { outline: 3px solid #eeb33b; outline-offset: 3px; }
+
+.fan { position: absolute; z-index: 4; top: var(--huby); left: var(--hubx); width: 0; height: 0; opacity: calc(var(--fan, 0) * 1.6 * (1 - var(--hole, 0) * 3)); pointer-events: none; }
+/* Tapped: the others step back, and the piece comes out of the one that is left. */
+.fan > * { transition: opacity 0.16s ease; }
+.fan[data-tapped] > :not([data-aim]), .fan[data-tapped] span { opacity: 0; }
+.fan > svg { position: absolute; width: calc(340 * var(--u)); height: calc(340 * var(--u)); overflow: visible; transform: scale(var(--fan, 0)); transform-origin: 0 0; }
+.fan > svg path { fill: none; stroke: rgb(255 255 255 / 20%); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.fan button { position: absolute; top: calc(-32 * var(--u)); left: calc(-32 * var(--u)); width: calc(64 * var(--u)); height: calc(64 * var(--u)); padding: 0; border: 0; background: none; color: #fff; font-family: inherit; cursor: pointer; transform: translate(calc(var(--sx) * var(--u) * var(--fan, 0)), calc(var(--sy) * var(--u) * var(--fan, 0))) scale(calc(0.4 + 0.6 * var(--fan, 0))); }
+.fan[data-open] button { pointer-events: auto; }
+.fan b { display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; border: 1px solid rgb(255 255 255 / 38%); border-radius: 50%; background: #101018; transition: background 0.15s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.fan button:disabled { cursor: default; }
+.fan button:enabled:hover b { background: #23232f; }
+.fan b svg { width: 40%; height: 40%; }
+.fan span { position: absolute; font-weight: 700; font-size: calc(19 * var(--u)); line-height: 1.2; white-space: nowrap; }
+.fan [data-side='right'] span { top: 50%; left: calc(100% + 13 * var(--u)); text-align: left; translate: 0 -50%; }
+.fan [data-side='under'] span { top: calc(100% + 8 * var(--u)); left: 50%; text-align: center; translate: -50%; }
+/* The last one stands at the edge of the thought. */
+.fan button:last-of-type span { translate: calc(-50% + 9 * var(--u)); }
+.fan small { display: block; color: #a7b0c8; font-weight: 500; font-size: calc(14.5 * var(--u)); }
+.fan [data-aim] b { border-color: var(--violet); background: var(--violet); transform: scale(1.18); }
+.fan [data-aim] small { color: #ffce63; font-weight: 700; }
+/* From the button to her finger, as in the real one. */
+.spoke { position: absolute; top: 0; left: 0; width: calc(var(--spoke, 0) * var(--u)); border-top: calc(2 * var(--u)) dashed rgb(129 140 248 / 75%); transform: rotate(var(--turn, 0deg)); transform-origin: 0 50%; }
+
+/* What she wishes for. It stands in the middle until the menu needs the room. */
+.player .wish { position: absolute; z-index: 4; top: calc(330 * var(--u)); left: calc(655 * var(--u)); width: calc(350 * var(--u)); color: #fff; font: italic 500 calc(58 * var(--u))/1.08 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; text-wrap: balance; opacity: calc(var(--wish, 0) * (1 - var(--hole, 0) * 3)); transform: translate(calc(-50% - (1 - var(--fan, 0)) * 190 * var(--u)), calc(-50% - (1 - var(--fan, 0)) * 60 * var(--u) + (1 - var(--wish, 0)) * 26 * var(--u))) scale(calc(1.16 - 0.16 * var(--fan, 0))); pointer-events: none; }
+.player .asks { font-style: normal; font-size: calc(46 * var(--u)); transform: translate(-50%, calc(-50% + (1 - var(--wish, 0)) * 26 * var(--u))); }
+
+/* Her hand. The fingertip is at 32.6% of the picture’s top edge. */
+.hand { position: absolute; z-index: 7; top: var(--huby); left: var(--hubx); width: calc(112 * var(--u)); height: auto; max-width: none; margin-left: calc(-36.5 * var(--u)); opacity: var(--there, 0); transform: translate(calc(var(--hx, 0) * var(--u)), calc(var(--hy, 0) * var(--u))) rotate(calc(var(--tilt, 0) * 1deg)) scale(calc(1 - var(--press, 0) * 0.08)); transform-origin: 32.6% 0; filter: drop-shadow(0 calc(8 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 55%)); pointer-events: none; user-select: none; will-change: transform; }
+.ripple { position: absolute; z-index: 6; top: var(--huby); left: var(--hubx); width: calc(150 * var(--u)); height: calc(150 * var(--u)); margin: calc(-75 * var(--u)); border: calc(4 * var(--u)) solid #fff; border-radius: 50%; opacity: calc(min(var(--ring, 0) * 20, 1) * (1 - var(--ring, 0)) * 0.9); transform: translate(calc(var(--rx, 0) * var(--u)), calc(var(--ry, 0) * var(--u))) scale(calc(0.4 + 0.6 * var(--ring, 0))); pointer-events: none; }
 
 /* The screen stays still and the clips slide through it. */
 .reel { --wide: 80%; position: relative; width: calc(100% + 40 * var(--u)); aspect-ratio: 848 / 382; overflow: hidden; cursor: grab; touch-action: pan-y; mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }

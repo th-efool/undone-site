@@ -2,25 +2,34 @@
 
 import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from 'react';
 import Image from 'next/image';
-import { BookOpen, Circle, CircleCheck, CirclePlay, Coffee, Compass, Headphones, Maximize2, Newspaper, SkipForward, Timer, Tv, Volume2, Zap } from 'lucide-react';
-import { CHANNELS, COURSE, NEXT_CLIP, SCENES } from './story';
+import clsx from 'clsx';
+import { BookOpen, Circle, CircleCheck, CirclePlay, Coffee, Compass, Hammer, Headphones, Maximize2, Newspaper, Search, SkipForward, Timer, Tv, Volume2, Zap } from 'lucide-react';
+import { CHANNELS, COURSE, FAN, NEXT_CLIP, SCENES, spotOf } from './story';
 import type { ChannelId, Clip, Kind } from './story';
 import styles from './FeedPlayer.module.css';
 
 interface FeedPlayerProps {
   scene: number;
-  /** The channel the dial points at right now. */
-  aim: ChannelId;
+  /** The channel the player is on, and the one her finger is at in the open menu. */
+  channel: ChannelId;
+  aim: ChannelId | null;
+  /** The menu is out. */
+  open: boolean;
+  tapped: boolean;
+  /** What she wishes for right now, or the question the menu asks when it first opens. */
+  wish: string;
+  asks: boolean;
   percent: number;
   awake: boolean;
   reelRef: Ref<HTMLDivElement>;
   hold: HTMLAttributes<HTMLElement>;
   onStep: (by: 1 | -1) => void;
+  onChannel: (channel: ChannelId) => void;
 }
 
-/** The same icons as the real player's channel dial. */
+/** The same icons as the real player's channel menu. */
 export const CHANNEL_ICONS: Record<ChannelId, ReactNode> = {
-  default: <Circle />, spark: <Coffee />, explore: <Compass />, listen: <Headphones />, quick: <Zap />,
+  default: <Circle />, spark: <Coffee />, explore: <Compass />, build: <Hammer />, listen: <Headphones />, deep_dive: <Search />, quick: <Zap />,
 };
 export const KIND_ICONS: Record<Kind, ReactNode> = { video: <CirclePlay />, book: <BookOpen />, article: <Newspaper /> };
 const KIND_NAMES: Record<Kind, string> = { video: 'Video', book: 'From a book', article: 'Article' };
@@ -28,13 +37,11 @@ const RING = 2 * Math.PI * 18;
 const IMAGES = [...SCENES.map((scene) => scene.clip.image), NEXT_CLIP.image];
 
 /** The `/play` screen, drawn small: same header, same feed, same controls. The reel follows the day through `--feed`. */
-export function FeedPlayer({ scene, aim, percent, awake, reelRef, hold, onStep }: FeedPlayerProps) {
+export function FeedPlayer({ scene, channel, aim, open, tapped, wish, asks, percent, awake, reelRef, hold, onStep, onChannel }: FeedPlayerProps) {
   const { clip } = SCENES[scene];
-  const channel = CHANNELS.find(({ id }) => id === aim)!;
+  const on = open ? 'default' : channel;
   return (
     <div className={styles.player} data-awake={awake || undefined}>
-      {aim !== 'default' && <span className={styles.channel} key={aim}>{CHANNEL_ICONS[aim]}{channel.label}</span>}
-
       <div className={styles.head} key={clip.part}>
         <div className={styles.lesson}>
           <p className={styles.title}>{clip.title}</p>
@@ -81,17 +88,26 @@ export function FeedPlayer({ scene, aim, percent, awake, reelRef, hold, onStep }
       </div>
       <i className={styles.map} data-slot="map" />
 
-      <div className={styles.dial} aria-hidden="true">
-        <div className={styles.orbit}>
-          <i className={styles.spoke} />
-          {CHANNELS.map(({ id, label, means }, index) => (
-            <span key={id} data-aim={id === aim || undefined} data-hub={index === 0 || undefined} style={{ '--spot': `${index * 90 - 180}deg` } as CSSProperties}>
-              <b>{CHANNEL_ICONS[id]}</b>{means}<small>{label}</small>
-            </span>
-          ))}
-          <i className={styles.finger} />
-        </div>
+      {/* Choosing, as in the real player: tap the round button, the channels fan out from it, tap one. */}
+      <div className={styles.veil} />
+      <p className={clsx(styles.wish, asks && styles.asks)} key={wish}>{asks ? wish : `“${wish}”`}</p>
+      <div className={styles.fan} data-open={open || undefined} data-tapped={tapped || undefined}>
+        <svg viewBox="0 0 340 340" aria-hidden="true"><path d="M340 0A340 340 0 0 1 0 340" /></svg>
+        <i className={styles.spoke} />
+        {FAN.map(({ id, label, means }) => {
+          const [x, y, angle] = spotOf(id);
+          return (
+            <button key={id} type="button" tabIndex={open ? 0 : -1} disabled={!SCENES.some((one, index) => index > 0 && one.channel === id)} aria-label={`${label}: ${means}`} data-aim={id === aim || undefined} data-side={angle < 45 ? 'right' : 'under'} style={{ '--sx': x, '--sy': y } as CSSProperties} onClick={() => onChannel(id)}>
+              <b>{CHANNEL_ICONS[id]}</b><span>{label}<small>{means}</small></span>
+            </button>
+          );
+        })}
       </div>
+      <button type="button" className={styles.channel} data-open={open || undefined} data-named={on !== 'default' || undefined} aria-label="Channels" onClick={() => onStep(1)}>
+        <b>{CHANNEL_ICONS[on]}</b>{on !== 'default' && <span key={on}>{CHANNELS.find(({ id }) => id === on)!.label}</span>}
+      </button>
+      <i className={styles.ripple} />
+      <Image src="/images/landing/day/hand.webp" alt="" width={300} height={849} sizes="120px" className={styles.hand} draggable={false} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 import clsx from 'clsx';
 import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { COMING, THINGS, pileAt } from './pile';
+import { restsOf } from '../../pace/cadence';
 import { Screens } from '../Screens';
 import { HandPile } from './HandPile';
 import styles from './PileSection.module.css';
@@ -16,6 +17,8 @@ const FIELD = Array.from({ length: 130 }, (_, index) => ({
   r: 0.6 + ((index * 31) % 10) / 9,
 }));
 const FLIGHT = 0.035;
+/** One push finishes the whole pile: long enough to read the turn and watch the sparks fly. */
+const CADENCE = restsOf([[0, 950], [1, 4200]]);
 const TWINKLE = 'M0-7.5 L1.6-1.6 7.5 0 1.6 1.6 0 7.5-1.6 1.6-7.5 0-1.6-1.6Z';
 
 function PileWide({ id = 'the-pile', className }: { id?: string; className?: string }) {
@@ -48,7 +51,7 @@ function PileWide({ id = 'the-pile', className }: { id?: string; className?: str
   }, []);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
-  const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.35 });
+  const smooth = useSpring(scrollYProgress, { stiffness: 900, damping: 48, mass: 0.35 });
   const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   useMotionValueEvent(smooth, 'change', (p) => { if (!still()) paint(p); });
   useEffect(() => {
@@ -67,7 +70,7 @@ function PileWide({ id = 'the-pile', className }: { id?: string; className?: str
   }, [paint, smooth]);
 
   return (
-    <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
+    <section ref={track} id={id} {...CADENCE} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
       <div className={styles.stage} data-part={now.part}>
         <svg className={styles.field} viewBox="0 0 1440 640" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
           {FIELD.map(({ x, y, r }, index) => <circle key={index} cx={x} cy={y} r={r} />)}

@@ -1,5 +1,7 @@
 /* --v is one hundredth of the drawing. Only transforms and opacity move, so it stays smooth while the page is busy starting up. */
 .curtain { --v: min(1.32vw, 1.08vh); --in: cubic-bezier(0.6, 0, 0.75, 0.35); position: fixed; z-index: 99999; inset: 0; overflow: hidden; user-select: none; animation: lift 0.5s 13s forwards; }
+/* Nothing moves behind the curtain. */
+:global(html[data-page-held]:has([data-curtain])) { overflow: hidden; touch-action: none; overscroll-behavior: none; }
 /* If no script ever runs, this still takes the curtain away. */
 @keyframes lift { to { opacity: 0; visibility: hidden; } }
 @media (scripting: none) { .curtain { display: none; } }

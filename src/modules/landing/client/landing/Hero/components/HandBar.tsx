@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { MobileMenu } from './MobileMenu';
-import { useHandPage } from './useHandPage';
 import styles from './HandBar.module.css';
 
 /** Held upright, the page is long and the header is far away. Pull back up a little and it comes to your thumb. */
@@ -34,8 +33,6 @@ export function HandBar() {
     window.addEventListener('scroll', turn, { passive: true });
     return () => { window.clearTimeout(rest); window.removeEventListener('scroll', turn); };
   }, []);
-
-  useHandPage();
 
   return (
     <div className={styles.bar} data-shown={shown || undefined} inert={!shown}>

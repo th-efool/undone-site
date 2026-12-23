@@ -1,5 +1,5 @@
 /* --u is one pixel of a 1440 by 900 design, as in the day story. */
-.section.section { position: relative; height: 420vh; padding: 0; background: #051f57; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.section.section { position: relative; height: 330vh; padding: 0; background: #051f57; font-family: var(--font-manrope-next), system-ui, sans-serif; }
 .stage { --u: min(100vw / 1440, 100svh / 900); position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #051f57; color: #fbf3e2; isolation: isolate; }
 
 /* The point just above her head keeps its place on every screen shape. */

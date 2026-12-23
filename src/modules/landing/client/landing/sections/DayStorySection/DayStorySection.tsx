@@ -9,9 +9,11 @@ import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { CHANNEL_ICONS, FeedPlayer, KIND_ICONS } from './FeedPlayer';
 import {
-  CHANNELS, END, PARTS, PART_SPANS, PICK, RESTS, SCENES, TURN, aimAt, cloudPath, frameAt, percentWatched, playedScenes, ramp,
+  PARTS, PART_SPANS, PICK, READY, RESTS, SCENES, TURN, WISHES, cloudPath, frameAt, percentWatched, playedScenes, ramp, spotOf,
 } from './story';
 import type { ChannelId, Scene } from './story';
+import type { Rest } from '../../pace/cadence';
+import { glideTo, restsOf } from '../../pace/cadence';
 import { Screens } from '../Screens';
 import { HandStory } from './HandStory';
 import styles from './DayStory.module.css';
@@ -21,14 +23,14 @@ export interface DayStorySectionProps {
   className?: string;
 }
 
-const nameOf = (channel: ChannelId) => CHANNELS.find(({ id }) => id === channel)!.label;
 /** The painted figures' own sizes. All five were drawn at one scale. */
 const HER: Record<Scene['id'], [number, number]> = { desk: [736, 790], bus: [656, 932], ten: [406, 1026], curious: [504, 998], tired: [1154, 768] };
 const CLOUD = cloudPath();
 /** What the long strip is made of where none of today’s pieces sit. */
 const FRAMES = ['page-pdf', 'clip-gold', 'page-book', 'clip-light', 'page-article', 'clip-leavitt', 'clip-dark'].map((name) => `/images/landing/day/${name}.webp`);
 const TODAY = [{ kind: 'book', text: 'a book chapter' }, { kind: 'video', text: 'two videos' }, { kind: 'article', text: 'an article' }] as const;
-const STOPS = [RESTS[0], TURN, PICK, ...RESTS.slice(1), END];
+/** One push of the wheel plays from one of these to the next. The first time she uses the menu it takes its time, after that you know it. */
+const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 900, 1400, 2100, 1500, 3000, 1500, 2600, 1500, 2600, 1500, 2600, 1100][index]]));
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,11 +47,11 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   /** A finger on the feed takes over from the scroll: `to` is the scene shown while `held`. */
   const drag = useRef({ on: false, held: false, x: 0, from: 0, to: 0 });
   const boxes = useRef<{ w: number; bar: Box; ribbon: Box; map: Box; end: Box } | null>(null);
-  const [now, setNow] = useState({ scene: 0, feed: 0, aim: 'default' as ChannelId, made: false, pick: false, ended: false, played: 0, percent: 3 });
+  const [now, setNow] = useState({ scene: 0, feed: 0, channel: 'default' as ChannelId, aim: null as ChannelId | null, open: false, tapped: false, moment: 0, got: false, made: false, pick: false, ended: false, played: 0, percent: 3 });
   const [awake, setAwake] = useState(false);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
-  const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.35 });
+  const smooth = useSpring(scrollYProgress, { stiffness: 900, damping: 48, mass: 0.35 });
 
   const paint = useCallback((p: number) => {
     place.current = p;
@@ -60,7 +62,6 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
     const held = drag.current.held ? drag.current.to : null;
     const day = held ?? frame.day;
     const feed = held ?? frame.feed;
-    const aim = aimAt(held ?? frame.turned);
 
     // The day: each scene is one screen wide, and its words and its woman hold still while the wall wipes past them.
     scenes.current.forEach((node, index) => {
@@ -78,9 +79,17 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
       node.style.transform = `translate3d(${away * box.w}px,0,0) translateX(-50%)`;
     });
     reel.current?.style.setProperty('--feed', feed.toFixed(4));
-    root.style.setProperty('--dial', (held === null ? frame.dial : 0).toFixed(4));
-    root.style.setProperty('--angle', `${aim.angle.toFixed(2)}deg`);
-    root.style.setProperty('--reach', aim.reach.toFixed(4));
+    const { hand } = frame;
+    const target = held === null && frame.moment ? spotOf(SCENES[frame.moment].channel) : [0, 0, 0];
+    const vars: Record<string, number> = {
+      veil: held === null && frame.hole < 1 ? frame.veil : 0, fan: frame.fan, wish: frame.wish, hole: frame.hole,
+      hx: hand.x, hy: hand.y, tilt: hand.tilt, there: held === null ? hand.there : 0, press: hand.press,
+      hubpress: Math.hypot(hand.x, hand.y) < 30 ? hand.press : 0, ring: frame.ring, rx: hand.x, ry: hand.y, cx: target[0], cy: target[1],
+      // The dashed line follows her finger from the button on, once the menu is out.
+      spoke: frame.moment && frame.fan > 0.9 && hand.there > 0.5 ? Math.hypot(hand.x, hand.y) : 0,
+    };
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(`--${name}`, value.toFixed(4));
+    root.style.setProperty('--turn', `${((Math.atan2(hand.y, hand.x) * 180) / Math.PI).toFixed(2)}deg`);
     root.style.setProperty('--stretch', frame.stretch.toFixed(4));
 
     root.style.setProperty('--made', frame.made.toFixed(4));
@@ -110,9 +119,15 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
     const next = {
       scene: Math.round(day),
       feed: Math.round(feed),
-      aim: aim.channel,
+      // The button names the channel the player is on, which changes the instant she taps.
+      channel: SCENES[held === null ? (frame.moment ? frame.moment - (frame.tapped ? 0 : 1) : 0) : Math.round(held)].channel,
+      aim: held === null && frame.moment && frame.lit ? SCENES[frame.moment].channel : null,
+      open: held === null && frame.fan > 0.12 && !frame.tapped,
+      tapped: frame.moment > 0 && frame.tapped,
+      moment: frame.moment,
+      got: frame.hole > 0.35 || held !== null,
       made: frame.made > 0.5,
-      pick: p > (TURN + PICK) / 2,
+      pick: p > lerp(TURN, PICK, 0.3),
       ended: frame.ended > 0.5,
       played: playedScenes(feed).length,
       percent: percentWatched(feed),
@@ -144,17 +159,28 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
 
   useMotionValueEvent(smooth, 'change', (p) => { if (!reducedMotion()) paint(p); });
 
-  const goTo = useCallback((p: number, behavior: ScrollBehavior = 'smooth') => {
+  const goTo = useCallback((p: number, behavior: 'glide' | 'instant' = 'glide') => {
     const node = track.current;
     if (!node) return;
     if (reducedMotion()) return paint(p);
     const top = node.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + p * (node.offsetHeight - window.innerHeight), behavior });
+    // The same place where the wheel would have stopped, so the next push goes on from there.
+    const rest = READY.reduce((best, at) => (Math.abs(at - p) < Math.abs(best - p) ? at : best));
+    const y = top + rest * (node.offsetHeight - window.innerHeight);
+    if (behavior === 'glide') glideTo(y);
+    else window.scrollTo({ top: y, behavior });
   }, [paint]);
 
   const step = (by: 1 | -1) => {
-    const here = STOPS.reduce((best, stop, index) => (Math.abs(stop - place.current) < Math.abs(STOPS[best] - place.current) ? index : best), 0);
-    goTo(STOPS[Math.min(STOPS.length - 1, Math.max(0, here + by))]);
+    const here = READY.reduce((best, stop, index) => (Math.abs(stop - place.current) < Math.abs(READY[best] - place.current) ? index : best), 0);
+    goTo(READY[Math.min(READY.length - 1, Math.max(0, here + by))]);
+  };
+  /** The visitor taps a channel in the open menu themselves: on to the moment she uses it, and her finger does the same. */
+  const choose = (channel: ChannelId) => {
+    const scene = SCENES.findIndex((one, index) => index > 0 && one.channel === channel);
+    if (scene < 0) return;
+    if (scene !== frameAt(place.current).moment) goTo(WISHES[scene - 1], 'instant');
+    goTo(RESTS[scene]);
   };
 
   // Swiping the feed drags the day along with it. Letting go carries on to the next moment, or falls back.
@@ -177,8 +203,8 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
 
   const hold = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      const { day, feed, dial } = frameAt(place.current);
-      if (!now.made || now.ended || event.button !== 0 || drag.current.held || dial > 0.05 || Math.abs(day - feed) > 0.02) return;
+      const { day, feed, veil, hole } = frameAt(place.current);
+      if (!now.made || now.ended || event.button !== 0 || drag.current.held || (veil > 0.02 && hole < 1) || Math.abs(day - feed) > 0.02) return;
       const scene = Math.round(feed);
       drag.current = { on: true, held: true, x: event.clientX, from: scene, to: scene };
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -203,7 +229,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   const active = now.made && !now.ended ? SCENES[now.feed] : null;
 
   return (
-    <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
+    <section ref={track} id={id} {...CADENCE} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
       <span id="player-showcase" className={styles.anchor} aria-hidden="true" />
       <div ref={stage} className={styles.stage} data-scene={SCENES[now.scene].id} data-made={now.made || undefined} data-pick={now.pick || undefined} data-ended={now.ended || undefined} data-awake={awake || undefined}>
         {SCENES.map((scene, index) => (
@@ -215,14 +241,14 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
                 {index === 0 ? (
                   <>
                     <h2 id={`${id}-heading`} className={clsx(styles.line, styles.before)}>{scene.lead} <em>{scene.accent}</em></h2>
-                    <p className={clsx(styles.why, styles.promise)}><span>{scene.why} </span><b>On your own or with friends.</b></p>
+                    <p className={clsx(styles.why, styles.promise)}><span>{scene.gets} </span><b>On your own or with friends.</b></p>
                     <p className={clsx(styles.line, styles.after)}>Undone breaks it up. <em>Now each bit takes minutes.</em></p>
                     <p className={clsx(styles.line, styles.pick)}>No two moments are alike, <em>so she picks what fits.</em></p>
                   </>
                 ) : (
                   <div className={clsx(scene.id === 'tired' && styles.last)}>
                     <p className={styles.line}>{scene.lead} <em>{scene.accent}</em></p>
-                    <p className={styles.why}>{scene.why}</p>
+                    <p className={clsx(styles.why, styles.gets)} data-on={now.moment > index || (now.moment === index && now.got) || undefined}>{scene.gets}</p>
                   </div>
                 )}
                 {scene.id === 'tired' && (
@@ -266,7 +292,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
             <i data-slot="ribbon" />
           </div>
 
-          <FeedPlayer scene={now.feed} aim={now.aim} percent={now.percent} awake={awake && now.made && !now.ended} reelRef={reel} hold={hold} onStep={step} />
+          <FeedPlayer scene={now.feed} channel={now.channel} aim={now.aim} open={now.open} tapped={now.tapped} asks={now.moment === 0} wish={now.moment ? SCENES[now.moment].wish : 'What are you in the mood for?'} percent={now.percent} awake={awake && now.made && !now.ended} reelRef={reel} hold={hold} onStep={step} onChannel={choose} />
 
           <div className={styles.total} aria-hidden={!now.ended}>
             <p><strong>All this, today</strong></p>
@@ -293,14 +319,6 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
               </span>
             );
           })}
-        </div>
-
-        <div className={styles.chips} role="group" aria-label="Pick what you are in the mood for">
-          {SCENES.slice(1).map(({ channel }, index) => (
-            <button key={channel} type="button" aria-pressed={now.made && now.aim === channel} onClick={() => goTo(RESTS[index + 1])}>
-              {CHANNEL_ICONS[channel]}<span>{nameOf(channel)}</span>
-            </button>
-          ))}
         </div>
 
         {/* Shown only when the visitor asked for less motion: there is no scroll to tell the story then. */}

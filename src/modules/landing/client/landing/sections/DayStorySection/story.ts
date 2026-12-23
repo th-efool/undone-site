@@ -4,16 +4,19 @@
  */
 
 export type MomentId = 'bus' | 'ten' | 'curious' | 'tired';
-export type ChannelId = 'default' | 'spark' | 'explore' | 'listen' | 'quick';
+export type ChannelId = 'default' | 'spark' | 'explore' | 'build' | 'listen' | 'deep_dive' | 'quick';
 
-/** The channels she uses, clockwise from the top with Default in the middle. The real dial also has Build and Deep Dive; a visitor never sees those used, so they are left out. */
+/** The channel menu of the real player (`ChannelSelector`): same names, same order. Default is the button itself, the others fan out from it. */
 export const CHANNELS: { id: ChannelId; label: string; means: string }[] = [
   { id: 'default', label: 'Default', means: 'just play' },
   { id: 'spark', label: 'Spark', means: 'something fun' },
   { id: 'explore', label: 'Explore', means: 'something new' },
+  { id: 'build', label: 'Build', means: 'something to make' },
   { id: 'listen', label: 'Listen', means: 'read it to me' },
-  { id: 'quick', label: 'Quick', means: 'something quick' },
+  { id: 'deep_dive', label: 'Deep Dive', means: 'the full story' },
+  { id: 'quick', label: 'Quick', means: 'something short' },
 ];
+export const FAN = CHANNELS.slice(1);
 
 /** What a piece was cut from. Written pieces show as a page, as they do in the real player. */
 export type Kind = 'video' | 'book' | 'article';
@@ -34,11 +37,13 @@ export interface Scene {
   time: string;
   /** The moment in a word or two, for the opening picture. */
   spot: string;
-  /** What is going on around her, then what she does about it. */
+  /** What is going on around her. Never what happens next: that is for her tap to bring. */
   lead: string;
   accent: string;
-  /** What she taps, and what Undone does about it. */
-  why: string;
+  /** What she wishes for, in the words that stand beside the channel she then taps. */
+  wish: string;
+  /** What Undone does about it. Shown once it has. */
+  gets: string;
   channel: ChannelId;
   clip: Clip;
 }
@@ -59,7 +64,8 @@ export const SCENES: Scene[] = [
     spot: '',
     lead: 'Finish anything long,',
     accent: 'a little at a time.',
-    why: 'Books, videos, PDFs, articles, websites.',
+    wish: '',
+    gets: 'Books, videos, PDFs, articles, websites.',
     channel: 'default',
     clip: { kind: 'video', title: 'What is light, really?', image: art('clip-light'), part: 1, minutes: 7, captions: [] },
   },
@@ -68,8 +74,9 @@ export const SCENES: Scene[] = [
     time: '8:12 am',
     spot: 'on the bus',
     lead: 'On the bus,',
-    accent: 'her book reads itself.',
-    why: 'She taps Listen. Undone reads the page out loud.',
+    accent: 'she’d rather look outside.',
+    wish: 'Read it to me.',
+    gets: 'Undone reads her book out loud.',
     channel: 'listen',
     clip: {
       kind: 'book',
@@ -86,7 +93,8 @@ export const SCENES: Scene[] = [
     spot: 'in a queue',
     lead: 'In the coffee queue,',
     accent: 'she has six minutes.',
-    why: 'She taps Quick. Undone picks a video that fits.',
+    wish: 'Something short.',
+    gets: 'Undone picks a video that fits.',
     channel: 'quick',
     clip: {
       kind: 'video',
@@ -103,7 +111,8 @@ export const SCENES: Scene[] = [
     spot: 'walking home',
     lead: 'Walking home,',
     accent: 'she starts to wonder.',
-    why: 'She taps Explore. Undone digs up a video she forgot.',
+    wish: 'Something new.',
+    gets: 'Undone digs up a video she forgot.',
     channel: 'explore',
     clip: {
       kind: 'video',
@@ -119,8 +128,9 @@ export const SCENES: Scene[] = [
     time: '10:15 pm',
     spot: 'on the sofa',
     lead: 'On the sofa,',
-    accent: 'she wants something fun.',
-    why: 'She taps Spark. Undone picks a short, odd article.',
+    accent: 'she’s done being serious.',
+    wish: 'Something fun.',
+    gets: 'Undone picks a short, odd article.',
     channel: 'spark',
     clip: {
       kind: 'article',
@@ -144,29 +154,80 @@ export function ramp(p: number, from: number, to: number): number {
 }
 
 /**
- * The timeline, in beats of about two thirds of a screen of scrolling. Every moment runs the same way, and in this
- * order, so cause comes before effect: the place changes, she turns the dial, the feed follows.
+ * The timeline, in beats of about two thirds of a screen of scrolling. Every moment runs the same way, and nothing happens
+ * without a cause you have just seen: the place changes, she wishes for something, she taps the round button, the menu
+ * fans out from it, she taps the channel that says what she wished for, and the piece opens out of that channel.
  */
-const BEATS = 10;
+export const BEATS = 13.2;
 export const SCENE_COUNT = SCENES.length - 1;
-const startOf = (scene: number) => 2.8 + (scene - 1) * 1.6;
+const MENU = 2.2;
+const LENGTH = 2.3;
+const startOf = (scene: number) => 3.3 + (scene - 1) * LENGTH;
 const at = (beat: number) => beat / BEATS;
 
-/** The place on the scroll where each scene has settled, and the three pauses at the desk and the end. */
-export const RESTS = [0, 1, 2, 3, 4].map((scene) => (scene === 0 ? 0 : at(startOf(scene) + 1.5)));
-export const TURN = at(2.05);
-export const PICK = at(2.62);
+/** Where the pieces lie ready, where the menu is open for the first time, and the end. */
+export const TURN = at(2.08);
+export const PICK = at(3.25);
 export const END = 1;
+/** Where each scene has its piece on, and where she stands wishing for it. */
+export const RESTS = [0, 1, 2, 3, 4].map((scene) => (scene === 0 ? 0 : at(startOf(scene) + 2.22)));
+export const WISHES = [1, 2, 3, 4].map((scene) => at(startOf(scene) + 0.98));
+/**
+ * Where the page rests on a computer: each scene has settled and the next change is a hair away, so a push shows at once.
+ * The pile, the long strip, the pieces, the open menu, then a wish and its answer four times, and the end.
+ */
+export const READY = [at(0.18), at(0.96), TURN, PICK, ...WISHES.flatMap((wish, index) => [wish, RESTS[index + 1]]), END];
+
+/** The round button in the corner of the player, and how far from it the channels stand, in the stage’s own pixels. */
+export const HUB = [28, 36];
+export const REACH = 340;
+/** Where a channel stands, seen from the button: a quarter of a circle, from straight right to straight down. */
+export function spotOf(channel: ChannelId): [x: number, y: number, angle: number] {
+  const n = FAN.findIndex(({ id }) => id === channel);
+  if (n < 0) return [0, 0, 0];
+  const angle = (n * 90) / (FAN.length - 1);
+  return [Math.cos((angle * Math.PI) / 180) * REACH, Math.sin((angle * Math.PI) / 180) * REACH, angle];
+}
+
+/** Her fingertip seen from the button, how the hand is turned, and whether it is there at all. */
+type Pose = [beat: number, x: number, y: number, tilt: number, there: number];
+function poseAt(poses: Pose[], beat: number): number[] {
+  const next = poses.findIndex(([when]) => when > beat);
+  if (next === 0) return poses[0].slice(1);
+  if (next < 0) return poses[poses.length - 1].slice(1);
+  const [from, to] = [poses[next - 1], poses[next]];
+  const x = ramp(beat, from[0], to[0]);
+  return from.slice(1).map((value, key) => value + (to[key + 1] - value) * x);
+}
+/** Down just before `when`, up again just after. */
+const press = (beat: number, when: number) => ramp(beat, when - 0.06, when) - ramp(beat, when + 0.02, when + 0.1);
+
+/** When she taps the button, and when the channel, counted from the start of a moment. */
+const OPENS = 1.12;
+const TAPS = 1.68;
+/** What she had on stays faintly there behind the menu, until she has chosen something else. */
+const DIM = 0.87;
 
 export interface Frame {
   /** Where the day is: 0 is the desk, 4 is the sofa. */
   day: number;
-  /** Which scene's channel the dial points at. */
-  turned: number;
-  /** Which scene's clip is on. */
+  /** Which scene's clip is on. It changes behind the veil. */
   feed: number;
-  /** The channel dial, closed to open. */
-  dial: number;
+  /** The scene she is choosing for, or has chosen for. */
+  moment: number;
+  /** Darkness over the player while she makes up her mind. */
+  veil: number;
+  /** The menu, from the button to all the way out. */
+  fan: number;
+  wish: number;
+  /** The hole in the veil through which the piece comes, growing from the channel she tapped. */
+  hole: number;
+  /** Her finger has reached the channel; she has tapped it. */
+  lit: boolean;
+  tapped: boolean;
+  hand: { x: number; y: number; tilt: number; there: number; press: number };
+  /** The ring that spreads from a tap, 0 to 1. */
+  ring: number;
   /** The paused video swelling into one long strip. */
   stretch: number;
   /** The strip becoming parts in the player. */
@@ -177,30 +238,44 @@ export interface Frame {
 
 export function frameAt(p: number): Frame {
   const beat = p * BEATS;
-  const each = [1, 2, 3, 4].map(startOf);
-  const sum = (from: number, to: number) => each.reduce((total, start) => total + ramp(beat, start + from, start + to), 0);
-  // The dial opens once at the desk, to introduce itself, and is still open when the bus arrives.
-  const opened = ramp(beat, 2.2, 2.45) + each.slice(1).reduce((total, start) => total + ramp(beat, start + 0.6, start + 0.76), 0);
-  return {
-    day: sum(0, 0.7),
-    turned: sum(0.78, 1),
-    feed: sum(1.06, 1.42),
-    dial: opened - sum(1.04, 1.18),
-    stretch: ramp(beat, 0.1, 0.75),
-    made: ramp(beat, 0.85, 1.9),
-    ended: ramp(beat, 9.3, 9.8),
-  };
-}
+  const day = [1, 2, 3, 4].reduce((total, scene) => total + ramp(beat, startOf(scene), startOf(scene) + 0.7), 0);
+  const long = { stretch: ramp(beat, 0.1, 0.75), made: ramp(beat, 0.85, 1.9), ended: ramp(beat, 12.55, 13) };
 
-/** Where the dial points: an angle in degrees, clockwise from the right, and how far out from the middle. */
-export function aimAt(turned: number): { angle: number; reach: number; channel: ChannelId } {
-  // Listen, Quick, Explore, Spark: always by way of the top.
-  const stops = [90, 90, 180, 360, 270];
-  const from = Math.min(SCENE_COUNT - 1, Math.floor(turned));
-  const angle = stops[from] + (stops[from + 1] - stops[from]) * (turned - from);
-  const reach = Math.min(1, turned);
-  const nearest = 1 + (Math.round((angle + 90) / 90) % 4);
-  return { angle, reach, channel: CHANNELS[reach < 0.5 ? 0 : nearest].id };
+  // At the desk she opens the menu once, only to show what is in it.
+  if (beat < startOf(1)) {
+    const tap = MENU + 0.4;
+    const [x, y, tilt, there] = poseAt([[MENU - 0.08, 120, 330, -20, 0], [MENU + 0.06, 90, 210, -22, 1], [tap - 0.08, 10, 12, -28, 1], [tap + 0.12, 10, 12, -28, 1], [tap + 0.5, 360, 300, -16, 1]], beat);
+    return {
+      ...long, day, feed: 0, moment: 0, veil: ramp(beat, MENU - 0.1, MENU + 0.2) * DIM, fan: ramp(beat, tap, tap + 0.34), wish: ramp(beat, tap + 0.1, tap + 0.45), hole: 0, lit: false, tapped: false,
+      hand: { x, y, tilt, there, press: press(beat, tap) }, ring: clamp((beat - tap) / 0.26),
+    };
+  }
+
+  const moment = Math.min(SCENE_COUNT, 1 + Math.floor((beat - startOf(1)) / LENGTH));
+  const t = beat - startOf(moment);
+  const [cx, cy, angle] = spotOf(SCENES[moment].channel);
+  // The hand comes at a channel from the side where it does not cover the channel’s name.
+  const lean = -10 - (angle / 90) * 46;
+  const touch: Pose[] = [[0.62, 170, 420, -20, 0], [0.74, 130, 260, -22, 1], [0.95, 62, 84, -26, 1], [OPENS - 0.07, 10, 12, -28, 1], [OPENS + 0.1, 10, 12, -28, 1], [TAPS - 0.08, cx + 12, cy + 14, lean, 1], [TAPS + 0.1, cx + 12, cy + 14, lean, 1], [TAPS + 0.36, cx + 90, cy + 250, lean, 0]];
+  const first = moment === 1;
+  const left = first && t < 0.5;
+  const [x, y, tilt, there] = poseAt(left ? [[0, 360, 300, -16, 1], [0.3, 420, 520, -16, 0]] : touch, t);
+  const since = t < TAPS ? OPENS : TAPS;
+  return {
+    ...long,
+    day,
+    feed: moment - 1 + ramp(t, TAPS + 0.04, TAPS + 0.08),
+    moment,
+    // She closes the menu again before she leaves the desk.
+    veil: ((first ? 1 - ramp(t, 0.04, 0.26) : 0) + ramp(t, 0.36, 0.62)) * (DIM + (1 - DIM) * ramp(t, TAPS - 0.3, TAPS - 0.05)),
+    fan: (first ? 1 - ramp(t, 0, 0.24) : 0) + ramp(t, OPENS, OPENS + 0.28),
+    wish: ramp(t, 0.6, 0.86),
+    hole: ramp(t, TAPS + 0.08, TAPS + 0.52),
+    lit: t >= TAPS - 0.1,
+    tapped: t >= TAPS,
+    hand: { x, y, tilt, there, press: press(t, OPENS) + press(t, TAPS) },
+    ring: t < OPENS ? 0 : clamp((t - since) / 0.26),
+  };
 }
 
 /** Which scenes have played by now, desk excluded. */
