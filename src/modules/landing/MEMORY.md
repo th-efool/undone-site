@@ -71,3 +71,13 @@
 - `NeighboursSection` (`community`, the header link): two weeks at one building, where a lit window means somebody is at it. Alone, her light is off by Thursday; the next week she sends the link, two friends’ windows come on, they meet the same thing in their own minutes, answer her in the group chat, and call her into the study room on the night she’d have skipped; then every light is on and the study room’s timer hangs where the moon was. `houseAt(beat)` in `week.ts` decides everything. Friends are big paintings (`house-*.webp`), neighbours are cells of `windows.webp`; their place on the wide and upright wall is in `NEIGHBOURS`. It says no invented names or member numbers; keep it so.
 - `FaqClosingSection` (`faq`): questions, the call to action and the footer links. The same five questions are in the JSON-LD in `src/app/(landing)/page.tsx`.
 - Art is in `public/images/landing/after/`; hills and clouds come from `explore/world/`. Reduced motion: every section rests on its finished picture and still answers to its control.
+
+## The waitlist (`/waitlist`)
+
+- The idea: "Soon, your phone will buzz for a good reason." At 2:47 she sleeps while her phone buzzes with junk. Each good answer warms the phone and stops the junk; signing up wakes her, and what she always meant to get into bursts out of it. Asking for a number is the story, so keep both together. A visitor's own phone vibrates where it can.
+- `client/waitlist/`: one screen, no scrolling. `data-step` (ask, sending, in) and `data-warmth` (0 to 3) on `main` drive all the CSS. `--u` is one pixel of 1440x900, upright of 390x760; the scene stands on the floor and is measured from `--px`, the middle of the phone. Upright the wave is mirrored (`--way`). Check 1440x900, 390x844, 360x640 and 844x390.
+- `shared/waitlist.ts` holds the rules for form and server, and `CONSENT`: change its version with its words. The email is required, the number is not.
+- `POST /api/waitlist` → `server/waitlist.ts` → table `waitlist_signups` (`prisma/sql/landing/waitlist-signups.sql`, run by hand). One row for each email and number together, so a stranger cannot replace someone's number. 60 an hour for one address (a campus shares one), counted in `rate_limit_buckets`. Nothing is sent out yet: the messages on opening day still have to be built.
+- Idle, every fourth buzz is a good one (`isGood`, `data-stirring`): it opens the phone on a piece and brings the sleeping picture (`.asleep`, `.dormant`: the same `burst.webp`) into colour, so a stranger sees the product before signing up.
+- The form stays disabled until the page is alive, and then reads what was already typed.
+- Art is in `public/images/waitlist/`; `hole.webp` is the final phone screen and `share.jpg` the link preview.
