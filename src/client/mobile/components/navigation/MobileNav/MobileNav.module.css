@@ -11,12 +11,13 @@
 
 .navigation {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   align-items: center;
   height: 100%;
 }
 
 .navItem {
+  position: relative;
   display: grid;
   place-items: center;
   height: 100%;

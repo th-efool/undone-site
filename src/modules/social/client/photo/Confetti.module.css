@@ -1,0 +1,4 @@
+.confetti { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: var(--to); border-radius: 1px; transform: rotate(var(--turn)); animation: fall 1.6s var(--late) cubic-bezier(0.2, 0.7, 0.4, 1) backwards; }
+@keyframes fall { from { top: -8%; transform: rotate(calc(var(--turn) - 420deg)); } }
+@media (prefers-reduced-motion: reduce) { .confetti i { animation: none; } }

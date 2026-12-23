@@ -88,20 +88,22 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
       expect(resolveEffectiveTheme('/message/room')).toBe('dark');
     });
 
-    it('Tier 1: /explore is always light, even when the saved preference is dark', () => {
+    it('Tier 1: /explore and the landing page are always light, even when the saved preference is dark', () => {
       window.localStorage.setItem('undone_theme', 'dark');
 
       expect(getRoutePolicy('/explore')).toBe('light');
       expect(resolveEffectiveTheme('/explore')).toBe('light');
+      expect(getRoutePolicy('/')).toBe('light');
+      expect(resolveEffectiveTheme('/')).toBe('light');
     });
 
     it('Tier 2: Unmapped routes respect user saved preference in localStorage', () => {
       window.localStorage.setItem('undone_theme', 'dark');
-      expect(getRoutePolicy('/')).toBeNull();
-      expect(resolveEffectiveTheme('/')).toBe('dark');
+      expect(getRoutePolicy('/policy')).toBeNull();
+      expect(resolveEffectiveTheme('/policy')).toBe('dark');
 
       window.localStorage.setItem('undone_theme', 'light');
-      expect(resolveEffectiveTheme('/')).toBe('light');
+      expect(resolveEffectiveTheme('/policy')).toBe('light');
     });
 
     it('Tier 3: Unmapped routes default to light when localStorage is empty', () => {

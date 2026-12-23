@@ -1,0 +1,1 @@
+.face { display: block; flex: none; box-sizing: border-box; width: var(--face, 44px); height: var(--face, 44px); border-radius: 50%; background: #e9e2d3; object-fit: cover; }

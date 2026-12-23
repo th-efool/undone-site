@@ -25,12 +25,10 @@
 .world[data-state='on'] .scene img { animation: settle 2.6s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes settle { from { scale: 1.16; } }
 /* A clear strip of sky under the menu. */
-.heroWrapper[data-night] .world[data-world='egypt'] { --ground: #5a6ac0; }
 .world::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 24%; background: linear-gradient(var(--sky), transparent); opacity: 0.85; }
 /* The milky way and the whale step back behind the headline. */
 .world:is([data-world='space'], [data-world='sea']) .scene::after { content: ''; position: absolute; inset: 0; background: radial-gradient(48% 34% at 50% 27%, rgb(18 34 60 / 88%) 40%, transparent); }
 .world[data-world='sea'] .scene::after { background: radial-gradient(38% 26% at 51% 22%, rgb(22 76 104 / 92%) 45%, transparent); }
-.heroWrapper[data-night] .world[data-world='egypt']::after { content: ''; position: absolute; z-index: 3; inset: 0; background: linear-gradient(#26347a, #5a64b4 55%, #3a4690); mix-blend-mode: multiply; }
 
 /* She arrives, then keeps drifting. */
 .her { position: absolute; z-index: 2; bottom: 24.5%; left: calc(50% - 712 * var(--u)); width: calc(310 * var(--u)); }
@@ -66,7 +64,7 @@
 .brandName { font: 700 29px/1.05 var(--font-geist-sans), var(--font-manrope-next), system-ui, sans-serif; letter-spacing: -0.01em; text-transform: uppercase; }
 .brandTagline { margin-top: 1px; font: 700 21px/1.1 var(--font-caveat-next), cursive; opacity: 0.85; }
 .navLinks { position: absolute; left: 50%; display: flex; gap: 32px; transform: translateX(-50%); }
-.navLink, .signInLink, .contactPrompt { color: inherit; font: 600 15px/1.2 var(--font-manrope-next), sans-serif; text-decoration: none; white-space: nowrap; }
+.navLink, .signInLink { color: inherit; font: 600 15px/1.2 var(--font-manrope-next), sans-serif; text-decoration: none; white-space: nowrap; }
 .navLink, .signInLink { padding: 12px 0; }
 .navLink:hover, .signInLink:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .headerActions { display: flex; align-items: center; gap: 18px; }
@@ -135,7 +133,6 @@
   .heroWrapper[data-at='space'] { --floor: #0c1828; }
   .heroWrapper[data-at='sea'] { --floor: #112231; }
   .heroWrapper[data-at='egypt'] { --floor: #ef9c2b; }
-  .heroWrapper[data-at='egypt'][data-night] { --floor: #2c3570; }
   .worlds { bottom: auto; height: 100svh; }
   .world { background: var(--sky); }
   .world::before { height: 40%; opacity: 0.5; }
@@ -184,7 +181,7 @@
   .brandGroup { gap: 9px; min-height: 44px; }
   .brandLogo { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
   .brandName { font-size: calc(22 * var(--u)); }
-  .brandTagline, .contactPrompt, .headerActions > .themeToggleBtn, .headerActions > .getStartedBtn { display: none; }
+  .brandTagline, .headerActions > .getStartedBtn { display: none; }
   .headerActions { gap: 10px; }
   .mobileSignIn, .signInLink { display: flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: calc(16 * var(--u)); }
 }

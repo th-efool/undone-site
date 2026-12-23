@@ -1,0 +1,59 @@
+import 'server-only';
+import { randomBytes } from 'node:crypto';
+import { cache } from 'react';
+import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import type { Audience, InvitePreview } from '@/src/modules/cohort/shared/invite';
+
+/** Only whoever made or moderates a cohort decides who gets in. */
+const RUNS = ['CREATOR', 'MODERATOR'];
+
+/** Who can get into a cohort, for somebody who can see it. Only those who run it learn the code. */
+export async function getAudience(userId: string, cohortId: string): Promise<Audience | null> {
+  const cohort = await prisma.cohort.findFirst({
+    where: { id: cohortId, isPublished: true },
+    select: { visibility: true, inviteCode: true, creatorId: true, _count: { select: { members: true } }, members: { where: { userId }, select: { role: true } } },
+  });
+  if (!cohort) return null;
+  const runs = cohort.creatorId === userId || cohort.members.some(({ role }) => RUNS.includes(role));
+  if (!runs && !cohort.members.length && cohort.visibility !== 'PUBLIC') return null;
+  return { visibility: cohort.visibility, code: runs ? cohort.inviteCode : null, learners: cohort._count.members, runs };
+}
+
+/** One link that keeps working. Making it is what turns a private cohort into an invite-only one. */
+export async function openInviteLink(userId: string, cohortId: string): Promise<Audience | null> {
+  const cohort = await getAudience(userId, cohortId);
+  if (!cohort?.runs) return null;
+  if (cohort.visibility !== 'PUBLIC' && !cohort.code) {
+    await prisma.cohort.updateMany({
+      where: { id: cohortId, inviteCode: null, visibility: { not: 'PUBLIC' } }, data: { inviteCode: randomBytes(12).toString('base64url'), visibility: 'INVITE_ONLY' },
+    });
+  }
+  return getAudience(userId, cohortId);
+}
+
+/** The link stops working; everybody already in stays in. */
+export async function closeInviteLink(userId: string, cohortId: string): Promise<Audience | null> {
+  if (!(await getAudience(userId, cohortId))?.runs) return null;
+  await prisma.cohort.updateMany({ where: { id: cohortId, visibility: 'INVITE_ONLY' }, data: { inviteCode: null, visibility: 'PRIVATE' } });
+  return getAudience(userId, cohortId);
+}
+
+export const isInviteCode = async (cohortId: string, code: string) =>
+  (await prisma.cohort.count({ where: { id: cohortId, inviteCode: code, visibility: 'INVITE_ONLY', isPublished: true } })) > 0;
+
+/** What an invited person sees before joining: the whole path, but none of its pieces. */
+export const getInvitePreview = cache(async (code: string): Promise<InvitePreview | null> => {
+  const cohort = await prisma.cohort.findFirst({
+    where: { inviteCode: code, isPublished: true, visibility: { in: ['INVITE_ONLY', 'PUBLIC'] } },
+    select: {
+      id: true, visibility: true, title: true, subtitle: true, description: true, coverImage: true, learningOutcomes: true, creator: { select: { name: true, image: true } }, _count: { select: { members: true } },
+      seasons: { orderBy: { order: 'asc' }, select: { title: true, lessons: { orderBy: { order: 'asc' }, select: { id: true, title: true, duration: true } } } },
+    },
+  });
+  if (!cohort) return null;
+  const { _count, coverImage, learningOutcomes, seasons, creator, visibility, ...rest } = cohort;
+  return {
+    ...rest, isPublic: visibility === 'PUBLIC', cover: coverImage, outcomes: learningOutcomes, learners: _count.members, creator: { name: creator.name ?? 'Somebody', image: creator.image },
+    seasons, minutes: Math.round(seasons.flatMap((season) => season.lessons).reduce((sum, lesson) => sum + (lesson.duration ?? 0), 0) / 60),
+  };
+});

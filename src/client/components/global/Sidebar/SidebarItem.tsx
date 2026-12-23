@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { Tooltip } from '@/src/client/components/ui/Tooltip';
+import { SocialDot } from './SocialDot';
 
 import clsx from 'clsx';
 import styles from './SidebarItem.module.css';
@@ -69,6 +70,7 @@ export function SidebarItem({ href, label, icon: Icon, disabled = false }: Sideb
           size={22}
           strokeWidth={2}
         />
+        {href === '/body-doubling' && <SocialDot />}
         <span className={styles.label}>{label}</span>
       </Link>
     </Tooltip>

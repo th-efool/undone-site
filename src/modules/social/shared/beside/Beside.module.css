@@ -1,0 +1,32 @@
+.corner { --face: 46px; position: absolute; z-index: 75; top: max(16px, env(safe-area-inset-top, 16px)); right: max(24px, env(safe-area-inset-right, 24px)); display: flex; align-items: center; gap: 12px; max-width: min(320px, 44vw); padding: 6px 20px 6px 6px; border: 0; border-radius: 999px; background: rgb(20 22 32 / 82%); color: #fff; font-family: var(--font-manrope-next), system-ui, sans-serif; text-align: left; cursor: pointer; backdrop-filter: blur(14px); animation: arrive 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.corner:hover { background: rgb(36 39 54 / 92%); }
+.corner:focus-visible { outline: 2px solid #ffc13d; outline-offset: 2px; }
+.faces { display: flex; flex: none; }
+.faces > * + * { margin-left: -14px; }
+.here { box-shadow: 0 0 0 2px #14161f, 0 0 0 4px #5fd38d; }
+.gone { opacity: 0.55; }
+.words { display: grid; min-width: 0; line-height: 1.3; }
+.words b { font-size: 14.5px; font-weight: 700; }
+.words small { overflow: hidden; color: #d3d6e4; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; animation: say 0.35s; }
+
+.together { --face: 84px; display: grid; gap: 14px; justify-items: center; padding: 8px 0 6px; text-align: center; }
+.together > span { display: flex; }
+.together .here { box-shadow: 0 0 0 4px #fbf7f0, 0 0 0 7px #43bd77; }
+.together > span > * + * { margin-left: -12px; }
+.together p { font-size: 17px; }
+.together p b { display: block; font-family: var(--font-playfair-display), serif; font-size: 64px; font-weight: 600; font-variant-numeric: lining-nums; line-height: 1.05; }
+.together p strong { font-family: var(--font-playfair-display), serif; font-size: 32px; font-weight: 600; }
+.together small { color: #5a6079; font-size: 14.5px; }
+.doors { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+
+@keyframes arrive { from { opacity: 0; transform: translateX(24px); } }
+@keyframes say { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 768px) {
+  /* Just the face beside the bookmark; it opens over the video for a moment when there is something to say. */
+  .corner { --face: 32px; top: calc(env(safe-area-inset-top, 0px) + 16px); right: 60px; max-width: calc(100vw - 24px); gap: 9px; padding: 6px; background: none; backdrop-filter: none; }
+  .corner:not([data-news]) .words { display: none; }
+  .corner[data-news] { --face: 36px; top: calc(env(safe-area-inset-top, 0px) + 66px); right: 12px; padding: 4px 14px 4px 4px; background: rgb(20 22 32 / 92%); }
+  .words b { font-size: 13px; }
+  .words small { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .corner, .words small { animation: none; } }

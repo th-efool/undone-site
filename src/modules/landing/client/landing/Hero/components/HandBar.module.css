@@ -5,7 +5,7 @@
   .bar > a:first-child { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; color: inherit; font-size: 18px; text-decoration: none; }
   .bar .start { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 99px; background: #eeb33b; color: #0b1640; font-weight: 700; font-size: 16px; text-decoration: none; }
   .bar a:focus-visible { outline: 3px solid #1f2a8f; outline-offset: 2px; }
-  /* The bar stays cream at night, so its menu button stays ink. */
+  /* The bar is cream, so its menu button is ink. */
   .bar > div > button { color: #0b1640 !important; }
 }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none !important; } }

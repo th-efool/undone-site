@@ -27,6 +27,9 @@ export default function robots(): MetadataRoute.Robots {
           '/home',
           '/play',
           '/explore',
+          '/body-doubling',
+          '/invite/',
+          '/friend/',
         ],
       },
       {

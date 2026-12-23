@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Share, Share2 } from 'lucide-react';
 
 import { useToast } from '@/src/client/hooks/useToast';
+import { InviteButton } from '@/src/modules/cohort/client/cohort/components/InviteButton';
 import { JoinCohortButton } from '@/src/modules/cohort/client/cohort/components/JoinCohortButton';
 import { useCohortProgress, type CohortProgress } from '@/src/modules/cohort/client/cohort/hooks/useCohortProgress';
 import type { Cohort, NavigationItem } from '@/src/modules/cohort/client/cohort/models';
@@ -37,7 +37,6 @@ export function CohortMobile({
   children,
 }: CohortMobileProps) {
   const pathname = usePathname();
-  const queryClient = useQueryClient();
   const { progress, isLoading: isProgressLoading } = useCohortProgress(cohort, isEnrolled);
   const isOverview = pathname.endsWith('/overview');
 
@@ -72,7 +71,6 @@ export function CohortMobile({
               cohortId={cohort.id}
               isLoggedIn={isLoggedIn}
               className={styles.primary}
-              onJoined={() => void queryClient.invalidateQueries({ queryKey: ['cohort-viewer', cohort.id] })}
             />
           )}
         </div>
@@ -93,25 +91,11 @@ function CohortHeader({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const toast = useToast();
   const learners = cohort.stats.explorerCount;
 
   const goBack = () => {
     if (window.history.length > 1) router.back();
     else router.push(isLoggedIn ? '/home' : '/');
-  };
-
-  const share = async () => {
-    const url = `${window.location.origin}/cohort/${cohort.id}/overview`;
-    try {
-      if (navigator.share) await navigator.share({ title: cohort.title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Link copied');
-      }
-    } catch (error) {
-      if ((error as Error).name !== 'AbortError') toast.error('Could not share this cohort. Try again.');
-    }
   };
 
   const BackIcon = isOverview ? ArrowLeft : ChevronLeft;
@@ -129,9 +113,9 @@ function CohortHeader({
         </p>
         <div className={styles.barActions}>
           {isOverview && <BookmarkButton cohortId={cohort.id} />}
-          <button type="button" className={styles.iconButton} aria-label="Share cohort" onClick={share}>
+          <InviteButton cohortId={cohort.id} title={cohort.title} isLoggedIn={isLoggedIn} className={styles.iconButton}>
             <ShareIcon size={isOverview ? 20 : 24} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </InviteButton>
         </div>
       </div>
 

@@ -3,6 +3,9 @@ import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroo
 
 export const MAX_STUDYROOM_PAYLOAD_BYTES = 32 * 1024; // 32KB
 
+/** This machine only. `maya.localhost` counts, so several test people can be signed in at once (AGENTS.md, Test people). */
+const LOCAL_ORIGIN = /^http:\/\/(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)(:\d+)?$/;
+
 /**
  * Validates request origin on mutating operations (POST, PUT, PATCH, DELETE)
  * to prevent Cross-Site Request Forgery (CSRF).
@@ -42,10 +45,7 @@ export function validateMutationOrigin(request: Request): { valid: boolean; erro
 
   if (origin !== requestOrigin) {
     // Check if both are localhost in dev/test environment
-    const isLocalOrigin = origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1');
-    const isLocalRequest = requestOrigin.startsWith('http://localhost') || requestOrigin.startsWith('http://127.0.0.1');
-
-    if (isLocalOrigin && isLocalRequest) {
+    if (LOCAL_ORIGIN.test(origin) && LOCAL_ORIGIN.test(requestOrigin)) {
       return { valid: true };
     }
 

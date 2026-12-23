@@ -47,6 +47,11 @@ function DashboardInner({ children }: PropsWithChildren) {
     applyThemeToDocument(effectiveTheme);
   }, [pathname, effectiveTheme]);
 
+  // The server counts days in the learner's own time zone.
+  useEffect(() => {
+    document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}; path=/; max-age=31536000; samesite=lax`;
+  }, []);
+
   // ⌘K / Ctrl+K global shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

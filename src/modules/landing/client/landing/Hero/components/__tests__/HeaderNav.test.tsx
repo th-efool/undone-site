@@ -11,10 +11,6 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: mockState.session }),
 }));
 
-vi.mock('@/src/client/hooks/useTheme', () => ({
-  useTheme: () => ({ isDark: false, mounted: true, theme: 'light', setTheme: vi.fn() }),
-}));
-
 import { HeaderNav } from '../HeaderNav';
 
 describe('HeaderNav authentication behavior', () => {
@@ -26,19 +22,16 @@ describe('HeaderNav authentication behavior', () => {
     cleanup();
   });
 
-  it('renders the contact-us prompt and the phone sign-in link when unauthenticated', () => {
+  it('invites to the waitlist and shows the phone sign-in link when unauthenticated', () => {
     render(<HeaderNav />);
 
     // Hidden by CSS above 768px.
     expect(screen.getByRole('link', { name: /sign in/i }).getAttribute('href')).toBe('/auth');
     expect(screen.queryByRole('link', { name: /get started/i })).toBeNull();
 
-    expect(screen.getByText(/interested\?/i)).toBeTruthy();
-
-    const contactLink = screen.getByRole('link', { name: /contact us/i });
-    expect(contactLink.getAttribute('href')).toBe(
-      'mailto:support@undone.in?subject=Interested%20in%20Undone'
-    );
+    expect(screen.getByRole('link', { name: /join waitlist/i }).getAttribute('href')).toBe('/waitlist');
+    expect(screen.queryByText(/interested\?/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /dark mode|light mode/i })).toBeNull();
   });
 
   it('renders dashboard and my quests links pointing to /home when authenticated', () => {
@@ -52,6 +45,6 @@ describe('HeaderNav authentication behavior', () => {
     expect(myQuestsLink.getAttribute('href')).toBe('/home');
 
     expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
-    expect(screen.queryByRole('link', { name: /contact us/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /join waitlist/i })).toBeNull();
   });
 });

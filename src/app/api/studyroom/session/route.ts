@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { recordLearning } from '@/src/modules/social/server/activity';
+import { timeZoneOf } from '@/src/modules/social/server/session';
 import { sessionService, SessionConflictError } from '@/src/modules/studyroom/server/studyroom/session.service';
 import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
 import { validateMutationOrigin, parseJsonWithLimit } from '@/src/app/api/studyroom/security';
@@ -125,6 +127,11 @@ export async function PATCH(req: NextRequest) {
         break;
       case 'complete':
         updatedSession = await sessionService.completeSession({ userId: user.id, sessionId, expectedVersion });
+        // Ten minutes together count towards today, once per session.
+        if (updatedSession.elapsedSeconds >= 600) {
+          await recordLearning({ userId: user.id, timeZone: await timeZoneOf(), pieces: 0, seconds: updatedSession.elapsedSeconds, sessionId })
+            .catch((error: unknown) => console.error('Study session was not counted for today:', error));
+        }
         break;
       case 'interrupt':
         updatedSession = await sessionService.interruptSession({ userId: user.id, sessionId, expectedVersion });

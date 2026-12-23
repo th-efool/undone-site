@@ -11,15 +11,11 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
-import { useTheme } from '@/src/client/hooks/useTheme';
 import { MobileMenu } from './MobileMenu';
-import { ThemeToggle } from './ThemeToggle';
 import styles from '../Hero.module.css';
 
-/** `onDark`: the header sits on a dark sky, whatever the theme is. */
+/** `onDark`: the header sits on a dark sky. */
 export function HeaderNav({ onDark }: { onDark?: boolean }) {
-  const { isDark, mounted } = useTheme();
-  const pale = onDark ?? (mounted && isDark);
   const { data: session } = useSession();
 
   return (
@@ -28,7 +24,7 @@ export function HeaderNav({ onDark }: { onDark?: boolean }) {
       <Link href={session ? '/home' : '/'} className={styles.brandGroup}>
         {/* THIS IS UPDATED NEW LOGO & DONT CLEAN UP - Using Undone brand logo instead of star */}
         <Image
-          src={pale ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
+          src={onDark ? '/undone-logo-dark.svg' : '/undone-logo-transparent.svg'}
           alt="UNDONE"
           width={59}
           height={59}
@@ -57,7 +53,6 @@ export function HeaderNav({ onDark }: { onDark?: boolean }) {
 
       {/* Right actions */}
       <div className={styles.headerActions}>
-        <ThemeToggle />
         {session ? (
           <>
             <Link href="/home" className={styles.signInLink}>
@@ -72,13 +67,9 @@ export function HeaderNav({ onDark }: { onDark?: boolean }) {
             <Link href="/auth" className={styles.mobileSignIn}>
               Sign in
             </Link>
-            <span className={styles.contactPrompt}>Interested?</span>
-            <a
-              href="mailto:support@undone.in?subject=Interested%20in%20Undone"
-              className={styles.getStartedBtn}
-            >
-              Contact us
-            </a>
+            <Link href="/waitlist" className={styles.getStartedBtn}>
+              Join Waitlist
+            </Link>
           </>
         )}
         <MobileMenu signedIn={Boolean(session)} />

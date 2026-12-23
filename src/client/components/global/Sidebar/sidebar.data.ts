@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Compass, House, MessageCircle, NotebookPen, Play } from 'lucide-react';
+import { Compass, House, MessageCircle, NotebookPen, Play, UsersRound } from 'lucide-react';
 
 export interface SidebarItemConfig {
   href: string;
@@ -49,6 +49,11 @@ export const SIDEBAR_ITEMS: readonly SidebarItemConfig[] = [
     href: '/explore',
     label: 'Explore',
     icon: Compass,
+  },
+  {
+    href: '/body-doubling',
+    label: 'Body doubling',
+    icon: UsersRound,
   },
   {
     href: '/message',

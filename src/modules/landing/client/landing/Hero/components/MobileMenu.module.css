@@ -42,8 +42,7 @@
   .title { font: 600 26px/1.2 var(--font-playfair-display), Georgia, serif; }
   .close { margin-right: -10px; }
 
-  .link,
-  .theme {
+  .link {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -55,8 +54,6 @@
     text-decoration: none;
   }
   .link svg { color: #5d6479; }
-  .theme { border-bottom: 0; }
-  .theme button { width: 44px; height: 44px; }
 
   .primary {
     display: grid;
@@ -72,11 +69,6 @@
   }
   .legal { display: flex; justify-content: center; gap: 24px; margin: 6px 0 0; }
   .legal a { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: #4b556d; font-size: 15px; text-decoration: none; }
-
-  :global([data-theme='dark']) .trigger { color: #fff; }
-  :global([data-theme='dark']) .sheet { background: #15171d; color: #f5f1ea; }
-  :global([data-theme='dark']) .link { border-color: #2a2d36; }
-  :global([data-theme='dark']) .legal a { color: #b7bbc9; }
 }
 
 /* On a tablet a sheet across the whole width would be mostly empty, so it is a card. */

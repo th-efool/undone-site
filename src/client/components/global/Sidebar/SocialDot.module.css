@@ -1,0 +1,2 @@
+.dot { position: absolute; top: calc(50% - 15px); left: calc(50% + 5px); width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: #e4572e; }
+[data-theme='dark'] .dot { border-color: #000; }

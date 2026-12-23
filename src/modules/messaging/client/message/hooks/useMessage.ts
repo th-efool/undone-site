@@ -267,7 +267,15 @@ export function useMessage() {
   // URL query parameter synchronization
   useEffect(() => {
     const syncCommunityFromUrl = () => {
-      const communityId = new URLSearchParams(window.location.search).get('community');
+      const params = new URLSearchParams(window.location.search);
+      const conversationId = params.get('conversation');
+      if (conversationId) {
+        setSelectedSidebarTab('dm');
+        setSelectedDMId(conversationId);
+        setSelectedView('dm');
+        return;
+      }
+      const communityId = params.get('community');
       if (!communityId) return;
 
       setSelectedSidebarTab('community');

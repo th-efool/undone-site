@@ -19,9 +19,11 @@ import styles from './Play.module.css';
 
 interface PlayDesktopProps {
   playback: UsePlaybackResult;
+  /** A friend learning next to this person; inside, so that fullscreen keeps them. */
+  beside?: React.ReactNode;
 }
 
-export function PlayDesktop({ playback }: PlayDesktopProps) {
+export function PlayDesktop({ playback, beside }: PlayDesktopProps) {
   const playContainerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenFeedback, setFullscreenFeedback] = useState<string | null>(null);
@@ -107,6 +109,8 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
           onOpenChange={setChannelSelectorOpen}
         />
       </div>
+
+      {beside}
 
       {/* 1. Header: Position Capsules, Lesson Title, Provider Badge, Chunk & Episode Info */}
       {showMediaChrome && <PlayHeader playback={playback} />}

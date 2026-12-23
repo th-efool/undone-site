@@ -31,7 +31,7 @@ export function mapDbCohortToUiCohort(dbCohort: any): UiCohort {
         value: req,
       }))
     : [
-        { id: 'js-1', icon: 'compass' as const, label: 'Prerequisites', value: 'Open to all learners' },
+        { id: 'js-1', icon: 'compass' as const, label: 'Who can join', value: dbCohort.visibility === 'PRIVATE' ? 'Private' : dbCohort.visibility === 'INVITE_ONLY' ? 'Invite only' : 'Open to all learners' },
         { id: 'js-2', icon: 'clock' as const, label: 'Commitment', value: dbCohort.estimatedCompletionTime || 'Self-paced' },
       ];
 

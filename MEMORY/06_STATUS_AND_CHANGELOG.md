@@ -14,9 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-22: Private cohorts no longer 500 in production (cohort route is `force-dynamic`, data still cached); boards with cards save (`kanban.adapter.ts`); phone notes sync and drawings land in the right workspace; icon-only 50px dock; cream chat restyle; not-found page.
-- 2026-12-22: Kanban board has its own renderer (SVAR removed): column tabs and snap paging on phones, Enter-to-add, live-saving card sheet/panel, touch and mouse drag, column move/delete with Undo. Notes save the pending edit when the page closes or goes to the background.
-- 2026-12-22: Study Rooms redesigned: seven engraved scenes, a lobby that leads with one live room or a private solo room, a timer-first room with one dock and one sheet system. New rooms keep their scene and sound, members can play room sound, fake controls removed.
 - 2026-12-22: `/explore` rebuilt as the world map (globe, running train and town billboards carrying `CohortTile` cards, stamps, capsule machine, shelf, live search) from real public cohorts only; mock catalogue, mobile Explore and shell warmup removed; publishing expires `explore-catalog`.
 - 2026-12-22: Cohort page creator photo, learner photos and cover load directly (`unoptimized`), so photo hosts missing from `next.config` (Google, sample avatars) no longer crash the page in dev.
 - 2026-12-22: Explore covers show whole video stills instead of cropped portrait art; learners without photos get app avatars; new SideQuests Ferris wheel prefills the home prompt; `<html data-scroll-behavior>` so page changes reliably start at the top.
@@ -45,3 +42,6 @@
 - 2026-12-23: Site address is `https://www.undone.one` everywhere (`undone.in` is not registered; support@undone.in mail links still need a real address). New link previews in `public/images/share/`, set through `SHARE_IMAGE` on every page.
 - 2026-12-23: The waitlist has its own phone design (`WaitlistPhone`): notifications drop onto a bed floating on a painted sea, and signing up pulls the view back to show all of it. Form logic moved to `useSignup`, shared with `WaitlistWide`.
 - 2026-12-24: Landing on phones: the friends building (`House`) and cinema (`Cinema`) fill the screen when the browser bar folds away. They were `100svh` tall, which left a dark strip below.
+- 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
+- 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.
+- 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".

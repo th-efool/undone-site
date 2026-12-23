@@ -18,6 +18,11 @@ Adaptive microlearning platform. Next.js 16 App Router + React 19 + TypeScript, 
 - Smallest deterministic fix for the root cause; no speculative abstractions or dead fallbacks.
 - After changing workspace packages run `npm run prebuild`; after changing the Prisma schema run `npx prisma generate`, both before typechecking.
 
+## Test People (local databases only)
+- `npm run db:seed-dev` makes them, with avatars, friendships and streaks: `maya`, `arjun`, `lena`, `tom`, `nora`, `kai`, `ines`, `sam`. Safe to rerun.
+- Sign in at `/auth` → Log in: `<name>@undone.dev` / `Password123!`. "Continue as guest" is the shared guest account.
+- To be several people at once, open `http://<name>.localhost:<port>`: each host keeps its own sign-in.
+
 ## Verify Before Done
 - Tests: `npx vitest run <module or file paths>`
 - Types: `npx tsc --noEmit --incremental false`

@@ -44,7 +44,7 @@ export function resolveItemThumbnail(
     // If chunkOrder is 1, use hqdefault or frame 1.
     // For subsequent chunks, use YouTube's auto-generated timestamp frames 1.jpg, 2.jpg, 3.jpg
     const frameIndex = ((Math.max(1, chunkOrder) - 1) % 3) + 1;
-    candidate = `https://img.youtube.com/vi/${videoId}/${frameIndex}.jpg`;
+    candidate = `https://i.ytimg.com/vi/${videoId}/${frameIndex}.jpg`;
   }
 
   // If candidate is empty or duplicates the active video thumbnail, pick a distinct curated visual

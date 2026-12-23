@@ -14,7 +14,7 @@
 | Scope or "should we add X?" | [01_OVERVIEW_AND_SCOPE.md](01_OVERVIEW_AND_SCOPE.md) | §Scope |
 | Starting or finishing a session | [06_STATUS_AND_CHANGELOG.md](06_STATUS_AND_CHANGELOG.md) | §1 Current Status |
 
-Module memories: `cohort-builder`, `cohort`, `feed-home`, `landing`, `messaging`, `notes`, `studyroom` (each `src/modules/<m>/MEMORY.md`). `auth-user` has none yet.
+Module memories: `cohort-builder`, `cohort`, `feed-home`, `landing`, `messaging`, `notes`, `social`, `studyroom` (each `src/modules/<m>/MEMORY.md`). `auth-user` has none yet.
 
 ## 2. Read Protocol (token budget)
 

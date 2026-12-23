@@ -22,13 +22,30 @@ describe('cohort join recovery', () => {
     expect(await screen.findByRole('alert')).toBeTruthy(); expect(refresh).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Join Cohort' }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it('bounds duplicate clicks and refreshes membership only on confirmation', async () => {
+  it('bounds duplicate clicks and shows who is in there, then refreshes membership', async () => {
     let complete!: (response: Response) => void;
     const fetcher = vi.fn(() => new Promise<Response>(resolve => { complete = resolve; })); vi.stubGlobal('fetch', fetcher);
     render(<JoinCohortButton cohortId="cohort-a" isLoggedIn />);
     const button = screen.getByRole('button', { name: 'Join Cohort' }); fireEvent.click(button); fireEvent.click(button);
     expect(fetcher).toHaveBeenCalledOnce(); expect(fetcher.mock.calls[0]).toEqual(['/api/cohort/cohort-a/join', expect.objectContaining({ method: 'POST', credentials: 'include', signal: expect.any(AbortSignal) })]);
-    complete(new Response('', { status: 200 })); await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    complete(Response.json({ enrolled: true, chatEnabled: true, others: 4, friends: [{ id: 'm', name: 'Maya', image: null, member: true }] }));
+    expect(await screen.findByText('Maya is in here too.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Say hi in the group chat' }).getAttribute('href')).toBe('/message?community=cohort-a');
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  });
+  it('joins with an invite link and comes back to it after signing in', async () => {
+    const fetcher = vi.fn(async () => Response.json({ others: 0, friends: [] })); vi.stubGlobal('fetch', fetcher);
+    const { rerender } = render(<JoinCohortButton cohortId="cohort-a" inviteCode="abc" isLoggedIn={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Join Cohort' }));
+    expect(push).toHaveBeenCalledWith('/auth?returnTo=%2Finvite%2Fabc');
+    rerender(<JoinCohortButton cohortId="cohort-a" inviteCode="abc" isLoggedIn />);
+    fireEvent.click(screen.getByRole('button', { name: 'Join Cohort' }));
+    expect(await screen.findByText(/first one here/)).toBeTruthy();
+    expect(JSON.parse((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ inviteCode: 'abc' });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(push).toHaveBeenLastCalledWith('/cohort/cohort-a/overview');
   });
   it('explains uncertain membership after a connection failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));

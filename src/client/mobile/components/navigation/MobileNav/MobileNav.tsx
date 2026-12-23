@@ -6,10 +6,11 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
 import { SIDEBAR_ITEMS } from '@/src/client/components/global/Sidebar/sidebar.data';
+import { SocialDot } from '@/src/client/components/global/Sidebar/SocialDot';
 
 import styles from './MobileNav.module.css';
 
-const TAB_ORDER = ['/home', '/explore', '/play', '/message', '/notes'];
+const TAB_ORDER = ['/home', '/explore', '/play', '/body-doubling', '/message', '/notes'];
 const TABS = SIDEBAR_ITEMS.filter((item) => !item.hidden && !item.disabled).sort(
   (a, b) => TAB_ORDER.indexOf(a.href) - TAB_ORDER.indexOf(b.href),
 );
@@ -104,6 +105,7 @@ export function MobileNav() {
               aria-current={isActive ? 'page' : undefined}
             >
               <Icon size={22} strokeWidth={isActive ? 2.1 : 1.6} aria-hidden="true" />
+              {item.href === '/body-doubling' && <SocialDot />}
             </Link>
           );
         })}

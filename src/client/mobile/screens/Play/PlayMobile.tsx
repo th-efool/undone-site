@@ -37,9 +37,11 @@ function useLandscapePhone() {
 
 export interface PlayMobileProps {
   playback: UsePlaybackResult;
+  /** A friend learning next to this person. */
+  beside?: React.ReactNode;
 }
 
-export function PlayMobile({ playback }: PlayMobileProps) {
+export function PlayMobile({ playback, beside }: PlayMobileProps) {
   const router = useRouter();
   const screenRef = useRef<HTMLElement>(null);
   // Playback changes several times a second; handlers read it here so memoized children stay still.
@@ -184,6 +186,7 @@ export function PlayMobile({ playback }: PlayMobileProps) {
         />
       </div>
 
+      {!chromeHidden && beside}
       {view}
 
       {sheet === 'appearance' && isReading && (

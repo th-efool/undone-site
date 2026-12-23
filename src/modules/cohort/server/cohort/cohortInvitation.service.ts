@@ -53,10 +53,12 @@ export async function createCohortInvitation(params: {
 
 export async function acceptCohortInvitation(params: {
   rawToken: string;
+  /** The cohort they are trying to join; a token for another one is refused and stays unused. */
+  cohortId?: string;
   userId: string;
   userEmail?: string | null;
 }): Promise<{ cohortId: string; role: 'EXPLORER' }> {
-  const { rawToken, userId, userEmail } = params;
+  const { rawToken, cohortId, userId, userEmail } = params;
   const tokenHash = hashInvitationToken(rawToken);
 
   return prisma.$transaction(async (tx) => {
@@ -65,7 +67,7 @@ export async function acceptCohortInvitation(params: {
       include: { cohort: { select: { id: true, isPublished: true, visibility: true } } },
     });
 
-    if (!invitation) {
+    if (!invitation || (cohortId && invitation.cohortId !== cohortId)) {
       throw new Error('Invalid or expired invitation token');
     }
     if (invitation.revokedAt) {

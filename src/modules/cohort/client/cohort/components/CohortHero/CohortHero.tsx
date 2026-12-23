@@ -4,6 +4,7 @@ import { Play, Share2, MessageCircle, Star, Users, Bookmark } from 'lucide-react
 import { isNativeApp } from '@/src/client/utils/isNative';
 import type { Cohort } from '../../models';
 
+import { InviteButton } from '../InviteButton';
 import { JoinCohortButton } from '../JoinCohortButton';
 
 import styles from './CohortHero.module.css';
@@ -81,7 +82,7 @@ export function CohortHero({ cohort, isEnrolled = true, isLoggedIn = true }: Coh
       <aside className={styles.progressPanel}>
         <div className={styles.statsRow}>
           <span>
-            <Users size={16} /> {cohort.stats.explorerCount.toLocaleString()} learners
+            <Users size={16} /> {cohort.stats.explorerCount.toLocaleString()} {cohort.stats.explorerCount === 1 ? 'learner' : 'learners'}
           </span>
           <span>
             <Star size={16} />{' '}
@@ -140,12 +141,9 @@ export function CohortHero({ cohort, isEnrolled = true, isLoggedIn = true }: Coh
           >
             <Bookmark size={18} />
           </button>
-          <button
-            type="button"
-            aria-label="Share cohort"
-          >
+          <InviteButton cohortId={cohort.id} title={cohort.title} isLoggedIn={isLoggedIn}>
             <Share2 size={18} />
-          </button>
+          </InviteButton>
         </div>
       </aside>
     </section>
