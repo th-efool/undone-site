@@ -12,10 +12,10 @@ const fill = (email: string, phone = '') => {
   fireEvent.click(screen.getByRole('button', { name: /wake me/i }));
 };
 
-describe('Waitlist', () => {
+describe.each([['phone', true], ['wide', false]])('Waitlist, %s', (_, upright) => {
   beforeEach(() => {
     vi.stubGlobal('fetch', send.mockReset().mockResolvedValue(reply(true)));
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('aspect-ratio') ? upright : true, addEventListener: () => {}, removeEventListener: () => {} }));
     window.scrollTo = vi.fn() as never;
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -50,9 +50,13 @@ describe('Waitlist', () => {
     const container = document.body.appendChild(document.createElement('div'));
     container.innerHTML = renderToString(<Waitlist />);
     expect(container.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
-    container.querySelector<HTMLInputElement>('[name=email]')!.value = 'quick@example.com';
+    // The server sends both designs. Only the one that fits the screen can be typed in.
+    const forms = container.querySelectorAll('form');
+    expect(forms.length).toBe(2);
+    forms[upright ? 1 : 0].querySelector<HTMLInputElement>('[name=email]')!.value = 'quick@example.com';
     render(<Waitlist />, { container, hydrate: true });
     await waitFor(() => expect(container.querySelector('main')!.dataset.warmth).toBe('1'));
+    expect(container.querySelectorAll('form').length).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: /wake me/i }));
     expect(await screen.findByText(/You’re in\./)).toBeTruthy();
     expect(JSON.parse(send.mock.calls[0][1].body).email).toBe('quick@example.com');
