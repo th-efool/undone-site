@@ -4,7 +4,7 @@ import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client'
 import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkProgress';
 import type { DayStep } from '@/src/modules/social/shared/contracts';
 import { GEMS, dayIn, learn, piecesLeft, settle, type Day, type Keep } from '@/src/modules/social/shared/rules';
-import { addGems, addMoments, firstName, lockProfile, personSelect, piecesIn, tell, type Moment, type Tx } from './people';
+import { addGems, addMoments, firstName, lockProfile, personSelect, piecesIn, tell, wornBy, type Moment, type Tx } from './people';
 
 const keepOf = ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra }: Keep): Keep =>
   ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra });
@@ -54,10 +54,13 @@ export async function recordLearning({ userId, timeZone, pieces, seconds, cohort
     const step = learn(keepOf(profile), was, today, { pieces, seconds });
     await tx.socialProfile.update({ where: { userId }, data: step.keep });
     const { done, goal } = step.day;
+    // They walk into the photo as they look now, and stay in it that way.
+    const picked = step.justDone && await tx.parcel.findFirst({ where: { toId: userId, kind: 'OUTFIT', day: today }, orderBy: { createdAt: 'desc' }, select: { item: true } });
+    const into = step.justDone && { doneAt: new Date(), look: { ...wornBy(userId, profile.look, picked ? picked.item : null) } };
     await tx.activityDay.upsert({
       where: { userId_day: { userId, day: today } },
-      create: { userId, day: today, pieces: step.day.pieces, seconds: step.day.seconds, goal, done },
-      update: { pieces: step.day.pieces, seconds: step.day.seconds, done },
+      create: { userId, day: today, pieces: step.day.pieces, seconds: step.day.seconds, goal, done, ...into },
+      update: { pieces: step.day.pieces, seconds: step.day.seconds, done, ...into },
     });
     await markRestored(tx, userId, step.restoredDays, goal);
     await addGems(tx, userId, step.gems);
@@ -84,7 +87,7 @@ export async function recordLearning({ userId, timeZone, pieces, seconds, cohort
   const message = step.wonBack
     ? `Your ${step.wonBack}-day streak is back.`
     : step.justDone
-      ? `Today’s done. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
+      ? `You’re in today’s photo. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
       : step.earnedRestore ? 'You’re ahead. If you miss a day, your streak is safe.' : null;
   return { justDone: step.justDone, streak, left: piecesLeft(step.day), message };
 }

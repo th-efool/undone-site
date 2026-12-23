@@ -173,3 +173,35 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   ALTER TABLE "social_events" ADD CONSTRAINT "social_events_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- The daily group photo: how people look, when they got in, excuses, and what friends hand each other.
+ALTER TABLE "social_profiles" ADD COLUMN IF NOT EXISTS "look" JSONB;
+ALTER TABLE "activity_days" ADD COLUMN IF NOT EXISTS "doneAt" TIMESTAMP(3);
+ALTER TABLE "activity_days" ADD COLUMN IF NOT EXISTS "look" JSONB;
+ALTER TABLE "nudges" ADD COLUMN IF NOT EXISTS "excuse" TEXT;
+
+CREATE TABLE IF NOT EXISTS "social_parcels" (
+    "id" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "fromId" TEXT NOT NULL,
+    "toId" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "item" TEXT,
+    "text" TEXT,
+    "day" TEXT,
+    "openedAt" TIMESTAMP(3),
+    "right" BOOLEAN,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "social_parcels_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "social_parcels_fromId_toId_kind_key_key" ON "social_parcels"("fromId", "toId", "kind", "key");
+CREATE INDEX IF NOT EXISTS "social_parcels_toId_createdAt_idx" ON "social_parcels"("toId", "createdAt");
+
+DO $$ BEGIN
+  ALTER TABLE "social_parcels" ADD CONSTRAINT "social_parcels_fromId_fkey" FOREIGN KEY ("fromId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  ALTER TABLE "social_parcels" ADD CONSTRAINT "social_parcels_toId_fkey" FOREIGN KEY ("toId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;

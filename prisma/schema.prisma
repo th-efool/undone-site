@@ -75,6 +75,8 @@ model User {
   friendshipsHigh   Friendship[]   @relation("FriendHigh")
   sentNudges        Nudge[]        @relation("NudgeFrom")
   receivedNudges    Nudge[]        @relation("NudgeTo")
+  parcelsSent Parcel[] @relation("ParcelFrom")
+  parcels     Parcel[] @relation("ParcelTo")
   pledges           PledgeMember[]
   gemEntries        GemEntry[]
   socialEvents      SocialEvent[]
@@ -1394,6 +1396,8 @@ model SocialProfile {
   learningSince DateTime?
   seenAt        DateTime?
   learningWith  String?
+  /// How they stand in the group photo: face, outfit, company and place (`social/shared/look.ts`).
+  look          Json?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1410,6 +1414,9 @@ model ActivityDay {
   goal     Int
   done     Boolean @default(false)
   restored Boolean @default(false)
+  /// When they got into the day's group photo, and what they wore in it.
+  doneAt   DateTime?
+  look     Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1445,6 +1452,8 @@ model Nudge {
   day        String
   text       String
   answeredAt DateTime?
+  /// What they said instead of coming.
+  excuse     String?
   createdAt  DateTime  @default(now())
 
   from User @relation("NudgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
@@ -1453,6 +1462,32 @@ model Nudge {
   @@unique([fromId, toId, day, kind])
   @@index([toId, day])
   @@map("nudges")
+}
+
+/// Something one friend hands to another: LEFT (opens once their day is done), CLAIM (true or nonsense?), OUTFIT (picked for them after a kept promise).
+model Parcel {
+  id        String    @id @default(cuid())
+  kind      String
+  fromId    String
+  toId      String
+  /// Makes each one happen once: a day, or the promise it is for.
+  key       String
+  /// The outfit or the company, or which claim.
+  item      String?
+  text      String?
+  /// The day of the person who gets it on which an OUTFIT is worn.
+  day       String?
+  openedAt  DateTime?
+  /// A CLAIM: whether they guessed right.
+  right     Boolean?
+  createdAt DateTime  @default(now())
+
+  from User @relation("ParcelFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("ParcelTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, kind, key])
+  @@index([toId, createdAt])
+  @@map("social_parcels")
 }
 
 model Pledge {

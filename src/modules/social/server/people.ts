@@ -4,6 +4,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { sendPush } from '@/src/server/infrastructure/push/webPush';
 import type { Person } from '@/src/modules/social/shared/contracts';
+import { readLook, type Look } from '@/src/modules/social/shared/look';
 import { isTimeZone } from '@/src/modules/social/shared/rules';
 
 export type Tx = Prisma.TransactionClient;
@@ -30,6 +31,9 @@ export function lockProfile(tx: Tx, userId: string, timeZone?: string) {
     update: { ...(timezone && { timezone }), updatedAt: new Date() },
   });
 }
+
+/** What somebody wears on a day: their own choice, unless a friend picked for that day. */
+export const wornBy = (userId: string, saved: unknown, picked?: string | null): Look => readLook(picked ? { ...readLook(saved, userId), outfit: picked } : saved, userId);
 
 /** Books gems once per (reason, ref) and returns how many were new. */
 export async function addGems(tx: Tx, userId: string, entries: { reason: string; ref: string; amount: number }[]): Promise<number> {

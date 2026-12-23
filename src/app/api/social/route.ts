@@ -6,6 +6,7 @@ import { act } from '@/src/modules/social/server/actions';
 import { loadBodyDoubling } from '@/src/modules/social/server/load';
 import { SocialError } from '@/src/modules/social/server/people';
 import { socialUser, timeZoneOf } from '@/src/modules/social/server/session';
+import { COMPANY, FACES, OUTFITS, PLACES } from '@/src/modules/social/shared/look';
 import type { SocialAction } from '@/src/modules/social/shared/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,13 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rescue'), userId: id.optional() }),
   z.object({ action: z.literal('goal'), goal: z.number().int() }),
   z.object({ action: z.literal('read') }),
+  z.object({ action: z.literal('dress'), look: z.object({ face: z.enum(FACES), outfit: z.enum(OUTFITS), company: z.enum(COMPANY).nullable(), place: z.enum(PLACES) }) }),
+  z.object({ action: z.literal('treat'), pledgeId: id, outfit: z.enum(OUTFITS) }),
+  z.object({ action: z.literal('leave'), userId: id, item: z.enum(COMPANY).nullable(), text: z.string().trim().min(1).max(140) }),
+  z.object({ action: z.literal('open'), parcelId: id }),
+  z.object({ action: z.literal('tease'), userId: id, claim: z.number().int().min(0) }),
+  z.object({ action: z.literal('guess'), parcelId: id, truth: z.boolean() }),
+  z.object({ action: z.literal('excuse'), userId: id, excuse: z.number().int().min(0) }),
 ]);
 
 export async function GET() {

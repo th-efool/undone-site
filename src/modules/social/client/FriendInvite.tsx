@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import type { Person } from '@/src/modules/social/shared/contracts';
-import { Face } from '@/src/modules/social/shared/face/Face';
+import type { Look } from '@/src/modules/social/shared/look';
+import { Picture } from './photo/Picture';
 import { useAct } from './useSocial';
 import styles from './FriendInvite.module.css';
 
 /** Where a friend's link lands. */
-export function FriendInvite({ code, friend, isLoggedIn }: { code: string; friend: Person; isLoggedIn: boolean }) {
+export function FriendInvite({ code, friend, isLoggedIn }: { code: string; friend: Person & { look: Look }; isLoggedIn: boolean }) {
   const router = useRouter();
   const { act, busy } = useAct();
   const [leaving, setLeaving] = useState(false);
@@ -26,13 +27,11 @@ export function FriendInvite({ code, friend, isLoggedIn }: { code: string; frien
   return (
     <main className={styles.page}>
       <div className={styles.words}>
-        <Face person={friend} />
-        <h1>{friend.name} wants to learn <em>next to you</em></h1>
-        <p>You each learn your own thing, a few minutes at a time. It’s just easier when somebody you like is at it too.</p>
+        <h1>{friend.name} saved you <em>a spot</em></h1>
+        <p>You take one photo a day together. Learn anything for a few minutes and you’re in it, in colour. Until then you’re only a sketch.</p>
         <button type="button" disabled={busy || leaving} onClick={accept}>{isLoggedIn ? `Join ${friend.name}` : `Sign in and join ${friend.name}`}</button>
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture of the site's own */}
-      <img className={styles.photo} src="/images/landing/coffee-break.webp" alt="" />
+      <div className={styles.photo}><Picture place={friend.look.place} me={0} always people={[{ id: friend.id, name: friend.name, look: { ...friend.look, company: null } }, { id: 'me', name: 'You', pencil: true, look: { face: 'short', outfit: 'coat', company: null, place: friend.look.place } }]} /></div>
     </main>
   );
 }

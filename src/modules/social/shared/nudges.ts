@@ -13,6 +13,8 @@ export interface NudgeFacts {
   hour: number;
   /** The sender has done today's goal. */
   senderDone: boolean;
+  /** Everybody else is in the sender's photo already. */
+  last: boolean;
   /** Both share a goal, and they have not done today’s part. */
   pledge: boolean;
 }
@@ -24,9 +26,13 @@ const done: When = (facts) => facts.senderDone;
 const away: When = (facts) => facts.away >= 2;
 const pledge: When = (facts) => facts.pledge;
 const pledgeDone: When = (facts) => facts.pledge && facts.senderDone;
+const last: When = (facts) => facts.last;
 const always: When = () => true;
 
 const LINES: readonly [When, string][] = [
+  [last, 'Everyone’s in. I said you were parking.'],
+  [last, 'We left a {name}-shaped gap. It’s not flattering.'],
+  [last, 'You’re the only one still in pencil. It’s a good drawing, but still.'],
   [streak, 'Your {streak}-day streak called. It asked if you’re OK.'],
   [streak, 'I’ve told people about your {streak} days. Please don’t make this awkward.'],
   [streak, 'Somewhere, a {streak}-day streak is looking at the clock. It’s yours.'],
@@ -43,12 +49,29 @@ const LINES: readonly [When, string][] = [
   [pledge, 'We said we’d do this together. I’m here. Where are you?'],
   [pledge, 'Our goal is looking at me. I’m looking at you.'],
   [pledgeDone, 'I’ve done my half of today. The other half has your name on it.'],
-  [always, 'Five minutes. That’s one kettle.'],
+  [done, 'I moved over for you. Ten minutes and you’re in.'],
+  [always, 'Five minutes. You’ve spent longer choosing a font.'],
+  [always, 'This is a gentle nudge. The next one is identical.'],
+  [always, 'Do it now and be smug by dinner.'],
+  [always, 'Bare minimum accepted. Celebrated, even.'],
   [always, 'You, me, one piece each. Go.'],
   [always, 'Whatever you’re scrolling, it won’t remember you tomorrow.'],
   [always, 'Future you sent me. They’re a bit annoyed.'],
   [always, 'Quick, {name}. Learn something you can bother me with later.'],
 ];
+
+/** What somebody can answer instead of coming. */
+export const EXCUSES = ['I’m on a train', 'Life happened', 'Tomorrow. Properly.', 'I have none and feel wonderful'] as const;
+
+/** What goes with something left for a friend, for whoever has no words of their own. */
+export const LEFT_LINES = [
+  'You did it. I knew before you did.',
+  'This was waiting here all day. So was I.',
+  'If you’re reading this, the hard part is over.',
+  'Proof that you showed up. Put it next to you.',
+  'I carried this all the way here. Be impressed.',
+  'For somebody who does what they say.',
+] as const;
 
 const CHEERS: readonly string[] = [
   'I saw that. Very good. Carry on.',

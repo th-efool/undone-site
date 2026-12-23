@@ -1,14 +1,14 @@
 # Module: social
 
-Body doubling: learning next to friends. Friends, who is learning now, today's goal and streaks, nudges and cheers, shared goals.
+Body doubling: one photo a day with your friends. Whoever does their day is in it in colour, everybody else is a pencil sketch. Around it: outfits, nudges and excuses, flowers, promises, things left for each other, streaks.
 
 Work from this folder: `cd src/modules/social && claude`. Stay inside it unless a task names another path.
 Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
-- `client/`: the `/body-doubling` page (`BodyDoubling`), its sheets, and `FriendInvite` (`/friend/<code>`)
+- `client/`: the `/body-doubling` page (`BodyDoubling`); `photo/` (the picture, past prints, sharing), `Cards` (what is going on between friends), `stage/` (one person full length: dressing, nudging, giving, a friend's page), `sheets/` (streak, friends, rescue), and `FriendInvite` (`/friend/<code>`)
 - `server/`: `load` (the page), `actions` (everything people do), `sitting` (who is in the player), `activity` (days, streaks), `evening` (reminders), `people`
-- `shared/`: `contracts`, `rules` (pure), `nudges` (every line we write), `beside/` (the friend in the player's corner), `face/`
+- `shared/`: `contracts`, `rules` (pure), `photo` (who is in it, where they stand, the headline), `look` (faces, outfits, company, places and how to get them), `claims` (true or nonsense), `nudges` (every line we write), `beside/` (the friend in the player's corner), `face/`
 
 ## Entry points outside this folder (Next.js requires routes in src/app)
 - `src/app/(dashboard)/body-doubling/**`, `src/app/friend/**`, `src/app/invite/**`
@@ -19,7 +19,8 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 - Platform (shared by all modules): `src/server/infrastructure`, `src/client/components`, `src/shared/lib`, `src/shared/api`, `prisma/`.
 
 ## Design rules (the owner's, not negotiable)
-- The page is about the people: who is here, for how long, what they pulled off. Undone is not a course app: never show which lesson, video or cohort a friend is on. Home's look. No planners, rooms, hats or shops.
+- The page is the photo; everything else hangs off it. Undone is not a course app: never show which lesson, video or cohort a friend is on. Home's look. No planners, rooms or shops. Outfits are earned or given by a friend, never sold.
+- People are one finite set of drawings, `public/images/friends/people/<face>-<outfit>[-pencil].webp`: a new face or outfit needs every combination in both versions (`photo.test.ts` checks). Never generate art per user.
 - Gems are never on the page. They come up only inside `sheets/Rescue`, two taps in, when they can help right then.
 
 ## Boundary rules

@@ -1,5 +1,5 @@
 .page { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 100dvh; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; }
-.words { --face: 96px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px; padding: clamp(24px, 7vw, 120px); }
+.words { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px; padding: clamp(24px, 7vw, 120px); }
 .page h1 { margin: 0; color: inherit; font-family: var(--font-playfair-display), serif; font-size: clamp(38px, 4.6vw, 66px); font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
 .page h1 em { color: #1f2a8f; }
 .page p { max-width: 42ch; margin: 0; color: inherit; font-size: 18px; line-height: 1.55; }
@@ -7,11 +7,10 @@
 .page button:hover { background: #1f2a8f; }
 .page button:disabled { opacity: 0.6; cursor: default; }
 .page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 3px; }
-.photo { width: 100%; height: 100dvh; object-fit: cover; object-position: 50% 30%; }
+.photo > div { height: 100%; --gap: 1; }
 @media (max-width: 768px) {
-  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40dvh auto; }
-  .photo { order: -1; height: 100%; object-position: 50% 12%; }
-  .words { --face: 76px; justify-content: flex-start; gap: 16px; margin-top: -38px; padding: 0 22px 36px; }
-  .words > :first-child { box-shadow: 0 0 0 5px #fbf7f0; }
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50dvh auto; }
+  .photo { order: -1; }
+  .words { justify-content: flex-start; gap: 16px; padding: 26px 22px 36px; }
   .page button { width: 100%; }
 }

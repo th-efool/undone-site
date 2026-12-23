@@ -1,3 +1,5 @@
+import type { Company, Look, Outfit } from './look';
+
 export interface Person {
   id: string;
   name: string;
@@ -23,6 +25,12 @@ export interface Neighbour extends Person {
   week: ('done' | 'kept' | 'off')[];
   /** What they managed lately, newest first. */
   lately: { text: string; at: string }[];
+  /** How they stand in today's photo. */
+  look: Look;
+  /** When they got in. */
+  doneAt: string | null;
+  /** A friend sent flowers today. */
+  flowers: boolean;
 }
 /** What bringing a streak back takes in gems, sent only to somebody who has enough of them. */
 export interface GemOffer {
@@ -39,6 +47,14 @@ export interface Friend extends Neighbour {
   /** What a nudge would say, in the order they are offered. Empty when their day is done or they had one. */
   lines: string[];
   finished: number;
+  /** In today's photo, in colour or in pencil. Friends who have been quiet for long are not. */
+  inFrame: boolean;
+  /** What they answered to my nudge today, instead of coming. */
+  excuse: string | null;
+  /** I left something for them today. */
+  left: boolean;
+  /** I tried a true-or-nonsense on them today. */
+  teased: boolean;
   /** Their streak just broke. */
   lost: { streak: number; gems: GemOffer | null } | null;
 }
@@ -47,6 +63,14 @@ export interface Me extends Neighbour {
   extra: number;
   lost: { streak: number; piecesLeft: number; covered: boolean; gems: GemOffer | null } | null;
   code: string;
+  /** What I picked myself; `look` can differ for a day when a friend chose. */
+  own: Look;
+  /** Whether I ever picked anything. */
+  dressed: boolean;
+  /** The friend who chose what I wear today. */
+  pickedBy: Person | null;
+  /** Outfits, company and places that are mine. */
+  owned: string[];
   /** Signed in with the shared guest account. */
   guest: boolean;
 }
@@ -63,9 +87,33 @@ export interface PledgeCard {
   status: 'PROPOSED' | 'ACTIVE';
   /** I asked, and the other one has not answered yet. */
   mine: boolean;
+  days: number;
   daysLeft: number;
   me: PledgeSide;
   friend: PledgeSide;
+}
+/** Something a friend left for me. What it is stays unsent until it opens. */
+export interface Left {
+  id: string;
+  person: Person;
+  /** My day is done, or it has waited long enough. */
+  ready: boolean;
+  opened: { item: Company | null; text: string } | null;
+}
+/** True or nonsense? */
+export interface Claim {
+  id: string;
+  person: Person;
+  text: string;
+  result: { right: boolean; truth: boolean; why: string } | null;
+}
+/** The photo of a day that is over. */
+export interface Print {
+  day: string;
+  place: Look['place'];
+  people: { id: string; name: string; look: Look }[];
+  /** Everybody made it. */
+  all: boolean;
 }
 export type MomentKind = 'STREAK' | 'BIG_DAY' | 'WON_BACK' | 'FINISHED' | 'PLEDGE';
 /** Something somebody pulled off. */
@@ -97,6 +145,11 @@ export interface BodyDoubling {
   /** The latest one of everybody, newest first. */
   feats: Feat[];
   notes: Note[];
+  left: Left[];
+  claims: Claim[];
+  /** Promises we both kept: I may now pick what the other one wears. */
+  treats: { pledgeId: string; person: Person }[];
+  album: Print[];
   /** Cohorts of mine that a friend could finish with me. */
   cohorts: { id: string; title: string; open: boolean; members: string[] }[];
 }
@@ -138,4 +191,11 @@ export type SocialAction =
   | { action: 'answer-pledge'; pledgeId: string; accept: boolean }
   | { action: 'rescue'; userId?: string }
   | { action: 'goal'; goal: number }
-  | { action: 'read' };
+  | { action: 'read' }
+  | { action: 'dress'; look: Look }
+  | { action: 'treat'; pledgeId: string; outfit: Outfit }
+  | { action: 'leave'; userId: string; item: Company | null; text: string }
+  | { action: 'open'; parcelId: string }
+  | { action: 'tease'; userId: string; claim: number }
+  | { action: 'guess'; parcelId: string; truth: boolean }
+  | { action: 'excuse'; userId: string; excuse: number };

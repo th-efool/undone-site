@@ -1,6 +1,7 @@
 // The body doubling page of the dev people: friendships, streaks, who is learning now, what they pulled off, a shared goal kept and one asked.
 // Written afresh on every run, because streaks are about today. Touches the given users only.
 import { prisma } from '../src/server/infrastructure/db/postgres/client';
+import type { Look } from '../src/modules/social/shared/look';
 import { dayIn, addDays } from '../src/modules/social/shared/rules';
 
 const ZONE = 'Asia/Kolkata';
@@ -10,7 +11,8 @@ const GOAL = 3;
 type Evening = { streak: number; last: number | null; pieces: number; now?: number; gems?: number; restores?: number; extra?: number };
 
 const EVENINGS: Record<string, Evening> = {
-  guest: { streak: 3, last: 1, pieces: 1, gems: 95, restores: 1, extra: 3 },
+  // The guest is in today's photo already; Tom is the one still missing from his.
+  guest: { streak: 6, last: 0, pieces: 4, gems: 95, restores: 1, extra: 3 },
   tom: { streak: 6, last: 1, pieces: 1, gems: 135, restores: 1, extra: 2 },
   maya: { streak: 23, last: 0, pieces: 12, now: 12, gems: 210, restores: 2 },
   arjun: { streak: 14, last: 2, pieces: 0, gems: 40 },
@@ -19,6 +21,18 @@ const EVENINGS: Record<string, Evening> = {
   kai: { streak: 41, last: 0, pieces: 9, gems: 380, restores: 2 },
   ines: { streak: 2, last: 0, pieces: 3 },
   sam: { streak: 0, last: null, pieces: 0 },
+};
+/** How everybody stands in the photo. */
+const LOOKS: Record<string, Look> = {
+  guest: { face: 'glasses', outfit: 'astronaut', company: 'cat', place: 'quay' },
+  tom: { face: 'short', outfit: 'raincoat', company: null, place: 'egypt' },
+  maya: { face: 'afro', outfit: 'cape', company: null, place: 'moon' },
+  arjun: { face: 'beard', outfit: 'diver', company: null, place: 'sea' },
+  lena: { face: 'blonde', outfit: 'coat', company: null, place: 'curtain' },
+  nora: { face: 'bun', outfit: 'sailor', company: 'dog', place: 'quay' },
+  kai: { face: 'parting', outfit: 'suit', company: 'goose', place: 'moon' },
+  ines: { face: 'bob', outfit: 'dress', company: null, place: 'egypt' },
+  sam: { face: 'ginger', outfit: 'jumper', company: null, place: 'quay' },
 };
 const FRIENDS: [string, string][] = [
   ...['maya', 'arjun', 'lena', 'nora', 'kai', 'ines'].flatMap((key): [string, string][] => [['guest', key], ['tom', key]]),
@@ -34,6 +48,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
   const mine = { userId: { in: people } };
 
   await prisma.pledge.deleteMany({ where: { members: { some: mine } } });
+  await prisma.parcel.deleteMany({ where: { OR: [{ fromId: { in: people } }, { toId: { in: people } }] } });
   await prisma.nudge.deleteMany({ where: { OR: [{ fromId: { in: people } }, { toId: { in: people } }] } });
   await prisma.friendship.deleteMany({ where: { lowId: { in: people }, highId: { in: people } } });
   await prisma.notification.deleteMany({ where: { ...mine, scopeType: 'social' } });
@@ -43,7 +58,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
     const userId = ids[key];
     await prisma.socialProfile.create({
       data: {
-        userId, timezone: ZONE, friendCode: `dev-${key}`, goal: GOAL, gems, restores, extra, streak, longestStreak: Math.max(streak, 9),
+        userId, look: { ...LOOKS[key] }, timezone: ZONE, friendCode: `dev-${key}`, goal: GOAL, gems, restores, extra, streak, longestStreak: Math.max(streak, 9),
         lastDoneDay: last === null ? null : addDays(today, -last),
         // Signs of life from the future, so that they are still learning when somebody looks.
         ...(on && { learningSince: new Date(now - on * 60_000), seenAt: new Date(now + 3 * HOUR) }),
@@ -52,7 +67,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
     if (last === null) continue;
     const days = Array.from({ length: 9 }, (_, back) => ({ back, done: back >= last && back < last + Math.max(streak, 1) })).filter(({ back, done }) => (back ? done : pieces > 0));
     await prisma.activityDay.createMany({
-      data: days.map(({ back, done }) => ({ userId, day: addDays(today, -back), goal: GOAL, done, pieces: back ? GOAL : pieces, seconds: (back ? GOAL : pieces) * 200 })),
+      data: days.map(({ back, done }) => ({ userId, day: addDays(today, -back), goal: GOAL, done, pieces: back ? GOAL : pieces, seconds: (back ? GOAL : pieces) * 200, look: { ...LOOKS[key] }, ...(done && { doneAt: ago(back * 24 + 1 + (key.length % 3)) }) })),
     });
   }
 
@@ -74,9 +89,22 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
     });
   }
 
+  // Waiting for both of them: something left, a claim to see through, and a promise that was kept. Before that, outfits friends once picked.
+  const parcel = (kind: string, from: string, to: string, key: string, rest: object) => prisma.parcel.create({ data: { kind, fromId: ids[from], toId: ids[to], key, ...rest } });
+  await parcel('OUTFIT', 'maya', 'arjun', 'dev', { item: 'diver', day: addDays(today, -30), createdAt: ago(720) });
+  await parcel('OUTFIT', 'arjun', 'maya', 'dev', { item: 'cape', day: addDays(today, -30), createdAt: ago(720) });
+  for (const key of ['guest', 'tom']) {
+    await parcel('LEFT', 'maya', key, today, { item: 'gramophone', text: 'You did it. I knew before you did.' });
+    await parcel('CLAIM', 'kai', key, today, { item: '0' });
+    await prisma.pledge.create({
+      data: { createdBy: ids[key], kind: 'TIME', minutes: 15, days: 7, status: 'KEPT', endsAt: ago(1), members: { create: [{ userId: ids[key], done: 5, target: 5, completedAt: ago(20) }, { userId: ids.ines, done: 5, target: 5, completedAt: ago(20) }] } },
+    });
+  }
+
   const moments: [string, string, object, number][] = [
     ['maya', 'BIG_DAY', { minutes: 40 }, 3], ['ines', 'FINISHED', {}, 20], ['arjun', 'STREAK', { days: 14 }, 50], ['tom', 'WON_BACK', { days: 5 }, 30],
     ['lena', 'PLEDGE', { friendId: ids.maya }, 74], ['kai', 'STREAK', { days: 30 }, 264], ['guest', 'STREAK', { days: 3 }, 30],
+    ['guest', 'BIG_DAY', { minutes: 55 }, 80], ['nora', 'PLEDGE', { friendId: ids.lena }, 300],
   ];
   for (const [key, kind, data, hours] of moments) {
     await prisma.socialEvent.create({
