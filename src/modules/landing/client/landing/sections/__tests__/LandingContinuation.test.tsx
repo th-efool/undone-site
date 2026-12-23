@@ -55,7 +55,7 @@ describe('Landing sections after the film', () => {
     expect(screen.getByRole('heading', { name: 'Finish anything long, a little at a time.' })).toBeTruthy();
     for (const name of [
       'Everyone has a pile of things they meant to finish.',
-      'The best part is an hour in. By then, everyone’s left.',
+      'Two hours on black holes. Everyone’s here for it.',
       'Here, she just presses play. And it’s just what she needed.',
       'Some things stick better with friends.',
       'Good to know',
@@ -82,14 +82,18 @@ describe('Landing sections after the film', () => {
     expect(container.querySelector('#player-showcase')).not.toBeNull();
   });
 
-  it('plays the long video with the slider and jumps with the button', () => {
-    render(<GoodPartsSection />);
-    const slider = screen.getByRole('slider', { name: 'Play the long video' });
-    fireEvent.change(slider, { target: { value: '0' } });
-    expect(slider.getAttribute('aria-valuetext')).toBe('0:00:00');
-    expect(screen.getByText(/a little about me/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip to the good part' }));
-    expect(slider.getAttribute('aria-valuetext')).toBe('1:12:40');
+  it('tells the lecture and what Undone makes of it in words, in order', () => {
+    const { container } = render(<GoodPartsSection />);
+    const lines = [...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent);
+    expect(lines).toEqual([
+      'Two hours on black holes. Everyone’s here for it.',
+      'It starts with slide one. So people start to leave.',
+      'The good part is an hour in. Nobody’s left to see it.',
+      'Undone opens with the good part.',
+      'Now you want to know more. So you keep going.',
+      'And that’s the whole lecture. Everyone stayed.',
+    ]);
+    expect(screen.getByText(/a little about me|from the beginning/)).toBeTruthy();
   });
 
   it('chooses for the moment that is picked', () => {

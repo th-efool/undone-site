@@ -1,75 +1,67 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import clsx from 'clsx';
-import { Play, RotateCcw } from 'lucide-react';
+import { useMotionValueEvent, useScroll } from 'framer-motion';
 import { triggerHaptic } from '@/src/client/utils/haptics';
-import { useSweep } from '../useSweep';
-import { REEL, ROWS, clockAt } from './hall';
-import styles from './HandGoodParts.module.css';
+import { Cinema } from './Cinema';
+import type { CinemaHandle } from './Cinema';
+import { READY, TIMES } from './hall';
+import styles from './GoodPartsSection.module.css';
 
-/** What the long video had in it all along. Big enough to look at, and pushed along with a thumb. */
-const PARTS = [
-  { title: 'Standing beside a black hole', minutes: 7, image: 'day/clip-blackhole' },
-  { title: 'The storm bigger than Earth', minutes: 5, image: 'after/pick-rotten' },
-  { title: 'How far away is a star?', minutes: 6, image: 'day/clip-distance' },
-  { title: 'How a galaxy holds together', minutes: 9, image: 'after/pick-sunday' },
-  { title: 'Listening for someone else', minutes: 9, image: 'after/pick-sleep' },
-];
+const END = READY.length - 1;
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The same hall in the hand. One swipe is one scene, which plays by itself; whoever swipes ahead sees it hurry, never skip. */
 export function HandGoodParts({ id = 'good-parts', className }: { id?: string; className?: string }) {
-  const { root, value, drag } = useSweep(1, [{ to: 1, ms: 7600 }], 0);
-  const atEnd = value > 0.995;
-  const [undone, setUndone] = useState(true);
-  // Alone with the best part for a moment, then the film opens into all its good parts and everyone is back.
+  const track = useRef<HTMLElement>(null);
+  const hall = useRef<CinemaHandle>(null);
+  const play = useRef({ beat: READY[0], to: 0, frame: 0, last: 0 });
+
+  const run = useCallback(() => {
+    const at = play.current;
+    if (at.frame) return;
+    at.last = performance.now();
+    at.frame = requestAnimationFrame(function tick(time) {
+      const goal = READY[at.to];
+      const way = Math.sign(goal - at.beat);
+      const next = Math.max(1, READY.findIndex((beat) => beat > at.beat + (way > 0 ? 1e-6 : -1e-6)));
+      const pace = (READY[next] - READY[next - 1]) / TIMES[next];
+      const hurry = way < 0 || at.to > next ? 2.6 : 1;
+      const move = Math.min(Math.abs(goal - at.beat), pace * hurry * Math.min(64, Math.max(0, time - at.last)));
+      at.last = time;
+      at.beat += way * move;
+      hall.current?.paint(at.beat);
+      at.frame = at.beat === goal ? 0 : requestAnimationFrame(tick);
+    });
+  }, []);
   useEffect(() => {
-    const timer = window.setTimeout(() => setUndone(atEnd), atEnd ? 2000 : 0);
-    return () => window.clearTimeout(timer);
-  }, [atEnd]);
-  const open = atEnd && undone;
-  const scene = REEL.find(({ until }) => value < until)!;
+    const at = play.current;
+    hall.current?.paint(at.beat);
+    return () => { cancelAnimationFrame(at.frame); at.frame = 0; };
+  }, []);
+
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  useMotionValueEvent(scrollYProgress, 'change', (p) => {
+    if (still()) return;
+    play.current.to = Math.min(END, Math.max(0, Math.round(p * END)));
+    run();
+  });
+
+  const step = (by: 1 | -1) => {
+    const at = play.current;
+    const next = Math.min(END, Math.max(0, at.to + by));
+    triggerHaptic('light');
+    if (still()) { at.to = next; at.beat = READY[next]; hall.current?.paint(at.beat); return; }
+    const node = track.current!;
+    window.scrollTo({ top: node.getBoundingClientRect().top + window.scrollY + (next / END) * (node.offsetHeight - window.innerHeight), behavior: 'smooth' });
+  };
 
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
-      <div ref={root} data-stop="" className={styles.hall} data-undone={open || undefined} style={{ '--t': value } as CSSProperties}>
-        <div className={styles.copy}>
-          <h2 id={`${id}-heading`} data-on={!open || undefined}>The best part is an hour in. <em>By then, everyone’s left.</em></h2>
-          <p data-on={open || undefined}>So start <em>at the good part.</em></p>
-        </div>
-
-        <div className={styles.seats} aria-hidden="true">
-          {ROWS.map((row, line) => (
-            <div key={line} style={{ '--line': line } as CSSProperties}>
-              {row.slice(0, 7 - line * 2).map(({ who, goes, side }, seat) => (
-                <span key={seat} data-gone={(!open && value > goes) || undefined} style={{ '--who': who, '--side': side, '--late': `${((seat * 5 + line * 3) % 11) * 70}ms` } as CSSProperties}><i /><b /></span>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.screen} aria-hidden="true">
-          <i style={{ backgroundImage: `url(/images/landing/day/${scene.image}.webp)` }} />
-          <p>{scene.says}</p>
-        </div>
-        <ul className={styles.rail} tabIndex={open ? 0 : -1} aria-label="The good parts" aria-hidden={!open}>
-          {PARTS.map(({ title, minutes, image }, index) => (
-            <li key={title} style={{ backgroundImage: `url(/images/landing/${image}.webp)`, '--n': index } as CSSProperties}>
-              <Play fill="currentColor" aria-hidden="true" /><b>{title}</b>{minutes} min
-            </li>
-          ))}
-        </ul>
-
-        <div className={styles.dock}>
-          <div data-on={!open || undefined}>
-            <span>{clockAt(value)}</span>
-            <input type="range" min={0} max={100} value={Math.round(value * 100)} onChange={(event) => drag(Number(event.target.value) / 100)} disabled={open} aria-label="Play the long video" aria-valuetext={clockAt(value)} />
-          </div>
-          <button type="button" onClick={() => { triggerHaptic('light'); if (open) drag(0); else { drag(1); setUndone(true); } }}>
-            {open ? <><RotateCcw aria-hidden="true" />Watch it the long way</> : <><Play fill="currentColor" aria-hidden="true" />Skip to the good part</>}
-          </button>
-        </div>
-      </div>
+    <section ref={track} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.hand, className)} style={{ '--beats': END } as CSSProperties}>
+      {READY.map((beat, index) => <span key={beat} data-stop="" className={styles.anchor} style={{ '--rest': index } as CSSProperties} aria-hidden="true" />)}
+      <Cinema ref={hall} id={id} onStep={step} />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { ChoosingSection, DayStorySection, GoodPartsSection, NeighboursSection, PileSection } from '..';
 import { BEATS, beatAt, pieceBeat, restOf } from '../DayStorySection/beats';
@@ -63,13 +63,12 @@ describe('landing sections held upright', () => {
     expect(first.hasAttribute('data-played')).toBe(true);
   });
 
-  it('goes from the good parts to the long video and skips back', () => {
-    vi.useFakeTimers();
-    render(<GoodPartsSection />);
-    const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-    press(/the long way/i);
-    act(() => { vi.advanceTimersByTime(10); });
-    press(/skip to the good part/i);
-    expect(screen.getByRole('button', { name: /the long way/i })).toBeTruthy();
+  it('goes through the lecture with arrows when motion is off', () => {
+    hold(true);
+    const { container } = render(<GoodPartsSection />);
+    const said = () => container.querySelector('h2[data-on], h2 ~ p[data-on]')!.textContent;
+    expect(said()).toMatch(/Everyone’s here/);
+    for (let n = 0; n < 3; n += 1) fireEvent.click(screen.getByRole('button', { name: 'On in the lecture' }));
+    expect(said()).toMatch(/Undone opens/);
   });
 });

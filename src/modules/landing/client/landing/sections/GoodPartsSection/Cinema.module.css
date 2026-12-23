@@ -1,0 +1,111 @@
+/* --u is one pixel of a 1440 by 900 design; upright, of a 390 by 720 one. --y* are the places the two designs do not share. */
+.hall { --u: min(100vw / 1440, 100svh / 900); --out: cubic-bezier(0.16, 1, 0.3, 1); --gold: #eeb33b; --cream: #fbf3e2; --ink: #0b1640;
+  --open: 0.36; --size: 46; --wide: 700; --screen-y: 158; --bar-from: 572; --bar-to: 180; --phone-y: 221; --phone-w: 262; --phone-h: calc(516 * var(--u) + var(--spare) * 0.5); --spare: calc(100svh - 900 * var(--u)); --drop: calc(var(--spare) * 0.2);
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 42%, #4a2036, #241026 58%, #12091a); color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; isolation: isolate; }
+.hall p, .hall h2 { margin: 0; color: inherit; }
+
+/* ---------- the words, always in the same place ---------- */
+.copy { position: absolute; z-index: 5; top: calc(26 * var(--u) + var(--drop)); right: 0; left: 0; }
+.hall .copy h2, .hall .copy p { position: absolute; inset: 0 0 auto; font: 500 calc(var(--size) * var(--u))/1.13 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; white-space: nowrap; opacity: 0; transform: translateY(calc(14 * var(--u))); transition: opacity 0.25s, transform 0.4s; }
+.hall .copy [data-on] { opacity: 1; transform: none; transition: opacity 0.4s 0.18s, transform 0.7s var(--out) 0.18s; }
+.copy em { display: block; color: #ffc64f; }
+
+/* ---------- the first showing ---------- */
+.screen { position: absolute; top: calc(var(--screen-y) * var(--u) + var(--drop)); left: 50%; width: calc(var(--wide) * var(--u)); aspect-ratio: 16 / 9; border-radius: calc(8 * var(--u)); background: #000; box-shadow: 0 0 calc(130 * var(--u)) rgb(255 214 150 / 26%); transform: translateX(-50%); }
+.screen i { position: absolute; inset: 0; border-radius: inherit; background: center / cover; transition: opacity 0.5s; }
+.hall .screen p { position: absolute; right: 0; bottom: calc(22 * var(--u)); left: 0; width: fit-content; max-width: 88%; margin: 0 auto; padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: calc(6 * var(--u)); background: rgb(0 0 0 / 80%); color: #fff; font-weight: 600; font-size: calc(22 * var(--u)); line-height: 1.3; text-align: center; }
+.hall .screen [data-title] { inset: 0; display: grid; align-content: center; text-wrap: balance; gap: calc(12 * var(--u)); width: auto; max-width: none; border-radius: calc(8 * var(--u)); background: #10131f; font: 500 calc(42 * var(--u))/1.15 var(--font-playfair-display), Georgia, serif; }
+.screen small { color: #aab3cb; font: 600 calc(19 * var(--u))/1 var(--font-manrope-next), sans-serif; }
+
+/* ---------- the curtain ---------- */
+.curtain { position: absolute; z-index: 1; top: calc(-6 * var(--u)); bottom: 0; left: 0; width: calc(50% + 1px); background: url('/images/landing/after/curtain.webp') 0 0 / 200% 100%; transform: scaleX(calc(var(--open) + (1 - var(--open)) * var(--curtain, 0))); transform-origin: 0 50%; filter: brightness(calc(0.72 + 0.28 * var(--curtain, 0))); }
+.curtain + .curtain { right: 0; left: auto; background-position-x: 100%; transform-origin: 100% 50%; }
+/* The lamp of the house: the edges stay dark, and once the curtain is down it finds the phone. */
+.light { position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse 46% 74% at 50% 48%, transparent 30%, rgb(18 6 22 / 74%) 100%), linear-gradient(rgb(18 6 22 / 78%), transparent 34%); opacity: calc(0.4 + 0.6 * var(--curtain, 0)); }
+
+/* ---------- the lecture as one bar, then in parts ---------- */
+.bar { position: absolute; z-index: 4; top: calc((var(--bar-from) + (var(--bar-to) - var(--bar-from)) * var(--cut, 0)) * var(--u) + var(--drop)); left: 50%; width: calc(var(--wide) * var(--u)); transform: translateX(-50%); font-weight: 700; font-size: calc(16 * var(--u)); font-variant-numeric: tabular-nums; }
+.bar > div { position: relative; display: flex; gap: calc(var(--cut, 0) * 5 * var(--u)); height: calc((7 + 5 * var(--cut, 0)) * var(--u)); }
+.bar > div::before { position: absolute; z-index: 1; inset: 0; border-radius: 99px; background: #e5352b; opacity: calc(1 - var(--cut, 0) * 1.6); transform: scaleX(var(--t, 0)); transform-origin: 0 50%; content: ''; }
+.bar i { flex: 1; border-radius: calc(4 * var(--u) * var(--cut, 0)); background: rgb(255 255 255 / 32%); transition: background 0.35s; }
+.bar i:first-child { border-radius: 99px 0 0 99px; }
+.bar i:last-child { border-radius: 0 99px 99px 0; }
+.bar i[data-seen] { background: var(--gold); }
+.bar i[data-now] { background: #fff; box-shadow: 0 0 calc(16 * var(--u)) #ffd98a; }
+.bar span { position: absolute; top: calc(100% + 9 * var(--u)); line-height: 1; }
+.tag { left: calc(var(--tag, 0) * 100%); transform: translateX(calc(var(--tag, 0) * -100%)); }
+.hall[data-second] .tag { transition: left 0.5s var(--out), transform 0.5s var(--out); }
+.end { right: 0; opacity: calc(0.6 - var(--cut, 0)); }
+.bar small { position: absolute; bottom: calc(100% + 6 * var(--u)); left: 0; color: #ffe2a6; font: 700 calc(25 * var(--u))/1 var(--font-caveat-next), cursive; white-space: nowrap; opacity: calc(var(--cut, 0) * 3 - 2); }
+
+/* ---------- the second showing ---------- */
+.phone { position: absolute; z-index: 2; top: calc(var(--phone-y) * var(--u) + var(--drop)); left: 50%; box-sizing: border-box; width: calc(var(--phone-w) * var(--u)); height: var(--phone-h); overflow: hidden; border: calc(7 * var(--u)) solid #14151c; border-radius: calc(36 * var(--u)); background: #000; box-shadow: 0 0 0 calc(1.5 * var(--u)) #55586a, 0 calc(20 * var(--u)) calc(60 * var(--u)) rgb(0 0 0 / 60%), 0 0 calc(110 * var(--u)) rgb(255 214 150 / 42%); transform: translate(-50%, calc((1 - var(--rise, 0)) * 700 * var(--u))) rotate(calc((1 - var(--rise, 0)) * -9deg)); visibility: hidden; }
+.hall[data-second] .phone { visibility: visible; }
+.reel { height: 100%; transform: translateY(calc(var(--reel, 0) * -100%)); }
+.reel article { position: relative; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; height: 100%; padding: 0 calc(16 * var(--u)) calc(var(--foot, 34) * var(--u)); background: center / cover; isolation: isolate; }
+.reel article::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(4 4 14 / 55%), transparent 24%, transparent 42%, rgb(4 4 14 / 92%) 80%); content: ''; }
+.hall .says { margin-bottom: calc(13 * var(--u)); color: #fff; font-weight: 700; font-size: calc(17.5 * var(--u)); line-height: 1.3; text-align: center; text-wrap: balance; text-shadow: 0 1px 6px #000; }
+.hall .title { display: flex; align-items: baseline; justify-content: space-between; gap: calc(8 * var(--u)); font: 500 calc(18.5 * var(--u))/1.15 var(--font-playfair-display), Georgia, serif; }
+.title span { flex: none; color: #c8cbd8; font: 600 calc(12.5 * var(--u))/1 var(--font-manrope-next), sans-serif; }
+.reel article > i { height: calc(4 * var(--u)); margin-top: calc(11 * var(--u)); overflow: hidden; border-radius: 9px; background: rgb(255 255 255 / 28%); }
+.reel article > i::after { display: block; height: 100%; background: #5430ff; transform: scaleX(0.06); transform-origin: 0 50%; content: ''; }
+.reel article > i[data-run]::after { animation: run 40s linear both; }
+@keyframes run { from { transform: scaleX(0.06); } }
+.head { position: absolute; top: calc(12 * var(--u)); right: calc(12 * var(--u)); left: calc(12 * var(--u)); display: flex; align-items: center; justify-content: space-between; }
+.head > svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+.head b { display: flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(11 * var(--u)); border-radius: 99px; background: rgb(32 35 43 / 86%); font-weight: 700; font-size: calc(13 * var(--u)); line-height: 1; }
+.head b svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+
+/* ---------- the audience ---------- */
+.seats { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
+.seats div { --w: calc((126 + var(--line) * 44) * var(--u)); position: absolute; bottom: calc((66 - var(--line) * 82) * var(--u)); left: 50%; display: flex; gap: calc(var(--w) * 0.05); transform: translateX(-50%); filter: brightness(calc(0.7 - var(--line) * 0.1)); transition: filter 1s; }
+.hall[data-second] .seats div { filter: brightness(calc(0.98 - var(--line) * 0.08)); }
+.seats span { position: relative; flex: none; width: var(--w); aspect-ratio: 251 / 281; }
+.seats i, .seats b { position: absolute; inset: 0; background: url('/images/landing/after/audience.webp') calc(var(--who) / 11 * 100%) 0 / 1200% 100%; }
+/* The person is the top of the picture, the seat always stays. */
+.seats i { clip-path: inset(-20% -20% 42% -20%); transition: transform 0.7s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.25s; }
+.seats b { background-position-x: 100%; }
+.seats span[data-gone] i { opacity: 0; transform: translate(calc(var(--side) * 95%), -8%); transition: transform 0.9s cubic-bezier(0.4, -0.3, 0.7, 0.5), opacity 0.35s 0.5s; }
+/* At the end they cannot sit still. */
+.hall[data-beat='5'] .seats i { animation: hop 0.5s ease-in-out var(--late) 6 alternate; }
+@keyframes hop { to { transform: translateY(-9%); } }
+
+/* ---------- what they say ---------- */
+.hall .leaving, .asks { position: absolute; z-index: 6; box-sizing: border-box; border: 0; border-radius: calc(26 * var(--u)); background: var(--cream); color: var(--ink); font: 700 calc(24 * var(--u))/1.2 var(--font-manrope-next), sans-serif; text-align: center; text-wrap: balance; }
+.leaving::after, .asks::after { position: absolute; top: calc(100% - 1px); left: 50%; width: calc(24 * var(--u)); height: calc(26 * var(--u)); background: inherit; clip-path: polygon(0 0, 100% 0, 20% 100%); content: ''; }
+.hall .leaving { bottom: calc(var(--leave-y, 226) * var(--u)); padding: calc(12 * var(--u)) calc(20 * var(--u)); font-size: calc(20 * var(--u)); opacity: 0; transform: translateY(calc(16 * var(--u))) scale(0.7); transition: opacity 0.2s, transform 0.3s; }
+.hall .leaving[data-side='left'] { left: calc(50% - var(--leave-x, 610) * var(--u)); }
+.hall .leaving[data-side='right'] { right: calc(50% - var(--leave-x, 610) * var(--u)); }
+.hall .leaving[data-on] { opacity: 1; transform: none; transition: opacity 0.2s, transform 0.5s cubic-bezier(0.16, 1.5, 0.4, 1); }
+/* Asked, it grows out of someone’s head; answered, it flies into the phone and the next bit comes up. */
+.asks { --in: min(var(--q), 1); --go: max(var(--q) - 1, 0); --way: 1; bottom: calc(var(--ask-y, 280) * var(--u)); left: calc(50% - var(--ask-x, 520) * var(--u)); max-width: calc(300 * var(--u)); padding: calc(20 * var(--u)) calc(28 * var(--u)) calc(21 * var(--u)); font-size: calc(29 * var(--u)); opacity: calc(var(--in) * 3 * (1 - var(--go))); transform: translate(calc(var(--go) * var(--way) * var(--fly, 260) * var(--u)), calc((1 - var(--in)) * 60 * var(--u) - var(--go) * 40 * var(--u))) scale(calc((0.4 + 0.6 * var(--in)) * (1 - var(--go) * 0.75))); transform-origin: 50% 100%; box-shadow: 0 calc(12 * var(--u)) calc(34 * var(--u)) rgb(0 0 0 / 40%); cursor: pointer; pointer-events: none; -webkit-tap-highlight-color: transparent; }
+.asks[data-side='right'] { --way: -1; right: calc(50% - var(--ask-x, 520) * var(--u)); left: auto; }
+.asks[data-side='right']::after { clip-path: polygon(0 0, 100% 0, 80% 100%); }
+.asks[data-on] { pointer-events: auto; }
+.asks[data-last] { background: var(--gold); cursor: default; }
+.asks:focus-visible, .steps button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.steps { display: none; }
+
+/* ---------- held upright ---------- */
+@media (max-aspect-ratio: 11/10) {
+  .hall { --u: min(100vw / 390, 100svh / 720); --spare: calc(100svh - 720 * var(--u)); --drop: 0px; --open: 0.13; --size: 28.5; --wide: 390; --screen-y: 168; --bar-from: 412; --bar-to: 142; --phone-y: 184; --phone-w: 248; --phone-h: calc(394 * var(--u) + var(--spare) * 0.85); --foot: 78; --ask-y: 156; --ask-x: 181; --fly: 90; --leave-y: 226; --leave-x: 181; }
+  .light { background: radial-gradient(ellipse 90% 66% at 50% 46%, transparent 40%, rgb(18 6 22 / 74%) 100%), linear-gradient(rgb(18 6 22 / 82%), transparent 32%); }
+  .copy { top: calc(26 * var(--u) + env(safe-area-inset-top, 0px)); }
+  .screen { border-radius: 0; }
+  .bar { width: calc(350 * var(--u)); }
+  .hall .screen p { font-size: calc(17 * var(--u)); }
+  .hall .screen [data-title] { font-size: calc(28 * var(--u)); }
+  .screen small { font-size: calc(15 * var(--u)); }
+  .bar small { font-size: calc(21 * var(--u)); }
+  .seats div { --w: calc((92 + var(--line) * 38) * var(--u)); bottom: calc((92 - var(--line) * 74) * var(--u)); }
+  .hall .leaving { font-size: calc(17 * var(--u)); }
+  .asks { max-width: calc(200 * var(--u)); padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(15 * var(--u)); font-size: calc(21 * var(--u)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hall { position: relative; }
+  .hall *, .hall *::before, .hall *::after { transition: none !important; animation: none !important; }
+  .steps { position: absolute; z-index: 7; right: calc(20 * var(--u)); bottom: calc(20 * var(--u)); display: flex; gap: 8px; }
+  .steps button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); color: var(--ink); }
+}
