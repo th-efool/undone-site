@@ -53,6 +53,7 @@ export class ChunkProgressService {
     return currentStatus || 'NOT_STARTED';
   }
 
+  /** `firstTime` is true only when this write completed a piece that was never completed before. */
   static async recordProgress(input: UpdateChunkProgressInput) {
     const {
       userId,
@@ -110,7 +111,7 @@ export class ChunkProgressService {
       }
 
       // Retained chunk progress is canonical in Mongo; Home derives lesson completion from retained chunk progress.
-      return updatedProgress;
+      return { progress: updatedProgress, firstTime: isNewlyCompleted && !existing?.completedAt };
     } catch (err) {
       if (err instanceof ProgressStorageError) {
         throw err;
@@ -122,9 +123,9 @@ export class ChunkProgressService {
 
   static async recordProgressBatch(
     inputs: UpdateChunkProgressInput[]
-  ): Promise<{ count: number; completedIds: string[] }> {
+  ): Promise<{ count: number; completedIds: string[]; firstTimeIds: string[] }> {
     if (!inputs.length) {
-      return { count: 0, completedIds: [] };
+      return { count: 0, completedIds: [], firstTimeIds: [] };
     }
 
     if (!process.env.MONGODB_URI) {
@@ -152,7 +153,7 @@ export class ChunkProgressService {
 
       const uniqueInputs = Array.from(deduplicated.values());
       if (!uniqueInputs.length) {
-        return { count: 0, completedIds: [] };
+        return { count: 0, completedIds: [], firstTimeIds: [] };
       }
 
       await connectToMongoDB();
@@ -178,6 +179,7 @@ export class ChunkProgressService {
 
       const operations = [];
       const completedIds: string[] = [];
+      const firstTimeIds: string[] = [];
 
       for (const input of uniqueInputs) {
         const existing = existingMap.get(input.chunkId);
@@ -197,6 +199,7 @@ export class ChunkProgressService {
 
         if (isNewlyCompleted) {
           completedIds.push(input.chunkId);
+          if (!existing?.completedAt) firstTimeIds.push(input.chunkId);
         }
 
         operations.push({
@@ -224,7 +227,7 @@ export class ChunkProgressService {
         await UserChunkProgress.bulkWrite(operations, { ordered: false });
       }
 
-      return { count: operations.length, completedIds };
+      return { count: operations.length, completedIds, firstTimeIds };
     } catch (err) {
       if (err instanceof ProgressStorageError) {
         throw err;

@@ -17,6 +17,7 @@ const f = vi.hoisted(() => {
     recordProgress: vi.fn(),
     recordProgressBatch: vi.fn(),
     ProgressStorageError,
+    recordLearning: vi.fn(),
   };
 });
 
@@ -42,6 +43,9 @@ vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
     recordProgressBatch: (...args: unknown[]) => f.recordProgressBatch(...args),
   },
 }));
+
+vi.mock('@/src/modules/social/server/activity', () => ({ recordLearning: (...args: unknown[]) => f.recordLearning(...args) }));
+vi.mock('@/src/modules/social/server/session', () => ({ timeZoneOf: async () => 'Asia/Kolkata' }));
 
 import { POST } from '../route';
 
@@ -97,11 +101,11 @@ describe('POST /api/progress/chunk', () => {
       f.lessonFindFirst.mockResolvedValue({
         chunks: [{ id: 'c1' }],
       });
-      f.recordProgress.mockResolvedValue({
+      f.recordProgress.mockResolvedValue({ firstTime: false, progress: {
         chunkId: 'c1',
         status: 'IN_PROGRESS',
         watchedSeconds: 10,
-      });
+      } });
 
       const res = await POST(
         makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 10, totalSeconds: 100 })
@@ -119,6 +123,35 @@ describe('POST /api/progress/chunk', () => {
         totalSeconds: 100,
         forceStatus: undefined,
       });
+    });
+  });
+
+  describe('today’s light', () => {
+    const finish = () => POST(makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 9000, totalSeconds: 9000 }));
+    beforeEach(() => {
+      f.lessonFindFirst.mockResolvedValue({ chunks: [{ id: 'c1' }] });
+      f.recordProgress.mockResolvedValue({ firstTime: true, progress: { chunkId: 'c1', status: 'COMPLETED' } });
+    });
+
+    it('counts a piece for half an hour at most', async () => {
+      f.recordLearning.mockResolvedValue(null);
+      await finish();
+      expect(f.recordLearning).toHaveBeenCalledWith(expect.objectContaining({ pieces: 1, seconds: 1800 }));
+    });
+
+    it('keeps the progress when today cannot be counted', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      f.recordLearning.mockRejectedValue(new Error('social tables missing'));
+      const response = await finish();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ success: true, day: null });
+    });
+
+    it('counts for the guest account too', async () => {
+      f.auth.mockResolvedValue({ user: { id: 'guest', email: 'guest@undone.com' } });
+      f.recordLearning.mockResolvedValue(null);
+      expect((await finish()).status).toBe(200);
+      expect(f.recordLearning).toHaveBeenCalledWith(expect.objectContaining({ userId: 'guest', pieces: 1 }));
     });
   });
 
@@ -148,6 +181,7 @@ describe('POST /api/progress/chunk', () => {
       f.recordProgressBatch.mockResolvedValue({
         count: 1,
         completedIds: [],
+        firstTimeIds: [],
       });
 
       const res = await POST(
@@ -164,7 +198,9 @@ describe('POST /api/progress/chunk', () => {
         success: true,
         count: 1,
         completed: [],
+        day: null,
       });
+      expect(f.recordLearning).not.toHaveBeenCalled();
       expect(f.recordProgressBatch).toHaveBeenCalledWith([
         {
           userId: 'user-1',
@@ -216,7 +252,11 @@ describe('POST /api/progress/chunk', () => {
       f.recordProgressBatch.mockResolvedValue({
         count: 2,
         completedIds: ['c1'],
+        firstTimeIds: ['c1'],
       });
+
+      const day = { justLit: true, streak: 4, left: 0, message: 'Your light is on. Day 4.' };
+      f.recordLearning.mockResolvedValue(day);
 
       const res = await POST(
         makeRequest({
@@ -233,7 +273,10 @@ describe('POST /api/progress/chunk', () => {
         success: true,
         count: 2,
         completed: ['c1'],
+        day,
       });
+      // Only the piece finished for the first time counts towards today.
+      expect(f.recordLearning).toHaveBeenCalledExactlyOnceWith({ userId: 'user-1', timeZone: 'Asia/Kolkata', cohortId: 'co1', pieces: 1, seconds: 100 });
       expect(f.recordProgressBatch).toHaveBeenCalledWith([
         {
           userId: 'user-1',

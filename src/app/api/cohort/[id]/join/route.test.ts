@@ -14,7 +14,15 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   join: vi.fn(),
   findCohort: vi.fn(),
+  allowed: vi.fn(),
+  codeWorks: vi.fn(),
+  accept: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
+vi.mock('next/cache', () => ({ revalidateTag: mocks.revalidateTag, unstable_cache: (run: unknown) => run }));
+vi.mock('@/src/modules/cohort/server/cohort/inviteLink.service', () => ({ isInviteCode: mocks.codeWorks }));
+vi.mock('@/src/modules/cohort/server/cohort/cohortInvitation.service', () => ({ acceptCohortInvitation: mocks.accept }));
+vi.mock('@/src/modules/social/server/actions', () => ({ friendsAround: async () => [{ id: 'maya', name: 'Maya', image: null, member: true }, { id: 'jo', name: 'Jo', image: null, member: false }] }));
 
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: mocks.auth }));
 vi.mock('@/src/server/infrastructure/db/mongodb/client', () => ({ connectToMongoDB: mocks.connect }));
@@ -28,7 +36,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   },
 }));
 vi.mock('@/src/modules/cohort/server/cohort/cohortAccessPolicy', () => ({
-  canEnrollCohort: () => ({ allowed: true }),
+  canEnrollCohort: mocks.allowed,
 }));
 
 import { DELETE, POST } from './route';
@@ -48,6 +56,7 @@ beforeEach(() => {
     community: { id: 'comm-systems', chatEnabled: true },
   });
   mocks.join.mockResolvedValue({ role: 'EXPLORER' });
+  mocks.allowed.mockReturnValue({ allowed: true });
 });
 
 const params = () => ({ params: Promise.resolve({ id: 'systems' }) });
@@ -96,5 +105,39 @@ describe('cohort subscription removal and join', () => {
     );
     expect(mocks.join).toHaveBeenCalledOnce();
     expect(getCachedCohortMember('systems', 'learner')).toEqual({ isMember: true, role: 'EXPLORER' });
+  });
+
+  it('refreshes the learners count at once, and tells who else is there', async () => {
+    const body = await (await POST(new Request('http://localhost'), params())).json();
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('cohort:systems', { expire: 0 });
+    expect(body).toMatchObject({ enrolled: true, chatEnabled: true, friends: [{ name: 'Maya' }] });
+    expect(body.friends).toHaveLength(1);
+  });
+
+  describe('an invite-only cohort', () => {
+    const ask = (body: object) => POST(new Request('http://localhost', { method: 'POST', body: JSON.stringify(body) }), params());
+    beforeEach(() => {
+      mocks.allowed.mockReturnValue({ allowed: false, reason: 'requires_invitation' });
+      mocks.findCohort.mockResolvedValue({ id: 'systems', creatorId: 'creator-1', isPublished: true, visibility: 'INVITE_ONLY', community: null });
+    });
+
+    it('stays shut without a link, or with one that was turned off', async () => {
+      mocks.codeWorks.mockResolvedValue(false);
+      expect((await ask({})).status).toBe(403);
+      expect((await ask({ inviteCode: 'old' })).status).toBe(403);
+      expect(mocks.join).not.toHaveBeenCalled();
+    });
+
+    it('opens with its own link', async () => {
+      mocks.codeWorks.mockResolvedValue(true);
+      expect((await ask({ inviteCode: 'good' })).status).toBe(200);
+      expect(mocks.codeWorks).toHaveBeenCalledWith('systems', 'good');
+      expect(mocks.join).toHaveBeenCalledOnce();
+    });
+
+    it('checks a single-use token against this cohort', async () => {
+      await ask({ invitationToken: 'token' });
+      expect(mocks.accept).toHaveBeenCalledWith(expect.objectContaining({ rawToken: 'token', cohortId: 'systems' }));
+    });
   });
 });

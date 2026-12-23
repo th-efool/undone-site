@@ -199,8 +199,8 @@ export async function materializeLearnerCohort(
       throw new Error('CANNOT_DOWNGRADE_PUBLIC_COHORT: A publicly published cohort cannot be downgraded to private activation.');
     }
 
-    // Upgrade promotion: Private activation can be upgraded to public publish
-    if (delivery.mode === 'public_publish' && existing.visibility === 'PRIVATE') {
+    // Upgrade promotion: a private or invite-only cohort can be published
+    if (delivery.mode === 'public_publish' && existing.visibility !== 'PUBLIC') {
       await tx.cohort.update({
         where: { id: existing.id },
         data: {

@@ -6,6 +6,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
 const cohortSelect = {
   id: true,
+  visibility: true,
   title: true,
   subtitle: true,
   description: true,

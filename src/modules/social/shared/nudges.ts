@@ -1,0 +1,91 @@
+/**
+ * What Undone writes when friends poke each other, and what it says itself. The sender picks nothing but the person;
+ * the line is chosen from what is true about both. `{name}` is whoever gets it.
+ */
+export interface NudgeFacts {
+  /** The streak that ends tonight if they do nothing. */
+  streak: number;
+  /** Days since their last one that counted, 0 when that was yesterday or never. */
+  away: number;
+  /** Pieces still missing today. */
+  left: number;
+  /** The hour where they are. */
+  hour: number;
+  /** The sender has done today's goal. */
+  senderDone: boolean;
+  /** Both share a goal, and they have not done today’s part. */
+  pledge: boolean;
+}
+
+type When = (facts: NudgeFacts) => boolean;
+const streak: When = (facts) => facts.streak >= 2;
+const late: When = (facts) => facts.hour >= 20;
+const done: When = (facts) => facts.senderDone;
+const away: When = (facts) => facts.away >= 2;
+const pledge: When = (facts) => facts.pledge;
+const pledgeDone: When = (facts) => facts.pledge && facts.senderDone;
+const always: When = () => true;
+
+const LINES: readonly [When, string][] = [
+  [streak, 'Your {streak}-day streak called. It asked if you’re OK.'],
+  [streak, 'I’ve told people about your {streak} days. Please don’t make this awkward.'],
+  [streak, 'Somewhere, a {streak}-day streak is looking at the clock. It’s yours.'],
+  [streak, 'Day {next} is {left} away. You’ve done harder things before breakfast.'],
+  [streak, '{streak} days in a row, {name}. We’re not stopping on a day like this.'],
+  [late, 'There’s still time. I checked. Twice.'],
+  [late, 'One piece before bed. Your pillow can wait five minutes.'],
+  [late, 'It’s late and you haven’t learned a thing today. I notice these things.'],
+  [done, 'I’ve done mine. I’m not saying anything. I’m just saying.'],
+  [done, 'I did mine and now I’m unbearable about it. Come and join me.'],
+  [away, 'You stopped right before the good part. How do you sleep?'],
+  [away, 'No speech. One small piece today, and you’re back.'],
+  [away, 'We kept your seat warm. It’s getting weird. Please come back.'],
+  [pledge, 'We said we’d do this together. I’m here. Where are you?'],
+  [pledge, 'Our goal is looking at me. I’m looking at you.'],
+  [pledgeDone, 'I’ve done my half of today. The other half has your name on it.'],
+  [always, 'Five minutes. That’s one kettle.'],
+  [always, 'You, me, one piece each. Go.'],
+  [always, 'Whatever you’re scrolling, it won’t remember you tomorrow.'],
+  [always, 'Future you sent me. They’re a bit annoyed.'],
+  [always, 'Quick, {name}. Learn something you can bother me with later.'],
+];
+
+const CHEERS: readonly string[] = [
+  'I saw that. Very good. Carry on.',
+  'Look at you, finishing things.',
+  'Standing ovation. I’m alone in my kitchen, but still.',
+  'You did it again. At this point it’s just who you are.',
+  'I’m telling everyone. I hope that’s fine.',
+];
+const STREAK_CHEERS: readonly string[] = [
+  '{streak} days in a row. Do you even know how to stop?',
+  'Day {streak}. I’m running out of ways to be impressed.',
+];
+
+/** What a cheer says. */
+export function cheerLine(streakDays: number, seed: number): string {
+  const lines = streakDays >= 3 ? [...STREAK_CHEERS, ...CHEERS] : CHEERS;
+  return lines[seed % lines.length].replace('{streak}', String(streakDays));
+}
+
+const count = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
+const fill = (line: string, facts: NudgeFacts, name: string) =>
+  line.replace('{streak}', String(facts.streak)).replace('{next}', String(facts.streak + 1)).replace('{left}', count(facts.left, 'piece')).replace('{name}', name);
+
+/** Everything that fits, the most personal first, turned so that it is not the same line every day. */
+export function nudgeLines(facts: NudgeFacts, name: string, seed: number): string[] {
+  const fitting = LINES.filter(([when]) => when(facts));
+  const personal = fitting.filter(([when]) => when !== always);
+  const turned = <T,>(list: T[]) => list.map((_, index) => list[(index + seed) % list.length]);
+  return [...turned(personal), ...turned(fitting.filter(([when]) => when === always))].map(([, line]) => fill(line, facts, name));
+}
+
+/** The evening reminder, from Undone itself. */
+export function reminder({ streak: days, left, friend }: { streak: number; left: number; friend: string | null }, seed: number): string {
+  const pieces = count(left, 'piece');
+  const lines = [
+    ...(friend ? [`You and ${friend} are in this together. ${pieces} to go for your half of today.`, `${friend} is counting on you tonight. ${pieces}, and you’re even.`] : []),
+    ...(days >= 2 ? [`${pieces} between you and day ${days + 1}.`, `Your ${days} days are still safe. ${pieces} keeps them that way.`] : []),
+  ];
+  return lines.length ? lines[seed % lines.length] : `${pieces} and today counts.`;
+}

@@ -2,6 +2,12 @@
 
 > Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
 
+## Who gets in, and joining
+
+- `PUBLIC`: listed, anybody joins. `PRIVATE`: only its creator. `INVITE_ONLY`: whoever has `/invite/<code>`. Making the link (`server/cohort/inviteLink.service.ts`) turns a private cohort invite-only; turning it off makes it private again and keeps everybody who is in. Only creators and moderators ever receive the code.
+- `/invite/<code>` shows the whole path, signed in or not, but no pieces. `POST /api/cohort/<id>/join` takes the code; `enrolment.service.ts#enrolLearner` adds the member and refreshes the cached learners count at once.
+- After joining, `JoinedDialog` says who is in there and opens two doors: the first piece and the group chat (`/message?community=<cohortId>`). Publishing creates that chat (`delivery.adapter.ts`).
+
 ## Play playback & screen architecture
 
 - `src/app/(dashboard)/play/page.tsx`: Route entry for `/play`. Parses feed query parameters (`cohortId`, `lessonId`, `chunkId`, `channel`), mounts `FeedProvider`, delegates conditionally to `PlayScreen` (desktop) and `PlayMobile` (mobile viewports).

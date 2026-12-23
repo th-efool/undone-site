@@ -39,8 +39,8 @@ describe('thumbnailResolver utility', () => {
     const res1 = resolveItemThumbnail(item1, 0);
     const res2 = resolveItemThumbnail(item2, 1);
 
-    expect(res1).toBe('https://img.youtube.com/vi/abc1234/1.jpg');
-    expect(res2).toBe('https://img.youtube.com/vi/abc1234/2.jpg');
+    expect(res1).toBe('https://i.ytimg.com/vi/abc1234/1.jpg');
+    expect(res2).toBe('https://i.ytimg.com/vi/abc1234/2.jpg');
     expect(res1).not.toBe(res2);
   });
 

@@ -2,6 +2,7 @@
 
 import { reportSiteFailure } from '@/src/client/feedback/site-failures';
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
+import { useToast } from '@/src/client/hooks/useToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -303,6 +304,7 @@ export function usePlayback() {
   const controllersRef = useRef<Partial<Record<ChannelId, AbortController | null>>>({});
   const [completionPending, setCompletionPending] = useState(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
+  const toast = useToast();
   useFailureToast(completionError, 'Could not confirm progress was saved. Retry saving when ready.', 'FeedCompletion');
   const completing = useRef(false);
 
@@ -635,6 +637,9 @@ export function usePlayback() {
       ) {
         throw new Error('Completion could not be saved. Retry.');
       }
+
+      // The piece that turned today's light on, or brought a streak back.
+      if (saved.day?.message) toast.success(saved.day.message);
 
       // Durably acknowledged: clear channel exhaustion and request continuation if remaining queue < 3
       let shouldContinue = false;

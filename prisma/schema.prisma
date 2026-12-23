@@ -69,6 +69,16 @@ model User {
   roomAuditsActed   RoomAuditLog[] @relation("AuditActor")
   roomAuditsTargeted RoomAuditLog[] @relation("AuditTarget")
 
+  socialProfile     SocialProfile?
+  activityDays      ActivityDay[]
+  friendshipsLow    Friendship[]   @relation("FriendLow")
+  friendshipsHigh   Friendship[]   @relation("FriendHigh")
+  sentNudges        Nudge[]        @relation("NudgeFrom")
+  receivedNudges    Nudge[]        @relation("NudgeTo")
+  pledges           PledgeMember[]
+  gemEntries        GemEntry[]
+  socialEvents      SocialEvent[]
+
   @@map("users")
 }
 
@@ -503,6 +513,10 @@ model Cohort {
   sources   CohortSource[]
   invitations CohortInvitation[]
   studyRooms StudyRoom[]
+  pledges    Pledge[]
+
+  /// The reusable link of an INVITE_ONLY cohort (/invite/<code>). Null: no link, nobody new can join.
+  inviteCode String? @unique
 
   @@index([creatorId])
   @@index([isPublished, visibility, publishedAt])
@@ -1352,4 +1366,157 @@ model RateLimitBucket {
 
   @@index([expiresAt])
   @@map("rate_limit_buckets")
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  SOCIAL — Body doubling: friends, streaks, nudges, pledges, gems
+//  Rules: src/modules/social/shared/rules.ts. Days are "YYYY-MM-DD" in the learner's own time zone.
+// ─────────────────────────────────────────────────────────────────
+model SocialProfile {
+  userId        String    @id
+  timezone      String    @default("UTC")
+  friendCode    String    @unique
+  /// Pieces that make a day count.
+  goal          Int       @default(3)
+  /// Collected quietly. Only ever shown where they can bring back a streak.
+  gems          Int       @default(0)
+  restores      Int       @default(1)
+  /// Pieces past the goal, on the way to the next restore.
+  extra         Int       @default(0)
+  streak        Int       @default(0)
+  longestStreak Int       @default(0)
+  lastDoneDay   String?
+  /// A streak that can still be won back on lostOn.
+  lostStreak    Int       @default(0)
+  lostDays      Int       @default(0)
+  lostOn        String?
+  /// Learning right now: when this sitting began, the last sign of life, and the friend they sat down next to.
+  learningSince DateTime?
+  seenAt        DateTime?
+  learningWith  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("social_profiles")
+}
+
+model ActivityDay {
+  userId   String
+  day      String
+  pieces   Int     @default(0)
+  seconds  Int     @default(0)
+  goal     Int
+  done     Boolean @default(false)
+  restored Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("activity_days")
+}
+
+/// One row per pair; lowId < highId.
+model Friendship {
+  id          String    @id @default(cuid())
+  lowId       String
+  highId      String
+  requesterId String
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  low  User @relation("FriendLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high User @relation("FriendHigh", fields: [highId], references: [id], onDelete: Cascade)
+
+  @@unique([lowId, highId])
+  @@index([highId])
+  @@map("friendships")
+}
+
+/// Something small a friend sent: a nudge before the day is done, a cheer after.
+model Nudge {
+  id         String    @id @default(cuid())
+  /// NUDGE or CHEER
+  kind       String    @default("NUDGE")
+  fromId     String
+  toId       String
+  /// The day of the person who gets it.
+  day        String
+  text       String
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  from User @relation("NudgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("NudgeTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, day, kind])
+  @@index([toId, day])
+  @@map("nudges")
+}
+
+model Pledge {
+  id        String    @id @default(cuid())
+  createdBy String
+  /// TIME or COHORT
+  kind      String
+  cohortId  String?
+  minutes   Int?
+  days      Int
+  /// PROPOSED, ACTIVE, KEPT or ENDED
+  status    String    @default("PROPOSED")
+  endsAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  cohort  Cohort?        @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  members PledgeMember[]
+
+  @@map("pledges")
+}
+
+model PledgeMember {
+  pledgeId    String
+  userId      String
+  done        Int       @default(0)
+  target      Int
+  lastDay     String?
+  completedAt DateTime?
+
+  pledge Pledge @relation(fields: [pledgeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([pledgeId, userId])
+  @@index([userId])
+  @@map("pledge_members")
+}
+
+/// Every gem earned or spent. (reason, ref) makes each reward happen once.
+model GemEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  reason    String
+  ref       String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reason, ref])
+  @@map("gem_entries")
+}
+
+model SocialEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  data      Json     @default("{}")
+  /// Makes each moment happen once.
+  key       String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+  @@map("social_events")
 }

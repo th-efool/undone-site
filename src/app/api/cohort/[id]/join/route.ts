@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
-import { UserCohortConfig } from '@/src/server/database/mongo/models/UserCohortConfig';
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
 import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
 import { setCachedCohortMember } from '@/src/server/infrastructure/auth/permissionsCache';
 import { canEnrollCohort } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { acceptCohortInvitation } from '@/src/modules/cohort/server/cohort/cohortInvitation.service';
+import { enrolLearner, refreshLearners } from '@/src/modules/cohort/server/cohort/enrolment.service';
+import { isInviteCode } from '@/src/modules/cohort/server/cohort/inviteLink.service';
+import { friendsAround } from '@/src/modules/social/server/actions';
 import { syncEnrollmentMongoPreferences } from '@/src/modules/messaging/server/messaging/enrollment-effects.service';
 
 export async function POST(
@@ -23,12 +24,8 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (isSharedGuestAccount(session.user)) {
-      return NextResponse.json(
-        { error: 'Guest accounts cannot enroll in cohort community' },
-        { status: 403 }
-      );
-    }
+    // One guest account serves every visitor: it may join what is open to all, never what somebody shared in private.
+    const guest = isSharedGuestAccount(session.user);
 
     const { id: rawId } = await params;
     if (!rawId || typeof rawId !== 'string' || !rawId.trim()) {
@@ -46,6 +43,7 @@ export async function POST(
         community: {
           select: { id: true, chatEnabled: true },
         },
+        _count: { select: { members: true } },
       },
     });
 
@@ -53,13 +51,15 @@ export async function POST(
       return NextResponse.json({ error: 'Cohort not found' }, { status: 404 });
     }
 
-    // Parse optional invitation token from request body if private/invite-only
+    // An invite-only cohort opens with its link's code, or with a single-use token.
     let invitationToken: string | undefined;
+    let inviteCode: string | undefined;
     try {
       const body = await request.json();
       if (body && typeof body.invitationToken === 'string') {
         invitationToken = body.invitationToken;
       }
+      if (body && typeof body.inviteCode === 'string') inviteCode = body.inviteCode;
     } catch {
       // Body empty or not JSON
     }
@@ -68,18 +68,23 @@ export async function POST(
     const enrollPolicy = canEnrollCohort(cohort, userId);
 
     if (!isCreator && !enrollPolicy.allowed) {
+      if (guest) {
+        return NextResponse.json({ error: 'Sign in with your own account to use an invite.' }, { status: 403 });
+      }
       if (enrollPolicy.reason === 'requires_invitation') {
-        if (!invitationToken) {
+        if (invitationToken) {
+          await acceptCohortInvitation({
+            rawToken: invitationToken,
+            cohortId,
+            userId,
+            userEmail: session?.user?.email ?? undefined,
+          });
+        } else if (!inviteCode || !(await isInviteCode(cohortId, inviteCode))) {
           return NextResponse.json(
-            { error: 'This cohort requires an invitation to join' },
+            { error: 'This cohort needs an invite link that still works.' },
             { status: 403 }
           );
         }
-        await acceptCohortInvitation({
-          rawToken: invitationToken,
-          userId,
-          userEmail: session?.user?.email ?? undefined,
-        });
       } else {
         return NextResponse.json(
           { error: 'Cohort is not currently available for enrollment' },
@@ -88,36 +93,23 @@ export async function POST(
       }
     }
 
-    // Idempotent membership upsert - creator retains CREATOR role
-    const membership = await prisma.cohortMember.upsert({
-      where: { cohortId_userId: { cohortId, userId } },
-      update: {},
-      create: {
-        userId,
-        cohortId,
-        role: isCreator ? 'CREATOR' : 'EXPLORER',
-      },
-      select: { role: true },
+    // Idempotent; the creator keeps the CREATOR role.
+    const membership = await enrolLearner(userId, cohortId, isCreator ? 'CREATOR' : 'EXPLORER');
+
+    // Joining never fails because the list of friends does.
+    const friends = await friendsAround(userId, cohortId).then((list) => list.filter((friend) => friend.member), (error: unknown) => {
+      console.error('Friends in this cohort could not be loaded', error);
+      return [];
     });
-
-    // Cache updated permissions with canonical role
-    setCachedCohortMember(cohortId, userId, {
-      isMember: true,
-      role: membership.role,
-    });
-
-    // Secondary effect: update MongoDB learner preferences (non-fatal if Mongo fails)
-    await syncEnrollmentMongoPreferences({ userId, cohortId, action: 'enroll' });
-
-    invalidateHomeServerCache(userId);
-    invalidateFeedCatalogCache(userId);
 
     return NextResponse.json({
       success: true,
       enrolled: true,
       role: membership.role,
       communityId: cohort.community?.id ?? null,
-      chatEnabled: cohort.community?.chatEnabled ?? true,
+      chatEnabled: !guest && (cohort.community?.chatEnabled ?? false),
+      others: cohort._count?.members ?? 0,
+      friends,
     });
   } catch (error) {
     console.error('Failed to join cohort', error);
@@ -157,6 +149,7 @@ export async function DELETE(
       // Ordinary members lose SQL membership
       await prisma.cohortMember.deleteMany({ where: { userId, cohortId } });
       setCachedCohortMember(cohortId, userId, { isMember: false });
+      refreshLearners(cohortId);
     } else {
       // Creators retain CREATOR role in SQL; hiding from Home is solely a personal preference
       setCachedCohortMember(cohortId, userId, { isMember: true, role: 'CREATOR' });

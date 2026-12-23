@@ -5,7 +5,7 @@ import nextTs from 'eslint-config-next/typescript';
 // Module boundaries (see src/modules/README.md). A module may import another
 // module's `shared/` layer freely; reaching into another module's `client/` or
 // `server/` internals is flagged. Warn-level until existing crossings are cleaned up.
-const MODULES = ['auth-user', 'cohort', 'cohort-builder', 'feed-home', 'landing', 'messaging', 'notes', 'studyroom'];
+const MODULES = ['auth-user', 'cohort', 'cohort-builder', 'feed-home', 'landing', 'messaging', 'notes', 'social', 'studyroom'];
 const moduleBoundaries = MODULES.map((name) => ({
   files: [`src/modules/${name}/**/*.{ts,tsx}`],
   rules: {

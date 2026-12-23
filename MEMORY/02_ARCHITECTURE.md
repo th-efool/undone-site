@@ -20,6 +20,7 @@
 | feed-home | feed engine, explore, home dashboard | reads cohort + cohort-builder |
 | messaging | conversations, outbox, Centrifugo, notifications, attachments | studyroom imports it for room chat |
 | studyroom | rooms, presence, ambient audio | |
+| social | `/body-doubling`: friends, streaks, nudges, shared goals, the friend in the player corner | `cohort` and `studyroom` routes report finished learning to it |
 | notes | personal workspace, GitHub sync | uses `packages/notes-board` |
 | auth-user | sign-in screens, user domain | Auth.js wiring stays in platform |
 

@@ -1,4 +1,4 @@
-// Dev content seed: the guest account, four learners and five published cohorts with seasons and
+// Dev content seed: the guest account, eight learners with their friendships and streaks (seedSocial.ts) and five published cohorts with seasons and
 // 60–240 s moments, so home, feed and cohort pages have something real to show.
 // Idempotent: every row it owns has an id starting with "dev_" and is upserted.
 //   npm run db:seed-dev              create or refresh the dev content
@@ -6,6 +6,7 @@
 // Dev learners sign in with their email and the shared test password below.
 import { prisma } from '../src/server/infrastructure/db/postgres/client';
 import { hashPassword } from '../src/server/infrastructure/auth/password';
+import { seedSocial } from './seedSocial';
 
 const PREFIX = 'dev_';
 const TEST_PASSWORD = 'Password123!';
@@ -19,10 +20,14 @@ type CohortSpec = {
 };
 
 const USERS = [
-  { key: 'maya', name: 'Maya Fernandes', email: 'maya@undone.dev', username: 'maya', bio: 'ML engineer. Turns long lectures into short, sharp moments.' },
-  { key: 'arjun', name: 'Arjun Mehta', email: 'arjun@undone.dev', username: 'arjun', bio: 'Maths teacher who loves a good visual proof.' },
-  { key: 'lena', name: 'Lena Okafor', email: 'lena@undone.dev', username: 'lena', bio: 'Science writer. Curious about everything, expert in nothing.' },
-  { key: 'tom', name: 'Tom Becker', email: 'tom@undone.dev', username: 'tomb', bio: 'Backend dev learning AI one moment a day.' },
+  { key: 'maya', name: 'Maya Fernandes', email: 'maya@undone.dev', username: 'maya', avatar: 'f', bio: 'ML engineer. Turns long lectures into short, sharp moments.' },
+  { key: 'arjun', name: 'Arjun Mehta', email: 'arjun@undone.dev', username: 'arjun', avatar: 'g', bio: 'Maths teacher who loves a good visual proof.' },
+  { key: 'lena', name: 'Lena Okafor', email: 'lena@undone.dev', username: 'lena', avatar: 'e', bio: 'Science writer. Curious about everything, expert in nothing.' },
+  { key: 'tom', name: 'Tom Becker', email: 'tom@undone.dev', username: 'tomb', avatar: 'b', bio: 'Backend dev learning AI one moment a day.' },
+  { key: 'nora', name: 'Nora Lindqvist', email: 'nora@undone.dev', username: 'nora', avatar: 'h', bio: 'Night nurse. Learns on the bus home.' },
+  { key: 'kai', name: 'Kai Watanabe', email: 'kai@undone.dev', username: 'kai', avatar: 'c', bio: 'Has not missed a day since autumn and will tell you so.' },
+  { key: 'ines', name: 'Inês Duarte', email: 'ines@undone.dev', username: 'ines', avatar: 'n', bio: 'Architect. Two kids, one dog, ten minutes a day.' },
+  { key: 'sam', name: 'Sam Osei', email: 'sam@undone.dev', username: 'sam', avatar: 'i', bio: 'Just moved in.' },
 ];
 
 const yt = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -210,7 +215,7 @@ async function seed() {
   const userIds: Record<string, string> = { guest: guest.id };
   const passwordHash = hashPassword(TEST_PASSWORD);
   for (const u of USERS) {
-    const profile = { name: u.name, username: u.username, bio: u.bio, image: `https://avatar.vercel.sh/${u.username}`, passwordHash };
+    const profile = { name: u.name, username: u.username, bio: u.bio, image: `/mock/avatars/${u.avatar}.webp`, passwordHash };
     const row = await prisma.user.upsert({
       where: { email: u.email }, update: profile,
       create: { id: `${PREFIX}user_${u.key}`, email: u.email, role: 'CREATOR', ...profile },
@@ -259,6 +264,8 @@ async function seed() {
         lessonIdsByCohort[c.key].push(lessonId);
       }
     }
+    // The group chat, as publishing a cohort makes it.
+    await prisma.community.upsert({ where: { cohortId }, update: {}, create: { cohortId, channels: { create: [{ name: 'general' }] } } });
     await prisma.cohortSource.deleteMany({ where: { cohortId } });
     await prisma.cohortSource.createMany({
       data: c.seasons.flatMap(season => season.lessons).map(lesson => ({
@@ -283,6 +290,8 @@ async function seed() {
       });
     }
   }
+
+  await seedSocial(userIds, `${PREFIX}cohort_neural_nets`);
 
   console.log(`Dev content ready: ${USERS.length + 1} users, ${COHORTS.length} cohorts, ${Object.values(lessonIdsByCohort).flat().length} lessons, ${moments} moments.`);
 }

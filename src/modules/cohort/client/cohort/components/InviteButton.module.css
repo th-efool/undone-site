@@ -1,0 +1,8 @@
+.who { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.who svg { flex: none; width: 24px; height: 24px; }
+.friends { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.friends li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.friends img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.friends b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friends small { font-size: 14px; opacity: 0.75; }
+.friends button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: #08143d; color: #fff !important; font-weight: 700; }

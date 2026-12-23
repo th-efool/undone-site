@@ -72,7 +72,7 @@ describe('ChunkProgressService - recordProgressBatch', () => {
 
       const result = await ChunkProgressService.recordProgressBatch(inputs);
 
-      expect(result).toEqual({ count: 1, completedIds: [] });
+      expect(result).toEqual({ count: 1, completedIds: [], firstTimeIds: [] });
       expect(f.connectToMongoDB).toHaveBeenCalledTimes(1);
       expect(f.find).toHaveBeenCalledWith({
         userId: 'user-1',
@@ -133,7 +133,7 @@ describe('ChunkProgressService - recordProgressBatch', () => {
 
       const result = await ChunkProgressService.recordProgressBatch(inputs);
 
-      expect(result).toEqual({ count: 3, completedIds: [] });
+      expect(result).toEqual({ count: 3, completedIds: [], firstTimeIds: [] });
       expect(f.find).toHaveBeenCalledWith({
         userId: 'user-1',
         chunkId: { $in: ['chunk-1', 'chunk-2', 'chunk-3'] },
@@ -188,7 +188,7 @@ describe('ChunkProgressService - recordProgressBatch', () => {
 
       const result = await ChunkProgressService.recordProgressBatch(inputs);
 
-      expect(result).toEqual({ count: 2, completedIds: [] });
+      expect(result).toEqual({ count: 2, completedIds: [], firstTimeIds: [] });
       expect(f.find).toHaveBeenCalledWith({
         userId: 'user-1',
         chunkId: { $in: ['chunk-1', 'chunk-2'] },
@@ -323,7 +323,7 @@ describe('ChunkProgressService - recordProgressBatch', () => {
   describe('edge cases and resilience', () => {
     it('returns { count: 0, completedIds: [] } when inputs array is empty', async () => {
       const result = await ChunkProgressService.recordProgressBatch([]);
-      expect(result).toEqual({ count: 0, completedIds: [] });
+      expect(result).toEqual({ count: 0, completedIds: [], firstTimeIds: [] });
       expect(f.connectToMongoDB).not.toHaveBeenCalled();
       expect(f.find).not.toHaveBeenCalled();
       expect(f.bulkWrite).not.toHaveBeenCalled();
@@ -347,6 +347,17 @@ describe('ChunkProgressService - recordProgressBatch', () => {
 
       expect(f.connectToMongoDB).not.toHaveBeenCalled();
       expect(f.bulkWrite).not.toHaveBeenCalled();
+    });
+
+
+    it('tells a first completion from a repeated one', async () => {
+      f.find.mockReturnValue({ lean: () => ({ exec: async () => [
+        { chunkId: 'again', status: 'NOT_STARTED', completedAt: new Date('2026-01-01') },
+      ] }) });
+      f.bulkWrite.mockResolvedValue({});
+      const piece = { userId: 'user-1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 100, totalSeconds: 100 };
+      const result = await ChunkProgressService.recordProgressBatch([{ ...piece, chunkId: 'again' }, { ...piece, chunkId: 'new' }]);
+      expect(result).toEqual({ count: 2, completedIds: ['again', 'new'], firstTimeIds: ['new'] });
     });
 
     it('catches MongoDB errors and throws ProgressStorageError', async () => {

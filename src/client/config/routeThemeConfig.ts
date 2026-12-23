@@ -19,6 +19,7 @@ export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
   '/message': 'dark',
   '/notes': 'dark',
   '/studyroom': 'dark',
+  '/body-doubling': 'light',
 };
 
 /**

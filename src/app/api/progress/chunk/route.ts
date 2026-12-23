@@ -3,6 +3,8 @@ import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohort
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { recordLearning } from '@/src/modules/social/server/activity';
+import { timeZoneOf } from '@/src/modules/social/server/session';
 import {
   ChunkProgressService,
   ProgressStorageError,
@@ -44,6 +46,28 @@ const singleItemSchema = z.object({
   totalSeconds: data.totalSeconds,
   forceStatus: data.forceStatus as ChunkStatus | undefined,
 }));
+
+/** No single piece counts for more than half an hour of the day's goal. */
+const MAX_PIECE_SECONDS = 1800;
+type Finished = { cohortId: string; totalSeconds: number };
+
+/** What the finished pieces did to today's light. Saving progress never depends on it. */
+async function countToday(userId: string, finished: Finished[]) {
+  if (!finished.length) return null;
+  try {
+    const timeZone = await timeZoneOf();
+    let day = null;
+    for (const cohortId of new Set(finished.map(piece => piece.cohortId))) {
+      const pieces = finished.filter(piece => piece.cohortId === cohortId);
+      const seconds = pieces.reduce((sum, piece) => sum + Math.min(piece.totalSeconds, MAX_PIECE_SECONDS), 0);
+      day = await recordLearning({ userId, timeZone, cohortId, pieces: pieces.length, seconds: Math.round(seconds) });
+    }
+    return day;
+  } catch (error) {
+    console.error('[API Chunk Progress] today was not counted:', error);
+    return null;
+  }
+}
 
 const batchPayloadSchema = z.object({
   batch: z.array(singleItemSchema).max(200).optional(),
@@ -113,7 +137,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Chunk not found' }, { status: 404 });
       }
 
-      const progress = await ChunkProgressService.recordProgress({
+      const { progress, firstTime } = await ChunkProgressService.recordProgress({
         userId,
         chunkId: item.chunkId,
         lessonId: item.lessonId,
@@ -123,7 +147,8 @@ export async function POST(req: Request) {
         forceStatus: item.forceStatus,
       });
 
-      return NextResponse.json({ success: true, progress });
+      const day = await countToday(userId, firstTime ? [item] : []);
+      return NextResponse.json({ success: true, progress, day });
     }
 
     // 2. Batch chunk update branch
@@ -204,11 +229,14 @@ export async function POST(req: Request) {
       }));
 
       const result = await ChunkProgressService.recordProgressBatch(validInputs);
+      const firstTime = new Set(result.firstTimeIds);
+      const finished = items.filter(item => firstTime.delete(item.chunkId));
 
       return NextResponse.json({
         success: true,
         count: result.count,
         completed: result.completedIds,
+        day: await countToday(userId, finished),
       });
     }
 

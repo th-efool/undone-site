@@ -1,0 +1,155 @@
+.page { min-height: 100vh; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.page h1, .page h2 { margin: 0; color: inherit; font-family: var(--font-playfair-display), serif; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.page h3, .page p { margin: 0; color: inherit; }
+.page button { font: inherit; cursor: pointer; }
+.page button:disabled { cursor: default; opacity: 0.6; }
+.page ul { margin: 0; padding: 0; list-style: none; }
+.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.waiting { padding: 34vh 24px; text-align: center; font-size: 17px; }
+
+.grid { display: grid; grid-template-areas: 'head head' 'now side' 'feats side'; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: auto auto 1fr; gap: 26px 36px; align-items: start; box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 26px 32px 64px; }
+.grid[data-alone] { display: flex; flex-direction: column; align-items: stretch; }
+.head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.head h1 { font-size: clamp(36px, 3.1vw, 44px); line-height: 1.15; }
+.head em { color: #1f2a8f; font-style: italic; }
+.tools { display: flex; flex: none; align-items: center; gap: 10px; }
+.streak { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffe7b0; color: #08143d; font-size: 15px !important; font-weight: 700 !important; }
+.streak svg, .days svg { fill: #f08a24; stroke: #f08a24; }
+.streak svg { width: 18px; height: 18px; }
+.streak[data-off] { background: #fff; }
+.streak[data-off] svg { fill: none; stroke: #5a6079; }
+
+.go { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 28px; border: 0; border-radius: 999px; background: #08143d; color: #fff; font-size: 16px !important; font-weight: 700 !important; text-decoration: none; transition: background 0.15s; }
+.go:hover { background: #1f2a8f; }
+.soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: #08143d; font-size: 15px !important; font-weight: 700 !important; }
+.soft:hover { background: #ffe7b0; }
+.soft svg { width: 18px; height: 18px; }
+.act { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #eef0f8; color: #1f2a8f; font-size: 14px !important; font-weight: 700 !important; text-decoration: none; }
+.act:hover { background: #dfe3f4; }
+.act[data-strong] { background: #08143d; color: #fff; }
+.act[data-strong]:hover { background: #1f2a8f; }
+
+/* Learning now */
+.now { grid-area: now; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.live { --face: 104px; display: flex; flex-direction: column; gap: 20px; padding: 26px; border-radius: 22px; background: #1f2a8f; color: #fff; }
+.live:nth-child(3n + 2) { background: #ffd475; color: #08143d; }
+.live:nth-child(3n) { background: #fff; color: #08143d; }
+.live h2 { font-size: 34px; line-height: 1.1; }
+.live p { margin-top: 4px; font-size: 16px; }
+.live .go { width: 100%; box-sizing: border-box; margin-top: auto; }
+.live:nth-child(3n + 1) .go { background: #ffd475; color: #08143d; }
+.live:nth-child(3n + 1) .go:hover { background: #ffe7b0; }
+/* The free seat next to them is mine; it fills in as I reach for the button. */
+.seats { display: flex; }
+.seats > :first-child { z-index: 1; box-shadow: 0 0 0 4px #43bd77; }
+.seats > :last-child { margin-left: -16px; opacity: 0.32; outline: 3px dashed currentColor; outline-offset: 0; transition: opacity 0.25s, transform 0.25s; }
+.live:has(.go:hover, .go:focus-visible) .seats > :last-child { opacity: 1; transform: translateX(6px); }
+.now[data-one] .live { --face: 128px; flex-direction: row; align-items: center; gap: 32px; padding: 34px; }
+.now[data-one] .live h2 { font-size: 42px; }
+.now[data-one] .live .go { width: auto; margin: 0 0 0 auto; }
+
+.first { grid-area: now; --face: 72px; display: flex; align-items: center; gap: 22px; padding: 30px; border-radius: 22px; background: #ffd475; }
+.first p { flex: 1; font-size: 15.5px; line-height: 1.5; }
+.first b { display: block; font-family: var(--font-playfair-display), serif; font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
+
+/* The right-hand column */
+.side { grid-area: side; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.card { display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 22px; background: #fff; }
+.card h2, .feats h2 { font-size: 25px; line-height: 1.15; }
+.rows { display: grid; gap: 4px; }
+.rows li { display: flex; align-items: center; gap: 10px; min-height: 58px; }
+.person { --face: 44px; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.person > span { min-width: 0; }
+.person b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.person small { display: block; overflow: hidden; color: #5a6079; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+.person:hover b { color: #1f2a8f; }
+.days { display: inline-flex; align-items: center; gap: 2px; color: #a85508; font-size: 13px; font-weight: 700; }
+.days svg { width: 13px; height: 13px; }
+.sent { flex: none; padding-right: 8px; color: #5a6079; font-size: 13.5px; }
+.push { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid rgba(8, 20, 61, 0.09); }
+.push p { flex-basis: 100%; font-size: 14px; }
+
+.hint { color: #5a6079 !important; font-size: 14.5px; line-height: 1.5; }
+.card > .soft { background: #eef0f8; color: #1f2a8f; }
+.card > .soft:hover { background: #dfe3f4; }
+.goal { --face: 32px; display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid rgba(8, 20, 61, 0.09); }
+.goal:last-child { padding-bottom: 0; border-bottom: 0; }
+.goal h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; }
+.goal h3 small { flex: none; color: #5a6079; font-size: 13px; font-weight: 500; }
+.half { display: flex; align-items: center; gap: 10px; }
+.half b { flex: none; min-width: 58px; font-size: 13.5px; font-weight: 600; text-align: right; }
+.parts { display: flex; flex: 1; gap: 5px; }
+.parts i { flex: 1; height: 12px; border-radius: 6px; background: #e9ebf4; }
+.parts i[data-full] { background: #1f2a8f; }
+.half + .half .parts i[data-full] { background: #f2a93b; }
+.parts i[style] { background: linear-gradient(90deg, #1f2a8f calc(var(--fill) * 100%), #e9ebf4 0); }
+.half + .half .parts i[style] { background: linear-gradient(90deg, #f2a93b calc(var(--fill) * 100%), #e9ebf4 0); }
+.asking { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+.answers { display: flex; gap: 8px; }
+
+.asks { display: grid; gap: 14px; padding: 20px 22px; border-radius: 22px; background: #ffe7b0; }
+.asks article { --face: 40px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+.asks article > div { display: flex; grid-column: 2; gap: 8px; }
+.asks p { font-size: 14.5px; line-height: 1.45; }
+.asks b { display: block; font-size: 15px; }
+.asks .act:not([data-strong]) { background: rgba(255, 255, 255, 0.75); }
+.clear { display: inline-flex; align-items: center; gap: 5px; justify-self: end; min-height: 32px; margin: -6px -8px -8px; padding: 0 8px; border: 0; background: none; color: inherit; font-size: 13.5px !important; }
+.clear svg { width: 14px; height: 14px; }
+
+/* What everybody pulled off */
+.feats { grid-area: feats; min-width: 0; }
+.feats ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-top: 16px; }
+.feats li { display: flex; flex-direction: column; gap: 20px; justify-content: space-between; min-height: 176px; padding: 20px; box-sizing: border-box; border-radius: 22px; background: #fff; }
+.feats p { font-size: 15.5px; }
+.feats p > b { display: block; color: #1f2a8f; font-family: var(--font-playfair-display), serif; font-size: 60px; font-weight: 600; font-variant-numeric: lining-nums; line-height: 1; letter-spacing: -0.02em; }
+.feats p[data-plain] { color: #1f2a8f; font-family: var(--font-playfair-display), serif; font-size: 26px; font-weight: 600; line-height: 1.18; text-wrap: balance; }
+.feats footer { --face: 38px; display: flex; align-items: center; gap: 10px; }
+.feats footer > span { flex: 1; min-width: 0; font-size: 14.5px; }
+.feats footer b, .feats footer span small { display: block; }
+.feats footer small { color: #5a6079; font-size: 13px; }
+
+/* Nobody here yet */
+.invite { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; overflow: hidden; border-radius: 28px; background: #ffd475; }
+.invite > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; padding: clamp(28px, 5vw, 76px); }
+.invite h2 { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.08; }
+.invite p { max-width: 42ch; font-size: 17px; line-height: 1.55; }
+.invite > img { width: 100%; height: 100%; max-height: 620px; min-height: 460px; object-fit: cover; object-position: 50% 22%; }
+.invite .soft { background: none; padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+.alone { grid-column: 1 / -1; padding: 16px; background: #fbf7f0; color: #39415f; font-size: 15px; text-align: center; text-underline-offset: 4px; }
+
+@media (max-width: 1120px) {
+  .grid { grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; padding: 20px 24px 48px; }
+  .now[data-one] .live { --face: 104px; flex-wrap: wrap; gap: 22px; }
+}
+@media (max-width: 900px) {
+  .grid { display: flex; flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 768px) {
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .page { visibility: visible; min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
+  .grid { gap: 18px; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 32px; }
+  .head { flex-direction: column; align-items: stretch; gap: 14px; }
+  .head h1 { font-size: 33px; }
+  .tools { justify-content: space-between; }
+  /* Several friends stand side by side and swipe, so that today stays close. */
+  .now:not([data-one]) { display: flex; gap: 12px; margin: 0 -18px; padding: 0 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 18px; scrollbar-width: none; }
+  .now:not([data-one]) .live { flex: 0 0 84%; scroll-snap-align: start; }
+  .live { --face: 84px; padding: 22px; }
+  .now[data-one] .live { --face: 84px; padding: 22px; }
+  .now[data-one] .live h2 { font-size: 34px; }
+  .now[data-one] .live .go { width: 100%; }
+  .first { flex-wrap: wrap; --face: 56px; gap: 16px; padding: 22px; }
+  .first p { flex-basis: 60%; }
+  .first b { font-size: 21px; }
+  .first .go { width: 100%; box-sizing: border-box; }
+  .card { padding: 20px 18px; }
+  .act { min-height: 44px; }
+  .feats { margin-top: 10px; }
+  .feats ul { display: flex; gap: 12px; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 18px; scrollbar-width: none; }
+  .feats ul::-webkit-scrollbar { display: none; }
+  .feats li { flex: 0 0 236px; scroll-snap-align: start; }
+  .invite { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
+  .invite > img { order: -1; min-height: 0; max-height: 300px; aspect-ratio: 5 / 4; }
+  .invite > div { padding: 26px 22px 30px; }
+  .invite .go { width: 100%; }
+}

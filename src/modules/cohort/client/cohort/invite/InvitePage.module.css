@@ -1,0 +1,31 @@
+.page { min-height: 100dvh; padding: clamp(20px, 5vw, 64px) clamp(16px, 5vw, 48px) 72px; box-sizing: border-box; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.page h1, .page h2 { margin: 0; color: inherit; font-family: var(--font-playfair-display), Georgia, serif; font-weight: 600; letter-spacing: -0.015em; }
+.page p { margin: 0; color: inherit; }
+.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 3px; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); max-width: 1060px; margin: 0 auto; overflow: hidden; border-radius: 26px; background: #fff; }
+.ticket:not(:has(.cover)) { grid-template-columns: minmax(0, 1fr); }
+.cover { width: 100%; height: 100%; min-height: 300px; object-fit: cover; background: #08143d; }
+.words { display: grid; align-content: center; justify-items: start; gap: 16px; padding: clamp(24px, 4vw, 48px); }
+.from { display: flex; align-items: center; gap: 12px; }
+.from img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.words h1 { font-size: clamp(30px, 3.6vw, 46px); line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+.about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: 17px; line-height: 1.5; }
+.facts { font-size: 15px; opacity: 0.8; }
+.join { min-height: 52px; margin-top: 6px; padding: 0 28px; border: 0; border-radius: 999px; background: #08143d; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.join:hover { background: #1f2a8f; }
+.join:disabled { opacity: 0.6; cursor: default; }
+.part { max-width: 760px; margin: clamp(40px, 6vw, 72px) auto 0; }
+.part h2 { margin-bottom: 18px; font-size: clamp(26px, 3vw, 34px); }
+.outcomes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.45; }
+.outcomes li { padding-left: 30px; background: radial-gradient(circle, #f2a93b 0 4px, transparent 4.5px) 0 3px / 18px 18px no-repeat; }
+.season { border-top: 1px solid rgb(8 20 61 / 14%); }
+.season:last-child { border-bottom: 1px solid rgb(8 20 61 / 14%); }
+.season summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0; font-size: 18px; cursor: pointer; list-style: none; }
+.season summary::-webkit-details-marker { display: none; }
+.season small { flex: none; font-size: 14px; opacity: 0.75; }
+.season ol { margin: 0; padding: 0 0 18px 24px; line-height: 1.8; }
+@media (max-width: 768px) {
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+  .join { width: 100%; }
+}

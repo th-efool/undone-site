@@ -5,6 +5,8 @@ import { ArrowUp, Link2, Plus } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { deriveCohortTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/cohort-metadata';
 import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder/security';
+import { invitePath } from '@/src/modules/cohort/shared/invite';
+import { apiUrl } from '@/src/shared/api/apiUrl';
 import { playUrlFor, publicUrlFor } from '../components/ReleasePanel';
 import styles from '../CohortBuilder.module.css';
 import live from './PublicationStageView.module.css';
@@ -35,6 +37,7 @@ export function cheerFor(intent: string | undefined): string {
 
 export function PublicationStageView({ workspace, onNavigateToDestination }: PublicationStageViewProps) {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const release = workspace.release;
   const receipt = release?.status === 'released' ? release.receipt : undefined;
   const cohortId = receipt?.cohortId ?? release?.cohortId;
@@ -61,8 +64,25 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
     onNavigateToDestination(playUrl);
   };
 
+  /** A cohort kept to oneself gets a link of its own the first time somebody is invited. */
+  const linkToShare = async () => {
+    if (isPublic) return shareUrl;
+    const response = await fetch(apiUrl(`/api/cohort/${encodeURIComponent(cohortId)}/invite-link`), { method: 'POST', credentials: 'include' });
+    const { code, visibility } = await response.json();
+    if (visibility === 'PUBLIC') return shareUrl;
+    if (!response.ok || !code) throw new Error('No invite link');
+    return invitePath(code);
+  };
+
   const share = async () => {
-    const absolute = new URL(shareUrl, window.location.origin).toString();
+    let absolute: string;
+    try {
+      absolute = new URL(await linkToShare(), window.location.origin).toString();
+      setInviteUrl(absolute);
+    } catch {
+      setShareState('failed');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(absolute);
       setShareState('copied');
@@ -110,7 +130,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
             <span>{momentCount === 1 ? 'moment' : 'moments'} · {seasons.length} {seasons.length === 1 ? 'season' : 'seasons'}</span>
           </p>
         </div>
-        <span className={live.summaryNote} aria-hidden="true">{isPublic ? 'anyone with the link can join' : 'just you, for now'}</span>
+        <span className={live.summaryNote} aria-hidden="true">{isPublic ? 'anyone can find it and join' : inviteUrl ? 'only people with your link' : 'just you, for now'}</span>
       </aside>
 
       <p className={live.headline} aria-hidden="true">
@@ -127,12 +147,10 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
             Start swiping <ArrowUp size={17} aria-hidden="true" />
           </a>
         </div>
-        {isPublic && (
-          <button type="button" className={live.secondary} onClick={() => void share()}>
-            <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}
-          </button>
-        )}
-        <a className={isPublic ? live.tertiary : live.secondary} href={CREATE_ANOTHER_URL}>
+        <button type="button" className={live.secondary} onClick={() => void share()}>
+          <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}
+        </button>
+        <a className={live.tertiary} href={CREATE_ANOTHER_URL}>
           <Plus size={14} aria-hidden="true" /> Create another
         </a>
       </div>
@@ -141,7 +159,7 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
       </p>
       {shareState === 'failed' && (
         <p className={styles.disabledReason} role="alert">
-          Couldn’t copy automatically. Share this link: <a href={sanitizeHref(shareUrl)}>{shareUrl}</a>
+          {inviteUrl ? <>Couldn’t copy automatically. Share this link: <a href={sanitizeHref(inviteUrl)}>{inviteUrl}</a></> : 'The invite link didn’t open. Try again.'}
         </p>
       )}
     </section>
