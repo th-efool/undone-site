@@ -14,7 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-20: Home hero collage keeps its original pieces and silhouette; its photos are now navy etching art (public/images/home/*.webp), text scraps removed (kraft list, notes, disciplines, collect/repeat, banner text), and new lower pieces (telescope, compass, tile scraps) carry the art down past the prompt cards.
 - 2026-12-22: Mobile redesign of every user-facing page (`src/client/mobile/screens`, module phone rules, new bottom nav, `useExperience` rewrite). Also: avatar hosts allowed in next/image, chat realtime loop and direct-link crash fixed, sign-in privacy link, seek position held while buffering.
 - 2026-12-22: Private cohorts no longer 500 in production (cohort route is `force-dynamic`, data still cached); boards with cards save (`kanban.adapter.ts`); phone notes sync and drawings land in the right workspace; icon-only 50px dock; cream chat restyle; not-found page.
 - 2026-12-22: Kanban board has its own renderer (SVAR removed): column tabs and snap paging on phones, Enter-to-add, live-saving card sheet/panel, touch and mouse drag, column move/delete with Undo. Notes save the pending edit when the page closes or goes to the background.
@@ -45,3 +44,4 @@
 - 2026-12-23: New `/waitlist` page (email plus optional WhatsApp or text number) with a painted bedroom scene, `POST /api/waitlist` and table `waitlist_signups`. Run `prisma/sql/landing/waitlist-signups.sql` before deploying.
 
 - 2026-12-23: Site address is `https://www.undone.one` everywhere (`undone.in` is not registered; support@undone.in mail links still need a real address). New link previews in `public/images/share/`, set through `SHARE_IMAGE` on every page.
+- 2026-12-23: The waitlist has its own phone design (`WaitlistPhone`): notifications drop onto a bed floating on a painted sea, and signing up pulls the view back to show all of it. Form logic moved to `useSignup`, shared with `WaitlistWide`.

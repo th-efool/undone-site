@@ -1,0 +1,138 @@
+/* The visitor's own phone, at night. --u is one pixel of a 390 by 760 screen. Everything painted hangs from the waterline:
+   --line is how far down the screen that is, and --near how close the view is. Signing up moves only those two. */
+.night { --u: min(100vw / 390, 100svh / 760); --wide: min(100vw - 32px, max(350 * var(--u), 330px)); --line: calc(57svh + 2 * var(--u)); --near: 1.22;
+  --gold: #ffce63; --cream: #fbf3e2; --ink: #0b1640; --out: cubic-bezier(0.16, 1, 0.3, 1); --pop: cubic-bezier(0.16, 1.5, 0.4, 1);
+  position: relative; height: 100dvh; min-height: 480px; overflow: hidden; background: #061d45; color: var(--cream); font-family: var(--font-manrope-next), system-ui, sans-serif; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.night[data-step='in'] { --line: max(47svh, 322 * var(--u)); --near: 1; }
+.night p, .night h1 { margin: 0; color: inherit; }
+
+/* ---------- the sky ---------- */
+.sky { position: absolute; z-index: -2; inset: 0; background: linear-gradient(#04143a, #0b2a5c 46%, #134274 60%, #061d45 74%); }
+.sky i { position: absolute; width: calc(13 * var(--size) * var(--u)); aspect-ratio: 1; background: var(--gold); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: twinkle 5s var(--wait) ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 0.16; transform: scale(0.7); } to { opacity: 0.85; } }
+
+/* ---------- the words ---------- */
+.brand { position: absolute; z-index: 5; top: calc(13 * var(--u) + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 8px; color: var(--cream); font-weight: 700; font-size: 14px; letter-spacing: 0.1em; text-decoration: none; transform: translateX(-50%); }
+.brand img { width: 32px; height: 32px; }
+.words { position: absolute; z-index: 4; top: calc(56 * var(--u) + env(safe-area-inset-top)); left: 8px; right: 8px; text-align: center; }
+.words h1 { font: 500 calc(41 * var(--u))/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.words h1:focus { outline: none !important; box-shadow: none !important; }
+.words em { display: block; color: var(--gold); white-space: nowrap; }
+.words p { max-width: 25em; margin: calc(9 * var(--u)) auto 0; color: #dfe7fb; font-size: max(13px, calc(15.5 * var(--u))); line-height: 1.42; text-wrap: balance; }
+[data-step='in'] .words h1 { font-size: calc(46 * var(--u)); }
+[data-step='in'] .words > * { animation: rise 0.9s 0.5s var(--out) both; }
+.words p span { display: block; }
+/* The whale goes first. */
+[data-step='in'] .words > p { animation-delay: 2.5s; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+/* ---------- the world, hung from the waterline ---------- */
+.world { --w: max(100vw, 48svh); position: absolute; z-index: -1; top: 0; left: 50%; width: var(--w); margin-left: calc(var(--w) / -2); transform: translateY(var(--line)) scale(var(--near)); transform-origin: 50% 0; transition: transform 1.9s 0.1s cubic-bezier(0.3, 1.12, 0.4, 1); pointer-events: none; }
+.world img { display: block; max-width: none; }
+.sea { position: relative; margin-top: calc(var(--w) * -0.016); animation: tide 7s ease-in-out infinite alternate; }
+.sea img { width: 100%; filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(2.6) brightness(0.5); }
+/* The same sea awake. Its colours spread down from the waterline. */
+.sea img + img { position: absolute; top: 0; left: 0; filter: none; opacity: 0; transition: opacity 0.9s; }
+[data-buzz='good'] .sea img + img { opacity: 0.82; transition-duration: 1.1s; }
+[data-warmth='1'] .sea img + img { opacity: 0.8; }
+[data-warmth='2'] .sea img + img, [data-warmth='3'] .sea img + img { opacity: 1; }
+@keyframes tide { from { transform: translateY(calc(-2 * var(--u))); } to { transform: translateY(calc(3 * var(--u))); } }
+/* A darker swell behind the bed, so it floats in the water and not on a line. */
+.swell { position: absolute; top: calc(var(--w) * -0.045); left: -12%; width: 124%; height: calc(var(--w) * 0.2); background: url('/images/waitlist/phone/sea.webp') 0 0 / 80% auto; filter: brightness(0.55); transform: scaleX(-1); animation: swell 6s ease-in-out infinite alternate; }
+@keyframes swell { from { translate: -3% 0; } to { translate: 3% calc(-4 * var(--u)); } }
+.bob { position: absolute; top: calc(-116 * var(--u)); left: 50%; width: calc(264 * var(--u)); margin-left: calc(-132 * var(--u)); transform-origin: 50% 100%; animation: bob 5.2s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0) rotate(-1.6deg); } to { transform: translateY(calc(6 * var(--u))) rotate(1.8deg); } }
+.bed { position: relative; aspect-ratio: 1176 / 532; filter: brightness(0.82); transition: filter 0.8s; }
+.bed > img { position: absolute; bottom: 0; left: 0; width: 100%; }
+/* Painted, but not to be seen, so the big moment has nothing left to unpack. */
+.bed > img + img { opacity: 0.001; }
+:is([data-buzz='good'], [data-warmth='1'], [data-warmth='2'], [data-warmth='3']) .bed { filter: none; }
+[data-buzz='junk'] .bed { animation: jolt 0.5s linear; }
+@keyframes jolt { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(calc(-2 * var(--u))) rotate(-0.7deg); } 40%, 80% { transform: translateX(calc(2 * var(--u))) rotate(0.7deg); } }
+[data-step='in'] .bed > img { visibility: hidden; }
+[data-step='in'] .bed > img + img { visibility: visible; opacity: 1; transform-origin: 40% 100%; animation: wake 0.8s 0.15s var(--pop) both; }
+@keyframes wake { from { transform: scaleY(0.7); } 45% { transform: translateY(-9%) scaleY(1.04); } }
+.zzz { position: absolute; top: 14%; left: 30%; color: #c6d2f5; font: 700 calc(24 * var(--u))/1 var(--font-caveat-next), cursive; }
+.zzz i { position: absolute; font-style: normal; opacity: 0; animation: snore 4.5s infinite; }
+.zzz i:nth-child(2) { animation-delay: 1.5s; }
+.zzz i:nth-child(3) { animation-delay: 3s; }
+[data-step='in'] .zzz { display: none; }
+@keyframes snore { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(30 * var(--u)), calc(-34 * var(--u))) scale(1.4) rotate(14deg); } }
+/* A small one keeps her company under the bed. When she wakes it jumps clean over her, once. */
+.swim { position: absolute; top: calc(21 * var(--u)); left: 50%; width: calc(88 * var(--u)); margin-left: calc(-98 * var(--u)); filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(2) brightness(0.85); transition: filter 0.9s, opacity 0.35s, transform 0.5s; }
+.swim img { width: 100%; animation: swim 6s ease-in-out infinite alternate; }
+:is([data-buzz='good'], [data-warmth='1'], [data-warmth='2'], [data-warmth='3']) .swim { filter: none; }
+[data-step='in'] .swim { opacity: 0; transform: translate(-70%, 60%); }
+@keyframes swim { from { transform: translateX(-9%) rotate(35deg); } to { transform: translateX(34%) translateY(-5%) rotate(29deg); } }
+.whale { position: absolute; top: calc(-104 * var(--u)); left: 50%; width: calc(206 * var(--u)); visibility: hidden; }
+[data-step='in'] .whale { visibility: visible; animation: leap 2.7s 0.75s cubic-bezier(0.35, 0, 0.65, 1) both; }
+@keyframes leap { 0% { transform: translate(-112%, 78%) rotate(-24deg); } 20% { transform: translate(-90%, 2%) rotate(-10deg); } 42% { transform: translate(-60%, -60%) rotate(12deg); } 56% { transform: translate(-40%, -61%) rotate(28deg); } 78% { transform: translate(-20%, 0) rotate(58deg); } 100% { transform: translate(-4%, 86%) rotate(84deg); } }
+.gull { position: absolute; top: calc(-128 * var(--u)); left: 50%; width: calc(54 * var(--u)); animation: fly 9s 1.4s linear both; }
+.gull:nth-last-child(2) { top: calc(-104 * var(--u)); width: calc(38 * var(--u)); animation-delay: 1.9s; }
+.gull:nth-last-child(3) { top: calc(-142 * var(--u)); width: calc(32 * var(--u)); animation-delay: 2.5s; }
+@keyframes fly { from { transform: translate(calc(-60vw - 100%), 40%); } 50% { transform: translate(0, -20%); } to { transform: translate(60vw, 30%); } }
+
+/* ---------- what it buzzes for ---------- */
+.buzzes { position: absolute; z-index: 3; top: calc(var(--line) - 186 * var(--u)); left: 50%; width: calc(318 * var(--u)); margin-left: calc(-159 * var(--u)); }
+.buzz { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: calc(11 * var(--u)); box-sizing: border-box; width: 100%; padding: calc(9 * var(--u)) calc(14 * var(--u)); border-radius: calc(18 * var(--u)); background: #8f9bbd; color: #14203f; font-weight: 600; font-size: calc(14.5 * var(--u)); line-height: 1.3; box-shadow: 0 8px 22px rgb(2 8 30 / 34%); animation: junk 2.4s both; }
+.buzz p { flex: 1; min-width: 0; font-size: inherit; line-height: inherit; }
+.buzz small { display: flex; justify-content: space-between; color: #33406a; font-weight: 700; font-size: calc(11.5 * var(--u)); }
+.buzz small i { font-weight: 500; font-style: normal; }
+/* Dropped in, shrugged off, and gone into the water. */
+@keyframes junk { 0% { opacity: 0; transform: translateY(-60%) scale(0.92); } 9% { opacity: 1; transform: translateY(6%); } 13%, 21% { transform: translateX(-1.4%); } 17%, 25% { transform: translateX(1.4%); } 29%, 72% { opacity: 1; transform: rotate(-2.4deg); } 100% { opacity: 0; transform: translateY(210%) rotate(9deg) scale(0.5); } }
+.good { padding: calc(8 * var(--u)) calc(15 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); background: var(--cream); color: #6a5a34; font-size: calc(12.5 * var(--u)); box-shadow: 0 0 0 2px var(--gold), 0 0 calc(54 * var(--u)) rgb(255 206 99 / 62%), 0 10px 26px rgb(2 8 30 / 40%); animation: arrive 0.8s var(--pop) both; }
+[data-buzz='good'] .good { animation: arrive 0.8s var(--pop) both, leave 0.4s 4.2s ease-in forwards; }
+.good img { flex: none; width: calc(58 * var(--u)); height: calc(58 * var(--u)); border-radius: calc(12 * var(--u)); object-fit: cover; }
+.good b { display: block; color: var(--ink); font-weight: 800; font-size: calc(16 * var(--u)); line-height: 1.25; }
+.good small { color: #a8620c; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-70%) scale(0.9); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-40%) scale(0.96); } }
+
+/* ---------- the questions, where the thumb is ---------- */
+.shade { position: absolute; z-index: 1; inset: auto 0 0; height: calc(330 * var(--u)); background: linear-gradient(transparent, rgb(4 18 48 / 78%) 44%, #04122f); transition: opacity 1s, transform 1s; pointer-events: none; }
+[data-step='in'] .shade { transform: translateY(36%); }
+.form { position: absolute; z-index: 4; bottom: calc(max(12px, env(safe-area-inset-bottom))); left: 50%; display: grid; gap: 10px; width: var(--wide); margin-left: calc(var(--wide) / -2); transition: transform 0.7s cubic-bezier(0.6, 0, 0.9, 0.4), opacity 0.6s, visibility 0s 0.7s; }
+[data-step='in'] .form { opacity: 0; visibility: hidden; transform: translateY(120%); }
+.fields { overflow: hidden; border-radius: 20px; background: var(--cream); box-shadow: 0 12px 34px rgb(2 8 30 / 40%); transition: box-shadow 0.3s; }
+.fields:focus-within { box-shadow: 0 0 0 3px var(--gold), 0 0 44px rgb(255 206 99 / 34%); }
+.field { position: relative; display: flex; align-items: center; box-sizing: border-box; height: max(50px, calc(54 * var(--u))); padding: 0 8px 0 18px; color: var(--ink); }
+.field + .field::before { position: absolute; top: 0; right: 0; left: 18px; height: 1px; background: #dfd2b4; content: ''; }
+.field > span:first-child, .field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.field input:not([type='radio']) { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 600 max(16px, calc(17 * var(--u)))/1 var(--font-manrope-next), sans-serif; outline: none; }
+.field input::placeholder { color: #6f7692; font-weight: 500; opacity: 1; }
+.field::after { flex: none; width: 24px; height: 24px; margin: 0 6px; border-radius: 50%; background: var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1640' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 12.5 3.4 3.4L17 9'/%3E%3C/svg%3E"); transform: scale(0); transition: transform 0.35s var(--pop); content: ''; }
+.field[data-good]::after { transform: none; }
+.field + .field::after { display: none; }
+.field[data-wrong] { box-shadow: inset 5px 0 #d9482b; }
+.land { position: relative; flex: none; margin-right: 10px; padding-right: 15px; font-size: max(16px, calc(17 * var(--u))); }
+.land::after { position: absolute; top: 50%; right: 1px; border: 4px solid transparent; border-top-color: #56607f; transform: translateY(-25%); content: ''; }
+.land b { font-weight: 700; }
+.land select { position: absolute; inset: -14px -8px; width: calc(100% + 16px); height: calc(100% + 28px); font-size: 16px; opacity: 0; }
+.land:focus-within { border-radius: 6px; outline: 2px solid var(--ink); outline-offset: 3px; }
+/* Asked only of people who start on a number. */
+.by { display: none; flex: none; gap: 2px; padding: 3px; border-radius: 12px; background: #eadfc6; }
+.field:has([type='tel']:not(:placeholder-shown)) .by { display: flex; animation: rise 0.4s var(--out); }
+.by label { position: relative; }
+.by input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+.by i { display: grid; place-items: center; height: 38px; padding: 0 7px; border-radius: 9px; color: #56607f; font-weight: 700; font-size: max(12px, calc(12.5 * var(--u))); font-style: normal; transition: background 0.2s, color 0.2s; }
+.by input:checked + i { background: var(--ink); color: var(--cream); }
+.by input:focus-visible + i { outline: 2px solid var(--ink); outline-offset: 2px; }
+.trap { position: absolute; left: -9999px; }
+.go { width: 100%; min-height: max(52px, calc(56 * var(--u))); border: 0; border-radius: 20px; background: var(--gold); color: var(--ink); font: 800 max(17px, calc(18 * var(--u)))/1 var(--font-manrope-next), sans-serif; box-shadow: 0 10px 30px rgb(2 8 30 / 34%); transition: transform 0.25s var(--pop), box-shadow 0.4s; }
+.go:active { transform: scale(0.97); }
+.go:focus-visible, .brand:focus-visible, .next a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+:is([data-warmth='1'], [data-warmth='2']) .go { box-shadow: 0 0 0 5px rgb(255 206 99 / 24%), 0 0 44px rgb(255 206 99 / 50%); }
+.night .note { min-height: 1.5em; color: #dfe7fb; font-size: max(13px, calc(13.5 * var(--u))); line-height: 1.4; text-align: center; text-wrap: balance; }
+.night .note[data-wrong] { color: #ffb59f; font-weight: 700; }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- and then ---------- */
+.next { position: absolute; z-index: 4; bottom: calc(max(14px, env(safe-area-inset-bottom))); left: 50%; width: var(--wide); margin-left: calc(var(--wide) / -2); text-align: center; animation: rise 0.9s 1.5s var(--out) both; }
+.next a { display: inline-block; padding: 14px 8px 8px; color: var(--cream); font-weight: 700; font-size: 16px; text-underline-offset: 4px; }
+
+@media (max-width: 345px) { .field { padding: 0 5px 0 13px; } .land { margin-right: 6px; } .by i { padding: 0 5px; font-size: 11.5px; } }
+@media (prefers-reduced-motion: reduce) {
+  .night *, .night *::before, .night *::after { animation: none !important; transition: none !important; }
+  .zzz i { position: static; opacity: 1; }
+  [data-step='in'] .whale { visibility: hidden; }
+}
