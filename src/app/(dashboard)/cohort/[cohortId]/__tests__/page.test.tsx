@@ -52,8 +52,8 @@ describe('Cohort Root Page (Redirect & Metadata ISR)', () => {
       expect(metadata.title).toBe('Cohort private-99');
       expect(metadata.description).toBe('Explore this learning cohort on Undone.');
       expect(metadata.openGraph?.title).toBe('Undone > Cohort private-99');
-      expect(metadata.openGraph?.images).toBeUndefined();
-      expect(metadata.twitter?.images).toBeUndefined();
+      expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: '/images/share/undone.jpg' })]);
+      expect(metadata.twitter?.images).toEqual([expect.objectContaining({ url: '/images/share/undone.jpg' })]);
     });
   });
 

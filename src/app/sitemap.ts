@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { listPublicCohortsForSitemap } from '@/src/modules/cohort/server/cohort/public-cohort';
 
-const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://undone.in').replace(/\/$/, '');
+const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one').replace(/\/$/, '');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const currentDate = new Date();

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LandingClient } from '@/src/app/_archived_pages/landing/page.client';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
   title: 'AI Study Planner & Tracker',
@@ -12,27 +13,20 @@ export const metadata: Metadata = {
     'Undone',
   ],
   alternates: {
-    canonical: 'https://undone.in/features/ai-study-planner',
+    canonical: 'https://www.undone.one/features/ai-study-planner',
   },
   openGraph: {
     title: 'Undone > AI Study Planner & Tracker',
     description: 'Let AI build your personalized study quest. Undone uses artificial intelligence to schedule, track, and adapt your microlearning journey for maximum consistency.',
-    url: 'https://undone.in/features/ai-study-planner',
+    url: 'https://www.undone.one/features/ai-study-planner',
     type: 'website',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Undone > AI Study Planner & Tracker',
-      },
-    ],
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > AI Study Planner & Tracker',
     description: 'Let AI build your personalized study quest. Undone uses artificial intelligence to schedule, track, and adapt your microlearning journey.',
-    images: ['/twitter-image.png'],
+    images: [SHARE_IMAGE],
   },
 };
 
@@ -42,7 +36,7 @@ export default function AiStudyPlannerFeature() {
     '@type': 'WebPage',
     name: 'Undone > AI Study Planner & Tracker',
     description: 'Let AI build your personalized study quest. Undone uses artificial intelligence to schedule, track, and adapt your microlearning journey for maximum consistency.',
-    url: 'https://undone.in/features/ai-study-planner',
+    url: 'https://www.undone.one/features/ai-study-planner',
   };
 
   return (

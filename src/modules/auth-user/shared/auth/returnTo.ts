@@ -3,9 +3,9 @@ export function safeReturnTo(value: unknown): string {
   try {
     const decoded = decodeURIComponent(value);
     if (decoded.startsWith('//') || /[\\\x00-\x20]/.test(decoded.split('?')[0])) return '/home';
-    const url = new URL(value, 'https://undone.invalid');
+    const url = new URL(value, 'https://www.undone.onevalid');
     const pathname = decodeURIComponent(url.pathname).replace(/\/+$/, '');
-    return url.origin === 'https://undone.invalid' && pathname !== '/auth' && pathname !== '/api/auth' && !pathname.startsWith('/api/auth/') ? url.pathname + url.search + url.hash : '/home';
+    return url.origin === 'https://www.undone.onevalid' && pathname !== '/auth' && pathname !== '/api/auth' && !pathname.startsWith('/api/auth/') ? url.pathname + url.search + url.hash : '/home';
   } catch { return '/home'; }
 }
 /** Auth.js uses callbackUrl while app entry links use returnTo. */

@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   title: 'Get in early',
   description,
   alternates: { canonical: '/waitlist' },
-  openGraph: { type: 'website', url: '/waitlist', siteName: 'Undone', title, description, images: [{ url: '/images/waitlist/share.jpg', width: 1200, height: 630, alt: 'A phone on a bedside table bursting with whales, planets and music' }] },
-  twitter: { card: 'summary_large_image', title, description, images: ['/images/waitlist/share.jpg'] },
+  openGraph: { type: 'website', url: '/waitlist', siteName: 'Undone', title, description, images: [{ url: '/images/share/waitlist.jpg', width: 1200, height: 630, alt: 'Soon, your phone will buzz for a good reason. A phone on a bedside table bursts with planets, ships and tigers.' }] },
+  twitter: { card: 'summary_large_image', title, description, images: ['/images/share/waitlist.jpg'] },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0a1236' };

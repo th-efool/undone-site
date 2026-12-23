@@ -53,7 +53,7 @@ function restoreApiRoutes() {
   console.log('Restored API routes.');
 }
 
-const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'https://undone.in';
+const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'https://www.undone.one';
 
 try {
   hideApiRoutes();

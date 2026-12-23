@@ -24,7 +24,7 @@ function normalizeDeepLinkPath(url: string): string | null {
       return path.startsWith('/') ? path : `/${path}`;
     }
 
-    const allowedHosts = new Set(['undone.in', 'www.undone.in', 'sidequesthq.com', 'www.sidequesthq.com']);
+    const allowedHosts = new Set(['undone.one', 'www.undone.one', 'sidequesthq.com', 'www.sidequesthq.com']);
 
     if (allowedHosts.has(parsed.hostname)) {
       return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/';

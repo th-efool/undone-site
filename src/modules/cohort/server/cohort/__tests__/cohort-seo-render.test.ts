@@ -56,7 +56,7 @@ describe('Cohort SEO render utilities', () => {
     expect(meta.title).toBe('Master Systems Programming in Rust');
     expect(meta.description).toBe(mockSeo.metaDescription);
     expect(meta.alternates?.canonical).toBe(
-      `https://undone.in/cohort/${mockDbRow.id}/overview`
+      `https://www.undone.one/cohort/${mockDbRow.id}/overview`
     );
     expect(meta.robots).toMatchObject({ index: true, follow: true });
     expect(meta.openGraph?.title).toBe('Undone > Master Systems Programming in Rust');
@@ -67,7 +67,7 @@ describe('Cohort SEO render utilities', () => {
     const meta = buildCohortMetadata(mockDbRow, mockSeo, 'questline');
     expect(meta.title).toBe('Master Systems Programming in Rust - Curriculum');
     expect(meta.alternates?.canonical).toBe(
-      `https://undone.in/cohort/${mockDbRow.id}/questline`
+      `https://www.undone.one/cohort/${mockDbRow.id}/questline`
     );
   });
 

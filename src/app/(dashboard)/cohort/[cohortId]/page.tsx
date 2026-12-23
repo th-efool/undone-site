@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getPublicCohort } from '@/src/modules/cohort/server/cohort/public-cohort';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export async function generateMetadata({ params }: { params: Promise<{ cohortId: string }> }): Promise<Metadata> {
   const { cohortId } = await params;
@@ -18,13 +19,13 @@ export async function generateMetadata({ params }: { params: Promise<{ cohortId:
       title: socialTitle,
       description,
       type: 'website',
-      images: image ? [{ url: image }] : undefined,
+      images: [image ? { url: image } : SHARE_IMAGE],
     },
     twitter: {
       card: 'summary_large_image',
       title: socialTitle,
       description,
-      images: image ? [image] : undefined,
+      images: [image ?? SHARE_IMAGE],
     },
   };
 }
