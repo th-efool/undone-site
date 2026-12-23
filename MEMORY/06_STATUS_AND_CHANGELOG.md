@@ -44,3 +44,4 @@
 - 2026-12-24: Landing on phones: the friends building (`House`) and cinema (`Cinema`) fill the screen when the browser bar folds away. They were `100svh` tall, which left a dark strip below.
 - 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
 - 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.
+- 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".

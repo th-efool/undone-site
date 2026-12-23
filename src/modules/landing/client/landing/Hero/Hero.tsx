@@ -23,10 +23,9 @@ const ADRIFT = Array.from({ length: 16 }, (_, i) => ({
 const still = { stiffness: 60, damping: 18, mass: 0.6 };
 
 export function Hero() {
-  const { isDark, mounted } = useTheme();
+  useTheme(); // Always light here, also when somebody arrives from a dark page.
   const { root, at, was, held, arrived, typed, choose, follow } = useWorlds();
-  const night = mounted && isDark;
-  const tone = night ? 'dark' : WORLDS[at].tone;
+  const { tone } = WORLDS[at];
 
   // The painting leans away from the pointer and she leans further, so the picture has depth.
   const px = useSpring(0, still);
@@ -55,7 +54,7 @@ export function Hero() {
   const here = (index: number) => ({ onLoad: () => arrived(index), onError: () => arrived(index) });
 
   return (
-    <div ref={frame} id="hero" className={styles.heroWrapper} data-tone={tone} data-at={WORLDS[at].id} data-night={night || undefined} onPointerMove={lean}>
+    <div ref={frame} id="hero" className={styles.heroWrapper} data-tone={tone} data-at={WORLDS[at].id} onPointerMove={lean}>
       <motion.div className={styles.worlds} style={{ y: sink }} aria-hidden="true">
         {WORLDS.map(({ id }, index) => (
           <div key={id} className={styles.world} data-world={id} data-state={index === at ? (was === null ? 'first' : 'on') : index === was ? 'was' : undefined}>

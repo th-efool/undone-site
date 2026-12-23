@@ -20,7 +20,7 @@
 - The idea: name an obsession or drop something in, and it comes back as a feed you fall into. Two ways it went wrong before: questions in the box (reads as a search engine) and dated steps like "Today, your first chord" (reads as a course). No schedules, levels, lessons or equal rows of steps, and don’t list what people may bring as if it were a limit ("a hobby or a subject").
 - `Hero/worlds.ts` holds the four worlds: what someone throws in, four finds from the feed (a clip, a page, a sound, a friend; the facts must be true), tone, and the words that open each one. Guitar plays first. To add one: a 16:9 painting with its subjects at the edges, an upright one in `hand/` (avif and webp), a cut-out of her (avif and webp), and a CSS block for sky, ground and her place.
 - `useWorlds.ts` types each goal into the empty box and then opens its world. It waits while the box is in use, the tab is hidden or the hero is off screen, and stops for good once the visitor chooses. No autoplay with reduced motion.
-- Words take their colour from the sky (`data-tone`), not the theme; only Egypt is a light sky, and the dark theme turns it to night.
+- Words take their colour from the sky (`data-tone`), not the theme; only Egypt is a light sky. The page is always light (`/` in `ROUTE_THEME_CONFIG`) and has no theme switch; the header and phone menu send visitors to `/waitlist`.
 - `public/images/hero-collage/` is no longer used by the hero, but other pages use some of it.
 
 ## Loading

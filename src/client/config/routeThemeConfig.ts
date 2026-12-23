@@ -13,6 +13,7 @@ export const THEME_STORAGE_KEY = 'undone_theme';
 export const THEME_CHANGE_EVENT = 'undone-theme-change';
 
 export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
+  '/': 'light',
   '/play': 'dark',
   '/explore': 'light',
   '/home': 'light',

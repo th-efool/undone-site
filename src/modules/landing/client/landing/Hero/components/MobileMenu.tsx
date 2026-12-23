@@ -3,7 +3,6 @@
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Menu, X } from 'lucide-react';
-import { ThemeToggle } from './ThemeToggle';
 import styles from './MobileMenu.module.css';
 
 const LINKS = [
@@ -14,7 +13,7 @@ const LINKS = [
   { label: 'AI study planner', href: '/features/ai-study-planner' },
 ];
 
-/** The menu wherever the header has no room for its links, phones and tablets alike: the header links, contact, theme and legal pages in one bottom sheet. */
+/** The menu wherever the header has no room for its links, phones and tablets alike: the header links, the waitlist, contact and legal pages in one bottom sheet. */
 export function MobileMenu({ signedIn }: { signedIn: boolean }) {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const close = () => sheetRef.current?.close();
@@ -55,13 +54,8 @@ export function MobileMenu({ signedIn }: { signedIn: boolean }) {
             ))}
           </nav>
 
-          <div className={styles.theme}>
-            <span>Appearance</span>
-            <ThemeToggle />
-          </div>
-
-          <Link href={signedIn ? '/home' : '/auth'} className={styles.primary}>
-            {signedIn ? 'Open my quests' : 'Start learning'}
+          <Link href={signedIn ? '/home' : '/waitlist'} className={styles.primary}>
+            {signedIn ? 'Open my quests' : 'Join Waitlist'}
           </Link>
           <p className={styles.legal}>
             <a href="mailto:support@undone.in?subject=Interested%20in%20Undone">Contact us</a>
