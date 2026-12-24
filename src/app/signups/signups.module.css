@@ -1,0 +1,24 @@
+.page { min-height: 100dvh; padding: clamp(20px, 4vw, 48px); background: #fbf7f0; color: #08143d; color-scheme: light; font: 15px/1.5 system-ui, sans-serif; }
+.page h1 { margin: 0; font-size: 26px; font-weight: 700; color: inherit; }
+.page button { padding: 9px 18px; border-radius: 9px; background: #1f2a8f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.page p { margin: 0; color: #4a5272; }
+.page p[role='alert'] { color: #a3200d; }
+
+.lock { display: grid; gap: 12px; max-width: 320px; margin: 18vh auto 0; }
+.lock input { padding: 11px 13px; border: 1px solid #8a90a8; border-radius: 9px; background: #fff; color: inherit; font-size: 16px; }
+
+.header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; max-width: 1100px; margin: 0 auto 32px; }
+.header form { margin-left: auto; }
+.toggle { display: flex; padding: 4px; border-radius: 11px; background: #ebe4d6; }
+.toggle > * { padding: 6px 16px; border-radius: 8px; color: #08143d; text-decoration: none; }
+.toggle > span { color: #5d6177; }
+.toggle > [aria-current] { background: #fff; font-weight: 600; }
+
+.section { max-width: 1100px; margin: 0 auto 40px; }
+.section h2 { margin: 0 0 12px; font-size: 19px; font-weight: 600; color: inherit; }
+.section h2 b { margin-left: 6px; color: #1f2a8f; }
+.scroll { overflow-x: auto; border: 1px solid #ddd5c4; border-radius: 12px; background: #fff; }
+.scroll table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.scroll th, .scroll td { padding: 11px 16px; text-align: left; }
+.scroll th { font-size: 13px; font-weight: 600; color: #4a5272; }
+.scroll td { border-top: 1px solid #eee7da; }
