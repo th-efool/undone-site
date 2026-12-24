@@ -1,0 +1,15 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+
+/** Counts one try and says whether it is within the hour's limit. One statement, so two at once cannot both slip through. */
+export async function countTry(scope: string, who: string, perHour: number): Promise<boolean> {
+  const key = `${scope}:${createHash('sha256').update(who).digest('hex').slice(0, 32)}`;
+  const [row] = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO rate_limit_buckets AS b (key, count, "expiresAt") VALUES (${key}, 1, (now() AT TIME ZONE 'UTC') + interval '1 hour')
+    ON CONFLICT (key) DO UPDATE SET
+      count = CASE WHEN b."expiresAt" <= (now() AT TIME ZONE 'UTC') THEN 1 ELSE b.count + 1 END,
+      "expiresAt" = CASE WHEN b."expiresAt" <= (now() AT TIME ZONE 'UTC') THEN excluded."expiresAt" ELSE b."expiresAt" END
+    RETURNING count`;
+  return row.count <= perHour;
+}
