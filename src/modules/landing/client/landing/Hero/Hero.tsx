@@ -55,6 +55,8 @@ export function Hero() {
 
   return (
     <div ref={frame} id="hero" className={styles.heroWrapper} data-tone={tone} data-at={WORLDS[at].id} onPointerMove={lean}>
+      {/* First, or a slow phone shows a bare header before it. */}
+      <Curtain />
       <motion.div className={styles.worlds} style={{ y: sink }} aria-hidden="true">
         {WORLDS.map(({ id }, index) => (
           <div key={id} className={styles.world} data-world={id} data-state={index === at ? (was === null ? 'first' : 'on') : index === was ? 'was' : undefined}>
@@ -86,7 +88,6 @@ export function Hero() {
         <p>or fall down one with other people</p>
         <FeaturedCohortsStrip />
       </div>
-      <Curtain />
     </div>
   );
 }

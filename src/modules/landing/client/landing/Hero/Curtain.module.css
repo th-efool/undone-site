@@ -1,59 +1,27 @@
-/* --v is one hundredth of the drawing. Only transforms and opacity move, so it stays smooth while the page is busy starting up. */
-.curtain { --v: min(1.32vw, 1.08vh); --in: cubic-bezier(0.6, 0, 0.75, 0.35); position: fixed; z-index: 99999; inset: 0; overflow: hidden; user-select: none; animation: lift 0.5s 13s forwards; }
+/* Where everything is at each moment is worked out in pageOpen.ts. Only transforms and opacity move, so it stays smooth while the page is busy starting up. */
+.curtain { position: fixed; z-index: 99999; inset: 0; overflow: hidden; contain: strict; user-select: none; animation: lift 0.5s 13s forwards; }
 /* Nothing moves behind the curtain. */
 :global(html[data-page-held]:has([data-curtain])) { overflow: hidden; touch-action: none; overscroll-behavior: none; }
 /* If no script ever runs, this still takes the curtain away. */
 @keyframes lift { to { opacity: 0; visibility: hidden; } }
 @media (scripting: none) { .curtain { display: none; } }
-.light, .layer, .layer svg, .things, .fall { position: absolute; top: 50%; left: 50%; width: calc(100 * var(--v)); height: calc(100 * var(--v)); margin: calc(-50 * var(--v)) 0 0 calc(-50 * var(--v)); }
 
-.light { width: calc(60 * var(--v)); height: calc(60 * var(--v)); margin: calc(-30 * var(--v)) 0 0 calc(-30 * var(--v)); border-radius: 50%; background: radial-gradient(circle, #fffef8 25%, #fff6da 55%, #fde7ae); }
-.layer { will-change: transform; }
-.layer svg { overflow: visible; will-change: transform; animation: sway calc(7s + var(--n) * 0.9s) ease-in-out calc(var(--n) * -1.3s) infinite alternate; }
-.layer:nth-child(odd) svg { animation-direction: alternate-reverse; }
-@keyframes sway { from { transform: rotate(-7deg) scale(1.05); } to { transform: rotate(7deg) scale(0.98); } }
+.sky { position: absolute; inset: 0; background: #12264f; }
+/* A smudge of the picture itself holds its place until it arrives. */
+.her { position: absolute; inset: 0; display: block; background: 45% 5% / cover url('data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBACdASoUAAsAPxFysFAsJqSisAgBgCIJbACdMoR4GBw7EF1VpQ9AgAAA/tj+rlGUzR8LRT4sw5Iiqay9dA5ENKtLXy420Q2v89FXt6rvtWBUKGRDzM7mDVrw6ANEanObLf/Nyj8BNAQUKm5cL609XIlSI4Bz4Y3k2QSFpPtfS7ijgAA='); transform-origin: 0 0; will-change: transform; }
+.her img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 45% 5%; }
+@media (max-aspect-ratio: 11/10) {
+  .her { background: 30% 15% / cover url('data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAACQBACdASoMABUAPxFysFAsJqSisAgBgCIJbACdMoMYAEmUoL1k09KHPKXnpgAA/tjQnrLaCMR/LnYxDrNQ7JvYDMn3w46qXBvMUS9ZlQoGCL0Jjd+0/dST4+wg/FB40UMDZXEvFcwI/k2lcIB4ycOeQAA='); }
+  .her img { object-position: 30% 15%; }
+}
 
-/* Things from everywhere, on their way down. */
-.things i { position: absolute; top: 50%; left: 50%; width: 0; height: 0; animation: spiral 7.5s linear calc(var(--n) * -1.5s) infinite; }
-.things svg { position: absolute; max-width: none; width: calc(18 * var(--v)); height: calc(18 * var(--v)); margin: calc(-9 * var(--v)); animation: sink 7.5s cubic-bezier(0.3, 0.5, 0.5, 1) calc(var(--n) * -1.5s) infinite; }
-@keyframes spiral { from { transform: rotate(calc(var(--n) * 137deg)); } to { transform: rotate(calc(var(--n) * 137deg + 200deg)); } }
-@keyframes sink { 0% { opacity: 1; transform: translateX(calc(95 * var(--v))) rotate(0) scale(1.5); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(19 * var(--v))) rotate(-300deg) scale(0.18); } }
+/* Round, and at its own depth as wide as the screen from corner to corner, so it covers all of it. */
+.deeper { position: absolute; top: 0; left: 0; width: var(--s, 71vmax); height: var(--s, 71vmax); border-radius: 50%; overflow: hidden; opacity: 0; will-change: transform, opacity; }
+.deeper img { position: relative; display: block; width: 100%; height: 100%; }
+/* What the eclipse is made of, until the page is behind it. */
+.dark { position: absolute; inset: 34%; border-radius: 50%; background: #050409; }
 
-/* The ring of the logo, closing. Two half rings turn out from behind the middle line, one after the other, because a turn is something the browser can do on its own. */
-.ring { --wide: calc(45.7 * var(--v)); --line: calc(2.5 * var(--v)); position: absolute; top: 50%; left: 50%; width: var(--wide); height: var(--wide); margin: calc(-22.85 * var(--v)); transform: rotate(197deg); }
-.ring::before { content: ''; position: absolute; inset: 0; border: var(--line) solid rgb(11 22 64 / 14%); border-radius: 50%; }
-/* The round end it starts from. */
-.ring::after { content: ''; position: absolute; top: 0; left: 50%; width: var(--line); height: var(--line); margin-left: calc(var(--line) / -2); border-radius: 50%; background: #0b1640; }
-.ring div { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; overflow: hidden; }
-.ring div + div { left: 0; }
-.ring i { position: absolute; top: 0; right: 100%; width: 100%; height: 100%; border: var(--line) solid #0b1640; border-right: 0; border-radius: var(--wide) 0 0 var(--wide); transform-origin: 100% 50%; will-change: transform; }
-.ring div + div i { right: auto; left: 100%; border-right: var(--line) solid #0b1640; border-left: 0; border-radius: 0 var(--wide) var(--wide) 0; transform-origin: 0 50%; }
-.ring b { position: absolute; z-index: 1; inset: 0; will-change: transform; }
-.ring b::before { content: ''; position: absolute; top: calc(var(--line) / 2 - 2.45 * var(--v)); left: calc(50% - 2.45 * var(--v)); width: calc(4.9 * var(--v)); height: calc(4.9 * var(--v)); border: calc(0.7 * var(--v)) solid #0b1640; border-radius: 50%; background: #ffb000; }
-
-.her, .cat { position: absolute; display: block; }
-.her { top: calc(26 * var(--v)); left: calc(28.5 * var(--v)); width: calc(38 * var(--v)); animation: drift 4.6s ease-in-out infinite alternate; }
-.cat { top: calc(43 * var(--v)); left: calc(65 * var(--v)); width: calc(11.5 * var(--v)); animation: tumble 5.8s ease-in-out infinite alternate; }
-.her img, .cat img { display: block; width: 100%; height: auto; }
-@keyframes drift { from { transform: translateY(calc(1.6 * var(--v))) rotate(-5deg); } to { transform: translateY(calc(-1.8 * var(--v))) rotate(4deg); } }
-@keyframes tumble { from { transform: translateY(calc(-2.6 * var(--v))) rotate(-12deg); } to { transform: translate(calc(-1 * var(--v)), calc(2.8 * var(--v))) rotate(16deg); } }
-
-.curtain strong { position: absolute; top: calc(50% + 40 * var(--v)); right: 0; left: 0; color: #fbf3e2; font: 700 max(17px, 3 * var(--v))/1 var(--font-playfair-display), Georgia, serif; letter-spacing: 0.34em; text-indent: 0.34em; text-align: center; }
-
-/* ---------- the ring is closed: she drops, the light becomes the page, and the walls fly past ---------- */
-.light, .things, .curtain strong { transition: opacity 0.3s ease 0.3s; }
-.fall { transition: transform 0.5s var(--in) 0.25s, opacity 0.1s ease 0.63s; }
-.layer { transition: transform 0.85s var(--in) calc(0.55s + var(--n) * 0.05s); }
-:global(html[data-page-open]) .curtain { visibility: hidden; pointer-events: none; transition: visibility 0s 1.85s; }
-:global(html[data-page-open]) :is(.things, .curtain strong) { opacity: 0; }
-:global(html[data-page-open]) .light { opacity: 0; transition: opacity 0.22s ease 0.7s; }
-:global(html[data-page-open]) .fall { opacity: 0; transform: rotate(24deg) scale(0.04); }
-:global(html[data-page-open]) .layer { transform: scale(var(--far)); }
-
+:global(html[data-page-open]) .curtain { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .curtain * { animation: none !important; transition: none !important; }
-  .things { display: none; }
-  :global(html[data-page-open]) .curtain { opacity: 0; transition: opacity 0.4s, visibility 0s 0.4s; }
-  :global(html[data-page-open]) .curtain :is(.layer, .fall) { opacity: 1; transform: none; }
-  :global(html[data-page-open]) .curtain :is(.light, strong) { opacity: 1; }
+  :global(html[data-page-open]) .curtain { opacity: 0; transition: opacity 0.4s; }
 }
