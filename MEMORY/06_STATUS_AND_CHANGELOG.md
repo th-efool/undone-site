@@ -14,7 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-22: `/explore` rebuilt as the world map (globe, running train and town billboards carrying `CohortTile` cards, stamps, capsule machine, shelf, live search) from real public cohorts only; mock catalogue, mobile Explore and shell warmup removed; publishing expires `explore-catalog`.
 - 2026-12-22: Cohort page creator photo, learner photos and cover load directly (`unoptimized`), so photo hosts missing from `next.config` (Google, sample avatars) no longer crash the page in dev.
 - 2026-12-22: Explore covers show whole video stills instead of cropped portrait art; learners without photos get app avatars; new SideQuests Ferris wheel prefills the home prompt; `<html data-scroll-behavior>` so page changes reliably start at the top.
 - 2026-12-22: Explore's shelf replaced by "Fall into something": random public moments on a gallery wall (`Gallery`, `useMoments`), a `/play`-style player in the middle and cohort details on the frames beside it, saving nothing. `/api/explore` also returns `bites`.
@@ -45,3 +44,4 @@
 - 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
 - 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.
 - 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".
+- 2026-12-24: New landing loading screen: a 4 s zoom from her eye behind a magnifying glass through a sea and an eclipse into the page, skipped when the page is already on the device (`Hero/Curtain.tsx`, `pageOpen.ts`, `public/images/landing/open/`).
