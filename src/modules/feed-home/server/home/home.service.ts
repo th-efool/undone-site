@@ -231,6 +231,8 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
       provider: ec.cohort.creator?.name || 'Unknown',
       thumbnail: ec.cohort.coverImage || '/images/landing/screen.webp',
       progressPercent,
+      lessonsDone: completedLessons,
+      lessonsTotal: totalLessons,
       lastLearnedAt: lastTouched.has(cohortId) ? new Date(lastTouched.get(cohortId)!).toISOString() : undefined,
     };
 

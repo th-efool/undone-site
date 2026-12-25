@@ -40,39 +40,45 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Home', () => {
   it('shows one row of six cohorts and keeps the rest behind Show all', () => {
-    show({ activeCohorts: Array.from({ length: 8 }, (_, i) => cohort(i + 1)), continueLater: [paused(9), paused(10)] });
+    show({ activeCohorts: Array.from({ length: 8 }, (_, i) => cohort(i + 1)), continueLater: [paused(11)] });
     expect(cards()).toHaveLength(6);
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }));
-    expect(cards()).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(cards()).toHaveLength(8);
     fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
     expect(cards()).toHaveLength(6);
   });
 
-  it('orders by most recently learned, then not started, then paused', () => {
+  it('orders by most recently learned, then not started', () => {
     show({
       activeCohorts: [cohort(1), cohort(2, { lastLearnedAt: '2026-12-01T00:00:00Z' }), cohort(3, { lastLearnedAt: '2026-12-20T00:00:00Z' })],
       continueLater: [paused(4)],
     });
-    expect(cards()).toEqual(['Open Cohort 3', 'Open Cohort 2', 'Open Cohort 1', 'Open Paused 4']);
+    expect(cards()).toEqual(['Open Cohort 3', 'Open Cohort 2', 'Open Cohort 1']);
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search your cohorts' })).toBeNull();
   });
 
-  it('keeps a cohort in its place when it is paused, and takes it out of the progress section', async () => {
+  it('moves a paused cohort to its own tab, out of the progress section, and back to its place', async () => {
     show({ activeCohorts: [cohort(1), cohort(2), cohort(3)] });
     expect(screen.getByRole('link', { name: 'Continue Journey c1' }).getAttribute('href')).toBe('/play?cohort=c1');
     fireEvent.click(screen.getByRole('button', { name: 'Pause Cohort 1' }));
-    expect(await screen.findByRole('button', { name: 'Resume Cohort 1' })).toBeTruthy();
-    expect(cards()).toEqual(['Open Cohort 1', 'Open Cohort 2', 'Open Cohort 3']);
+    await waitFor(() => expect(cards()).toEqual(['Open Cohort 2', 'Open Cohort 3']));
     expect(screen.queryByRole('link', { name: 'Continue Journey c1' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Continue Journey c2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Paused 1' }));
+    expect(cards()).toEqual(['Open Cohort 1']);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Resume Cohort 1' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Cohort 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Active 3' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Active 3' }));
+    expect(cards()).toEqual(['Open Cohort 1', 'Open Cohort 2', 'Open Cohort 3']);
   });
 
   it('searches every cohort, including the ones not on show', () => {
-    show({ activeCohorts: Array.from({ length: 8 }, (_, i) => cohort(i + 1)), continueLater: [paused(9)] });
+    show({ activeCohorts: Array.from({ length: 8 }, (_, i) => cohort(i + 1)) });
     fireEvent.click(screen.getByRole('button', { name: 'Search your cohorts' }));
-    fireEvent.change(screen.getByLabelText('Search cohorts'), { target: { value: 'paused 9' } });
-    expect(cards()).toEqual(['Open Paused 9']);
+    fireEvent.change(screen.getByLabelText('Search cohorts'), { target: { value: 'cohort 8' } });
+    expect(cards()).toEqual(['Open Cohort 8']);
     fireEvent.change(screen.getByLabelText('Search cohorts'), { target: { value: 'zzz' } });
     expect(screen.getByText('No matching cohorts found.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
@@ -82,15 +88,27 @@ describe('Home', () => {
   it('keeps finished cohorts in their own tab', () => {
     show({ activeCohorts: [cohort(1)], recentlyCompleted: [{ id: 'd1', title: 'Done 1', thumbnail: '/x.webp', completedLabel: 'Completed', progressPercent: 100 }] });
     expect(cards()).toEqual(['Open Cohort 1']);
-    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finished 1' }));
     expect(cards()).toEqual(['Open Done 1']);
   });
 
-  it('offers ideas that fill the prompt when there are no cohorts', () => {
+  it('shows how far each cohort is', () => {
+    show({ activeCohorts: [cohort(1, { progressPercent: 25, lessonsDone: 3, lessonsTotal: 12 }), cohort(2, { lessonsDone: 0, lessonsTotal: 7 })] });
+    expect(screen.getByText('3 of 12 lessons')).toBeTruthy();
+    expect(screen.getByText('7 lessons')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Progress for Cohort 1' }).getAttribute('aria-valuenow')).toBe('25');
+  });
+
+  it('opens on paused cohorts when nothing is active', () => {
+    show({ activeCohorts: [], continueLater: [paused(1)] });
+    expect(cards()).toEqual(['Open Paused 1']);
+  });
+
+  it('says so when there are no cohorts, and leads to Explore', () => {
     show({ activeCohorts: [], progress: { ...progress, lessons: 0, pieces: 0, hill: [], journeys: [] } });
     expect(screen.queryByText('How far you’ve come')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cooking basics' }));
-    expect((screen.getByLabelText('What do you want to learn about?') as HTMLTextAreaElement).value).toMatch(/home cooking/);
+    expect(screen.queryByText('Start with an idea')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Discover cohorts' }).getAttribute('href')).toBe('/explore');
   });
 
   it('reaches the account and logs out', async () => {
