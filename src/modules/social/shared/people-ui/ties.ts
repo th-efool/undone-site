@@ -7,11 +7,11 @@ export type TieAction = Extract<PeopleAction['action'], 'follow' | 'unfollow' | 
 /** Where a tap leads before the server answers. `open` people are followed at once, everybody else is asked. */
 export function tieAfter({ tie, followsMe, asksMe }: TieState, action: TieAction, { open = false, back = false } = {}): TieState {
   switch (action) {
-    case 'follow': return followsMe || asksMe ? { tie: 'friends', followsMe: true, asksMe: false } : { tie: open ? 'following' : 'asked', followsMe, asksMe };
+    case 'follow': return asksMe ? { tie: 'friends', followsMe: true, asksMe: false } : { tie: open && !followsMe ? 'following' : 'asked', followsMe, asksMe };
     case 'unfollow': return { tie: followsMe ? 'follower' : 'none', followsMe, asksMe };
     case 'accept': return { tie: back || tie === 'following' ? 'friends' : tie === 'asked' ? 'asked' : 'follower', followsMe: true, asksMe: false };
     case 'decline': return { tie, followsMe, asksMe: false };
-    case 'remove-follower': return { tie: tie === 'friends' ? 'following' : tie === 'follower' ? 'none' : tie, followsMe: false, asksMe };
+    case 'remove-follower': return { tie: 'none', followsMe: false, asksMe: false };
     case 'block': return { tie: 'blocked', followsMe: false, asksMe: false };
     case 'unblock': return { tie: 'none', followsMe: false, asksMe: false };
   }

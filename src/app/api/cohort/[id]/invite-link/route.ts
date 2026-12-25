@@ -16,9 +16,11 @@ const handle = (run: Run, mutates: boolean) => async (request: Request, { params
   }
   const user = await socialUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (mutates && user.guest) return NextResponse.json({ error: 'Sign in with your own account to invite people.' }, { status: 403 });
   try {
     const { id } = await params;
     const audience = await run(user.id, id);
+    if (audience && user.guest) Object.assign(audience, { code: null, runs: false });
     return audience
       ? NextResponse.json({ ...audience, friends: await friendsAround(user.id, id) }, { headers: { 'Cache-Control': 'private, no-store' } })
       : NextResponse.json({ error: 'Only the person who made this cohort can invite.' }, { status: 403 });

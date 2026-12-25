@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { countTry } from './visits';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 
 export const COOKIE = 'signups_key';
 export const HOURS = 12;

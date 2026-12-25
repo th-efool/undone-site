@@ -58,5 +58,5 @@ export const Owner = ({ chat, member: { person }, onClose }: { chat: ChatRow; me
   <Sure title={`Hand it to ${person.name}?`} text={`${person.name} runs ${chat.title} from then on, and only ${person.name} can give it back. You stay an admin.`} main={`Make ${person.name} owner`} does={() => chatStore.group(chat.id, { action: 'owner', userId: person.id })} onClose={onClose} />
 );
 export const Remove = ({ chat, member: { person }, onClose }: { chat: ChatRow; member: GroupMember; onClose: () => void }) => (
-  <Sure title={`Remove ${person.name}?`} text={`${person.name} can’t read or write in ${chat.title} any more. What they wrote stays.`} main="Remove" does={() => chatStore.group(chat.id, { action: 'remove', userId: person.id })} onClose={onClose} />
+  <Sure title={`Remove ${person.name}?`} text={chat.kind === 'COHORT' ? `${person.name} is out of ${chat.title} and its chat, and can’t join again. What they wrote stays.` : `${person.name} can’t read or write in ${chat.title} any more. What they wrote stays.`} main="Remove" does={() => chatStore.group(chat.id, { action: 'remove', userId: person.id })} onClose={onClose} />
 );

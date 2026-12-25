@@ -139,6 +139,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     prisma.cohort.findMany({
       where: {
         creatorId: userId,
+        ...accessibleCohortWhere(userId),
       },
       select: cohortSummarySelect,
     }),

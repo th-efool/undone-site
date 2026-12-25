@@ -36,6 +36,7 @@ const CONNECT_ERROR_COPY: Record<string, string> = {
   oauth_exchange_failed: 'GitHub did not authorize the account. Please try connecting again.',
   github_identity_failed: 'Could not verify your GitHub account. Please try connecting again.',
   installations_lookup_failed: 'GitHub could not list your Undone installations. Please try again.',
+  repository_not_allowed: 'Your notes can only go into a private repository of your own. Please try connecting again.',
   installation_not_found: 'That GitHub installation is not available to your account.',
   installation_not_authorized: 'Your GitHub account does not have access to that installation.',
   token_exchange_failed: 'GitHub did not issue an access token. Please try again.',

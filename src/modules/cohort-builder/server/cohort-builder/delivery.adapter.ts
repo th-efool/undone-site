@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Prisma, SourceType } from '@/generated/prisma/client';
+import { appendMessage } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
 import type { LearnerDeliveryPayload, DeliverySource } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 
 export interface DeliveryRightsValidationResult {
@@ -214,6 +215,11 @@ export async function materializeLearnerCohort(
           } as Prisma.InputJsonValue,
         },
       });
+      // Whoever talks in there hears it. With nobody else in, there is nobody to tell.
+      const chat = await tx.channel.findFirst({
+        where: { community: { cohort: { id: existing.id, members: { some: { userId: { not: creatorId } } } } } }, orderBy: { createdAt: 'asc' }, select: { id: true },
+      });
+      if (chat) await appendMessage(tx, chat.id, { authorId: creatorId, kind: 'SERVICE', content: '', data: { what: 'public' } });
       return {
         cohortId: existing.id,
         isNew: false,

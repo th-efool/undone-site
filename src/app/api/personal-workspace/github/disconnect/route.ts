@@ -10,7 +10,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     await clearGitHubAppConnection(user.id);
   } catch (err) {
-    console.warn('[GitHubDisconnect] Failed to clear DB connection record (proceeding with cookie wipe):', err);
+    console.error('[GitHubDisconnect] Failed to clear the connection:', err);
+    return NextResponse.json({ ok: false, error: 'GitHub is still connected. Try again in a minute.' }, { status: 503 });
   }
 
   const response = NextResponse.json({ connected: false });

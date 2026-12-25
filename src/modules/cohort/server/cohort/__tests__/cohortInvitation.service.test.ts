@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   invitationFindUnique: vi.fn(),
   invitationUpdate: vi.fn(),
   memberUpsert: vi.fn(),
+  turnedAway: vi.fn(async () => 0),
   transaction: vi.fn(),
 }));
 
@@ -27,6 +28,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
       update: mocks.invitationUpdate,
     },
     $transaction: (fn: (tx: unknown) => unknown) => fn({
+      cohort: { count: mocks.turnedAway },
       cohortInvitation: {
         findUnique: mocks.invitationFindUnique,
         update: mocks.invitationUpdate,

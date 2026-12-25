@@ -44,7 +44,7 @@ export function FollowButton({ person, state, open, size, message, onChange }: {
       {menu && (
         <PaperMenu
           at={menu} label={person.name} onClose={() => setMenu(null)}
-          items={[{ label: 'Stop following', icon: UserMinus, onPick: () => void act('unfollow') }, now.followsMe && { label: 'Take off my followers', icon: UserX, onPick: () => void act('remove-follower') }]}
+          items={[{ label: 'Stop following', icon: UserMinus, onPick: () => void act('unfollow') }, now.followsMe && { label: 'Remove friend', icon: UserX, onPick: () => void act('remove-follower') }]}
         />
       )}
     </>

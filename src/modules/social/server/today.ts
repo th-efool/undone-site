@@ -148,7 +148,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     groups: groups.filter((group) => group.people.length > 2),
     prints: [...clockPrints, ...dayPrints].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).slice(0, PRINTS),
     me: {
-      id: userId, streak: me.streak, longest: profile.longestStreak, goal: day.goal, left: piecesLeft(day), done: day.done, guest: isSharedGuestAccount(self), code: profile.friendCode,
+      id: userId, streak: me.streak, longest: profile.longestStreak, goal: day.goal, left: piecesLeft(day), done: day.done, guest: isSharedGuestAccount(self), code: isSharedGuestAccount(self) ? '' : profile.friendCode,
       dressed: profile.look !== null, owned: [...OUTFITS, ...COMPANY, ...PLACES].filter((item) => owns(item, earned)), own: readLook(profile.look, userId),
       pickedBy: (picker && people.get(picker)?.name) ?? null, restores: profile.restores, extra: profile.extra,
       week: Array.from({ length: WEEK }, (_, index) => {

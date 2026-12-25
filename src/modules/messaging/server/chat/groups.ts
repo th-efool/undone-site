@@ -22,13 +22,12 @@ const checkTitle = (title: string) => {
   if (!clean || clean.length > CHAT_LIMITS.title) throw new ChatError(clean ? 'That name is too long.' : 'The group needs a name.');
   return clean;
 };
-/** Friends, and people who follow me, come in at once; others are asked. Somebody blocked, either way, is left out without a word, and it looks like asking. */
-async function sortOut(me: Me, ids: string[]) {
+/** Everybody is asked, friends too. Somebody blocked, either way, or taken out of the group before, is left out without a word, and it looks like asking. */
+async function sortOut(me: Me, ids: string[], removed: Set<string> = new Set()) {
   const people = await prisma.user.findMany({ where: { id: { in: ids.filter((id) => id !== me.id) }, NOT: { email: { in: [...SHARED_GUEST_EMAILS] } } }, select: personSelect });
   const ties = await tiesWith(me.id, people.map(({ id }) => id));
-  const open = ({ id }: { id: string }) => ties.get(id)!.friend || ties.get(id)!.followsMe;
-  const shut = ({ id }: { id: string }) => ties.get(id)!.blocked || ties.get(id)!.blockedMe;
-  return { add: people.filter((one) => open(one) && !shut(one)).map(({ id }) => id), ask: people.filter((one) => !open(one) && !shut(one)).map(({ id }) => id), invited: people.filter((one) => !open(one) || shut(one)).map(toPerson) };
+  const shut = ({ id }: { id: string }) => ties.get(id)!.blocked || ties.get(id)!.blockedMe || removed.has(id);
+  return { ask: people.filter((one) => !shut(one)).map(({ id }) => id), invited: people.map(toPerson) };
 }
 
 const invite = async (tx: Tx, me: Me, conversationId: string, ids: string[]) => {
@@ -48,14 +47,14 @@ export async function newGroup(me: Me, { clientId, title: wanted, people, place,
   if (people.length >= CHAT_LIMITS.members) throw new ChatError(FULL);
   const once = { actorId: me.id, operation: 'new_group', scope: 'chat', requestId: clientId };
   const known = async () => (await prisma.messagingRequest.findUnique({ where: { actorId_operation_scope_requestId: once }, select: { response: true } }))?.response as { chatId: string } | undefined;
-  const { add, ask, invited } = await sortOut(me, people);
+  const { ask, invited } = await sortOut(me, people);
   let chatId = (await known())?.chatId;
   if (!chatId) {
     await rateLimiterService.enforce(`chat:group:${me.id}`, 10, 3600);
     try {
       chatId = await prisma.$transaction(async (tx) => {
         const { id: conversationId } = await tx.conversation.create({
-          data: { kind: 'GROUP', title, creatorId: me.id, photo, place, rules: { ...DEFAULT_RULES, ...rules }, participants: { create: [{ userId: me.id, role: 'OWNER' }, ...add.map((userId) => ({ userId }))] } },
+          data: { kind: 'GROUP', title, creatorId: me.id, photo, place, rules: { ...DEFAULT_RULES, ...rules }, participants: { create: { userId: me.id, role: 'OWNER' } } },
         });
         const { id } = await tx.channel.create({ data: { name: title, conversationId } });
         await tx.messagingRequest.create({ data: { ...once, payloadHash: '', response: { chatId: id } } });
@@ -117,15 +116,12 @@ export async function runGroup(me: Me, chatId: string, input: GroupAction): Prom
     }
     case 'add': {
       only(allows(chat, 'add'), 'Only the people who run this group can add somebody.');
-      const inside = new Set((await prisma.conversationParticipant.findMany({ where: { conversationId, userId: { in: input.people }, ...active }, select: { userId: true } })).map(({ userId }) => userId));
-      const { add, ask } = await sortOut(me, input.people.filter((id) => !inside.has(id)));
-      await prisma.$transaction(async (tx) => {
-        if (add.length) {
-          await letIn(tx, { id: chatId, conversationId }, add);
-          await service(tx, chatId, me.id, { what: 'added', whom: add });
-        }
-        await invite(tx, me, conversationId, ask);
-      });
+      if (await prisma.conversationParticipant.count({ where: { conversationId, ...active } }) >= CHAT_LIMITS.members) throw new ChatError(FULL, 409);
+      const known = await prisma.conversationParticipant.findMany({ where: { conversationId, userId: { in: input.people } }, select: { userId: true, leftAt: true, removedAt: true } });
+      const inside = new Set(known.filter(({ leftAt }) => !leftAt).map(({ userId }) => userId));
+      const removed = new Set(isAdmin(chat) ? [] : known.filter(({ removedAt }) => removedAt).map(({ userId }) => userId));
+      const { ask } = await sortOut(me, input.people.filter((id) => !inside.has(id)), removed);
+      await prisma.$transaction((tx) => invite(tx, me, conversationId, ask));
       await tellInvited(me, chatId, chat.title!, ask);
       break;
     }
@@ -135,7 +131,7 @@ export async function runGroup(me: Me, chatId: string, input: GroupAction): Prom
       const role = await member(input.userId);
       only(role !== 'OWNER' && (role !== 'ADMIN' || chat.role === 'OWNER'), 'Only the owner can do that.');
       await prisma.$transaction(async (tx) => {
-        await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: input.userId } }, data: { leftAt: new Date(), role: 'MEMBER' } });
+        await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: input.userId } }, data: { leftAt: new Date(), removedAt: new Date(), role: 'MEMBER' } });
         await reshape(tx, chat);
         await service(tx, chatId, me.id, { what: 'removed', whom: [input.userId] });
       });
@@ -203,6 +199,7 @@ async function behind(db: Tx, me: Me, code: string) {
   const owner = group.participants.find(({ role }) => role === 'OWNER')?.userId;
   const state: GroupPreview['state'] = group.participants.some(({ userId }) => userId === me.id) ? 'member'
     : (group.inviteExpiresAt && group.inviteExpiresAt < new Date()) || (group.inviteMaxUses !== null && group.inviteUses >= group.inviteMaxUses)
+      || (await db.conversationParticipant.count({ where: { conversationId: group.id, userId: me.id, removedAt: { not: null } } })) > 0
       || (owner && (await db.userBlock.count({ where: { OR: [{ blockerId: owner, blockedId: me.id }, { blockerId: me.id, blockedId: owner }] } }))) ? 'over'
       : group.participants.length >= CHAT_LIMITS.members ? 'full' : group.joinRequests.length ? 'asked' : group.inviteApproval ? 'approval' : 'open';
   return { group, channelId: group.channel.id, state };

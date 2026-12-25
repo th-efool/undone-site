@@ -23,7 +23,7 @@ describe('honest authentication actions', () => {
     const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByPlaceholderText('you@email.com') as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByPlaceholderText('At least 6 characters') as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByPlaceholderText('At least 8 characters') as HTMLInputElement).disabled).toBe(false);
     expect(screen.queryByText(/Email\/password sign-in is not available/)).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe('honest authentication actions', () => {
     render(<AuthForm returnTo="/messages" />);
 
     fireEvent.change(screen.getByPlaceholderText('you@email.com'), { target: { value: 'newuser@undone.com' } });
-    fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'Secret123!' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'Secret123!' } });
 
     const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
@@ -74,7 +74,7 @@ describe('honest authentication actions', () => {
     render(<AuthForm returnTo="/messages" />);
 
     fireEvent.change(screen.getByPlaceholderText('you@email.com'), { target: { value: 'user_alpha@undone.com' } });
-    fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'Password123!' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'Password123!' } });
 
     const submitBtn = screen.getByRole('button', { name: /Start learning/ });
     fireEvent.click(submitBtn);

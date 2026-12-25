@@ -11,6 +11,10 @@ vi.mock('@/src/server/infrastructure/db/postgres/repositories/user.repo', () => 
   },
 }));
 
+const tries = vi.hoisted(() => ({ count: 1 }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { $queryRaw: async () => [tries] } }));
+
 describe('POST /api/auth/register', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -35,7 +39,17 @@ describe('POST /api/auth/register', () => {
     const res = await POST(req);
     expect(res.status).toBe(400);
     const data = await res.json();
-    expect(data.error).toContain('at least 6 characters');
+    expect(data.error).toContain('at least 8 characters');
+  });
+
+  it('stops a flood of new accounts from one address', async () => {
+    tries.count = 61;
+    const res = await POST(new NextRequest('http://localhost/api/auth/register', {
+      method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4' }, body: JSON.stringify({ email: 'user@example.com', password: 'password123' }),
+    }));
+    tries.count = 1;
+    expect(res.status).toBe(429);
+    expect(userRepo.create).not.toHaveBeenCalled();
   });
 
   it('rejects existing email with 409', async () => {

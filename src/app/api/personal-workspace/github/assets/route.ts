@@ -6,6 +6,7 @@ import {
   githubUnavailableResponse,
   resolveAuthUser,
   resolveCredentials,
+  PUBLIC_REPO_MESSAGE,
 } from '../vault';
 
 export const maxDuration = 30;
@@ -28,6 +29,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!credentials) {
     return NextResponse.json({ error: 'Not connected to GitHub personal workspace' }, { status: 400 });
   }
+
+  if (!credentials.isPrivate) return NextResponse.json({ ok: false, error: PUBLIC_REPO_MESSAGE }, { status: 403 });
 
   let asset;
   try {

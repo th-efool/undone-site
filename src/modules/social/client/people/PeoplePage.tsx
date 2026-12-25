@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
+import { useToast } from '@/src/client/hooks/useToast';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { pictureOf } from '@/src/modules/social/shared/look';
 import type { PeoplePage as Data, PersonRow } from '@/src/modules/social/shared/people';
@@ -21,7 +22,20 @@ const PAUSE_MS = 180;
 /** Finding somebody: by name, through somebody you both know, or with a link for whoever is not here yet. */
 export function PeoplePage({ initial, start = '' }: { initial?: Data; start?: string }) {
   const { data, error } = useQuery({ queryKey: ['people', 'page'], queryFn: peopleApi.page, initialData: initial, staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 });
-  const share = useShareLink(data?.me.friendCode ?? '');
+  const link = useShareLink(data?.me.friendCode ?? '');
+  const share = data?.me.guest ? undefined : link;
+  const client = useQueryClient();
+  const toast = useToast();
+  /** For a link that went too far. */
+  const newLink = async () => {
+    try {
+      const { friendCode } = await peopleApi.save({ newLink: true });
+      client.setQueryData<Data>(['people', 'page'], (known) => known && { ...known, me: { ...known.me, friendCode } });
+      toast.success('You have a new link. The old one is over.');
+    } catch (problem) {
+      toast.error((problem as Error).message);
+    }
+  };
   const router = useRouter();
   const [words, setWords] = useState(start);
   const asked = usePaused(words.trim());
@@ -58,7 +72,7 @@ export function PeoplePage({ initial, start = '' }: { initial?: Data; start?: st
                 <>
                   {!!data?.asking.length && (
                     <section className={styles.group} data-asking aria-labelledby="asking">
-                      <h2 id="asking">{data.asking.length === 1 ? 'Somebody wants' : `${data.asking.length} people want`} to follow you</h2>
+                      <h2 id="asking">{data.asking.length === 1 ? 'Somebody is' : `${data.asking.length} people are`} asking for you</h2>
                       <ul>{data.asking.map((row) => <li key={row.person.id}><Asking row={row} /></li>)}</ul>
                     </section>
                   )}
@@ -81,8 +95,9 @@ export function PeoplePage({ initial, start = '' }: { initial?: Data; start?: st
               ) : (
                 <>
                   <h2>Not here yet?</h2>
-                  <p>Send them your link. You’re friends the moment they open it.</p>
+                  <p>Send them your link. When they open it, you get a question and say yes.</p>
                   <button type="button" className={button.button} disabled={!data} onClick={share}>Copy my link</button>
+                  <button type="button" className={button.button} data-kind="bare" data-size="small" disabled={!data} onClick={() => void newLink()}>Make a new link</button>
                 </>
               )}
             </section>
@@ -118,7 +133,7 @@ export function groupsOf(rows: PersonRow[], words: string): [title: string | nul
   return filled.length === 1 ? [[null, filled[0][1]]] : filled;
 }
 
-function Results({ rows, words, error, onShare }: { rows?: PersonRow[]; words: string; error: Error | null; onShare: () => void }) {
+function Results({ rows, words, error, onShare }: { rows?: PersonRow[]; words: string; error: Error | null; onShare?: () => void }) {
   if (error && !rows) return <Nobody title="That didn’t work">{error.message}</Nobody>;
   if (!rows) return <Ghosts />;
   return (
@@ -143,10 +158,11 @@ function Asking({ row }: { row: PersonRow }) {
   if (!now.asksMe && !now.followsMe) return <PersonLine row={{ ...row, why: 'We won’t tell them' }}><span /></PersonLine>;
   if (!now.asksMe) return <PersonLine row={{ ...row, tie: now.tie, followsMe: now.followsMe, why: now.tie === 'friends' ? 'You’re friends now' : 'Follows you now' }} />;
   return (
-    <PersonLine row={row}>
+    <PersonLine row={now.tie === 'following' ? { ...row, why: 'You follow them. They want to be friends' } : row}>
       <div className={styles.answers}>
         <button type="button" className={button.button} data-size="small" onClick={() => void act('accept', true)}>Be friends</button>
-        <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void act('accept')}>Just let them follow</button>
+        {/* When I follow them already, letting them follow makes us friends: one question, one yes. */}
+        {now.tie !== 'following' && <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void act('accept')}>Just let them follow</button>}
         <button type="button" className={button.button} data-kind="bare" data-size="small" aria-label={`No to ${row.person.name}`} onClick={() => void act('decline')}>No</button>
       </div>
     </PersonLine>

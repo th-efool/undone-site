@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   join: vi.fn(),
   findCohort: vi.fn(),
+  turnedAway: vi.fn(),
   allowed: vi.fn(),
   codeWorks: vi.fn(),
   accept: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
 }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
-    cohort: { findUnique: mocks.findCohort },
+    cohort: { findUnique: mocks.findCohort, count: mocks.turnedAway },
     cohortMember: { deleteMany: mocks.remove, upsert: mocks.join },
   },
 }));
@@ -56,12 +57,18 @@ beforeEach(() => {
     community: { id: 'comm-systems', chatEnabled: true },
   });
   mocks.join.mockResolvedValue({ role: 'EXPLORER' });
+  mocks.turnedAway.mockResolvedValue(0);
   mocks.allowed.mockReturnValue({ allowed: true });
 });
 
 const params = () => ({ params: Promise.resolve({ id: 'systems' }) });
 
 describe('cohort subscription removal and join', () => {
+  it('turns away somebody who was removed, or blocked by whoever made it', async () => {
+    mocks.turnedAway.mockResolvedValue(1);
+    expect((await POST(new Request('http://localhost', { method: 'POST' }), params())).status).toBe(403);
+    expect(mocks.join).not.toHaveBeenCalled();
+  });
   it('rejects unauthenticated deletion before touching data', async () => {
     mocks.auth.mockResolvedValue(null);
     expect((await DELETE(new Request('http://localhost'), params())).status).toBe(401);

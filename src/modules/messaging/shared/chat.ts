@@ -59,7 +59,7 @@ export interface PollPart {
   total: number;
 }
 export type ServiceKind =
-  | 'made' | 'joined' | 'joined-by-link' | 'added' | 'left' | 'removed' | 'renamed' | 'photo' | 'pinned' | 'place' | 'owner' | 'friends';
+  | 'made' | 'joined' | 'joined-by-link' | 'added' | 'left' | 'removed' | 'renamed' | 'photo' | 'pinned' | 'place' | 'owner' | 'friends' | 'public';
 export interface Service {
   what: ServiceKind;
   who: ChatPerson | null;

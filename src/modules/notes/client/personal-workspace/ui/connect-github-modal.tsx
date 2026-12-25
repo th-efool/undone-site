@@ -419,7 +419,7 @@ export function ConnectGitHubModal({
           /* VIEW 2: Connect through the GitHub App (the only supported connection method). */
           <div className="p-6 space-y-4">
             <p className="text-sm text-[#9a978f] leading-relaxed">
-              Install the Undone GitHub App on one private repository. Your notes sync there; no tokens to copy.
+              Your notes go into a private GitHub repository that you pick. Anybody who can open it can read them.
             </p>
             <button
               type="button"

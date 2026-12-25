@@ -6,7 +6,7 @@ import { StudyRoomError, RoomValidationError } from '@/src/modules/studyroom/sha
 
 export const dynamic = 'force-dynamic';
 
-/** Owner hands the room to a successor (explicit or auto-picked) and steps down. */
+/** Owner offers the room to a successor (explicit or auto-picked), who has to accept. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ roomSlug: string }> }) {
   try {
     const user = await getUser();

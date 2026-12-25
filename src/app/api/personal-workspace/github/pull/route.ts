@@ -19,6 +19,8 @@ import {
   githubUnavailableResponse,
   resolveAuthUser,
   resolveCredentials,
+  isOwnWorkspace,
+  OTHER_ACCOUNT_MESSAGE,
 } from '../vault';
 
 async function pMap<T, R>(
@@ -116,13 +118,9 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
       const parsedManifest = workspaceManifestSchema.safeParse(JSON.parse(jsonText));
       if (!parsedManifest.success) throw new Error('Workspace manifest is invalid');
       manifest = parsedManifest.data;
-      if (
-        manifest.workspaceId !== user.id &&
-        manifest.workspaceId !== 'local-user' &&
-        user.id !== 'local-user'
-      ) {
+      if (!isOwnWorkspace(manifest.workspaceId, user.id)) {
         return NextResponse.json(
-          { ok: false, error: 'Repository is bound to a different Undone account' },
+          { ok: false, error: OTHER_ACCOUNT_MESSAGE },
           { status: 409 },
         );
       }

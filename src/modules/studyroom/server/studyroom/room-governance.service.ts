@@ -7,6 +7,7 @@ import { emitRoomChange } from './room-change';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
+import { roomManagementService } from './room-management.service';
 import {
   type DelegatedRoomRole,
   type RoomControllerDTO,
@@ -710,7 +711,7 @@ export const roomGovernanceService = {
       });
 
       // 1b. New owner needs no delegated row; former owner keeps authority as MODERATOR (SR-05)
-      await reassignOwnerRoles(tx, roomId, transfer.senderId, recipientUserId, recipientUserId);
+      await reassignOwnerRoles(tx, roomId, transfer.senderId, recipientUserId, recipientUserId, !transfer.leaving);
 
       // 2. Mark transfer ACCEPTED
       await tx.roomOwnershipTransfer.update({
@@ -734,15 +735,15 @@ export const roomGovernanceService = {
   },
 
   /**
-   * Durable owner hands ownership to a successor immediately and steps down (SR-07/08).
+   * Offers the room to a successor (SR-07/08). The owner stays the owner until they accept.
    * Successor: explicit `successorUserId`, else auto-pick (moderator → host → longest-present live participant).
-   * The former owner stays MODERATOR unless `leaving` (then no delegated role is kept).
+   * An owner who is `leaving` keeps no role once it is accepted, and nobody accepting closes the room.
    */
   async stepDownAsOwner(
     roomId: string,
     actorUserId: string,
     options: { successorUserId?: string | null; leaving?: boolean } = {}
-  ): Promise<{ newOwnerId: string }> {
+  ): Promise<{ offeredTo: string }> {
     return prisma.$transaction(async (tx) => {
       await lockRooms(tx, [roomId]);
       const room = await tx.studyRoom.findUnique({ where: { id: roomId } });
@@ -758,35 +759,51 @@ export const roomGovernanceService = {
         throw new RoomConflictError('No eligible successor is available. Close the room instead.');
       }
 
-      await tx.studyRoom.update({
-        where: { id: roomId },
-        data: { ownerId: successorId, revision: { increment: 1 } },
-      });
-      await reassignOwnerRoles(tx, roomId, actorUserId, successorId, actorUserId, !options.leaving);
       await tx.roomOwnershipTransfer.updateMany({
         where: { studyRoomId: roomId, status: 'PENDING' },
         data: { status: 'CANCELLED' },
+      });
+      const offer = await tx.roomOwnershipTransfer.create({
+        data: {
+          studyRoomId: roomId, senderId: actorUserId, recipientId: successorId, expectedRevision: room.revision,
+          leaving: options.leaving === true, expiresAt: new Date(Date.now() + STUDY_ROOM_LIMITS.TRANSFER_EXPIRY_MS),
+        },
       });
       await tx.roomAuditLog.create({
         data: {
           studyRoomId: roomId,
           actorId: actorUserId,
-          action: 'OWNERSHIP_SUCCEEDED',
+          action: 'OWNERSHIP_TRANSFER_PROPOSED',
           targetUserId: successorId,
-          details: {
-            previousOwnerId: actorUserId,
-            newOwnerId: successorId,
-            selection: options.successorUserId ? 'EXPLICIT' : 'AUTO',
-          },
+          details: { transferId: offer.id, leaving: offer.leaving, selection: options.successorUserId ? 'EXPLICIT' : 'AUTO' },
         },
       });
-      await emitRoomChange(tx, roomId, 'room.governance.changed', {
-        roomId,
-        kind: 'OWNERSHIP_SUCCEEDED',
-        newOwnerId: successorId,
-      });
-      return { newOwnerId: successorId };
+      await emitRoomChange(tx, roomId, 'room.governance.changed', { roomId });
+      return { offeredTo: successorId };
     });
+  },
+
+  /** Rooms whose owner left and whose offer nobody accepted in time. An owner who came back keeps theirs. */
+  async closeAbandonedRooms(now = new Date()): Promise<number> {
+    const offers = await prisma.roomOwnershipTransfer.findMany({
+      where: { status: 'PENDING', leaving: true, expiresAt: { lte: now } },
+      select: { id: true, studyRoomId: true, senderId: true },
+    });
+    let closed = 0;
+    for (const offer of offers) {
+      const { room, back } = await prisma.$transaction(async (tx) => {
+        await lockRooms(tx, [offer.studyRoomId]);
+        const { count } = await tx.roomOwnershipTransfer.updateMany({ where: { id: offer.id, status: 'PENDING' }, data: { status: 'EXPIRED' } });
+        return {
+          room: count ? await tx.studyRoom.findUnique({ where: { id: offer.studyRoomId } }) : null,
+          back: await tx.roomLease.findFirst({ where: { studyRoomId: offer.studyRoomId, userId: offer.senderId, expiresAt: { gt: now } } }),
+        };
+      });
+      if (!room || back || room.ownerId !== offer.senderId || room.status !== 'OPEN') continue;
+      await roomManagementService.transitionLifecycle(room.id, { action: 'CLOSE', expectedRevision: room.revision, requestId: offer.id }, offer.senderId);
+      closed += 1;
+    }
+    return closed;
   },
 
   /**
@@ -973,9 +990,13 @@ async function reassignOwnerRoles(
 
 type SuccessionRoom = { id: string; cohortId: string | null };
 
-async function isEligibleSuccessor(db: Prisma.TransactionClient, room: SuccessionRoom, userId: string): Promise<boolean> {
+async function isEligibleSuccessor(db: Prisma.TransactionClient, room: SuccessionRoom, userId: string, ownerId: string): Promise<boolean> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, username: true } });
   if (!user || isSharedGuestAccount(user)) return false;
+  const blocked = await db.userBlock.findFirst({
+    where: { OR: [{ blockerId: ownerId, blockedId: userId }, { blockerId: userId, blockedId: ownerId }] },
+  });
+  if (blocked) return false;
   const restriction = await db.roomRestriction.findUnique({
     where: { studyRoomId_userId: { studyRoomId: room.id, userId } },
   });
@@ -996,7 +1017,10 @@ async function assertEligibleSuccessor(
   actorUserId: string
 ): Promise<string> {
   if (successorId === actorUserId) throw new RoomValidationError('Choose someone else as the new owner');
-  if (!(await isEligibleSuccessor(db, room, successorId))) {
+  const belongs =
+    (await db.roomController.findFirst({ where: { studyRoomId: room.id, userId: successorId } })) ??
+    (await db.roomLease.findFirst({ where: { studyRoomId: room.id, userId: successorId, expiresAt: { gt: new Date() } } }));
+  if (!belongs || !(await isEligibleSuccessor(db, room, successorId, actorUserId))) {
     throw new RoomValidationError('That user cannot become the owner of this room');
   }
   return successorId;
@@ -1032,7 +1056,7 @@ export async function pickSuccessor(
   for (const p of live) if (!ordered.includes(p.userId)) ordered.push(p.userId);
 
   for (const candidate of ordered) {
-    if (await isEligibleSuccessor(db, room, candidate)) return candidate;
+    if (await isEligibleSuccessor(db, room, candidate, excludeUserId)) return candidate;
   }
   return null;
 }

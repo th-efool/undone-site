@@ -180,7 +180,7 @@ function Member({ chat, member, role, mine }: { chat: ChatRow; member: GroupMemb
         <span><b>{mine ? 'You' : person.fullName}</b>{!mine && (here || last) && <small>{here ? 'here now' : lastHere(last!)}</small>}</span>
       </Link>
       {ROLES[member.role] && <em>{ROLES[member.role]}</em>}
-      {memberItems(member, role, mine ? person.id : undefined, guest).length > 1 && <button ref={dots} type="button" aria-label={`More about ${person.name}`} aria-haspopup="menu" onClick={() => ui.menu({ kind: 'member', at: dots.current!, chat, member })}><Ellipsis aria-hidden="true" /></button>}
+      {memberItems(member, role, mine ? person.id : undefined, guest, chat.kind).length > 1 && <button ref={dots} type="button" aria-label={`More about ${person.name}`} aria-haspopup="menu" onClick={() => ui.menu({ kind: 'member', at: dots.current!, chat, member })}><Ellipsis aria-hidden="true" /></button>}
     </li>
   );
 }

@@ -9,14 +9,14 @@ import {
   GITHUB_APP_INSTALLATION_COOKIE_OPTIONS,
   renderAppSuccessHtml,
   renderAppErrorHtml,
+  renderAppChooseRepoHtml,
   renderAppExistingInstallationAccessHtml,
   getManageInstallationUrl,
-  getInstallationRepos,
+  getUserInstallationRepos,
   getInstallationToken,
   getUserAppInstallations,
-  pickWorkspaceRepo,
 } from './config';
-import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity, InstallationRepo } from './config';
+import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity } from './config';
 
 export interface AppFlowState {
   stateNonce: string;
@@ -25,7 +25,6 @@ export interface AppFlowState {
   redirectUri?: string;
   githubAccessToken?: string;
   githubUser?: { id: string; login: string };
-  resumeInstallationId?: string;
   /** PKCE verifier for the GitHub user OAuth code exchange. */
   codeVerifier?: string;
 }
@@ -38,45 +37,21 @@ export async function finishGitHubAppConnection(
   tokenResult: { token: string; expiresAt: string },
   stateNonce?: string | null,
 ): Promise<NextResponse> {
-  try {
-    await prisma.personalWorkspaceGitHubConnection.upsert({
-      where: { userId },
-      create: {
-        userId,
-        installationId: installation.id,
-        authorizedGitHubUserId: identity.id,
-        authorizedGitHubUserLogin: identity.login,
-        githubAccountId: installation.accountId,
-        githubAccountLogin: installation.accountLogin,
-        repoFullName: repo.fullName,
-        defaultBranch: repo.defaultBranch,
-        isPrivate: repo.isPrivate,
-      },
-      update: {
-        disconnectedAt: null,
-        installationId: installation.id,
-        authorizedGitHubUserId: identity.id,
-        authorizedGitHubUserLogin: identity.login,
-        githubAccountId: installation.accountId,
-        githubAccountLogin: installation.accountLogin,
-        repoFullName: repo.fullName,
-        defaultBranch: repo.defaultBranch,
-        isPrivate: repo.isPrivate,
-      },
-    });
-  } catch (dbErr: any) {
-    // In production a cookie-only connection is silently lost on other devices or when
-    // cookies are cleared, so fail the connect and let the user retry instead.
-    if (process.env.NODE_ENV === 'production') {
-      console.error('[GitHubApp] Failed to persist connection in DB:', dbErr);
-      throw dbErr;
-    }
-    if (dbErr?.code === 'P2003') {
-      console.warn(`[GitHubApp] User '${userId}' does not exist in users table (P2003 FK violation). Continuing with vault cookie only.`);
-    } else {
-      console.warn('[GitHubApp] Failed to persist connection in DB (continuing with vault cookie):', dbErr);
-    }
-  }
+  const connection = {
+    installationId: installation.id,
+    authorizedGitHubUserId: identity.id,
+    authorizedGitHubUserLogin: identity.login,
+    githubAccountId: installation.accountId,
+    githubAccountLogin: installation.accountLogin,
+    repoFullName: repo.fullName,
+    defaultBranch: repo.defaultBranch,
+    isPrivate: repo.isPrivate,
+  };
+  await prisma.personalWorkspaceGitHubConnection.upsert({
+    where: { userId },
+    create: { userId, ...connection },
+    update: { disconnectedAt: null, ...connection },
+  });
 
   const response = new NextResponse(
     renderAppSuccessHtml({
@@ -97,151 +72,95 @@ export async function finishGitHubAppConnection(
     expiresAt: tokenResult.expiresAt,
     githubAccountId: installation.accountId,
     githubAccountLogin: installation.accountLogin,
-    connectedAt: Date.now(),
   });
   return response;
 }
 
-export async function handleResumeInstallation({
-  req,
-  user,
-  state,
-  installationId,
-  appCredentials,
-}: {
-  req: NextRequest;
-  user: { id: string };
-  state: AppFlowState;
-  installationId: string;
-  appCredentials: GitHubAppCredentials;
-}): Promise<NextResponse> {
-  const isJson = req.nextUrl.searchParams.get('format') === 'json' ||
-    req.headers.get('accept')?.includes('application/json');
+const page = (html: string, status = 200) => new NextResponse(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+type SignedIn = AppFlowState & Required<Pick<AppFlowState, 'githubAccessToken' | 'githubUser'>>;
+export const isSignedIn = (state: AppFlowState): state is SignedIn => Boolean(state.githubAccessToken && state.githubUser);
 
-  let targetInstallation: GitHubAppInstallation | undefined;
-  let identity: GitHubUserIdentity;
+const UNAVAILABLE = 'GitHub is not responding right now. Your notes are safe in this browser. Try connecting again in a minute.';
 
-  if (state.githubAccessToken && state.githubUser) {
-    // OAuth mode: user token present
-    const installations = await getUserAppInstallations(state.githubAccessToken, appCredentials.appId);
-    targetInstallation = installations?.find((i) => i.id === installationId);
-    identity = state.githubUser;
-  } else {
-    // No verified GitHub user session
-    if (isJson) {
-      return NextResponse.json(
-        { success: false, error: 'session_expired', message: 'GitHub session expired. Please connect again.' },
-        { status: 401 },
-      );
-    }
-    const response = new NextResponse(renderAppErrorHtml('session_expired', 'GitHub session expired. Please connect again.'), {
-      status: 401,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
-    clearAppFlowCookie(response, state.stateNonce);
+/** Everything this person may keep their notes in: private, and theirs to write to. Null when GitHub did not say. */
+async function listChoices(state: SignedIn, appCredentials: GitHubAppCredentials) {
+  const installations = await getUserAppInstallations(state.githubAccessToken, appCredentials.appId);
+  if (!installations) return null;
+  let failed = false;
+  const lists = await Promise.all(installations.map((installation) =>
+    getUserInstallationRepos(state.githubAccessToken, installation.id).then(
+      (repos) => repos.filter((repo) => repo.isPrivate).map((repo) => ({ installation, repo })),
+      (error: unknown) => { console.error('[github-app] Listing repositories failed', error); failed = true; return []; },
+    )));
+  // Their own account first, then organisations.
+  const mine = (one: GitHubAppInstallation) => Number(one.accountId === state.githubUser.id);
+  const choices = lists.flat().sort((a, b) => mine(b.installation) - mine(a.installation) || a.repo.fullName.localeCompare(b.repo.fullName));
+  return { installations, choices, failed };
+}
+
+/** Shows the repositories and asks. Null when the app is not installed anywhere yet. */
+export async function askWhichRepo(state: SignedIn, appCredentials: GitHubAppCredentials, json = false): Promise<NextResponse | null> {
+  const found = await listChoices(state, appCredentials);
+  if (found?.choices.length) {
+    if (json) return NextResponse.json({ success: true });
+    const response = page(renderAppChooseRepoHtml({
+      stateNonce: state.stateNonce,
+      choices: found.choices.map(({ installation, repo }) => ({ installationId: installation.id, fullName: repo.fullName })),
+    }));
+    await setAppFlowCookie(response, state);
     return response;
   }
-
-  if (!targetInstallation) {
-    if (isJson) {
-      return NextResponse.json(
-        { success: false, error: 'installation_not_found', message: 'Installation not found or not accessible.' },
-        { status: 404 },
-      );
-    }
-    const response = new NextResponse(renderAppErrorHtml('installation_not_found', 'Installation not found or not accessible.'), {
-      status: 404,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
-    clearAppFlowCookie(response, state.stateNonce);
-    return response;
+  if (!found || found.failed) {
+    return json
+      ? NextResponse.json({ success: false, error: 'github_unavailable', message: UNAVAILABLE }, { status: 503 })
+      : page(renderAppErrorHtml('github_unavailable', UNAVAILABLE), 503);
   }
+  if (!found.installations.length) return null;
 
-  // Check repositories accessible to this installation
-  let repos: InstallationRepo[];
+  const notice = 'No private repository yet. Select one on GitHub and click Save.';
+  if (json) return NextResponse.json({ success: false, error: 'no_repositories', message: notice });
+  const installation = found.installations.find((one) => one.accountId === state.githubUser.id) ?? found.installations[0];
+  const response = page(renderAppExistingInstallationAccessHtml({
+    installationId: installation.id,
+    accountLogin: installation.accountLogin,
+    accountType: installation.accountType,
+    manageUrl: getManageInstallationUrl(installation.id, installation.accountLogin, installation.accountType),
+    stateNonce: state.stateNonce,
+    notice,
+  }));
+  await setAppFlowCookie(response, state);
+  return response;
+}
+
+/** Connects the repository they picked, after asking GitHub again whether it is one of theirs. */
+export async function connectChosenRepo(state: SignedIn, picked: string, appCredentials: GitHubAppCredentials): Promise<NextResponse> {
+  const found = await listChoices(state, appCredentials);
+  const choice = found?.choices.find(({ installation, repo }) => `${installation.id}/${repo.fullName}` === picked);
+  if (!choice) {
+    return !found || found.failed
+      ? page(renderAppErrorHtml('github_unavailable', UNAVAILABLE), 503)
+      : page(renderAppErrorHtml('repository_not_allowed', 'You can only keep your notes in a private repository of your own. Start Connect GitHub again.'), 403);
+  }
+  const token = await getInstallationToken(choice.installation.id, appCredentials);
+  if (!token) return page(renderAppErrorHtml('token_exchange_failed', 'Could not create a GitHub installation token. Start Connect GitHub again.'), 502);
   try {
-    repos = await getInstallationRepos(installationId, appCredentials);
-  } catch (err) {
-    console.error('[github-app/resume] Listing repositories failed', err);
-    const message = 'GitHub is not responding right now. Your notes are safe in this browser. Try connecting again in a minute.';
-    if (isJson) {
-      return NextResponse.json({ success: false, error: 'github_unavailable', message }, { status: 503 });
-    }
-    return new NextResponse(renderAppErrorHtml('github_unavailable', message), {
-      status: 503,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
+    return await finishGitHubAppConnection(state.userId, state.githubUser, choice.installation, choice.repo, token, state.stateNonce);
+  } catch (error) {
+    console.error('[github-app] Failed to save the connection', error);
+    return page(renderAppErrorHtml('connection_storage_failed', 'GitHub is connected, but Undone could not save this connection. Try again.'), 500);
   }
-  if (!repos.length) {
-    if (isJson) {
-      return NextResponse.json({
-        success: false,
-        error: 'no_repositories',
-        message: 'No repositories accessible yet. Please select a repository on GitHub and click Save.',
-      });
-    }
-    const manageUrl = getManageInstallationUrl(
-      installationId,
-      targetInstallation.accountLogin,
-      targetInstallation.accountType,
-    );
-    return new NextResponse(
-      renderAppExistingInstallationAccessHtml({
-        installationId,
-        accountLogin: targetInstallation.accountLogin,
-        accountType: targetInstallation.accountType,
-        manageUrl,
-        stateNonce: state.stateNonce,
-        notice: 'No repositories accessible yet. Please select a repository on GitHub and click Save.',
-      }),
-      { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-    );
-  }
+}
 
-  const repo = pickWorkspaceRepo(repos);
-  const tokenResult = await getInstallationToken(installationId, appCredentials);
-  if (!tokenResult) {
-    if (isJson) {
-      return NextResponse.json(
-        { success: false, error: 'token_exchange_failed', message: 'Could not create GitHub installation token.' },
-        { status: 500 },
-      );
-    }
-    const response = new NextResponse(renderAppErrorHtml('token_exchange_failed', 'Could not create GitHub installation token.'), {
-      status: 500,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
-    clearAppFlowCookie(response, state.stateNonce);
-    return response;
-  }
-
-  let htmlRes: NextResponse;
-  try {
-    htmlRes = await finishGitHubAppConnection(user.id, identity, targetInstallation, repo, tokenResult, state.stateNonce);
-  } catch {
-    const message = 'GitHub is connected, but Undone could not save this connection. Try again.';
-    if (isJson) {
-      return NextResponse.json({ success: false, error: 'connection_storage_failed', message }, { status: 500 });
-    }
-    return new NextResponse(renderAppErrorHtml('connection_storage_failed', message), {
-      status: 500,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
-  }
-  if (isJson) {
-    const jsonRes = NextResponse.json({
-      success: true,
-      repoFullName: repo.fullName,
-      defaultBranch: repo.defaultBranch,
-      isPrivate: repo.isPrivate,
-    });
-    for (const cookie of htmlRes.cookies.getAll()) {
-      jsonRes.cookies.set(cookie.name, cookie.value, cookie);
-    }
-    return jsonRes;
-  }
-
-  return htmlRes;
+/** "I've updated access": looks again, as data for the open page or as the page itself. */
+export async function handleResumeInstallation(req: NextRequest, state: AppFlowState, appCredentials: GitHubAppCredentials): Promise<NextResponse> {
+  const json = req.nextUrl.searchParams.get('format') === 'json' || Boolean(req.headers.get('accept')?.includes('application/json'));
+  const answer = isSignedIn(state) ? await askWhichRepo(state, appCredentials, json) : null;
+  if (answer) return answer;
+  const message = 'GitHub session expired. Please connect again.';
+  if (json) return NextResponse.json({ success: false, error: 'session_expired', message }, { status: 401 });
+  const response = page(renderAppErrorHtml('session_expired', message), 401);
+  clearAppFlowCookie(response, state.stateNonce);
+  return response;
 }
 
 export function createAppFlowState(userId: string, stateNonce: string, redirectUri?: string): AppFlowState {

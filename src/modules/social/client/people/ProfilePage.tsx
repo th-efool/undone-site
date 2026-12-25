@@ -91,10 +91,10 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
         {as && <div className={styles.notice} data-eyes><Eye size={20} aria-hidden="true" /><p>{EYES[as].says}</p><button type="button" className={button.button} data-kind="yellow" data-size="small" onClick={() => router.push(pageOf(person))}>Done</button></div>}
         {now.asksMe && !as && (
           <div className={styles.notice}>
-            <Face person={person} /><p><b>{person.name}</b> wants to follow you</p>
+            <Face person={person} /><p><b>{person.name}</b> wants to {now.tie === 'following' ? 'be friends' : 'follow you'}</p>
             <div className={styles.chips}>
               <button type="button" className={button.button} data-size="small" onClick={() => void change('accept', true)}>Be friends</button>
-              <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void change('accept')}>Just let them follow</button>
+              {now.tie !== 'following' && <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void change('accept')}>Just let them follow</button>}
               <button type="button" className={button.button} data-kind="bare" data-size="small" onClick={() => void change('decline')}>No</button>
             </div>
           </div>
@@ -118,7 +118,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           at={menu} label={person.name} onClose={() => setMenu(null)}
           items={[
             { label: 'Copy link', icon: Link2, onPick: () => void link() },
-            now.followsMe && { label: 'Take off my followers', icon: UserX, onPick: () => void change('remove-follower') },
+            now.followsMe && { label: now.tie === 'friends' ? 'Remove friend' : 'Take off my followers', icon: UserX, onPick: () => void change('remove-follower') },
             'line',
             { label: 'Block…', icon: Ban, danger: true, onPick: () => setOpen({ kind: 'block' }) },
             { label: 'Report…', icon: Flag, danger: true, onPick: () => setOpen({ kind: 'report' }) },

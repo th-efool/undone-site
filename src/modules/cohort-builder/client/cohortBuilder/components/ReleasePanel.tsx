@@ -173,7 +173,7 @@ export function ReleasePanel({
             </strong>
             <span>
               {isLive
-                ? 'List it in Explore so anyone can find and join it.'
+                ? 'List it in Explore so anyone can find and join it. The people in it are told, and new people can’t read what was written in the chat before they came.'
                 : 'Off: only you can see it. On: it is listed in Explore so anyone can join.'}{' '}
               Public cohorts can’t be made private again.
             </span>

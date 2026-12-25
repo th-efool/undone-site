@@ -117,7 +117,7 @@ export interface MyProfileSettings {
   privacy: Privacy;
   askMe: string[];
   pinned: string[];
-  /** `/friend/<code>`: whoever opens it becomes a friend at once. */
+  /** `/friend/<code>`: whoever opens it asks to be friends. Empty for the shared guest account. */
   friendCode: string;
 }
 
@@ -130,6 +130,8 @@ export interface MyProfilePatch {
   privacy?: Partial<Privacy>;
   askMe?: string[];
   pinned?: string[];
+  /** Ends the old friend link and makes another. */
+  newLink?: true;
 }
 
 /** POST /api/people/act. Every answer is the new state of that person: `{ tie, followsMe, asksMe }`. */
@@ -141,6 +143,7 @@ export type PeopleAction =
   | { action: 'accept'; userId: string; back: boolean }
   /** Quiet: they are never told. */
   | { action: 'decline'; userId: string }
+  /** Ends it both ways: they stop following me and I stop following them. */
   | { action: 'remove-follower'; userId: string }
   | { action: 'block'; userId: string }
   | { action: 'unblock'; userId: string }
