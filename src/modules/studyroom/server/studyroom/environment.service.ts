@@ -33,11 +33,14 @@ const ALLOWED_URL_HOSTS = new Set([
 ]);
 
 export const ALLOWED_SCENES = new Set([
-  // Frontend illustration scenes
+  // Wallpapers
   'cozy-fireplace',
   'rainy-window',
-  'quiet-cafe',
-  'library',
+  'blue-mountain',
+  'aqueduct',
+  'sunset-isle',
+  'lantern-bridge',
+  'lake-lodge',
   'seaside',
   'forest',
   'night-sky',

@@ -1,8 +1,8 @@
-import { WENT, type Running, type Seat } from '../cards';
+import { WENT, type Seat, type SocialCard } from '../cards';
 import { Crowd } from './Crowd';
 import styles from './TogetherPrint.module.css';
 
-type Over = Pick<Running, 'minutes' | 'place' | 'seats'>;
+type Over = Pick<Extract<SocialCard, { card: 'together' }>, 'minutes' | 'place' | 'seats'>;
 /** Whoever stayed is in the print. Nobody is told that somebody left, so an empty one shows everybody. */
 export const inPrint = ({ seats }: Pick<Over, 'seats'>) => { const stayed = seats.filter(({ left }) => !left); return stayed.length ? stayed : seats; };
 /** "Maya: the last chapter, done". */

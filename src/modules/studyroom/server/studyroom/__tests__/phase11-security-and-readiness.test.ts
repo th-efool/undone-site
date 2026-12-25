@@ -12,7 +12,6 @@ const hoisted = vi.hoisted(() => ({
     remaining: 14,
     resetSeconds: 60,
   },
-  studyRoomCount: vi.fn(),
   studyRoomFindMany: vi.fn(),
   studyRoomFindUnique: vi.fn(),
   joinRoom: vi.fn(),
@@ -46,6 +45,9 @@ vi.mock('@/src/modules/messaging/server/messaging/rate-limiter.service', () => (
     })),
   },
 }));
+
+vi.mock('@/src/modules/studyroom/server/studyroom/open-rooms.service', () => ({ ensureOpenRooms: vi.fn() }));
+vi.mock('@/src/modules/social/server/activity', () => ({ recordPresence: vi.fn() }));
 
 vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.service', () => ({
   studyRoomService: {
@@ -86,7 +88,6 @@ vi.mock('@/src/modules/studyroom/server/studyroom/session.service', () => ({
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
     studyRoom: {
-      count: hoisted.studyRoomCount,
       findMany: hoisted.studyRoomFindMany,
       findUnique: hoisted.studyRoomFindUnique,
     },
@@ -155,7 +156,7 @@ describe('Phase 11: Security, Errors, and Operational Completion', () => {
           origin: 'https://attacker.com',
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ sceneId: 'library' }),
+        body: JSON.stringify({ sceneId: 'lake-lodge' }),
       });
 
       const res = await environmentPut(req, { params: Promise.resolve({ roomSlug: 'fireplace' }) });
@@ -374,7 +375,7 @@ describe('Phase 11: Security, Errors, and Operational Completion', () => {
           origin: 'http://localhost:3000',
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ sceneId: 'library' }),
+        body: JSON.stringify({ sceneId: 'lake-lodge' }),
       });
 
       const res = await environmentPut(req, { params: Promise.resolve({ roomSlug: 'fireplace' }) });
@@ -385,7 +386,6 @@ describe('Phase 11: Security, Errors, and Operational Completion', () => {
 
   describe('4. Public Cache Sanitization', () => {
     it('ensures GET /api/studyroom never leaks participant user profiles in public cached rooms', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValueOnce([
         {
           id: 'room-1',

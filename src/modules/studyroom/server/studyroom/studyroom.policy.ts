@@ -13,6 +13,7 @@ import {
   RoomValidationError,
   RoomQuotaExceededError,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { openRoomOf } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import { roleCan, outranks, effectiveRoomRole, type RoomAction } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 export interface RoomEntity {
@@ -214,7 +215,8 @@ export const studyroomPolicy = {
         where: { id: userId },
         select: { email: true, username: true },
       });
-      if (isSharedGuestAccount(userRecord)) {
+      // Guests may sit in the always-open rooms, and only there.
+      if (isSharedGuestAccount(userRecord) && !openRoomOf(room)) {
         return { eligible: false, reason: 'GUEST_RESTRICTED' };
       }
     }

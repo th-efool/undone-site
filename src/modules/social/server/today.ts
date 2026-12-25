@@ -14,7 +14,7 @@ import { tiesOf } from './follows';
 import { seedOf } from './load';
 import { blockedWith, firstName, personSelect, toPerson, wasHere, wornBy } from './people';
 import { isHere } from './sitting';
-import { BESIDE, clocksAround, myClock, stay } from './together';
+import { BESIDE, stay } from './together';
 
 const DAY_MS = 86_400_000;
 /** Photos of days gone by, and how far back somebody may have been quiet in the oldest of them. */
@@ -35,8 +35,6 @@ const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en', { 
 /** The front of /social: today's photo, who is at it right now, my groups, and prints of what was. Only friends are in it. */
 export async function loadToday(userId: string, timeZone?: string): Promise<Today> {
   const now = new Date();
-  // Whatever rang belongs to the day it happened on, so that is counted before a new day begins.
-  await myClock(userId);
   const [{ profile, today, day }, self, links, blocked] = await Promise.all([
     prisma.$transaction((tx) => openDay(tx, userId, timeZone)),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...personSelect, email: true } }),
@@ -48,9 +46,8 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
   const friends = links.map((link) => ({ since: link.acceptedAt!, user: link.lowId === userId ? link.high : link.low })).filter(({ user }) => !blocked.has(user.id));
   const friendIds = friends.map(({ user }) => user.id);
   const everybody = [userId, ...friendIds];
-  const running = await clocksAround(userId, friendIds, blocked);
 
-  const [profiles, days, sent, promises, parcels, gifts, moments, clocks, groups] = await Promise.all([
+  const [profiles, days, sent, promises, parcels, gifts, moments, clocks, groups, seats] = await Promise.all([
     prisma.socialProfile.findMany({ where: { userId: { in: friendIds } } }),
     prisma.activityDay.findMany({ where: { userId: { in: everybody }, day: { gte: addDays(today, -HISTORY) } } }),
     prisma.nudge.findMany({ where: { fromId: userId, createdAt: { gt: new Date(now.getTime() - 2 * DAY_MS) } }, select: { toId: true, day: true, kind: true, excuse: true } }),
@@ -66,6 +63,8 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
       orderBy: { endsAt: 'desc' }, take: CLOCKS * 2, include: { seats: { orderBy: { joinedAt: 'asc' }, include: { user: { select: { ...personSelect, socialProfile: { select: { look: true } } } } } } },
     }),
     groupPhotos(userId, { kind: 'GROUP' }, now),
+    // Only rooms anybody can find. A private one stays private.
+    prisma.roomLease.findMany({ where: { userId: { in: everybody }, expiresAt: { gt: now }, room: { status: 'OPEN', listing: 'LISTED', slug: { not: null } } }, select: { userId: true, tabId: true, room: { select: { slug: true, title: true } } } }),
   ]);
 
   const saved = new Map(profiles.map((row) => [row.userId, row]));
@@ -76,22 +75,24 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     const theirs = dayIn(own.timezone, now);
     const stored = dayOf.get(`${id}:${theirs}`);
     const row: Day = id === userId ? day : stored ?? { pieces: 0, seconds: 0, goal: own.goal, done: false };
-    const clock = running.find(({ seats }) => seats.some((seat) => seat.userId === id && !seat.left && !seat.went));
-    const here = isHere(own, now) && (id === userId || maySee('friends', readPrivacy(own.privacy).here));
+    const seen = id === userId || maySee('friends', readPrivacy(own.privacy).here);
+    const seat = seen ? seats.find((one) => one.userId === id && !one.tabId.startsWith('guest:')) : undefined;
+    const room = seat ? { slug: seat.room.slug!, title: seat.room.title } : null;
+    const here = seen && (!!room || isHere(own, now));
     return {
-      id, own, theirs, day: row, clock, here, now: here || clock, done: row.done, doneAt: row.done ? stored?.doneAt ?? null : null, streak: streakNow(own, theirs),
+      id, own, theirs, day: row, room, here, now: here, done: row.done, doneAt: row.done ? stored?.doneAt ?? null : null, streak: streakNow(own, theirs),
       look: wornBy(id, own.look, parcels.find((parcel) => parcel.toId === id && parcel.day === theirs)?.item),
     };
   };
   const since = new Map(friends.map(({ since: at, user }) => [user.id, dayIn(saved.get(user.id)?.timezone ?? 'UTC', at)]));
   const me = standing(userId);
-  const others = friendIds.map(standing).map((one) => ({ ...one, inFrame: !!one.now || belongs(one.theirs, doneDays(one.id), since.get(one.id)!) }));
+  const others = friendIds.map(standing).map((one) => ({ ...one, inFrame: one.now || belongs(one.theirs, doneDays(one.id), since.get(one.id)!) }));
   const crowd = lineUp(me, others, promises.find((row) => others.some(({ id, inFrame }) => inFrame && id === row.userId))?.userId ?? null);
   const missing = crowd.filter(({ done }) => !done);
   const people = new Map([self, ...friends.map(({ user }) => user)].map((user) => [user.id, toPerson(user)]));
 
   const inPhoto = (one: typeof me): TodayPerson => {
-    const { id, own, theirs, clock } = one;
+    const { id, own, theirs, room } = one;
     const mine = id === userId;
     const person = people.get(id)!;
     const had = (kind: string) => sent.find((nudge) => nudge.toId === id && nudge.day === theirs && nudge.kind === kind);
@@ -99,9 +100,9 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     const excuse = had('NUDGE')?.excuse ?? null;
     const left = piecesLeft(one.day);
     return {
-      ...person, look: one.look, streak: one.streak, in: one.done, inAt: one.doneAt?.toISOString() ?? null, here: one.here || !!clock, excuse, runningId: clock?.id ?? null,
+      ...person, look: one.look, streak: one.streak, in: one.done, inAt: one.doneAt?.toISOString() ?? null, here: one.here, excuse, room,
       nudged: !!had('NUDGE'), cheered: !!had('CHEER'),
-      line: clock ? `${plural(Math.max(1, Math.round((Date.parse(clock.endsAt) - now.getTime()) / 60_000)), 'minute')} to go`
+      line: room ? `studying in ${room.title}`
         : one.done ? (one.doneAt ? `in at ${clockTime(one.doneAt, profile.timezone)}` : 'in')
           : excuse ? `“${excuse}”`
             : mine && one.day.pieces > 0 ? `${left} more and you’re in`
@@ -127,7 +128,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     }];
   });
   const clockPrints = clocks.flatMap((clock): Today['prints'] => {
-    const stayed = clock.seats.filter((seat) => stay(clock.endsAt, seat).long >= BESIDE);
+    const stayed = clock.seats.filter((seat) => stay(clock.endsAt, seat) >= BESIDE);
     if (stayed.length < 2 || !stayed.some((seat) => seat.userId === userId) || stayed.some((seat) => blocked.has(seat.userId))) return [];
     const past = dayIn(profile.timezone, clock.endsAt);
     const there = [...stayed].sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId))
@@ -142,7 +143,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
   const picker = parcels.find((parcel) => parcel.toId === userId && parcel.day === today)?.fromId;
   const earned = { longestStreak: profile.longestStreak, friends: friendIds.length, moments: new Set(moments.map(({ kind }) => kind)), gifts: new Set(gifts.flatMap(({ item }) => item ?? [])) };
   return {
-    people: crowd.map(inPhoto), outside: others.filter((one) => !crowd.some(({ id }) => id === one.id)).map(inPhoto), place: me.look.place, running,
+    people: crowd.map(inPhoto), outside: others.filter((one) => !crowd.some(({ id }) => id === one.id)).map(inPhoto), place: me.look.place,
     // Me and at least two others, otherwise it is no photo.
     groups: groups.filter((group) => group.people.length > 2),
     prints: [...clockPrints, ...dayPrints].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).slice(0, PRINTS),

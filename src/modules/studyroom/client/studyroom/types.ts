@@ -1,13 +1,15 @@
 import type { RoomRole, RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
-/* ───────── Rooms (static catalog, shared definition) ───────── */
-export type RoomSlug = 'library' | 'fireplace' | 'developer-den';
+/* ───────── Rooms ───────── */
 
 export type BackgroundId =
-  | 'library'
+  | 'lake-lodge'
   | 'rainy-window'
   | 'cozy-fireplace'
-  | 'quiet-cafe'
+  | 'blue-mountain'
+  | 'aqueduct'
+  | 'sunset-isle'
+  | 'lantern-bridge'
   | 'forest'
   | 'seaside'
   | 'night-sky'
@@ -35,6 +37,8 @@ export interface BackgroundOption {
   label: string;
   image: string | null; // public path or null → gradient only
   gradient: string; // CSS background value; always rendered as base/fallback
+  /** Who drew it, where the licence asks for the name. */
+  credit?: { by: string; licence: string; href: string; source: string; cropped?: boolean };
   focal: string; // CSS object-position
   focalNarrow?: string; // object-position on phones, where only a quarter of the width shows
   extraScrim: number; // 0..0.25
@@ -56,8 +60,8 @@ export interface AmbientPreset {
 }
 
 export interface RoomDefinition {
-  slug: RoomSlug;
-  title: string; // 'Library' | 'Fireplace' | 'Developer Den'
+  slug: string;
+  title: string;
   atmosphere: string; // one short line
   previewImage: string | null; // discovery card image; null → gradient of defaultEnvironment.backgroundId
   adminUserId: string; // MOCK role source; 'viewer' means the current signed-in user
@@ -174,6 +178,7 @@ export type PomodoroAction =
   | { type: 'SELECT_PHASE'; phase: PomodoroPhase }
   | { type: 'SKIP' }
   | { type: 'TICK'; now: number }
+  | { type: 'FOLLOW'; phase: PomodoroPhase; phaseDurationMs: number; endsAt: number; now: number }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<PomodoroSettings> }
   | {
       type: 'SYNC_SERVER_SESSION';
@@ -184,27 +189,16 @@ export type PomodoroAction =
       endsAt: number | null;
     };
 
-export interface PersonalTask {
-  id: string; // `task-${n}`
-  text: string; // trimmed, 1..120
-  done: boolean;
-  createdAt: number;
-}
-
-export type GoalVisibility = 'private' | 'room';
-export interface SessionGoal {
-  text: string; // '', or trimmed 1..80
-  visibility: GoalVisibility; // default 'private'
-}
-
 /* ───────── Panels ───────── */
 export type RoomPanelId =
-  | 'session'
+  | 'clock'
+  | 'progress'
+  | 'timer'
+  | 'todo'
+  | 'calendar'
+  | 'music'
+  | 'video'
+  | 'scene'
   | 'people'
   | 'chat'
-  | 'sound'
-  | 'scene'
-  | 'timer'
-  | 'sprint'
-  | 'room'
-  | 'menu';
+  | 'more';

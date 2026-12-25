@@ -1,0 +1,137 @@
+.add {
+  display: flex;
+  gap: 8px;
+}
+
+.add input {
+  height: 42px;
+  border-radius: 13px;
+  font-size: 14px;
+}
+
+.add button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.add button:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(246, 245, 242, 0.5);
+  cursor: default;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 6px 0 10px;
+  border-radius: 12px;
+}
+
+.list li:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.list li[data-on] {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.list button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.list .check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid rgba(246, 245, 242, 0.45);
+  border-radius: 7px;
+}
+
+.list .check[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.list .title {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.list li[data-done] .title {
+  color: rgba(246, 245, 242, 0.5);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.rounds {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.list .remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: rgba(246, 245, 242, 0.5);
+  opacity: 0;
+}
+
+.list li:hover .remove,
+.list .remove:focus-visible {
+  opacity: 1;
+}
+
+.shared {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(246, 245, 242, 0.75);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (hover: none) {
+  .list .remove {
+    width: 40px;
+    height: 40px;
+    opacity: 1;
+  }
+}

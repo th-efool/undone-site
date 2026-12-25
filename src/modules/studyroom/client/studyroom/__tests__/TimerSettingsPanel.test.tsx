@@ -68,14 +68,6 @@ describe('TimerSettingsPanel', () => {
     expect(onChange).toHaveBeenCalledWith({ focusMinutes: 50, shortBreakMinutes: 10 });
   });
 
-  it('switches phase, but not to the one already chosen', () => {
-    const { onSelectPhase } = setup();
-    fireEvent.click(screen.getByRole('radio', { name: 'Focus' }));
-    expect(onSelectPhase).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('radio', { name: 'Long break' }));
-    expect(onSelectPhase).toHaveBeenCalledWith('longBreak');
-  });
-
   it('toggles the switches and restores defaults', () => {
     const { onChange, onRestoreDefaults } = setup();
     fireEvent.click(screen.getByLabelText('Start the next round by itself'));

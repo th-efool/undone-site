@@ -15,10 +15,6 @@
   margin-bottom: 24px;
 }
 
-.wordmark {
-  display: none;
-}
-
 .title {
   margin: 0;
   color: #f5f1ea;
@@ -72,80 +68,64 @@
   cursor: pointer;
 }
 
-.lead {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.tile {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  height: 60px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 20px;
-  background: #17171a;
-  color: #f5f1ea;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 160ms ease;
-}
-
-.tile:hover {
-  background: #222226;
-}
-
-.tile svg {
-  flex: none;
-  color: #9a978f;
-}
-
-.soloActions {
-  position: absolute;
-  right: 40px;
-  bottom: 40px;
-  display: flex;
-  gap: 10px;
-}
-
-.soloActions > button {
-  flex: none;
-  height: 56px;
-  padding: 0 28px;
-  border-radius: 28px;
-  font-size: 16px;
-}
-
-/* Over the art, a see-through button would lose its label. */
-.soloActions > button + button {
-  background: #1b1b1e;
-}
-
-.soloActions > button + button:hover {
-  background: #27272b;
-}
-
 .inlineLink {
   color: #f5f1ea;
   text-underline-offset: 3px;
 }
 
+.start {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 23px;
+  background: #ffb877;
+  color: #2a1606;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.start:hover {
+  background: #ffc48e;
+}
+
+.start:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Two big doors, then three. */
+.open {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+}
+
+.open > * {
+  grid-column: span 2;
+}
+
+.open > [data-large] {
+  grid-column: span 3;
+}
+
+.browse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 44px 0 20px;
+}
+
 .tabs {
   display: flex;
   gap: 8px;
-  margin: 40px 0 20px;
+  min-width: 0;
 }
 
 .tabs button {
@@ -213,23 +193,27 @@
   }
 
   .header {
-    flex-wrap: wrap;
-    gap: 4px 12px;
     margin-bottom: 18px;
   }
 
-  .wordmark {
-    display: block;
-    width: 100%;
-    color: #f5f1ea;
-    font-family: var(--font-playfair-display), serif;
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.3;
+  .title {
+    font-size: 26px;
+    white-space: nowrap;
   }
 
-  .title {
-    font-size: 38px;
+  .open {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .open > *,
+  .open > [data-large] {
+    grid-column: auto;
+  }
+
+  .browse {
+    gap: 8px;
+    margin: 28px 0 14px;
   }
 
   .searchToggle {
@@ -246,27 +230,8 @@
     padding: 0;
   }
 
-  .tile {
-    height: 56px;
-    padding: 0 8px;
-    border-radius: 18px;
-  }
-
-  .soloActions {
-    position: static;
-    flex-direction: column;
-    padding: 18px 20px 20px;
-  }
-
-  .soloActions > button {
-    width: 100%;
-    height: 52px;
-  }
-
   .tabs {
     gap: 4px;
-    margin: 28px -20px 14px;
-    padding: 0 20px;
     overflow-x: auto;
     scrollbar-width: none;
   }

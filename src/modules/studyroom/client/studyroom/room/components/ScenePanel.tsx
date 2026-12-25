@@ -3,32 +3,17 @@
 import React from 'react';
 import Image from 'next/image';
 import type { BackgroundId } from '../../types';
-import { SCENE_BACKGROUNDS, SOLID_BACKGROUNDS, getBackground } from '../../data/backgroundCatalog';
+import { SCENE_BACKGROUNDS, SOLID_BACKGROUNDS } from '../../data/backgroundCatalog';
 import ui from '../../components/ui.module.css';
 import styles from './ScenePanel.module.css';
 
 export interface ScenePanelProps {
   backgroundId: BackgroundId;
-  /** Present only for people who may change the shared scene. */
-  onSelect?: (id: BackgroundId) => void;
+  onSelect: (id: BackgroundId) => void;
 }
 
 export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
-  if (!onSelect) {
-    const current = getBackground(backgroundId);
-    return (
-      <>
-        <figure className={styles.current}>
-          <span className={styles.thumb} style={{ background: current.gradient }}>
-            {current.image && <Image src={current.image} alt="" fill sizes="360px" />}
-          </span>
-          <figcaption>{current.label}</figcaption>
-        </figure>
-        <p className={ui.note}>Everyone sees the same scene. Only a host can change it.</p>
-      </>
-    );
-  }
-
+  const credit = SCENE_BACKGROUNDS.find(({ id }) => id === backgroundId)?.credit;
   return (
     <div role="radiogroup" aria-label="Scene" className={styles.picker}>
       <div className={styles.scenes}>
@@ -41,6 +26,11 @@ export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
           </button>
         ))}
       </div>
+      {credit && (
+        <p className={styles.credit}>
+          Art by <a href={credit.source} target="_blank" rel="noreferrer">{credit.by}</a>, <a href={credit.href} target="_blank" rel="noreferrer">{credit.licence}</a>{credit.cropped && ', cropped'}
+        </p>
+      )}
       <h3 className={ui.heading}>Plain</h3>
       <div className={styles.solids}>
         {SOLID_BACKGROUNDS.map(({ id, label, gradient }) => (

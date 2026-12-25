@@ -64,6 +64,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
     },
     roomLease: {
       findFirst: vi.fn(),
+      findMany: vi.fn(async () => []),
       deleteMany: vi.fn(),
     },
     roomParticipant: {

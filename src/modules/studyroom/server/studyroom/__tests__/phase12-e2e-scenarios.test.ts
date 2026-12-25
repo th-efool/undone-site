@@ -403,7 +403,7 @@ describe('Phase 12 Section 9 Required End-to-End Scenarios', () => {
     mockRooms = [
       {
         id: 'room-1',
-        slug: 'library',
+        slug: 'lake-lodge',
         title: 'Library',
         status: 'OPEN',
         listing: 'PUBLIC',
@@ -430,8 +430,8 @@ describe('Phase 12 Section 9 Required End-to-End Scenarios', () => {
 
   describe('ROOM Lifecycle & Multi-User Presence (ROOM-01 to ROOM-10)', () => {
     it('ROOM-01: opens a database room by slug without static-only dependency', async () => {
-      await studyRoomService.joinRoom({roomId:'library',userId:'user-viewer',tabId:'viewer'});
-      const room = await studyRoomService.getRoomRoster('library', 'user-viewer');
+      await studyRoomService.joinRoom({roomId:'lake-lodge',userId:'user-viewer',tabId:'viewer'});
+      const room = await studyRoomService.getRoomRoster('lake-lodge', 'user-viewer');
       expect(room).toBeDefined();
       expect(Array.isArray(room)).toBe(true);
     });

@@ -6,14 +6,12 @@ import { apiUrl } from '@/src/shared/api/apiUrl';
 import { useToast } from '@/src/client/hooks/useToast';
 import type { Company } from './look';
 import type { SocialAction } from './contracts';
-import { setServerTime } from './today/time';
 
 /** Asks something under /api/social; what went wrong comes back in words the page may show. */
 export async function askSocial<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(apiUrl(`/api/social${path}`), {
     credentials: 'include', signal: AbortSignal.timeout(20_000), ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   }).catch(() => { throw new Error('You seem to be offline.'); });
-  setServerTime(response.headers.get('date'));
   const answer = await response.json().catch(() => null);
   if (!response.ok) throw new Error(answer?.error ?? 'That didn’t work. Try again.');
   return answer as T;

@@ -15,7 +15,6 @@ import { RoutePreserver } from './RoutePreserver';
 import dynamic from 'next/dynamic';
 import { CommandTriggerProvider, useCommandContext } from '../CommandPalette';
 import { RealtimeProvider } from '@/src/client/realtime';
-import { CornerClock } from '@/src/modules/social/shared/today/CornerClock';
 
 const CommandPalette = dynamic(
   () => import('../CommandPalette').then((mod) => mod.CommandPalette),
@@ -91,7 +90,6 @@ function DashboardInner({ children }: PropsWithChildren) {
           <RoutePreserver>{children}</RoutePreserver>
         </div>
       </div>
-      {userId && <Suspense><CornerClock me={userId} /></Suspense>}
       {open && <CommandPalette open={open} onOpenChange={onOpenChange} />}
     </RealtimeProvider>
   );

@@ -3,10 +3,10 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkProgress';
 import type { DayStep } from '@/src/modules/social/shared/contracts';
-import { GEMS, piecesLeft } from '@/src/modules/social/shared/rules';
-import { countDay, openDay, thank } from './days';
-import { addGems, piecesIn } from './people';
-import { myClock } from './together';
+import { GEMS, dayIn, piecesLeft } from '@/src/modules/social/shared/rules';
+import { checkBadgesLater } from './badges';
+import { countDay, openDay, showUp, thank } from './days';
+import { addGems, pair, piecesIn } from './people';
 
 export const finishedPieces = async (userId: string, cohortId: string) => {
   await connectToMongoDB();
@@ -25,8 +25,6 @@ interface Learned {
 
 /** Counts what somebody just learned: the day, the streak, gems, open pledges, moments, and thanks to whoever nudged them. */
 export async function recordLearning({ userId, timeZone, pieces, seconds, cohortId, sessionId }: Learned): Promise<DayStep | null> {
-  // A clock that rang last night belongs to last night; it goes first.
-  await myClock(userId).catch((error) => console.error('[social] clock was not settled', error));
   const finished = cohortId ? await isFinished(userId, cohortId) : false;
 
   const counted = await prisma.$transaction(async (tx) => {
@@ -45,6 +43,21 @@ export async function recordLearning({ userId, timeZone, pieces, seconds, cohort
       ? `You’re in today’s photo. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
       : step.earnedRestore ? 'You’re ahead. If you miss a day, your streak is safe.' : null;
   return { justDone: step.justDone, streak, left: piecesLeft(step.day), message };
+}
+
+/** Somebody has been sitting in a study room for ten minutes or more: that puts them in the photo of the day, and counts as an evening next to every friend who sat there too. */
+export async function recordPresence(userId: string, from: Date, to: Date): Promise<void> {
+  await thank(await prisma.$transaction((tx) => showUp(tx, userId, from.getTime(), to.getTime())));
+  const beside = await prisma.roomLease.findMany({
+    where: { userId: { not: userId }, createdAt: { lte: from }, expiresAt: { gt: to }, room: { leases: { some: { userId, expiresAt: { gt: to } } } } }, distinct: ['userId'], select: { userId: true }, take: 100,
+  });
+  if (!beside.length) return;
+  const friends = await prisma.friendship.findMany({
+    where: { acceptedAt: { not: null }, OR: beside.map((other) => pair(userId, other.userId)) }, select: { lowId: true, highId: true, low: { select: { socialProfile: { select: { timezone: true } } } } },
+  });
+  if (!friends.length) return;
+  await prisma.sideBySide.createMany({ data: friends.map(({ lowId, highId, low }) => ({ lowId, highId, day: dayIn(low.socialProfile?.timezone ?? 'UTC', to) })), skipDuplicates: true });
+  checkBadgesLater(...friends.flatMap(({ lowId, highId }) => [lowId, highId]));
 }
 
 async function isFinished(userId: string, cohortId: string) {

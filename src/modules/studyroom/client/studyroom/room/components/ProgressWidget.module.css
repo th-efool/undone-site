@@ -1,0 +1,114 @@
+.guest {
+  margin: 0;
+  color: rgba(246, 245, 242, 0.75);
+}
+
+.guest a {
+  color: #fff;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.level,
+.streak {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.level > b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  font-size: 18px;
+}
+
+.level > div {
+  flex: 1;
+}
+
+.level strong,
+.level small,
+.streak strong,
+.streak small {
+  display: block;
+}
+
+.level small,
+.streak small {
+  color: rgba(246, 245, 242, 0.6);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.level progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 6px 0 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.level progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.level progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.level progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.streak {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.streak svg {
+  flex: none;
+  width: 46px;
+  color: rgba(246, 245, 242, 0.25);
+}
+
+.streak svg[data-lit] {
+  color: #ff9d42;
+}
+
+.streak > div:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week li {
+  height: 14px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.week li:last-child {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.week li[data-done] {
+  background: #ff9d42;
+}

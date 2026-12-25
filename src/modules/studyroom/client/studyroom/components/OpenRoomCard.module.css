@@ -1,0 +1,129 @@
+.card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: 1fr auto / 1fr auto;
+  align-items: end;
+  gap: 0 12px;
+  overflow: hidden;
+  height: 230px;
+  padding: 18px;
+  border-radius: 24px;
+  background: #16171c;
+  color: #fff;
+  text-decoration: none;
+}
+
+.card[data-large] {
+  height: 300px;
+  padding: 22px;
+}
+
+.card img {
+  z-index: -2;
+  object-fit: cover;
+  transition: transform 500ms ease;
+}
+
+.card:hover img {
+  transform: scale(1.04);
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(rgba(8, 9, 12, 0.12) 35%, rgba(8, 9, 12, 0.82));
+}
+
+.card:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.round {
+  grid-column: 1 / -1;
+  align-self: start;
+  justify-self: start;
+  padding: 7px 13px;
+  border-radius: 14px;
+  background: rgba(17, 18, 23, 0.74);
+  backdrop-filter: blur(14px);
+  font-size: 13px;
+}
+
+.round::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ffb877;
+  vertical-align: 1px;
+}
+
+.round[data-phase='break']::before {
+  background: #8fd6b0;
+}
+
+.round b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  min-width: 0;
+}
+
+.text strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.card[data-large] .text strong {
+  font-size: 28px;
+}
+
+.text span {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+}
+
+.enter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: #fff;
+  color: #14151a;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.faces {
+  display: flex;
+  margin-left: -9px;
+}
+
+.faces > * + * {
+  margin-left: -9px;
+}
+
+@media (max-width: 768px) {
+  .card,
+  .card[data-large] {
+    height: 190px;
+    padding: 16px;
+  }
+
+  .card[data-large] .text strong {
+    font-size: 22px;
+  }
+}

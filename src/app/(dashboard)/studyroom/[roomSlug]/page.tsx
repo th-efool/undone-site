@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import RoomScreen from '@/src/modules/studyroom/client/studyroom/room/RoomScreen';
-import { getRoomBySlug } from '@/src/modules/studyroom/client/studyroom/data/roomCatalog';
+import { ensureOpenRooms } from '@/src/modules/studyroom/server/studyroom/open-rooms.service';
 
 export const metadata: Metadata = {
   title: 'Study Room | Undone',
@@ -16,7 +16,7 @@ export default async function StudyRoomPage({
 }) {
   const { roomSlug } = await params;
 
-  // 1. Check database for existing room
+  await ensureOpenRooms();
   const dbRoom = await prisma.studyRoom.findFirst({
     where: {
       OR: [{ slug: roomSlug }, { id: roomSlug }],
@@ -24,18 +24,11 @@ export default async function StudyRoomPage({
     select: { id: true, slug: true, title: true, status: true },
   });
 
-  // 2. Fallback to default catalog rooms
-  const catalogRoom = getRoomBySlug(roomSlug);
-
-  if (!dbRoom && !catalogRoom) {
-    notFound();
-  }
-
-  const canonicalSlug = dbRoom?.slug || catalogRoom?.slug || roomSlug;
+  if (!dbRoom) notFound();
 
   return (
     <main>
-      <RoomScreen roomSlug={canonicalSlug} />
+      <RoomScreen roomSlug={dbRoom.slug || roomSlug} />
     </main>
   );
 }

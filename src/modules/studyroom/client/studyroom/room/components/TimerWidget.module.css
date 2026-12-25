@@ -1,0 +1,192 @@
+.phases {
+  display: flex;
+  gap: 6px;
+}
+
+.phases button {
+  flex: 1;
+  height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(246, 245, 242, 0.7);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phases button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.phases button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 168px;
+  aspect-ratio: 1;
+  margin: 4px auto;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 8;
+}
+
+.ring circle + circle {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 300ms linear;
+}
+
+.ring:not([data-phase='focus']) circle + circle {
+  stroke: #8fd6b0;
+}
+
+.ring span {
+  font-size: 38px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ring small {
+  color: rgba(246, 245, 242, 0.62);
+  font-size: 13px;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6f5f2;
+  font: inherit;
+  cursor: pointer;
+}
+
+.controls .minor {
+  width: 44px;
+}
+
+.controls .minor:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.controls .minor:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.controls .main {
+  flex: 1;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.controls .main:hover {
+  filter: brightness(1.08);
+}
+
+.with {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  color: rgba(246, 245, 242, 0.62);
+  font-size: 13px;
+}
+
+.join {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6f5f2;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.join:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.join b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.forAll {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(246, 245, 242, 0.8);
+  cursor: pointer;
+}
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  color: rgba(246, 245, 242, 0.62);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.today progress {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.today progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.today progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.today progress::-moz-progress-bar {
+  background: var(--accent);
+}

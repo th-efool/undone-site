@@ -19,7 +19,7 @@ vi.mock('@/src/client/repositories/studyRoomRepository', () => ({
 }));
 
 const mockInitialEnvironment: SharedRoomEnvironment = {
-  backgroundId: 'library',
+  backgroundId: 'lake-lodge',
   music: null,
   ambience: {
     presetId: 'rain',
@@ -77,10 +77,10 @@ describe('useSharedEnvironment hook', () => {
 
     act(() => {
       vi.setSystemTime(70_000);
-      result.current.actions.setBackground('library');
+      result.current.actions.setBackground('lake-lodge');
     });
 
-    // Reference unchanged because backgroundId is already 'library'
+    // Reference unchanged because backgroundId is already 'lake-lodge'
     expect(result.current.environment).toBe(prevEnvironment);
     expect(result.current.environment.updatedAt).toBe(1000);
   });

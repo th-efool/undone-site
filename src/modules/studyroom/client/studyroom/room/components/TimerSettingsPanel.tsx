@@ -2,17 +2,14 @@
 
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import type { PomodoroPhase, PomodoroSettings, PomodoroStatus } from '../../types';
+import type { PomodoroSettings, PomodoroStatus } from '../../types';
 import { SETTING_LIMITS } from '../../utils/pomodoroReducer';
-import { PHASES } from './RoomTimer';
 import ui from '../../components/ui.module.css';
 import styles from './TimerSettingsPanel.module.css';
 
 export interface TimerSettingsPanelProps {
-  phase: PomodoroPhase;
   settings: PomodoroSettings;
   status: PomodoroStatus;
-  onSelectPhase: (phase: PomodoroPhase) => void;
   onChange: (patch: Partial<PomodoroSettings>) => void;
   onRestoreDefaults: () => void;
 }
@@ -33,32 +30,13 @@ const FIELDS: readonly { key: NumericSettingKey; label: string; name: string; st
 ];
 
 export function TimerSettingsPanel({
-  phase,
   settings,
   status,
-  onSelectPhase,
   onChange,
   onRestoreDefaults,
 }: TimerSettingsPanelProps) {
   return (
     <>
-      <section className={ui.section}>
-        <div className={ui.segments} role="radiogroup" aria-label="Timer phase">
-          {PHASES.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={phase === id}
-              onClick={() => phase !== id && onSelectPhase(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {status !== 'idle' && <p className={ui.note}>Switching starts the clock over.</p>}
-      </section>
-
       <section className={ui.section}>
         <h3 className={ui.heading}>Rhythm</h3>
         <div className={styles.rhythms}>

@@ -52,7 +52,7 @@ export function Below({ data, onOpenChat, onOpenPerson, onNudge }: { data: Today
           <h2 id="quiet">Haven’t been here for a while</h2>
           <ul>
             {outside.map((person) => {
-              const thing = oneThing(person, data, 0);
+              const thing = oneThing(person, data);
               return (
                 <li key={person.id}>
                   <button type="button" onClick={() => onOpenPerson(person.id)}><b>{person.name}</b><small>{person.line}</small></button>

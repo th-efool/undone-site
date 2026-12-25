@@ -13,9 +13,8 @@ import { Confetti } from '../picture/Confetti';
 import { Figure } from '../picture/Picture';
 import { TogetherPrint } from '../picture/TogetherPrint';
 import button from '../people-ui/Button.module.css';
-import { CLOCK_PATH, chatTodayQuery, todayQuery, useTogether } from '../today/api';
-import { isOver, leftOf, minutesText, useNow } from '../today/time';
-import { here, together } from '../today/who';
+import { chatTodayQuery, todayQuery } from '../today/api';
+import { useNow } from '../today/time';
 import { useAct, type Act } from '../useSocial';
 import { answersOf, isCard } from './answers';
 import { keepTreat, openSheet } from './sheets';
@@ -78,7 +77,7 @@ function Drawn({ card: now, author, messageId, ...about }: Props<SocialCard['car
         <p>{mine ? `${about.friend.name} wears it the next day, and keeps it.` : 'You wear it for a day, and it stays yours.'}</p>
       </Frame>
     );
-    case 'together': return <Together card={now} messageId={messageId} author={author} {...about} />;
+    case 'together': return <div className={styles.print}><TogetherPrint clock={now} me={about.meId} /></div>;
   }
 }
 const outfitOn = (look: Look | undefined, outfit: Look['outfit']): Look => ({ face: 'bun', place: 'quay', ...look, outfit, company: null });
@@ -102,20 +101,14 @@ function Frame({ tone, kicker, title, figure, pencil, thing, joy, children }: {
 const Small = ({ kind, ...props }: { kind?: 'white' | 'yellow' | 'soft' } & React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className={button.button} data-size="small" data-kind={kind} {...props} />;
 
 function Nudge({ card, mine, meId, friend, chatId, busy, run }: Props<'nudge'>) {
-  const router = useRouter();
   const [menu, setMenu] = useState<{ at: HTMLElement; items: MenuItem[]; label: string } | null>(null);
   const { came, answer } = card;
   return (
     <Frame tone="pink" kicker={mine ? `You nudged ${friend.name}` : `${friend.name} nudged you`} title={`“${card.line}”`} figure={friend.look ?? null} pencil={!friend.in}>
       {came ? <p>{mine ? `${friend.name} came.` : 'And you came.'}</p> : answer && <p>{mine ? `${friend.name} says` : 'You said'}: “{answer}”</p>}
-      {answersOf(card, { mine, meId, now: 0 }).length > 0 && (
+      {answersOf(card, { mine, meId }).length > 0 && (
         <footer>
-          <Small aria-haspopup="menu" onClick={({ currentTarget }) => setMenu({
-            at: currentTarget, label: 'Two ways in', items: [
-              { label: `Do something with ${friend.name}`, onPick: () => openSheet({ kind: 'together', chatId, name: friend.name }) },
-              { label: 'Open my feed', onPick: () => router.push('/play') },
-            ],
-          })}>I’m coming</Small>
+          <Small onClick={() => openSheet({ kind: 'together', chatId, name: friend.name })}>I’m coming</Small>
           <Small kind="white" aria-haspopup="menu" disabled={busy} onClick={({ currentTarget }) => setMenu({
             at: currentTarget, label: 'An excuse', items: EXCUSES.map((said, excuse) => ({ label: said, onPick: () => void run({ action: 'excuse', userId: friend.id, excuse }, { ...card, answer: said }) })),
           })}>An excuse…</Small>
@@ -176,7 +169,7 @@ const DOTS = 7;
 function PromiseCard({ card, mine, meId, chatId, friend, busy, run }: Props<'promise'>) {
   const { id, status, title, sides, endsAt } = card;
   const now = useNow(60_000, status === 'ACTIVE');
-  const answers = answersOf(card, { mine, meId, now });
+  const answers = answersOf(card, { mine, meId });
   const dress = answers.includes('dress');
   const theirs = sides.find(({ userId }) => userId !== meId)?.userId ?? friend.id;
   useEffect(() => keepTreat(theirs, id, dress), [theirs, id, dress]);
@@ -207,44 +200,6 @@ function PromiseCard({ card, mine, meId, chatId, friend, busy, run }: Props<'pro
           {answers.includes('accept') && <Small disabled={busy} onClick={() => answer(true)}>I’m in</Small>}
           {status === 'PROPOSED' && <Small kind="soft" disabled={busy} onClick={() => answer(false)}>{mine ? 'Take it back' : 'Not now'}</Small>}
           {dress && <Small onClick={() => openSheet({ kind: 'treat', pledgeId: id, chatId, userId: theirs, name: friend.name })}>Dress {friend.name}</Small>}
-        </footer>
-      )}
-    </Frame>
-  );
-}
-
-function Together({ card, mine, meId, friend, author, messageId }: Props<'together'> & { author: { id: string; name: string }; messageId: string }) {
-  const router = useRouter();
-  const { run, busy } = useTogether();
-  const now = useNow(15_000, !card.over);
-  const later = `undone.later.${messageId}`;
-  const [no, setNo] = useState(() => typeof window !== 'undefined' && sessionStorage.getItem(later) !== null);
-  const seated = here(card);
-  if (card.over || isOver(card.endsAt, now) || !seated.length) return <div className={styles.print}><TogetherPrint clock={card} me={meId} /></div>;
-
-  const answers = answersOf(card, { mine, meId, now });
-  const sitting = answers.includes('show');
-  const others = seated.filter(({ userId }) => userId !== meId);
-  const names = together(seated.map(({ userId, name }) => ({ id: userId, name })), meId);
-  const starter = card.seats.find(({ userId }) => userId === author.id);
-  const doing = (sitting ? seated.find(({ userId }) => userId === meId) : starter)?.doing;
-  const left = `${minutesText(leftOf(card.endsAt, now))} to go`;
-  const [kicker, title] = sitting
-    ? [`${mine ? 'You started' : 'You’re in'}, ${left}`, others.length ? names : `There’s room for ${friend.id === meId ? 'a friend' : friend.name}`]
-    : answers.includes('join') && !no ? [`${seated.length > 1 ? `${names} are at it` : `${names} started`}, ${left}`, seated.length > 1 ? 'Room for one more' : 'Keep me company?']
-      : [left.replace(/^./, (first) => first.toUpperCase()), `${names} ${seated.length > 1 ? 'are' : 'is'} at it`];
-  const join = async () => { if (await run({ action: 'join', id: card.id })) router.push(CLOCK_PATH); };
-  return (
-    <Frame tone="blue" kicker={kicker} title={title} figure={others[0]?.look ?? friend.look ?? null} pencil={!others.length}>
-      {doing && <p>“{doing}”</p>}
-      {answers.length > 0 && (
-        <footer>
-          {sitting ? <Small kind="yellow" onClick={() => router.push(CLOCK_PATH)}>Show the clock</Small> : (
-            <>
-              <Small kind="yellow" disabled={busy} onClick={() => void join()}>Join {seated.length > 1 ? 'them' : names}</Small>
-              {!no && <Small data-ghost onClick={() => { sessionStorage.setItem(later, ''); setNo(true); }}>Not now</Small>}
-            </>
-          )}
         </footer>
       )}
     </Frame>

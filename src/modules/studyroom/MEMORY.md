@@ -91,17 +91,13 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - **Fixed realtime FK bug (pre-existing).** `RealtimeDelivery.eventId` → `RealtimeEvent.id`, but studyroom wrote the UUID `eventId`, so every studyroom emit (join/leave/kick/ban/governance/sprint/env/session) failed in Postgres. Every studyroom `realtimeEvent.create` now sets `id` = `eventId` (`room-change.ts` too). Guard: `__tests__/realtime-event-identity.test.ts`.
 - **Live E2E:** `STUDYROOM_LIVE_E2E=1 node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs scripts/studyroom/live-e2e.ts`. It runs 30 checks (private/invite, rotate, roles, ban/kick, concurrent last-seat race, succession, last-leave) and deletes its rows; it passed 30/30. Centrifugo delivery to browsers is still not exercised (no local Centrifugo/worker); events are verified as written to the outbox.
 
-## Client UI (one responsive stage, phone breakpoint 768px)
-
-UI = `client/studyroom/`. There is no separate phone component.
-
-- **Lobby** `StudyRoomScreen.tsx`: leads with the busiest open room that still has a seat (`pickFeatured`, from the unfiltered directory only). Nobody in: a "Start focusing" hero. Refetches when the browser tab becomes visible.
-- **Focus alone** `utils/openSoloRoom.ts`: reuses the person's open PRIVATE room titled "My quiet room", otherwise creates it. Matching is by title, so renaming it means a new one next time.
-- **Create** goes through `utils/createRoom.ts`, which sends `initialSceneId` and `initialAmbiencePresetId` with `visualPresetId`. Without them the server default is `lofi-cafe`, not the chosen scene.
-- **Room**: `room/RoomScreen.tsx` owns data, permissions and leaving; `room/RoomStage.tsx` owns the layout and the one open panel. Every panel is `components/Sheet.tsx` (bottom sheet on phones; `side` or `dialog` above). Shared control styles are in `components/ui.module.css`.
-- Chat stays mounted, and Sound after its first opening, while closed: unmounting would drop the draft or stop the music player. `RoomChat` refetches on opening.
-- Room sound and scene are host choices; pause and volume are personal, for members too.
-- A dropped heartbeat after joining (`reconnecting` with a `generation`) keeps the room on screen with a banner. Leaving asks only if a timer runs, tasks exist, or an owner leaves others behind.
-- `hooks/useQuietStage.ts` hides the controls after 4 s without input while the timer runs (not under reduced motion).
-- Private rooms show `RoomInvitePanel` instead of "Copy invite link", because the plain link admits nobody.
-- **Art**: `public/images/studyrooms/scenes/<BackgroundId>.webp`, 7 engravings under 150 KB. The file name must equal the scene id: the server builds room thumbnails from `visualPresetId`. Add the scene's crop and sound in `data/backgroundCatalog.ts`.
+## Rooms and client UI (redesigned 2026-12-26)
+- Always-open rooms: `shared/studyroom/openRooms.ts` (five, no owner). `ensureOpenRooms` writes their rows once per process. Their round is worked out from the time of day (`roundAt`); no server job runs it.
+- Guests share one account, so each tab takes a seat of its own (`guestSeats`, a lease with tab `guest:<tab>`), only in always-open rooms. Head counts come from warm leases (`peopleIn`), not `onlineCount`.
+- "Start your own" (`startOwnRoom`) opens "<Name>'s room" with no form; everything is changed from inside. Only cohort rooms use `CreateRoomModal`.
+- `room/RoomStage`: wallpaper, clock, panels (`room/components/*Widget`), one dock. `usePanels` remembers open panels; a phone shows one (768px). `useRoomRound` keeps my timer on the room's round until I touch it.
+- `useRoomLook`: scene and sound are mine unless a host switches on "Change it for everyone".
+- Hand-over: People panel, dots next to a name; the other person has to accept.
+- Without a live connection the roster poll carries `X-Room-Streams`; a counter that moved fires `studyroom:resync` for the round, scene, roles and chat.
+- Ten minutes seated calls `recordPresence` (social): today's photo, and an evening beside each friend there.
+- Wallpapers in `public/images/studyrooms/scenes`: David Revoy (CC BY 4.0, credit shown in the Scene panel) and karem adem (Unsplash). Keep the credit.

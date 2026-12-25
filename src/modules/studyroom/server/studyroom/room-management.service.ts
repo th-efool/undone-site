@@ -197,7 +197,7 @@ export const roomManagementService = {
             title: cleanTitle,
             slug: targetSlug,
             description: description?.trim() || null,
-            thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/library.webp',
+            thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/lake-lodge.webp',
             ownerId: userId,
             cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
             listing: normalizeListing(listing),
@@ -694,7 +694,8 @@ export const roomManagementService = {
       capabilities,
       pendingTransfer,
       chatGeneration: room.channel?.realtimeStream?.generation ?? room.realtimeStream?.generation ?? 1,
-      channelId: admitted ? related.channel?.id ?? null : null,
+      // The shared guest account sits here too, but cannot write.
+      channelId: admitted && roleRes.role !== 'VIEWER' ? related.channel?.id ?? null : null,
       environment: !admitted ? null : related.environment
         ? {
             sceneId: related.environment.sceneId || 'lofi-cafe',

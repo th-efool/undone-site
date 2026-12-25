@@ -7,8 +7,8 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: `people/` (profiles, finding people) and `FriendInvite` (`/friend/<code>`)
-- `server/`: `load` (the dot on the menu, friend links), `actions` (everything people do), `together` (clocks for doing something at the same time), `today` (the front of /social and group photos), `cards` (what happens between friends, as cards in their chat), `days` (streaks, what makes a day count), `activity` (finished pieces), `sitting` (who is in the player), `evening` (reminders), `people`, `follows` (the only writer of follows and friendships), `profile` (pages, lists, search, settings), `badges`, `photos`
-- `shared/`: `contracts`, `rules` (pure), `photo` (who is in it, where they stand, the headline), `look` (faces, outfits, company, places and how to get them), `claims` (true or nonsense), `nudges` (every line we write), `cards` (contract of clocks, cards and Today), `face/`
+- `server/`: `load` (the dot on the menu, friend links), `actions` (everything people do), `together` (evenings next to a friend), `today` (the front of /social and group photos), `cards` (what happens between friends, as cards in their chat), `days` (streaks, what makes a day count), `activity` (finished pieces), `sitting` (who is in the player), `evening` (reminders), `people`, `follows` (the only writer of follows and friendships), `profile` (pages, lists, search, settings), `badges`, `photos`
+- `shared/`: `contracts`, `rules` (pure), `photo` (who is in it, where they stand, the headline), `look` (faces, outfits, company, places and how to get them), `claims` (true or nonsense), `nudges` (every line we write), `cards` (contract of cards and Today), `face/`
 
 ## Entry points outside this folder (Next.js requires routes in src/app)
 - `/social` itself is `messaging`'s page. `src/app/(dashboard)/body-doubling` (only leads there), `src/app/friend/**`, `src/app/invite/**`

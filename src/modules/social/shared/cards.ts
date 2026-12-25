@@ -27,30 +27,6 @@ export interface Seat {
   went: 'DONE' | 'NEARLY' | 'NOT' | null;
 }
 export const WENT = { DONE: 'Done', NEARLY: 'Nearly', NOT: 'Not today' } as const;
-export const TOGETHER = {
-  minutes: [15, 25, 50] as const,
-  doing: 80,
-  seats: 8,
-  /** Being there this long, up to the end or until "I'm done", gets you into the day's photo. */
-  counts: 10,
-  /** No sign of life for this long and somebody has left. */
-  goneMs: 4 * 60_000,
-} as const;
-
-/** One clock that runs now, or one of mine that ended in the last three hours and still wants an answer. */
-export interface Running {
-  id: string;
-  hostId: string;
-  /** The chat it belongs to; null while it is open to all my friends. */
-  chatId: string | null;
-  minutes: number;
-  place: Scene;
-  startedAt: string;
-  endsAt: string;
-  seats: Seat[];
-  /** I sit at it. */
-  mine: boolean;
-}
 /** Today's photo of a group, or of two friends. People who keep their days to themselves are only counted. */
 export interface GroupToday {
   chatId: string;
@@ -69,7 +45,6 @@ export interface Today {
   /** Friends who have been quiet for long. */
   outside: TodayPerson[];
   place: Place;
-  running: Running[];
   groups: GroupToday[];
   /** The newest of "you two" prints and the days that are over. */
   prints: { id: string; day: string; title: string; line: string; place: Place; people: { id: string; name: string; look: Look }[]; all: boolean }[];
@@ -96,27 +71,13 @@ export interface TodayPerson {
   in: boolean;
   inAt: string | null;
   here: boolean;
-  /** "in at 8:01", "not yet", their excuse, "12 of 25 minutes". */
+  /** The study room they sit in, when it is one I may see. */
+  room: { slug: string; title: string } | null;
+  /** "in at 8:01", "not yet", their excuse, "studying in The Library". */
   line: string;
   excuse: string | null;
   nudged: boolean;
   cheered: boolean;
   /** What a nudge would say, in the order they are offered. */
   lines: string[];
-  runningId: string | null;
 }
-/**
- * POST /api/social/together answers `{ running: Running | null }`: the clock as it is now, with my own `went` once I said it; null after leaving.
- * GET answers the same: the clock I sit at, otherwise my newest one that ended in the last three hours and that I have not answered.
- * The shared guest account cannot start or join one (403).
- */
-export type TogetherAction =
-  /** With one friend, with a group, or with whoever of my friends comes. */
-  | { action: 'start'; minutes: number; doing?: string; place?: Scene; userId?: string; chatId?: string }
-  | { action: 'join'; id: string; doing?: string }
-  | { action: 'say'; id: string; doing: string }
-  /** I am done before it rings, or how it went once it has. */
-  | { action: 'finish'; id: string; went: 'DONE' | 'NEARLY' | 'NOT' }
-  | { action: 'leave'; id: string }
-  /** Sign of life, about once a minute; answers with the clock. */
-  | { action: 'here'; id: string };

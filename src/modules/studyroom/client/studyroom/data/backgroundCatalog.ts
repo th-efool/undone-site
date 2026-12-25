@@ -1,18 +1,23 @@
 import type { AmbientPresetId, BackgroundId, BackgroundOption } from '../types';
 
+/** Licensed pictures: the name of whoever drew them stays under the scene picker. */
+const REVOY = { by: 'David Revoy', licence: 'CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/', source: 'https://www.peppercarrot.com' };
+
 /**
- * Engraved scenes. The upper middle of every plate is empty so the clock stays readable; the subject
- * sits in the lower third. Files are named after the scene id because the server builds thumbnail paths that way.
- * `focalNarrow` is the horizontal crop on phones, which show under half the width.
+ * Wallpapers. Files are named after the scene id because the server builds thumbnail paths that way.
+ * `focalNarrow` is the crop on phones, which show under half the width. `extraScrim` darkens the bright ones.
  */
 export const SCENE_BACKGROUNDS: readonly BackgroundOption[] = [
-  { id: 'library', label: 'Library', image: '/images/studyrooms/scenes/library.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '37% 100%', extraScrim: 0 },
-  { id: 'cozy-fireplace', label: 'Fireplace', image: '/images/studyrooms/scenes/cozy-fireplace.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '46% 100%', extraScrim: 0 },
-  { id: 'night-sky', label: 'Night sky', image: '/images/studyrooms/scenes/night-sky.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '58% 100%', extraScrim: 0 },
-  { id: 'rainy-window', label: 'Rainy window', image: '/images/studyrooms/scenes/rainy-window.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '38% 100%', extraScrim: 0 },
-  { id: 'quiet-cafe', label: 'Café', image: '/images/studyrooms/scenes/quiet-cafe.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '50% 100%', extraScrim: 0 },
-  { id: 'seaside', label: 'Seaside', image: '/images/studyrooms/scenes/seaside.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '50% 100%', extraScrim: 0 },
-  { id: 'forest', label: 'Forest', image: '/images/studyrooms/scenes/forest.webp', gradient: '#08090c', focal: '50% 100%', focalNarrow: '82% 100%', extraScrim: 0 },
+  { id: 'lake-lodge', label: 'Lake lodge', image: '/images/studyrooms/scenes/lake-lodge.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '50% 60%', extraScrim: 0, credit: REVOY },
+  { id: 'night-sky', label: 'Starry cottage', image: '/images/studyrooms/scenes/night-sky.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '56% 60%', extraScrim: 0, credit: REVOY },
+  { id: 'cozy-fireplace', label: 'Snow cabin', image: '/images/studyrooms/scenes/cozy-fireplace.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '50% 60%', extraScrim: 0, credit: REVOY },
+  { id: 'lantern-bridge', label: 'Lantern bridge', image: '/images/studyrooms/scenes/lantern-bridge.webp', gradient: '#0d1118', focal: '50% 50%', focalNarrow: '60% 50%', extraScrim: 0, credit: REVOY },
+  { id: 'forest', label: 'Pine forest', image: '/images/studyrooms/scenes/forest.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '36% 60%', extraScrim: 0.08 },
+  { id: 'seaside', label: 'Harbour', image: '/images/studyrooms/scenes/seaside.webp', gradient: '#0d1118', focal: '50% 70%', focalNarrow: '30% 70%', extraScrim: 0.12, credit: REVOY },
+  { id: 'rainy-window', label: 'Rainy town', image: '/images/studyrooms/scenes/rainy-window.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '60% 60%', extraScrim: 0.12, credit: { ...REVOY, cropped: true } },
+  { id: 'sunset-isle', label: 'Sunset isle', image: '/images/studyrooms/scenes/sunset-isle.webp', gradient: '#0d1118', focal: '50% 50%', focalNarrow: '70% 50%', extraScrim: 0.06, credit: REVOY },
+  { id: 'blue-mountain', label: 'Blue mountain', image: '/images/studyrooms/scenes/blue-mountain.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '62% 60%', extraScrim: 0.14, credit: REVOY },
+  { id: 'aqueduct', label: 'Aqueduct', image: '/images/studyrooms/scenes/aqueduct.webp', gradient: '#0d1118', focal: '50% 50%', focalNarrow: '50% 50%', extraScrim: 0.14, credit: REVOY },
 ];
 
 export const SOLID_BACKGROUNDS: readonly BackgroundOption[] = [
@@ -30,7 +35,6 @@ export const BACKGROUND_OPTIONS: readonly BackgroundOption[] = [...SCENE_BACKGRO
 export const SCENE_SOUNDS: Partial<Record<BackgroundId, AmbientPresetId>> = {
   'cozy-fireplace': 'fireplace',
   'rainy-window': 'rain',
-  'quiet-cafe': 'cafe',
   seaside: 'ocean-waves',
   forest: 'forest',
   'night-sky': 'wind',

@@ -111,29 +111,6 @@ describe('Phase 8: Study Room Membership & Lease Domain Service', () => {
     vi.clearAllMocks();
   });
 
-  describe('seedRoomsIfEmpty', () => {
-    it('creates default rooms and channels when room count is 0', async () => {
-      vi.mocked(prisma.studyRoom.count).mockResolvedValueOnce(0);
-      vi.mocked(prisma.studyRoom.create).mockResolvedValue({ id: 'room-new' } as any);
-
-      await studyRoomService.seedRoomsIfEmpty();
-
-      expect(prisma.studyRoom.count).toHaveBeenCalledTimes(1);
-      expect(prisma.studyRoom.create).toHaveBeenCalledTimes(3); // Fireplace, Library, Dev Den
-      expect(prisma.channel.create).toHaveBeenCalledTimes(3);
-      expect(prisma.realtimeStream.create).toHaveBeenCalledTimes(3);
-    });
-
-    it('does not write or seed when rooms already exist', async () => {
-      vi.mocked(prisma.studyRoom.count).mockResolvedValueOnce(3);
-
-      await studyRoomService.seedRoomsIfEmpty();
-
-      expect(prisma.studyRoom.count).toHaveBeenCalledTimes(1);
-      expect(prisma.studyRoom.create).not.toHaveBeenCalled();
-    });
-  });
-
   describe('getRoomCatalog', () => {
     it('is strictly read-only and computes authoritative SHA-256 ETag', async () => {
       vi.mocked(prisma.studyRoom.findMany).mockResolvedValueOnce([

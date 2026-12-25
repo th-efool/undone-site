@@ -7,8 +7,7 @@ import { Confetti } from '../picture/Confetti';
 import { Picture, inRow } from '../picture/Picture';
 import { useArrivals } from '../picture/useArrivals';
 import button from '../people-ui/Button.module.css';
-import { clockText, leftOf, useNow } from './time';
-import { NOBODY, atItNow, callMe, lineOf, oneThing, type OneThing } from './who';
+import { NOBODY, studyingNow, callMe, lineOf, oneThing, type OneThing } from './who';
 import styles from './TodayPhoto.module.css';
 
 type Pressed = Exclude<OneThing, null | { kind: 'said' }>;
@@ -20,14 +19,13 @@ type Pressed = Exclude<OneThing, null | { kind: 'said' }>;
 export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, children }: {
   data: Today; everybody: boolean; alone: boolean; busy: boolean; onPerson: (id: string) => void; onThing: (thing: Pressed, person: TodayPerson, at: HTMLElement) => void; children?: React.ReactNode;
 }) {
-  const { people, me, running } = data;
-  const now = useNow(1000, running.length > 0);
+  const { people, me } = data;
   const arrived = useArrivals(people.filter((one) => one.in).map(({ id }) => id));
   const mine = people.findIndex(({ id }) => id === me.id);
   const { row, edge, step } = useSideways(people.length, mine);
   const standing = people.map((one) => ({
     id: one.id, name: callMe(one, me.id), look: one.look, pencil: !one.in, arriving: arrived.has(one.id), flowers: one.cheered,
-    says: `${callMe(one, me.id)}, ${lineOf(one, running, now)}. ${one.id === me.id ? 'Change how you look' : 'Open your chat'}`,
+    says: `${callMe(one, me.id)}, ${lineOf(one)}. ${one.id === me.id ? 'Change how you look' : 'Open your chat'}`,
   }));
   const [left, right] = NOBODY.map((one) => ({ ...one, name: 'Free', pencil: true, says: 'A free place. Invite somebody' }));
   const crowd = alone ? [left, ...standing, right] : standing;
@@ -41,10 +39,10 @@ export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, ch
           <div className={styles.everybody} style={{ '--count': crowd.length } as React.CSSProperties}>
             <div className={styles.scene}>
               <Picture place={data.place} me={mine} row people={crowd} onPick={(id) => { if (people.some((one) => one.id === id)) onPerson(id); }}>
-                {atItNow(data, now).map(({ clock, from, to, names }, index) => (
-                  <span key={clock.id + from} className={styles.tag} data-lower={index % 2 === 1 || undefined} style={between(from, to)}>{names}, <time>{clockText(leftOf(clock.endsAt, now))}</time> to go</span>
+                {studyingNow(data).map(({ room, from, to, names }, index) => (
+                  <span key={room.slug + from} className={styles.tag} data-lower={index % 2 === 1 || undefined} style={between(from, to)}>{names}, in {room.title}</span>
                 ))}
-                {!me.dressed && !people[mine]?.runningId && <button type="button" className={styles.dress} style={between(mine + (alone ? 1 : 0))} onClick={() => onPerson(me.id)}>Make it you</button>}
+                {!me.dressed && <button type="button" className={styles.dress} style={between(mine + (alone ? 1 : 0))} onClick={() => onPerson(me.id)}>Make it you</button>}
                 {everybody && <Confetti />}
               </Picture>
             </div>
@@ -53,8 +51,8 @@ export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, ch
                 {people.map((one) => (
                   <li key={one.id}>
                     <b>{callMe(one, me.id)}{one.streak > 1 && <i aria-label={`${one.streak} days in a row`}><Flame aria-hidden="true" />{one.streak}</i>}</b>
-                    <small suppressHydrationWarning>{lineOf(one, running, now)}</small>
-                    <Thing thing={oneThing(one, data, now)} person={one} mine={one.id === me.id} busy={busy} onThing={onThing} />
+                    <small>{lineOf(one)}</small>
+                    <Thing thing={oneThing(one, data)} person={one} mine={one.id === me.id} busy={busy} onThing={onThing} />
                   </li>
                 ))}
               </ul>
@@ -69,15 +67,15 @@ export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, ch
   );
 }
 
-const SAYS = { 'get-in': 'Get in', dress: 'Change outfit', open: 'Show the clock', nudge: 'Nudge', cheer: 'Cheer' } as const;
-const LOOKS = { 'get-in': undefined, dress: 'soft', open: 'blue', nudge: 'yellow', cheer: 'soft', join: 'blue' } as const;
+const SAYS = { 'get-in': 'Study 10 min', dress: 'Change outfit', nudge: 'Nudge', cheer: 'Cheer' } as const;
+const LOOKS = { 'get-in': undefined, dress: 'soft', nudge: 'yellow', cheer: 'soft', join: 'blue' } as const;
 function Thing({ thing, person, mine, busy, onThing }: { thing: OneThing; person: TodayPerson; mine: boolean; busy: boolean; onThing: (thing: Pressed, person: TodayPerson, at: HTMLElement) => void }) {
   if (!thing) return null;
   if (thing.kind === 'said') return <span className={styles.said}>{thing.text}</span>;
   const label = thing.kind === 'join' ? `Join ${thing.many ? 'them' : person.name}` : SAYS[thing.kind];
   return (
     <button
-      type="button" className={button.button} data-size="small" data-kind={LOOKS[thing.kind]} disabled={busy} aria-haspopup={thing.kind === 'nudge' || thing.kind === 'get-in' ? 'menu' : undefined}
+      type="button" className={button.button} data-size="small" data-kind={LOOKS[thing.kind]} disabled={busy} aria-haspopup={thing.kind === 'nudge' ? 'menu' : undefined}
       aria-label={mine || thing.kind === 'join' ? undefined : `${label} ${person.name}`} onClick={(event) => onThing(thing, person, event.currentTarget)}
     >{label}</button>
   );

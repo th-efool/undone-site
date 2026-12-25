@@ -13,6 +13,8 @@ export interface UnifiedTask {
   color?: string;
   status: 'pending' | 'completed';
   noteId?: string;
+  /** Focus rounds finished on it in a study room. */
+  rounds?: number;
   createdAt: number;
 }
 

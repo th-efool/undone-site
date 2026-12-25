@@ -30,7 +30,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
   const request = useRef<{ intent: string; id: string } | null>(null);
 
   const [title, setTitle] = useState('');
-  const [sceneId, setSceneId] = useState<BackgroundId>('library');
+  const [sceneId, setSceneId] = useState<BackgroundId>('lake-lodge');
   const [listing, setListing] = useState<RoomListing>('LISTED');
   const [showMore, setShowMore] = useState(false);
   const [cohortId, setCohortId] = useState('');

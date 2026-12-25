@@ -2,23 +2,26 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
 import type { RoomDefinition, ViewerRole } from '../types';
 import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import { deriveParticipants } from '../utils/deriveParticipants';
 import { useNow } from '../hooks/useNow';
 import { usePomodoro } from '../hooks/usePomodoro';
-import { usePersonalTasks } from '../hooks/usePersonalTasks';
-import { useSessionGoal } from '../hooks/useSessionGoal';
 import { useSharedEnvironment } from '../hooks/useSharedEnvironment';
 import { useRoomSprint } from '../hooks/useRoomSprint';
-import { useAmbientPlayback } from '../hooks/useAmbientPlayback';
+import { useRoomLook } from '../hooks/useRoomLook';
+import { useRoomRound } from '../hooks/useRoomRound';
+import { useTodo } from '../hooks/useTodo';
 import { useRoomOrchestration } from '../hooks/useRoomOrchestration';
 import { useRoomRoster } from '../hooks/useRoomRoster';
 import { copyRoomLink } from '../utils/copyRoomLink';
+import { startOwnRoom } from '../utils/createRoom';
+import { openRoomOf, type StudyProgress } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import RoomSettingsModal from '../components/RoomSettingsModal';
 import RoomInvitePanel from '../components/RoomInvitePanel';
-import RoomBackground from './components/RoomBackground';
 import RoomToast from './components/RoomToast';
 import LeaveRoomDialog from './components/LeaveRoomDialog';
 import RoomNotice from './components/RoomNotice';
@@ -37,7 +40,7 @@ const DENIED_COPY: Record<string, { title: string; text: string }> = {
   USER_BANNED: { title: 'You can’t join this room', text: 'The people running it have blocked your account.' },
   USER_KICKED_COOLDOWN: { title: 'Give it a little while', text: 'You were removed from this room. You can try again shortly.' },
   INVITE_REQUIRED: { title: 'This room is private', text: 'Ask the owner or a moderator for an invite link.' },
-  GUEST_RESTRICTED: { title: 'You need an account', text: 'Rooms are for people with an account. It is free and takes a minute.' },
+  GUEST_RESTRICTED: { title: 'You need an account', text: 'This is somebody’s own room. The always-open rooms are free to walk into.' },
 };
 const DENIED_DEFAULT = { title: 'You can’t join this room', text: 'You do not have access to it right now.' };
 
@@ -58,6 +61,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
 
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
+  const dismissToast = useCallback(() => setToast(null), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -87,56 +91,74 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
 
   const canControlRoom = capabilities?.canControlEnvironment ?? viewer.role === 'admin';
   const canEditRoom = capabilities?.canEditRoom ?? viewer.role === 'admin';
-  const canManageParticipants = capabilities?.canManageParticipants ?? viewer.role === 'admin';
   const isRoomOwner = Boolean(capabilities?.canStepDown);
 
+  const openRoom = openRoomOf(roomInfo);
+  // Nobody owns an always-open room, so it has no shared settings to ask for.
+  const owned = isInside && !openRoom;
+
   const env = useSharedEnvironment(room.defaultEnvironment, viewer.userId, {
-    roomSlug: isInside ? roomSlug : undefined,
+    roomSlug: owned ? roomSlug : undefined,
     canControlEnvironment: canControlRoom,
-    roomId: isInside ? roomInfo?.id : undefined,
+    roomId: owned ? roomInfo?.id : undefined,
     streamGeneration: roomInfo?.streamGeneration,
   });
   // Until the live environment arrives, show the scene the room was created with.
-  const environment =
-    env.environment.updatedAt === 0
-      ? { ...env.environment, backgroundId: room.defaultEnvironment.backgroundId }
-      : env.environment;
-  const ambience = useAmbientPlayback({ ...environment.ambience, mutedForMe: false });
+  const environment = env.environment.updatedAt !== 0 ? env.environment : {
+    ...env.environment, backgroundId: room.defaultEnvironment.backgroundId,
+    ...(openRoom && { ambience: { ...env.environment.ambience, presetId: openRoom.soundId as typeof env.environment.ambience.presetId } }),
+  };
+  const look = useRoomLook(roomSlug, environment, env.actions, canControlRoom && !openRoom);
 
   const sprint = useRoomSprint({
     roomSlug,
     roomId: roomInfo?.id || roomSlug,
     streamGeneration: roomInfo?.streamGeneration,
-    enabled: isInside,
+    enabled: owned,
     canControlSprint: canControlRoom,
     initialSprint: roomBootstrap?.sprint,
   });
 
   const pomodoro = usePomodoro(room.title, undefined, roomInfo?.id ?? null);
-  const tasks = usePersonalTasks();
-  const goal = useSessionGoal(undefined, viewer.userId);
+  const round = useRoomRound(pomodoro, sprint, openRoom, isInside);
+  const { data: session } = useSession();
+  const [roundsHere, setRoundsHere] = useState({ seq: pomodoro.state.completionSeq, done: 0 });
+  if (roundsHere.seq !== pomodoro.state.completionSeq) {
+    setRoundsHere({ seq: pomodoro.state.completionSeq, done: roundsHere.done + Number(pomodoro.state.lastCompletedPhase === 'focus') });
+  }
+  const { data: progress, refetch: readProgress } = useQuery<StudyProgress | null>({
+    queryKey: ['studyroom', 'progress', session?.user?.id], enabled: isInside, staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/studyroom/progress', { signal });
+      if (!res.ok) throw new Error('Progress did not load');
+      return res.json();
+    },
+  });
+  // The finished round is saved first, then counted.
+  useEffect(() => {
+    if (roundsHere.done === 0) return;
+    const timer = setTimeout(() => void readProgress(), 1500);
+    return () => clearTimeout(timer);
+  }, [roundsHere.done, readProgress]);
+  const isGuest = progress === null;
 
-  // Tell the roster about the goal only when it was explicitly shared with the room.
+  const todo = useTodo(roundsHere.done);
+  const [showsTask, setShowsTask] = useState(false);
+  const publicGoal = showsTask && todo.focused ? todo.focused.title.slice(0, 80) : null;
+
+  // Tell the roster what I am on only when I chose to show it.
   const roomId = roomInfo?.id;
   useEffect(() => {
-    if (orchestrationState !== 'joined' || !generation || !roomId) return;
-    const text = goal.committed.text.trim();
-    void studyRoomRepository
-      .updateRoomGoal({
-        roomId,
-        tabId,
-        generation,
-        publicGoal: goal.committed.visibility === 'room' && text ? text.slice(0, 80) : null,
-      })
-      .catch(() => {});
-  }, [goal.committed.visibility, goal.committed.text, orchestrationState, tabId, generation, roomId]);
+    if (orchestrationState !== 'joined' || !generation || !roomId || !progress) return;
+    void studyRoomRepository.updateRoomGoal({ roomId, tabId, generation, publicGoal }).catch(() => {});
+  }, [publicGoal, orchestrationState, tabId, generation, roomId, progress]);
 
   const [mountedAt] = useState<number>(() => Date.now());
   const now = useNow(15_000);
   const participants = useMemo(
     () =>
-      deriveParticipants({ roster: liveRoster, viewer, goal: goal.committed, adminUserId: room.adminUserId, mountedAt }),
-    [liveRoster, viewer, goal.committed, room.adminUserId, mountedAt]
+      deriveParticipants({ roster: liveRoster, viewer, publicGoal, adminUserId: room.adminUserId, mountedAt }),
+    [liveRoster, viewer, publicGoal, room.adminUserId, mountedAt]
   );
   const others = useMemo(
     () =>
@@ -153,11 +175,18 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     router.push('/studyroom');
   };
 
-  // Ask only when leaving costs something: a running timer, a task list, or a room others are still in.
+  // Going costs nothing, unless people are still in a room that is mine.
   const requestLeave = () => {
-    const wouldLoseWork = pomodoro.state.status !== 'idle' || tasks.tasks.length > 0;
-    if (wouldLoseWork || (isRoomOwner && others.length > 0)) setLeaveOpen(true);
+    if (isRoomOwner && others.length > 0) setLeaveOpen(true);
     else leaveRoom(false);
+  };
+
+  const openOwnRoom = async () => {
+    try {
+      router.push(`/studyroom/${await startOwnRoom(session?.user?.name)}`);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Could not open your room.');
+    }
   };
 
   const handOverAndLeave = async (successorUserId: string | null) => {
@@ -172,15 +201,13 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not accept the room.');
       notify('This room is yours now.');
-      await refreshBootstrap();
+      await Promise.all([refreshBootstrap(), refreshRoster()]);
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Could not accept the room.');
     } finally {
       setIsAcceptingTransfer(false);
     }
   };
-
-  const handleBackgroundError = useCallback(() => notify('That scene could not be loaded.'), [notify]);
 
   const browse = { label: 'See other rooms', onPress: () => router.push('/studyroom') };
   const backgroundId = room.defaultEnvironment.backgroundId;
@@ -285,30 +312,25 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   return (
     <>
       <RoomStage
-        room={room}
-        rules={roomInfo?.rules}
-        tags={roomInfo?.tags}
-        capacity={roomInfo?.capacity}
+        title={roomInfo?.title || room.title}
+        about={{ line: room.atmosphere, rules: roomInfo?.rules, seats: openRoom ? undefined : roomInfo?.capacity, runBy: openRoom ? null : isRoomOwner ? 'you' : room.adminDisplayName }}
         viewer={viewer}
         participants={participants}
         now={now}
         roomSlug={roomSlug}
         roomRevision={roomInfo?.revision}
-        canManageParticipants={canManageParticipants}
         pomodoro={pomodoro}
-        sprint={sprint}
-        goal={goal}
-        tasks={tasks}
-        environment={environment}
-        environmentActions={env.actions}
-        canControlRoom={canControlRoom}
-        ambienceStatus={ambience.status}
-        onUnlockSound={() => void ambience.unlock()}
-        background={<RoomBackground backgroundId={environment.backgroundId} onImageError={handleBackgroundError} />}
+        round={round}
+        todo={todo}
+        sharedTask={isGuest ? undefined : { on: showsTask, onChange: setShowsTask }}
+        progress={progress}
+        todayRounds={progress?.todayRounds ?? roundsHere.done}
+        look={look}
         banner={banner}
-        covered={settingsOpen || leaveOpen}
+        ownerless={Boolean(openRoom)}
+        onOwnRoom={isGuest ? undefined : () => void openOwnRoom()}
         onLeave={requestLeave}
-        onManage={canEditRoom ? () => setSettingsOpen(true) : undefined}
+        onManage={canEditRoom && !openRoom ? () => setSettingsOpen(true) : undefined}
         onInvite={isPrivate ? undefined : () => void copyRoomLink(roomSlug, cohortTitle, notify)}
         invitePanel={isPrivate && capabilities?.canManageInvites && <RoomInvitePanel roomSlug={roomSlug} />}
         onNotify={notify}
@@ -323,13 +345,12 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         )}
       />
 
-      <RoomToast message={toast} onDismiss={() => setToast(null)} />
+      <RoomToast message={toast} onDismiss={dismissToast} />
 
       <LeaveRoomDialog
         open={leaveOpen}
         onStay={() => setLeaveOpen(false)}
         onLeave={() => leaveRoom(false)}
-        onLeaveAll={() => leaveRoom(true)}
         ownerHandover={isRoomOwner ? { candidates: others, onHandOverAndLeave: handOverAndLeave } : undefined}
       />
 

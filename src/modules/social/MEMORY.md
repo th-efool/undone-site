@@ -4,7 +4,7 @@
 
 ## Hot Facts
 - Tables (`prisma/sql/social/social-foundation.sql`, applied by hand before a deploy): `SocialProfile`, `ActivityDay`, `Friendship`, `Nudge` (kind `NUDGE` or `CHEER`, one each a day per pair), `Pledge`, `PledgeMember`, `GemEntry`, `SocialEvent`, `Parcel` (kind `LEFT`, `CLAIM` or `OUTFIT`; one per sender, receiver, kind and `key`). `SocialEvent` holds what people pulled off: `STREAK`, `BIG_DAY`, `WON_BACK`, `FINISHED`, `PLEDGE`.
-- The app runs no timers against the database except two signs of life: the player's (`POST /api/social/sitting`, answers 204) and the one of a running clock.
+- The app runs no timers against the database except the player's sign of life (`POST /api/social/sitting`, answers 204). Studying together happens in study rooms, which renew their own seats.
 - The shared guest account takes part. Nobody becomes its friend without being asked, since many visitors use it at once.
 
 ## Rules (`shared/rules.ts`)
@@ -27,10 +27,10 @@
 
 ## Doing something together, and today
 - Contract: `shared/cards.ts` (`Running`, `TogetherAction`, `Today`, `GroupToday`, `SocialCard`). Routes: `/api/social/together`, `/api/social/today`, `/api/social/today/<chatId>`.
-- `together.ts`: one clock at a time per person, 8 seats, joining until 2 minutes before the end, the end never moves. Every change holds the clock's row. With one friend, with a group, or open to all friends (nobody is told, it only shows on Today).
+- Studying together is a study room: Today and chats link to the always-open ones, and `today.ts` says which open, listed room a friend is in. `together.ts` only keeps `stay()` for old cards.
 - Nothing rings on the server: whoever asks first after `endsAt`, or the last one to finish, settles it once (`closedAt`). 10 minutes there get you into the photo without inventing pieces (`days.ts#showUp`, the day on which the tenth minute was full); friends who overlapped 5 minutes get a `SideBySide` day. Only `together.ts` writes `SideBySide`.
 - `days.ts` is the one place that makes a day count, for pieces and for showing up.
-- `cards.ts` puts nudges, flowers, presents, claims, promises, outfits and clocks into the chat of the two, in the same transaction as the row, and changes them later. A card can be read by both, so it never says what a present is or whether a claim is true.
+- `cards.ts` puts nudges, flowers, presents, claims, promises and outfits into the chat of the two, in the same transaction as the row, and changes them later. A card can be read by both, so it never says what a present is or whether a claim is true.
 - In a group's photo, people who keep their days to themselves are only counted, never named or counted as in.
 - "Here" means a ping within `HERE_MS` (6 min, `sitting.ts`).
 
