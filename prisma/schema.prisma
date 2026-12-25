@@ -80,6 +80,19 @@ model User {
   pledges           PledgeMember[]
   gemEntries        GemEntry[]
   socialEvents      SocialEvent[]
+  following        Follow[]           @relation("Follower")
+  followers        Follow[]           @relation("Followee")
+  badges           Badge[]
+  evenings         SideBySide[]       @relation("EveningLow")
+  eveningsWith     SideBySide[]       @relation("EveningHigh")
+  personReports    PersonReport[]     @relation("PersonReporter")
+  reportedAs       PersonReport[]     @relation("PersonReported")
+  joinRequests     ConversationJoinRequest[]
+  hiddenMessages   MessageHidden[]
+  pollVotes        PollVote[]
+  scheduledMessages ScheduledMessage[]
+  togetherStarted  Together[]
+  togetherSeats    TogetherSeat[]
 
   @@map("users")
 }
@@ -623,6 +636,21 @@ model Conversation {
   title            String?
   creatorId        String
   directKey        String?                   @unique
+  about            String?
+  photo            String?
+  /// One of the places in `messaging/shared/chat.ts`; the default for everybody in it.
+  place            String?
+  /// What plain members may do (`GroupRules`).
+  rules            Json?
+  inviteCode       String?          @unique
+  inviteExpiresAt  DateTime?
+  inviteMaxUses    Int?
+  inviteUses       Int              @default(0)
+  /// People coming through the link wait until an admin lets them in.
+  inviteApproval   Boolean          @default(false)
+  /// A first message to somebody who has not said yes: who is being asked, and when they said no.
+  askedId          String?
+  declinedAt       DateTime?
   accessGeneration Int                       @default(1)
   createdAt        DateTime                  @default(now())
   updatedAt        DateTime                  @updatedAt
@@ -630,9 +658,11 @@ model Conversation {
   creator          User                      @relation("CreatedConversations", fields: [creatorId], references: [id], onDelete: Restrict)
   participants     ConversationParticipant[]
   invitations      ConversationInvitation[]
+  joinRequests     ConversationJoinRequest[]
   channel          Channel?
 
   @@index([creatorId])
+  @@index([askedId])
   @@map("conversations")
 }
 
@@ -667,6 +697,7 @@ model Channel {
   messages       Message[]
   attachments    ChatAttachment[]
   userStates     ChannelUserState[]
+  scheduled      ScheduledMessage[]
   realtimeStream RealtimeStream?
 
   createdAt      DateTime           @default(now())
@@ -705,6 +736,15 @@ model Message {
   pinnedById      String?
   pinnedBy        User?              @relation("PinnedMessages", fields: [pinnedById], references: [id], onDelete: SetNull)
   isAnnouncement  Boolean            @default(false)
+  /// TEXT, VOICE, POLL or SERVICE (`messaging/shared/chat.ts`).
+  kind              String                   @default("TEXT")
+  data              Json?
+  mentions          String[]                 @default([])
+  silent            Boolean                  @default(false)
+  /// Who wrote it first, when it was passed on.
+  forwardedFromId   String?
+  hiddenFor         MessageHidden[]
+  votes             PollVote[]
   moderatorAudits MessageModerationAudit[]
 
   createdAt       DateTime           @default(now())
@@ -716,6 +756,7 @@ model Message {
   @@index([authorId])
   @@index([replyToId])
   @@index([channelId, isPinned])
+  @@index([channelId, updatedAt])
   @@index([channelId, createdAt(sort: Desc)])
   @@map("messages")
 }
@@ -727,6 +768,14 @@ model ChannelUserState {
   lastDeliveredSequence Int       @default(0)
   isPinned              Boolean   @default(false)
   mutedUntil            DateTime?
+  archivedAt            DateTime?
+  /// Marked unread by hand.
+  unread                Boolean   @default(false)
+  place                 String?
+  draft                 String?
+  typingAt              DateTime?
+  /// Everything up to here was cleared for this person.
+  clearedToSequence     Int       @default(0)
   updatedAt             DateTime  @updatedAt
 
   channel               Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
@@ -1135,6 +1184,11 @@ model ChatAttachment {
   mediaType        String
   byteLength       Int
   checksum         String
+  width            Int?
+  height           Int?
+  /// Voice: how long, and what it looks like.
+  seconds          Int?
+  wave             Int[]     @default([])
   status           String    @default("RESERVED")
   quarantinedUntil DateTime?
   failureReason    String?
@@ -1398,6 +1452,18 @@ model SocialProfile {
   learningWith  String?
   /// How they stand in the group photo: face, outfit, company and place (`social/shared/look.ts`).
   look          Json?
+  /// Anyone may follow without asking first.
+  open          Boolean   @default(false)
+  /// Who sees which part (`social/shared/people.ts`). Missing parts keep their default.
+  privacy       Json?
+  /// Up to three things under "Ask me about".
+  askMe         String[]  @default([])
+  /// Up to three badges they put first.
+  pinnedBadges  String[]  @default([])
+  /// The last sign of life anywhere on Undone.
+  hereAt        DateTime?
+  /// Whose friend link brought them here.
+  invitedById   String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1416,6 +1482,8 @@ model ActivityDay {
   restored Boolean @default(false)
   /// When they got into the day's group photo, and what they wore in it.
   doneAt   DateTime?
+  /// Minutes past midnight, on their own clock, when the day was done.
+  doneMinute Int?
   look     Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1570,4 +1638,167 @@ model WaitlistSignup {
 
   @@unique([email, phone])
   @@map("waitlist_signups")
+}
+
+/// Following somebody. Two people who follow each other are friends (their `Friendship` row is kept in step).
+model Follow {
+  followerId String
+  followeeId String
+  /// Null while they have not said yes.
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  follower   User      @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee   User      @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId, acceptedAt])
+  @@map("follows")
+}
+
+model Badge {
+  userId   String
+  key      String
+  tier     Int       @default(1)
+  earnedAt DateTime  @default(now())
+  /// When they were told about it.
+  seenAt   DateTime?
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@map("badges")
+}
+
+/// A day on which two friends learned at the same time.
+model SideBySide {
+  lowId  String
+  highId String
+  day    String
+
+  low    User   @relation("EveningLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high   User   @relation("EveningHigh", fields: [highId], references: [id], onDelete: Cascade)
+
+  @@id([lowId, highId, day])
+  @@index([highId])
+  @@map("side_by_side")
+}
+
+model PersonReport {
+  id         String   @id @default(cuid())
+  reporterId String
+  personId   String
+  reason     String
+  details    String?
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+
+  reporter   User     @relation("PersonReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  person     User     @relation("PersonReported", fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@index([reporterId])
+  @@map("person_reports")
+}
+
+model ConversationJoinRequest {
+  conversationId String
+  userId         String
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_join_requests")
+}
+
+/// "Delete for me".
+model MessageHidden {
+  messageId String
+  userId    String
+
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_hidden")
+}
+
+model PollVote {
+  messageId String
+  userId    String
+  option    Int
+  createdAt DateTime @default(now())
+
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId, option])
+  @@index([userId])
+  @@map("poll_votes")
+}
+
+/// Written now, sent later: whoever syncs the chat first after `sendAt` delivers it.
+model ScheduledMessage {
+  id        String   @id @default(cuid())
+  channelId String
+  authorId  String
+  content   String   @db.Text
+  silent    Boolean  @default(false)
+  sendAt    DateTime
+  createdAt DateTime @default(now())
+
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, sendAt])
+  @@index([authorId])
+  @@map("scheduled_messages")
+}
+
+/// Getting something done side by side: a clock that starts at once, and places next to it that friends can take until it ends.
+model Together {
+  id        String         @id @default(cuid())
+  hostId    String
+  /// The chat it was asked in; null when every friend may join.
+  channelId String?
+  /// Its card in that chat.
+  messageId String?
+  minutes   Int
+  place     String
+  startedAt DateTime       @default(now())
+  endsAt    DateTime
+  /// When the day, the badges and the card were settled. Happens once.
+  closedAt  DateTime?
+
+  host      User           @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  seats     TogetherSeat[]
+
+  @@index([hostId, endsAt])
+  @@index([endsAt])
+  @@index([channelId, endsAt])
+  @@map("togethers")
+}
+
+model TogetherSeat {
+  togetherId String
+  userId     String
+  /// What they want to get done, in their own words.
+  doing      String?
+  joinedAt   DateTime  @default(now())
+  /// The last sign of life while it runs.
+  seenAt     DateTime  @default(now())
+  leftAt     DateTime?
+  /// DONE, NEARLY or NOT; null until they say.
+  went       String?
+
+  together   Together  @relation(fields: [togetherId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([togetherId, userId])
+  @@index([userId, joinedAt])
+  @@map("together_seats")
 }

@@ -1,0 +1,28 @@
+.trigger { display: contents; }
+.card { position: fixed; z-index: 1090; box-sizing: border-box; width: 320px; padding: 0 22px 20px; overflow: hidden; border-radius: 26px; background: #fbf7f0; color: #08143d; box-shadow: 0 24px 70px rgb(8 20 61 / 28%); font: 500 15px/1.4 var(--font-manrope-next), system-ui, sans-serif; text-align: center; animation: rise 0.18s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.scene { position: relative; display: block; height: 132px; margin: 0 -22px 15px; overflow: hidden; background: #f6dc9b 50% 46% / cover; }
+.scene img { position: absolute; top: 14px; left: 50%; width: auto; max-width: none; height: 330px; transform: translateX(-50%); }
+.name { display: block; color: inherit; font: 600 24px/1.15 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.015em; text-decoration: none; }
+.name:hover { color: #1f2a8f; }
+.card p { margin: 0; color: #5a6079; }
+.sub { overflow: hidden; font-size: 14.5px; text-overflow: ellipsis; white-space: nowrap; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #3aa676; }
+.common { display: flex; align-items: center; justify-content: center; gap: 9px; height: 50px; font-size: 13.5px; --face: 28px; }
+.common span { display: flex; }
+.common span > * { box-shadow: 0 0 0 2px #fbf7f0; }
+.common span > * + * { margin-left: -9px; }
+.common:empty { height: 16px; }
+.do { display: grid; gap: 8px; min-height: 46px; }
+.say { display: flex; align-items: center; height: 46px; padding: 0 5px 0 17px; border-radius: 999px; background: #fff; }
+.say:focus-within { outline: 2px solid #1f2a8f; }
+.say input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.say input::placeholder { color: #767c93; opacity: 1; }
+.say button { display: grid; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: #08143d; color: #fff; cursor: pointer; place-items: center; }
+.say button:disabled { opacity: 0.35; cursor: default; }
+.say svg { width: 17px; height: 17px; }
+.card :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.say input:focus { outline: none !important; box-shadow: none !important; }
+.wait { width: 60%; height: 14px; margin: 5px auto 0; border-radius: 99px; background: #efe8da; }
+.wait + .wait { width: 100%; height: 46px; margin-top: 16px; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }

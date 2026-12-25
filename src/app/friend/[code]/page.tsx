@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import { FriendInvite } from '@/src/modules/social/client/FriendInvite';
 import { loadFriendInvite } from '@/src/modules/social/server/load';
 import { socialUser } from '@/src/modules/social/server/session';
@@ -17,6 +18,6 @@ export default async function Friend({ params }: Props) {
   const { code } = await params;
   const [friend, user] = await Promise.all([loadFriendInvite(code), socialUser()]);
   if (!friend) notFound();
-  if (friend.id === user?.id) redirect('/body-doubling');
+  if (friend.id === user?.id) redirect(SOCIAL_PATH);
   return <FriendInvite code={code} friend={friend} isLoggedIn={!!user} />;
 }

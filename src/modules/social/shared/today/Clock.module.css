@@ -1,0 +1,64 @@
+.pane { --ink: #08143d; position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; box-sizing: border-box; min-width: 0; height: 100%; overflow: hidden; container: clock / size; border-radius: 26px; background-color: #f8e7ba; background-position: 50% 100%; background-size: cover; color: var(--ink); font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.pane[data-scene='beach'] { background-color: #b5dff0; }
+.pane[data-scene='mountains'] { background-color: #fdd0a5; }
+.pane[data-scene='meadow'] { background-color: #dfe8cf; }
+.pane[data-scene='night'] { --ink: #fff; background-color: #101c4a; }
+/* The last seconds: the light turns a little warmer. */
+.pane::before { position: absolute; inset: 0; background: #ffd475; opacity: 0; content: ''; transition: opacity 9s linear; pointer-events: none; }
+.pane[data-end]::before { opacity: 0.22; }
+.pane > * { position: relative; }
+.pane :focus-visible { outline: 3px solid #1f2a8f; outline-offset: 2px; }
+.pane[data-scene='night'] :focus-visible { outline-color: #ffd475; }
+
+.top { position: absolute; z-index: 3; top: 18px; right: 18px; left: 18px; display: flex; gap: 8px; pointer-events: none; }
+.top button { display: inline-flex; height: 42px; align-items: center; gap: 8px; padding: 0 17px; border: 0; border-radius: 99px; background: #fff; color: #08143d; font: 700 15px/1 var(--font-manrope-next), system-ui, sans-serif; cursor: pointer; pointer-events: auto; transition: background 0.15s; }
+.top button:hover { background: #ffe7b0; }
+.top svg { width: 18px; height: 18px; }
+.top [data-round] { width: 42px; justify-content: center; margin-left: auto; padding: 0; }
+
+.middle { flex: none; padding: clamp(66px, 7cqh, 96px) 20px 0; text-align: center; }
+.pane .middle h1 { margin: 0; color: inherit; font: 700 17px/1.35 var(--font-manrope-next), system-ui, sans-serif; }
+.middle p { margin: 0; color: inherit; font-size: 16px; }
+.digits { display: flex; justify-content: center; font: 600 clamp(84px, min(15cqh, 24cqw), 190px)/1 var(--font-playfair-display), serif; font-variant-numeric: lining-nums; letter-spacing: 0; }
+.digits span { width: 0.56em; text-align: center; }
+.digits [data-colon] { width: 0.28em; }
+.pane[data-end] .digits { animation: beat 1s ease-in-out infinite; }
+
+.question { animation: rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.pane .question h1 { font: 600 clamp(34px, 6cqw, 58px)/1.1 var(--font-playfair-display), serif; letter-spacing: -0.015em; outline: none !important; }
+.question p { margin: 10px 0 0; font-size: 18px; }
+.question > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 24px; }
+.pane[data-scene='night'] .question > div > button:first-child { background: #ffd475; color: #08143d !important; }
+.keep { min-height: 46px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: inherit; font: 700 15px/1 var(--font-manrope-next), system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+.people { --column: min(236px, calc((100cqw - 32px) / var(--count))); display: flex; flex: 1; align-items: flex-end; justify-content: safe center; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 0 16px 14px; overflow-x: auto; overflow-y: hidden; list-style: none; scrollbar-width: none; }
+.people::-webkit-scrollbar { display: none; }
+.people li { display: flex; flex: none; width: max(96px, var(--column)); min-width: 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; animation: rise 0.5s; }
+.figure { --thing: 74%; position: relative; display: block; flex: none; height: min(44cqh, 420px, calc(max(96px, var(--column)) * 1.72)); aspect-ratio: 460 / 850; }
+.figure::before { position: absolute; bottom: -1%; left: 50%; width: 62%; height: 5%; border-radius: 50%; background: rgb(8 20 61 / 20%); content: ''; filter: blur(5px); transform: translateX(-50%); }
+.says { box-sizing: border-box; max-width: calc(100% - 8px); margin: 0; padding: 8px 17px; border: 0; border-radius: 18px; background: #fff; color: #08143d; font: 500 14.5px/1.4 var(--font-manrope-next), system-ui, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.says b { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 700; }
+.says span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.says svg { width: 13px; height: 13px; color: #5a6079; }
+button.says { cursor: pointer; transition: background 0.15s; }
+button.says:not(:disabled):hover { background: #ffe7b0; }
+.says input { width: 100%; box-sizing: border-box; padding: 0 0 1px; border: 0; background: none; color: inherit; font: inherit; text-align: center; outline: none !important; }
+.says:has(input) { width: 100%; outline: 3px solid #1f2a8f; }
+.pane[data-scene='night'] .says:has(input) { outline-color: #ffd475; }
+[data-free] .says { background: rgb(255 255 255 / 62%); }
+
+.acts { z-index: 2; display: flex; flex: none; flex-wrap: wrap; justify-content: center; gap: 9px; padding: 0 16px 22px; transition: opacity 0.25s; }
+.acts[data-hidden] { opacity: 0; visibility: hidden; }
+
+@keyframes beat { 0%, 100% { transform: none; } 12% { transform: scale(1.025); } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@container clock (max-width: 560px) {
+  .middle { padding-top: 78px; }
+  .people { padding: 0 6px 12px; }
+  .people { --column: calc((100cqw - 12px) / var(--count)); }
+  .says { padding: 7px 10px; border-radius: 15px; font-size: 13.5px; line-height: 1.3; }
+  .acts { gap: 7px; padding: 0 10px 16px; }
+  .acts > * { padding: 0 16px; }
+}
+@media (max-width: 860px) { .pane { border-radius: 0; } .top { top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; right: 14px; } }
+@media (prefers-reduced-motion: reduce) { .pane::before, .acts { transition: none; } .pane[data-end] .digits, .question, .people li { animation: none; } }

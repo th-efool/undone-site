@@ -1,0 +1,5 @@
+.crowd { position: relative; display: flex; justify-content: center; height: 100%; overflow: hidden; container-type: size; background-color: #f6dc9b; background-position: 50% 80%; background-size: cover; }
+.crowd[data-scene] { background-position: 50% 100%; }
+.crowd img { flex: none; width: auto; max-width: none; height: 152cqh; margin: 10cqh -1.5cqh 0; }
+.crowd[data-many] img { margin: 10cqh -9cqh 0; }
+.head { display: block; flex: none; width: var(--head, 34px); height: var(--head, 34px); border-radius: 50%; background-color: #ffe7b0; background-position: 50% 1%; background-repeat: no-repeat; background-size: 230%; }

@@ -17,10 +17,25 @@ export class SocialError extends Error {
 }
 
 export const personSelect = { id: true, name: true, username: true, image: true } as const;
-type Row = { id: string; name: string | null; username: string | null; image: string | null };
+export type Row = { id: string; name: string | null; username: string | null; image: string | null };
 
 export const firstName = (row: Pick<Row, 'name' | 'username'>) => row.name?.trim().split(/\s+/)[0] || row.username || 'Somebody';
 export const toPerson = (row: Row): Person => ({ id: row.id, name: firstName(row), username: row.username, image: row.image });
+
+/** With the whole name, for lists and profiles. */
+export const toFull = (row: Row) => ({ ...toPerson(row), fullName: row.name?.trim() || row.username || 'Somebody' });
+
+/** The last sign of life anywhere on Undone, written once a minute at most. */
+export const wasHere = (userId: string, now = new Date()) =>
+  prisma.socialProfile.updateMany({ where: { userId, OR: [{ hereAt: null }, { hereAt: { lt: new Date(now.getTime() - 60_000) } }] }, data: { hereAt: now } });
+
+/** For LIKE, where `_` and `%` mean "anything". Prisma's case-insensitive `equals` is a LIKE too: without this, ma_a finds maya. */
+export const likeText = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+/** Whoever has this username or this id: not everybody ever picked a username. Nobody can claim an id as theirs (`api/people/names.ts`). */
+export const called = (handle: string) => {
+  const clean = handle.trim().replace(/^@+/, '');
+  return { OR: [{ username: { equals: likeText(clean), mode: 'insensitive' as const } }, { id: clean }] };
+};
 
 /** Creates the profile on first use and holds its row until the transaction ends, so two finished pieces cannot count over each other. */
 export function lockProfile(tx: Tx, userId: string, timeZone?: string) {
@@ -51,6 +66,10 @@ export const addMoments = (tx: Tx, userId: string, moments: Moment[]) =>
   moments.length
     ? tx.socialEvent.createMany({ data: moments.map(({ kind, key, data = {} }) => ({ userId, kind, key, data })), skipDuplicates: true })
     : Promise.resolve({ count: 0 });
+
+/** What a note asked for was answered or taken back, so it has nothing left to say. */
+export const settled = (userId: string, actorId: string, type: 'follow_request' | 'pledge' | 'left' | 'claim' | 'nudge') =>
+  prisma.notification.updateMany({ where: { userId, actorId, type, isRead: false }, data: { isRead: true, readAt: new Date() } });
 
 /** A note on their page, and a push when they allowed it. Never fails the action that caused it. */
 export async function tell(userId: string, note: { type: string; actorId?: string; title: string; body: string; ref?: string }) {

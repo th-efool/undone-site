@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { LIMIT, notTooOften } from '@/src/app/api/people/respond';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { enrolLearner } from '@/src/modules/cohort/server/cohort/enrolment.service';
 import { act } from '@/src/modules/social/server/actions';
-import { loadBodyDoubling } from '@/src/modules/social/server/load';
 import { SocialError } from '@/src/modules/social/server/people';
-import { socialUser, timeZoneOf } from '@/src/modules/social/server/session';
+import { socialUser } from '@/src/modules/social/server/session';
 import { COMPANY, FACES, OUTFITS, PLACES } from '@/src/modules/social/shared/look';
 import type { SocialAction } from '@/src/modules/social/shared/contracts';
 
@@ -34,18 +34,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('excuse'), userId: id, excuse: z.number().int().min(0) }),
 ]);
 
-export async function GET() {
-  const user = await socialUser();
-  if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
-  try {
-    return NextResponse.json(await loadBodyDoubling(user.id, await timeZoneOf()), FRESH);
-  } catch (error) {
-    console.error('[social] load failed', error);
-    return NextResponse.json({ error: 'Your friends didn’t load. Try again.' }, { status: 500 });
-  }
-}
-
-/** Every action answers with the page as it is afterwards. */
+/** One thing done with a friend. Answers with what to say, and with what was in a present that was opened. */
 export async function POST(request: Request) {
   const origin = validateMutationOrigin(request);
   if (!origin.valid) return origin.errorResponse!;
@@ -54,9 +43,11 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'That didn’t work. Reload the page and try again.' }, { status: 400 });
   try {
-    const { message, join } = await act(user.id, parsed.data as SocialAction);
+    // The same count as following from anywhere else.
+    if (parsed.data.action === 'befriend') await notTooOften(user.id, LIMIT.follow);
+    const { message = null, join, inside } = await act(user.id, parsed.data as SocialAction);
     if (join) await enrolLearner(user.id, join);
-    return NextResponse.json({ message: message ?? null, data: await loadBodyDoubling(user.id, await timeZoneOf()) }, FRESH);
+    return NextResponse.json({ message, inside }, FRESH);
   } catch (error) {
     if (error instanceof SocialError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[social] action failed', parsed.data.action, error);

@@ -1,0 +1,13 @@
+.pins { display: flex; flex: none; align-items: center; height: 48px; padding: 0 12px 0 12px; border-top: 1px solid rgb(8 20 61 / 9%); background: #fff; }
+.go { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; height: 100%; padding: 0 8px; color: #08143d; font-size: 13.5px; line-height: 1.35; text-align: left; }
+.bars { display: flex; flex: none; flex-direction: column; gap: 2px; width: 3px; height: 30px; }
+.bars i { flex: 1; border-radius: 9px; background: #c5caea; transition: background 0.2s; }
+.bars i[data-on] { background: #1f2a8f; }
+.words { min-width: 0; }
+.words b { display: block; color: #1f2a8f; font-weight: 700; }
+.words span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.go:hover .words span { text-decoration: underline; text-underline-offset: 3px; }
+.close { display: grid; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #5a6079; place-items: center; }
+.close:hover { background: #f4f1ea; color: #08143d; }
+.close svg { width: 18px; height: 18px; }
+@media (max-width: 859px) { .pins { padding: 0 6px; } .close { width: 44px; height: 44px; } }

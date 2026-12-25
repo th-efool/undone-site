@@ -1,34 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { conversationService } from '@/src/modules/messaging/server/messaging/conversation.service';
+import { loadPeoplePage, searchPeople } from '@/src/modules/social/server/profile';
+import { LIMIT, answer, notTooOften } from './respond';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
-  try {
-    const user = await getUser();
-    if (!user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (isSharedGuestAccount(user)) {
-      return NextResponse.json([], {
-        headers: { 'Cache-Control': 'private, no-store' },
-      });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const query = searchParams.get('q') || '';
-    const limit = parseInt(searchParams.get('limit') || '20', 10);
-
-    const people = await conversationService.searchPeople(user.id, query, limit);
-
-    return NextResponse.json(people, {
-      headers: { 'Cache-Control': 'private, no-store' },
-    });
-  } catch (error) {
-    console.error('Failed to search people:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+/** The people page. With `?q=` the bare list that the old chat and the "Add a friend" sheet read; new pages ask `/search`. */
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams.get('q');
+  return answer(async ({ id, guest }) => {
+    if (query === null) return loadPeoplePage(id);
+    if (guest) return [];
+    await notTooOften(id, LIMIT.search);
+    return (await searchPeople(id, query)).map(({ person }) => ({ id: person.id, name: person.fullName, username: person.username, image: person.image }));
+  });
 }

@@ -103,7 +103,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
+      // Somebody changed their name, username or picture: read what is saved, never what the page sent. A copy, because the old one is cached.
+      if (trigger === 'update' && token.sub) {
+        const saved = await prisma.user.findUnique({ where: { id: token.sub }, select: { name: true, image: true, username: true } });
+        return saved ? { ...token, name: saved.name, picture: saved.image, username: saved.username ?? token.username } : token;
+      }
       if (user) {
         token.sub = user.id;
         token.name = user.name;

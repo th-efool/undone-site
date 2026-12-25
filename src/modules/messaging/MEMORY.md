@@ -19,20 +19,28 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 ### Domain & Services (`src/modules/messaging/server/messaging/`)
 - `contracts.ts`: Canonical types, error classes (`MessagingForbiddenError`, `MessagingNotFoundError`, `MessagingConflictError`, `MessagingRateLimitError`), channel naming helpers.
 - `message.service.ts`: Send message, idempotent retry with `clientRequestId`, monotonic sequence numbering, content sanitization (4k char limit, null byte stripping).
-- `conversation.service.ts`: DMs and Group conversation creation, participants, roles, invitations, access generation advancement.
-- `interaction.service.ts`: Replies, reactions, edits, tombstones/deletions, read watermarks, deliveries.
 - `rate-limiter.service.ts`: Atomic PostgreSQL sliding-window rate limiting with category budgets and RFC-standard headers.
 - `metrics.service.ts`: System health classification (`healthy`, `degraded`, `critical`), dead-letter counts, oldest delivery age, Prometheus metrics export.
 - `sanitizer.ts`: Message content length clamping, control character removal, safe URL scheme validation.
 - `logger.ts`: Structured JSON logging with automatic token, JWT, API key, and password redaction.
 - `outbox-dispatcher.ts`: Supervised outbox claiming, fencing tokens, exponential retry backoff, dead-letter threshold.
 
+### The messages page (`src/modules/messaging/server/chat/`, `/api/chat/**`)
+- Contract: `shared/chat.ts`. Every route goes through `chatRoute` (`src/app/api/chat/handle.ts`): sign-in, origin, the guest only looks, errors in plain words.
+- Membership is decided in `access.ts` (`chatsOf`, `enter`) and nowhere else; what somebody can see of a chat in `view.ts` (`visible`: joined later, cleared, hidden).
+- The page asks (`sync.ts`), nothing is pushed: no Centrifugo events are written here. Whatever changes a message bumps `Message.updatedAt`, a chat `Channel.updatedAt`, a group's shape `Conversation.updatedAt`, my own view `ChannelUserState.updatedAt`. Idle is one query. Typing leaves `updatedAt` alone.
+- Other modules write through `chatCards.repo.ts` (`postCard`, `changeCard`); the caller sends the note.
+- Files: GridFS bucket `chat_files`, parts of 4,000,000 bytes, one chunk each. The protocol is described at `receive` in `files.ts`. Forwarded copies share the bytes.
+- Raw SQL with fragments must be one object: `prisma.$queryRaw(Prisma.sql\`…\`)`. With the plain tag Turbopack's second Prisma runtime binds the fragment as a value (42601), and tests do not notice.
+- Tests run on PGlite with the real Prisma client (`chat/__tests__/database.ts`): `npx vitest run src/modules/messaging/server/chat src/app/api/chat`.
+
 ### Internal & Realtime Routes (`src/app/api/`)
 - `src/app/api/internal/messaging/health/route.ts`: Private subsystem health check (gated by `x-internal-secret`).
 - `src/app/api/internal/messaging/metrics/route.ts`: Prometheus scrape endpoint.
 - `src/app/api/realtime/subscriptions/route.ts`: subscription authorization (verifies session, enrollment, access generation).
 - `src/app/api/realtime/token/route.ts`: Client connection JWT token issuer.
-- `src/app/api/community/channels/[channelId]/messages/route.ts`: Authenticated cohort community message send/list.
+- `src/app/api/channels/[channelId]/messages/route.ts`: the chat inside study rooms, and only that.
+- Pages open the live connection only under `/studyroom` (`DashboardShell`).
 
 ### SQL Schemas (`prisma/sql/messaging/`)
 - `prisma/sql/messaging/messaging-durability.sql`: Core messaging, conversations, outbox, deliveries.
@@ -84,5 +92,3 @@ npm run messaging:load -- --tier=650 --seconds=2 --burst --worker-kill
 - Operational handoff & 12 mandatory runbooks: `docs/messaging-operational-release-package.md`
 - Full test ID matrix verified: AUTH-01 through LOAD-01 (43 acceptance test targets).
 - Implementing lead completion checklist: all 22 checklist items passed.
-- Active-channel polling: `src/modules/messaging/client/message/hooks/useMessage.ts` polls messages every 2.5 seconds only while the document is visible, stops its timer on `visibilitychange` to hidden, and refreshes immediately when visible again. Poll requests are guarded against overlapping in-flight requests; studyroom lease renewal is a separate path and unchanged.
-- Phones: `src/client/mobile/screens/Message/` has one inbox for communities and DMs (`useInbox`) and a full-screen `ChatScreen`. `useMessage` polls, subscribes and marks read by the open chat (`selectedView`), not the sidebar tab. Colors come from `MessageMobile.module.css`: own bubbles are cream, with ink text set by re-pointing `--message-text-*` inside the bubble. A run of messages from one person shows its time under the last one only (`:has()` rules).

@@ -1,0 +1,2 @@
+.push { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px 14px 22px; border-radius: 22px; background: #fff; color: #08143d; }
+.push p { flex: 1 1 260px; margin: 0; font-size: 15px; }

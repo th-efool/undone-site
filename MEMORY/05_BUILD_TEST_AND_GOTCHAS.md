@@ -24,13 +24,13 @@
 
 ## 2. Known failing tests (pre-existing as of 2026-12-08)
 These 5 files (12 tests) failed before and after the module refactor:
-- `src/app/(dashboard)/message/__tests__/messageLoading.test.tsx`, `src/app/(dashboard)/play/__tests__/playLoading.test.tsx`: shell markup assertions.
-- `src/app/api/community/channels/[channelId]/messages/__tests__/route.test.ts`: prisma mock shape.
+- `src/app/(dashboard)/play/__tests__/playLoading.test.tsx`: shell markup assertions.
 - `src/app/styles/__tests__/cascade-regression.test.ts`: missing fixture `share-dialog-fixture.json`.
 - `src/modules/cohort/server/cohort/__tests__/cohort-access-api.test.ts`: `unstable_cache` incrementalCache invariant, missing mock export.
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## Gotchas
 - **Shell scripts on Windows**: Node `execSync` uses cmd, so `;` chaining fails. Run separate calls.
+- **Raw queries with nested fragments**: write `prisma.$queryRaw(Prisma.sql`…`)`, never `Prisma.sql`/`join`/`raw`/`empty` inside `prisma.$queryRaw`…``. Turbopack can load the Prisma runtime twice; the fragment is then bound as a value (42601 near $1). Vitest does not show it.
 - **Tests read SQL migrations via relative `new URL('../../…/prisma/sql/…')`**: the path depth depends on where the test file sits. Recount it after moving a test.
 - **Heavy dirs**: `research/`, `motion-studio*/`, `generated/`, archives. Excluded via `.rgignore`, `.claudeignore`, and `.claude/settings.json` deny rules; never scan them.

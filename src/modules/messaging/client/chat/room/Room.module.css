@@ -1,0 +1,27 @@
+.room { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 26px; background: #f3ead4 50% 100% / cover no-repeat; }
+.room[data-place='night'] { background-color: #101c4a; }
+.room[data-place='meadow'] { background-color: #dfe8cf; }
+.room[data-place='canal'] { background-color: #f7e6b8; }
+
+.typing { --face: 22px; position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; width: fit-content; max-width: calc(100% - 48px); margin: 0 24px 8px; padding: 3px 12px 3px 4px; border-radius: 99px; background: #fff; color: #08143d; font-size: 13.5px; font-weight: 600; animation: come 0.2s; }
+.typing i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%; background: currentcolor; animation: dot 0.8s ease-in-out infinite alternate; }
+.typing i:nth-of-type(2) { animation-delay: 0.2s; }
+.typing i:nth-of-type(3) { animation-delay: 0.4s; }
+
+.failed { display: grid; flex: 1; align-content: center; justify-items: center; gap: 14px; }
+.failed p { padding: 6px 18px; border-radius: 99px; background: #fff; color: #08143d; font-size: 15.5px; font-weight: 600; }
+.failed button { min-height: 46px; padding: 0 22px; border-radius: 99px; background: #08143d; color: #fff; font-weight: 700; }
+.failed button:hover { background: #1f2a8f; }
+
+.drop { position: absolute; z-index: 5; inset: 0; display: grid; padding: 20px; background: rgb(8 20 61 / 55%); place-items: center; animation: fade 0.15s; pointer-events: none; }
+.drop p { display: grid; width: 100%; height: 100%; border: 3px dashed rgb(255 255 255 / 75%); border-radius: 18px; color: #fff; font: 600 clamp(24px, 3vw, 36px)/1.25 var(--font-playfair-display), serif; text-align: center; place-items: center; }
+
+.bones { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 14px 22px; }
+.bones i { height: 38px; max-width: 76%; border-radius: 19px; background: rgb(255 255 255 / 70%); animation: breathe 1.3s ease-in-out infinite alternate; }
+.bones i[data-mine] { align-self: flex-end; background: rgb(31 42 143 / 22%); }
+
+@keyframes breathe { to { opacity: 0.45; } }
+@keyframes dot { from { opacity: 0.25; } }
+@keyframes come { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+@media (max-width: 859px) { .room { border-radius: 0; } .typing { margin-left: 14px; } }

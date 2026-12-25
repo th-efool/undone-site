@@ -8,3 +8,6 @@
 .closeButton { flex-shrink: 0; border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; font-size: 22px; cursor: pointer; }
 .closeButton:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 600px) { .closeButton { min-width: 44px; min-height: 44px; } }
+.image { flex: none; width: 46px; height: 46px; margin: -4px 2px -4px -4px; }
+.action { flex-shrink: 0; min-height: 32px; padding: 0 6px; border: 0; background: none; color: #ffd475; font: inherit; font-weight: 700; cursor: pointer; }
+:root[data-theme='light'] .toast { align-items: center; border-color: transparent; border-radius: 18px; background: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; font-weight: 600; }

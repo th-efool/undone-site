@@ -1,0 +1,8 @@
+.one, .pair, .notes { position: relative; display: block; flex: none; width: var(--face, 50px); height: var(--face, 50px); }
+.here { position: absolute; right: 0; bottom: 0; width: 26%; height: 26%; max-width: 14px; max-height: 14px; border-radius: 50%; background: #3aa676; box-shadow: 0 0 0 2.5px var(--behind, #fff); }
+.pair > img { position: absolute; width: 68%; height: 68%; }
+.pair > img:last-child { right: 0; bottom: 0; }
+.pair > img:only-child { top: 16%; left: 16%; }
+.pair > img + img { box-shadow: 0 0 0 2.5px var(--behind, #fff); }
+.notes { display: grid; border-radius: 50%; background: #1f2a8f; color: #ffd475; place-items: center; }
+.notes svg { width: 46%; height: 46%; }

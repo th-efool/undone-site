@@ -1,0 +1,55 @@
+.page { flex: 1; box-sizing: border-box; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; container: today / inline-size; border-radius: 26px; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; scrollbar-width: thin; scrollbar-color: rgb(8 20 61 / 18%) transparent; transition: background 0.8s, color 0.8s; }
+.page[data-all] { background: #08143d; color: #fff; }
+.board { --side: 16px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; max-width: 1560px; min-height: 100%; margin: 0 auto; padding: 8px var(--side) 28px 12px; }
+.page[data-all] .board { --side: 28px; padding: 20px var(--side) 28px; }
+
+.head { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 2px; }
+.head h1 { flex: 1; min-width: 0; margin: 0; color: inherit; font: 600 37px/1.1 var(--font-playfair-display), serif; font-variant-numeric: lining-nums; letter-spacing: -0.015em; text-wrap: balance; }
+.head em { color: #1f2a8f; font-style: italic; }
+.page[data-all] .head em { color: #ffd475; }
+.tools { display: flex; flex: none; gap: 10px; }
+.tools > button:first-child:not(.streak) { min-height: 42px; }
+.streak, .add, .back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; height: 42px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 99px; background: #fff; color: #08143d !important; font: 700 15px/1 var(--font-manrope-next), system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: background 0.15s; }
+.streak { background: #ffe7b0; }
+.streak svg { width: 18px; height: 18px; fill: #f08a24; stroke: #f08a24; }
+.streak[data-off] { background: #fff; }
+.streak[data-off] svg { fill: none; stroke: #5a6079; }
+.streak:hover { background: #ffd475; }
+.add:hover, .back:hover { background: #ffe7b0; }
+.add svg { width: 18px; height: 18px; }
+.back { width: 44px; height: 44px; padding: 0; }
+.back svg { width: 20px; height: 20px; }
+.streak:focus-visible, .add:focus-visible, .back:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.page[data-all] :focus-visible { outline-color: #ffd475; }
+
+.alone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 20px 24px 22px; }
+.alone p { flex: 1 1 320px; max-width: 56ch; margin: 0 10px 0 0; font-size: 16px; line-height: 1.5; }
+.menuTitle { margin: 0; padding: 8px 12px 6px; color: #5a6079; font-size: 13.5px; font-weight: 700; }
+
+.trouble { display: grid; min-height: 100%; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; }
+.trouble h1 { margin: 0; color: inherit; font: 600 32px/1.15 var(--font-playfair-display), serif; }
+
+.bone { display: block; border-radius: 26px; background: #f1ebdf; animation: breathe 1.6s ease-in-out infinite; }
+.bone[data-title] { width: min(420px, 60%); height: 38px; margin-right: auto; }
+.bone[data-tool] { width: 150px; height: 42px; }
+.bone[data-photo] { height: calc(clamp(300px, 43vh, 560px) + 116px); }
+.bone[data-bar] { height: 68px; border-radius: 34px; }
+.boneRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.boneRow > i { height: 236px; border-radius: 22px; }
+.clockBones { flex: 1; height: 100%; border-radius: 26px; background: #dcebf0; animation: breathe 1.6s ease-in-out infinite; }
+
+@keyframes breathe { 50% { opacity: 0.6; } }
+@container today (max-width: 900px) { .head h1 { font-size: 32px; } }
+@container today (max-width: 700px) {
+  .board, .page[data-all] .board { --side: 16px; gap: 12px; padding: 14px var(--side) 24px; }
+  .head { flex-wrap: wrap; gap: 8px 10px; }
+  .head h1 { order: 3; flex: 1 1 100%; font-size: 31px; }
+  .tools { margin-left: auto; }
+  .add { width: 44px; height: 44px; padding: 0; }
+  .add span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  .streak { height: 44px; }
+  .alone { padding: 18px 18px 20px; }
+  .alone > :is(a, button) { flex: 1; }
+}
+@media (max-width: 860px) { .page { border-radius: 0; } .clockBones { border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) { .page { transition: none; } .bone, .clockBones { animation: none; } }

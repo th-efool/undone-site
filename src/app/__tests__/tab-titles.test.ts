@@ -16,7 +16,7 @@ import { metadata as playMetadata } from '../(dashboard)/play/page';
 import { metadata as exploreMetadata } from '../(dashboard)/explore/page';
 import { metadata as homeMetadata } from '../(dashboard)/home/page';
 import { metadata as notesMetadata } from '../(dashboard)/notes/page';
-import { metadata as messageMetadata } from '../(dashboard)/message/layout';
+import { metadata as socialMetadata } from '../(dashboard)/social/layout';
 import { metadata as studyroomMetadata } from '../(dashboard)/studyroom/page';
 import { metadata as cohortIndexMetadata } from '../(dashboard)/cohort/page';
 import { metadata as authMetadata } from '../(auth)/auth/page';
@@ -59,7 +59,7 @@ describe('Browser tab titles across the Undone site', () => {
     { name: 'Explore', metadata: exploreMetadata, expectedTitle: 'Undone > Explore' },
     { name: 'Dashboard', metadata: homeMetadata, expectedTitle: 'Undone > Dashboard' },
     { name: 'Notes', metadata: notesMetadata, expectedTitle: 'Undone > Notes' },
-    { name: 'Messages', metadata: messageMetadata, expectedTitle: 'Undone > Messages' },
+    { name: 'Social', metadata: socialMetadata, expectedTitle: 'Undone > Social' },
     { name: 'Study Rooms', metadata: studyroomMetadata, expectedTitle: 'Undone > Study Rooms' },
     { name: 'Cohorts', metadata: cohortIndexMetadata, expectedTitle: 'Undone > Cohorts' },
     { name: 'Sign In', metadata: authMetadata, expectedTitle: 'Undone > Sign In' },

@@ -1,4 +1,3 @@
-import type { Friend, Me } from './contracts';
 import { addDays, daysBetween } from './rules';
 
 /** After this many quiet days a friend steps out of the frame, so that one person who stopped does not spoil every photo. */
@@ -49,8 +48,15 @@ export function arrange(count: number, me: number, { perRow, widest }: { perRow:
   return { step: null, poses };
 }
 
+interface Standing {
+  id: string;
+  done: boolean;
+  streak: number;
+  /** Anything, when they are here at this moment. */
+  now: unknown;
+}
 /** Everybody in the photo from left to right: me in the middle, whoever shares a promise with me next to me. */
-export function lineUp(me: Me, friends: readonly Friend[], partner: string | null): (Me | Friend)[] {
+export function lineUp<M extends Standing, F extends Standing & { inFrame: boolean }>(me: M, friends: readonly F[], partner: string | null): (M | F)[] {
   const inside = friends.filter((friend) => friend.inFrame);
   const crowded = inside.length >= CROWD ? new Set([...inside]
     .sort((a, b) => Number(b.id === partner) - Number(a.id === partner) || Number(!!b.now) - Number(!!a.now) || Number(b.done) - Number(a.done) || b.streak - a.streak)
@@ -68,7 +74,7 @@ export const allOf = (count: number) => WORDS[count] ?? `all ${count}`;
 export const listOf = (names: readonly string[]) => (names.length < 3 ? names.join(' and ') : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
 
 /** What the photo says about itself; the second half is the one that matters. */
-export function headline(crowd: readonly (Me | Friend)[], me: Me): [plain: string, loud: string] {
+export function headline(crowd: readonly { id: string; name: string; done: boolean }[], me: { id: string; done: boolean }): [plain: string, loud: string] {
   const missing = crowd.filter((one) => !one.done);
   const others = missing.filter((one) => one.id !== me.id).map(({ name }) => name);
   if (!missing.length) return [crowd.length === 1 ? 'You’re in.' : `${allOf(crowd.length)[0].toUpperCase()}${allOf(crowd.length).slice(1)} of you`, crowd.length === 1 ? 'Who’s next?' : 'are in'];

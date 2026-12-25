@@ -1,0 +1,102 @@
+.line { position: relative; display: flex; flex-wrap: wrap; align-items: center; width: 100%; margin-bottom: 3px; outline: none; }
+.line[data-mine] { justify-content: flex-end; }
+.hold { position: relative; max-width: min(560px, 82%); min-width: 0; transition: transform 0.2s; }
+.line[data-new] > .hold { animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+
+.bubble {
+  --dent: #eef0f8; --name: #1f2a8f; --heard: #1f2a8f; --unheard: #b9bfe0; --button: #1f2a8f; --sign: #fff; --round: 19px; --tight: 7px;
+  position: relative; display: flow-root; max-width: 100%; padding: 8px 13px; border-radius: var(--tight) var(--round) var(--round) var(--tight); background: #fff; color: #08143d; font-size: 15.5px; line-height: 1.42;
+}
+.line[data-first] .bubble { border-top-left-radius: var(--round); }
+.line[data-last] .bubble { border-bottom-left-radius: 3px; }
+.line[data-mine] .bubble { --dent: rgb(255 255 255 / 16%); --name: #ffd475; --heard: #ffd475; --unheard: rgb(255 255 255 / 42%); --button: #fff; --sign: #1f2a8f; border-radius: var(--round) var(--tight) var(--tight) var(--round); background: #1f2a8f; color: #fff; }
+.line[data-mine][data-first] .bubble { border-top-right-radius: var(--round); }
+.line[data-mine][data-last] .bubble { border-bottom-right-radius: 3px; }
+:global([data-place='night']) .line[data-mine] .bubble { --dent: rgb(8 20 61 / 11%); --name: #1f2a8f; --heard: #08143d; --unheard: rgb(8 20 61 / 32%); --button: #08143d; --sign: #ffd475; background: #ffd475; color: #08143d; }
+
+.time { display: inline-flex; align-items: center; gap: 3px; float: right; margin: 5px -2px -3px 12px; opacity: 0.72; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.5; white-space: nowrap; }
+.line[data-mine] .time { opacity: 0.86; }
+.time svg { width: 15px; height: 15px; }
+.from { display: block; width: fit-content; font-size: 13.5px; font-weight: 800; line-height: 1.45; }
+.from:hover { text-decoration: underline; }
+.gone { opacity: 0.75; }
+.forwarded { display: flex; align-items: center; gap: 5px; opacity: 0.8; font-size: 13px; font-weight: 700; }
+.forwarded svg { width: 14px; height: 14px; }
+
+.quote { display: flex; align-items: center; gap: 9px; width: 100%; margin: 1px 0 6px; padding: 5px 11px 5px 9px; overflow: hidden; border-left: 3px solid var(--who, var(--name)); border-radius: 7px; background: var(--dent); color: inherit; font-size: 13.5px; line-height: 1.4; text-align: left; }
+.quote img { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; }
+.quote > span { min-width: 0; }
+.quote b { display: block; color: var(--who, var(--name)); font-size: 13px; font-weight: 700; }
+.quote span span { display: block; overflow: hidden; opacity: 0.8; text-overflow: ellipsis; white-space: nowrap; }
+.line[data-mine] .quote { --who: var(--name) !important; }
+
+.bubble[data-look='picture'] { padding: 4px; background: #fff; }
+.bubble[data-look='mixed'] { padding: 4px; }
+.bubble[data-look='picture'] > .from { padding: 4px 9px 5px; }
+.bubble[data-look='mixed'] > :not(div) { margin-inline: 9px; }
+.bubble[data-look='mixed'] > .from, .bubble[data-look='mixed'] > .forwarded { padding: 4px 0 5px; }
+.bubble[data-look='mixed'] > .quote { width: calc(100% - 12px); margin: 5px 6px 6px; }
+.bubble[data-look='mixed'] > div + span { display: inline-block; padding: 6px 0 4px; }
+.bubble[data-look='mixed'] > .time { margin: 12px 7px 3px 12px; }
+.bubble[data-look='picture'] > .time, .bubble[data-look='bare'] > .time { position: absolute; right: 12px; bottom: 12px; margin: 0; padding: 2px 8px; border-radius: 99px; background: rgb(8 20 61 / 62%); color: #fff; opacity: 1; }
+.line .bubble[data-look='bare'] { padding: 0 0 4px; background: none; }
+.line .bubble[data-look='bare'] > .time { position: static; float: none; width: fit-content; margin: 2px 0 0 auto; }
+.hold:has(> [data-look='card']) { width: 400px; }
+.line .bubble[data-look='card'] { padding: 0; background: none; }
+.bubble[data-look='card'] > .time { margin: 4px 4px 0; padding: 2px 8px; border-radius: 99px; background: rgb(8 20 61 / 62%); color: #fff; opacity: 1; }
+.line:not([data-mine]) .bubble[data-look='card'] > .time { float: left; }
+
+.file { display: flex; align-items: center; gap: 11px; width: min(270px, 60vw); padding: 3px 0 5px; color: inherit !important; }
+.file i { display: grid; flex: none; width: 42px; height: 42px; border-radius: 13px; background: var(--button); color: var(--sign); place-items: center; }
+.file svg { width: 20px; height: 20px; }
+.file > span { min-width: 0; line-height: 1.35; }
+.file b { display: block; overflow: hidden; font-size: 14.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.file[href]:hover b { text-decoration: underline; }
+.file small { opacity: 0.75; font-size: 12.5px; }
+
+.reactions:empty:not(:has(+ .failed)) { display: none; }
+.reactions { z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin: -4px 10px 3px; }
+.line[data-mine] > .reactions { justify-content: flex-end; }
+.reactions button { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 2px rgb(8 20 61 / 8%); color: #08143d; font-size: 14px; line-height: 1; }
+.reactions button[data-new] { animation: pop 0.28s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.reactions button:hover { background: #eef0f8; }
+.reactions button[aria-pressed='true'] { background: #ffe7b0; }
+.reactions b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.tools { position: absolute; top: 50%; left: 100%; display: flex; gap: 2px; padding: 0 8px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 0.12s; }
+.line[data-mine] .tools { right: 100%; left: auto; flex-direction: row-reverse; }
+.tools button { display: grid; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #08143d; place-items: center; }
+.tools button:hover { background: #ffe7b0; }
+.tools svg { width: 16px; height: 16px; }
+@media (hover: hover) { .line:hover .tools, .line:focus-visible .tools { opacity: 1; pointer-events: auto; } }
+
+.line:focus-visible .bubble { outline: 3px solid #1f2a8f; outline-offset: 2px; }
+.line:focus-visible { box-shadow: none; }
+.line::before { position: absolute; z-index: 0; inset: -2px -40px; background: rgb(255 212 117 / 0%); content: ''; pointer-events: none; }
+.line[data-lit]::before { animation: light 1.8s ease-out; }
+.hold, .reactions, .failed, .pick { position: relative; }
+
+.pick { z-index: 1; display: grid; flex: none; width: 24px; height: 24px; margin-right: 10px; border-radius: 50%; background: rgb(255 255 255 / 75%); box-shadow: inset 0 0 0 2px rgb(8 20 61 / 35%); color: transparent; place-items: center; }
+.pick[data-on] { background: #1f2a8f; box-shadow: 0 0 0 2px #fff; color: #fff; }
+.pick svg { width: 15px; height: 15px; stroke-width: 3; }
+.line[data-mine] > .pick { margin-right: auto; }
+:global([data-picking]) .line { cursor: pointer; }
+:global([data-picking]) .hold { pointer-events: none; }
+:global([data-picking]) .tools { display: none; }
+
+.failed { width: fit-content; margin: 3px 0 5px auto; padding: 3px 4px 3px 13px; border-radius: 99px; background: #fbe3de; color: #08143d; font-size: 13px; font-weight: 600; }
+.failed button { min-height: 28px; padding: 0 9px; border-radius: 99px; color: #b3261e; font-weight: 700; }
+.failed button:hover { background: #fff; }
+
+.arrow { position: absolute; left: 6px; display: grid; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #1f2a8f; opacity: 0; place-items: center; pointer-events: none; }
+.arrow svg { width: 17px; height: 17px; }
+.line[data-pulled] .arrow { opacity: 1; }
+@media (pointer: coarse) {
+  .hold { max-width: 84%; }
+  .bubble { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .reactions button { height: 32px; padding: 0 11px; }
+  .failed button { min-height: 40px; }
+}
+@keyframes rise { from { opacity: 0.4; transform: translateY(14px); } }
+@keyframes pop { from { transform: scale(0.3); } }
+@keyframes light { 0%, 45% { background: rgb(255 212 117 / 55%); } }

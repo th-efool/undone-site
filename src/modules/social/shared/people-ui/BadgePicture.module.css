@@ -1,0 +1,2 @@
+.badge { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.badge[data-pencil] { opacity: 0.45; filter: grayscale(1) contrast(1.15) sepia(0.35) hue-rotate(190deg); }

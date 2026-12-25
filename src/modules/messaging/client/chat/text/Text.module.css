@@ -1,0 +1,15 @@
+/* `--dent` and `--name` come from the bubble: they differ on white, blue and yellow. */
+.text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.text[data-big] { display: inline-block; font-size: 42px; line-height: 1.15; letter-spacing: 0.04em; }
+.text[data-big='1'] { font-size: 60px; }
+.text a { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: 3px; }
+.text a:hover { text-decoration-color: currentcolor; }
+.text .name { color: var(--name); font-weight: 700; text-decoration: none; }
+.text .name:hover { text-decoration: underline; }
+.text strong { font-weight: 800; }
+.code { padding: 1px 5px 2px; border-radius: 6px; background: var(--dent); font: 500 0.9em/1.4 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; }
+.block { max-width: 100%; margin: 4px 0; padding: 10px 12px; overflow-x: auto; border-radius: 12px; background: var(--dent); font: 500 13.5px/1.5 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; white-space: pre; }
+.spoiler { display: inline; padding: 0 3px; border: 0; border-radius: 6px; background: var(--dent) radial-gradient(circle, currentcolor 0.9px, transparent 1.2px) 0 0 / 5px 5px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.spoiler > span { opacity: 0; }
+.shown { border-radius: 6px; background: var(--dent); animation: show 0.25s; }
+@keyframes show { from { opacity: 0; } }

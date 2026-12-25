@@ -1,0 +1,10 @@
+.finder { display: flex; flex: none; align-items: center; gap: 4px; height: 58px; padding: 0 14px 8px 16px; background: #fff; }
+.finder label { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 16px; border-radius: 99px; background: #eef0f8; color: #5a6079; cursor: text; }
+.finder label:focus-within { box-shadow: inset 0 0 0 2px #1f2a8f; }
+.finder input { flex: 1; min-width: 0; color: #08143d; font-family: inherit; font-size: 15px; }
+.finder small { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.finder svg { width: 18px; height: 18px; }
+.finder button { display: grid; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #08143d; place-items: center; }
+.finder button:hover:not(:disabled) { background: #f4f1ea; }
+.finder button:disabled { opacity: 0.3; }
+@media (max-width: 859px) { .finder { gap: 0; padding: 0 6px 8px 10px; } .finder input { font-size: 16px; } .finder button { width: 44px; height: 44px; } }

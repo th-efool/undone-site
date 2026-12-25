@@ -5,6 +5,7 @@ import { MessageCircle, Play } from 'lucide-react';
 import { getAvatar } from '@/src/client/mock/avatars';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import type { Joined } from '@/src/modules/cohort/shared/invite';
+import { cohortChatPath } from '@/src/modules/messaging/shared/chat';
 import styles from './JoinCohortButton.module.css';
 
 const listOf = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`);
@@ -28,7 +29,7 @@ export function JoinedDialog({ cohortId, joined, onClose }: { cohortId: string; 
           : others > 1 ? `${others.toLocaleString('en')} people are learning this with you.` : others === 1 ? 'One other person is learning this with you.' : 'You’re the first one here. The best seat is yours.'}
       </p>
       <Link className={paper.main} href={`/play?cohort=${encodeURIComponent(cohortId)}`}><Play aria-hidden="true" fill="currentColor" />Start the first piece</Link>
-      {chatEnabled && <Link className={paper.plain} href={`/message?community=${encodeURIComponent(cohortId)}`}><MessageCircle aria-hidden="true" />Say hi in the group chat</Link>}
+      {chatEnabled && <Link className={paper.plain} href={cohortChatPath(cohortId)}><MessageCircle aria-hidden="true" />Say hi in the group chat</Link>}
     </PaperSheet>
   );
 }

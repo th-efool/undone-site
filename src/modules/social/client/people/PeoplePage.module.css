@@ -1,0 +1,73 @@
+.page { min-height: 100vh; background: #fbf7f0; color: #08143d; font: 500 15px/1.4 var(--font-manrope-next), system-ui, sans-serif; }
+.page h1, .page h2 { margin: 0; color: inherit; font-family: var(--font-playfair-display), Georgia, serif; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.page p, .page ul { margin: 0; padding: 0; color: inherit; list-style: none; }
+:where(.page) button { font: inherit; color: inherit; cursor: pointer; }
+.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.board { box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 44px 32px 56px; }
+.page h1 { margin-bottom: 22px; font-size: clamp(38px, 3.5vw, 50px); line-height: 1.12; }
+.page em { color: #1f2a8f; font-style: italic; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 20px; }
+.main, .side { display: grid; min-width: 0; }
+.main { gap: 18px; }
+.side { gap: 20px; }
+.search { display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 12px 0 24px; border-radius: 99px; background: #fff; color: #5a6079; cursor: text; }
+.search:focus-within { box-shadow: 0 0 0 2px #1f2a8f; }
+.search svg { flex: none; width: 22px; height: 22px; }
+.search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: #08143d; font: inherit; font-size: 19px; }
+.search input:focus { outline: none !important; box-shadow: none !important; }
+.search input::placeholder { color: #767c93; opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { display: grid; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; place-items: center; }
+.search button:hover { background: #eef0f8; }
+.search button svg { width: 20px; height: 20px; }
+
+.group { display: grid; gap: 10px; }
+.group > h2 { margin: 8px 0 2px; font-size: 25px; line-height: 1.2; }
+.group > h2 + ul, .group > ul { display: grid; gap: 10px; }
+.group > ul > li { padding: 16px 20px; border-radius: 22px; background: #fff; }
+.group[data-asking] > ul > li { background: #ffe7b0; }
+.friends { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.answers { display: flex; flex: none; gap: 8px; }
+/* What was found for the word before this one. */
+.main[data-old] { opacity: 0.45; transition: opacity 0.2s 0.25s; }
+.ghost { display: flex; align-items: center; gap: 16px; height: 56px; }
+.ghost i { width: 56px; height: 56px; border-radius: 50%; background: #f4efe4; }
+.ghost span { width: 34%; height: 14px; border-radius: 99px; background: #f4efe4; }
+
+/* Nobody found, nobody here yet: a figure in pencil instead of an icon. */
+.nobody { display: flex; align-items: center; min-height: 250px; overflow: hidden; border-radius: 26px; background: #fff; }
+.nobody > span { position: relative; flex: none; align-self: stretch; width: 250px; overflow: hidden; background: #eef0f8; }
+.nobody img { position: absolute; top: 26px; left: 50%; width: auto; max-width: none; height: 430px; transform: translateX(-50%); }
+.nobody > div { min-width: 0; padding: 28px 36px; }
+.nobody h2 { font-size: 27px; line-height: 1.2; overflow-wrap: anywhere; }
+.nobody p { margin: 8px 0 18px; color: #5a6079; font-size: 16px; }
+
+.link { padding: 26px 28px 28px; border-radius: 26px; background: #ffd475; }
+.link h2, .know h2 { font-size: 25px; line-height: 1.2; }
+.link p { margin: 7px 0 18px; }
+.know { padding: 24px 24px 16px 28px; border-radius: 26px; background: #fff; }
+.know h2 { margin-bottom: 6px; }
+.know li { padding: 10px 0; }
+@media (max-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr) 300px; } }
+@media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .page { visibility: visible; min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
+  .board { padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 28px; }
+  .page h1 { margin-bottom: 16px; font-size: 35px; }
+  .search { height: 54px; padding-left: 20px; gap: 12px; }
+  .search input { font-size: 17px; }
+  .group > ul > li { padding: 12px 14px; }
+  .group[data-asking] > ul > li > div { flex-wrap: wrap; }
+  .answers { width: 100%; }
+  .answers > :first-child { flex: 1; }
+  .friends { grid-template-columns: minmax(0, 1fr); }
+  .nobody { min-height: 190px; }
+  .nobody > span { width: 118px; }
+  .nobody img { top: 20px; height: 330px; }
+  .nobody > div { padding: 20px; }
+  .nobody h2 { font-size: 22px; }
+  .know { padding: 20px 14px 10px 18px; }
+}
+.unseen { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }

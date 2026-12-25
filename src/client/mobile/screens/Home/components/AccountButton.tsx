@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, UserRound, UserSearch } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
 import { HomeSheet } from './HomeSheet';
@@ -34,7 +35,9 @@ export function AccountButton() {
         </button>
       }
     >
-      <button type="button" className={styles.logOut} onClick={logOut}>
+      <Link href="/u" className={styles.item}><UserRound size={20} aria-hidden="true" />Your profile</Link>
+      <Link href="/people" className={styles.item}><UserSearch size={20} aria-hidden="true" />Find people</Link>
+      <button type="button" className={styles.item} onClick={logOut}>
         <LogOut size={20} aria-hidden="true" />
         Log out
       </button>

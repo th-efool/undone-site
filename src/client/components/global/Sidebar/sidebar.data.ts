@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Compass, House, MessageCircle, NotebookPen, Play, UsersRound } from 'lucide-react';
+import { Compass, House, MessageCircle, NotebookPen, Play } from 'lucide-react';
 
 export interface SidebarItemConfig {
   href: string;
@@ -11,13 +11,6 @@ export interface SidebarItemConfig {
 
 // Inactive items kept for reference / re-enabling in the future
 export const INACTIVE_SIDEBAR_ITEMS: readonly SidebarItemConfig[] = [
-  {
-    href: '/message',
-    label: 'Messages',
-    icon: MessageCircle,
-    disabled: true,
-    hidden: true,
-  },
   {
     href: '/explore',
     label: 'Explore',
@@ -33,6 +26,10 @@ export const INACTIVE_SIDEBAR_ITEMS: readonly SidebarItemConfig[] = [
     hidden: true,
   },
 ] as const;
+
+/** Whether a page belongs to an entry. Profiles and finding people are part of the social page. */
+export const isIn = (pathname: string, href: string) =>
+  pathname === href || (href !== '/home' && pathname.startsWith(href)) || (href === '/social' && /^\/(people|u)(\/|$)/.test(pathname));
 
 export const SIDEBAR_ITEMS: readonly SidebarItemConfig[] = [
   {
@@ -51,13 +48,8 @@ export const SIDEBAR_ITEMS: readonly SidebarItemConfig[] = [
     icon: Compass,
   },
   {
-    href: '/body-doubling',
-    label: 'Body doubling',
-    icon: UsersRound,
-  },
-  {
-    href: '/message',
-    label: 'Messages',
+    href: '/social',
+    label: 'Social',
     icon: MessageCircle,
   },
   {

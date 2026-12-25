@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import type { Person } from '@/src/modules/social/shared/contracts';
 import type { Look } from '@/src/modules/social/shared/look';
-import { Picture } from './photo/Picture';
-import { useAct } from './useSocial';
+import { Picture } from '@/src/modules/social/shared/picture/Picture';
+import { TODAY_PATH } from '@/src/modules/social/shared/today/api';
+import { useAct } from '@/src/modules/social/shared/useSocial';
 import styles from './FriendInvite.module.css';
 
 /** Where a friend's link lands. */
@@ -21,7 +22,7 @@ export function FriendInvite({ code, friend, isLoggedIn }: { code: string; frien
     }
     if (await act({ action: 'befriend', code })) {
       setLeaving(true);
-      router.push('/body-doubling');
+      router.push(TODAY_PATH);
     }
   };
   return (

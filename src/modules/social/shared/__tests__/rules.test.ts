@@ -19,6 +19,21 @@ describe('today’s goal', () => {
     expect(fourth.keep.streak).toBe(1);
   });
 
+  it('is done by showing up, without pieces, and a goal reached before or after changes nothing', () => {
+    const shown = learn(keep({ streak: 4, lastDoneDay: '2026-12-22' }), day({ pieces: 1 }), TODAY, { pieces: 0, seconds: 0, there: true });
+    expect(shown).toMatchObject({ justDone: true, day: { pieces: 1, seconds: 0, done: true }, keep: { streak: 5, lastDoneDay: TODAY } });
+    expect(learn(shown.keep, shown.day, TODAY, { pieces: 2, seconds: 0 })).toMatchObject({ justDone: false, keep: { streak: 5 }, gems: [] });
+    const reached = learn(keep(), day(), TODAY, { pieces: 3, seconds: 0 });
+    expect(learn(reached.keep, reached.day, TODAY, { pieces: 0, seconds: 0, there: true })).toMatchObject({ justDone: false, keep: { streak: 1 } });
+  });
+
+  it('counted late, leaves alone what later days decided', () => {
+    const later = keep({ streak: 6, lastDoneDay: '2026-12-24' });
+    expect(learn(later, day(), TODAY, { pieces: 0, seconds: 0, there: true })).toMatchObject({ justDone: true, keep: later, milestone: null });
+    const lost = keep({ lostStreak: 9, lostDays: 1, lostOn: '2026-12-24' });
+    expect(learn(lost, day(), TODAY, { pieces: 0, seconds: 0, there: true }).keep).toMatchObject({ streak: 1, lostStreak: 9, lostOn: '2026-12-24' });
+  });
+
   it('also is done with the same goal in time', () => {
     expect(learn(keep(), day(), TODAY, { pieces: 0, seconds: 899 }).justDone).toBe(false);
     expect(learn(keep(), day(), TODAY, { pieces: 0, seconds: 900 }).justDone).toBe(true);

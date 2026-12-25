@@ -3,27 +3,31 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { PLEDGE_TIMES, type SocialAction } from '@/src/modules/social/shared/contracts';
 import { CLAIMS } from '@/src/modules/social/shared/claims';
-import { ITEMS, LEAVABLE, type Look } from '@/src/modules/social/shared/look';
+import { COMPANY, ITEMS, LEAVABLE, type Company, type Look } from '@/src/modules/social/shared/look';
 import { EXCUSES, LEFT_LINES, cheerLine } from '@/src/modules/social/shared/nudges';
 import { GOALS, addDays, dayIn, isDone, winBack, winBackPrice } from '@/src/modules/social/shared/rules';
-import { finishedPieces, markRestored, openDay, recordLearning } from './activity';
-import { OPENS_MS, loadBodyDoubling, pledgeTitle, seedOf } from './load';
-import { SocialError, blockedWith, firstName, friendOf, lockProfile, pair, personSelect, piecesIn, tell, wornBy } from './people';
+import { finishedPieces, recordLearning } from './activity';
+import { OPENS_MS, changeBetween, pledgeTitle, postBetween, promiseCard, refreshPromise } from './cards';
+import { markRestored, openDay } from './days';
+import { accept, befriendByLink, decline, follow, part } from './follows';
+import { readNotes, seedOf } from './load';
+import { SocialError, called, firstName, friendOf, lockProfile, personSelect, piecesIn, settled, tell, wornBy } from './people';
+import { loadToday } from './today';
 
-const MAX_WAITING = 30;
-const MAX_FRIENDS = 60;
 const MAX_PLEDGES = 5;
 const OPEN = { in: ['PROPOSED', 'ACTIVE'] };
 type Of<A extends SocialAction['action']> = Extract<SocialAction, { action: A }>;
 
 const nameOf = async (userId: string) => firstName(await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: personSelect }));
 
-/** Runs one action. Returns what to say to the person who did it, and a cohort they should now be in. */
-export async function act(userId: string, input: SocialAction): Promise<{ message?: string; join?: string }> {
+/** Runs one action. Returns what to say to the person who did it, a cohort they should now be in, and what was inside. */
+export async function act(userId: string, input: SocialAction): Promise<{ message?: string; join?: string; inside?: { item: Company | null; text: string | null } }> {
   switch (input.action) {
     case 'befriend': return befriend(userId, input);
     case 'answer': return answer(userId, input);
-    case 'unfriend': return unfriend(userId, input.userId);
+    case 'unfriend':
+      await part(userId, input.userId);
+      return {};
     case 'nudge': return nudge(userId, input);
     case 'cheer': return cheer(userId, input.userId);
     case 'invite': return invite(userId, input);
@@ -39,93 +43,66 @@ export async function act(userId: string, input: SocialAction): Promise<{ messag
     case 'guess': return guess(userId, input);
     case 'excuse': return excuse(userId, input);
     case 'read':
-      await prisma.notification.updateMany({ where: { userId, scopeType: 'social', isRead: false }, data: { isRead: true, readAt: new Date() } });
+      await readNotes(userId);
       return {};
   }
 }
 
-/** The card on the page was answered, so its note has nothing left to say. */
-const settled = (userId: string, actorId: string, type: 'friend_request' | 'pledge' | 'left' | 'claim' | 'nudge') =>
-  prisma.notification.updateMany({ where: { userId, actorId, type, isRead: false }, data: { isRead: true, readAt: new Date() } });
-
-/** By name it is a question; whoever has somebody's link was already invited. */
+/** By name it is a question, unless they let anyone follow; whoever has somebody's link was already invited. */
 async function befriend(userId: string, { username, userId: otherId, code }: Of<'befriend'>) {
-  const other = code
-    ? (await prisma.socialProfile.findUnique({ where: { friendCode: code }, select: { user: { select: personSelect } } }))?.user
-    : await prisma.user.findFirst({ where: otherId ? { id: otherId } : { username: { equals: username?.replace(/^@+/, ''), mode: 'insensitive' } }, select: personSelect });
-  if (!other || (await blockedWith(userId)).has(other.id)) throw new SocialError('We couldn’t find them.', 404);
-  if (other.id === userId) throw new SocialError('That’s you.');
-
+  const named = code ? null : otherId ?? (await prisma.user.findFirst({ where: called(username ?? ''), select: { id: true } }))?.id;
+  if (!code && !named) throw new SocialError('We couldn’t find them.', 404);
+  const { was, now, other } = code ? await befriendByLink(userId, code) : await follow(userId, named!);
   const name = firstName(other);
-  const existing = await prisma.friendship.findUnique({ where: { lowId_highId: pair(userId, other.id) } });
-  if (existing?.acceptedAt) return { message: `You and ${name} are already friends.` };
-  if (await prisma.friendship.count({ where: { acceptedAt: { not: null }, OR: [{ lowId: userId }, { highId: userId }] } }) >= MAX_FRIENDS) throw new SocialError('You have as many friends here as fit. Remove somebody first.');
-
-  const self = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: personSelect });
-  const me = firstName(self);
-  // A link is a yes in advance to whoever was sent it, but not to every visitor on the shared guest account.
-  if ((code && !isSharedGuestAccount(self)) || (existing && existing.requesterId !== userId)) {
-    await prisma.friendship.upsert({
-      where: { lowId_highId: pair(userId, other.id) }, create: { ...pair(userId, other.id), requesterId: userId, acceptedAt: new Date() }, update: { acceptedAt: new Date() },
-    });
-    await settled(userId, other.id, 'friend_request');
-    await tell(other.id, { type: 'friend', actorId: userId, title: `${me} is your friend now`, body: 'You’ll see when they’re learning.' });
-    return { message: `You and ${name} are friends now.` };
-  }
-  if (existing) return { message: `${name} hasn’t answered yet.` };
-  if (await prisma.friendship.count({ where: { requesterId: userId, acceptedAt: null } }) >= MAX_WAITING) throw new SocialError('Too many people still have to answer. Give them a moment.');
-  await prisma.friendship.createMany({ data: [{ ...pair(userId, other.id), requesterId: userId }], skipDuplicates: true });
-  await tell(other.id, { type: 'friend_request', actorId: userId, title: `${me} wants to be friends`, body: 'You’d see when the other one is learning.' });
-  return { message: `We asked ${name}.` };
+  if (now.tie === 'friends') return { message: was.tie === 'friends' ? `You and ${name} are already friends.` : `You and ${name} are friends now.` };
+  if (now.tie === 'following') return { message: `You follow ${name} now.` };
+  return { message: was.tie === 'asked' ? `${name} hasn’t answered yet.` : `We asked ${name}.` };
 }
 
-async function answer(userId: string, { friendshipId, accept }: Of<'answer'>) {
-  const row = await prisma.friendship.findFirst({ where: { id: friendshipId, acceptedAt: null, OR: [{ lowId: userId }, { highId: userId }] } });
-  if (!row) throw new SocialError('That request is gone.', 404);
-  await settled(userId, row.requesterId, 'friend_request');
-  if (!accept) {
-    await prisma.friendship.deleteMany({ where: { id: row.id, acceptedAt: null } });
+/** A request goes by the id of whoever asked. Yes means both follow each other. */
+async function answer(userId: string, { friendshipId: askerId, accept: yes }: Of<'answer'>) {
+  if (!yes) {
+    await decline(userId, askerId);
     return {};
   }
-  if (row.requesterId === userId) throw new SocialError('They have to answer this one.', 403);
-  await prisma.friendship.update({ where: { id: row.id }, data: { acceptedAt: new Date() } });
-  await tell(row.requesterId, { type: 'friend', actorId: userId, title: `${await nameOf(userId)} said yes`, body: 'You’ll see when they’re learning.' });
+  await accept(userId, askerId, true);
   return { message: 'You’re friends now.' };
 }
 
-async function unfriend(userId: string, friendId: string) {
-  await prisma.$transaction([
-    prisma.friendship.deleteMany({ where: pair(userId, friendId) }),
-    prisma.pledge.updateMany({ where: { status: OPEN, AND: [{ members: { some: { userId } } }, { members: { some: { userId: friendId } } }] }, data: { status: 'ENDED' } }),
-  ]);
-  return {};
+async function friendToday(userId: string, friendId: string) {
+  const { people, outside } = await loadToday(userId);
+  const friend = friendId !== userId && [...people, ...outside].find(({ id }) => id === friendId);
+  if (!friend) throw new SocialError('You two are not friends yet.', 403);
+  return friend;
 }
 
 async function nudge(userId: string, { userId: friendId, line }: Of<'nudge'>) {
   // The page's own rules decide what may be said, so nobody can send words of their own.
-  const friend = (await loadBodyDoubling(userId)).friends.find(({ id }) => id === friendId);
-  if (!friend) throw new SocialError('You two are not friends yet.', 403);
-  if (friend.done) throw new SocialError(`${friend.name} is already done for today.`, 409);
+  const friend = await friendToday(userId, friendId);
+  if (friend.in) throw new SocialError(`${friend.name} is already done for today.`, 409);
   if (!friend.lines.length) throw new SocialError(`You already nudged ${friend.name} today.`, 409);
   const text = friend.lines.includes(line) ? line : friend.lines[0];
-  const profile = await prisma.$transaction((tx) => lockProfile(tx, friendId));
-  const { count } = await prisma.nudge.createMany({ data: [{ fromId: userId, toId: friendId, day: dayIn(profile.timezone), text }], skipDuplicates: true });
-  if (!count) throw new SocialError(`You already nudged ${friend.name} today.`, 409);
-  await tell(friendId, { type: 'nudge', actorId: userId, title: `${await nameOf(userId)} nudged you`, body: text });
+  const ref = await prisma.$transaction(async (tx) => {
+    const { timezone } = await lockProfile(tx, friendId);
+    const [sent] = await tx.nudge.createManyAndReturn({ data: [{ fromId: userId, toId: friendId, day: dayIn(timezone), text }], skipDuplicates: true, select: { id: true } });
+    if (!sent) throw new SocialError(`You already nudged ${friend.name} today.`, 409);
+    return postBetween(tx, userId, friendId, text, { card: 'nudge', id: sent.id, line: text, answer: null, came: false });
+  });
+  await tell(friendId, { type: 'nudge', actorId: userId, title: `${await nameOf(userId)} nudged you`, body: text, ref });
   return { message: `Sent to ${friend.name}.` };
 }
 
-/** For today, or for what they pulled off lately. */
 async function cheer(userId: string, friendId: string) {
-  const page = await loadBodyDoubling(userId);
-  const friend = page.friends.find(({ id }) => id === friendId);
-  if (!friend) throw new SocialError('You two are not friends yet.', 403);
-  if (!friend.done && !page.feats.some(({ person }) => person.id === friendId)) throw new SocialError(`${friend.name} isn’t done for today yet.`, 409);
-  const profile = await prisma.$transaction((tx) => lockProfile(tx, friendId));
-  const day = dayIn(profile.timezone);
-  const text = cheerLine(friend.streak, seedOf(userId, friendId, day));
-  const { count } = await prisma.nudge.createMany({ data: [{ kind: 'CHEER', fromId: userId, toId: friendId, day, text }], skipDuplicates: true });
-  if (count) await tell(friendId, { type: 'cheer', actorId: userId, title: `${await nameOf(userId)} is cheering for you`, body: text });
+  const friend = await friendToday(userId, friendId);
+  if (!friend.in) throw new SocialError(`${friend.name} isn’t done for today yet.`, 409);
+  const sent = await prisma.$transaction(async (tx) => {
+    const { timezone } = await lockProfile(tx, friendId);
+    const day = dayIn(timezone);
+    const line = cheerLine(friend.streak, seedOf(userId, friendId, day));
+    const [row] = await tx.nudge.createManyAndReturn({ data: [{ kind: 'CHEER', fromId: userId, toId: friendId, day, text: line }], skipDuplicates: true, select: { id: true } });
+    return row && { line, ref: await postBetween(tx, userId, friendId, line, { card: 'cheer', id: row.id, line }) };
+  });
+  if (sent) await tell(friendId, { type: 'cheer', actorId: userId, title: `${await nameOf(userId)} is cheering for you`, body: sent.line, ref: sent.ref });
   return { message: `${friend.name} will see it.` };
 }
 
@@ -174,8 +151,12 @@ async function pledge(userId: string, { userId: friendId, time, cohortId }: Of<'
     terms = { minutes: choice.minutes, days: choice.days, target: choice.target };
   }
   const { target, ...rest } = terms;
-  await prisma.pledge.create({ data: { ...rest, kind, cohortId, createdBy: userId, members: { create: [{ userId, target }, { userId: friendId, target }] } } });
-  await tell(friendId, { type: 'pledge', actorId: userId, title: `${await nameOf(userId)} wants to do this with you`, body: pledgeTitle({ kind, ...rest }, title) });
+  const words = pledgeTitle({ kind, ...rest }, title);
+  const ref = await prisma.$transaction(async (tx) => {
+    const { id } = await tx.pledge.create({ data: { ...rest, kind, cohortId, createdBy: userId, members: { create: [{ userId, target }, { userId: friendId, target }] } } });
+    return postBetween(tx, userId, friendId, words, await promiseCard(tx, id));
+  });
+  await tell(friendId, { type: 'pledge', actorId: userId, title: `${await nameOf(userId)} wants to do this with you`, body: words, ref });
   return { message: `We asked ${firstName(friend)}. It starts when they say yes.` };
 }
 
@@ -185,6 +166,7 @@ async function answerPledge(userId: string, { pledgeId, accept }: Of<'answer-ple
   await settled(userId, row.createdBy, 'pledge');
   if (!accept) {
     await prisma.pledge.updateMany({ where: { id: pledgeId, status: 'PROPOSED' }, data: { status: 'ENDED' } });
+    await refreshPromise(pledgeId);
     return {};
   }
   if (row.createdBy === userId) throw new SocialError('They have to answer this one.', 403);
@@ -210,7 +192,7 @@ async function answerPledge(userId: string, { pledgeId, accept }: Of<'answer-ple
       });
     }
   });
-  await tell(row.createdBy, { type: 'pledge_accepted', actorId: userId, title: `${await nameOf(userId)} is in`, body: `${pledgeTitle(row, row.cohort?.title ?? null)}. It starts now.` });
+  await tell(row.createdBy, { type: 'pledge_accepted', actorId: userId, title: `${await nameOf(userId)} is in`, body: `${pledgeTitle(row, row.cohort?.title ?? null)}. It starts now.`, ref: await refreshPromise(pledgeId) });
   return { message: 'You’re both in. It starts now.', join };
 }
 
@@ -258,7 +240,7 @@ async function setGoal(userId: string, goal: number) {
 
 /** Changes how I stand in the photo, today's included. */
 async function dress(userId: string, look: Look) {
-  const { me } = await loadBodyDoubling(userId);
+  const { me } = await loadToday(userId);
   for (const item of [look.outfit, look.company, look.place]) {
     if (item && !me.owned.includes(item)) throw new SocialError(`Not yours yet. ${ITEMS[item].how}.`, 403);
   }
@@ -278,12 +260,16 @@ async function treat(userId: string, { pledgeId, outfit }: Of<'treat'>) {
   const otherId = pledge?.members.find((member) => member.userId !== userId)?.userId;
   if (!otherId) throw new SocialError('Keep the promise first.', 403);
   const friend = await friendOf(userId, otherId);
-  const profile = await prisma.$transaction((tx) => lockProfile(tx, otherId));
-  const { count } = await prisma.parcel.createMany({
-    data: [{ kind: 'OUTFIT', fromId: userId, toId: otherId, key: pledgeId, item: outfit, day: addDays(dayIn(profile.timezone), 1) }], skipDuplicates: true,
+  const ref = await prisma.$transaction(async (tx) => {
+    const { timezone } = await lockProfile(tx, otherId);
+    const [picked] = await tx.parcel.createManyAndReturn({
+      data: [{ kind: 'OUTFIT', fromId: userId, toId: otherId, key: pledgeId, item: outfit, day: addDays(dayIn(timezone), 1) }], skipDuplicates: true, select: { id: true },
+    });
+    if (!picked) throw new SocialError(`You already picked something for ${firstName(friend)}.`, 409);
+    return postBetween(tx, userId, otherId, `${ITEMS[outfit].name}, for tomorrow`, { card: 'outfit', id: picked.id, outfit });
   });
-  if (!count) throw new SocialError(`You already picked something for ${firstName(friend)}.`, 409);
-  await tell(otherId, { type: 'dressed', actorId: userId, title: `${await nameOf(userId)} picked your outfit for tomorrow`, body: `${ITEMS[outfit].name}. You have no say, but it’s yours to keep.` });
+  await refreshPromise(pledgeId);
+  await tell(otherId, { type: 'dressed', actorId: userId, title: `${await nameOf(userId)} picked your outfit for tomorrow`, body: `${ITEMS[outfit].name}. You have no say, but it’s yours to keep.`, ref });
   return { message: `${firstName(friend)} wears it tomorrow.` };
 }
 
@@ -296,33 +282,44 @@ async function leave(userId: string, { userId: friendId, item, text }: Of<'leave
   if (isSharedGuestAccount(self) && !(LEFT_LINES as readonly string[]).includes(text)) throw new SocialError('Pick one of the lines, or sign in to write your own.', 403);
   const { day } = await prisma.$transaction((tx) => openDay(tx, userId));
   if (!day.done) throw new SocialError('Get in the photo first. Then you can leave something.', 409);
-  const profile = await prisma.$transaction((tx) => lockProfile(tx, friendId));
-  const { count } = await prisma.parcel.createMany({ data: [{ kind: 'LEFT', fromId: userId, toId: friendId, key: dayIn(profile.timezone), item, text }], skipDuplicates: true });
-  if (!count) throw new SocialError(`You already left something for ${firstName(friend)} today.`, 409);
-  await tell(friendId, { type: 'left', actorId: userId, title: `${firstName(self)} left you something`, body: 'It opens when you’re in today’s photo.' });
+  const { ref, ready } = await prisma.$transaction(async (tx) => {
+    const key = dayIn((await lockProfile(tx, friendId)).timezone);
+    const ready = !!(await tx.activityDay.findUnique({ where: { userId_day: { userId: friendId, day: key } }, select: { done: true } }))?.done;
+    const [left] = await tx.parcel.createManyAndReturn({ data: [{ kind: 'LEFT', fromId: userId, toId: friendId, key, item, text }], skipDuplicates: true, select: { id: true } });
+    if (!left) throw new SocialError(`You already left something for ${firstName(friend)} today.`, 409);
+    // What it is stays with us until it opens.
+    return { ready, ref: await postBetween(tx, userId, friendId, 'A present', { card: 'present', id: left.id, ready, opened: false, item: null, text: null }) };
+  });
+  await tell(friendId, { type: 'left', actorId: userId, title: `${firstName(self)} left you something`, body: ready ? 'You can open it right away.' : 'It opens when you’re in today’s photo.', ref });
   return { message: `It’s waiting for ${firstName(friend)}.` };
 }
 
 async function open(userId: string, parcelId: string) {
   const parcel = await prisma.parcel.findFirst({ where: { id: parcelId, toId: userId, kind: 'LEFT' } });
   if (!parcel) throw new SocialError('That’s gone.', 404);
-  if (parcel.openedAt) return {};
+  const inside = { item: COMPANY.find((item) => item === parcel.item) ?? null, text: parcel.text };
+  if (parcel.openedAt) return { inside };
   const { day } = await prisma.$transaction((tx) => openDay(tx, userId));
   if (!day.done && Date.now() - parcel.createdAt.getTime() < OPENS_MS) throw new SocialError('It opens when you’re in the photo.', 409);
   const { count } = await prisma.parcel.updateMany({ where: { id: parcelId, openedAt: null }, data: { openedAt: new Date() } });
   await settled(userId, parcel.fromId, 'left');
-  if (count) await tell(parcel.fromId, { type: 'left_opened', actorId: userId, title: `${await nameOf(userId)} opened what you left`, body: parcel.text ?? '' });
-  return {};
+  const ref = await changeBetween(parcel.fromId, userId, { card: 'present', id: parcel.id, ready: true, opened: true, ...inside });
+  if (count) await tell(parcel.fromId, { type: 'left_opened', actorId: userId, title: `${await nameOf(userId)} opened what you left`, body: parcel.text ?? '', ref });
+  return { inside };
 }
 
 /** One of our claims, for a friend to see through. */
 async function tease(userId: string, { userId: friendId, claim }: Of<'tease'>) {
   const friend = await friendOf(userId, friendId);
   if (!CLAIMS[claim]) throw new SocialError('Pick another one.');
-  const profile = await prisma.$transaction((tx) => lockProfile(tx, friendId));
-  const { count } = await prisma.parcel.createMany({ data: [{ kind: 'CLAIM', fromId: userId, toId: friendId, key: dayIn(profile.timezone), item: String(claim) }], skipDuplicates: true });
-  if (!count) throw new SocialError(`${firstName(friend)} already has one from you today.`, 409);
-  await tell(friendId, { type: 'claim', actorId: userId, title: `${await nameOf(userId)} says`, body: `${CLAIMS[claim].text} True or nonsense?` });
+  const { text } = CLAIMS[claim];
+  const ref = await prisma.$transaction(async (tx) => {
+    const { timezone } = await lockProfile(tx, friendId);
+    const [sent] = await tx.parcel.createManyAndReturn({ data: [{ kind: 'CLAIM', fromId: userId, toId: friendId, key: dayIn(timezone), item: String(claim) }], skipDuplicates: true, select: { id: true } });
+    if (!sent) throw new SocialError(`${firstName(friend)} already has one from you today.`, 409);
+    return postBetween(tx, userId, friendId, text, { card: 'claim', id: sent.id, text, result: null });
+  });
+  await tell(friendId, { type: 'claim', actorId: userId, title: `${await nameOf(userId)} says`, body: `${text} True or nonsense?`, ref });
   return { message: `Let’s see if ${firstName(friend)} falls for it.` };
 }
 
@@ -334,7 +331,9 @@ async function guess(userId: string, { parcelId, truth }: Of<'guess'>) {
   // The first guess counts.
   const { count } = await prisma.parcel.updateMany({ where: { id: parcelId, openedAt: null }, data: { openedAt: new Date(), right } });
   await settled(userId, parcel.fromId, 'claim');
-  if (count) await tell(parcel.fromId, { type: 'claim_answer', actorId: userId, title: right ? `${await nameOf(userId)} saw through you` : `You got ${await nameOf(userId)}`, body: claim.text });
+  if (!count) return {};
+  const ref = await changeBetween(parcel.fromId, userId, { card: 'claim', id: parcel.id, result: { right, truth: claim.truth, why: claim.why } });
+  await tell(parcel.fromId, { type: 'claim_answer', actorId: userId, title: right ? `${await nameOf(userId)} saw through you` : `You got ${await nameOf(userId)}`, body: claim.text, ref });
   return {};
 }
 
@@ -347,7 +346,8 @@ async function excuse(userId: string, { userId: friendId, excuse: index }: Of<'e
   await settled(userId, friendId, 'nudge');
   if (nudged) {
     await prisma.nudge.update({ where: { id: nudged.id }, data: { excuse: said } });
-    await tell(friendId, { type: 'excuse', actorId: userId, title: `${await nameOf(userId)} sent an excuse`, body: said });
+    const ref = await changeBetween(friendId, userId, { card: 'nudge', id: nudged.id, answer: said });
+    await tell(friendId, { type: 'excuse', actorId: userId, title: `${await nameOf(userId)} sent an excuse`, body: said, ref });
   }
   return { message: 'Excuse accepted. See you tomorrow.' };
 }

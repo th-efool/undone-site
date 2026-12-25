@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, UserRound, UserSearch } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
 import styles from './ProfilePill.module.css';
@@ -44,6 +45,9 @@ export function ProfilePill() {
                 <span className={styles.email}>{user.email}</span>
               </div>
               <div className={styles.divider} />
+              <Link href="/u" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserRound size={16} />Your profile</Link>
+              <Link href="/people" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserSearch size={16} />Find people</Link>
+              <div className={styles.divider} />
               <button
                 type="button"
                 onClick={() => {
@@ -51,7 +55,7 @@ export function ProfilePill() {
                   homeStorageAdapter.clearUserChoices(user?.id);
                   void signOut({ callbackUrl: '/' });
                 }}
-                className={styles.logoutButton}
+                className={`${styles.item} ${styles.logout}`}
                 role="menuitem"
               >
                 <LogOut size={16} />

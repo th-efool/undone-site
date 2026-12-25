@@ -15,6 +15,9 @@ export const config = {
     '/studyroom/:path*', 
     '/explore/:path*',
     '/body-doubling/:path*',
+    '/u/:path*',
+    '/people/:path*',
+    '/social/:path*',
     '/cohort'
   ]
 };

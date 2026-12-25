@@ -14,11 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-22: Explore covers show whole video stills instead of cropped portrait art; learners without photos get app avatars; new SideQuests Ferris wheel prefills the home prompt; `<html data-scroll-behavior>` so page changes reliably start at the top.
-- 2026-12-22: Explore's shelf replaced by "Fall into something": random public moments on a gallery wall (`Gallery`, `useMoments`), a `/play`-style player in the middle and cohort details on the frames beside it, saving nothing. `/api/explore` also returns `bites`.
-- 2026-12-22: Explore's stamp wall replaced by "Fill your suitcase": one label per topic, earned by finishing a cohort in it (`GET /api/explore/suitcase`, `loadTrips`, same completion rule as Home). Stamp shapes, topic tabs and sorting removed.
-- 2026-12-22: Notes on PC redesigned: one sidebar with search and notebook tree, a library page with paper previews, tasks panel, own menus and dialogs, trash with Undo, warm black drawing editor. Duplicate and Undo now keep drawings. Code in `notes/desktop`.
-- 2026-12-22: `/home` rebuilt as one responsive page: progress hill, "How far you've come" by season and lesson (3 most recent cohorts), six-card "Your cohorts" with Show all, search and Finished; new `progress` payload (`homeProgress.ts`). `HomeDesktop`, `HomeMobile`, `HomeStreakWidget` removed.
 - 2026-12-23: Home's progress hill and milestone card now vary: 9 animated scenes, 5 boards, seasonal weather and special days, picked by `pickLook` from the payload (`progress` gained `now` and `lastLearnedAt`).
 - 2026-12-23: Landing: CoreFlip, PlayerShowcase and SmartSegments merged into one scroll story, `DayStorySection` (a day from desk to sofa, `/play` player in a thought cloud, a channel switch per moment). Art in `public/images/landing/day`.
 - 2026-12-23: Landing below the day story rebuilt: WhyFeed, FlexibleOrder, EverydayMoments and CompoundingPayoff replaced by NothingCut, HardPart, Finished and Neighbours (`#community`); FAQ and closing redesigned. Art in `public/images/landing/after`.
@@ -45,3 +40,8 @@
 - 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".
 - 2026-12-24: New landing loading screen: a 4 s zoom from her eye behind a magnifying glass through a sea and an eclipse into the page, skipped when the page is already on the device (`Hero/Curtain.tsx`, `pageOpen.ts`, `public/images/landing/open/`).
 - 2026-12-24: New `/signups` page lists waitlist sign-ups and accounts behind `SIGNUPS_PASSWORD`, with a Live/Old database switch (`OLD_DATABASE_URL`). It stays shut until the password is set on Vercel.
+- 2026-12-25: Doing something together (`/api/social/together`), Today (`/api/social/today`) and cards between friends in their chats. Ten minutes there count as the day. The player no longer shows company.
+- 2026-12-25: Following, profiles with privacy, badges, people search and profile photos (`/api/people/**`). `Follow` is the truth, friends are two people who follow each other. New tables: run `social-follows-and-badges.sql` before a deploy. Usernames have more reserved names.
+- 2026-12-25: New server side of messages (`/api/chat/**`): requests, groups with links, polls, voice, files, search, scheduled messages, polling sync. Dev chats in `prisma/seedChat.ts`. Run `messaging-chat.sql` before a deploy.
+- 2026-12-25: Body doubling lives in `/social` (`social/shared/today`, `cards-ui`): today’s photo, a clock with friends, cards in chats, and a pill with my clock on every other page. `/body-doubling` leads there; one menu entry, Social. The friend in the player corner is gone.
+- 2026-12-25: Old message pages and their routes are gone (`/api/{conversations,messages,attachments,community,blocks,reports}`). `/api/channels/[id]/messages` serves study rooms only, and only study rooms open the live connection. Changing my name or photo updates the menu at once.

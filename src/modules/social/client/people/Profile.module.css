@@ -1,0 +1,153 @@
+.page { min-height: 100vh; background: #fbf7f0; color: #08143d; font: 500 15px/1.4 var(--font-manrope-next), system-ui, sans-serif; }
+.page h1, .page h2 { margin: 0; color: inherit; font-family: var(--font-playfair-display), Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; letter-spacing: -0.015em; text-wrap: balance; }
+.page p, .page ul, .page ol { margin: 0; padding: 0; color: inherit; list-style: none; }
+:where(.page) button { font: inherit; color: inherit; cursor: pointer; }
+.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.board { display: grid; gap: 20px; box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 32px 56px; }
+
+/* What stands above the page: somebody asking, what is missing, whose eyes these are. */
+.notice { display: flex; align-items: center; gap: 12px; min-height: 68px; box-sizing: border-box; padding: 11px 14px 11px 18px; border-radius: 22px; background: #ffe7b0; font-size: 16px; --face: 44px; }
+.notice > p { flex: 1; min-width: 0; }
+.notice b { font-weight: 700; }
+.notice[data-eyes] { min-height: 56px; padding-block: 6px; background: #08143d; color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.card { display: grid; grid-template-columns: 1.12fr 1fr; min-height: 452px; overflow: hidden; border-radius: 26px; background: #fff; }
+.scene { position: relative; overflow: hidden; container-type: size; background: #f6dc9b 47% 100% / cover; }
+.figure { position: absolute; bottom: 4%; left: 50%; height: min(91%, 160cqw); aspect-ratio: 460 / 850; transform: translateX(-50%); --thing: 86%; }
+.figure[data-with] { left: 46%; }
+.figure::before { position: absolute; bottom: -1%; left: 50%; width: 62%; height: 5%; border-radius: 50%; background: rgb(8 20 61 / 18%); content: ''; filter: blur(6px); transform: translateX(-50%); }
+.who { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding: 34px 48px; }
+.photo { position: relative; margin-bottom: 14px; --face: 76px; }
+.photo button { position: absolute; right: -8px; bottom: -6px; display: grid; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: #08143d; color: #fff; box-shadow: 0 0 0 3px #fff; place-items: center; }
+.photo button::after { position: absolute; inset: -6px; content: ''; }
+.photo button:hover { background: #1f2a8f; }
+.photo button svg { width: 17px; height: 17px; }
+.who h1, .who .sub, .who .bio { align-self: stretch; }
+.who h1 { font-size: clamp(36px, 3.5vw, 50px); line-height: 1.06; overflow-wrap: anywhere; }
+.who em { color: #1f2a8f; font-style: italic; }
+.sub { margin-top: 5px !important; color: #5a6079 !important; font-size: 16px; }
+.bio { max-width: 40ch; margin-top: 14px !important; font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; }
+/* On my own page the words themselves are what you tap. */
+.edit { position: relative; display: inline; max-width: 100%; margin: 0 -8px; padding: 2px 8px; border: 0; border-radius: 12px; background: none; font: inherit !important; letter-spacing: inherit; text-align: left; transition: background 0.15s; }
+.edit:hover, .edit:focus-visible { background: #eef0f8; }
+.edit svg { display: inline; width: 16px; height: 16px; margin-left: 8px; color: #8b90a6; vertical-align: baseline; }
+.sub .edit { margin-right: 0; padding-right: 4px; }
+.sub .edit svg { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; }
+.edit[data-empty] { color: #1f2a8f; font-weight: 700 !important; }
+.counts { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 16px; color: #5a6079; font-size: 15.5px; }
+.counts b { margin-right: 4px; color: #08143d; font-size: 18px; font-weight: 700; }
+.counts button { min-height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: inherit; }
+.counts button:hover { color: #1f2a8f; }
+.counts > span { min-height: 32px; line-height: 32px; }
+.acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+.common { display: flex; align-items: center; gap: 10px; margin-top: 20px !important; color: #5a6079 !important; font-size: 14.5px; --face: 32px; }
+.common > span:first-child { display: flex; flex: none; }
+.common > span:first-child > * { box-shadow: 0 0 0 2px #fff; }
+.common > span:first-child > * + * { margin-left: -9px; }
+
+.ghost i { width: 62%; height: 44px; margin-bottom: 16px; border-radius: 99px; background: #f4efe4; }
+.ghost i:first-child { width: 76px; height: 76px; }
+.ghost i:last-child { width: 40%; height: 18px; }
+.empty { min-height: 220px; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 20px; }
+.columns[data-one] { grid-template-columns: minmax(0, 1fr); }
+.columns > div { display: grid; gap: 20px; min-width: 0; }
+.block { min-width: 0; padding: 24px 28px 28px; border-radius: 26px; background: #fff; }
+.block header, .ask header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.block h2, .ask h2, .together h2 { font-size: 25px; line-height: 1.2; }
+.block header p { color: #08143d; font-size: 15px; }
+.more { min-height: 32px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #1f2a8f !important; font-weight: 700 !important; }
+.more:hover { background: #eef0f8; }
+
+.badges { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; text-align: center; }
+.badges button { display: block; width: 100%; padding: 0; border: 0; border-radius: 18px; background: none; }
+.badges img { width: 100%; max-width: 122px; margin: 0 auto 8px; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.badges button:hover img { transform: translateY(-3px) rotate(-3deg); }
+.badges b { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.badges small { display: block; margin-top: 2px; color: #5a6079; font-size: 12.5px; line-height: 1.35; }
+
+.weeks { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; }
+.weeks li { position: relative; overflow: hidden; height: clamp(66px, 5.4vw, 84px); border-radius: 12px; background: #f6edda; }
+.weeks li[data-mark='kept'] { background: #ffe7b0; }
+.weeks li[data-mark='out'] { background: #eef0f8; }
+.weeks li[data-mark='ahead'] { background: none; box-shadow: inset 0 0 0 2px #eef0f8; }
+.weeks img { position: absolute; top: 9%; left: 50%; width: auto; max-width: none; height: 214%; transform: translateX(-50%); }
+
+.ask { padding: 24px 28px 16px; border-radius: 26px; background: #1f2a8f; color: #fff; }
+.ask header { margin-bottom: 4px; }
+.ask .more { color: #ffd475 !important; }
+.ask .more:hover { background: rgb(255 255 255 / 12%); }
+.ask li + li { box-shadow: 0 -1px rgb(255 255 255 / 20%); }
+.ask li > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; box-sizing: border-box; padding: 9px 0; border: 0; background: none; color: inherit; font-size: 16.5px; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.ask li svg { flex: none; width: 18px; height: 18px; color: #ffd475; opacity: 0; transform: translateX(-4px); transition: opacity 0.15s, transform 0.15s; }
+.ask a:hover svg, .ask a:focus-visible svg { opacity: 1; transform: none; }
+.ask :focus-visible { outline-color: #ffd475; }
+
+.us p { padding: 4px 0; font-size: 15.5px; }
+.us h2 { margin-bottom: 8px; }
+.us b { margin-right: 6px; font: 600 25px/1.2 var(--font-playfair-display), Georgia, serif; font-variant-numeric: lining-nums; }
+.us small { display: block; margin-top: 8px; color: #5a6079; font-size: 14px; }
+
+.together { min-width: 0; }
+.together h2 { margin: 8px 0 14px; }
+.together ul { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.together ul::-webkit-scrollbar { display: none; }
+.together li { flex: 0 0 min(280px, 72vw); scroll-snap-align: start; }
+.together li button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 22px; background: #fff; text-align: left; outline-offset: -3px !important; }
+.together li button > div { aspect-ratio: 16 / 10; }
+.together li button > span { display: block; padding: 11px 16px 13px; font-size: 15px; font-weight: 700; }
+.together li button:hover > span { color: #1f2a8f; }
+.quiet { display: flex; align-items: center; gap: 16px; min-height: 76px; padding-right: 24px; overflow: hidden; border-radius: 26px; background: #eef0f8; color: #5a6079; font-size: 15.5px; }
+.quiet > span { position: relative; flex: none; align-self: stretch; width: 84px; overflow: hidden; }
+.quiet img { position: absolute; top: 10px; left: 50%; width: auto; max-width: none; height: 190px; transform: translateX(-42%); }
+
+/* Nobody here, or somebody I blocked: one figure in pencil and a few words. */
+.lone { display: grid; min-height: min(640px, calc(100vh - 80px)); align-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+.lone > img { width: auto; height: min(380px, 44vh); }
+.lone h1 { font-size: clamp(34px, 3.4vw, 46px); line-height: 1.12; }
+.lone em { color: #1f2a8f; font-style: italic; }
+.lone p { max-width: 38ch; color: #5a6079; font-size: 17px; }
+.lone .acts { justify-content: center; margin-top: 8px; }
+
+@media (max-width: 1100px) {
+  .columns { grid-template-columns: minmax(0, 1fr) 290px; }
+  .who { padding: 30px 32px; }
+}
+@media (max-width: 900px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .page { visibility: visible; min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
+  .board { gap: 14px; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 28px; }
+  .notice { flex-wrap: wrap; padding: 14px 16px; }
+  .notice > p { flex-basis: calc(100% - 60px); }
+  .notice[data-eyes] { flex-wrap: nowrap; padding: 6px 8px 6px 18px; }
+  .card { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .scene { height: min(88vw, 360px); }
+  .who { padding: 0 22px 24px; }
+  .photo { z-index: 1; margin-top: -38px; --face: 84px; }
+  .photo > img { box-shadow: 0 0 0 4px #fff; }
+  .who h1 { font-size: 36px; }
+  .bio { font-size: 17.5px; }
+  .counts { gap: 0 20px; font-size: 15px; }
+  .counts button, .counts > span { min-height: 44px; line-height: 44px; }
+  .acts { width: 100%; }
+  .acts > button:not([data-round]), .acts > a { flex: 1 0 auto; padding: 0 18px; }
+  .block { padding: 20px 20px 22px; }
+  .block h2 { font-size: 22px; }
+  .block header p { font-size: 14px; white-space: nowrap; }
+  .ask { padding: 20px 20px 12px; }
+  .more { min-height: 44px; margin-block: -10px; }
+  .page .badges { display: flex; gap: 16px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
+  .badges::-webkit-scrollbar { display: none; }
+  .badges li { flex: 0 0 108px; scroll-snap-align: start; }
+  .weeks { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .weeks li { height: 19vw; max-height: 84px; }
+  .together { margin-inline: -12px; }
+  .together h2 { padding-inline: 20px; }
+  .together ul { padding-inline: 16px !important; scroll-padding-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .badges img, .ask li svg, .edit { transition: none; } }

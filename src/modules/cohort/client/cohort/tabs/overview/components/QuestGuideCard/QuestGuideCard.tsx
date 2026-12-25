@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { SOCIAL_PATH, cohortChatPath } from '@/src/modules/messaging/shared/chat';
 import type { Creator } from '../../../../models';
 
 import styles from './QuestGuideCard.module.css';
@@ -33,7 +34,7 @@ export function QuestGuideCard({ creator, cohortId }: QuestGuideCardProps) {
       <p className={styles.bio}>{creator.bio}</p>
 
       <Link
-        href={cohortId ? `/message?community=${cohortId}` : '/message'}
+        href={cohortId ? cohortChatPath(cohortId) : SOCIAL_PATH}
         className={styles.button}
       >
         {creator.ctaLabel || 'Message Guide'}

@@ -1,7 +1,11 @@
-// The body doubling page of the dev people: friendships, streaks, who is learning now, what they pulled off, a shared goal kept and one asked.
+// The people and body doubling of the dev people: who follows whom, what they show, badges, streaks, who is learning now, what they pulled off, a shared goal kept and one asked.
 // Written afresh on every run, because streaks are about today. Touches the given users only.
 import { prisma } from '../src/server/infrastructure/db/postgres/client';
+import type { SocialCard } from '../src/modules/social/shared/cards';
+import { CLAIMS } from '../src/modules/social/shared/claims';
 import type { Look } from '../src/modules/social/shared/look';
+import { EXCUSES } from '../src/modules/social/shared/nudges';
+import type { Privacy } from '../src/modules/social/shared/people';
 import { dayIn, addDays } from '../src/modules/social/shared/rules';
 
 const ZONE = 'Asia/Kolkata';
@@ -36,10 +40,33 @@ const LOOKS: Record<string, Look> = {
 };
 const FRIENDS: [string, string][] = [
   ...['maya', 'arjun', 'lena', 'nora', 'kai', 'ines'].flatMap((key): [string, string][] => [['guest', key], ['tom', key]]),
-  ['maya', 'arjun'], ['maya', 'lena'], ['kai', 'lena'],
+  ['maya', 'arjun'], ['maya', 'lena'], ['kai', 'lena'], ['kai', 'nora'],
 ];
 
-export async function seedSocial(ids: Record<string, string>, cohortId: string) {
+/** Follows that are not friendships: accepted, or still waiting for a yes. */
+const FOLLOWS: [from: string, to: string, accepted: boolean][] = [
+  ['arjun', 'kai', true], ['ines', 'kai', true], ['sam', 'lena', true], ['nora', 'arjun', true],
+  ['sam', 'tom', false], ['nora', 'maya', false], ['ines', 'lena', false],
+];
+/** What each of them set up on their page; whatever is missing stays as it comes. `here`: hours since the last sign of life. */
+const PAGES: Record<string, { open?: boolean; privacy?: Partial<Privacy>; askMe?: string[]; here?: number; badges?: [key: string, tier: number][] }> = {
+  guest: { here: 0 },
+  maya: { here: 0, askMe: ['tide tables', 'how to nap anywhere', 'the best bench in Porto'], badges: [['on-a-roll', 1], ['before-the-kettle', 2], ['good-as-my-word', 1], ['pull-up-a-chair', 1], ['still-here', 1]] },
+  arjun: { here: 2, askMe: ['sourdough disasters'], privacy: { days: 'friends' }, badges: [['on-a-roll', 1], ['pull-up-a-chair', 1]] },
+  lena: { here: 0, askMe: ['why the sky is not purple', 'pigeons'], privacy: { photos: 'followers', here: 'followers' }, badges: [['on-a-roll', 1], ['same-again', 1], ['worth-a-nudge', 1]] },
+  tom: { here: 5, askMe: ['bicycle chains'], badges: [['on-a-roll', 1], ['look-who-it-is', 1]] },
+  nora: { here: 30, privacy: { about: 'friends', days: 'me', badges: 'me', people: 'me', here: 'me' }, askMe: ['night buses'] },
+  kai: { here: 1, open: true, askMe: ['geese', 'getting up early', 'geese again'], privacy: { days: 'everyone', people: 'everyone' }, badges: [['on-a-roll', 2], ['not-even-sunday', 2], ['left-you-something', 1], ['worth-a-nudge', 2]] },
+  ines: { here: 8, askMe: ['tiny kitchens'], privacy: { people: 'friends' }, badges: [['good-as-my-word', 1]] },
+  sam: {},
+};
+const EVENINGS_TOGETHER: [string, string, number[]][] = [['maya', 'arjun', [2, 5, 9]], ['maya', 'lena', [1, 3]], ['tom', 'lena', [1, 4, 6]], ['kai', 'lena', [4]]];
+
+/** Something between two friends for their chat, hours ago; `together` learns which message shows it. */
+export interface CardLine { who: string; ago: number; text: string; card: SocialCard }
+
+/** Returns the cards for Maya's chats, by the name of the other one. */
+export async function seedSocial(ids: Record<string, string>, cohortId: string): Promise<Record<string, CardLine[]>> {
   const people = Object.values(ids);
   const now = Date.now();
   const today = dayIn(ZONE, new Date(now));
@@ -47,37 +74,56 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
   const pair = (a: string, b: string) => (ids[a] < ids[b] ? { lowId: ids[a], highId: ids[b] } : { lowId: ids[b], highId: ids[a] });
   const mine = { userId: { in: people } };
 
+  await prisma.together.deleteMany({ where: { hostId: { in: people } } });
   await prisma.pledge.deleteMany({ where: { members: { some: mine } } });
   await prisma.parcel.deleteMany({ where: { OR: [{ fromId: { in: people } }, { toId: { in: people } }] } });
   await prisma.nudge.deleteMany({ where: { OR: [{ fromId: { in: people } }, { toId: { in: people } }] } });
+  await prisma.follow.deleteMany({ where: { followerId: { in: people }, followeeId: { in: people } } });
+  await prisma.sideBySide.deleteMany({ where: { lowId: { in: people }, highId: { in: people } } });
+  await prisma.userBlock.deleteMany({ where: { blockerId: { in: people }, blockedId: { in: people } } });
   await prisma.friendship.deleteMany({ where: { lowId: { in: people }, highId: { in: people } } });
   await prisma.notification.deleteMany({ where: { ...mine, scopeType: 'social' } });
-  for (const table of [prisma.socialEvent, prisma.activityDay, prisma.gemEntry, prisma.socialProfile] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where: mine });
+  for (const table of [prisma.socialEvent, prisma.activityDay, prisma.gemEntry, prisma.badge, prisma.socialProfile] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where: mine });
 
   for (const [key, { streak, last, pieces, now: on, gems = 0, restores = 0, extra = 0 }] of Object.entries(EVENINGS)) {
     const userId = ids[key];
+    const { open = false, privacy = {}, askMe = [], here, badges = [] } = PAGES[key];
     await prisma.socialProfile.create({
       data: {
         userId, look: { ...LOOKS[key] }, timezone: ZONE, friendCode: `dev-${key}`, goal: GOAL, gems, restores, extra, streak, longestStreak: Math.max(streak, 9),
         lastDoneDay: last === null ? null : addDays(today, -last),
+        open, privacy, askMe, pinnedBadges: badges.slice(0, 3).map(([badge]) => badge), hereAt: here === undefined ? null : ago(here),
         // Signs of life from the future, so that they are still learning when somebody looks.
         ...(on && { learningSince: new Date(now - on * 60_000), seenAt: new Date(now + 3 * HOUR) }),
       },
     });
+    await prisma.badge.createMany({ data: badges.map(([badge, tier], index) => ({ userId, key: badge, tier, earnedAt: ago(48 + index * 100), seenAt: ago(24) })) });
     if (last === null) continue;
-    const days = Array.from({ length: 9 }, (_, back) => ({ back, done: back >= last && back < last + Math.max(streak, 1) })).filter(({ back, done }) => (back ? done : pieces > 0));
+    const days = Array.from({ length: 28 }, (_, back) => ({ back, done: back >= last && back < last + Math.max(streak, 1) })).filter(({ back, done }) => (back ? done : pieces > 0));
     await prisma.activityDay.createMany({
       data: days.map(({ back, done }) => ({ userId, day: addDays(today, -back), goal: GOAL, done, pieces: back ? GOAL : pieces, seconds: (back ? GOAL : pieces) * 200, look: { ...LOOKS[key] }, ...(done && { doneAt: ago(back * 24 + 1 + (key.length % 3)) }) })),
     });
   }
 
   await prisma.friendship.createMany({ data: FRIENDS.map(([a, b]) => ({ ...pair(a, b), requesterId: ids[a], acceptedAt: ago(900) })) });
+  // Friends are two people who follow each other: the row above and these two always go together.
+  await prisma.follow.createMany({
+    data: [
+      ...FRIENDS.flatMap(([a, b]) => [[a, b], [b, a]]).map(([from, to]) => ({ followerId: ids[from], followeeId: ids[to], createdAt: ago(900), acceptedAt: ago(900) })),
+      ...FOLLOWS.map(([from, to, accepted], index) => ({ followerId: ids[from], followeeId: ids[to], createdAt: ago(20 + index), acceptedAt: accepted ? ago(10 + index) : null })),
+    ],
+  });
+  await prisma.notification.createMany({
+    data: FOLLOWS.filter(([, , accepted]) => !accepted).map(([from, to]) => ({
+      userId: ids[to], actorId: ids[from], scopeType: 'social', scopeId: 'social', entityId: '/people', type: 'follow_request',
+      title: `${from[0].toUpperCase()}${from.slice(1)} wants to follow you`, body: 'Say yes, or be friends right away.',
+    })),
+  });
+  await prisma.sideBySide.createMany({ data: EVENINGS_TOGETHER.flatMap(([a, b, days]) => days.map((back) => ({ ...pair(a, b), day: addDays(today, -back) }))) });
   for (const key of ['guest', 'tom']) {
     const userId = ids[key];
-    await prisma.friendship.create({ data: { ...pair(key, 'sam'), requesterId: ids.sam } });
     await prisma.notification.createMany({
       data: [
-        { userId, actorId: ids.sam, scopeType: 'social', scopeId: 'social', type: 'friend_request', title: 'Sam wants to be friends', body: 'You’d see when the other one is learning.' },
         { userId, actorId: ids.kai, scopeType: 'social', scopeId: 'social', type: 'nudge', title: 'Kai nudged you', body: 'I did mine and now I’m unbearable about it. Come and join me.' },
       ],
     });
@@ -111,4 +157,50 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string) 
       data: { userId: ids[key], kind, key: `dev:${kind}`, data, createdAt: ago(hours) },
     });
   }
+
+  // Two clocks that are over, and one that runs now, open to the friends of Kai.
+  const clock = (host: string, minutes: number, place: string, start: number, seats: [key: string, doing: string, went?: string][]) => {
+    const endsAt = new Date(ago(start).getTime() + minutes * 60_000);
+    const over = endsAt.getTime() < now;
+    return prisma.together.create({
+      data: {
+        hostId: ids[host], minutes, place, startedAt: ago(start), endsAt, closedAt: over ? endsAt : null,
+        // Signs of life up to the end, so that nobody falls silent while somebody looks.
+        seats: { create: seats.map(([key, doing, went], index) => ({ userId: ids[key], doing, went, joinedAt: new Date(ago(start).getTime() + index * 60_000), seenAt: endsAt })) },
+      },
+      include: { seats: { orderBy: { joinedAt: 'asc' } } },
+    });
+  };
+  const nameOf = (userId: string) => Object.keys(ids).find((key) => ids[key] === userId)!;
+  const print = ({ id, minutes, place, startedAt, endsAt, seats }: Awaited<ReturnType<typeof clock>>, who: string, hours: number): CardLine => ({
+    who, ago: hours, text: `${minutes} minutes together`, card: {
+      card: 'together', id, minutes, place: place as 'beach', startedAt: startedAt.toISOString(), endsAt: endsAt.toISOString(), over: true,
+      seats: seats.map(({ userId, doing, went }) => ({ userId, name: nameOf(userId)[0].toUpperCase() + nameOf(userId).slice(1), look: LOOKS[nameOf(userId)], doing, left: false, went: went as 'DONE' })),
+    },
+  });
+  const withArjun = await clock('arjun', 50, 'mountains', 48, [['arjun', 'page 40 to 60', 'NEARLY'], ['maya', 'the washing up', 'DONE']]);
+  const withLena = await clock('maya', 25, 'beach', 24, [['maya', 'the drawer with the cables', 'DONE'], ['lena', 'that email', 'DONE']]);
+  await clock('kai', 50, 'night', 0.1, [['kai', 'the tax thing'], ['nora', 'socks, all of them']]);
+
+  const nudge = { text: 'I did mine and now I’m unbearable about it. Come and join me.', excuse: EXCUSES[0] };
+  const { id: nudgeId } = await prisma.nudge.create({ data: { fromId: ids.maya, toId: ids.arjun, day: today, createdAt: ago(2), ...nudge } });
+  const present = await parcel('LEFT', 'maya', 'lena', today, { item: 'lemon', text: 'For the lentil thing.', createdAt: ago(3) });
+  const claim = await parcel('CLAIM', 'lena', 'maya', today, { item: '1', createdAt: ago(2) });
+  const promise = await prisma.pledge.create({
+    data: { createdBy: ids.arjun, kind: 'TIME', minutes: 15, days: 7, status: 'ACTIVE', endsAt: ago(-96), createdAt: ago(72), members: { create: [{ userId: ids.maya, done: 3, target: 5 }, { userId: ids.arjun, done: 2, target: 5 }] } },
+    include: { members: true },
+  });
+  const title = '15 minutes a day, this week';
+  return {
+    arjun: [
+      { who: 'arjun', ago: 72, text: title, card: { card: 'promise', id: promise.id, title, status: 'ACTIVE', days: 7, endsAt: ago(-96).toISOString(), sides: promise.members.map(({ userId, done, target }) => ({ userId, done, target })), treats: [] } },
+      print(withArjun, 'arjun', 48),
+      { who: 'maya', ago: 2, text: nudge.text, card: { card: 'nudge', id: nudgeId, line: nudge.text, answer: nudge.excuse, came: false } },
+    ],
+    lena: [
+      print(withLena, 'maya', 24),
+      { who: 'maya', ago: 3, text: 'A present', card: { card: 'present', id: present.id, ready: false, opened: false, item: null, text: null } },
+      { who: 'lena', ago: 2, text: CLAIMS[1].text, card: { card: 'claim', id: claim.id, text: CLAIMS[1].text, result: null } },
+    ],
+  };
 }

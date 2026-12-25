@@ -3,7 +3,7 @@ import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Toast } from './Toast';
 import styles from './Toast.module.css';
-export interface ToastItem { id: string; type: 'success' | 'error' | 'info'; message: string; duration?: number; expiresAt?: number }
+export interface ToastItem { id: string; type: 'success' | 'error' | 'info'; message: string; duration?: number; expiresAt?: number; /** One thing to do about it, such as Undo. */ action?: { label: string; onPick: () => void }; image?: string }
 interface ToastContextValue { toasts: ToastItem[]; addToast: (toast: Omit<ToastItem, 'id'>) => void }
 export const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 export function ToastProvider({ children }: { children: React.ReactNode }) {

@@ -38,10 +38,9 @@ function useLandscapePhone() {
 export interface PlayMobileProps {
   playback: UsePlaybackResult;
   /** A friend learning next to this person. */
-  beside?: React.ReactNode;
 }
 
-export function PlayMobile({ playback, beside }: PlayMobileProps) {
+export function PlayMobile({ playback }: PlayMobileProps) {
   const router = useRouter();
   const screenRef = useRef<HTMLElement>(null);
   // Playback changes several times a second; handlers read it here so memoized children stay still.
@@ -175,7 +174,7 @@ export function PlayMobile({ playback, beside }: PlayMobileProps) {
       className={`${styles.screen} ${themeClass[isReading ? prefs.theme : 'dark']}`}
       data-light={isReading && prefs.theme !== 'dark' ? '' : undefined}
     >
-      <div className={`${styles.header} ${isReading ? styles.headerOverText : ''}`} data-hidden={chromeHidden || undefined}>
+      <div className={`${styles.header} ${isReading ? styles.headerOverText : ''}`} data-hidden={chromeHidden || undefined} data-player-bare={chromeHidden || undefined}>
         <PlayMobileHeader
           activeChannel={playback.activeChannel}
           onChannelSelect={selectChannel}
@@ -186,7 +185,6 @@ export function PlayMobile({ playback, beside }: PlayMobileProps) {
         />
       </div>
 
-      {!chromeHidden && beside}
       {view}
 
       {sheet === 'appearance' && isReading && (

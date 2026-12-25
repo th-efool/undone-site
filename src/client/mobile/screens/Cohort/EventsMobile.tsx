@@ -6,6 +6,7 @@ import { CalendarPlus, ChevronRight } from 'lucide-react';
 
 import { EventStatus, type Cohort } from '@/src/modules/cohort/client/cohort/models';
 import { calendarActions, syncCalendar } from '@/src/modules/cohort/client/cohort/tabs/events/components/CalendarSync/calendar';
+import { cohortChatPath } from '@/src/modules/messaging/shared/chat';
 
 import { CommunityLink } from './CommunityLink';
 import { EmptyTab } from './EmptyTab';
@@ -66,7 +67,7 @@ export function EventsMobile({ cohort }: { cohort: Cohort }) {
                   {isOpen && (
                     <div className={styles.eventActions}>
                       {/* There is no RSVP record yet, so the reply goes to the cohort chat where the host sees it. */}
-                      <Link href={`/message?community=${cohort.id}`} className={styles.rsvp} aria-label={`RSVP to ${item.title} in the community`}>
+                      <Link href={cohortChatPath(cohort.id)} className={styles.rsvp} aria-label={`RSVP to ${item.title} in the community`}>
                         RSVP
                       </Link>
                       <button

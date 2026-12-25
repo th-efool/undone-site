@@ -102,7 +102,7 @@ describe('Username Validation & Service Tests', () => {
       expect(res.valid).toBe(true);
       expect(prisma.user.findFirst).toHaveBeenCalledWith({
         where: {
-          username: { equals: 'new_adventurer', mode: 'insensitive' },
+          username: { equals: 'new\\_adventurer', mode: 'insensitive' },
           id: undefined,
         },
         select: { id: true, username: true },
