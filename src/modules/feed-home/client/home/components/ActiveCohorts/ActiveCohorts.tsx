@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Check, Search, X } from 'lucide-react';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 import type { ActiveCohort, CompletedCourse, LearningSchedule } from '../../models';
-import { SubscribedCohortCard } from './SubscribedCohortCard';
+import { SubscribedCohortCard, isPausedNow } from './SubscribedCohortCard';
 import cardStyles from './SubscribedCohortCard.module.css';
 import styles from './ActiveCohorts.module.css';
 
@@ -29,21 +29,31 @@ export interface ActiveCohortsProps {
   onDelete(cohortId: string): Promise<void>;
 }
 
+type Tab = 'active' | 'paused' | 'finished';
+const EMPTY: Record<Tab, string> = {
+  active: 'Nothing on the go right now.',
+  paused: 'Nothing paused. Pause a cohort and it waits here.',
+  finished: 'Nothing finished yet.',
+};
+
 const idOf = (cohort: { id: string; cohortId?: string }) => cohort.cohortId || cohort.id;
 
 export function ActiveCohorts({
   items, finished = [], mutationPending, onPause, onResume, onSave, onDelete,
 }: ActiveCohortsProps) {
-  const [tab, setTab] = useState<'learning' | 'finished'>(items.length === 0 && finished.length > 0 ? 'finished' : 'learning');
+  const active = items.filter((cohort) => !isPausedNow(cohort));
+  const paused = items.filter(isPausedNow);
+  const counts: Record<Tab, number> = { active: active.length, paused: paused.length, finished: finished.length };
+  const [tab, setTab] = useState<Tab>(active.length ? 'active' : paused.length ? 'paused' : finished.length ? 'finished' : 'active');
   const [showAll, setShowAll] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [query, setQuery] = useState('');
-  // Pausing sorts a cohort last. Keep places for this visit, so a card never jumps away from under the pointer.
+  // Keep places for this visit, so a paused cohort comes back to where it was.
   const [firstOrder] = useState(() => new Map(items.map((cohort, index) => [idOf(cohort), index])));
 
-  const isFinished = tab === 'finished' && finished.length > 0;
+  const isFinished = tab === 'finished';
   const placeOf = (cohort: ActiveCohort) => firstOrder.get(idOf(cohort)) ?? Infinity;
-  const learning = [...items].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) - placeOf(b)));
+  const learning = [...(tab === 'paused' ? paused : active)].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) - placeOf(b)));
   const total = isFinished ? finished.length : learning.length;
   const needle = isSearching ? query.trim().toLowerCase() : '';
   const visible = <T extends { title: string; provider?: string }>(cohorts: T[]) => (
@@ -64,12 +74,11 @@ export function ActiveCohorts({
     <section className={styles.section} aria-labelledby="your-cohorts">
       <div className={styles.header}>
         <h2 id="your-cohorts">Your cohorts</h2>
-        {finished.length > 0 && (
-          <div className={styles.tabs}>
-            <button type="button" aria-pressed={!isFinished} onClick={() => changeTab('learning')}>Learning</button>
-            <button type="button" aria-pressed={isFinished} onClick={() => changeTab('finished')}>Finished</button>
-          </div>
-        )}
+        <div className={styles.tabs}>
+          {([['active', 'Active'], ['paused', 'Paused'], ['finished', 'Finished']] as const).map(([id, name]) => (
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => changeTab(id)}>{name} <span>{counts[id]}</span></button>
+          ))}
+        </div>
         {mutationPending && <span role="status" className="sr-only">Saving changes…</span>}
         {total > ROW && (
           <div className={styles.tools}>
@@ -99,7 +108,7 @@ export function ActiveCohorts({
       </div>
 
       {total === 0 ? (
-        <p className={styles.empty}>Nothing on the go right now. <Link href="/explore">Discover cohorts</Link></p>
+        <p className={styles.empty}>{EMPTY[tab]}{tab === 'active' && <> <Link href="/explore">Discover cohorts</Link></>}</p>
       ) : shownLearning.length + shownFinished.length === 0 ? (
         <p className={styles.empty}>No matching cohorts found.</p>
       ) : (

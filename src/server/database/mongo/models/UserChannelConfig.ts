@@ -1,9 +1,10 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
-// Channel IDs matching the client ChannelHub CHANNELS array
-export type ChannelId = 'spark' | 'explore' | 'build' | 'listen' | 'deep_dive' | 'quick';
+// Channel IDs matching the client ChannelHub tabs; 'default' is "Balanced"
+export type ChannelId = 'default' | 'spark' | 'explore' | 'build' | 'listen' | 'deep_dive' | 'quick';
 
 export const VALID_CHANNEL_IDS: readonly ChannelId[] = [
+  'default',
   'spark',
   'explore',
   'build',

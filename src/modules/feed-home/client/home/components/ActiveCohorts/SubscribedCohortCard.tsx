@@ -34,6 +34,16 @@ function pausedLabel(until?: string) {
   return `Paused until ${date.toLocaleDateString('en-GB', isThisWeek ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
 }
 
+export const isPausedNow = (cohort: ActiveCohort) => Boolean(
+  cohort.isPaused || (cohort.pausedUntil && new Date(cohort.pausedUntil) > new Date()) || cohort.resumeLabel === 'Paused'
+);
+
+function progressLabel({ lessonsDone, lessonsTotal }: ActiveCohort, percent: number) {
+  if (lessonsTotal === undefined || lessonsDone === undefined) return `${percent}%`;
+  const lessons = `${lessonsTotal} lesson${lessonsTotal === 1 ? '' : 's'}`;
+  return lessonsDone > 0 ? `${lessonsDone} of ${lessons}` : lessons;
+}
+
 export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
   cohort, disabled, onPause, onResume, onSave, onDelete,
 }: SubscribedCohortCardProps) {
@@ -52,11 +62,7 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
   const popover = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement | null>(null);
   const dateInput = useRef<HTMLInputElement>(null);
-  const paused = Boolean(
-    cohort.isPaused ||
-    (cohort.pausedUntil && new Date(cohort.pausedUntil) > new Date()) ||
-    cohort.resumeLabel === 'Paused'
-  );
+  const paused = isPausedNow(cohort);
   const progress = Math.max(0, Math.min(100, cohort.progressPercent || 0));
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -166,10 +172,6 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
         <Image src={imgError || !cohort.thumbnail ? FALLBACK_COVER : cohort.thumbnail} alt="" fill
           sizes="(max-width: 768px) 104px, 220px"
           className={styles.image} onError={() => setImgError(true)} />
-        {/* Only what is already done is drawn, so a new cohort carries no empty bar. */}
-        <div className={styles.track} data-empty={progress === 0 || undefined} role="progressbar" aria-label={`Progress for ${cohort.title}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <div style={{ width: `${progress}%` }} />
-        </div>
       </div>
       <Link href={getCohortHref(cohort.cohortId || cohort.id)} className={styles.cardLink} aria-label={`Open ${cohort.title}`} />
       <button ref={pauseButton} type="button" className={styles.pauseButton}
@@ -186,7 +188,12 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
         <h3 className={styles.title} title={cohort.title}>{cohort.title}</h3>
         <p className={styles.meta}>
           {paused ? pausedLabel(cohort.pausedUntil) : cohort.provider}
-          {progress > 0 && ` · ${progress}%`}
+        </p>
+        <p className={styles.progress}>
+          <span className={styles.track} role="progressbar" aria-label={`Progress for ${cohort.title}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${progress}%` }} />
+          </span>
+          <span>{progressLabel(cohort, progress)}</span>
         </p>
       </div>
       <button ref={menuButton} type="button" className={styles.kebabBtn} aria-label={`Cohort actions for ${cohort.title}`}

@@ -38,6 +38,8 @@ export interface ActiveCohort {
   minutesToday: number;
   dailyGoalMinutes: number;
   progressPercent: number;
+  lessonsDone?: number;
+  lessonsTotal?: number;
   schedule: LearningSchedule;
   featured?: boolean;
   isPaused?: boolean;

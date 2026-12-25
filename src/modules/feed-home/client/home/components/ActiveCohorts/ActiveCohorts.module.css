@@ -4,6 +4,8 @@
 
 .tabs { display: flex; gap: 4px; }
 .tabs button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 99px; background: transparent; color: #5a6079; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tabs button span { margin-left: 3px; font-weight: 500; opacity: 0.75; }
+.tabs button:hover:not([aria-pressed='true']) { background: rgba(8, 20, 61, 0.06); }
 .tabs button[aria-pressed='true'] { background: #08143d; color: #fff; }
 
 .tools { display: flex; margin-left: auto; }

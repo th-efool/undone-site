@@ -9,6 +9,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { configureRequestOriginAuth } from './auth.environment';
 import { getGuestAccount } from './guestAccount';
 import { getCachedJwt, setCachedJwt } from './jwtCache';
+import { withLiveAccount } from './liveAccount';
 import { verifyPassword } from './password';
 
 /** The database did not answer, so no account could be checked or made: tell the form, not just 'wrong details'. */
@@ -95,7 +96,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!params.token) return null;
       const cached = getCachedJwt(params.token);
       if (cached) return cached;
-      const decoded = await defaultDecode(params);
+      const token = await defaultDecode(params);
+      const decoded = token && await withLiveAccount(token, prisma.user);
       if (decoded) {
         setCachedJwt(params.token, decoded);
       }
