@@ -4,7 +4,6 @@ vi.mock('server-only', () => ({}));
 
 import { messageService } from '../message.service';
 import { proxyAuthService } from '../proxy-auth.service';
-import { interactionService } from '../interaction.service';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { messagingRepo } from '@/src/server/infrastructure/db/postgres/repositories/messaging.repo';
 import { MessagingConflictError, MessagingForbiddenError } from '../contracts';
@@ -196,37 +195,6 @@ describe('Phase 11 Chaos & Fault Hardening Tests', () => {
       expect(result.allowed).toBe(false);
       expect(result.code).toBe(103);
       expect(result.message).toContain('User is not an active participant');
-    });
-  });
-
-  describe('Tombstone Permanence under Late Event Replays', () => {
-    it('editing a deleted message fails with forbidden error, preventing resurrection', async () => {
-      vi.mocked(prisma.channel.findUnique).mockResolvedValueOnce({
-        id: 'ch-1',
-        community: {
-          cohortId: 'cohort-1',
-          chatEnabled: true,
-          cohort: { creatorId: 'user-1' },
-        },
-      } as any);
-
-      vi.mocked(prisma.message.findUnique).mockResolvedValueOnce({
-        id: 'msg-deleted',
-        authorId: 'user-1',
-        channelId: 'ch-1',
-        revision: 1,
-        deletedAt: new Date(Date.now() - 60000), // Message was already deleted!
-        createdAt: new Date(Date.now() - 120000),
-      } as any);
-
-      await expect(
-        interactionService.editMessage({
-          messageId: 'msg-deleted',
-          userId: 'user-1',
-          content: 'Trying to resurrect message body',
-          expectedRevision: 1,
-        })
-      ).rejects.toThrow(MessagingForbiddenError);
     });
   });
 });

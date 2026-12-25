@@ -71,7 +71,7 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
     it('Tier 1: Forced dark routes resolve to "dark" even when localStorage is "light"', () => {
       window.localStorage.setItem('undone_theme', 'light');
 
-      const mappedDarkRoutes = ['/notes', '/play', '/message', '/studyroom'];
+      const mappedDarkRoutes = ['/notes', '/play', '/studyroom'];
       for (const route of mappedDarkRoutes) {
         expect(getRoutePolicy(route)).toBe('dark');
         expect(resolveEffectiveTheme(route)).toBe('dark');
@@ -84,8 +84,8 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
       expect(getRoutePolicy('/notes/notebook-123')).toBe('dark');
       expect(resolveEffectiveTheme('/notes/notebook-123')).toBe('dark');
 
-      expect(getRoutePolicy('/message/room')).toBe('dark');
-      expect(resolveEffectiveTheme('/message/room')).toBe('dark');
+      expect(getRoutePolicy('/studyroom/room')).toBe('dark');
+      expect(resolveEffectiveTheme('/studyroom/room')).toBe('dark');
     });
 
     it('Tier 1: /explore and the landing page are always light, even when the saved preference is dark', () => {

@@ -10,6 +10,12 @@ export type Face = (typeof FACES)[number];
 export type Outfit = (typeof OUTFITS)[number];
 export type Company = (typeof COMPANY)[number];
 export type Place = (typeof PLACES)[number];
+/** Where another photo is taken than the ones named: its own place when it can be. */
+export const placeUnlike = (own: Place, taken: readonly Place[], seed = 0): Place => {
+  if (!taken.includes(own)) return own;
+  const free = PLACES.filter((place) => !taken.includes(place));
+  return free[seed % free.length];
+};
 
 export interface Look {
   face: Face;

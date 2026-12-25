@@ -8,26 +8,27 @@ const db = vi.hoisted(() => ({
   socialProfile: { update: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
   gemEntry: { create: vi.fn() },
   notification: { count: vi.fn(), updateMany: vi.fn() },
-  parcel: { createMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
-  activityDay: { update: vi.fn() },
+  parcel: { createManyAndReturn: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
+  activityDay: { update: vi.fn(), findUnique: vi.fn() },
   pledge: { findFirst: vi.fn() },
   $transaction: vi.fn(),
 }));
-const mocks = vi.hoisted(() => ({ friendOf: vi.fn(), tell: vi.fn(), lock: vi.fn(), openDay: vi.fn(), restored: vi.fn(), page: vi.fn() }));
+const mocks = vi.hoisted(() => ({ friendOf: vi.fn(), tell: vi.fn(), lock: vi.fn(), openDay: vi.fn(), restored: vi.fn(), page: vi.fn(), post: vi.fn(), change: vi.fn() }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: db }));
 vi.mock('../people', () => ({
   SocialError: class extends Error { constructor(message: string, readonly status = 400) { super(message); } },
   blockedWith: async () => new Set(), firstName: ({ name }: { name: string }) => name.split(' ')[0], friendOf: mocks.friendOf, lockProfile: mocks.lock,
-  pair: vi.fn(), personSelect: {}, piecesIn: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
+  pair: vi.fn(), personSelect: {}, piecesIn: vi.fn(), settled: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
 }));
-vi.mock('../activity', () => ({ finishedPieces: vi.fn(), markRestored: mocks.restored, openDay: mocks.openDay, recordLearning: vi.fn() }));
-vi.mock('../load', () => ({ OPENS_MS: 172_800_000, loadBodyDoubling: mocks.page, pledgeTitle: vi.fn(), seedOf: () => 1 }));
-
+vi.mock('../activity', () => ({ finishedPieces: vi.fn(), recordLearning: vi.fn() }));
+vi.mock('../days', () => ({ markRestored: mocks.restored, openDay: mocks.openDay }));
+vi.mock('../load', () => ({ readNotes: vi.fn(), seedOf: () => 1 }));
+vi.mock('../today', () => ({ loadToday: mocks.page }));
+vi.mock('../cards', () => ({ OPENS_MS: 86_400_000, changeBetween: mocks.change, pledgeTitle: vi.fn(), postBetween: mocks.post, promiseCard: vi.fn(), refreshPromise: vi.fn() }));
 
 import { CLAIMS } from '../../shared/claims';
 import { winBackPrice } from '../../shared/rules';
 import { act } from '../actions';
-import { sit } from '../sitting';
 
 const broken = { streak: 0, longestStreak: 14, lastDoneDay: '2026-12-21', lostStreak: 14, lostDays: 1, lostOn: '2026-12-23', restores: 0, goal: 3, gems: 0, timezone: 'UTC' };
 
@@ -39,6 +40,9 @@ beforeEach(() => {
   db.socialProfile.updateMany.mockResolvedValue({ count: 1 });
   mocks.friendOf.mockResolvedValue({ id: 'arjun', name: 'Arjun Mehta' });
   mocks.openDay.mockResolvedValue({ profile: broken, today: '2026-12-23', day: {} });
+  mocks.lock.mockResolvedValue(broken);
+  mocks.post.mockResolvedValue('/social?chat=c');
+  mocks.change.mockResolvedValue('/social?chat=c');
 });
 
 describe('saving a streak', () => {
@@ -69,12 +73,12 @@ describe('saving a streak', () => {
 
 describe('nudging', () => {
   it('sends one of our lines, never words of their own, and nothing to somebody who is done', async () => {
-    mocks.page.mockResolvedValue({ feats: [], friends: [{ id: 'arjun', name: 'Arjun', done: false, lines: ['Ours.'] }] });
-    mocks.lock.mockResolvedValue(broken);
-    Object.assign(db, { nudge: { createMany: vi.fn().mockResolvedValue({ count: 1 }) } });
+    mocks.page.mockResolvedValue({ outside: [], people: [{ id: 'arjun', name: 'Arjun', in: false, lines: ['Ours.'] }] });
+    Object.assign(db, { nudge: { createManyAndReturn: vi.fn().mockResolvedValue([{ id: 'n' }]) } });
     await act('tom', { action: 'nudge', userId: 'arjun', line: 'Something nasty' });
-    expect(mocks.tell).toHaveBeenCalledWith('arjun', expect.objectContaining({ body: 'Ours.' }));
-    mocks.page.mockResolvedValue({ feats: [], friends: [{ id: 'arjun', name: 'Arjun', done: true, lines: [] }] });
+    expect(mocks.tell).toHaveBeenCalledWith('arjun', expect.objectContaining({ body: 'Ours.', ref: '/social?chat=c' }));
+    expect(mocks.post).toHaveBeenCalledWith(db, 'tom', 'arjun', 'Ours.', { card: 'nudge', id: 'n', line: 'Ours.', answer: null, came: false });
+    mocks.page.mockResolvedValue({ outside: [], people: [{ id: 'arjun', name: 'Arjun', in: true, lines: [] }] });
     await expect(act('tom', { action: 'nudge', userId: 'arjun', line: 'Ours.' })).rejects.toMatchObject({ status: 409 });
   });
 });
@@ -109,11 +113,10 @@ describe('getting dressed', () => {
     db.pledge.findFirst.mockResolvedValue(null);
     await expect(act('tom', { action: 'treat', pledgeId: 'p1', outfit: 'cape' })).rejects.toMatchObject({ status: 403 });
     db.pledge.findFirst.mockResolvedValue({ members: [{ userId: 'tom' }, { userId: 'arjun' }] });
-    mocks.lock.mockResolvedValue(broken);
-    db.parcel.createMany.mockResolvedValue({ count: 1 });
+    db.parcel.createManyAndReturn.mockResolvedValue([{ id: 'x' }]);
     await act('tom', { action: 'treat', pledgeId: 'p1', outfit: 'cape' });
     expect(mocks.tell).toHaveBeenCalledWith('arjun', expect.objectContaining({ type: 'dressed' }));
-    db.parcel.createMany.mockResolvedValue({ count: 0 });
+    db.parcel.createManyAndReturn.mockResolvedValue([]);
     await expect(act('tom', { action: 'treat', pledgeId: 'p1', outfit: 'cape' })).rejects.toMatchObject({ status: 409 });
   });
 });
@@ -123,27 +126,34 @@ describe('leaving something and opening it', () => {
   it('is for whoever is in the photo, and keeps the shared guest account to our lines', async () => {
     await expect(act('tom', left)).rejects.toMatchObject({ status: 409 });
     mocks.openDay.mockResolvedValue({ profile: broken, today: '2026-12-23', day: { done: true } });
-    mocks.lock.mockResolvedValue(broken);
-    db.parcel.createMany.mockResolvedValue({ count: 1 });
+    db.parcel.createManyAndReturn.mockResolvedValue([{ id: 'x' }]);
     await act('tom', left);
-    // The surprise is not in the message.
-    expect(JSON.stringify(mocks.tell.mock.calls)).not.toContain('My own words');
+    // The surprise is neither in the message nor in the card, which both can read.
+    expect(mocks.post.mock.lastCall![4]).toEqual({ card: 'present', id: 'x', ready: false, opened: false, item: null, text: null });
+    expect(JSON.stringify([mocks.tell.mock.calls, mocks.post.mock.calls.map((call) => call.slice(1))])).not.toMatch(/My own words|lemon/);
     db.user.findUniqueOrThrow.mockResolvedValue({ id: 'guest', name: 'Guest', email: 'guest@undone.com' });
     await expect(act('guest', left)).rejects.toMatchObject({ status: 403 });
   });
 
-  it('stays closed until my day is done, or two days have passed', async () => {
+  it('stays closed until my day is done, or a day has passed', async () => {
     const parcel = { id: 'x', fromId: 'arjun', openedAt: null, createdAt: new Date(), text: 'Hi' };
     db.parcel.findFirst.mockResolvedValue(parcel);
     db.parcel.updateMany.mockResolvedValue({ count: 1 });
     await expect(act('tom', { action: 'open', parcelId: 'x' })).rejects.toMatchObject({ status: 409 });
-    db.parcel.findFirst.mockResolvedValue({ ...parcel, createdAt: new Date(Date.now() - 3 * 86_400_000) });
-    await act('tom', { action: 'open', parcelId: 'x' });
+    db.parcel.findFirst.mockResolvedValue({ ...parcel, item: 'lemon', createdAt: new Date(Date.now() - 1.1 * 86_400_000) });
+    expect(await act('tom', { action: 'open', parcelId: 'x' })).toEqual({ inside: { item: 'lemon', text: 'Hi' } });
     expect(mocks.tell).toHaveBeenCalledWith('arjun', expect.objectContaining({ type: 'left_opened' }));
+    expect(mocks.change).toHaveBeenCalledWith('arjun', 'tom', { card: 'present', id: 'x', ready: true, opened: true, item: 'lemon', text: 'Hi' });
   });
 });
 
 describe('true or nonsense', () => {
+  it('sends only the claim, never whether it is true', async () => {
+    db.parcel.createManyAndReturn.mockResolvedValue([{ id: 'x' }]);
+    await act('tom', { action: 'tease', userId: 'arjun', claim: 0 });
+    expect(mocks.post.mock.lastCall![4]).toEqual({ card: 'claim', id: 'x', text: CLAIMS[0].text, result: null });
+  });
+
   it('counts the first guess only', async () => {
     db.parcel.findFirst.mockResolvedValue({ id: 'x', fromId: 'arjun', item: '0' });
     db.parcel.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
@@ -151,22 +161,6 @@ describe('true or nonsense', () => {
     expect(db.parcel.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 'x', openedAt: null }, data: expect.objectContaining({ right: false }) }));
     await act('tom', { action: 'guess', parcelId: 'x', truth: CLAIMS[0].truth });
     expect(mocks.tell).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('learning next to somebody', () => {
-  it('tells the friend once a visit, and lets nobody sit with a stranger', async () => {
-    mocks.lock.mockResolvedValue({ learningSince: null, seenAt: null, learningWith: null });
-    db.socialProfile.findMany.mockResolvedValue([]);
-    await sit('tom', { withId: 'arjun' });
-    expect(mocks.tell).toHaveBeenCalledTimes(1);
-    db.notification.count.mockResolvedValue(1);
-    await sit('tom', { withId: 'arjun' });
-    expect(mocks.tell).toHaveBeenCalledTimes(1);
-
-    mocks.friendOf.mockRejectedValue(new Error('not friends'));
-    await sit('tom', { withId: 'stranger' });
-    expect(db.socialProfile.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ learningWith: null }) }));
-    expect(mocks.tell).toHaveBeenCalledTimes(1);
+    expect(mocks.change).toHaveBeenCalledExactlyOnceWith('arjun', 'tom', { card: 'claim', id: 'x', result: { right: false, truth: CLAIMS[0].truth, why: CLAIMS[0].why } });
   });
 });

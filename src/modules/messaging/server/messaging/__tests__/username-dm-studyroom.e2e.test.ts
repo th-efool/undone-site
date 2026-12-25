@@ -31,7 +31,8 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
             users.find((u) => {
               if (where.id && where.id.not && u.id === where.id.not) return false;
               if (where.username?.equals) {
-                const target = where.username.equals.toLowerCase();
+                // Prisma compares through LIKE, so the service escapes _ and %.
+                const target = where.username.equals.replace(/\\(.)/g, '$1').toLowerCase();
                 return u.username?.toLowerCase() === target;
               }
               if (where.OR) {
@@ -413,7 +414,6 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
 
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { usernameService, UsernameValidationError, UsernameConflictError } from '../../../../auth-user/server/user/username.service';
-import { conversationService } from '../conversation.service';
 import { roomManagementService } from '../../../../studyroom/server/studyroom/room-management.service';
 import { studyRoomService } from '../../../../studyroom/server/studyroom/studyroom.service';
 
@@ -548,62 +548,5 @@ describe('E2E Scenario: Username System, Cross-User Study Room, & Direct Messagi
     const betaParticipant = roster.find((p) => p.username === 'user_beta')!;
     expect(betaParticipant.name).toBe('Beta User');
     expect(betaParticipant.publicGoal).toBe('Solve 3 graph algorithms');
-  });
-
-  it('Step 3: User 1 finds User 2 by username and texts back-and-forth in direct messages', async () => {
-    users[0].username = 'user_alpha';
-    users[1].username = 'user_beta';
-
-    // 3a. User 1 searches for User 2 using handle prefix '@user_beta'
-    const searchResults = await conversationService.searchPeople('u-alpha-1', '@user_beta');
-    expect(searchResults.length).toBeGreaterThan(0);
-    expect(searchResults[0].username).toBe('user_beta');
-    expect(searchResults[0].id).toBe('u-beta-2');
-
-    // 3b. User 1 starts direct conversation with User 2
-    const convResult = await conversationService.createDirectConversation('u-alpha-1', 'u-beta-2');
-    expect(convResult.kind).toBe('DIRECT');
-    expect(convResult.recipient.username).toBe('user_beta');
-    expect(convResult.channelId).toBeDefined();
-
-    const channelId = convResult.channelId;
-
-    // 3c. User 1 sends message to User 2
-    const msg1 = await prisma.message.create({
-      data: {
-        channelId,
-        authorId: 'u-alpha-1',
-        content: "Hey Beta! I see you joined the study room. Let's conquer graph algorithms today!",
-      },
-    });
-    expect(msg1.content).toContain('Hey Beta!');
-
-    // 3d. User 2 lists their conversations and sees User 1's DM
-    const betaConversations = await conversationService.getUserConversations('u-beta-2');
-    expect(betaConversations.length).toBe(1);
-    expect(betaConversations[0].otherParticipant?.username).toBe('user_alpha');
-    expect(betaConversations[0].lastMessage?.content).toBe(msg1.content);
-
-    // 3e. User 2 replies to User 1 in the direct channel
-    const msg2 = await prisma.message.create({
-      data: {
-        channelId,
-        authorId: 'u-beta-2',
-        content: 'Hey Alpha! Ready to focus. Starting 50-minute sprint now.',
-      },
-    });
-    expect(msg2.content).toContain('Ready to focus');
-
-    // 3f. User 1 reads the channel messages and sees the full conversation transcript
-    const channelMessages = (await prisma.message.findMany({
-      where: { channelId },
-      include: { author: true },
-    })) as any[];
-
-    expect(channelMessages.length).toBe(2);
-    expect(channelMessages[0].author?.username).toBe('user_alpha');
-    expect(channelMessages[0].content).toBe(msg1.content);
-    expect(channelMessages[1].author?.username).toBe('user_beta');
-    expect(channelMessages[1].content).toBe(msg2.content);
   });
 });

@@ -1,0 +1,28 @@
+.picture { position: relative; overflow: hidden; container-type: size; background-color: #f6dc9b; background-position: 50% 80%; background-size: cover; }
+.picture[data-place='quay'] { background-position: 50% 62%; }
+
+.person { position: absolute; z-index: var(--z); bottom: var(--y); left: var(--x); display: block; height: var(--h); padding: 0; border: 0; background: none; aspect-ratio: 460 / 850; transform: translateX(-50%); }
+.person::before { position: absolute; bottom: -1%; left: 50%; width: 62%; height: 5%; border-radius: 50%; background: rgb(8 20 61 / 20%); content: ''; filter: blur(5px); transform: translateX(-50%); }
+/* The drawings overlap; only the body itself answers. */
+button.person { cursor: pointer; pointer-events: none; }
+button.person .body { pointer-events: auto; }
+button.person .body, button.person .thing { transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+button.person:hover .body, button.person:focus-visible .body { transform: translateY(-1.5%); }
+button.person:focus-visible { outline: none !important; }
+button.person:focus-visible .body { filter: drop-shadow(0 0 3px #1f2a8f) drop-shadow(0 0 3px #1f2a8f); }
+
+.body, .before { position: absolute; bottom: -1.4%; left: 0; display: block; width: 100%; max-width: none; height: 100%; }
+.thing { position: absolute; z-index: 1; bottom: -4%; left: var(--thing, 68%); width: auto; max-width: none; }
+.flowers { position: absolute; z-index: 1; bottom: -4%; left: 2%; width: auto; max-width: none; }
+
+/* Getting in: the pencil fades and the colour stands there. */
+.before { animation: fade 1.4s 0.5s ease-in both; }
+[data-arriving] .body { animation: land 1.9s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes fade { to { opacity: 0; } }
+@keyframes land { 0%, 70% { transform: none; } 82% { transform: translateY(-4%); } 100% { transform: none; } }
+
+@media (max-width: 768px) {
+  .picture:not([data-always], [data-row]), .picture:not([data-always], [data-row])[data-place='quay'] { background-position: 47% 100%; background-size: auto 128%; }
+  .picture:not([data-always]) .person { z-index: var(--pz); bottom: var(--py); left: var(--px); height: var(--ph); }
+}
+@media (prefers-reduced-motion: reduce) { .before { display: none; } [data-arriving] .body { animation: none; } }

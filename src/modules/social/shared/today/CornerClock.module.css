@@ -1,0 +1,39 @@
+.corner { --head: 40px; position: fixed; z-index: 90; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 24px; display: flex; align-items: center; gap: 12px; max-width: min(340px, calc(100vw - 32px)); min-height: 54px; box-sizing: border-box; padding: 6px 20px 6px 7px; border: 0; border-radius: 999px; background: #1f2a8f; color: #fff; font: 700 15px/1.2 var(--font-manrope-next), system-ui, sans-serif; text-align: left; cursor: pointer; animation: arrive 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); transition: background 0.15s; }
+.corner:hover { background: #08143d; }
+.corner:focus-visible { outline: 3px solid #ffd475; outline-offset: 2px; }
+.heads { display: flex; flex: none; }
+.heads > * + * { margin-left: -13px; }
+.words { display: flex; min-width: 0; align-items: baseline; gap: 10px; }
+.words b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.words time { flex: none; font: 600 21px/1 var(--font-playfair-display), serif; font-variant-numeric: lining-nums tabular-nums; }
+.said { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* Beside an open chat it stands under the list. */
+.corner[data-in='chat'] { right: auto; bottom: 20px; left: 84px; }
+/* In the player it stays out of the way of the controls. */
+.corner[data-in='player'] { top: max(16px, env(safe-area-inset-top, 16px)); bottom: auto; background: rgb(20 22 32 / 86%); }
+.corner[data-in='player']:hover { background: #242736; }
+
+.scene { position: relative; overflow: hidden; height: 210px; border-radius: 16px; }
+.scene time { position: absolute; top: 12px; right: 0; left: 0; color: #08143d; font: 600 52px/1 var(--font-playfair-display), serif; font-variant-numeric: lining-nums tabular-nums; text-align: center; }
+.scene time[data-night] { color: #fff; }
+.scene > div > img { margin-top: 26cqh; }
+.doing { display: grid; gap: 3px; margin: 14px 0 18px; padding: 0 4px; font-size: 15.5px; list-style: none; overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.acts > button { padding: 0 17px; }
+.acts > [data-round] { padding: 0; }
+.print { padding: 8px 14px 4px; transform: rotate(-1.4deg); }
+
+@keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
+@media (max-width: 768px) {
+  .corner { --head: 34px; right: 12px; bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 12px); min-height: 46px; gap: 9px; padding: 6px 15px 6px 6px; font-size: 14px; }
+  .words time { font-size: 18px; }
+  .corner[data-in='chat'] { display: none; }
+  /* Just the heads beside the bookmark; it opens under the header for a moment when there is something to say. */
+  .corner[data-in='player'] { --head: 32px; top: calc(env(safe-area-inset-top, 0px) + 16px); right: 60px; bottom: auto; min-height: 44px; }
+  .corner[data-in='player']:not([data-news]) { padding: 6px; background: none; }
+  .corner[data-in='player']:not([data-news]) .words { display: none; }
+  .corner[data-in='player'][data-news] { top: calc(env(safe-area-inset-top, 0px) + 66px); right: 12px; }
+  :global(body:has([data-player-bare])) .corner { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .corner { animation: none; transition: none; } }

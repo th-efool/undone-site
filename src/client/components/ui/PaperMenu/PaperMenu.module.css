@@ -1,0 +1,20 @@
+.shade { display: none; }
+.menu { position: fixed; z-index: 1100; pointer-events: auto; box-sizing: border-box; width: max-content; min-width: 208px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 8px; overflow-y: auto; border-radius: 20px; background: #fff; color: #08143d; box-shadow: 0 16px 44px rgb(8 20 61 / 26%); font-family: var(--font-manrope-next), system-ui, sans-serif; outline: none; animation: grow 0.14s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.menu button { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: 600 15px/1.2 var(--font-manrope-next), system-ui, sans-serif; text-align: left; cursor: pointer; }
+.menu [role='menuitem']:hover, .menu [role='menuitem']:focus-visible { background: #eef0f8; outline: none; }
+.menu button:disabled { opacity: 0.45; cursor: default; }
+.menu button > svg { flex: none; width: 18px; height: 18px; }
+.menu button > span { flex: 1; }
+.menu small { color: #5a6079; font-size: 13px; font-weight: 600; }
+.menu [data-danger] { color: #b3261e; }
+.menu [data-danger]:hover, .menu [data-danger]:focus-visible { background: #fbeae7 !important; }
+.menu hr { height: 1px; margin: 6px 12px; border: 0; background: rgb(8 20 61 / 9%); }
+@keyframes grow { from { opacity: 0; transform: scale(0.94); } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@media (max-width: 768px) {
+  .shade { position: fixed; z-index: 1099; inset: 0; display: block; background: rgb(8 20 61 / 45%); animation: fade 0.2s; }
+  .menu { top: auto !important; bottom: 0; left: 0 !important; width: 100%; max-width: none; padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 24px 24px 0 0; animation: up 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .menu [role='menuitem'] { min-height: 50px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu, .shade { animation: none; } }

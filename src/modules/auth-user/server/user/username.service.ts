@@ -2,7 +2,11 @@ import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
 
+/** Our own names, and every address of the site and of `/api/people`, so that nobody can sit on one. */
 export const RESERVED_USERNAMES = new Set([
+  'act', 'badges', 'block', 'body_doubling', 'card', 'contact', 'everyone', 'features', 'feed', 'follow', 'followers', 'following', 'friend', 'friends', 'group', 'groups', 'guest',
+  'here', 'home', 'invite', 'list', 'me', 'nobody', 'notes', 'notifications', 'official', 'people', 'person', 'photo', 'play', 'policy', 'quest', 'report',
+  'safety', 'search', 'security', 'social', 'staff', 'status', 'team', 'today', 'u', 'undone_one', 'undone_team', 'user', 'username', 'you',
   'admin',
   'administrator',
   'system',
@@ -35,6 +39,9 @@ export const RESERVED_USERNAMES = new Set([
   'messages',
   'profile',
 ]);
+
+/** Prisma compares without case through LIKE, where _ stands for any letter: ma_a would be "taken" by maya. */
+const exactly = (handle: string) => handle.replace(/[\\%_]/g, '\\$&');
 
 export class UsernameValidationError extends Error {
   readonly status = 400;
@@ -139,7 +146,7 @@ export const usernameService = {
     const existing = await prisma.user.findFirst({
       where: {
         username: {
-          equals: validation.cleanHandle,
+          equals: exactly(validation.cleanHandle),
           mode: 'insensitive',
         },
         id: excludeUserId ? { not: excludeUserId } : undefined,
@@ -218,7 +225,7 @@ export const usernameService = {
     return prisma.user.findFirst({
       where: {
         username: {
-          equals: clean,
+          equals: exactly(clean),
           mode: 'insensitive',
         },
       },

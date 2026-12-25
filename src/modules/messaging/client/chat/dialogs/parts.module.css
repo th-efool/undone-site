@@ -1,0 +1,78 @@
+.error, .note { flex: 1 1 150px; margin-right: auto !important; color: #5a6079; font-size: 14.5px; }
+p.error { color: #b3261e; font-weight: 600; }
+.does { position: relative; }
+.does:has(.spin) { color: transparent; }
+.does .spin { position: absolute; inset: 0; margin: auto; color: #fff; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+.label { margin: 4px 0 -6px; color: #5a6079; font: 700 13.5px/1.3 var(--font-manrope-next), system-ui, sans-serif; letter-spacing: 0; }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field > span { color: #5a6079; font-size: 13.5px; font-weight: 700; }
+label.field input, textarea.lines, .search { box-sizing: border-box; border: 0; border-radius: 14px; background: #fff; color: #08143d; font: 600 16px/1.4 var(--font-manrope-next), system-ui, sans-serif; outline: none; }
+label.field input { width: 100%; height: 46px; padding: 0 15px; }
+label.field input:focus, textarea.lines:focus { outline: 2px solid #1f2a8f; outline-offset: -2px; }
+.search:focus-within { box-shadow: inset 0 0 0 2px #1f2a8f; }
+label.field input::placeholder, textarea.lines::placeholder, .search input::placeholder { color: #767c93; font-weight: 500; opacity: 1; }
+textarea.lines { display: block; width: 100%; min-height: 46px; max-height: 152px; padding: 12px 15px; field-sizing: content; resize: none; font-weight: 500; }
+.search { display: flex; flex: none; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-radius: 99px; color: #5a6079; }
+.search svg { flex: none; width: 18px; height: 18px; }
+label.search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: #08143d; font-size: 16px; font-weight: 500; outline: none; }
+
+.radios { display: grid; }
+.radios label { display: flex; align-items: center; gap: 13px; min-height: 37px; margin: 0 -8px; padding: 0 8px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.radios label:hover { background: rgb(8 20 61 / 4%); }
+.radios small { display: block; color: #5a6079; font-size: 13.5px; font-weight: 500; }
+.radios input { flex: none; width: 22px; height: 22px; margin: 0; border: 2px solid #b9bed2; border-radius: 50%; background: none; appearance: none; cursor: pointer; transition: border-width 0.12s; }
+.radios input:checked { border: 7px solid #1f2a8f; background: #fff; }
+.choices { display: flex; padding: 4px; border-radius: 99px; background: #f1ebdf; }
+.choices label { position: relative; display: block; flex: 1; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: grid; min-height: 36px; padding: 0 6px; border-radius: 99px; color: #5a6079; font-size: 14px; font-weight: 700; white-space: nowrap; place-items: center; }
+.choices label:hover span { color: #08143d; }
+.choices input:checked + span { background: #fff; color: #08143d; }
+.choices input:focus-visible + span { outline: 2px solid #1f2a8f; }
+.tick { display: flex; align-items: center; gap: 11px; min-height: 32px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.tick input { position: absolute; width: 23px; height: 23px; margin: 0; border: 2px solid #b9bed2; border-radius: 7px; appearance: none; cursor: pointer; }
+.tick input:checked { border-color: #1f2a8f; background: #1f2a8f; }
+.tick svg { position: relative; flex: none; width: 15px; height: 15px; margin: 4px; color: #fff; opacity: 0; pointer-events: none; stroke-width: 3; }
+.tick input:checked + svg { opacity: 1; }
+
+.walls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+.walls label { position: relative; display: block; cursor: pointer; }
+.walls input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.walls img { display: block; width: 100%; height: 74px; border-radius: 13px; object-fit: cover; object-position: 50% 100%; transition: transform 0.15s; }
+.walls label:hover img { transform: translateY(-2px); }
+.walls input:checked + img { box-shadow: 0 0 0 3px #fbf7f0, 0 0 0 6px #1f2a8f; }
+.walls input:focus-visible + img { outline: 2px solid #1f2a8f; outline-offset: 7px; }
+
+.picker { display: contents; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; max-height: 118px; margin: 0; padding: 0; overflow-y: auto; list-style: none; --face: 26px; }
+.chips li { display: flex; align-items: center; gap: 7px; padding: 4px 4px 4px 4px; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 700; animation: pop 0.16s; }
+.chips button { display: grid; width: 26px; height: 26px; margin-left: -3px; padding: 0; border: 0; border-radius: 50%; background: none; place-items: center; }
+.chips button:hover { background: #eef0f8; }
+.chips svg { width: 14px; height: 14px; }
+@keyframes pop { from { opacity: 0; transform: scale(0.9); } }
+.list { height: min(296px, 42dvh); margin: -4px -8px 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: #d5d0c4 transparent; --face: 42px; }
+.list[data-free] { height: auto; max-height: min(420px, 56dvh); }
+.row { display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 5px 12px; border: 0; border-radius: 16px; background: none; text-align: left; }
+button.row:not(:disabled):hover, button.row:focus-visible { background: rgb(8 20 61 / 5%); }
+button.row:focus-visible { outline-offset: -2px !important; }
+.words { flex: 1; min-width: 0; }
+.words b, .words small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words b { font-size: 15.5px; font-weight: 700; }
+.words small { color: #5a6079; font-size: 13.5px; }
+.dot { display: grid; flex: none; box-sizing: border-box; width: 25px; height: 25px; border: 2px solid #c3c7d6; border-radius: 50%; color: transparent; place-items: center; }
+.dot[data-on] { border-color: #1f2a8f; background: #1f2a8f; color: #fff; }
+.dot svg { width: 14px; height: 14px; stroke-width: 3; }
+.nobody { padding: 44px 24px; color: #5a6079 !important; font-size: 15px; text-align: center; }
+@media (max-width: 768px) {
+  .radios label { min-height: 48px; }
+  .choices span { min-height: 44px; font-size: 13.5px; }
+  .tick { min-height: 44px; }
+  .chips button { width: 36px; height: 36px; margin: -5px -4px -5px -6px; }
+  .row { min-height: 60px; }
+}
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } .chips li { animation: none; } }
+.centre { text-align: center; }
+.emoji { font-size: 21px; }
+.more { padding: 8px 12px; color: #5a6079 !important; font-size: 14.5px; }

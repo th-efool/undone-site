@@ -9,6 +9,8 @@ export interface ToastProps {
     type: 'success' | 'error' | 'info';
     message: string;
     duration?: number;
+    action?: { label: string; onPick: () => void };
+    image?: string;
   };
   onClose: () => void;
 }
@@ -25,8 +27,12 @@ export function Toast({ item, onClose }: ToastProps) {
       className={clsx(styles.toast, styles[`type-${item.type}`])}
       role={item.type === 'error' ? 'alert' : 'status'}
     >
-      <span className={styles.icon}>{icons[item.type]}</span>
+      {item.image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a small picture of our own
+        <img className={styles.image} src={item.image} alt="" />
+      ) : <span className={styles.icon}>{icons[item.type]}</span>}
       <span className={styles.message}>{item.message}</span>
+      {item.action && <button type="button" className={styles.action} onClick={() => { item.action!.onPick(); onClose(); }}>{item.action.label}</button>}
       <button
         className={styles.closeButton}
         onClick={onClose}

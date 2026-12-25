@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Friend, Me } from '../contracts';
 import { COMPANY, FACES, OUTFITS, PLACES, pictureOf, placeOf, readLook, thingOf } from '../look';
 import { CROWD, arrange, belongs, headline, lineUp } from '../photo';
 
-const me = (done = true) => ({ id: 'me', name: 'Tom', done }) as Me;
-const friend = (id: string, over: Partial<Friend> = {}) => ({ id, name: id, done: true, inFrame: true, now: null, streak: 0, ...over }) as Friend;
+interface Me { id: string; name: string; done: boolean; streak: number; now: null }
+interface Friend extends Me { inFrame: boolean }
+const me = (done = true): Me => ({ id: 'me', name: 'Tom', done, streak: 0, now: null });
+const friend = (id: string, over: Partial<Friend> = {}): Friend => ({ id, name: id, done: true, inFrame: true, now: null, streak: 0, ...over });
 const says = (self: Me, ...friends: Friend[]) => headline([self, ...friends], self).join(' ');
 
 describe('the group photo', () => {

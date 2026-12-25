@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { Play, Share2, MessageCircle, Star, Users, Bookmark } from 'lucide-react';
 
 import { isNativeApp } from '@/src/client/utils/isNative';
+import { cohortChatPath } from '@/src/modules/messaging/shared/chat';
 import type { Cohort } from '../../models';
 
 import { InviteButton } from '../InviteButton';
@@ -132,7 +133,7 @@ export function CohortHero({ cohort, isEnrolled = true, isLoggedIn = true }: Coh
         )}
 
         <div className={styles.actions}>
-          <a href={`/message?community=${cohort.id}`}>
+          <a href={cohortChatPath(cohort.id)}>
             <MessageCircle size={18} /> Discuss
           </a>
           <button

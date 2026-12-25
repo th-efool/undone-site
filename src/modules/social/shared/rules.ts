@@ -1,6 +1,6 @@
 /**
  * The rules of body doubling: when a day counts, what keeps a streak, how one is won back, what earns gems.
- * Pure functions over plain values; `server/activity.ts` stores what they return.
+ * Pure functions over plain values; `server/days.ts` stores what they return.
  */
 export const SECONDS_PER_PIECE = 300;
 export const GOALS = [1, 3, 6] as const;
@@ -65,10 +65,13 @@ export const dayIn = (timeZone: string, now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 export const hourIn = (timeZone: string, now = new Date()) =>
   Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+/** Minutes past midnight on their own clock. */
+export const minuteIn = (timeZone: string, now = new Date()) => {
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':');
+  return Number(hour) * 60 + Number(minute);
+};
 
 export const isDone = ({ pieces, seconds, goal }: Omit<Day, 'done'>) => pieces >= goal || seconds >= goal * SECONDS_PER_PIECE;
-/** From 0 to 1, by whichever of the two is further along. */
-export const goalShare = ({ pieces, seconds, goal }: Omit<Day, 'done'>) => Math.min(1, Math.max(pieces / goal, seconds / (goal * SECONDS_PER_PIECE)));
 export const piecesLeft = (day: Day) => (day.done ? 0 : Math.max(1, day.goal - day.pieces));
 
 const daysAfter = (day: string, count: number) => Array.from({ length: count }, (_, index) => addDays(day, index + 1));
@@ -76,7 +79,7 @@ const daysAfter = (day: string, count: number) => Array.from({ length: count }, 
 /** What happened while they were away. Runs before anything else on a new day; harmless when repeated. */
 export function settle(keep: Keep, today: string): { keep: Keep; restoredDays: string[] } {
   let next = keep;
-  if (next.lostOn && next.lostOn !== today) next = { ...next, lostStreak: 0, lostDays: 0, lostOn: null };
+  if (next.lostOn && next.lostOn < today) next = { ...next, lostStreak: 0, lostDays: 0, lostOn: null };
   if (!next.lastDoneDay || next.streak === 0) return { keep: next, restoredDays: [] };
 
   const missed = daysBetween(next.lastDoneDay, today) - 1;
@@ -114,19 +117,26 @@ export function winBack(keep: Keep, today: string): { keep: Keep; restoredDays: 
 /** Gems it takes to bring the streak back right now; saved restores pay first. */
 export const winBackPrice = ({ lostDays, restores }: Pick<Keep, 'lostDays' | 'restores'>) => Math.max(0, lostDays - restores) * RESTORE_PRICE;
 
-/** Somebody finished pieces, or spent time in a study room. */
-export function learn(before: Keep, was: Day, today: string, add: { pieces: number; seconds: number }): Step {
+/**
+ * Somebody finished pieces, or spent time in a study room. `there`: they got something done next to a friend for long enough,
+ * which makes the day count without any pieces.
+ */
+export function learn(before: Keep, was: Day, today: string, add: { pieces: number; seconds: number; there?: boolean }): Step {
   const settled = settle(before, today);
   let keep = settled.keep;
   const restoredDays = [...settled.restoredDays];
   const day: Day = { ...was, pieces: was.pieces + add.pieces, seconds: was.seconds + add.seconds };
-  day.done = was.done || isDone(day);
+  day.done = was.done || !!add.there || isDone(day);
 
   const gems: Step['gems'] = [];
   const justDone = day.done && !was.done;
-  if (justDone) {
+  // An evening can be counted the morning after. If a later day counts already, the streak has moved on without it.
+  const longer = justDone && !(keep.lastDoneDay && keep.lastDoneDay >= today);
+  if (longer) {
     const streak = keep.streak + 1;
     keep = { ...keep, streak, longestStreak: Math.max(keep.longestStreak, streak), lastDoneDay: today };
+  }
+  if (justDone) {
     gems.push({ reason: 'goal', ref: today, amount: GEMS.goal });
   }
 
@@ -156,7 +166,7 @@ export function learn(before: Keep, was: Day, today: string, add: { pieces: numb
     }
   }
 
-  const milestone = justDone && MILESTONES[keep.streak] ? keep.streak : null;
+  const milestone = longer && MILESTONES[keep.streak] ? keep.streak : null;
   if (milestone) gems.push({ reason: 'streak', ref: `${milestone}:${today}`, amount: MILESTONES[milestone] });
 
   const big = Math.max(6, day.goal * BIG_DAY);

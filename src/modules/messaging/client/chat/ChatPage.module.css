@@ -1,0 +1,31 @@
+.page { display: grid; grid-template-columns: 348px minmax(0, 1fr); width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; font-size: 15px; font-weight: 500; }
+.page h1 { font-family: var(--font-playfair-display), serif; font-weight: 600; letter-spacing: -0.015em; }
+.page h1 { color: inherit; }
+.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; box-shadow: none; }
+.page [data-bare-input]:focus-visible { outline: none; }
+.list { min-height: 0; }
+.pane { min-width: 0; min-height: 0; padding: 12px 12px 12px 0; }
+.today { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.panel { min-width: 0; min-height: 0; overflow-y: auto; }
+.page[data-panel] { grid-template-columns: 348px minmax(0, 1fr) 304px; }
+.shade { position: fixed; z-index: 20; inset: 0; background: rgb(8 20 61 / 40%); animation: fade 0.2s; }
+
+@media (max-width: 1179px) {
+  .page, .page[data-panel] { grid-template-columns: minmax(280px, 348px) minmax(0, 1fr); }
+  .panel { position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(340px, 100vw); background: #fbf7f0; animation: slide 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+}
+@media (max-width: 859px) {
+  .page, .page[data-panel] { display: block; }
+  .pane { display: none; padding: 0; }
+  .page[data-pane] .list { display: none; }
+  .page[data-pane] .pane { display: block; height: 100%; }
+}
+@media (max-width: 768px) {
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .page { visibility: visible; height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom, 0px)); }
+  .page[data-pane='chat'] { position: fixed; z-index: 30; top: var(--seen-top, 0); right: 0; left: 0; height: var(--seen-height, 100dvh); }
+  .page[data-pane='today'] { height: 100dvh; }
+  .panel { width: 100vw; }
+}
+@keyframes slide { from { transform: translateX(100%); } }
+@keyframes fade { from { opacity: 0; } }

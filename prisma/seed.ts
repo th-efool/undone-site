@@ -6,6 +6,7 @@
 // Dev learners sign in with their email and the shared test password below.
 import { prisma } from '../src/server/infrastructure/db/postgres/client';
 import { hashPassword } from '../src/server/infrastructure/auth/password';
+import { seedChat } from './seedChat';
 import { seedSocial } from './seedSocial';
 
 const PREFIX = 'dev_';
@@ -20,13 +21,13 @@ type CohortSpec = {
 };
 
 const USERS = [
-  { key: 'maya', name: 'Maya Fernandes', email: 'maya@undone.dev', username: 'maya', avatar: 'f', bio: 'ML engineer. Turns long lectures into short, sharp moments.' },
-  { key: 'arjun', name: 'Arjun Mehta', email: 'arjun@undone.dev', username: 'arjun', avatar: 'g', bio: 'Maths teacher who loves a good visual proof.' },
-  { key: 'lena', name: 'Lena Okafor', email: 'lena@undone.dev', username: 'lena', avatar: 'e', bio: 'Science writer. Curious about everything, expert in nothing.' },
-  { key: 'tom', name: 'Tom Becker', email: 'tom@undone.dev', username: 'tomb', avatar: 'b', bio: 'Backend dev learning AI one moment a day.' },
-  { key: 'nora', name: 'Nora Lindqvist', email: 'nora@undone.dev', username: 'nora', avatar: 'h', bio: 'Night nurse. Learns on the bus home.' },
+  { key: 'maya', name: 'Maya Fernandes', email: 'maya@undone.dev', username: 'maya', avatar: 'f', bio: 'Up before the kettle. Collects tide tables and bad puns.' },
+  { key: 'arjun', name: 'Arjun Mehta', email: 'arjun@undone.dev', username: 'arjun', avatar: 'g', bio: 'Always one jumper too many. Ask me about bread.' },
+  { key: 'lena', name: 'Lena Okafor', email: 'lena@undone.dev', username: 'lena', avatar: 'e', bio: 'Curious about everything, expert in nothing.' },
+  { key: 'tom', name: 'Tom Becker', email: 'tom@undone.dev', username: 'tomb', avatar: 'b', bio: 'Rides everywhere, arrives slightly damp.' },
+  { key: 'nora', name: 'Nora Lindqvist', email: 'nora@undone.dev', username: 'nora', avatar: 'h', bio: 'Awake when you are not. My dog runs the house.' },
   { key: 'kai', name: 'Kai Watanabe', email: 'kai@undone.dev', username: 'kai', avatar: 'c', bio: 'Has not missed a day since autumn and will tell you so.' },
-  { key: 'ines', name: 'Inês Duarte', email: 'ines@undone.dev', username: 'ines', avatar: 'n', bio: 'Architect. Two kids, one dog, ten minutes a day.' },
+  { key: 'ines', name: 'Inês Duarte', email: 'ines@undone.dev', username: 'ines', avatar: 'n', bio: 'Two kids, one dog, no quiet corner anywhere.' },
   { key: 'sam', name: 'Sam Osei', email: 'sam@undone.dev', username: 'sam', avatar: 'i', bio: 'Just moved in.' },
 ];
 
@@ -291,7 +292,8 @@ async function seed() {
     }
   }
 
-  await seedSocial(userIds, `${PREFIX}cohort_neural_nets`);
+  const cards = await seedSocial(userIds, `${PREFIX}cohort_neural_nets`);
+  await seedChat(userIds, cards);
 
   console.log(`Dev content ready: ${USERS.length + 1} users, ${COHORTS.length} cohorts, ${Object.values(lessonIdsByCohort).flat().length} lessons, ${moments} moments.`);
 }

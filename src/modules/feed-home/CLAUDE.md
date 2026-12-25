@@ -15,7 +15,6 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 - `src/app/(dashboard)/explore/**`
 - `src/app/api/feed/**`
 - `src/app/api/explore/**`
-- `src/app/api/community/**`
 - `src/app/api/people/**`
 
 ## Depends on

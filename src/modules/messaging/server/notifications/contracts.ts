@@ -4,7 +4,7 @@ export interface CreateNotificationInput {
   scopeType: 'channel' | 'conversation' | 'studyroom';
   scopeId: string;
   entityId?: string | null;
-  type: 'mention' | 'reply' | 'direct_message' | 'group_message';
+  type: 'mention' | 'reply' | 'direct_message' | 'group_message' | 'message_request' | 'group_invitation';
   title: string;
   body: string;
 }

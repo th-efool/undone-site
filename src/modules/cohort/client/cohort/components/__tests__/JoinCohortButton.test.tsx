@@ -30,7 +30,7 @@ describe('cohort join recovery', () => {
     expect(fetcher).toHaveBeenCalledOnce(); expect(fetcher.mock.calls[0]).toEqual(['/api/cohort/cohort-a/join', expect.objectContaining({ method: 'POST', credentials: 'include', signal: expect.any(AbortSignal) })]);
     complete(Response.json({ enrolled: true, chatEnabled: true, others: 4, friends: [{ id: 'm', name: 'Maya', image: null, member: true }] }));
     expect(await screen.findByText('Maya is in here too.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Say hi in the group chat' }).getAttribute('href')).toBe('/message?community=cohort-a');
+    expect(screen.getByRole('link', { name: 'Say hi in the group chat' }).getAttribute('href')).toBe('/social?cohort=cohort-a');
     expect(refresh).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());

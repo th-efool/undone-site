@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   BookOpen,
   Compass,
+  MessageCircle,
   FileText,
   Home,
   Play,
@@ -72,6 +73,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         icon: <Compass size={16} />,
         category: 'action',
         action: () => navigate('/explore'),
+      },
+      {
+        id: 'go-social',
+        title: 'Open Social',
+        subtitle: 'Your friends, today’s photo and your chats',
+        icon: <MessageCircle size={16} />,
+        category: 'action',
+        action: () => navigate('/social'),
       },
       {
         id: 'go-notes',

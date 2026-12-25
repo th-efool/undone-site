@@ -1,0 +1,44 @@
+.whole { transition: opacity 0.25s; }
+.whole[data-waits] { opacity: 0; }
+.card { position: relative; display: flex; overflow: hidden; box-sizing: border-box; width: min(400px, 100%); min-height: 148px; flex-direction: column; align-items: flex-start; padding: 16px 18px 18px; border-radius: 22px; background: #fff; color: #08143d; font: 500 15px/1.45 var(--font-manrope-next), system-ui, sans-serif; isolation: isolate; animation: come 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.card[data-tone='pink'] { background: #f3c6bd; }
+.card[data-tone='yellow'] { background: #ffd475; }
+.card[data-tone='sky'] { background: #bfdcf2; }
+.card[data-tone='blue'] { background: #1f2a8f; color: #fff; }
+.card :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.card[data-tone='blue'] :focus-visible { outline-color: #fff; }
+.card h3 { max-width: 100%; margin: 3px 0 0; color: inherit; font: 600 23px/1.2 var(--font-playfair-display), serif; font-variant-numeric: lining-nums; letter-spacing: -0.01em; overflow-wrap: anywhere; text-wrap: balance; }
+.card h3[data-long] { font-size: 20px; }
+.card p { margin: 6px 0 0; color: inherit; font: inherit; overflow-wrap: anywhere; }
+.card[data-side] > :is(small, h3, p) { max-width: calc(100% - 104px); }
+.card footer { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
+.card [data-ghost] { background: rgb(255 255 255 / 16%); }
+.card [data-ghost]:hover { background: rgb(255 255 255 / 28%); }
+/* A friend whose name has not loaded is "your friend". */
+.card > :is(small, h3, p)::first-letter, .sides b::first-letter { text-transform: uppercase; }
+.kicker { font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+.peek { position: absolute; z-index: -1; top: 24px; right: 10px; height: 285px; aspect-ratio: 460 / 850; margin-right: -26px; pointer-events: none; }
+.thing { position: absolute; z-index: -1; right: 18px; bottom: 14px; width: auto; max-width: 88px; max-height: 112px; pointer-events: none; }
+.wrapped { position: absolute; z-index: -1; right: 20px; bottom: 18px; width: 82px; pointer-events: none; }
+.wrapped g { transform-origin: 90% 45%; transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.card:has(footer button:hover) .wrapped g { transform: translateY(-5px) rotate(4deg); }
+
+.joy { position: absolute; z-index: -1; inset: 0 0 0 50%; }
+.sides { display: grid; width: 100%; gap: 9px; margin: 14px 0 2px; padding: 0; list-style: none; }
+.sides li { display: flex; align-items: center; gap: 12px; }
+.sides b { overflow: hidden; width: 62px; flex: none; font-size: 14.5px; text-overflow: ellipsis; white-space: nowrap; }
+.sides span { display: flex; flex: 1; gap: 6px; }
+.sides i { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; background: #e6e9f5; }
+.sides i[data-full] { background: #1f2a8f; }
+.sides i[data-bar] { overflow: hidden; width: 100%; height: 14px; border-radius: 7px; }
+.sides i[data-bar] i { display: block; height: 100%; border-radius: 7px; background: #1f2a8f; }
+
+.print { width: min(320px, 100%); padding: 6px 4px; transform: rotate(-1.2deg); animation: come 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+@keyframes come { from { opacity: 0; } }
+@media (max-width: 768px) {
+  .card :is(footer button) { min-height: 42px; }
+  /* Small enough to stand beside two buttons. */
+  .peek { top: auto; bottom: -62px; height: 190px; margin-right: -30px; }
+}
+@media (prefers-reduced-motion: reduce) { .card, .print { animation: none; } .wrapped g { transition: none; } }

@@ -60,10 +60,10 @@ describe('Overview Actions (ExpeditionProgressCard & QuestGuideCard)', () => {
     render(<QuestGuideCard creator={creator} cohortId="cohort-test-123" />);
 
     const link = screen.getByRole('link', { name: /message professor/i });
-    expect(link.getAttribute('href')).toBe('/message?community=cohort-test-123');
+    expect(link.getAttribute('href')).toBe('/social?cohort=cohort-test-123');
   });
 
-  it('renders link to /message in QuestGuideCard when cohortId is omitted', () => {
+  it('renders link to /social in QuestGuideCard when cohortId is omitted', () => {
     const creator = {
       id: 'cr-1',
       name: 'Dr. Jane',
@@ -76,6 +76,6 @@ describe('Overview Actions (ExpeditionProgressCard & QuestGuideCard)', () => {
     render(<QuestGuideCard creator={creator} />);
 
     const link = screen.getByRole('link', { name: /message guide/i });
-    expect(link.getAttribute('href')).toBe('/message');
+    expect(link.getAttribute('href')).toBe('/social');
   });
 });

@@ -17,10 +17,11 @@ export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
   '/play': 'dark',
   '/explore': 'light',
   '/home': 'light',
-  '/message': 'dark',
   '/notes': 'dark',
   '/studyroom': 'dark',
-  '/body-doubling': 'light',
+  '/u': 'light',
+  '/people': 'light',
+  '/social': 'light',
 };
 
 /**

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LiveSession } from '@/src/client/types/dashboard';
+import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import styles from './StudyRoomCard.module.css';
 
 export interface StudyRoomCardProps {
@@ -34,12 +35,12 @@ export const StudyRoomCard = React.memo(function StudyRoomCard({ session, varian
   const [thumbSrc, setThumbSrc] = useState(session.thumbnail || FALLBACK_THUMBNAIL);
 
   const handlePrefetch = () => {
-    router.prefetch('/message');
+    router.prefetch(SOCIAL_PATH);
   };
   if (isCompact) {
     return (
       <Link
-        href="/message"
+        href={SOCIAL_PATH}
         prefetch={false}
         onMouseEnter={handlePrefetch}
         onFocus={handlePrefetch}
@@ -95,7 +96,7 @@ export const StudyRoomCard = React.memo(function StudyRoomCard({ session, varian
 
   return (
     <Link
-      href="/message"
+      href={SOCIAL_PATH}
       prefetch={false}
       onMouseEnter={handlePrefetch}
       onFocus={handlePrefetch}

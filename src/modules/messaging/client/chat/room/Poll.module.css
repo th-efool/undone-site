@@ -1,0 +1,22 @@
+.poll { --line: var(--heard, #1f2a8f); display: block; width: min(330px, 66vw); padding: 3px 1px 0; }
+.question { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.poll small { display: block; opacity: 0.75; font-size: 12.5px; line-height: 1.6; }
+.poll ul { margin: 2px 0; }
+.option { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 41px; padding: 7px 0 11px; border-radius: 8px; color: inherit; font-size: 15.5px; line-height: 1.35; text-align: left; }
+.option:disabled { cursor: default; }
+.option i { display: grid; flex: none; width: 21px; height: 21px; border: 2px solid color-mix(in srgb, currentcolor 32%, transparent); border-radius: 50%; place-items: center; transition: background 0.15s, border-color 0.15s; }
+.option i[data-many] { border-radius: 7px; }
+.option:not(:disabled):hover i { border-color: var(--line); }
+.option[aria-pressed='true'] i, .option[data-right] i { border-color: var(--line); background: var(--line); color: var(--sign, #fff); }
+.option[data-right] { --line: #1c7a54; --sign: #fff; }
+.option[data-wrong] { --line: #b3261e; --sign: #fff; }
+.option svg { width: 13px; height: 13px; stroke-width: 3; }
+.option > span { flex: 1; overflow-wrap: anywhere; }
+.option > .who { display: flex; flex: none; --face: 18px; }
+.who img + img { margin-left: -6px; }
+.option u { min-width: 34px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; text-decoration: none; animation: come 0.3s; }
+.option s { position: absolute; right: 0; bottom: 3px; left: 31px; height: 4px; border-radius: 9px; background: var(--line); transform-origin: 0 50%; transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.why { margin: 4px 0; padding: 8px 12px; border-radius: 12px; background: var(--dent); font-size: 14px; line-height: 1.45; }
+.send { height: 36px; margin: 4px 0; padding: 0 18px; border-radius: 99px; background: var(--line); color: var(--sign, #fff); font-size: 14px; font-weight: 700; }
+@keyframes come { from { opacity: 0; } }
+@media (pointer: coarse) { .option { min-height: 48px; } .send { height: 44px; } }

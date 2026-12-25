@@ -4,7 +4,7 @@
 
 ## Hot Facts
 - Tables (`prisma/sql/social/social-foundation.sql`, applied by hand before a deploy): `SocialProfile`, `ActivityDay`, `Friendship`, `Nudge` (kind `NUDGE` or `CHEER`, one each a day per pair), `Pledge`, `PledgeMember`, `GemEntry`, `SocialEvent`, `Parcel` (kind `LEFT`, `CLAIM` or `OUTFIT`; one per sender, receiver, kind and `key`). `SocialEvent` holds what people pulled off: `STREAK`, `BIG_DAY`, `WON_BACK`, `FINISHED`, `PLEDGE`.
-- The app runs no timers against the database except the player's ping: every 45 s with company, every 4 min alone, never while paused or closed.
+- The app runs no timers against the database except two signs of life: the player's (`POST /api/social/sitting`, answers 204) and the one of a running clock.
 - The shared guest account takes part. Nobody becomes its friend without being asked, since many visitors use it at once.
 
 ## Rules (`shared/rules.ts`)
@@ -16,7 +16,7 @@
 | Photo | `ActivityDay.doneAt` and `.look` are written when the day becomes done, and make the past prints. A friend quiet for 5 days leaves the frame (new friends stay 5 days); at most 10 people. The backdrop is the viewer's own place |
 | Outfits | `shared/look.ts#ITEMS` says how each is earned; `load` works out what somebody owns, nothing is stored. Diver, cape, gramophone, lemon tree and llama only come from a friend |
 | Dressing a friend | Once per promise both kept: the friend wears it the next day and owns it from then on |
-| Leaving something | One a day per friend, only when my own day is done. Opens when theirs is, or after 2 days. The notification never says what it is |
+| Leaving something | One a day per friend, only when my own day is done. Opens when theirs is, or after a day. The notification never says what it is |
 | True or nonsense | One claim a day per friend, from `shared/claims.ts`. The first guess counts |
 | Excuse | Answers a nudge from the last 2 days. Always accepted |
 | Winning it back | Twice the goal that day, for free, or 40 gems per missing restore. At most 3 missed days |
@@ -25,9 +25,24 @@
 | Shared goal | Two people: minutes a day (5 of 7 days) or finishing a cohort together. Counted by itself |
 | Privacy | Friends only, both agree. Blocks end it. What somebody learns is never sent to a friend: no lesson, video or cohort names |
 
-## Learning next to somebody
-- `/play?with=<friendId>` (Join) mounts `shared/beside/Beside`, which posts to `/api/social/sitting`. `sitting.ts#sit` answers who is next to you and since when. The sheet shows the minutes side by side.
-- "Here" means a ping within `HERE_MS` (6 min). The friend is told once per visit (`VISIT_MS`, 3 h).
+## Doing something together, and today
+- Contract: `shared/cards.ts` (`Running`, `TogetherAction`, `Today`, `GroupToday`, `SocialCard`). Routes: `/api/social/together`, `/api/social/today`, `/api/social/today/<chatId>`.
+- `together.ts`: one clock at a time per person, 8 seats, joining until 2 minutes before the end, the end never moves. Every change holds the clock's row. With one friend, with a group, or open to all friends (nobody is told, it only shows on Today).
+- Nothing rings on the server: whoever asks first after `endsAt`, or the last one to finish, settles it once (`closedAt`). 10 minutes there get you into the photo without inventing pieces (`days.ts#showUp`, the day on which the tenth minute was full); friends who overlapped 5 minutes get a `SideBySide` day. Only `together.ts` writes `SideBySide`.
+- `days.ts` is the one place that makes a day count, for pieces and for showing up.
+- `cards.ts` puts nudges, flowers, presents, claims, promises, outfits and clocks into the chat of the two, in the same transaction as the row, and changes them later. A card can be read by both, so it never says what a present is or whether a claim is true.
+- In a group's photo, people who keep their days to themselves are only counted, never named or counted as in.
+- "Here" means a ping within `HERE_MS` (6 min, `sitting.ts`).
+
+## Following, profiles and badges
+- Tables (`prisma/sql/social/social-follows-and-badges.sql`): `Follow` is the truth (`acceptedAt` null: asked). A `Friendship` row exists exactly while both follow each other. Only `server/follows.ts` writes either, in one transaction with a lock per pair.
+- Contract: `shared/people.ts` (ties, audiences, limits, shapes). Routes under `src/app/api/people` go through `respond.ts` (sign-in, guest, origin, rate limits, plain errors). Null from the server means "nobody there", which is also what a blocked person gets.
+- `profile.ts` leaves hidden parts out on the server and names them in `hidden`. `?as=` shows the owner their page as others get it. Pages open by username or id, so `names.ts` never lets anybody claim an id.
+- Limits: 60 friends, 50 requests waiting, 50 follows a day (friend links count too), 10 reports an hour, 30 photos a day. The shared guest account can look but not act.
+- Unfollowing, removing, declining and blocking never tell anybody.
+- Badges: `shared/badges.ts` lists them; `server/badges.ts` works them out from what happened, after the answer and on the owner's own page. Tiers only go up.
+- Photos: GridFS bucket `people_photos`, a square JPEG or WebP of 64 to 1024 px, at most 600 KB, cropped in the browser. The address never changes, so it is cached for good; a new photo has a new address.
+- Raw SQL with a piece in it goes in whole; see "Raw queries with nested fragments" in `MEMORY/05_BUILD_TEST_AND_GOTCHAS.md`.
 
 ## Reaching people
 - `people.ts#tell` writes a notification (`scopeType: 'social'`) and sends web push. The menu dot reads `/api/social/pulse`.

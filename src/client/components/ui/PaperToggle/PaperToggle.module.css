@@ -1,0 +1,7 @@
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; color: #08143d; font-size: 15.5px; font-weight: 600; cursor: pointer; }
+.row small { display: block; margin-top: 1px; color: #5a6079; font-size: 13.5px; font-weight: 500; }
+.row input { flex: none; width: 46px; height: 28px; margin: 0; border: 0; border-radius: 99px; background: #c3c7d6 radial-gradient(circle 11px at 14px 50%, #fff 97%, transparent); appearance: none; cursor: pointer; transition: background-position 0.16s, background-color 0.16s; }
+.row input::before { content: none; }
+.row input:checked { background-color: #1f2a8f; background-position: 18px 0; background-repeat: no-repeat; }
+.row input:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.row:has(input:disabled) { opacity: 0.5; cursor: default; }

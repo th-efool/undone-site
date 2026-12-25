@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { Tooltip } from '@/src/client/components/ui/Tooltip';
+import { isIn } from './sidebar.data';
 import { SocialDot } from './SocialDot';
 
 import clsx from 'clsx';
@@ -25,7 +26,7 @@ export function SidebarItem({ href, label, icon: Icon, disabled = false }: Sideb
   const router = useRouter();
   const lastClickRef = useRef<number>(0);
 
-  const isActive = pathname === href || (href !== '/home' && pathname.startsWith(href));
+  const isActive = isIn(pathname, href);
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (disabled) {
@@ -70,7 +71,7 @@ export function SidebarItem({ href, label, icon: Icon, disabled = false }: Sideb
           size={22}
           strokeWidth={2}
         />
-        {href === '/body-doubling' && <SocialDot />}
+        {href === '/social' && <SocialDot />}
         <span className={styles.label}>{label}</span>
       </Link>
     </Tooltip>

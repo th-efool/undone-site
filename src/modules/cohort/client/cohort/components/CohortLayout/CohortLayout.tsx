@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import { SearchBar } from '@/src/client/components/global/SearchBar';
 import { isNativeApp } from '@/src/client/utils/isNative';
+import { cohortChatPath } from '@/src/modules/messaging/shared/chat';
 
 import type { Cohort, NavigationItem } from '../../models';
 import { CohortHero } from '../CohortHero/CohortHero';
@@ -73,7 +74,7 @@ export function CohortLayout({ cohort, navigationItems, isEnrolled = true, isLog
         <SearchBar className={styles.searchBar} />
 
         <Link
-          href={`/message?community=${cohort.id}`}
+          href={cohortChatPath(cohort.id)}
           className={styles.pillButton}
         >
           <MessageCircle size={17} strokeWidth={2.5} />

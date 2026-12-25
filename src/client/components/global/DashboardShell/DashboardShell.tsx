@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import type { PropsWithChildren } from 'react';
 import { usePathname } from 'next/navigation';
 
@@ -15,6 +15,7 @@ import { RoutePreserver } from './RoutePreserver';
 import dynamic from 'next/dynamic';
 import { CommandTriggerProvider, useCommandContext } from '../CommandPalette';
 import { RealtimeProvider } from '@/src/client/realtime';
+import { CornerClock } from '@/src/modules/social/shared/today/CornerClock';
 
 const CommandPalette = dynamic(
   () => import('../CommandPalette').then((mod) => mod.CommandPalette),
@@ -66,7 +67,8 @@ function DashboardInner({ children }: PropsWithChildren) {
   }, [onOpenChange]);
 
   return (
-    <RealtimeProvider userId={userId}>
+    // Only study rooms talk over the live connection; nobody else should hold one open.
+    <RealtimeProvider userId={pathname?.startsWith('/studyroom') ? userId : null}>
       <div
         data-theme={isDark ? "dark" : "light"}
         data-experience={experience}
@@ -89,6 +91,7 @@ function DashboardInner({ children }: PropsWithChildren) {
           <RoutePreserver>{children}</RoutePreserver>
         </div>
       </div>
+      {userId && <Suspense><CornerClock me={userId} /></Suspense>}
       {open && <CommandPalette open={open} onOpenChange={onOpenChange} />}
     </RealtimeProvider>
   );

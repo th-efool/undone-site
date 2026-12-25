@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { ToastContext } from '@/src/client/components/global/Toast/ToastProvider';
 
@@ -17,16 +17,13 @@ const noopToast = {
 
 export function useToast() {
   const context = useContext(ToastContext);
-
-  if (!context) {
-    // Graceful fallback for SSR / missing provider
-    return noopToast;
-  }
-
-  return {
-    ...context,
-    success: (message: string, duration?: number) => context.addToast({ type: 'success', message, duration }),
-    error: (message: string, duration?: number) => context.addToast({ type: 'error', message, duration }),
-    info: (message: string, duration?: number) => context.addToast({ type: 'info', message, duration }),
-  };
+  const addToast = context?.addToast;
+  // The same functions on every render, so effects may depend on them.
+  const say = useMemo(() => (addToast ? {
+    success: (message: string, duration?: number) => addToast({ type: 'success', message, duration }),
+    error: (message: string, duration?: number) => addToast({ type: 'error', message, duration }),
+    info: (message: string, duration?: number) => addToast({ type: 'info', message, duration }),
+  } : noopToast), [addToast]);
+  // Graceful fallback for SSR / missing provider
+  return context ? { ...context, ...say } : noopToast;
 }

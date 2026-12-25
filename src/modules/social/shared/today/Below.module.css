@@ -1,0 +1,29 @@
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.photos button { display: block; overflow: hidden; width: 100%; padding: 0 0 12px; border: 0; border-radius: 22px; background: #fff; color: #08143d; font-family: inherit; text-align: left; cursor: pointer; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.photos button:hover { transform: translateY(-3px); }
+.photos button:active { transform: none; }
+.photos button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.scene { display: block; height: 170px; margin-bottom: 11px; }
+.photos b, .photos small { display: block; overflow: hidden; padding: 0 18px; text-overflow: ellipsis; white-space: nowrap; }
+.photos b { font-size: 16px; font-weight: 700; }
+.photos small { color: #5a6079; font-size: 13.5px; }
+.older { align-self: center; }
+
+.outside h2 { margin: 14px 0; color: inherit; font: 600 26px/1.15 var(--font-playfair-display), serif; letter-spacing: -0.015em; }
+.outside ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px 14px; margin: 0; padding: 0; list-style: none; }
+.outside li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 14px 0 6px; border-radius: 22px; background: #fff; color: #08143d; }
+.outside li > button:first-child { flex: 1; min-width: 0; padding: 8px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.outside li > button:first-child:hover b { color: #1f2a8f; }
+.outside li > button:focus-visible { outline: 2px solid #1f2a8f; }
+.outside b, .outside small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outside b { font-size: 15.5px; }
+.outside small, .outside li > span { color: #5a6079; font-size: 13.5px; font-weight: 500; }
+
+@container today (max-width: 700px) {
+  /* The next one looks in from the side, so it is clear that there are more. */
+  .photos { display: flex; gap: 12px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); overflow-x: auto; scroll-padding-inline: var(--side); scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .photos::-webkit-scrollbar { display: none; }
+  .photos li { flex: 0 0 min(78%, 300px); scroll-snap-align: start; }
+  .photos li:only-child { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .photos button { transition: none; } }

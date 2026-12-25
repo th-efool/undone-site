@@ -1,0 +1,5 @@
+.today { display: grid; gap: 12px; padding: 9px 9px 12px; border-radius: 22px; background: #fff; color: #08143d; text-align: left; }
+.photo { overflow: hidden; height: 132px; border-radius: 15px; }
+.today p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 0 8px; color: #5a6079; font-size: 14px; }
+.today b { color: #08143d; font: 600 18px/1.2 var(--font-playfair-display), serif; }
+.today button { width: 100%; }

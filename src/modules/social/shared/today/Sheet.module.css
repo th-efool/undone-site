@@ -1,0 +1,29 @@
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.week i { display: grid; width: 34px; height: 34px; margin: 0 auto 6px; border-radius: 50%; background: #ece7db; place-items: center; }
+.week svg { width: 18px; height: 18px; stroke-width: 3; }
+.week li[data-state='done'] i { background: #1f2a8f; color: #fff; }
+.week li[data-state='kept'] i { background: #ffd475; }
+.week span { color: #5a6079; font-size: 12.5px; }
+
+.small { margin: 0 0 10px; color: inherit; font-size: 15px; font-weight: 700; }
+.goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.goals button, .choices button { padding: 13px 8px; border: 0; border-radius: 14px; background: #fff; }
+.goals button[aria-pressed='true'] { background: #1f2a8f; color: #fff; }
+.goals b, .goals small, .choices b, .choices small { display: block; }
+.goals b { font-size: 15.5px; }
+.goals small { margin-top: 2px; color: #5a6079; font-size: 13px; }
+.goals button[aria-pressed='true'] small { color: inherit; opacity: 0.85; }
+.choices { display: grid; gap: 10px; }
+.choices button { padding: 15px 18px; text-align: left; }
+.choices button:not(:disabled):hover { background: #ffe7b0; }
+.choices small { margin-top: 2px; color: #5a6079; font-size: 14px; }
+
+.rescue { display: grid; justify-items: center; gap: 14px; padding: 8px 0 4px; text-align: center; }
+.rescue > svg { width: 56px; height: 56px; fill: #a9d3f5; stroke: #1f4f8f; stroke-width: 1.4; transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.6s; }
+.rescue > svg[data-used] { opacity: 0; transform: translateY(-34px) scale(0.5); }
+.rescue p { max-width: 34ch; }
+.rescue button:last-child { justify-self: center; }
+
+@media (prefers-reduced-motion: reduce) { .rescue > svg { transition: none; } }
+.own { width: 100%; box-sizing: border-box; padding: 16px 18px; border: 0; border-radius: 18px; background: #fff; color: #08143d; font-size: 17px; line-height: 1.45; resize: none; }

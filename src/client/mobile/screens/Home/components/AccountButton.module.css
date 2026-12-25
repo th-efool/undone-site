@@ -24,7 +24,7 @@
   font-weight: 600;
 }
 
-.logOut {
+.item {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -37,10 +37,15 @@
   color: #08143d;
   font-size: 16px;
   font-weight: 600;
+  text-decoration: none;
+}
+
+.item + .item {
+  margin-top: 10px;
 }
 
 .account:focus-visible,
-.logOut:focus-visible {
+.item:focus-visible {
   outline: 2px solid #1f2a8f;
   outline-offset: 2px;
 }
