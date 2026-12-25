@@ -12,8 +12,7 @@ const f = vi.hoisted(() => {
 
   return {
     auth: vi.fn(),
-    lessonFindFirst: vi.fn(),
-    lessonFindMany: vi.fn(),
+    findPieces: vi.fn(),
     recordProgress: vi.fn(),
     recordProgressBatch: vi.fn(),
     ProgressStorageError,
@@ -29,10 +28,7 @@ vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
-    lesson: {
-      findFirst: (...args: unknown[]) => f.lessonFindFirst(...args),
-      findMany: (...args: unknown[]) => f.lessonFindMany(...args),
-    },
+    $queryRaw: (...args: unknown[]) => f.findPieces(...args),
   },
 }));
 
@@ -48,6 +44,8 @@ vi.mock('@/src/modules/social/server/activity', () => ({ recordLearning: (...arg
 vi.mock('@/src/modules/social/server/session', () => ({ timeZoneOf: async () => 'Asia/Kolkata' }));
 
 import { POST } from '../route';
+
+const piece = (chunkId: string) => ({ cohortId: 'co1', lessonId: 'l1', chunkId });
 
 const makeRequest = (body: unknown) =>
   new Request('http://localhost:3000/api/progress/chunk', {
@@ -86,9 +84,7 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('returns 404 if chunk does not exist on lesson', async () => {
-      f.lessonFindFirst.mockResolvedValue({
-        chunks: [{ id: 'other-chunk' }],
-      });
+      f.findPieces.mockResolvedValue([]);
 
       const res = await POST(
         makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 10, totalSeconds: 100 })
@@ -98,9 +94,7 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('calls ChunkProgressService.recordProgress and returns progress object on success', async () => {
-      f.lessonFindFirst.mockResolvedValue({
-        chunks: [{ id: 'c1' }],
-      });
+      f.findPieces.mockResolvedValue([piece('c1')]);
       f.recordProgress.mockResolvedValue({ firstTime: false, progress: {
         chunkId: 'c1',
         status: 'IN_PROGRESS',
@@ -129,7 +123,7 @@ describe('POST /api/progress/chunk', () => {
   describe('today’s light', () => {
     const finish = () => POST(makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 9000, totalSeconds: 9000 }));
     beforeEach(() => {
-      f.lessonFindFirst.mockResolvedValue({ chunks: [{ id: 'c1' }] });
+      f.findPieces.mockResolvedValue([piece('c1')]);
       f.recordProgress.mockResolvedValue({ firstTime: true, progress: { chunkId: 'c1', status: 'COMPLETED' } });
     });
 
@@ -145,6 +139,19 @@ describe('POST /api/progress/chunk', () => {
       const response = await finish();
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ success: true, day: null });
+    });
+
+    it('says what ended, next to the day', async () => {
+      f.recordLearning.mockResolvedValue({ justDone: false, streak: 2, left: 1, message: null, ended: { seasonId: 's1', cohort: true } });
+      expect(await (await finish()).json()).toMatchObject({ day: { justDone: false, streak: 2, left: 1, message: null }, ended: { seasonId: 's1', cohort: true } });
+    });
+
+    it('stores what was really seen, within bounds, and never refuses a finish over it', async () => {
+      const send = (seen: object) => POST(makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 100, totalSeconds: 100, forceStatus: 'COMPLETED', ...seen }));
+      await send({ sec: 4000, pos: 120.4, back: 99, backAt: 31.6, tap: true });
+      expect(f.recordProgress).toHaveBeenLastCalledWith(expect.objectContaining({ watchedSeconds: 100, sec: 300, pos: 100, back: 20, backAt: 32, tap: true }));
+      expect((await send({ sec: 'many', pos: null })).status).toBe(200);
+      expect(f.recordProgress.mock.lastCall![0]).not.toHaveProperty('sec');
     });
 
     it('counts for the guest account too', async () => {
@@ -171,13 +178,7 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('supports updates field as alias for batch', async () => {
-      f.lessonFindMany.mockResolvedValue([
-        {
-          id: 'l1',
-          chunks: [{ id: 'c1' }],
-          season: { cohortId: 'co1' },
-        },
-      ]);
+      f.findPieces.mockResolvedValue([piece('c1')]);
       f.recordProgressBatch.mockResolvedValue({
         count: 1,
         completedIds: [],
@@ -215,15 +216,9 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('rejects batch with 404 and performs no writes if any item is inaccessible or nonexistent', async () => {
-      // Cohort database only returns l1 in co1 with c1
+      // Only c1 of l1 in co1 is known.
       // c2 is not in lesson chunks, and l2 is in an inaccessible cohort
-      f.lessonFindMany.mockResolvedValue([
-        {
-          id: 'l1',
-          chunks: [{ id: 'c1' }],
-          season: { cohortId: 'co1' },
-        },
-      ]);
+      f.findPieces.mockResolvedValue([piece('c1')]);
 
       const res = await POST(
         makeRequest({
@@ -242,13 +237,7 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('persists all items when all batch items are accessible and valid', async () => {
-      f.lessonFindMany.mockResolvedValue([
-        {
-          id: 'l1',
-          chunks: [{ id: 'c1' }, { id: 'c2' }],
-          season: { cohortId: 'co1' },
-        },
-      ]);
+      f.findPieces.mockResolvedValue([piece('c1'), piece('c2')]);
       f.recordProgressBatch.mockResolvedValue({
         count: 2,
         completedIds: ['c1'],
@@ -276,7 +265,7 @@ describe('POST /api/progress/chunk', () => {
         day,
       });
       // Only the piece finished for the first time counts towards today.
-      expect(f.recordLearning).toHaveBeenCalledExactlyOnceWith({ userId: 'user-1', timeZone: 'Asia/Kolkata', cohortId: 'co1', pieces: 1, seconds: 100 });
+      expect(f.recordLearning).toHaveBeenCalledExactlyOnceWith({ userId: 'user-1', timeZone: 'Asia/Kolkata', cohortId: 'co1', chunkIds: ['c1'], pieces: 1, seconds: 100 });
       expect(f.recordProgressBatch).toHaveBeenCalledWith([
         {
           userId: 'user-1',
@@ -314,7 +303,7 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('returns 503 with Cache-Control: no-store when ProgressStorageError is thrown', async () => {
-      f.lessonFindFirst.mockResolvedValue({ chunks: [{ id: 'c1' }] });
+      f.findPieces.mockResolvedValue([piece('c1')]);
       f.recordProgress.mockRejectedValue(new ProgressStorageError('DB down'));
 
       const res = await POST(
@@ -328,7 +317,6 @@ describe('POST /api/progress/chunk', () => {
     });
 
     it('handles empty batch array without error', async () => {
-      f.lessonFindMany.mockResolvedValue([]);
       f.recordProgressBatch.mockResolvedValue({ count: 0, completedIds: [] });
 
       const res = await POST(makeRequest({ batch: [] }));

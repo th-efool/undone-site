@@ -199,7 +199,8 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
   const recentlyCompleted: CompletedCourse[] = [];
   const continueLater: PausedCohort[] = [];
   const now = new Date();
-  const records: ProgressRecord[] = Array.from(progressMap.values());
+  // A piece somebody swiped away is no learning, so it moves nothing here.
+  const records: ProgressRecord[] = Array.from(progressMap.values()).filter((record) => record.status !== 'SKIPPED');
   const lastTouched = lastTouchedByCohort(records);
   const journeyCohorts: JourneyCohort[] = [];
   let finishedLessons = 0;

@@ -91,6 +91,17 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - **Fixed realtime FK bug (pre-existing).** `RealtimeDelivery.eventId` → `RealtimeEvent.id`, but studyroom wrote the UUID `eventId`, so every studyroom emit (join/leave/kick/ban/governance/sprint/env/session) failed in Postgres. Every studyroom `realtimeEvent.create` now sets `id` = `eventId` (`room-change.ts` too). Guard: `__tests__/realtime-event-identity.test.ts`.
 - **Live E2E:** `STUDYROOM_LIVE_E2E=1 node --conditions=react-server --import tsx --import ./scripts/register-root-environment.mjs scripts/studyroom/live-e2e.ts`. It runs 30 checks (private/invite, rotate, roles, ban/kick, concurrent last-seat race, succession, last-leave) and deletes its rows; it passed 30/30. Centrifugo delivery to browsers is still not exercised (no local Centrifugo/worker); events are verified as written to the outbox.
 
+## Cohort events
+
+- An event is a room with `startsAt` and `endsAt` in a cohort; nothing else is stored but who said they would come (`RoomGoing`). Server: `server/studyroom/events.service.ts`. Client and contract: `shared/events/` (`Events`, `OpenNow`, `EventButton`; query key `['cohort-events', cohortId]`).
+- Routes: `GET/POST /api/cohort/<id>/events`, `PUT {going}` and `DELETE /api/cohort/<id>/events/<roomId>`. Home gets its line from `GET /api/studyroom?...&events`.
+- Any member plans one (not the shared guest): up to 30 days ahead, 2 upcoming per cohort, none within 10 minutes of another of theirs. `createRoomIn(..., event)` is the only way to set the times; the ordinary create route cannot.
+- Doors: `studyroom.policy.ts` lets people in from 10 minutes before the start until the end (`EVENT_NOT_OPEN`, `EVENT_OVER`); whoever is inside at the end stays. `room-access.ts#listedNow` keeps every other event off all room lists. An event that is over and empty is closed when somebody loads the cohort's events. It never reopens, and its listing cannot change. A block hides host and event from each other, and the room with it.
+- Timer: `sprint.service.ts#joinEventSprint`, called when a sprint is read. The first one there from `startsAt` on starts it, everybody in the room is on it, it ends at `endsAt`; stopped by a host it stays stopped. Nobody can start a sprint before the event starts.
+- Day: `countPresence` on lease renewal. Ten unbroken minutes from the start (a gap longer than the 90 s lease begins again) count through `social/server/days.ts#showUp`.
+- Messages: planning puts one silent `event` card in the cohort's chat, if it has one; calling it off marks the card. The first join tells whoever said they would come and is not there, once (`tellFirstIsIn`).
+- Tests: `server/studyroom/__tests__/events.test.ts` (Postgres in the process), `shared/events/__tests__/Events.test.tsx`.
+
 ## Client UI (one responsive stage, phone breakpoint 768px)
 
 UI = `client/studyroom/`. There is no separate phone component.

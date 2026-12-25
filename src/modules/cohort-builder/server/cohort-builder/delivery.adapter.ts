@@ -97,6 +97,7 @@ export function buildPrismaCohortCreateInput(
       totalLessons: delivery.metadata.totalLessons,
       totalEstimatedMinutes: delivery.metadata.totalEstimatedMinutes,
       deliveryVersion: 1,
+      levelSet: delivery.cohort.levelSet,
       seo: delivery.cohort.seo ?? null,
     } as Prisma.InputJsonValue,
     members: {
@@ -139,7 +140,7 @@ export function buildPrismaCohortCreateInput(
             order: lessonOrder,
             lessonType: lesson.lessonType,
             isPublished: true,
-            thumbnailUrl: lesson.thumbnailUrl || (lesson.videoId ? `https://i.ytimg.com/vi/${lesson.videoId}/hqdefault.jpg` : undefined),
+            thumbnailUrl: lesson.thumbnailUrl || (lesson.videoId ? `https://i.ytimg.com/vi/${lesson.videoId}/mqdefault.jpg` : undefined),
             videoId: lesson.videoId,
             videoUrl: lesson.videoUrl,
             sourceUrl: lesson.sourceUrl || (lesson.videoId ? `https://www.youtube.com/watch?v=${lesson.videoId}` : `/cohort/${delivery.cohort.id}?lesson=${lesson.lessonId}`),
@@ -206,10 +207,14 @@ export async function materializeLearnerCohort(
         data: {
           visibility: 'PUBLIC',
           isPublished: true,
+          // Same content hash, so this only corrects rows released before level and outcomes were published.
+          difficulty: delivery.cohort.difficulty,
+          learningOutcomes: delivery.cohort.learningOutcomes,
           creationSettings: {
             ...(existing.creationSettings as Record<string, unknown>),
             mode: 'public_publish',
             promotedAt: now.toISOString(),
+            levelSet: delivery.cohort.levelSet,
             seo: delivery.cohort.seo ?? null,
           } as Prisma.InputJsonValue,
         },

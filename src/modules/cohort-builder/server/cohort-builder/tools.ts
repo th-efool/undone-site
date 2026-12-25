@@ -310,10 +310,11 @@ export function createCohortAiTools(deps: CohortAiToolsDeps) {
     }),
 
     edit_presentation: tool({
-      description: 'Update the cohort title, description, learning outcomes or prerequisites. Use set_audience for the target persona.',
+      description: 'Update the cohort title, description, level, learning outcomes or prerequisites. Set difficulty only when the user stated or agreed to a level; null clears it. Use set_audience for the target persona.',
       inputSchema: z.object({
         title: z.string().trim().min(1).max(2_000).optional(),
         description: z.string().trim().max(4_000).optional(),
+        difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).nullable().optional(),
         learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
         requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
       }).refine(input => Object.keys(input).length > 0, 'Presentation edit needs a field'),

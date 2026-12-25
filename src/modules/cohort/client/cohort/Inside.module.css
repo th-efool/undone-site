@@ -1,0 +1,6 @@
+.inside { margin-top: 22px; }
+.line { margin: 32px 0; color: #5a6079; font-size: 15px; }
+.waiting { height: 220px; margin-top: 22px; border-radius: 20px; background: rgba(8, 20, 61, 0.05); animation: breathe 1.5s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: 0.5; } }
+@media (max-width: 768px) { .inside { margin-top: 16px; } }
+@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }

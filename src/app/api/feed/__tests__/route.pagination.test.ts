@@ -6,13 +6,14 @@ const f = vi.hoisted(() => ({
   auth: vi.fn(),
   lessons: vi.fn(),
   lessonAggregate: vi.fn(),
+  lessonGroupBy: vi.fn(),
   progress: vi.fn(),
   generate: vi.fn(),
 }));
 
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
-  prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate } },
+  prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate, groupBy: f.lessonGroupBy } },
 }));
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ChunkProgressService: { getUserProgressMap: f.progress },
@@ -25,6 +26,7 @@ import { resetFeedCatalogCache } from '@/src/modules/feed-home/server/feed/feedC
 beforeEach(() => {
   vi.resetAllMocks();
   resetFeedCatalogCache();
+  f.lessonGroupBy.mockResolvedValue([{ seasonId: 'season-1', _count: { _all: 1 }, _max: { updatedAt: new Date(0) } }]);
   f.auth.mockResolvedValue(null);
   f.lessons.mockResolvedValue([]);
   f.lessonAggregate.mockResolvedValue({

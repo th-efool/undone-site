@@ -44,8 +44,6 @@ export function matchesFilter(state: NotesStateEntity, item: NoteDocument | Note
   if (state.filter === 'favorites')
     return Boolean(item.favorite || ('notebookId' in item && Boolean(notebookFor(state, item)?.favorite)));
   if (state.filter === 'recent') return isRecent(item);
-  if (state.filter === 'shared')
-    return Boolean(item.shared || ('publicLink' in item && Boolean(item.publicLink || item.sharedWith?.length)));
   return true;
 }
 
@@ -84,6 +82,5 @@ export const filterLabels: Record<NotesFilter, string> = {
   all: 'All notes',
   favorites: 'Favorites',
   recent: 'Recently edited',
-  shared: 'Shared with me',
   archived: 'Archive',
 };

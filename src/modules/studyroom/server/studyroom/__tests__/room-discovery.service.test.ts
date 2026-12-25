@@ -66,11 +66,11 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               { cohortId: null },
-            ],
+            ]),
           },
         })
       );
@@ -112,7 +112,7 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               {
@@ -121,7 +121,7 @@ describe('roomDiscoveryService', () => {
                   { cohortId: { in: ['cohort-101'] } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );
@@ -168,14 +168,14 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               {
                 OR: [
                   { ownerId: 'user-me' },
                   { controllers: { some: { userId: 'user-me' } } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );
@@ -190,7 +190,7 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               { cohortId: null },
@@ -200,7 +200,7 @@ describe('roomDiscoveryService', () => {
                   { description: { contains: 'calculus', mode: 'insensitive' } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );

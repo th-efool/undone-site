@@ -26,7 +26,10 @@ export type RoomEligibilityReason =
   | 'NOT_AUTHENTICATED'
   | 'DRAFT_RESTRICTED'
   | 'GUEST_RESTRICTED'
-  | 'INVITE_REQUIRED';
+  | 'INVITE_REQUIRED'
+  /** A cohort event whose doors are still shut, or whose time is up. */
+  | 'EVENT_NOT_OPEN'
+  | 'EVENT_OVER';
 
 export type RestrictionAction = 'REMOVE' | 'BAN';
 export type TransferStatus = 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
@@ -262,6 +265,8 @@ export interface RoomBootstrapResponse {
     ownerName: string | null;
     ownerUsername: string | null;
     createdAt: string;
+    /** Only for a cohort event. */
+    startsAt?: string;
   };
   viewer: {
     userId: string | null;

@@ -8,6 +8,7 @@ import type { UseNotesResult } from '../hooks/useNotes';
 import { useCanvasPreview, type CreateKind, type NotesList } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
 import { countLabel, notebookTone, timeAgo } from '../notes.utils';
+import { isShared, useSharing } from '../../sharing/noteSharing';
 import { menuAt, type MenuAt } from './Menu';
 import { NotebookMark } from './NotebookMark';
 import { startNoteDrag } from './Sidebar';
@@ -17,7 +18,6 @@ import styles from './Library.module.css';
 const EMPTY = {
   notebook: ['Nothing here yet', 'Start a note or a board for this notebook.'],
   favorites: ['No favorites yet', 'Right-click a note or notebook to add it here.'],
-  shared: ['Nothing shared yet', 'Shared notes show up here.'],
   archived: ['Trash is empty', 'Notes you move to trash wait here until you restore or delete them.'],
 };
 
@@ -34,6 +34,7 @@ function NoteCard({ note, notebookTitle, userId, wide = false, onOpen, onMenu }:
   const ref = useRef<HTMLLIElement>(null);
   const [seen, setSeen] = useState(false);
   const preview = useCanvasPreview(note, seen, userId);
+  const shared = isShared(useSharing().notes.get(note.id));
 
   // A drawing is read only once its card is near the screen.
   useEffect(() => {
@@ -71,7 +72,7 @@ function NoteCard({ note, notebookTitle, userId, wide = false, onOpen, onMenu }:
             {note.title || 'Untitled Note'}
             {note.favorite && <Star size={13} fill="currentColor" aria-label="Favorite" />}
           </span>
-          <span className={styles.cardMeta}>{[notebookTitle, edited].filter(Boolean).join(' · ')}</span>
+          <span className={styles.cardMeta}>{[notebookTitle, edited, shared && 'Shared'].filter(Boolean).join(' · ')}</span>
         </span>
       </button>
       <button

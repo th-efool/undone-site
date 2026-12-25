@@ -31,7 +31,6 @@ export interface FreezeOptions {
   workspaceRevision: number;
   mode: 'private_activation' | 'public_publish';
   cohortId?: string;
-  difficulty?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
   language?: string;
 }
 
@@ -155,7 +154,6 @@ export function freezeCohortCandidate(
     cohortId,
     contentHash: snapshotHash,
     mode: options.mode,
-    difficulty: options.difficulty,
     language: options.language,
   });
 

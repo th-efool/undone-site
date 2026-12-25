@@ -34,7 +34,6 @@ function isNotebookUnchanged(
     existing.color === incoming.color &&
     existing.icon === incoming.icon &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
-    Boolean(existing.shared) === Boolean(incoming.shared) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     Boolean(existing.collapsed) === Boolean(incoming.collapsed) &&
     (existing.order ?? 0) === (incoming.order ?? 0)
@@ -50,7 +49,6 @@ function isNoteMetadataUnchanged(
     existing.notebookId === incoming.notebookId &&
     (existing.order ?? 0) === (incoming.order ?? 0) &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
-    Boolean(existing.shared) === Boolean(incoming.shared) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     canonicalJsonStringify(existing.tags || []) === canonicalJsonStringify(incoming.tags || [])
   );
@@ -259,7 +257,6 @@ export class NotesRepository {
         color: nb.color,
         icon: nb.icon,
         favorite: nb.favorite ?? false,
-        shared: nb.shared ?? false,
         archived: nb.archived ?? false,
         collapsed: nb.collapsed ?? false,
         order: nb.order ?? 0,
@@ -286,7 +283,6 @@ export class NotesRepository {
               updatedAt: resolveMonotonicUpdatedAt(existingNote.updatedAt, note.updatedAt),
               tags: note.tags || [],
               favorite: note.favorite ?? false,
-              shared: note.shared ?? false,
               archived: note.archived ?? false,
             },
           }));
@@ -337,10 +333,8 @@ export class NotesRepository {
             createdAt: existingNote?.createdAt || note.createdAt || new Date().toISOString(),
             updatedAt: resolveMonotonicUpdatedAt(existingNote?.updatedAt, note.updatedAt),
             ownerId: note.ownerId,
-            permission: note.permission,
             tags: note.tags || [],
             favorite: note.favorite ?? false,
-            shared: note.shared ?? false,
             archived: note.archived ?? false,
             contentType: 'kanban',
             kanbanData: nextKanbanData,

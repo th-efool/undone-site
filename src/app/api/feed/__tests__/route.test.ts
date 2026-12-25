@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 vi.mock('server-only', () => ({}));
-const f = vi.hoisted(() => ({ auth: vi.fn(), lessons: vi.fn(), lessonAggregate: vi.fn(), progress: vi.fn(), generate: vi.fn(), mongoConnect: vi.fn(), cohortConfigFind: vi.fn() }));
+const f = vi.hoisted(() => ({ auth: vi.fn(), lessons: vi.fn(), lessonAggregate: vi.fn(), lessonGroupBy: vi.fn(), progress: vi.fn(), generate: vi.fn(), mongoConnect: vi.fn(), cohortConfigFind: vi.fn() }));
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: f.auth }));
-vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate } } }));
+vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { lesson: { findMany: f.lessons, aggregate: f.lessonAggregate, groupBy: f.lessonGroupBy } } }));
 vi.mock('@/src/server/infrastructure/db/mongodb/client', () => ({ connectToMongoDB: f.mongoConnect }));
 vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
   UserCohortConfig: { find: () => ({ lean: () => ({ exec: () => f.cohortConfigFind() }) }) },
@@ -27,6 +27,7 @@ const lessons = [{ id: 'lesson', title: 'Reading', order: 1, thumbnailUrl: null,
   chunks: [{ id: 'one', text: 'Retained text one.', durationSeconds: 10 }, { id: 'two', text: 'Retained text two.', durationSeconds: 12 }] }];
 const request = (query = '') => new NextRequest(`http://localhost/api/feed${query}`);
 beforeEach(() => { vi.resetAllMocks(); resetFeedCatalogCache(); f.auth.mockResolvedValue({ user: { id: 'user' } }); f.lessons.mockResolvedValue(lessons);
+  f.lessonGroupBy.mockResolvedValue([{ seasonId: 'season', _count: { _all: 1 }, _max: { updatedAt: new Date(0) } }]);
   f.lessonAggregate.mockResolvedValue({ _count: { _all: 1 }, _max: { updatedAt: new Date('2026-12-01T00:00:00Z') } });
   f.mongoConnect.mockResolvedValue(undefined);
   f.cohortConfigFind.mockResolvedValue([]);
@@ -119,6 +120,15 @@ describe('owned and public feed boundary', () => {
     expect(f.generate.mock.calls[0][0].allChunks).toHaveLength(2);
     expect(warning).toHaveBeenCalledWith('[feed] Unavailable retained deliveries', [{ lessonId: 'damaged', cohortId: 'cohort', reason: 'INVALID_CHUNKS' }]);
     expect(JSON.stringify(warning.mock.calls)).not.toContain('private retained text');
+  });
+  it('takes when a cohort was last learned from the pieces, and from its settings only without any', async () => {
+    f.cohortConfigFind.mockResolvedValue([{ cohortId: 'cohort', updatedAt: new Date('2026-12-20T00:00:00Z') }]);
+    await GET(request());
+    expect(f.generate.mock.calls[0][0].cohortStates[0].lastActiveAt).toBe('2026-12-20T00:00:00.000Z');
+    f.progress.mockResolvedValue(new Map([['one', { lessonId: 'lesson', cohortId: 'cohort', status: 'IN_PROGRESS', sec: 6, pos: 7, totalSeconds: 10, lastWatchedAt: new Date('2026-12-01T00:00:00Z') }]]));
+    await GET(request());
+    expect(f.generate.mock.calls[1][0].cohortStates[0].lastActiveAt).toBe('2026-12-01T00:00:00.000Z');
+    expect(f.generate.mock.calls[1][0].chunkProgress.one).toMatchObject({ status: 'in-progress', sec: 6, pos: 7, lastWatchedAt: '2026-12-01T00:00:00.000Z' });
   });
   it('preserves timezone offset behavior within valid timezone bounds', async () => {
     const now = Date.now(); await GET(request('?timezoneOffset=120'));

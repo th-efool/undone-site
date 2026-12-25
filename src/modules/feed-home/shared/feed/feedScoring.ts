@@ -115,3 +115,73 @@ export function isEligibleForAutoCompletion(
 
   return remainingSeconds <= thresholdSeconds || percentWatched >= 0.85;
 }
+
+const DAY_MS = 86_400_000;
+/** So many pieces with real seconds before their lengths say anything about somebody. */
+const LENGTH_EVIDENCE = 5;
+
+export interface FeedHistory {
+  /** When each cohort was last watched, in ms. */
+  lastSeen: Map<string, number>;
+  /** The first unfinished piece of every cohort they have watched something in. */
+  nextUp: Set<string>;
+  /** Mean natural log of the lengths they finish. */
+  usualLength?: number;
+}
+
+/** What the saved rows say about somebody. Null without any: then the feed is what it always was. */
+export function readHistory(chunks: FeedChunkInput[], progress: Record<string, ChunkProgress>): FeedHistory | null {
+  const rows = Object.values(progress);
+  if (!rows.length) return null;
+  const lastSeen = new Map<string, number>();
+  for (const row of rows) {
+    const at = Date.parse(row.lastWatchedAt ?? '');
+    if (at > (lastSeen.get(row.cohortId) ?? 0)) lastSeen.set(row.cohortId, at);
+  }
+
+  const next = new Map<string, FeedChunkInput>();
+  const place = (chunk: FeedChunkInput) => [chunk.seasonOrder, chunk.lessonOrder, chunk.chunkOrder];
+  for (const chunk of chunks) {
+    if (!lastSeen.has(chunk.cohortId) || progress[chunk.chunkId]?.status === 'completed') continue;
+    const best = next.get(chunk.cohortId);
+    const difference = best ? place(chunk).map((value, index) => value - place(best)[index]).find((value) => value !== 0) ?? 0 : -1;
+    if (difference < 0) next.set(chunk.cohortId, chunk);
+  }
+
+  const measured = rows.filter((row) => (row.sec ?? 0) > 0 && row.totalSeconds > 0);
+  const lengths = measured.filter((row) => row.status === 'completed').map((row) => Math.log(row.totalSeconds));
+  return {
+    lastSeen,
+    nextUp: new Set([...next.values()].map((chunk) => chunk.chunkId)),
+    ...(measured.length >= LENGTH_EVIDENCE && lengths.length > 0 && { usualLength: lengths.reduce((sum, value) => sum + value, 0) / lengths.length }),
+  };
+}
+
+/** What somebody did with this piece and its cohort before, between -1.5 and +1.2. */
+export function historyScore(chunk: FeedChunkInput, progress: ChunkProgress | undefined, history: FeedHistory | null, now: Date): number {
+  if (!history) return 0;
+  const daysSince = (at: number) => Math.max(0, now.getTime() - at) / DAY_MS;
+  let score = 0;
+
+  const seen = history.lastSeen.get(chunk.cohortId);
+  if (seen !== undefined && history.nextUp.has(chunk.chunkId)) score += 0.8 * Math.exp(-daysSince(seen) / 7);
+
+  if (progress?.status === 'in-progress') {
+    score += 0.3 + 0.5 * Math.min(1, Math.max(progress.pos ?? 0, progress.watchedSeconds) / Math.max(1, progress.totalSeconds));
+  } else if (progress?.status === 'skipped') {
+    score -= 1.5 * Math.exp(-daysSince(Date.parse(progress.lastWatchedAt ?? '') || now.getTime()) / 3);
+  }
+
+  const length = chunk.endSeconds - chunk.startSeconds;
+  if (history.usualLength !== undefined && length > 0) {
+    // From +0.25 at their usual length down to -0.25 for something several times shorter or longer.
+    score += 0.5 * Math.exp(-((Math.log(length) - history.usualLength) ** 2)) - 0.25;
+  }
+  return Math.max(-1.5, Math.min(1.2, score));
+}
+
+/** A piece goes on where it was left, unless that was right at the start or almost at the end. */
+export function resumeSecond(chunk: FeedChunkInput, progress: ChunkProgress | undefined): number | undefined {
+  const pos = progress?.status === 'in-progress' ? progress.pos ?? 0 : 0;
+  return chunk.lessonType === 'video' && pos >= 10 && pos <= (chunk.endSeconds - chunk.startSeconds) * 0.85 ? pos : undefined;
+}

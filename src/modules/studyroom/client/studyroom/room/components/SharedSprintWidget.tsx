@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import type { UseRoomSprintReturn } from '../../hooks/useRoomSprint';
+import { timeText } from '@/src/modules/studyroom/shared/events/times';
+import { useNow } from '../../hooks/useNow';
 import { formatClock } from '../../utils/formatTime';
 import ui from '../../components/ui.module.css';
 import styles from './SharedSprintWidget.module.css';
@@ -26,11 +28,15 @@ export function SharedSprintWidget({ sprintHook }: SharedSprintWidgetProps) {
     stopSprint,
     joinSprint,
     leaveSprint,
+    startsAt,
   } = sprintHook;
+  const now = useNow(15_000);
   const [minutes, setMinutes] = useState<number>(25);
   useFailureToast(actionError, 'Could not confirm the sprint action. Check its current state before retrying.', 'RoomSprint');
 
   const isPaused = sprint?.status === 'PAUSED';
+
+  if (startsAt && Date.parse(startsAt) > now) return <p className={ui.note}>Starts at {timeText(startsAt)}, for everybody here.</p>;
 
   if (!sprint || (sprint.status !== 'ACTIVE' && !isPaused)) {
     return (

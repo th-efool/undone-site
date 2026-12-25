@@ -14,8 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-23: Home's progress hill and milestone card now vary: 9 animated scenes, 5 boards, seasonal weather and special days, picked by `pickLook` from the payload (`progress` gained `now` and `lastLearnedAt`).
-- 2026-12-23: Landing: CoreFlip, PlayerShowcase and SmartSegments merged into one scroll story, `DayStorySection` (a day from desk to sofa, `/play` player in a thought cloud, a channel switch per moment). Art in `public/images/landing/day`.
 - 2026-12-23: Landing below the day story rebuilt: WhyFeed, FlexibleOrder, EverydayMoments and CompoundingPayoff replaced by NothingCut, HardPart, Finished and Neighbours (`#community`); FAQ and closing redesigned. Art in `public/images/landing/after`.
 - 2026-12-23: Landing copy after the film rewritten for a first-time visitor: one example, each section answers a question, product words explained or removed; FAQ and its JSON-LD match.
 - 2026-12-23: Landing no longer reads as video-only: books, PDFs, articles and videos in the first frame and player (a page read aloud, an article), piece counts removed, and `#community` rebuilt around why friends help.
@@ -46,3 +44,4 @@
 - 2026-12-25: Body doubling lives in `/social` (`social/shared/today`, `cards-ui`): today’s photo, a clock with friends, cards in chats, and a pill with my clock on every other page. `/body-doubling` leads there; one menu entry, Social. The friend in the player corner is gone.
 - 2026-12-25: Old message pages and their routes are gone (`/api/{conversations,messages,attachments,community,blocks,reports}`). `/api/channels/[id]/messages` serves study rooms only, and only study rooms open the live connection. Changing my name or photo updates the menu at once.
 - 2026-12-26: Home: cohorts have Active, Paused and Finished tabs with lesson progress; idea suggestions are gone. "Balanced" saves. A sign-in whose account is missing from the database moves to today's guest or is signed out (`auth/liveAccount.ts`).
+- 2026-12-26: Cohort pages rebuilt: Questline, Events (study rooms with a time), Archives (real notes shared from `/notes`), Hall of Fame (champions, streaks, legends). Notes can be shared (`/notes/s/<id>`). Finale and clips removed. Run `prisma/sql/cohort/cohort-pages.sql` first.

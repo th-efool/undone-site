@@ -39,7 +39,6 @@ function createMockNotesModel(overrides?: Partial<UseNotesResult>): UseNotesResu
     icon: 'book',
     collapsed: false,
     favorite: false,
-    shared: false,
     archived: false,
     order: 0,
     createdAt: new Date().toISOString(),
@@ -75,6 +74,7 @@ function createMockNotesModel(overrides?: Partial<UseNotesResult>): UseNotesResu
     noteQuery: '',
     setNoteQuery: vi.fn(),
     toast: '',
+    setToast: vi.fn(),
     undo: vi.fn(),
     syncStatus: 'saved' as const,
     actions: {

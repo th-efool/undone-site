@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import type { Prisma } from '@/generated/prisma/client';
+import { listedNow } from './room-access';
 import {
   type StudyRoomDiscoveryQuery,
   type StudyRoomDiscoveryResponse,
@@ -47,6 +48,12 @@ export const roomDiscoveryService = {
 
     // 2. Build Where Clauses based on Tab and Visibility
     const whereConditions: Prisma.StudyRoomWhereInput[] = [];
+
+    // Events are rooms only while their doors are open, and not across a block
+    whereConditions.push(listedNow());
+    if (userId) {
+      whereConditions.push({ OR: [{ startsAt: null }, { owner: { blockedUsers: { none: { blockedId: userId } }, blockedByUsers: { none: { blockerId: userId } } } }] });
+    }
 
     // Exclude archived rooms from general discovery
     if (tab !== 'my-rooms') {

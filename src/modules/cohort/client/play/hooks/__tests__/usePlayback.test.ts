@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { renderHook, act, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act, cleanup, waitFor } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { takeLeft } from '@/src/modules/social/shared/today/left';
 import { usePlayback } from '../usePlayback';
 
 const nav = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
@@ -908,3 +909,132 @@ describe('playback foundations: exact navigation, media controls, and completion
 
 
 
+
+describe('where a piece starts, and what was really seen of it', () => {
+  const clip = (chunkId: string, more = {}) => ({ chunkId, lessonId: 'l1', cohortId: 'co', lessonTitle: 'L', chunkTitle: chunkId, startSeconds: 100, endSeconds: 200, lessonType: 'video', lessonVideoUrl: 'https://cdn.example.com/v.mp4', ...more });
+  const serve = (items: object[]) => fetchMock.mockImplementation(async (url: string, options?: { body?: string }) => {
+    const body = JSON.parse(options?.body ?? '{}');
+    if (url.includes('/api/progress/chunk')) return { ok: true, json: async () => ({ success: true, progress: { chunkId: body.chunkId, status: 'COMPLETED' } }) };
+    return { ok: true, json: async () => ({ items: body.excludeChunkIds?.length ? [] : items }) };
+  });
+  const video = () => {
+    const node = document.createElement('video');
+    node.play = vi.fn().mockResolvedValue(undefined);
+    node.pause = vi.fn();
+    return node;
+  };
+  const open = async (address = '') => {
+    nav.searchParams = new URLSearchParams(address);
+    const hook = renderHook(() => usePlayback());
+    await waitFor(() => expect(hook.result.current.activeItem).toBeTruthy());
+    return hook;
+  };
+  const finishBody = () => JSON.parse(fetchMock.mock.calls.find((call) => call[0] === '/api/progress/chunk')![1].body);
+
+  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); takeLeft(); nav.searchParams = new URLSearchParams(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); delete (window as { YT?: unknown }).YT; });
+
+  it('starts the requested piece at ?t= once, and lets the learner swipe on', async () => {
+    serve([clip('a'), clip('b'), clip('c')]);
+    const { result } = await open('cohort=co&lessonId=l1&chunk=b&t=40');
+    expect(result.current.activeItem.chunkId).toBe('b');
+    const node = video();
+    act(() => result.current.registerVideoElement(node));
+    expect(node.currentTime).toBe(140);
+    expect(result.current.lesson.currentTime).toBe('00:40');
+    // The start of the piece is still there to go back to.
+    act(() => result.current.seekToPercent(0));
+    expect(node.currentTime).toBe(100);
+
+    act(() => result.current.nextChunk());
+    expect(result.current.activeItem.chunkId).toBe('c');
+    expect(node.currentTime).toBe(100);
+    await act(async () => { await result.current.fetchChannelFeed('default', 0); });
+    expect(result.current.activeItem.chunkId).toBe('c');
+    act(() => result.current.previousChunk());
+    expect(result.current.activeItem.chunkId).toBe('b');
+    expect(node.currentTime).toBe(100);
+  });
+
+  it('keeps ?t= inside the piece and ignores nonsense', async () => {
+    serve([clip('a')]);
+    for (const [t, second] of [['999', 195], ['-5', 100], ['soon', 100]] as const) {
+      const { result, unmount } = await open(`chunk=a&t=${t}`);
+      const node = video();
+      act(() => result.current.registerVideoElement(node));
+      expect(node.currentTime).toBe(second);
+      unmount();
+    }
+  });
+
+  it('starts YouTube at that second too', async () => {
+    const seekTo = vi.fn();
+    const target = { setVolume: vi.fn(), setPlaybackRate: vi.fn(), seekTo, playVideo: vi.fn(), destroy: vi.fn(), getCurrentTime: () => 0 };
+    let ready: ((event: object) => void) | undefined;
+    (window as { YT?: unknown }).YT = { PlayerState: {}, Player: class { constructor(_: unknown, options: { events: { onReady: (event: object) => void } }) { ready = options.events.onReady; return target; } } };
+    serve([clip('a', { lessonVideoUrl: undefined, lessonVideoId: 'dQw4w9WgXcQ' }), clip('b')]);
+    nav.searchParams = new URLSearchParams('chunk=a&t=40');
+    const { result } = renderHook(() => {
+      const playback = usePlayback();
+      playback.playerContainerRef.current ??= document.createElement('div');
+      return playback;
+    });
+    await waitFor(() => expect(ready).toBeTruthy());
+    expect(result.current.playerContainerRef.current!.querySelector('iframe')!.src).toContain('start=140');
+    act(() => ready!({ target }));
+    expect(seekTo).toHaveBeenCalledWith(140, true);
+    expect(result.current.lesson.currentTime).toBe('00:40');
+  });
+
+  it('counts seconds only while playing, and reports them with the finish', async () => {
+    serve([clip('a', { resumeAt: 30 }), clip('b')]);
+    const { result } = await open();
+    vi.useFakeTimers();
+    const node = video();
+    act(() => { result.current.registerVideoElement(node); result.current.setPlaybackSpeed(1.5); });
+    expect(node.currentTime).toBe(130);
+    act(() => { vi.advanceTimersByTime(5000); });
+    act(() => { node.dispatchEvent(new Event('play')); });
+    act(() => { node.currentTime = 160; vi.advanceTimersByTime(10_000); });
+    act(() => result.current.skipSeconds(-4));
+    act(() => result.current.skipSeconds(-20));
+    act(() => { node.dispatchEvent(new Event('pause')); });
+    act(() => { vi.advanceTimersByTime(5000); });
+    await act(async () => { await result.current.completeActiveChunk(); });
+    const body = finishBody();
+    expect(body).toMatchObject({ watchedSeconds: 100, totalSeconds: 100, pos: 60, back: 1, backAt: 36, tap: true });
+    expect(body.sec).toBeGreaterThanOrEqual(9);
+    expect(body.sec).toBeLessThanOrEqual(10);
+    // Finished is not left.
+    expect(takeLeft()).toEqual([]);
+  });
+
+  it('knows a piece that played to its end from one finished by hand', async () => {
+    serve([clip('a'), clip('b')]);
+    const { result } = await open();
+    vi.useFakeTimers();
+    const node = video();
+    act(() => { result.current.registerVideoElement(node); node.dispatchEvent(new Event('play')); });
+    node.currentTime = 199.8;
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(finishBody().tap).toBe(false);
+  });
+
+  it('hands a piece left early to the next sign of life, without a request of its own', async () => {
+    serve([clip('a'), clip('b')]);
+    const { result, unmount } = await open();
+    vi.useFakeTimers();
+    const node = video();
+    act(() => { result.current.registerVideoElement(node); node.dispatchEvent(new Event('play')); });
+    node.currentTime = 112;
+    act(() => { vi.advanceTimersByTime(12_000); });
+    const requests = fetchMock.mock.calls.length;
+    act(() => result.current.nextChunk());
+    expect(fetchMock.mock.calls.length).toBe(requests);
+    expect(takeLeft()).toEqual([{ chunkId: 'a', lessonId: 'l1', cohortId: 'co', total: 100, sec: 12, pos: 12, back: 0 }]);
+    // Two seconds of the next one are not worth keeping.
+    act(() => { vi.advanceTimersByTime(2000); });
+    unmount();
+    expect(takeLeft()).toEqual([]);
+  });
+});

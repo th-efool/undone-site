@@ -49,6 +49,8 @@ export interface ChunkProgress {
   status: ChunkStatus;
   watchedSeconds: number;
   totalSeconds: number;
+  sec?: number;                  // real seconds seen
+  pos?: number;                  // furthest second reached, from the start of the piece
   lastWatchedAt?: string;        // ISO string
   bookmarked?: boolean;
   notes?: string;
@@ -120,6 +122,7 @@ export interface FeedItem {
   cohortProvider?: string;
   channelFitScore?: number;       // 0-100 percentage fit to active channel
   overallFitScore?: number;       // 0-100 percentage fit overall (curriculum & learner profile)
+  resumeAt?: number;              // half-watched video: go on from this second of the piece
 }
 
 /** Inert retained text and explicit provenance; never rendered as model-generated HTML. */

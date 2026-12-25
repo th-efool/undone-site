@@ -42,7 +42,6 @@ import type {
   NoteDocument,
   NotesSort,
   NotesFilter,
-  Permission,
 } from '@/src/modules/notes/client/notes/models/notes.models';
 import { toBoard } from '@/src/modules/notes/client/notes/adapters/kanban.adapter';
 import {
@@ -376,6 +375,16 @@ export class LocalWorkspace {
     };
   }
 
+  private noteDeletedListeners = new Set<(noteId: string) => void>();
+
+  /** Fires when this tab deleted a note for good. */
+  onNoteDeleted(listener: (noteId: string) => void): () => void {
+    this.noteDeletedListeners.add(listener);
+    return () => {
+      this.noteDeletedListeners.delete(listener);
+    };
+  }
+
   private notifySubscribers(): void {
     for (const listener of this.listeners) {
       try {
@@ -613,6 +622,13 @@ export class LocalWorkspace {
       assetHashes[asset.id] = asset.hash;
       assetFileIds.push(asset.id);
     }
+    // An image whose bytes did not come along keeps pointing at the ones already stored.
+    for (const fileId of activeFileIds) {
+      const stored = assetHashes[fileId] ? null : await this.repo.getAsset<AssetRecord>(fileId);
+      if (!stored) continue;
+      assetHashes[fileId] = stored.hash;
+      assetFileIds.push(fileId);
+    }
 
     const existingNote = await this.repo.getNote<NoteRecord>(noteId);
     const mutationType: MutationType = existingNote ? 'update' : 'create';
@@ -696,12 +712,14 @@ export class LocalWorkspace {
         const allNotes = await this.repo.getAllNotes<NoteRecord>();
         const childNotes = allNotes.filter((n) => n.notebookId === entityId);
         for (const child of childNotes) {
-          await this.repo.deleteEntityAtomic('note', child.id);
+          const removed = await this.repo.deleteEntityAtomic('note', child.id);
+          if (removed.ok) this.noteDeletedListeners.forEach((listener) => listener(child.id));
         }
       }
 
       const receipt = await this.repo.deleteEntityAtomic(entityType as EntityType, entityId);
       if (receipt.ok) {
+        if (entityType === 'note') this.noteDeletedListeners.forEach((listener) => listener(entityId));
         this.generation++;
         await this.refreshStateFromRepo();
         this.lastError = null;
@@ -923,7 +941,6 @@ export class LocalWorkspace {
       color: nb.color,
       icon: nb.icon,
       favorite: Boolean(nb.favorite),
-      shared: Boolean(nb.shared),
       archived: Boolean(nb.archived),
       collapsed: Boolean(nb.collapsed),
       createdAt: nb.createdAt ?? new Date().toISOString(),
@@ -938,12 +955,8 @@ export class LocalWorkspace {
         notebookId: note.notebookId,
         title: note.title,
         ownerId: note.ownerId ?? null,
-        permission: (note.permission as Permission) ?? 'owner',
-        sharedWith: Array.isArray(rawNote.sharedWith) ? (rawNote.sharedWith as NoteDocument['sharedWith']) : [],
-        publicLink: typeof rawNote.publicLink === 'boolean' ? rawNote.publicLink : false,
         tags: note.tags ?? [],
         favorite: Boolean(note.favorite),
-        shared: Boolean(note.shared),
         archived: Boolean(note.archived),
         order: note.order ?? 0,
         createdAt: note.createdAt,

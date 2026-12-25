@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { RoomDefinition, ViewerRole } from '../types';
+import { doorsAt } from '@/src/modules/studyroom/shared/events/contracts';
+import { dayText, timeText } from '@/src/modules/studyroom/shared/events/times';
 import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import { deriveParticipants } from '../utils/deriveParticipants';
@@ -36,6 +38,7 @@ const DENIED_COPY: Record<string, { title: string; text: string }> = {
   ENROLLMENT_REQUIRED: { title: 'For cohort members', text: 'Join the cohort first, then come straight back here.' },
   USER_BANNED: { title: 'You can’t join this room', text: 'The people running it have blocked your account.' },
   USER_KICKED_COOLDOWN: { title: 'Give it a little while', text: 'You were removed from this room. You can try again shortly.' },
+  EVENT_OVER: { title: 'This one is over', text: '' },
   INVITE_REQUIRED: { title: 'This room is private', text: 'Ask the owner or a moderator for an invite link.' },
   GUEST_RESTRICTED: { title: 'You need an account', text: 'Rooms are for people with an account. It is free and takes a minute.' },
 };
@@ -110,6 +113,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     enabled: isInside,
     canControlSprint: canControlRoom,
     initialSprint: roomBootstrap?.sprint,
+    startsAt: roomInfo?.startsAt,
   });
 
   const pomodoro = usePomodoro(room.title, undefined, roomInfo?.id ?? null);
@@ -243,7 +247,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
 
   if (isDenied) {
     // The owner of a draft or closed room lands on the controls that open it again.
-    if (roomBootstrap?.capabilities?.canEditRoom && settingsRoom.status !== 'OPEN') {
+    if (roomBootstrap?.capabilities?.canEditRoom && settingsRoom.status !== 'OPEN' && !roomInfo?.startsAt) {
       return (
         <RoomNotice backgroundId={backgroundId} title={settingsRoom.title}>
           <RoomSettingsModal
@@ -277,6 +281,8 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         action: isAcceptingTransfer ? 'Accepting' : 'Accept',
         onAction: () => void acceptTransfer(transfer.id),
       }
+    : roomInfo?.startsAt && Date.parse(roomInfo.startsAt) > now
+    ? { text: `Starts at ${timeText(roomInfo.startsAt)}` }
     : null;
 
   const isPrivate = roomInfo?.listing === 'PRIVATE';
@@ -359,7 +365,21 @@ interface DeniedNoticeProps {
 function DeniedNotice({ room, bootstrap, returnTo, onBrowse, onRetry, onNavigate }: DeniedNoticeProps) {
   const reason = bootstrap?.capabilities?.eligibilityReason ?? '';
   const cohortId = bootstrap?.room?.cohortId;
-  const { title, text } = DENIED_COPY[reason] ?? DENIED_DEFAULT;
+  const now = useNow(60_000);
+  const startsAt = reason === 'EVENT_NOT_OPEN' ? bootstrap?.room?.startsAt : undefined;
+  const opensAt = startsAt && doorsAt(new Date(startsAt)).toISOString();
+  const { title, text } = opensAt
+    ? { title: `Opens ${dayText(opensAt, now).replace(/^To/, 'to')} at ${timeText(opensAt)}`, text: bootstrap!.room.title }
+    : DENIED_COPY[reason] ?? DENIED_DEFAULT;
+
+  // Whoever waits at the door goes in when it opens.
+  useEffect(() => {
+    const wait = opensAt ? Date.parse(opensAt) - Date.now() : Infinity;
+    if (wait > 24 * 60 * 60_000) return;
+    const timer = setTimeout(onRetry, Math.max(1000, wait + 500));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onRetry is new on every render
+  }, [opensAt]);
 
   const actions = [{ label: 'See other rooms', onPress: onBrowse }];
   if (reason === 'GUEST_RESTRICTED') {
@@ -370,7 +390,7 @@ function DeniedNotice({ room, bootstrap, returnTo, onBrowse, onRetry, onNavigate
   } else if (reason === 'ROOM_FULL') {
     actions.unshift({ label: 'Try again', onPress: onRetry });
   } else if (cohortId) {
-    actions.unshift({ label: 'View the cohort', onPress: () => onNavigate(`/cohorts/${cohortId}`) });
+    actions.unshift({ label: 'View the cohort', onPress: () => onNavigate(`/cohort/${cohortId}`) });
   }
 
   return (

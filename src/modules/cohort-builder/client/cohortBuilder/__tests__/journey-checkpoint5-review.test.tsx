@@ -40,6 +40,20 @@ describe('Journey Checkpoint 5: editable final preview', () => {
     await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith({ type: 'edit_presentation', title: 'Reliable systems' }, undefined));
   });
 
+  it('shows no invented level or outcomes, and saves a picked level', async () => {
+    const dispatchAction = vi.fn(async () => true);
+    renderPreview(dispatchAction);
+    expect(screen.queryByText(/Build practical mastery/)).toBeNull();
+    expect(screen.getAllByText('Nothing added yet.')).toHaveLength(2);
+    const level = screen.getByRole('combobox', { name: 'Level' }) as HTMLSelectElement;
+    expect(level.value).toBe('');
+    fireEvent.change(level, { target: { value: 'ADVANCED' } });
+    await waitFor(() => expect(dispatchAction).toHaveBeenCalledWith({ type: 'edit_presentation', difficulty: 'ADVANCED' }));
+    await waitFor(() => expect(level.disabled).toBe(false));
+    fireEvent.change(level, { target: { value: '' } });
+    await waitFor(() => expect(dispatchAction).toHaveBeenLastCalledWith({ type: 'edit_presentation', difficulty: null }));
+  });
+
   it('edits the pinned lesson title deliberately and opens the real public publish flow', async () => {
     const dispatchAction = vi.fn(async () => true);
     renderPreview(dispatchAction);

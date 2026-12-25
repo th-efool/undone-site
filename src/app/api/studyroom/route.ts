@@ -5,6 +5,7 @@ import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAcco
 import { studyRoomRepo } from '@/src/server/infrastructure/db/postgres/repositories/studyRoom.repo';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { roomDiscoveryService } from '@/src/modules/studyroom/server/studyroom/room-discovery.service';
+import { myEvents } from '@/src/modules/studyroom/server/studyroom/events.service';
 import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
 import { type DiscoveryTab, StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomCache } from './cache';
@@ -59,8 +60,10 @@ export async function GET(req?: Request): Promise<Response> {
           user?.id ?? null
         );
 
+        // Home shows my events next to the rooms.
+        const answer = user?.id && url.searchParams.has('events') ? { ...discoveryResult, events: await myEvents(user.id) } : discoveryResult;
         const etag = `W/"${createHash('sha256')
-          .update(JSON.stringify(discoveryResult))
+          .update(JSON.stringify(answer))
           .digest('hex')}"`;
         const discoveryHeaders = {
           'Cache-Control': 'private, no-cache',
@@ -74,7 +77,7 @@ export async function GET(req?: Request): Promise<Response> {
           });
         }
 
-        return Response.json(discoveryResult, {
+        return Response.json(answer, {
           headers: discoveryHeaders,
         });
       }

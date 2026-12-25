@@ -17,6 +17,7 @@ import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohor
 import { formatYoutubeTimestamp } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
 import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder/security';
 import { LaunchDialog } from '../components/LaunchDialog';
+import { LevelControl } from '../components/LevelControl';
 import { BuilderDialog } from '../BuilderDialog';
 import styles from '../CohortBuilder.module.css';
 import details from './CohortDetails.module.css';
@@ -214,9 +215,9 @@ const EditButton = memo(function EditButton({ label, onClick }: { label: string;
   );
 });
 
-function listValue(values: string[] | undefined, fallback: string[]) {
-  return values?.length ? values : fallback;
-}
+/** Learners see nothing when these lists are empty, so an empty one may be saved. */
+const MAY_BE_EMPTY: EditField[] = ['cover', 'outcomes', 'requirements'];
+const NO_ITEMS: string[] = [];
 
 const FIELD_COPY: Record<EditField, { heading: string; lead: string; word: string; label: string; hint?: string; tip: string; max?: number; rows: number }> = {
   title: { heading: 'Edit cohort title', lead: 'Cohort', word: 'title', tip: 'short and specific reads best', max: 80, label: 'Cohort title', rows: 2 },
@@ -297,14 +298,8 @@ export function CurriculumStageView({
   const title = deriveCohortTitle(workspace);
   const description = deriveCohortDescription(workspace);
   const coverImage = workspace.presentation?.coverImage || thumbFor(title, workspace.intent);
-  const outcomes = listValue(workspace.presentation?.learningOutcomes, [
-    `Build practical mastery in ${title}`,
-    `${workspace.lessons.length} moments, 60–240 s each`,
-  ]);
-  const requirements = listValue(workspace.presentation?.requirements, [
-    'Open to curious learners',
-    `${workspace.dailyMinutes} minutes a day`,
-  ]);
+  const outcomes = workspace.presentation?.learningOutcomes ?? NO_ITEMS;
+  const requirements = workspace.presentation?.requirements ?? NO_ITEMS;
   const seasons = useMemo(() => getCohortSeasonGroups(workspace), [workspace]);
   // Lesson numbers continue across seasons (season 2 starts after the last lesson of season 1).
   const seasonOffsets = useMemo(() => {
@@ -355,7 +350,7 @@ export function CurriculumStageView({
   const save = async () => {
     const next = value.trim();
     const nextObjective = objectiveValue.trim();
-    if (!next && editing !== 'cover') {
+    if (!next && editing && !MAY_BE_EMPTY.includes(editing)) {
       setError('This field can’t be empty.');
       return;
     }
@@ -405,6 +400,13 @@ export function CurriculumStageView({
     (lesson: CohortLesson) =>
       onSelectLessonForChat({ entity: { kind: 'lesson', id: lesson.id, version: lesson.version }, label: lesson.title }),
     [onSelectLessonForChat]
+  );
+
+  const level = (
+    <LevelControl
+      value={workspace.presentation?.difficulty}
+      onSave={difficulty => dispatchAction({ type: 'edit_presentation', difficulty })}
+    />
   );
 
   const dialogs = (
@@ -502,6 +504,7 @@ export function CurriculumStageView({
           title={title}
           description={description}
           coverImage={coverImage}
+          level={level}
           outcomes={outcomes}
           requirements={requirements}
           seasons={seasons.map((season, i) => ({ ...season, title: seasonTitle(season), offset: seasonOffsets[i] }))}
@@ -586,6 +589,7 @@ export function CurriculumStageView({
               </ul>
             )}
             <PacingChips seasons={seasons.length} moments={workspace.lessons.length} dailyMinutes={workspace.dailyMinutes} />
+            {level}
           </div>
         </div>
 
@@ -606,22 +610,30 @@ export function CurriculumStageView({
               <h3>What you’ll learn</h3>
               <EditButton label="learning outcomes" onClick={() => open('outcomes', outcomes.join('\n'))} />
             </div>
-            <ul className={details.list}>
-              {outcomes.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+            {outcomes.length > 0 ? (
+              <ul className={details.list}>
+                {outcomes.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className={details.none}>Nothing added yet.</p>
+            )}
           </section>
           <section className={details.panel}>
             <div className={details.row}>
               <h3>Before you begin</h3>
               <EditButton label="requirements" onClick={() => open('requirements', requirements.join('\n'))} />
             </div>
-            <ul className={details.list}>
-              {requirements.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+            {requirements.length > 0 ? (
+              <ul className={details.list}>
+                {requirements.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className={details.none}>Nothing added yet.</p>
+            )}
           </section>
         </div>
       ) : (

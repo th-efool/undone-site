@@ -34,6 +34,7 @@
 .panel { min-width: 0; padding: 24px 26px; border-radius: 6px; background: #fffdf8; border: 1px solid rgb(11 23 71 / 10%); }
 .panel h3 { margin: 0; font: 500 22px/1.2 var(--font-playfair-display), Georgia, serif; color: #0b1747; }
 .list { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.none { margin: 14px 0 0; color: #6b7290; }
 .list li { position: relative; padding-left: 20px; line-height: 1.5; color: #2a3358; overflow-wrap: anywhere; }
 .list li::before { content: ''; position: absolute; left: 2px; top: 0.6em; width: 8px; height: 8px; border-radius: 50%; background: #1d4ee0; }
 

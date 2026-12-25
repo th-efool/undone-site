@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import type { Topic } from '../../lib/topics';
+import type { Topic } from '@/src/modules/feed-home/shared/explore/topics';
 import styles from './Label.module.css';
 
 /** The curves the words follow. Rendered once per page. */

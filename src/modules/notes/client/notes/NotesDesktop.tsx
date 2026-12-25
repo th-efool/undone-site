@@ -130,7 +130,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
     canvasOpen: isCanvas,
     onNewNote: () => create('canvas'),
     onNewNotebook: () => create('notebook'),
-    onShare: () => note && setSharing(note.id),
+    onShare: () => note && !note.archived && setSharing(note.id),
     onToggleSidebar: toggleSidebar,
     onSearch: () => {
       if (!sidebarOpen) flushSync(toggleSidebar);
@@ -361,11 +361,13 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           onClose={() => setDialog(null)}
         />
       )}
+
       {sharedNote && (
         <ShareDialog
           note={sharedNote}
+          userId={notes.userId}
+          onMessage={notes.setToast}
           onClose={() => setSharing(null)}
-          onSave={(patch) => actions.patchNote(sharedNote.id, patch)}
         />
       )}
 

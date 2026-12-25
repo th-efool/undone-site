@@ -2,7 +2,7 @@ import type { SocialCard } from '../cards';
 import { isOver } from '../today/time';
 import { here, mayJoin } from '../today/who';
 
-const KINDS: readonly string[] = ['nudge', 'cheer', 'present', 'claim', 'promise', 'outfit', 'together'] satisfies SocialCard['card'][];
+const KINDS: readonly string[] = ['nudge', 'cheer', 'present', 'claim', 'promise', 'outfit', 'together', 'event'] satisfies SocialCard['card'][];
 /** A card this version of the page can draw. */
 export const isCard = (card: unknown): card is SocialCard => KINDS.includes((card as { card?: string } | null)?.card ?? '');
 

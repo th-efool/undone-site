@@ -1,6 +1,6 @@
 import type { Trip } from '@/src/modules/feed-home/shared/explore/suitcase';
 import type { MapCohort } from './catalog';
-import { TOPICS, WILD, topicOf, type Topic } from './topics';
+import { TOPICS, WILD, topicOf, type Topic } from '@/src/modules/feed-home/shared/explore/topics';
 
 /** One round place on the suitcase. There is one for every place on the globe. */
 export interface Spot {

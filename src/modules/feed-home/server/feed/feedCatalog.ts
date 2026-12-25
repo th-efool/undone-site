@@ -7,11 +7,12 @@ import {
 } from '@/src/modules/cohort-builder/server/cohort-creation/delivery-feed';
 import type { FeedChunkInput } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import crypto from 'crypto';
-import { FEED_CATALOG_TTL_MS, getFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
+import { FEED_CATALOG_TTL_MS, getFeedCatalogCache, getFeedSeasonCache } from '@/src/server/infrastructure/cache/feedServerCache';
 
 /** Test hook: clears the in-process catalog cache. */
 export function resetFeedCatalogCache(): void {
   getFeedCatalogCache().clear();
+  getFeedSeasonCache().clear();
 }
 
 export interface FeedCatalogQueryOptions {
@@ -100,13 +101,33 @@ export async function loadAuthorizedFeedCatalog(
     return cached.result as FeedCatalogResult;
   }
 
-  const allLessons: Parameters<typeof deliveryFeedChunks>[0] = [];
+  type FeedLesson = Parameters<typeof deliveryFeedChunks>[0][number];
+
+  // The texts are the same for everybody, so they are read once per season and not once per person. Which seasons somebody
+  // gets comes from this query and its access rule every time; the shared copies only spare reading the same bytes again.
+  // One lesson on its own is small and only part of its season, so it stays out of this.
+  const seasons = getFeedSeasonCache();
+  const versions = lessonId ? [] : await prisma.lesson.groupBy({
+    by: ['seasonId'],
+    where: authorizedWhere,
+    _count: { _all: true },
+    _max: { updatedAt: true },
+  });
+  const versionOf = new Map(versions.map((row) => [row.seasonId, `${row._count._all}|${row._max.updatedAt?.getTime() ?? 0}`]));
+  const allLessons: FeedLesson[] = [];
+  const missing: string[] = [];
+  for (const [seasonId, version] of versionOf) {
+    const shared = seasons.get(seasonId);
+    if (shared?.fingerprint === version) allLessons.push(...(shared.lessons as FeedLesson[]));
+    else missing.push(seasonId);
+  }
+  const loaded: FeedLesson[] = [];
   let cursor: string | undefined;
   const seenCursors = new Set<string>();
 
-  for (;;) {
+  while (lessonId || missing.length) {
     const batch = await prisma.lesson.findMany({
-      where: authorizedWhere,
+      where: lessonId ? authorizedWhere : { ...authorizedWhere, seasonId: { in: missing } },
       select: lessonSelect,
       orderBy: { id: 'asc' },
       take: 100,
@@ -115,7 +136,7 @@ export async function loadAuthorizedFeedCatalog(
 
     if (!batch.length) break;
 
-    allLessons.push(...batch);
+    loaded.push(...batch);
 
     if (batch.length < 100) break;
 
@@ -126,6 +147,9 @@ export async function loadAuthorizedFeedCatalog(
     seenCursors.add(nextCursor);
     cursor = nextCursor;
   }
+
+  allLessons.push(...loaded);
+  allLessons.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const rejected: DeliveryRejection[] = [];
   const chunks = deliveryFeedChunks(allLessons, (failure) => rejected.push(failure));
@@ -140,6 +164,12 @@ export async function loadAuthorizedFeedCatalog(
     totalLessons: allLessons.length,
     vectorCacheKey,
   };
+  const damaged = new Set(rejected.map((failure) => failure.lessonId));
+  for (const seasonId of missing) {
+    const lessons = loaded.filter((lesson) => lesson.seasonId === seasonId);
+    if (lessons.some((lesson) => damaged.has(lesson.id))) continue;
+    seasons.set(seasonId, { fingerprint: versionOf.get(seasonId)!, lessons }, FEED_CATALOG_TTL_MS);
+  }
   // Never cache a result that had unavailable deliveries: the route turns those into a 503
   // and they may recover on the next request.
   if (!rejected.length) {

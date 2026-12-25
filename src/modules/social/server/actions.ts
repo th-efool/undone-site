@@ -6,12 +6,12 @@ import { CLAIMS } from '@/src/modules/social/shared/claims';
 import { COMPANY, ITEMS, LEAVABLE, type Company, type Look } from '@/src/modules/social/shared/look';
 import { EXCUSES, LEFT_LINES, cheerLine } from '@/src/modules/social/shared/nudges';
 import { GOALS, addDays, dayIn, isDone, winBack, winBackPrice } from '@/src/modules/social/shared/rules';
-import { finishedPieces, recordLearning } from './activity';
+import { finishedPieces, piecesIn, recordLearning } from './activity';
 import { OPENS_MS, changeBetween, pledgeTitle, postBetween, promiseCard, refreshPromise } from './cards';
 import { markRestored, openDay } from './days';
 import { accept, befriendByLink, decline, follow, part } from './follows';
 import { readNotes, seedOf } from './load';
-import { SocialError, called, firstName, friendOf, lockProfile, personSelect, piecesIn, settled, tell, wornBy } from './people';
+import { SocialError, called, firstName, friendOf, lockProfile, personSelect, settled, tell, wornBy } from './people';
 import { loadToday } from './today';
 
 const MAX_PLEDGES = 5;

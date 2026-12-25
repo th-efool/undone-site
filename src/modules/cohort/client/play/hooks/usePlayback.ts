@@ -10,6 +10,7 @@ import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.ty
 import type { PlayerTool, TimelineMarker } from '../types/play';
 import { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 import { resolveMediaSource } from '../utils/mediaSource';
+import { leavePiece } from '@/src/modules/social/shared/today/left';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
 
 function useSafeSession() {
@@ -231,6 +232,33 @@ function formatSecs(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** What was really seen of one piece in this sitting. */
+interface Seen {
+  sec: number;
+  pos: number;
+  back: number;
+  backAt?: number;
+}
+const NOTHING_SEEN: Seen = { sec: 0, pos: 0, back: 0 };
+/** Going back this far is going back to something; less is a slip of the finger. */
+const BACK_SECONDS = 5;
+/** A timer that slept (closed laptop, frozen tab) proves nothing about the time in between. */
+const LONGEST_TICK_MS = 2000;
+
+const lengthOf = (item: FeedItem) => {
+  const start = Number.isFinite(item.startSeconds) ? item.startSeconds : 0;
+  const end = Number.isFinite(item.endSeconds) ? item.endSeconds : start + parseDurationToSeconds(item.chunkDuration);
+  return Math.max(1, Math.round(end - start) || 180);
+};
+
+const findRequested = (items: FeedItem[], lessonId?: string, chunkId?: string) => {
+  const exact = chunkId ? items.findIndex((item) => item.chunkId === chunkId) : -1;
+  if (exact !== -1 || !lessonId) return exact;
+  return items.findIndex((item) =>
+    item.lessonId === lessonId ||
+    (item.lessonOrder !== undefined && (String(item.lessonOrder) === lessonId || String(item.lessonOrder + 1) === lessonId)));
+};
+
 export function usePlayback() {
   const { data: session } = useSafeSession();
   const userId = session?.user?.id ?? null;
@@ -238,6 +266,7 @@ export function usePlayback() {
   const requestedCohortId = searchParams.get('cohort') || undefined;
   const requestedLessonId = searchParams.get('lessonId') || searchParams.get('lesson') || undefined;
   const requestedChunkId = searchParams.get('chunk') || undefined;
+  const requestedSecond = searchParams.get('t');
   const initialQuery = searchParams.get('q') || '';
   const selectionCacheKey = `${userId || 'anon'}:${requestedCohortId ?? ''}|${requestedLessonId ?? ''}|${requestedChunkId ?? ''}`;
 
@@ -351,6 +380,13 @@ export function usePlayback() {
   const activeChannelRef = useRef(activeChannel);
   const searchQueryRef = useRef(searchQuery);
   
+  const seenRef = useRef(new Map<string, Seen>());
+  /** The piece on screen and the second it starts at; `used` remembers which starts were spent, so coming back begins at the top. */
+  const startRef = useRef<{ chunkId: string; at: number } | null>(null);
+  const usedStartsRef = useRef(new Set<string>());
+  /** The address the player already went to. After that the learner is free to swipe on. */
+  const followedUrlRef = useRef<string | null>(null);
+
   // 3. Duplicate Progress Reporting - Set to track reported chunks
   const reportedChunksRef = useRef<Set<string>>(new Set());
   const lastAudibleVolumeRef = useRef<number>(90);
@@ -365,6 +401,8 @@ export function usePlayback() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const activeItemRef = useRef(activeItem);
+  const currentTimeRef = useRef(currentTimeSeconds);
+  currentTimeRef.current = currentTimeSeconds;
   const volumeRef = useRef(volume);
   const mutedRef = useRef(muted);
   const playbackSpeedRef = useRef(playbackSpeed);
@@ -372,6 +410,29 @@ export function usePlayback() {
   volumeRef.current = volume;
   mutedRef.current = muted;
   playbackSpeedRef.current = playbackSpeed;
+
+  /** Seconds into the piece at which it begins this time: `?t=` for the requested one, or where it was left half-watched. Counts once. */
+  const startOf = (item: FeedItem) => {
+    if (startRef.current?.chunkId !== item.chunkId) {
+      const asked = item.chunkId === requestedChunkId && requestedSecond !== null ? Number(requestedSecond) : NaN;
+      const wanted = Number.isFinite(asked) ? asked : item.resumeAt ?? 0;
+      const use = `${item.chunkId}|${Number.isFinite(asked) ? asked : ''}`;
+      const at = usedStartsRef.current.has(use) ? 0 : Math.max(0, Math.min(wanted, lengthOf(item) - 5));
+      usedStartsRef.current.add(use);
+      startRef.current = { chunkId: item.chunkId, at };
+    }
+    return startRef.current!.at;
+  };
+  const startOfRef = useRef(startOf);
+  startOfRef.current = startOf;
+
+  const noteSeen = useCallback((chunkId: string, change: (seen: Seen) => Partial<Seen>) => {
+    const seen = seenRef.current.get(chunkId) ?? NOTHING_SEEN;
+    seenRef.current.set(chunkId, { ...seen, ...change(seen) });
+  }, []);
+  const noteSeek = useCallback((chunkId: string, to: number) => {
+    if (currentTimeRef.current - to >= BACK_SECONDS) noteSeen(chunkId, ({ back }) => ({ back: back + 1, backAt: Math.round(to) }));
+  }, [noteSeen]);
 
   // Fetch feed items via API (Prefetch Engine with bounded exclusion continuation)
   const fetchChannelFeed = useCallback(
@@ -483,17 +544,8 @@ export function usePlayback() {
 
           let nextIndex = cur.currentIndex;
           if (!isContinuation) {
-            if ((requestedLessonId || requestedChunkId) && allItems.length > 0) {
-              const matched = allItems.findIndex(
-                (item) =>
-                  (requestedChunkId && item.chunkId === requestedChunkId) ||
-                  (requestedLessonId &&
-                    (item.lessonId === requestedLessonId ||
-                      (item.lessonOrder !== undefined &&
-                        (String(item.lessonOrder) === requestedLessonId ||
-                          String(item.lessonOrder + 1) === requestedLessonId))))
-              );
-              nextIndex = matched !== -1 ? matched : 0;
+            if ((requestedLessonId || requestedChunkId) && allItems.length > 0 && followedUrlRef.current !== selectionCacheKey) {
+              nextIndex = Math.max(0, findRequested(allItems, requestedLessonId, requestedChunkId));
             } else {
               const prevActiveChunkId = cur.items[cur.currentIndex]?.chunkId;
               if (prevActiveChunkId && allItems.length > 0) {
@@ -552,10 +604,11 @@ export function usePlayback() {
         });
       }
     },
-    [requestedCohortId, requestedLessonId, requestedChunkId, setChannelCaches, channelCaches]
+    [requestedCohortId, requestedLessonId, requestedChunkId, selectionCacheKey, setChannelCaches, channelCaches]
   );
 
-  const completeActiveChunk = useCallback(async () => {
+  /** `byHand` is false only when the piece played to its end. */
+  const completeActiveChunk = useCallback(async (byHand = true) => {
     if (!activeItem || completing.current) return false;
     completing.current = true;
     setCompletionPending(true);
@@ -564,9 +617,8 @@ export function usePlayback() {
     const targetItem = activeItem;
     const targetChunkId = targetItem.chunkId;
     const targetChannel = activeChannel;
-    const start = Number.isFinite(targetItem.startSeconds) ? targetItem.startSeconds : 0;
-    const end = Number.isFinite(targetItem.endSeconds) ? targetItem.endSeconds : (start + parseDurationToSeconds(targetItem.chunkDuration));
-    const duration = Math.max(1, Math.round(end - start) || 180);
+    const duration = lengthOf(targetItem);
+    const seen = seenRef.current.get(targetChunkId) ?? NOTHING_SEEN;
 
     // 1. Optimistic transition: mark reported and advance queue immediately (<16ms)
     reportedChunksRef.current.add(targetChunkId);
@@ -615,6 +667,10 @@ export function usePlayback() {
           watchedSeconds: duration,
           totalSeconds: duration,
           forceStatus: 'COMPLETED',
+          ...seen,
+          sec: Math.round(seen.sec),
+          pos: Math.round(seen.pos),
+          tap: byHand,
         }),
       });
 
@@ -729,22 +785,14 @@ export function usePlayback() {
     }
   }, [activeChannel, activeItemsCount, activePrefs, activeIsFetching, activeHasError, activeIsStale, fetchChannelFeed, userId]);
 
-  // Synchronize playback position with requested URL params (?lessonId=, ?lesson=, ?chunk=)
+  // Go to what the URL asks for (?lessonId=, ?lesson=, ?chunk=), once per URL.
   useEffect(() => {
-    if (!requestedLessonId && !requestedChunkId) return;
+    if ((!requestedLessonId && !requestedChunkId) || followedUrlRef.current === selectionCacheKey) return;
     const items = channelCaches[activeChannel].items;
     if (!items.length) return;
 
-    const matchedIndex = items.findIndex(item =>
-      (requestedChunkId && item.chunkId === requestedChunkId) ||
-      (requestedLessonId && (
-        item.lessonId === requestedLessonId ||
-        (item.lessonOrder !== undefined && (
-          String(item.lessonOrder) === requestedLessonId ||
-          String(item.lessonOrder + 1) === requestedLessonId
-        ))
-      ))
-    );
+    const matchedIndex = findRequested(items, requestedLessonId, requestedChunkId);
+    if (matchedIndex !== -1) followedUrlRef.current = selectionCacheKey;
 
     if (matchedIndex !== -1 && matchedIndex !== channelCaches[activeChannel].currentIndex) {
       setChannelCaches(prev => {
@@ -759,7 +807,7 @@ export function usePlayback() {
         };
       });
     }
-  }, [requestedLessonId, requestedChunkId, activeChannel, feedItems, setChannelCaches]);
+  }, [requestedLessonId, requestedChunkId, selectionCacheKey, activeChannel, feedItems, setChannelCaches]);
 
   // 80% Threshold Prefetch Logic
   useEffect(() => {
@@ -868,17 +916,14 @@ export function usePlayback() {
     const dur = curItem.endSeconds - curItem.startSeconds || parseDurationToSeconds(curItem.chunkDuration);
     setChunkDurationSeconds(prev => (prev === dur ? prev : dur));
     pendingSeekRef.current = null;
-    setCurrentTimeSeconds(prev => (prev === 0 ? prev : 0));
+    const startAt = startOfRef.current(curItem);
+    setCurrentTimeSeconds(prev => (prev === startAt ? prev : startAt));
     setMediaError(prev => (prev === null ? prev : null));
     setCompletionError(null);
 
     if (activeMediaSource.isDirectVideo && videoRef.current) {
-      if (curItem.startSeconds && curItem.startSeconds > 0) {
-        try { videoRef.current.currentTime = curItem.startSeconds; } catch {}
-      } else {
-        try { videoRef.current.currentTime = 0; } catch {}
-      }
-      try { videoRef.current.playbackRate = playbackSpeed; } catch {}
+      try { videoRef.current.currentTime = (curItem.startSeconds || 0) + startAt; } catch {}
+      try { videoRef.current.playbackRate = playbackSpeedRef.current; } catch {}
     }
 
     if (typeof window !== 'undefined' && activeChunkId) {
@@ -892,7 +937,7 @@ export function usePlayback() {
       setNotesText(prev => (prev === '' ? prev : ''));
       setBookmarkedState(prev => (prev === false ? prev : false));
     }
-  }, [activeChunkId, activeMediaSource.isDirectVideo, playbackSpeed]);
+  }, [activeChunkId, activeMediaSource.isDirectVideo]);
 
   // Handle YouTube player creation & video switching
   const isPlayerReadyRef = useRef(false);
@@ -914,8 +959,12 @@ export function usePlayback() {
     if (!ytApiReady || !playerContainerRef.current || !activeItem) return;
     const container = playerContainerRef.current;
     const videoId = activeMediaSource.videoId;
-    const startSecs = activeItem.startSeconds || 0;
-    const endSecs = activeItem.endSeconds || startSecs + 180;
+    const pieceStart = activeItem.startSeconds || 0;
+    const startAt = startOfRef.current(activeItem);
+    const startSecs = pieceStart + startAt;
+    const endSecs = activeItem.endSeconds || pieceStart + 180;
+    // Until the new piece plays, YouTube still tells the time of the one before.
+    pendingSeekRef.current = { target: startAt, until: Date.now() + 8000 };
     const hasMount = container.querySelector('#yt-player-mount');
 
     // If player already exists in this container and is ready, just swap the video in-place
@@ -956,7 +1005,7 @@ export function usePlayback() {
         playsinline: '1',
         disablekb: '1',
         cc_load_policy: '0',
-        start: String(startSecs),
+        start: String(Math.floor(startSecs)),
         end: String(endSecs),
       });
       if (origin) params.set('origin', origin);
@@ -1038,8 +1087,9 @@ export function usePlayback() {
       node.volume = volumeRef.current / 100;
       node.muted = mutedRef.current;
       node.playbackRate = playbackSpeedRef.current;
-      if (curItem.startSeconds && curItem.startSeconds > 0) {
-        try { node.currentTime = curItem.startSeconds; } catch {}
+      const startSecs = (curItem.startSeconds || 0) + startOfRef.current(curItem);
+      if (startSecs > 0) {
+        try { node.currentTime = startSecs; } catch {}
       }
       const handlePlay = () => setIsPlaying(true);
       const handlePause = () => setIsPlaying(false);
@@ -1062,8 +1112,17 @@ export function usePlayback() {
   // Real-time polling timer for playback progress (unified for YouTube and HTML5 video)
   useEffect(() => {
     if (syncTimerRef.current) clearInterval(syncTimerRef.current);
+    let ticked = Date.now();
     syncTimerRef.current = setInterval(() => {
       if (!activeItem) return;
+      const now = Date.now();
+      const passed = Math.min(now - ticked, LONGEST_TICK_MS) / 1000;
+      ticked = now;
+      const saw = (pos: number) => noteSeen(activeItem.chunkId, seen => ({ sec: seen.sec + passed, pos: Math.max(seen.pos, pos) }));
+      if (activeItem.content && !activeMediaSource.isDirectVideo && !activeMediaSource.isYouTube) {
+        if (document.visibilityState === 'visible') saw(0);
+        return;
+      }
       const startSecs = activeItem.startSeconds || 0;
       const endSecs = activeItem.endSeconds || startSecs + chunkDurationSeconds;
       const totalChunkDur = endSecs - startSecs;
@@ -1073,6 +1132,7 @@ export function usePlayback() {
         const relCurrent = Math.max(0, rawCurrent - startSecs);
         const clamped = Math.min(relCurrent, totalChunkDur);
         setCurrentTimeSeconds(prev => (Math.abs(prev - clamped) >= 0.2 ? clamped : prev));
+        if (isPlayingRef.current && !videoRef.current.seeking) saw(clamped);
 
         if (rawCurrent >= endSecs) {
           try { videoRef.current.pause(); } catch {}
@@ -1081,7 +1141,7 @@ export function usePlayback() {
 
         if (rawCurrent >= endSecs - 0.5 && isPlayingRef.current) {
           if (!reportedChunksRef.current.has(activeItem.chunkId) && !completionError) {
-            void completeActiveChunk();
+            void completeActiveChunk(false);
           }
         }
         return;
@@ -1099,10 +1159,11 @@ export function usePlayback() {
             pendingSeekRef.current = null;
           }
           setCurrentTimeSeconds(prev => (Math.abs(prev - clamped) >= 0.2 ? clamped : prev));
+          if (isPlayingRef.current) saw(clamped);
 
           if (rawCurrent >= endSecs - 0.5 && isPlayingRef.current) {
             if (!reportedChunksRef.current.has(activeItem.chunkId) && !completionError) {
-              void completeActiveChunk();
+              void completeActiveChunk(false);
             }
           }
         }
@@ -1112,7 +1173,21 @@ export function usePlayback() {
     return () => {
       if (syncTimerRef.current) clearInterval(syncTimerRef.current);
     };
-  }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, isPlayerReady, completeActiveChunk, completionError]);
+  }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, activeMediaSource.isYouTube, isPlayerReady, completeActiveChunk, completionError, noteSeen]);
+
+  // A piece left before the end goes along with the next sign of life (`useSitting`, called after this hook, so its goodbye comes later).
+  useEffect(() => {
+    if (!activeChunkId) return;
+    const item = activeItemRef.current;
+    const leave = () => {
+      const seen = seenRef.current.get(activeChunkId);
+      if (!item || !seen || seen.sec < 3 || reportedChunksRef.current.has(activeChunkId)) return;
+      leavePiece({ ...seen, chunkId: activeChunkId, lessonId: item.lessonId, cohortId: item.cohortId, total: lengthOf(item), sec: Math.round(seen.sec), pos: Math.round(seen.pos) });
+    };
+    // In the capture phase, so it comes before the goodbye.
+    window.addEventListener('pagehide', leave, true);
+    return () => { window.removeEventListener('pagehide', leave, true); leave(); };
+  }, [activeChunkId]);
 
   // Backward compatibility wrapper for setting index
   const setCurrentIndex = useCallback((updater: number | ((prev: number) => number)) => {
@@ -1189,6 +1264,7 @@ export function usePlayback() {
     if (!activeItem) return;
     const targetRelSecs = (percent / 100) * chunkDurationSeconds;
     const targetAbsSecs = (activeItem.startSeconds || 0) + targetRelSecs;
+    noteSeek(activeItem.chunkId, targetRelSecs);
     setCurrentTimeSeconds(targetRelSecs);
 
     if (activeMediaSource.isDirectVideo && videoRef.current) {
@@ -1200,12 +1276,13 @@ export function usePlayback() {
       pendingSeekRef.current = { target: targetRelSecs, until: Date.now() + 8000 };
       try { playerRef.current.seekTo(targetAbsSecs, true); } catch {}
     }
-  }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, isPlayerReady]);
+  }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, isPlayerReady, noteSeek]);
 
   const skipSeconds = useCallback((deltaSecs: number) => {
     if (!activeItem) return;
     const newRel = Math.max(0, Math.min(chunkDurationSeconds, currentTimeSeconds + deltaSecs));
     const targetAbsSecs = (activeItem.startSeconds || 0) + newRel;
+    noteSeek(activeItem.chunkId, newRel);
     setCurrentTimeSeconds(newRel);
 
     if (activeMediaSource.isDirectVideo && videoRef.current) {
@@ -1217,7 +1294,7 @@ export function usePlayback() {
       pendingSeekRef.current = { target: newRel, until: Date.now() + 8000 };
       try { playerRef.current.seekTo(targetAbsSecs, true); } catch {}
     }
-  }, [activeItem, chunkDurationSeconds, currentTimeSeconds, activeMediaSource.isDirectVideo, isPlayerReady]);
+  }, [activeItem, chunkDurationSeconds, currentTimeSeconds, activeMediaSource.isDirectVideo, isPlayerReady, noteSeek]);
 
   const setVolume = useCallback((newVolume: number) => {
     const clamped = Math.max(0, Math.min(100, newVolume));

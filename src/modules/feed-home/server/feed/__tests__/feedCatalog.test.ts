@@ -5,6 +5,7 @@ import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/fe
 const f = vi.hoisted(() => ({
   lessonFindMany: vi.fn(),
   lessonAggregate: vi.fn(),
+  lessonGroupBy: vi.fn(),
 }));
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
     lesson: {
       findMany: (...args: unknown[]) => f.lessonFindMany(...args),
       aggregate: (...args: unknown[]) => f.lessonAggregate(...args),
+      groupBy: (...args: unknown[]) => f.lessonGroupBy(...args),
     },
   },
 }));
@@ -20,10 +22,13 @@ vi.mock('@/src/modules/cohort/server/cohort/cohortAccessPolicy', () => ({
   accessibleCohortWhere: (userId: string) => ({ id: `accessible-to-${userId}` }),
 }));
 
+const season = (seasonId: string, day: number) => ({ seasonId, _count: { _all: 1 }, _max: { updatedAt: new Date(Date.UTC(2026, 11, day)) } });
+
 describe('feedCatalog - complete catalog scanning (FH-05)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetFeedCatalogCache();
+    f.lessonGroupBy.mockResolvedValue([season('season-1', 1)]);
     f.lessonAggregate.mockResolvedValue({
       _count: { _all: 1 },
       _max: { updatedAt: new Date('2026-12-01T00:00:00Z') },
@@ -39,16 +44,31 @@ describe('feedCatalog - complete catalog scanning (FH-05)', () => {
     expect(f.lessonFindMany).toHaveBeenCalledTimes(1);
     expect(f.lessonAggregate).toHaveBeenCalledTimes(2);
 
-    await loadAuthorizedFeedCatalog({ userId: 'u2' });
-    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+    // Somebody else with the same season gets the same texts without reading them again.
+    const other = await loadAuthorizedFeedCatalog({ userId: 'u2' });
+    expect(other.chunks).toEqual(first.chunks);
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(1);
 
+    f.lessonGroupBy.mockResolvedValue([season('season-1', 2)]);
     f.lessonAggregate.mockResolvedValue({
       _count: { _all: 1 },
       _max: { updatedAt: new Date('2026-12-02T00:00:00Z') },
     });
     const third = await loadAuthorizedFeedCatalog({ userId: 'u1' });
     expect(third).not.toBe(first);
-    expect(f.lessonFindMany).toHaveBeenCalledTimes(3);
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a shared season only to somebody whose own access check names it', async () => {
+    const secret = { ...createMockLesson('secret', 1), seasonId: 'season-private' };
+    f.lessonGroupBy.mockImplementation(async ({ where }) => JSON.stringify(where).includes('accessible-to-member')
+      ? [season('season-1', 1), season('season-private', 1)] : [season('season-1', 1)]);
+    f.lessonFindMany.mockResolvedValue([createMockLesson('open', 1), secret]);
+    const member = await loadAuthorizedFeedCatalog({ userId: 'member' });
+    const stranger = await loadAuthorizedFeedCatalog({ userId: 'stranger' });
+    expect(member.chunks.map((chunk) => chunk.chunkId)).toEqual(['chunk-open', 'chunk-secret']);
+    expect(stranger.chunks.map((chunk) => chunk.chunkId)).toEqual(['chunk-open']);
+    expect(f.lessonFindMany).toHaveBeenCalledTimes(1);
   });
 
   it('does not cache catalog results that contain rejected deliveries', async () => {
@@ -83,13 +103,13 @@ describe('feedCatalog - complete catalog scanning (FH-05)', () => {
 
     await loadAuthorizedFeedCatalog({ userId: 'u1' });
     await loadAuthorizedFeedCatalog({ userId: 'u2' });
-    expect(f.lessonFindMany).toHaveBeenCalledTimes(2);
+    expect(f.lessonGroupBy).toHaveBeenCalledTimes(2);
 
     invalidateFeedCatalogCache('u1');
 
     await loadAuthorizedFeedCatalog({ userId: 'u1' });
     await loadAuthorizedFeedCatalog({ userId: 'u2' });
-    expect(f.lessonFindMany).toHaveBeenCalledTimes(3);
+    expect(f.lessonGroupBy).toHaveBeenCalledTimes(3);
   });
 
   const createMockLesson = (id: string, lessonOrder: number, valid = true) => ({
@@ -139,7 +159,7 @@ describe('feedCatalog - complete catalog scanning (FH-05)', () => {
     expect(f.lessonFindMany).toHaveBeenCalledTimes(3);
     expect(result.totalLessons).toBe(205);
     expect(result.chunks).toHaveLength(205);
-    expect(result.chunks[204].chunkId).toBe('chunk-l-205');
+    expect(new Set(result.chunks.map((chunk) => chunk.chunkId)).size).toBe(205);
 
     // Check pagination cursors
     expect(f.lessonFindMany.mock.calls[0][0].cursor).toBeUndefined();

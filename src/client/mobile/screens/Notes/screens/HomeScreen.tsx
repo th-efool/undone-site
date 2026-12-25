@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CloudAlert, CloudCheck, CloudOff, CloudUpload, Plus, Star, Trash2, UsersRound } from 'lucide-react';
+import { CloudAlert, CloudCheck, CloudOff, CloudUpload, Plus, Star, Trash2 } from 'lucide-react';
 import type { NotesSyncStatus, UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { WorkspaceSyncControl } from '@/src/modules/notes/client/notes/components/WorkspaceSyncControl';
 import { sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
@@ -34,7 +34,6 @@ function SaveState({ syncStatus }: { syncStatus: NotesSyncStatus }) {
 
 const COLLECTIONS = [
   { filter: 'favorites', label: 'Favorites', Icon: Star },
-  { filter: 'shared', label: 'Shared with me', Icon: UsersRound },
   { filter: 'archived', label: 'Trash', Icon: Trash2 },
 ] as const;
 

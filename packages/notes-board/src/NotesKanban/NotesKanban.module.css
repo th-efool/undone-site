@@ -108,6 +108,13 @@
   scrollbar-width: thin;
 }
 
+/* Without its title above, a board needs room at the top. */
+@media (min-width: 769px) {
+  .board[data-readonly] .track {
+    padding-top: 28px;
+  }
+}
+
 .board[data-panel] .track {
   padding-right: 420px;
 }
@@ -441,6 +448,32 @@
   padding: 24px 24px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.view h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+
+.view + .sheetFooter {
+  justify-content: flex-end;
+}
+
+.view p,
+.view label {
+  display: block;
+  margin-top: 12px;
+  color: #c3bfb7;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.view input {
+  margin-right: 10px;
 }
 
 .board .titleField {
