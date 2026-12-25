@@ -1,7 +1,7 @@
 import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { SHARED_GUEST_EMAILS, SHARED_GUEST_USERNAMES, isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { SHARED_GUEST_EMAILS, isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import {
   LIMITS, PARTS, SEEN_AS, maySee, readPrivacy,
   type DayMark, type ListKind, type MyProfilePatch, type MyProfileSettings, type Part, type PeopleList, type PeoplePage, type PersonCard, type PersonProfile, type PersonRow, type SeenAs, type Tie,
@@ -11,7 +11,7 @@ import { CROWD } from '@/src/modules/social/shared/photo';
 import { addDays, dayIn, daysBetween, streakNow } from '@/src/modules/social/shared/rules';
 import { checkBadges, checkBadgesLater } from './badges';
 import { tieOf, tiesOf, type Standing } from './follows';
-import { SocialError, called, firstName, likeText, lockProfile, pair, personSelect, toFull, toPerson, type Row } from './people';
+import { SocialError, called, firstName, likeText, lockProfile, newFriendCode, pair, personSelect, toFull, toPerson, type Row } from './people';
 import { isHere } from './sitting';
 
 const PAGE = 50;
@@ -40,7 +40,7 @@ const KNOWN = Prisma.sql`known AS (
 /** Not me, nobody blocked either way, and not the account everybody shares. */
 const meetable = (userId: string) => Prisma.sql`u.id <> ${userId}
   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b."blockerId" = ${userId} AND b."blockedId" = u.id) OR (b."blockedId" = ${userId} AND b."blockerId" = u.id))
-  AND LOWER(COALESCE(u.email, '')) <> ALL(${[...SHARED_GUEST_EMAILS]}::text[]) AND LOWER(COALESCE(u.username, '')) <> ALL(${[...SHARED_GUEST_USERNAMES]}::text[])`;
+  AND LOWER(COALESCE(u.email, '')) <> ALL(${[...SHARED_GUEST_EMAILS]}::text[])`;
 
 /** Friends of mine who are friends with each of them too: up to three, and how many in all. */
 async function mutualsWith(userId: string, ids: string[]): Promise<Map<string, Mutual>> {
@@ -267,7 +267,7 @@ export async function loadPeoplePage(userId: string): Promise<PeoplePage> {
     guest ? [] : rowsFor(userId, asking.map(({ follower }) => follower)), guest ? [] : suggestions(userId),
     rowsFor(userId, links.map((link) => (link.lowId === userId ? link.high : link.low))),
   ]);
-  return { asking: waiting, suggested, friends, me: { username: me.username, friendCode: profile.friendCode, guest } };
+  return { asking: waiting, suggested, friends, me: { username: me.username, friendCode: guest ? '' : profile.friendCode, guest } };
 }
 
 const settingsOf = (profile: { open: boolean; privacy: unknown; askMe: string[]; pinnedBadges: string[]; friendCode: string }): MyProfileSettings =>
@@ -279,7 +279,7 @@ export const loadMySettings = async (userId: string) => settingsOf(await lockPro
 const line = (text: string) => text.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Changes what was sent and leaves the rest. The username has rules of its own; the route claims it. */
-export async function saveMySettings(userId: string, { name, bio, open, privacy, askMe, pinned }: Omit<MyProfilePatch, 'username'>): Promise<MyProfileSettings> {
+export async function saveMySettings(userId: string, { name, bio, open, privacy, askMe, pinned, newLink }: Omit<MyProfilePatch, 'username'>): Promise<MyProfileSettings> {
   if (name !== undefined && !line(name)) throw new SocialError('Everybody needs a name.');
   return prisma.$transaction(async (tx) => {
     const profile = await lockProfile(tx, userId);
@@ -288,7 +288,7 @@ export async function saveMySettings(userId: string, { name, bio, open, privacy,
     return settingsOf(await tx.socialProfile.update({
       where: { userId },
       data: {
-        open, ...(privacy && { privacy: { ...readPrivacy(profile.privacy), ...privacy } }), ...(pinned && { pinnedBadges: [...new Set(pinned)] }),
+        open, ...(newLink && { friendCode: newFriendCode() }), ...(privacy && { privacy: { ...readPrivacy(profile.privacy), ...privacy } }), ...(pinned && { pinnedBadges: [...new Set(pinned)] }),
         ...(askMe && { askMe: [...new Set(askMe.map(line).filter(Boolean))] }),
       },
     }));

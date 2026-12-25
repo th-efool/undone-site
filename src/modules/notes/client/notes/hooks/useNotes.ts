@@ -3,6 +3,7 @@
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
 import type { CanvasDocument } from '../models/canvas.models';
 import type {
@@ -41,6 +42,8 @@ export type NotesSyncStatus = 'saved' | 'saving' | 'offline' | 'error';
 export function useNotes() {
   const { data: session, status: sessionStatus } = useSafeSession();
   const userId = session?.user?.id ?? null;
+  // Everybody shares the guest account, so it never syncs anywhere.
+  const guest = isSharedGuestAccount(session?.user);
   // Wait for the session before touching storage so a signed-in user's edits are never
   // written to the anonymous 'local-user' workspace first (U17).
   const sessionReady = sessionStatus !== 'loading';
@@ -469,6 +472,7 @@ export function useNotes() {
 
   return {
     userId,
+    guest,
     sessionReady,
     state,
     data,

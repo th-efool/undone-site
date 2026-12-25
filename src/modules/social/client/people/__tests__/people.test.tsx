@@ -56,7 +56,7 @@ describe('the follow button', () => {
     answers.mockReturnValue({ status: 429, body: { error: 'Give it a little while, then try again.' } });
     render(<FollowButton person={sam} state={state('follower')} />);
     fireEvent.click(button());
-    expect(button().textContent).toBe('Friends');
+    expect(button().textContent).toBe('Requested');
     await screen.findByText('Give it a little while, then try again.');
     expect(button().textContent).toBe('Follow back');
   });
@@ -66,7 +66,7 @@ describe('the follow button', () => {
     render(<FollowButton person={sam} state={state('friends')} />);
     fireEvent.click(button());
     expect(answers).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stop following', 'Take off my followers']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stop following', 'Remove friend']);
     fireEvent.click(screen.getByText('Stop following'));
     await waitFor(() => expect(button().textContent).toBe('Follow back'));
   });
@@ -77,7 +77,8 @@ describe('the follow button', () => {
     expect(tieAfter(state('asked'), 'unfollow').tie).toBe('none');
     expect(tieAfter(state('none', false, true), 'accept', { back: true })).toEqual(state('friends'));
     expect(tieAfter(state('none', false, true), 'accept')).toEqual(state('follower'));
-    expect(tieAfter(state('friends'), 'remove-follower')).toEqual(state('following'));
+    expect(tieAfter(state('friends'), 'remove-follower')).toEqual(state('none'));
+    expect(tieAfter(state('follower'), 'follow')).toEqual(state('asked', true));
     expect(tieAfter(state('friends'), 'block')).toEqual(state('blocked'));
   });
 });

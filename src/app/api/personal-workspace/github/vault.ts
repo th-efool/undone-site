@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import {
   encryptToken,
@@ -27,7 +28,6 @@ export interface VaultCookiePayload {
   expiresAt?: string;
   githubAccountId?: string;
   githubAccountLogin?: string;
-  connectedAt?: number;
 }
 
 export interface WorkspaceCredentials {
@@ -40,8 +40,6 @@ export interface WorkspaceCredentials {
   tokenExpiresAt?: string;
   /** True when the token was minted during this request and the vault cookie should be updated. */
   refreshed?: boolean;
-  /** Original connection time from the cookie, preserved when the cookie is rewritten. */
-  connectedAt?: number;
   /** GitHub account that owns the installation (user or organization). */
   githubAccountLogin?: string;
   /** True when the installation belongs to an organization rather than the authorizing user. */
@@ -86,6 +84,7 @@ export interface AuthenticatedUser {
  * Resolves the authenticated user session.
  * In test or simulation mode, honors x-test-user-id or defaults to 'user-test-01'.
  * Supports x-test-unauthorized: 'true' to simulate 401 scenarios.
+ * The shared guest is nobody here: a connection would be everybody's.
  */
 export async function resolveAuthUser(req: NextRequest): Promise<AuthenticatedUser | null> {
   // Test-only identity overrides. Never honored outside the test runner.
@@ -104,6 +103,7 @@ export async function resolveAuthUser(req: NextRequest): Promise<AuthenticatedUs
 
   try {
     const user = await getUser();
+    if (isSharedGuestAccount(user)) return null;
     if (user?.id) {
       return { id: user.id };
     }
@@ -128,154 +128,37 @@ export async function resolveAuthUser(req: NextRequest): Promise<AuthenticatedUs
 }
 
 /**
- * Resolves GitHub credentials from the encrypted vault cookie or dev/test fallback.
+ * GitHub credentials of this person. Which installation and which repository comes from their own row in the database and
+ * from nowhere else; the cookie only saves asking GitHub for a new key while the one inside is fresh.
  */
 export async function resolveCredentials(
   req: NextRequest,
   userId: string
 ): Promise<WorkspaceCredentials | null> {
-  const cookieValue = req.cookies.get(VAULT_COOKIE_NAME)?.value;
-
-  if (cookieValue) {
-    try {
-      let raw = cookieValue;
-      if (raw.startsWith('%7B') || raw.startsWith('%7b')) {
-        raw = decodeURIComponent(raw);
-      }
-      const parsed: VaultCookiePayload = JSON.parse(raw);
-      if (parsed?.encryptedToken && parsed?.repoFullName) {
-        // 1. Cross-check database connection record for active disconnection
-        let connection: {
-          installationId: string;
-          disconnectedAt: Date | null;
-          repoFullName: string;
-          defaultBranch: string;
-          isPrivate: boolean;
-          githubAccountId?: string;
-          githubAccountLogin?: string;
-          authorizedGitHubUserId?: string;
-        } | null = null;
-
-        const shouldCheckDbConnection = Boolean(
-          prisma?.personalWorkspaceGitHubConnection &&
-          userId &&
-          (process.env.NODE_ENV !== 'test' || !userId.startsWith('user-test-') || (prisma.personalWorkspaceGitHubConnection.findUnique as any)?._isMockFunction)
-        );
-
-        if (shouldCheckDbConnection) {
-          try {
-            connection = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } });
-          } catch {
-            // DB offline or unmigrated table
-          }
-        }
-
-        // If the DB has marked this user as disconnected, verify whether the cookie
-        // was issued AFTER the disconnect timestamp (reconnection resilience)
-        if (connection?.disconnectedAt) {
-          const isCookieNewer = Boolean(parsed.connectedAt && connection.disconnectedAt.getTime() < parsed.connectedAt);
-          if (!isCookieNewer) {
-            return null;
-          }
-        }
-
-        // 2. Handle GitHub App Installation tokens (short-lived, fine-grained)
-        if (parsed.installationId) {
-          const effectiveInstallationId = connection?.installationId || parsed.installationId;
-          const effectiveRepoFullName = connection?.repoFullName || parsed.repoFullName;
-          const effectiveDefaultBranch = connection?.defaultBranch || parsed.defaultBranch || 'main';
-          const effectiveIsPrivate = connection?.isPrivate ?? parsed.isPrivate ?? true;
-
-          // Check if token in cookie is still fresh (valid for at least 1 minute)
-          const isCookieTokenFresh = parsed.expiresAt
-            ? Date.parse(parsed.expiresAt) > Date.now() + 60_000
-            : false;
-
-          if (isCookieTokenFresh) {
-            try {
-              const token = await decryptToken(parsed.encryptedToken, userId);
-              return {
-                token,
-                repoFullName: effectiveRepoFullName,
-                defaultBranch: effectiveDefaultBranch,
-                isPrivate: effectiveIsPrivate,
-                installationId: effectiveInstallationId,
-                ...installationAccount(connection),
-              };
-            } catch {
-              // Decryption failed, proceed to on-demand minting
-            }
-          }
-
-          // Cookie token is expired or dying: mint fresh token on demand via App credentials
-          const appCredentials = getGitHubAppCredentials();
-          if (appCredentials) {
-            const refreshed = await getInstallationToken(effectiveInstallationId, appCredentials);
-            if (refreshed) {
-              return {
-                token: refreshed.token,
-                repoFullName: effectiveRepoFullName,
-                defaultBranch: effectiveDefaultBranch,
-                isPrivate: effectiveIsPrivate,
-                installationId: effectiveInstallationId,
-                tokenExpiresAt: refreshed.expiresAt,
-                refreshed: true,
-                connectedAt: parsed.connectedAt,
-                ...installationAccount(connection),
-              };
-            }
-          }
-
-          // Minting failed (outage, rate limit, slow GitHub). Reusing the expired cookie token
-          // would only produce a 401 that looks like "disconnected", so report it as transient.
-          throw new GitHubCredentialsUnavailableError();
-        }
-
-        // 3. Handle standard OAuth tokens (long-lived)
-        const token = await decryptToken(parsed.encryptedToken, userId);
-        return {
-          token,
-          repoFullName: parsed.repoFullName,
-          defaultBranch: parsed.defaultBranch || 'main',
-          isPrivate: parsed.isPrivate ?? true,
-        };
-      }
-    } catch (err) {
-      if (err instanceof GitHubCredentialsUnavailableError) throw err;
-      // Corrupt, tampered, or invalid cookie
-    }
+  let connection;
+  try {
+    connection = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } });
+  } catch {
+    throw new GitHubCredentialsUnavailableError();
   }
 
-  // 4. Cookie absent: restore session from durable PostgreSQL record
-  const shouldQueryDb = Boolean(
-    prisma?.personalWorkspaceGitHubConnection &&
-    userId &&
-    (process.env.NODE_ENV !== 'test' || !userId.startsWith('user-test-') || (prisma.personalWorkspaceGitHubConnection.findUnique as any)?._isMockFunction)
-  );
+  if (connection) {
+    if (connection.disconnectedAt) return null;
+    const credentials = {
+      repoFullName: connection.repoFullName,
+      defaultBranch: connection.defaultBranch,
+      isPrivate: connection.isPrivate,
+      installationId: connection.installationId,
+      ...installationAccount(connection),
+    };
+    const kept = await tokenFromCookie(req, userId, connection.installationId);
+    if (kept) return { token: kept, ...credentials };
 
-  if (shouldQueryDb) {
-    try {
-      const connection = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } });
-      if (connection) {
-        if (connection.disconnectedAt) return null;
-        const appCredentials = getGitHubAppCredentials();
-        const tokenResult = appCredentials
-          ? await getInstallationToken(connection.installationId, appCredentials)
-          : null;
-        if (!tokenResult) throw new GitHubCredentialsUnavailableError();
-        return {
-          token: tokenResult.token,
-          repoFullName: connection.repoFullName,
-          defaultBranch: connection.defaultBranch,
-          isPrivate: connection.isPrivate,
-          installationId: connection.installationId,
-          ...installationAccount(connection),
-        };
-      }
-    } catch (err) {
-      if (err instanceof GitHubCredentialsUnavailableError) throw err;
-      // Continue to test fallbacks if the connection table is unavailable.
-    }
+    const appCredentials = getGitHubAppCredentials();
+    const minted = appCredentials ? await getInstallationToken(connection.installationId, appCredentials) : null;
+    // A failed mint (outage, rate limit) is not a lost connection, so it is reported as passing trouble.
+    if (!minted) throw new GitHubCredentialsUnavailableError();
+    return { token: minted.token, ...credentials, tokenExpiresAt: minted.expiresAt, refreshed: true };
   }
 
   // Dev/Test fallback: in automated tests or when explicit dev mock is opted into
@@ -295,6 +178,24 @@ export async function resolveCredentials(
   return null;
 }
 
+/** The key inside the cookie, when it is for this installation and good for another minute. */
+async function tokenFromCookie(req: NextRequest, userId: string, installationId: string): Promise<string | null> {
+  const cookie = req.cookies.get(VAULT_COOKIE_NAME)?.value;
+  if (!cookie) return null;
+  try {
+    const parsed: VaultCookiePayload = JSON.parse(cookie.startsWith('%7') ? decodeURIComponent(cookie) : cookie);
+    if (parsed.installationId !== installationId || !(Date.parse(parsed.expiresAt ?? '') > Date.now() + 60_000)) return null;
+    return await decryptToken(parsed.encryptedToken, userId);
+  } catch {
+    return null;
+  }
+}
+
+/** Notes may go only into a private repository that holds nobody else's. */
+export const isOwnWorkspace = (workspaceId: string, userId: string) => workspaceId === userId || workspaceId === 'local-user';
+export const PUBLIC_REPO_MESSAGE = 'This GitHub repository is public, so anybody could read your notes. Connect a private one.';
+export const OTHER_ACCOUNT_MESSAGE = 'This GitHub repository already holds the notes of another Undone account. Connect a different one.';
+
 /**
  * Encrypts and writes the vault cookie on a NextResponse.
  */
@@ -310,7 +211,6 @@ export async function setVaultCookie(
     expiresAt?: string;
     githubAccountId?: string;
     githubAccountLogin?: string;
-    connectedAt?: number;
   }
 ): Promise<void> {
   const encryptedToken = await encryptToken(credentials.token, userId);
@@ -323,7 +223,6 @@ export async function setVaultCookie(
     expiresAt: credentials.expiresAt,
     githubAccountId: credentials.githubAccountId,
     githubAccountLogin: credentials.githubAccountLogin,
-    connectedAt: credentials.connectedAt || Date.now(),
   };
 
   res.cookies.set(VAULT_COOKIE_NAME, JSON.stringify(payload), VAULT_COOKIE_OPTIONS);
@@ -350,20 +249,5 @@ export async function clearGitHubAppConnection(userId: string): Promise<void> {
     // Best effort: the cached token expires on its own within the hour.
   }
 
-  const shouldQueryDb = Boolean(
-    prisma?.personalWorkspaceGitHubConnection &&
-    (process.env.NODE_ENV !== 'test' || !userId.startsWith('user-test-') || (prisma.personalWorkspaceGitHubConnection.updateMany as any)?._isMockFunction)
-  );
-
-  if (shouldQueryDb) {
-    try {
-      await prisma.personalWorkspaceGitHubConnection.updateMany({
-        where: { userId },
-        data: { disconnectedAt: new Date() },
-      });
-    } catch (err) {
-      console.warn('[clearGitHubAppConnection] Failed to update disconnectedAt in DB:', err);
-      throw err;
-    }
-  }
+  await prisma.personalWorkspaceGitHubConnection.updateMany({ where: { userId }, data: { disconnectedAt: new Date() } });
 }

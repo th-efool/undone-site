@@ -119,17 +119,24 @@ async function main() {
   check('concurrent last-seat joins: exactly one wins', winners === 1 && fullErrors === 1, `online before=${online}, winners=${winners}`);
 
   // 9. Ownership succession
+  const accept = async (userId: string) => {
+    const offer = await prisma.roomOwnershipTransfer.findFirstOrThrow({ where: { studyRoomId: roomId, recipientId: userId, status: 'PENDING' } });
+    await roomGovernanceService.acceptOwnershipTransfer(roomId, offer.id, userId);
+  };
   const auto = await roomGovernanceService.stepDownAsOwner(roomId, ids.owner);
+  check('nobody owns a room before they accept', (await prisma.studyRoom.findUniqueOrThrow({ where: { id: roomId } })).ownerId === ids.owner);
+  await accept(ids.mod);
   const afterAuto = await prisma.studyRoom.findUniqueOrThrow({ where: { id: roomId } });
   const formerOwnerCtl = await prisma.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: ids.owner } } });
-  check('step-down auto-picks the moderator', auto.newOwnerId === ids.mod && afterAuto.ownerId === ids.mod, ids[auto.newOwnerId]);
+  check('step-down auto-picks the moderator', auto.offeredTo === ids.mod && afterAuto.ownerId === ids.mod, ids[auto.offeredTo]);
   check('former owner kept as moderator', formerOwnerCtl?.role === 'MODERATOR');
   await expectReject('former owner can no longer step down', () => roomGovernanceService.stepDownAsOwner(roomId, ids.owner), /durable room owner/i);
   const explicit = await roomGovernanceService.stepDownAsOwner(roomId, ids.mod, { successorUserId: ids.owner, leaving: true });
+  await accept(ids.owner);
   const modCtl = await prisma.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: ids.mod } } });
   const ownerCtl = await prisma.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: ids.owner } } });
-  check('explicit successor with leaving drops former owner role', explicit.newOwnerId === ids.owner && !modCtl && !ownerCtl);
-  const audit = await prisma.roomAuditLog.count({ where: { studyRoomId: roomId, action: 'OWNERSHIP_SUCCEEDED' } });
+  check('explicit successor with leaving drops former owner role', explicit.offeredTo === ids.owner && !modCtl && !ownerCtl);
+  const audit = await prisma.roomAuditLog.count({ where: { studyRoomId: roomId, action: 'OWNERSHIP_TRANSFER_ACCEPTED' } });
   check('succession audited twice', audit === 2);
 
   // 10. Everyone leaves: room stays open and empty

@@ -31,6 +31,9 @@ import {
   githubUnavailableResponse,
   resolveAuthUser,
   resolveCredentials,
+  isOwnWorkspace,
+  OTHER_ACCOUNT_MESSAGE,
+  PUBLIC_REPO_MESSAGE,
 } from '../vault';
 import { buildPublishCommitMessage } from './commit-message';
 
@@ -75,6 +78,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 400 }
     );
   }
+
+  if (!credentials.isPrivate) return NextResponse.json({ ok: false, error: PUBLIC_REPO_MESSAGE }, { status: 403 });
 
   let body: PublishRequestBody;
   try {
@@ -158,6 +163,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     // The client sends only changed records (S5); unchanged ones come from the previous manifest.
     const previous = baseTreeSha ? await readPreviousManifest(client, baseTreeSha) : null;
+    if (previous && !isOwnWorkspace(previous.workspaceId, user.id)) {
+      return NextResponse.json({ ok: false, error: OTHER_ACCOUNT_MESSAGE }, { status: 409 });
+    }
     try {
       const available = [
         ...assets,

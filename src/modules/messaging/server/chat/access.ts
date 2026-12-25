@@ -61,9 +61,11 @@ export async function chatsOf(me: Me, ids?: string[]): Promise<Chat[]> {
       FROM conversation_participants p JOIN conversations v ON v.id = p."conversationId" JOIN channels c ON c."conversationId" = v.id
       WHERE p."userId" = ${me.id} AND p."leftAt" IS NULL ${only}
       UNION ALL
-      SELECT c.id, c."messageCounter", c."createdAt", c."createdAt", NULL, h.id,
+      SELECT c.id, c."messageCounter", c."createdAt", COALESCE(k."joinedAt", c."createdAt"), NULL, h.id,
         'COHORT', CASE WHEN (SELECT count(*) FROM channels d WHERE d."communityId" = m.id) > 1 THEN h.title || ' #' || c.name ELSE h.title END, h."coverImage", NULL, NULL, NULL,
-        CASE WHEN h."creatorId" = ${me.id} THEN 'OWNER' WHEN k.role IN ('CREATOR', 'MODERATOR') THEN 'ADMIN' ELSE 'MEMBER' END, NULL, NULL, NULL, 0
+        CASE WHEN h."creatorId" = ${me.id} THEN 'OWNER' WHEN k.role IN ('CREATOR', 'MODERATOR') THEN 'ADMIN' ELSE 'MEMBER' END, NULL, NULL, NULL,
+        -- As in groups, people read from the day they came. Whoever made the cohort was there from the start.
+        CASE WHEN h."creatorId" = ${me.id} THEN 0 ELSE COALESCE((SELECT m0."messageSequence" FROM messages m0 WHERE m0."channelId" = c.id AND m0."createdAt" < k."joinedAt" ORDER BY m0."createdAt" DESC LIMIT 1), 0) END
       FROM cohorts h JOIN communities m ON m."cohortId" = h.id AND m."chatEnabled" JOIN channels c ON c."communityId" = m.id
       LEFT JOIN cohort_members k ON k."cohortId" = h.id AND k."userId" = ${me.id}
       WHERE h.id IN (${cohortsOf(me)}) ${only}

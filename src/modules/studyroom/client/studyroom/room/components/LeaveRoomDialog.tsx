@@ -70,6 +70,7 @@ function LeaveRoomContent({ onStay, onLeave, onLeaveAll, ownerHandover }: Omit<L
               ))}
             </select>
           </label>
+          <p className={ui.note}>They get a day to say yes. If they don’t, the room closes.</p>
           <button type="button" className={`${ui.secondary} ${styles.action}`} onClick={() => void handOver()} disabled={handingOver}>
             {handingOver ? 'Handing over' : 'Hand over & leave'}
           </button>

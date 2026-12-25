@@ -27,6 +27,8 @@ vi.mock('@/src/server/infrastructure/github/personal-workspace', async (importOr
   };
 });
 
+vi.mock('@/src/server/infrastructure/auth/getUser', () => ({ getUser: vi.fn(async () => null) }));
+
 describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Disconnect', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,30 +39,21 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
   });
 
   describe('1. Foreign Key (P2003) Resilience in flow.ts', () => {
-    it('gracefully tolerates P2003 Foreign Key error and sets functional vault cookie', async () => {
-      const p2003Error = new Error('Foreign key constraint failed on the field: userId');
-      (p2003Error as any).code = 'P2003';
-      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'upsert').mockRejectedValueOnce(p2003Error);
+    it('does not connect when the connection cannot be saved, because nothing else is read', async () => {
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'upsert').mockRejectedValueOnce(new Error('Foreign key constraint failed'));
 
-      const response = await finishGitHubAppConnection(
+      await expect(finishGitHubAppConnection(
         'nonexistent-guest-user',
         { id: 'gh-123', login: 'octocat' },
         { id: 'inst-999', appId: '1', accountId: 'gh-123', accountLogin: 'octocat', accountType: 'User' },
         { fullName: 'octocat/notes', isPrivate: true, defaultBranch: 'main' },
         { token: 'ghs_shortlived', expiresAt: new Date(Date.now() + 3600_000).toISOString() },
-      );
-
-      expect(response.status).toBe(200);
-      const cookie = response.cookies.get(VAULT_COOKIE_NAME);
-      expect(cookie).toBeDefined();
-      const payload = JSON.parse(cookie!.value);
-      expect(payload.installationId).toBe('inst-999');
-      expect(typeof payload.connectedAt).toBe('number');
+      )).rejects.toThrow();
     });
   });
 
   describe('2. Disconnect Resilience in disconnect/route.ts', () => {
-    it('clears vault cookie and returns 200 even when database throws an error', async () => {
+    it('says so when the connection could not be ended', async () => {
       vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'updateMany').mockRejectedValueOnce(
         new Error('Database connection timeout')
       );
@@ -71,13 +64,8 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
       });
 
       const res = await postDisconnect(req);
-      expect(res.status).toBe(200);
-      const body = await res.json();
-      expect(body.connected).toBe(false);
-
-      const clearedCookie = res.cookies.get(VAULT_COOKIE_NAME);
-      expect(clearedCookie).toBeDefined();
-      expect(clearedCookie?.maxAge).toBe(0);
+      expect(res.status).toBe(503);
+      expect(res.cookies.get(VAULT_COOKIE_NAME)).toBeUndefined();
     });
 
     it('never touches NextAuth prisma.account tokens on disconnect', async () => {
@@ -115,7 +103,9 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
         token: 'ghs_fresh_minted_token',
         expiresAt: new Date(Date.now() + 3600_000).toISOString(),
       });
-      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValueOnce(null);
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValueOnce({
+        installationId: 'inst-refresh', repoFullName: 'octocat/notes', defaultBranch: 'main', isPrivate: true, disconnectedAt: null,
+      } as never);
 
       const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status', {
         headers: { cookie: `${VAULT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(payload))}` },
@@ -141,7 +131,9 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
         appId: '1', clientId: 'c1', clientSecret: 's1', privateKeyPem: 'pem',
       });
       vi.spyOn(configMod, 'getInstallationToken').mockResolvedValue(null);
-      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue(null);
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue({
+        installationId: 'inst-outage', repoFullName: 'octocat/notes', defaultBranch: 'main', isPrivate: true, disconnectedAt: null,
+      } as never);
 
       const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status', {
         headers: {
@@ -210,33 +202,32 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
       expect(creds).toBeNull();
     });
 
-    it('honors cookie if reconnected AFTER disconnectedAt timestamp', async () => {
-      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValueOnce({
-        installationId: 'inst-old',
-        repoFullName: 'octocat/notes',
-        defaultBranch: 'main',
-        isPrivate: true,
-        disconnectedAt: new Date(Date.now() - 10000), // disconnected 10s ago
-      } as never);
-
-      const encryptedToken = await encryptToken('ghs_reconnected', 'user-reconnected-test');
-      const payload = {
-        encryptedToken,
-        repoFullName: 'octocat/notes',
-        defaultBranch: 'main',
-        isPrivate: true,
-        installationId: 'inst-new',
-        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-        connectedAt: Date.now(), // connected NOW (after disconnect)
-      };
-
+    it('never believes a cookie about which installation or repository is mine', async () => {
+      const minted = vi.spyOn(configMod, 'getInstallationToken');
       const req = new NextRequest('http://localhost:3000/api/personal-workspace/github/status', {
-        headers: { cookie: `${VAULT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(payload))}` },
+        headers: { cookie: `${VAULT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify({
+          encryptedToken: 'made-up', repoFullName: 'victim/notes', defaultBranch: 'main', isPrivate: true, installationId: 'inst-victim',
+        }))}` },
       });
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValueOnce(null);
+      expect(await resolveCredentials(req, 'user-with-nothing')).toBeNull();
+      expect(minted).not.toHaveBeenCalled();
 
-      const creds = await resolveCredentials(req, 'user-reconnected-test');
-      expect(creds).not.toBeNull();
-      expect(creds?.token).toBe('ghs_reconnected');
+      // Somebody who is connected gets their own, whatever the cookie says.
+      vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValueOnce({
+        installationId: 'inst-mine', repoFullName: 'me/notes', defaultBranch: 'main', isPrivate: true, disconnectedAt: null,
+      } as never);
+      vi.spyOn(configMod, 'getGitHubAppCredentials').mockReturnValue({ appId: '1', clientId: 'c1', clientSecret: 's1', privateKeyPem: 'pem' });
+      minted.mockResolvedValueOnce({ token: 'ghs_mine', expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+      expect(await resolveCredentials(req, 'user-connected')).toMatchObject({ token: 'ghs_mine', repoFullName: 'me/notes', installationId: 'inst-mine' });
+      expect(minted).toHaveBeenCalledExactlyOnceWith('inst-mine', expect.anything());
+    });
+
+    it('treats the shared guest as nobody', async () => {
+      const { getUser } = await import('@/src/server/infrastructure/auth/getUser');
+      vi.mocked(getUser).mockResolvedValueOnce({ id: 'guest-1', email: 'guest@undone.com' } as never);
+      const res = await getStatus(new NextRequest('http://localhost:3000/api/personal-workspace/github/status'));
+      expect(res.status).toBe(401);
     });
 
     it('re-seeds the vault cookie in /status when credentials are restored from DB', async () => {

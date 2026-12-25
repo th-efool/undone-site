@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import type { Person } from '@/src/modules/social/shared/contracts';
 import { readLook, type Look } from '@/src/modules/social/shared/look';
 import { chatLink } from './cards';
@@ -10,8 +11,9 @@ export const seedOf = (...parts: string[]) => [...parts.join(':')].reduce((sum, 
 
 /** Whose link this is, for the page it opens. */
 export async function loadFriendInvite(code: string): Promise<(Person & { look: Look }) | null> {
-  const profile = await prisma.socialProfile.findUnique({ where: { friendCode: code }, include: { user: { select: personSelect } } });
-  return profile && { ...toPerson(profile.user), look: readLook(profile.look, profile.userId) };
+  const profile = await prisma.socialProfile.findUnique({ where: { friendCode: code }, include: { user: { select: { ...personSelect, email: true } } } });
+  if (!profile || isSharedGuestAccount(profile.user)) return null;
+  return { ...toPerson(profile.user), look: readLook(profile.look, profile.userId) };
 }
 
 /** Notes about something in a chat say so in `entityId`; the chat itself counts them. */

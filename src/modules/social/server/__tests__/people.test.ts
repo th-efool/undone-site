@@ -37,7 +37,7 @@ beforeEach(async () => {
 
 const act = (who: string, input: Exclude<PeopleAction, { action: 'badges-seen' }>) => follows.actOnPerson(who, input);
 const tie = async (a: string, b: string) => (await follows.tieOf(a, b)).tie;
-const befriend = async (a: string, b: string) => { await act(a, { action: 'follow', userId: b }); await act(b, { action: 'follow', userId: a }); };
+const befriend = async (a: string, b: string) => { await act(a, { action: 'follow', userId: b }); await act(b, { action: 'accept', userId: a, back: true }); };
 const friendships = () => prisma.friendship.count();
 const notes = async (userId: string) => (await prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } })).map(({ title }) => title);
 /** The friendship row says exactly what the two follows say. */
@@ -63,8 +63,12 @@ describe('following', () => {
     expect(await tie('sam', 'maya')).toBe('follower');
     expect(await notes('sam')).toEqual(['Maya follows you now']);
     expect(await friendships()).toBe(0);
-    // Following back never has to ask, whatever Maya's own switch says.
-    expect(await act('sam', { action: 'follow', userId: 'maya' })).toMatchObject({ tie: 'friends', followsMe: true });
+    // Following back asks, whatever Maya's own switch says: she only wanted to follow.
+    await prisma.socialProfile.update({ where: { userId: 'maya' }, data: { open: true } });
+    expect(await act('sam', { action: 'follow', userId: 'maya' })).toMatchObject({ tie: 'asked', followsMe: true });
+    expect(await notes('maya')).toEqual(['Sam wants to be friends']);
+    expect(await friendships()).toBe(0);
+    expect(await act('maya', { action: 'accept', userId: 'sam', back: true })).toMatchObject({ tie: 'friends' });
     await inStep();
   });
 
@@ -72,7 +76,9 @@ describe('following', () => {
     await act('maya', { action: 'follow', userId: 'sam' });
     expect(await act('sam', { action: 'accept', userId: 'maya', back: false })).toMatchObject({ tie: 'follower', followsMe: true, asksMe: false });
     expect(await tie('maya', 'sam')).toBe('following');
-    expect(await act('sam', { action: 'accept', userId: 'maya', back: true })).toMatchObject({ tie: 'friends' });
+    // Only let in to follow, so being friends is a new question.
+    expect(await act('sam', { action: 'accept', userId: 'maya', back: true })).toMatchObject({ tie: 'asked' });
+    expect(await act('maya', { action: 'accept', userId: 'sam', back: false })).toMatchObject({ tie: 'friends' });
     await act('lena', { action: 'follow', userId: 'sam' });
     expect(await act('sam', { action: 'accept', userId: 'lena', back: true })).toMatchObject({ tie: 'friends' });
     expect(await notes('lena')).toEqual(['You and Sam are friends now']);
@@ -92,10 +98,13 @@ describe('following', () => {
     await inStep();
     await act('sam', { action: 'unfollow', userId: 'maya' });
     await befriend('maya', 'sam');
-    expect(await act('maya', { action: 'remove-follower', userId: 'sam' })).toMatchObject({ tie: 'following', followsMe: false });
+    expect(await act('maya', { action: 'remove-follower', userId: 'sam' })).toMatchObject({ tie: 'none', followsMe: false });
+    // Nothing is left that lets Sam back in without asking.
+    expect(await act('sam', { action: 'follow', userId: 'maya' })).toMatchObject({ tie: 'asked' });
+    await act('sam', { action: 'unfollow', userId: 'maya' });
     await inStep();
     expect(await friendships()).toBe(0);
-    expect(await prisma.notification.count()).toBe(told);
+    expect(await prisma.notification.count({ where: { userId: 'sam' } })).toBe(told - await prisma.notification.count({ where: { userId: 'maya', type: { not: 'follow_request' } } }));
   });
 
   it('declining does not touch somebody who follows already', async () => {
@@ -144,9 +153,19 @@ describe('following', () => {
     await expect(act('sam', { action: 'follow', userId: 'nobody' })).rejects.toMatchObject({ status: 404 });
   });
 
-  it('makes friends by link, and remembers who brought a new account only', async () => {
+  it('only asks by link, and remembers who brought a new account only', async () => {
+    await prisma.socialProfile.update({ where: { userId: 'maya' }, data: { open: true } });
     await follows.befriendByLink('sam', 'code-maya');
+    expect([await tie('sam', 'maya'), await friendships()]).toEqual(['asked', 0]);
+    expect(await notes('maya')).toEqual(['Sam wants to be friends']);
+    await act('maya', { action: 'accept', userId: 'sam', back: true });
     expect(await tie('sam', 'maya')).toBe('friends');
+    // The shared guest account has no link, and a new link ends the old one.
+    await expect(follows.befriendByLink('sam', 'code-guest')).rejects.toMatchObject({ status: 404 });
+    const { friendCode } = await profile.saveMySettings('lena', { newLink: true });
+    await expect(follows.befriendByLink('kai', 'code-lena')).rejects.toMatchObject({ status: 404 });
+    await follows.befriendByLink('kai', friendCode);
+    expect(await tie('kai', 'lena')).toBe('asked');
     expect((await prisma.socialProfile.findUniqueOrThrow({ where: { userId: 'sam' } })).invitedById).toBeNull();
     await prisma.user.create({ data: { id: 'new', name: 'New One' } });
     await follows.befriendByLink('new', 'code-maya');

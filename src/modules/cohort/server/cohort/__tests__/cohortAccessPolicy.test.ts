@@ -34,13 +34,15 @@ describe('cohort access policy', () => {
 
   it('expresses the restrictions inside relational queries including INVITE_ONLY for members', () => {
     expect(accessibleCohortWhere(null)).toEqual({ isPublished: true, visibility: 'PUBLIC' });
+    const ownAccount = { OR: [{ email: null }, { email: { notIn: ['guest@undone.com', 'guest@sidequesthq.com'] } }] };
     expect(accessibleCohortWhere('member')).toEqual({
       OR: [
         { isPublished: true, visibility: 'PUBLIC' },
-        { creatorId: 'member' },
+        { creatorId: 'member', creator: ownAccount },
         {
           isPublished: true,
           visibility: { in: ['PRIVATE', 'INVITE_ONLY'] },
+          creator: ownAccount,
           members: { some: { userId: 'member' } },
         },
       ],

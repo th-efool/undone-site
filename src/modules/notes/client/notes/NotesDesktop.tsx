@@ -228,7 +228,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           </div>
           <div className={styles.actions}>
             {/* Mounted for the whole visit: it also runs the GitHub sync. */}
-            {notes.sessionReady !== false && (
+            {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl
                 userId={notes.userId}
                 isSavingLocal={(isCanvas && canvas.canvasState.status === 'saving') || notes.syncStatus === 'saving'}

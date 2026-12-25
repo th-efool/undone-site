@@ -37,12 +37,14 @@ export const called = (handle: string) => {
   return { OR: [{ username: { equals: likeText(clean), mode: 'insensitive' as const } }, { id: clean }] };
 };
 
+export const newFriendCode = () => randomBytes(9).toString('base64url');
+
 /** Creates the profile on first use and holds its row until the transaction ends, so two finished pieces cannot count over each other. */
 export function lockProfile(tx: Tx, userId: string, timeZone?: string) {
   const timezone = isTimeZone(timeZone) ? timeZone : undefined;
   return tx.socialProfile.upsert({
     where: { userId },
-    create: { userId, timezone: timezone ?? 'UTC', friendCode: randomBytes(9).toString('base64url') },
+    create: { userId, timezone: timezone ?? 'UTC', friendCode: newFriendCode() },
     update: { ...(timezone && { timezone }), updatedAt: new Date() },
   });
 }

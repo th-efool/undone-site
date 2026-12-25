@@ -8,6 +8,7 @@ import { canEnrollCohort } from '@/src/modules/cohort/server/cohort/cohortAccess
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { acceptCohortInvitation } from '@/src/modules/cohort/server/cohort/cohortInvitation.service';
 import { enrolLearner, refreshLearners } from '@/src/modules/cohort/server/cohort/enrolment.service';
+import { TurnedAway } from '@/src/server/infrastructure/db/postgres/repositories/cohortDoor.repo';
 import { isInviteCode } from '@/src/modules/cohort/server/cohort/inviteLink.service';
 import { friendsAround } from '@/src/modules/social/server/actions';
 import { syncEnrollmentMongoPreferences } from '@/src/modules/messaging/server/messaging/enrollment-effects.service';
@@ -112,6 +113,7 @@ export async function POST(
       friends,
     });
   } catch (error) {
+    if (error instanceof TurnedAway) return NextResponse.json({ error: error.message }, { status: 403 });
     console.error('Failed to join cohort', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

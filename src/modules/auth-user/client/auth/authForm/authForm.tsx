@@ -13,7 +13,7 @@ import { AuthInput } from './authInput';
 import { AuthButton } from './authButton';
 import { AuthLegal } from './authLegal';
 
-export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
+export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: string; guests?: boolean }) {
   // Phones open on log in, wide screens on sign up. The form only ever mounts in the browser, after the session check.
   const [activeTab, setActiveTab] = useState<'signup' | 'login'>(() =>
     typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)')?.matches ? 'login' : 'signup',
@@ -76,7 +76,11 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
         redirectTo: safeReturnTo(returnTo),
       });
       if (!result?.ok || result.error) {
-        setError('Invalid email/username or password. Please check your credentials and try again.');
+        setError(
+          result?.code === 'too_many'
+            ? 'Too many tries. Wait 15 minutes, then try again.'
+            : 'Invalid email/username or password. Please check your credentials and try again.',
+        );
         setPending(false);
         signingIn.current = false;
         return;
@@ -99,8 +103,8 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
       return;
     }
 
-    if (!signUpPassword || signUpPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (!signUpPassword || signUpPassword.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
@@ -188,13 +192,13 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
             type="password"
             name="new-password"
             autoComplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={signUpPassword}
             onChange={(e) => setSignUpPassword(e.target.value)}
             disabled={pending}
           />
           <AuthButton
-            disabled={pending || !email.trim() || !signUpPassword || signUpPassword.length < 6}
+            disabled={pending || !email.trim() || !signUpPassword || signUpPassword.length < 8}
             loading={pending}
           >
             Start learning <ArrowRight size={18} aria-hidden="true" />
@@ -229,9 +233,11 @@ export function AuthForm({ returnTo = '/home' }: { returnTo?: string }) {
         </form>
       )}
 
-      <button type="button" className={styles.guest} disabled={pending} onClick={guestSignIn}>
-        Continue as guest
-      </button>
+      {guests && (
+        <button type="button" className={styles.guest} disabled={pending} onClick={guestSignIn}>
+          Continue as guest
+        </button>
+      )}
 
       {/* The toast already announces an outage; phones also keep it in view above the fields. */}
       {error && (

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
+import { addressOf, countTry } from '@/src/server/infrastructure/rateLimit';
 import { hashPassword } from '@/src/server/infrastructure/auth/password';
 
 export const dynamic = 'force-dynamic';
@@ -24,9 +25,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return NextResponse.json(
-        { error: 'Password must be at least 6 characters long.' },
+        { error: 'Password must be at least 8 characters long.' },
         { status: 400 }
       );
     }
@@ -45,6 +46,12 @@ export async function POST(req: NextRequest) {
         { error: 'Username must be 3-24 characters containing only letters, numbers, and underscores.' },
         { status: 400 }
       );
+    }
+
+    // A whole campus can share one address, so this is wide.
+    const address = addressOf(req);
+    if (address && !(await countTry('register', address, 60))) {
+      return NextResponse.json({ error: 'Too many tries from here. Give it an hour.' }, { status: 429 });
     }
 
     // Check if email already taken

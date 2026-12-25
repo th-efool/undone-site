@@ -137,6 +137,6 @@ function MemberMenu({ at, chat, member, onClose }: { at: MenuSpot; chat: ChatRow
     owner: { label: 'Make owner…', icon: Crown, onPick: () => ui.show({ kind: 'owner', chat, member }) },
     remove: { label: 'Remove…', icon: UserMinus, danger: true, onPick: () => ui.show({ kind: 'remove', chat, member }) },
   };
-  const items = useItems(memberItems(member, role, me, guest), known);
+  const items = useItems(memberItems(member, role, me, guest, chat.kind), known);
   return <PaperMenu at={at} label={person.fullName} items={items} onClose={onClose} />;
 }

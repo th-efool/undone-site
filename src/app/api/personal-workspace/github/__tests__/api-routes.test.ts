@@ -12,6 +12,7 @@ import {
   WorkspaceManifest,
 } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import { canonicalJsonStringify, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
+import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { VAULT_COOKIE_NAME, VaultCookiePayload } from '../vault';
 import { GET as getStatus } from '../status/route';
 import { POST as postDisconnect } from '../disconnect/route';
@@ -33,6 +34,8 @@ describe('Personal Workspace GitHub API Routes', () => {
     originalEnvRepo = process.env.GITHUB_TEST_REPO;
     delete process.env.GITHUB_TEST_TOKEN;
     delete process.env.GITHUB_TEST_REPO;
+    vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'updateMany').mockResolvedValue({ count: 0 });
   });
 
   afterEach(() => {
@@ -49,6 +52,7 @@ describe('Personal Workspace GitHub API Routes', () => {
     vi.restoreAllMocks();
   });
 
+  /** Somebody who is connected: their row in the database, and a cookie with a key that is still fresh. */
   async function createCookieHeader(
     token: string = testToken,
     userId: string = testUserId,
@@ -61,7 +65,12 @@ describe('Personal Workspace GitHub API Routes', () => {
       repoFullName,
       defaultBranch: 'main',
       isPrivate,
+      installationId: '7',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
     };
+    vi.spyOn(prisma.personalWorkspaceGitHubConnection, 'findUnique').mockResolvedValue({
+      installationId: '7', repoFullName, defaultBranch: 'main', isPrivate, disconnectedAt: null,
+    } as never);
     return `${VAULT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(payload))}`;
   }
 
@@ -135,10 +144,12 @@ describe('Personal Workspace GitHub API Routes', () => {
 
       expect(data).toEqual({
         connected: true,
-        authType: 'pat',
+        authType: 'github_app',
         repoFullName: testRepo,
         defaultBranch: 'main',
         isPrivate: true,
+        installationId: '7',
+        manageUrl: expect.any(String),
       });
 
       // Strict security invariant: zero tokens exposed in status response
@@ -295,6 +306,28 @@ describe('Personal Workspace GitHub API Routes', () => {
 
       expect(res.status).toBe(400);
       expect((await res.json()).error).toContain('expectedRemoteCommitSha is required');
+    });
+
+    const publish = async (cookie: string) => postPublish(new NextRequest('http://localhost:3000/api/personal-workspace/github/publish', {
+      method: 'POST', headers: { cookie }, body: JSON.stringify({ expectedRemoteCommitSha: 'head-1', state: { notebooks: [], notes: [], assets: [] } }),
+    }));
+
+    it('never saves into a public repository', async () => {
+      const touched = vi.spyOn(GitHubGitDataClient.prototype, 'getRef');
+      expect((await publish(await createCookieHeader(testToken, testUserId, testRepo, false))).status).toBe(403);
+      expect(touched).not.toHaveBeenCalled();
+    });
+
+    it('never saves over the notes of another account', async () => {
+      const cookie = await createCookieHeader();
+      const manifest = { manifestVersion: 1, workspaceId: 'somebody-else', notebooks: [], notes: [], assets: [] };
+      vi.spyOn(GitHubGitDataClient.prototype, 'getRef').mockResolvedValue('head-1');
+      vi.spyOn(GitHubGitDataClient.prototype, 'getCommit').mockResolvedValue({ sha: 'head-1', treeSha: 'tree-1' } as never);
+      vi.spyOn(GitHubGitDataClient.prototype, 'getTree').mockResolvedValue([{ path: 'undone/manifest.json', sha: 'm', type: 'blob', mode: '100644' }] as never);
+      vi.spyOn(GitHubGitDataClient.prototype, 'getBlob').mockResolvedValue({ contentBase64: Buffer.from(JSON.stringify(manifest)).toString('base64') } as never);
+      const created = vi.spyOn(GitHubGitDataClient.prototype, 'createBlob');
+      expect((await publish(cookie)).status).toBe(409);
+      expect(created).not.toHaveBeenCalled();
     });
 
     it('rejects a stale expected head before creating Git objects', async () => {

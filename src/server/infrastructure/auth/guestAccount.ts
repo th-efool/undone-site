@@ -5,14 +5,10 @@ type GuestStore = {
 };
 
 export const SHARED_GUEST_EMAILS = ['guest@undone.com', 'guest@sidequesthq.com'] as const;
-export const SHARED_GUEST_USERNAMES = ['guest', 'guest-undone', 'guest-sidequesthq'] as const;
 
-export function isSharedGuestAccount(user?: { email?: string | null; username?: string | null } | null): boolean {
-  if (!user) return false;
-  if (user.email && (SHARED_GUEST_EMAILS as readonly string[]).includes(user.email.toLowerCase())) return true;
-  if (user.username && (SHARED_GUEST_USERNAMES as readonly string[]).includes(user.username.toLowerCase())) return true;
-  return false;
-}
+/** By email only: a username can be anybody's. */
+export const isSharedGuestAccount = (user?: { email?: string | null } | null): boolean =>
+  !!user?.email && (SHARED_GUEST_EMAILS as readonly string[]).includes(user.email.toLowerCase());
 
 /** Keep legacy guest identities, but never authenticate a user absent from SQL. */
 export async function getGuestAccount(email: unknown, users: GuestStore): Promise<GuestUser | null> {

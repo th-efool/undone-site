@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   if (!origin.valid) return origin.errorResponse!;
   const user = await socialUser();
   if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
+  if (user.guest) return NextResponse.json({ error: 'Sign in with your own account first. Everybody shares this one.' }, { status: 403 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'That didn’t work. Reload the page and try again.' }, { status: 400 });
   try {

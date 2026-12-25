@@ -34,10 +34,10 @@ describe('POST /api/studyroom/[roomSlug]/ownership/step-down', () => {
   });
 
   it('passes successor and leaving flag through', async () => {
-    vi.mocked(roomGovernanceService.stepDownAsOwner).mockResolvedValue({ newOwnerId: 'mod1' });
+    vi.mocked(roomGovernanceService.stepDownAsOwner).mockResolvedValue({ offeredTo: 'mod1' });
     const res = await call({ successorUserId: 'mod1', leaving: true });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ newOwnerId: 'mod1' });
+    expect(await res.json()).toEqual({ offeredTo: 'mod1' });
     expect(roomGovernanceService.stepDownAsOwner).toHaveBeenCalledWith('room-1', 'owner', { successorUserId: 'mod1', leaving: true });
   });
 

@@ -90,7 +90,7 @@ export function HomeScreen({ notes, active, onOpenList, onOpenNote, onNoteOption
           <div className={styles.headState}>
             <SaveState syncStatus={notes.syncStatus} />
             {/* Mounted for the whole visit: it also runs the GitHub sync while a note is open. */}
-            {notes.sessionReady !== false && (
+            {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl userId={notes.userId} isSavingLocal={notes.syncStatus === 'saving'} />
             )}
           </div>

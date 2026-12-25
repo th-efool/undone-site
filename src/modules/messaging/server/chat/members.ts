@@ -18,7 +18,7 @@ export async function letIn(tx: Tx, chat: { id: string; conversationId: string }
   const { messageCounter: from } = await tx.channel.update({ where: { id: chat.id }, data: { updatedAt: new Date() }, select: { messageCounter: true } });
   const { conversationId } = chat;
   if ((await tx.conversationParticipant.count({ where: { conversationId, ...active } })) + userIds.length > CHAT_LIMITS.members) throw new ChatError(FULL, 409);
-  const place = { role: 'MEMBER', joinedAt: new Date(), leftAt: null, historyVisibleFromSequence: from };
+  const place = { role: 'MEMBER', joinedAt: new Date(), leftAt: null, removedAt: null, historyVisibleFromSequence: from };
   await tx.conversationParticipant.updateMany({ where: { conversationId, userId: { in: userIds }, leftAt: { not: null } }, data: place });
   await tx.conversationParticipant.createMany({ data: userIds.map((userId) => ({ conversationId, userId, ...place })), skipDuplicates: true });
   await tx.conversationJoinRequest.deleteMany({ where: { conversationId, userId: { in: userIds } } });

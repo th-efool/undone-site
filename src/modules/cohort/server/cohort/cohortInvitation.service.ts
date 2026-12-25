@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { TurnedAway, turnedAway } from '@/src/server/infrastructure/db/postgres/repositories/cohortDoor.repo';
 
 export function hashInvitationToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
@@ -82,6 +83,8 @@ export async function acceptCohortInvitation(params: {
     if (invitation.email && userEmail && invitation.email.toLowerCase() !== userEmail.toLowerCase()) {
       throw new Error('Invitation is intended for a different email address');
     }
+
+    if (await turnedAway(tx, invitation.cohortId, userId)) throw new TurnedAway();
 
     // Mark invitation accepted
     await tx.cohortInvitation.update({

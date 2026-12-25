@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { CONSENT, type Signup } from '../shared/waitlist';
-import { countTry } from './visits';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 
 /** 60 an hour, because a whole campus can share one address. */
 export const mayJoin = (ip: string): Promise<boolean> => countTry('waitlist', ip, 60);

@@ -17,6 +17,8 @@ import type { NotesStateEntity } from '../models/notes.models';
 interface GitHubStatusInfo {
   connected: boolean;
   unavailable?: boolean;
+  /** Why a connection that is still saved is not used. */
+  notice?: string;
   repoFullName?: string;
   defaultBranch?: string;
   isPrivate?: boolean;
@@ -71,6 +73,7 @@ export function WorkspaceSyncControl({
       if (res.ok) {
         const data = (await res.json()) as GitHubStatusInfo;
         setGithubStatus(data);
+        if (data.notice) setOauthError(data.notice);
         return data;
       } else {
         const fallback: GitHubStatusInfo = { connected: false, unavailable: res.status >= 500 };

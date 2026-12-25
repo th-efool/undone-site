@@ -107,14 +107,21 @@ async function join(tx: Tx, userId: string, otherId: string) {
   await sayYes(tx, otherId, userId);
   await sayYes(tx, userId, otherId);
 }
+/** Waits for their yes. */
+async function ask(tx: Tx, userId: string, otherId: string, was: Standing) {
+  if (was.tie === 'asked') return;
+  if (await tx.follow.count({ where: { followerId: userId, acceptedAt: null } }) >= MAX_WAITING) throw new SocialError('Too many people still have to answer. Give them a moment.', 409);
+  await tx.follow.create({ data: { followerId: userId, followeeId: otherId } });
+}
 
 /** Tells them what I just did, once a day at most: following, stopping and following again is not news. */
-async function announce({ was, now, me, other }: Change) {
+async function announce({ was, now, me, other }: Change, byLink = false) {
   const name = firstName(me);
   const page = `/u/${me.username ?? me.id}`;
   const note = now.tie === was.tie ? null
     : now.tie === 'friends' ? { type: 'friend', title: `You and ${name} are friends now`, body: 'You’re in each other’s photo from today.', ref: `${SOCIAL_PATH}?to=${me.id}` }
-      : now.tie === 'following' ? { type: 'follow', title: `${name} follows you now`, body: 'Follow back and you’re friends.', ref: page }
+      : now.tie === 'following' ? { type: 'follow', title: `${name} follows you now`, body: 'Have a look, and follow back if you like.', ref: page }
+        : now.tie === 'asked' && (byLink || now.followsMe) ? { type: 'follow_request', title: `${name} wants to be friends`, body: byLink ? 'They opened your link. Say yes if you know them.' : 'You follow them already. Say yes and you’re friends.', ref: '/people' }
         : now.tie === 'asked' ? { type: 'follow_request', title: `${name} wants to follow you`, body: 'Say yes, or be friends right away.', ref: '/people' }
           : null;
   if (now.tie === 'friends' && was.tie !== 'friends') checkBadgesLater(me.id, other.id);
@@ -125,18 +132,16 @@ async function tellOnce(userId: string, from: Row, note: { type: string; title: 
   await tell(userId, { ...note, actorId: from.id });
 }
 
-/** Follows, or asks when they like to say yes first. Whoever follows me or asked to has already said theirs. */
+/** Follows, or asks when they like to say yes first. Following back asks too: they only said yes to being friends when they asked me. */
 export async function follow(userId: string, otherId: string): Promise<Change> {
   const { me, other } = await meet(userId, otherId);
   if (isSharedGuestAccount(other)) throw new SocialError('Everybody shares that account, so there is nobody to follow.', 409);
   const change = { me, other, ...await between(userId, otherId, async (tx, was) => {
     notBlocked(was);
     if (was.tie === 'friends' || was.tie === 'following') return;
-    if (was.followsMe || was.asksMe) return join(tx, userId, otherId);
-    if ((await tx.socialProfile.findUnique({ where: { userId: otherId }, select: { open: true } }))?.open) return sayYes(tx, userId, otherId);
-    if (was.tie === 'asked') return;
-    if (await tx.follow.count({ where: { followerId: userId, acceptedAt: null } }) >= MAX_WAITING) throw new SocialError('Too many people still have to answer. Give them a moment.', 409);
-    await tx.follow.create({ data: { followerId: userId, followeeId: otherId } });
+    if (was.asksMe) return join(tx, userId, otherId);
+    if (!was.followsMe && (await tx.socialProfile.findUnique({ where: { userId: otherId }, select: { open: true } }))?.open) return sayYes(tx, userId, otherId);
+    await ask(tx, userId, otherId, was);
   }) };
   if (change.was.asksMe) await settled(userId, otherId, 'follow_request');
   await announce(change);
@@ -156,10 +161,12 @@ export async function accept(userId: string, otherId: string, back: boolean): Pr
   const change = { me, other, ...await between(userId, otherId, async (tx, was) => {
     if (!was.asksMe && !was.followsMe) throw new SocialError('That request is gone.', 404);
     if (was.tie === 'friends') return;
-    await (back ? join(tx, userId, otherId) : sayYes(tx, otherId, userId));
+    if (was.asksMe) await (back ? join(tx, userId, otherId) : sayYes(tx, otherId, userId));
+    // Let in before, as a follower only: being friends is a new question.
+    else if (back) await ask(tx, userId, otherId, was);
   }) };
   await settled(userId, otherId, 'follow_request');
-  if (change.now.tie === 'friends') await announce(change);
+  if (change.now.tie === 'friends' || (change.now.tie === 'asked' && !change.was.asksMe)) await announce(change);
   else if (change.was.asksMe) await tellOnce(otherId, me, { type: 'follow_yes', title: `${firstName(me)} said yes`, body: `You follow ${firstName(me)} now.`, ref: `/u/${me.username ?? me.id}` });
   return change;
 }
@@ -171,12 +178,7 @@ export async function decline(userId: string, otherId: string) {
   await settled(userId, otherId, 'follow_request');
 }
 
-export async function removeFollower(userId: string, otherId: string) {
-  await meet(userId, otherId);
-  await between(userId, otherId, (tx) => drop(tx, otherId, userId));
-}
-
-/** Both stop following. What "remove" means on the body doubling page. */
+/** Removing somebody ends it both ways, so nothing is left that lets them back in. */
 export async function part(userId: string, otherId: string) {
   await meet(userId, otherId);
   await between(userId, otherId, (tx) => Promise.all([drop(tx, userId, otherId), drop(tx, otherId, userId)]));
@@ -209,23 +211,26 @@ export async function report(userId: string, { userId: personId, reason, details
   if (alsoBlock) await block(userId, personId);
 }
 
-/** Whoever has somebody's link was invited already, so both follow each other at once. */
+/** A link gets passed around, so opening one only asks. Its owner says yes. */
 export async function befriendByLink(userId: string, code: string): Promise<Change> {
   const owner = await prisma.socialProfile.findUnique({ where: { friendCode: code }, select: { userId: true } });
   if (!owner) throw new SocialError('We couldn’t find them.', 404);
   const { me, other } = await meet(userId, owner.userId);
+  // Many visitors share it: nobody could say yes for all of them.
+  if (isSharedGuestAccount(other)) throw new SocialError('We couldn’t find them.', 404);
   const change = { me, other, ...await between(userId, other.id, async (tx, was) => {
     notBlocked(was);
     if (was.tie === 'friends') return;
-    await join(tx, userId, other.id);
+    if (was.asksMe) await join(tx, userId, other.id);
+    else if (was.tie !== 'following') await ask(tx, userId, other.id, was);
     // The first link a new account opens is the one that brought it here.
-    if (Date.now() - me.createdAt.getTime() < NEW_ACCOUNT_MS && other.createdAt < me.createdAt && !isSharedGuestAccount(other)) {
+    if (Date.now() - me.createdAt.getTime() < NEW_ACCOUNT_MS && other.createdAt < me.createdAt) {
       await lockProfile(tx, userId);
       await tx.socialProfile.updateMany({ where: { userId, invitedById: null }, data: { invitedById: other.id } });
     }
   }) };
-  await settled(userId, other.id, 'follow_request');
-  await announce(change);
+  if (change.was.asksMe) await settled(userId, other.id, 'follow_request');
+  await announce(change, true);
   return change;
 }
 
@@ -236,7 +241,7 @@ export async function actOnPerson(userId: string, input: Exclude<PeopleAction, {
     case 'unfollow': await unfollow(userId, input.userId); break;
     case 'accept': await accept(userId, input.userId, input.back); break;
     case 'decline': await decline(userId, input.userId); break;
-    case 'remove-follower': await removeFollower(userId, input.userId); break;
+    case 'remove-follower': await part(userId, input.userId); break;
     case 'block': await block(userId, input.userId); break;
     case 'unblock': await unblock(userId, input.userId); break;
     case 'report': await report(userId, input); break;

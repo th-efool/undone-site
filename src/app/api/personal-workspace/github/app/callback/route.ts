@@ -5,21 +5,9 @@ import {
   getAppOAuthRedirectUri,
   getGitHubAppCredentials,
   getGitHubUserIdentity,
-  getInstallationRepos,
-  getInstallationToken,
-  getManageInstallationUrl,
-  getUserAppInstallations,
   renderAppErrorHtml,
-  renderAppExistingInstallationAccessHtml,
-  pickWorkspaceRepo,
 } from '../config';
-import type { GitHubAppInstallation, GitHubUserIdentity, InstallationRepo } from '../config';
-import {
-  clearAppFlowCookie,
-  finishGitHubAppConnection,
-  handleResumeInstallation,
-  readAppFlowState,
-} from '../flow';
+import { askWhichRepo, clearAppFlowCookie, handleResumeInstallation, isSignedIn, readAppFlowState } from '../flow';
 import { GET as oauthCallback } from '../oauth/callback/route';
 
 function errorResponse(error: string, description: string, stateNonce?: string | null): NextResponse {
@@ -75,13 +63,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // If this is an in-popup resume verification call, route to handleResumeInstallation
   if (resumeInstallationId) {
-    return await handleResumeInstallation({
-      req,
-      user,
-      state,
-      installationId: resumeInstallationId,
-      appCredentials,
-    });
+    return await handleResumeInstallation(req, state, appCredentials);
   }
 
   // Critical Gap 3 Fix: If both installation_id and code are returned (e.g. "Request user authorization during install"),
@@ -102,60 +84,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return errorResponse('invalid_action', 'Unsupported GitHub installation action.');
   }
 
-  let installation: GitHubAppInstallation | undefined;
-  let identity: GitHubUserIdentity;
-
-  if (state.githubAccessToken && state.githubUser) {
-    // OAuth mode: verify via authorized user installations
-    const installations = await getUserAppInstallations(state.githubAccessToken, appCredentials.appId);
-    if (!installations) {
-      return errorResponse('installations_lookup_failed', 'GitHub could not verify this account’s Undone App installations. Try again.');
-    }
-    installation = installations.find((item) => item.id === installationId);
-    identity = state.githubUser;
-  } else {
+  if (!isSignedIn(state)) {
     return errorResponse('invalid_state', 'GitHub connection expired or could not be verified. Start Connect GitHub again.');
   }
-
-  if (!installation) {
-    return errorResponse('installation_not_authorized', 'The selected GitHub account does not have access to this Undone App installation.');
-  }
-
-  let repos: InstallationRepo[];
-  try {
-    repos = await getInstallationRepos(installation.id, appCredentials);
-  } catch (err) {
-    console.error('[github-app/callback] Listing repositories failed', err);
-    return errorResponse('github_unavailable', 'GitHub is not responding right now. Your notes are safe in this browser. Try connecting again in a minute.');
-  }
-  if (!repos.length) {
-    const manageUrl = getManageInstallationUrl(
-      installation.id,
-      installation.accountLogin,
-      installation.accountType,
-    );
-    return new NextResponse(
-      renderAppExistingInstallationAccessHtml({
-        installationId: installation.id,
-        accountLogin: installation.accountLogin,
-        accountType: installation.accountType,
-        manageUrl,
-        stateNonce,
-        notice: 'No repositories are available to Undone in this installation yet. Please select a repository on GitHub and save.',
-      }),
-      { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-    );
-  }
-
-  const repo = pickWorkspaceRepo(repos);
-  const tokenResult = await getInstallationToken(installation.id, appCredentials);
-  if (!tokenResult) {
-    return errorResponse('token_exchange_failed', 'Could not create a GitHub installation token. Check the App installation and reconnect.');
-  }
-
-  try {
-    return await finishGitHubAppConnection(user.id, identity, installation, repo, tokenResult, stateNonce);
-  } catch {
-    return errorResponse('connection_storage_failed', 'GitHub authorized the connection, but Undone could not save it. Try again.');
-  }
+  // The address may name any installation; what is offered comes only from what this GitHub account can open.
+  return (await askWhichRepo(state, appCredentials))
+    ?? errorResponse('installation_not_authorized', 'The selected GitHub account does not have access to this Undone App installation.');
 }

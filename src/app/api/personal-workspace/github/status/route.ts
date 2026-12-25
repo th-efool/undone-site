@@ -9,6 +9,7 @@ import {
   resolveAuthUser,
   resolveCredentials,
   setVaultCookie,
+  PUBLIC_REPO_MESSAGE,
   VAULT_COOKIE_NAME,
   type WorkspaceCredentials,
 } from '../vault';
@@ -65,6 +66,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       repoFullName: credentials.repoFullName,
     });
     const repoInfo = await client.verifyRepository();
+
+    if (!repoInfo.isPrivate) return NextResponse.json({ connected: false, notice: PUBLIC_REPO_MESSAGE });
 
     const responseData: Record<string, unknown> = {
       connected: true,
