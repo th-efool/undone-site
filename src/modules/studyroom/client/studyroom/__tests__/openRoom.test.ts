@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoom } from '../utils/createRoom';
-import { openSoloRoom } from '../utils/openSoloRoom';
+import { createRoom, startOwnRoom } from '../utils/createRoom';
 
 const reply = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
-const solo = { slug: 'my-quiet-room', title: 'My quiet room', listing: 'PRIVATE', status: 'OPEN', scopeKind: 'STANDALONE' };
+const own = { slug: 'lenas-room', title: 'Lena’s room', status: 'OPEN', scopeKind: 'STANDALONE' };
 const sentBody = (call: unknown[]) => JSON.parse((call[1] as RequestInit).body as string);
 
 describe('opening rooms', () => {
@@ -27,20 +26,25 @@ describe('opening rooms', () => {
     );
   });
 
-  it('reuses the private room for focusing alone', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(reply({ rooms: [{ ...solo, slug: 'x', listing: 'LISTED' }, solo] }));
+  it('goes back into my own room when it is still open', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply({ rooms: [{ ...own, slug: 'x', title: 'Lena’s room for exams' }, own] }));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await openSoloRoom()).toBe('my-quiet-room');
+    expect(await startOwnRoom('Lena Okafor')).toBe('lenas-room');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('creates it privately when there is none that is open', async () => {
+  it('opens one named after me when there is none, without asking anything', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(reply({ rooms: [{ ...solo, status: 'CLOSED' }] }))
-      .mockResolvedValueOnce(reply({ slug: 'my-quiet-room-2' }));
+      .mockResolvedValueOnce(reply({ rooms: [{ ...own, status: 'CLOSED' }] }))
+      .mockResolvedValueOnce(reply({ slug: 'lenas-room-2' }));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await openSoloRoom()).toBe('my-quiet-room-2');
-    expect(sentBody(fetchMock.mock.calls[1])).toMatchObject({ listing: 'PRIVATE', publishImmediately: true });
+    expect(await startOwnRoom('Lena Okafor')).toBe('lenas-room-2');
+    expect(sentBody(fetchMock.mock.calls[1])).toMatchObject({ title: 'Lena’s room', listing: 'LISTED', publishImmediately: true });
+  });
+
+  it('calls it "My room" for somebody without a name', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ rooms: [{ ...own, slug: 'my-room', title: 'My room' }] })));
+    expect(await startOwnRoom(null)).toBe('my-room');
   });
 });

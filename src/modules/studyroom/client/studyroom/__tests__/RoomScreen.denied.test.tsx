@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { render, screen, act, cleanup } from '@testing-library/react';
+import { screen, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RoomScreen } from '../room/RoomScreen';
+import { renderWithClient } from './withClient';
 
 const pushSpy = vi.fn();
 
@@ -92,7 +93,7 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
       json: async () => ({
         room: {
           id: 'room-1',
-          slug: 'library',
+          slug: 'lake-lodge',
           title: 'Library',
           status: 'OPEN',
           capacity: 25,
@@ -109,7 +110,7 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
       }),
     } as any);
 
-    render(<RoomScreen roomSlug="library" />);
+    renderWithClient(<RoomScreen roomSlug="library" />);
 
     await act(async () => {
       await Promise.resolve();
@@ -147,7 +148,7 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
       }),
     } as any);
 
-    render(<RoomScreen roomSlug="fireplace" />);
+    renderWithClient(<RoomScreen roomSlug="fireplace" />);
 
     await act(async () => {
       await Promise.resolve();
@@ -182,7 +183,7 @@ describe('RoomScreen Honest Denied Stages (Phase 4)', () => {
       }),
     } as any);
 
-    render(<RoomScreen roomSlug="cohort-den" />);
+    renderWithClient(<RoomScreen roomSlug="cohort-den" />);
 
     await act(async () => {
       await Promise.resolve();

@@ -4,12 +4,12 @@ import {
   deriveParticipants,
   deriveViewer,
 } from '../utils/deriveParticipants';
-import { ROOM_CATALOG } from '../data/roomCatalog';
-import type { MockPeer, SessionGoal, Viewer } from '../types';
+import { createDynamicRoomDefinition } from '../hooks/useRoomOrchestration';
+import type { MockPeer, Viewer } from '../types';
 
 describe('deriveParticipants & deriveViewer utilities', () => {
-  const libraryRoom = ROOM_CATALOG[0]; // Library (admin: demo-mira)
-  const fireplaceRoom = ROOM_CATALOG[1]; // Fireplace (admin: viewer)
+  const libraryRoom = { ...createDynamicRoomDefinition('library'), adminUserId: 'demo-mira' };
+  const fireplaceRoom = { ...libraryRoom, adminUserId: 'viewer' };
 
   const sampleRoster: MockPeer[] = [
     {
@@ -77,77 +77,11 @@ describe('deriveParticipants & deriveViewer utilities', () => {
   describe('deriveParticipants (privacy invariant & administration)', () => {
     const mountedAt = 1_700_000_000_000;
 
-    it('enforces privacy invariant: private goal is never published in publicGoal', () => {
-      const viewer: Viewer = {
-        userId: 'usr-1',
-        displayName: 'Alex',
-        avatarUrl: null,
-        role: 'member',
-      };
-      const privateGoal: SessionGoal = {
-        text: 'Super Secret Goal',
-        visibility: 'private',
-      };
-
-      const participants = deriveParticipants({
-        roster: sampleRoster,
-        viewer,
-        goal: privateGoal,
-        adminUserId: 'demo-mira',
-        mountedAt,
-      });
-
-      const userRow = participants[0];
-      expect(userRow.isCurrentUser).toBe(true);
-      expect(userRow.publicGoal).toBeNull();
-      // Ensure private text doesn't exist anywhere in the participant view
-      expect(JSON.stringify(participants)).not.toContain('Super Secret Goal');
-    });
-
-    it('publishes publicGoal when visibility is "room" and text is non-empty', () => {
-      const viewer: Viewer = {
-        userId: 'usr-1',
-        displayName: 'Alex',
-        avatarUrl: null,
-        role: 'member',
-      };
-      const publicGoal: SessionGoal = {
-        text: 'Finish chapter 3',
-        visibility: 'room',
-      };
-
-      const participants = deriveParticipants({
-        roster: sampleRoster,
-        viewer,
-        goal: publicGoal,
-        adminUserId: 'demo-mira',
-        mountedAt,
-      });
-
-      expect(participants[0].publicGoal).toBe('Finish chapter 3');
-    });
-
-    it('keeps publicGoal null if visibility is "room" but text is empty or whitespace', () => {
-      const viewer: Viewer = {
-        userId: 'usr-1',
-        displayName: 'Alex',
-        avatarUrl: null,
-        role: 'member',
-      };
-      const emptyGoal: SessionGoal = {
-        text: '    ',
-        visibility: 'room',
-      };
-
-      const participants = deriveParticipants({
-        roster: sampleRoster,
-        viewer,
-        goal: emptyGoal,
-        adminUserId: 'demo-mira',
-        mountedAt,
-      });
-
-      expect(participants[0].publicGoal).toBeNull();
+    it('shows what I am on only when I chose to', () => {
+      const viewer: Viewer = { userId: 'usr-1', displayName: 'Alex', avatarUrl: null, role: 'member' };
+      const mine = (publicGoal: string | null) => deriveParticipants({ roster: sampleRoster, viewer, publicGoal, adminUserId: 'demo-mira', mountedAt })[0];
+      expect(mine(null)).toMatchObject({ isCurrentUser: true, publicGoal: null });
+      expect(mine('Finish chapter 3').publicGoal).toBe('Finish chapter 3');
     });
 
     it('calculates joinedAt timestamps correctly from joinedMinutesAgo', () => {
@@ -161,7 +95,7 @@ describe('deriveParticipants & deriveViewer utilities', () => {
       const participants = deriveParticipants({
         roster: sampleRoster,
         viewer,
-        goal: { text: '', visibility: 'private' },
+        publicGoal: null,
         adminUserId: 'demo-mira',
         mountedAt,
       });
@@ -187,7 +121,7 @@ describe('deriveParticipants & deriveViewer utilities', () => {
       const participantsMemberView = deriveParticipants({
         roster: sampleRoster,
         viewer: memberViewer,
-        goal: { text: '', visibility: 'private' },
+        publicGoal: null,
         adminUserId: 'demo-mira',
         mountedAt,
       });
@@ -206,7 +140,7 @@ describe('deriveParticipants & deriveViewer utilities', () => {
       const participantsAdminView = deriveParticipants({
         roster: sampleRoster,
         viewer: adminViewer,
-        goal: { text: '', visibility: 'private' },
+        publicGoal: null,
         adminUserId: 'demo-mira',
         mountedAt,
       });
@@ -226,7 +160,7 @@ describe('deriveParticipants & deriveViewer utilities', () => {
       const participants = deriveParticipants({
         roster: sampleRoster,
         viewer,
-        goal: { text: '', visibility: 'private' },
+        publicGoal: null,
         adminUserId: 'demo-mira',
         mountedAt,
       });
@@ -277,7 +211,7 @@ describe('deriveParticipants & deriveViewer utilities', () => {
       const participants = deriveParticipants({
         roster: dtoRoster,
         viewer,
-        goal: { text: '', visibility: 'private' },
+        publicGoal: null,
         adminUserId: 'usr-1',
         mountedAt,
       });

@@ -4,10 +4,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, RefreshCw } from 'lucide-react';
 import type { Viewer } from '../../types';
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
-import { Sheet } from '../../components/Sheet';
 import { useRoomChat, type OptimisticChatMessage } from '../../hooks/useRoomChat';
-import sheet from '../../components/Sheet.module.css';
 import ui from '../../components/ui.module.css';
+import { Widget } from './Widget';
+import frame from './Widget.module.css';
 import styles from './RoomChat.module.css';
 
 const SAME_THOUGHT_MS = 5 * 60_000;
@@ -76,15 +76,15 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
   };
 
   return (
-    <Sheet
+    <Widget
       title="Chat"
       open={open}
       onClose={onClose}
-      tall
+      wide
       action={
         <button
           type="button"
-          className={sheet.iconBtn}
+          className={frame.icon}
           aria-label="Refresh messages"
           title="Refresh messages"
           disabled={isLoading}
@@ -93,7 +93,7 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
           <RefreshCw size={18} strokeWidth={1.6} aria-hidden="true" />
         </button>
       }
-      footer={
+      footer={channelId &&
         <form
           className={styles.composer}
           onSubmit={(e) => {
@@ -134,7 +134,7 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
         )}
         {messages.length === 0 && !error ? (
           <div className={styles.empty}>
-            <p className={ui.note}>{isLoading ? 'Loading messages' : 'Nobody has said anything yet.'}</p>
+            <p className={ui.note}>{isLoading ? 'Loading messages' : channelId ? 'Nobody has said anything yet.' : 'Chat is for people with an account.'}</p>
             {!isLoading && channelId && (
               <button type="button" className={ui.secondary} onClick={() => send('👋')}>
                 Send a wave
@@ -186,7 +186,7 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
           })
         )}
       </div>
-    </Sheet>
+    </Widget>
   );
 }
 

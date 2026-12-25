@@ -6,6 +6,7 @@ import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSh
 import type { Today } from '../cards';
 import { EXTRA_PER_RESTORE, GOALS, MAX_RESTORES } from '../rules';
 import type { Act } from '../useSocial';
+import { PushOffer } from './PushOffer';
 import { Rescue } from './Rescue';
 import { Week } from './Week';
 import styles from './Sheet.module.css';
@@ -47,6 +48,7 @@ export function MySheet({ me, act, busy, onClose }: { me: Today['me']; act: Act;
           {GOALS.map((goal) => <button key={goal} type="button" aria-pressed={me.goal === goal} disabled={busy} onClick={() => act({ action: 'goal', goal })}><b>{pieces(goal)}</b><small>or {goal * 5} minutes</small></button>)}
         </div>
       </section>
+      {!me.guest && <PushOffer />}
     </PaperSheet>
   );
 }

@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
-import type { RoomSlug, Viewer, ViewerRole, RoomDefinition, BackgroundId } from '../types';
+import type { Viewer, ViewerRole, RoomDefinition, BackgroundId } from '../types';
 import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { STUDY_ROOM_LIMITS } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import { getRoomBySlug } from '../data/roomCatalog';
+import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import { deriveViewer } from '../utils/deriveParticipants';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import { useRoomRefresh } from './useRoomRefresh';
@@ -76,9 +76,10 @@ export function createDynamicRoomDefinition(
       .split('-')
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(' ');
-  const visualPresetId = (bootstrap?.visualPresetId as BackgroundId) || 'library';
+  // An always-open room is known before the server answers, so the right scene is there from the first moment.
+  const visualPresetId = (bootstrap?.visualPresetId ?? OPEN_ROOMS.find((room) => room.slug === slug)?.sceneId ?? 'lake-lodge') as BackgroundId;
   return {
-    slug: slug as RoomSlug,
+    slug,
     title,
     atmosphere: bootstrap?.description || 'Focus and quiet company',
     previewImage: bootstrap?.thumbnail || null,
@@ -491,11 +492,7 @@ export function useRoomOrchestration({
   }, [initializeRoom]);
 
   // Visual Room Definition
-  const catalogRoom = useMemo(() => getRoomBySlug(roomSlug), [roomSlug]);
-  const roomDefinition = useMemo(() => {
-    if (catalogRoom) return catalogRoom;
-    return createDynamicRoomDefinition(roomSlug, bootstrap?.room);
-  }, [catalogRoom, roomSlug, bootstrap?.room]);
+  const roomDefinition = useMemo(() => createDynamicRoomDefinition(roomSlug, bootstrap?.room), [roomSlug, bootstrap?.room]);
 
   // Viewer derivation based on server bootstrap capabilities
   const { data: session } = useSession();

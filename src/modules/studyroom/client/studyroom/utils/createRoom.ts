@@ -1,4 +1,4 @@
-import type { CreateRoomInput, CreateRoomResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import type { CreateRoomInput, CreateRoomResponse, StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { SCENE_SOUNDS } from '../data/backgroundCatalog';
 import type { BackgroundId } from '../types';
 
@@ -18,4 +18,19 @@ export async function createRoom(
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not create the room.');
   return data as CreateRoomResponse;
+}
+
+/**
+ * Opens my own room in one step and returns its slug. The name, the scene and who may come in are changed from inside.
+ * A room of mine that is still open is used again, so there is never a pile of them.
+ */
+export async function startOwnRoom(myName: string | null | undefined): Promise<string> {
+  const title = `${myName?.trim().split(/\s+/)[0] || 'My'}${myName?.trim() ? '’s' : ''} room`;
+  const res = await fetch(`/api/studyroom?tab=my-rooms&format=v2&query=${encodeURIComponent(title)}`);
+  if (!res.ok) throw new Error('Could not open your room. Check your connection and try again.');
+  const { rooms = [] }: { rooms?: StudyRoomCardDTO[] } = await res.json();
+  const mine = rooms.find((room) => room.title === title && room.status === 'OPEN' && room.scopeKind === 'STANDALONE');
+  if (mine) return mine.slug;
+  const { slug } = await createRoom({ requestId: crypto.randomUUID(), title, scopeKind: 'STANDALONE', listing: 'LISTED', visualPresetId: 'forest', publishImmediately: true });
+  return slug;
 }

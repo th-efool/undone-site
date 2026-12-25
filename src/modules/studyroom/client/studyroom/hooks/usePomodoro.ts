@@ -44,7 +44,10 @@ export interface UsePomodoroReturn {
   state: PomodoroState;
   announcement: string;
   start: () => void;
-  pause: () => void;
+  /** Shows a round that somebody else keeps, and counts the minutes that are left of it. */
+  follow: (round: { phase: 'focus' | 'break'; startedAt: number; endsAt: number }) => void;
+  /** `at`: when it was paused, if somebody else did it a moment ago. */
+  pause: (at?: number) => void;
   resume: () => void;
   reset: () => void;
   skip: () => void;
@@ -343,8 +346,23 @@ export function usePomodoro(
     }
   }, [state.phase, state.settings.focusMinutes, roomId, syncFromServer]);
 
-  const pause = useCallback(() => {
+  const follow = useCallback<UsePomodoroReturn['follow']>(({ phase, startedAt, endsAt }) => {
     const now = Date.now();
+    dispatch({ type: 'FOLLOW', phase: phase === 'focus' ? 'focus' : 'shortBreak', phaseDurationMs: endsAt - startedAt, endsAt, now });
+    const cur = serverSessionRef.current;
+    // Coming back to the page finds the session that was already counting this round.
+    if (phase === 'focus' && cur?.status === 'ACTIVE' && cur.deadline && Math.abs(Date.parse(cur.deadline) + clockOffsetMsRef.current - endsAt) < 5000) return;
+    serverSessionRef.current = null;
+    const over = cur ? studyRoomRepository.interruptSession(cur.id, cur.version).catch(() => {}) : Promise.resolve();
+    const seconds = Math.round((endsAt - now) / 1000);
+    if (phase !== 'focus' || seconds < 60) return;
+    void over
+      .then(() => studyRoomRepository.startSession(seconds, roomId))
+      .then((dto) => { if (isMountedRef.current) serverSessionRef.current = dto; })
+      .catch(() => {});
+  }, [roomId]);
+
+  const pause = useCallback((now: number = Date.now()) => {
     dispatch({ type: 'PAUSE', now });
 
     const cur = serverSessionRef.current;
@@ -440,6 +458,7 @@ export function usePomodoro(
     state,
     announcement,
     start,
+    follow,
     pause,
     resume,
     reset,

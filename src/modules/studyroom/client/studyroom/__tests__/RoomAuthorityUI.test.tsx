@@ -27,7 +27,7 @@ const CAPS: Record<'OWNER' | 'MODERATOR' | 'HOST' | 'PARTICIPANT', RoomCapabilit
   PARTICIPANT: base,
 };
 
-const ITEMS = ['Make Host', 'Revoke Host', 'Make Moderator', 'Revoke Moderator', 'Offer ownership', 'Remove', 'Ban'];
+const ITEMS = ['Make host', 'Take back host', 'Make moderator', 'Take back moderator', 'Hand over the room', 'Remove', 'Ban'];
 
 function menuItems(viewer: keyof typeof CAPS, target: RoomRole): string[] {
   render(
@@ -52,12 +52,12 @@ describe('ParticipantActionsMenu role matrix (SR-12)', () => {
   afterEach(cleanup);
 
   it.each([
-    ['OWNER', 'PARTICIPANT', ['Make Host', 'Make Moderator', 'Offer ownership', 'Remove', 'Ban']],
-    ['OWNER', 'HOST', ['Revoke Host', 'Make Moderator', 'Offer ownership', 'Remove', 'Ban']],
-    ['OWNER', 'MODERATOR', ['Make Host', 'Revoke Moderator', 'Offer ownership', 'Remove', 'Ban']],
+    ['OWNER', 'PARTICIPANT', ['Make host', 'Make moderator', 'Hand over the room', 'Remove', 'Ban']],
+    ['OWNER', 'HOST', ['Take back host', 'Make moderator', 'Hand over the room', 'Remove', 'Ban']],
+    ['OWNER', 'MODERATOR', ['Make host', 'Take back moderator', 'Hand over the room', 'Remove', 'Ban']],
     ['OWNER', 'OWNER', []],
-    ['MODERATOR', 'PARTICIPANT', ['Make Host', 'Remove', 'Ban']],
-    ['MODERATOR', 'HOST', ['Revoke Host', 'Remove', 'Ban']],
+    ['MODERATOR', 'PARTICIPANT', ['Make host', 'Remove', 'Ban']],
+    ['MODERATOR', 'HOST', ['Take back host', 'Remove', 'Ban']],
     ['MODERATOR', 'MODERATOR', []],
     ['HOST', 'PARTICIPANT', []],
     ['PARTICIPANT', 'PARTICIPANT', []],
@@ -74,7 +74,7 @@ describe('ParticipantActionsMenu role matrix (SR-12)', () => {
         capabilities={CAPS.OWNER} roomRevision={4} canManageParticipants canManageRoles onActionSuccess={onSuccess} />
     );
     fireEvent.click(screen.getByLabelText('Moderation actions for Target'));
-    fireEvent.click(screen.getByText('Offer ownership'));
+    fireEvent.click(screen.getByText('Hand over the room'));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith('/api/studyroom/den/ownership-transfers', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ recipientUserId: 't1', expectedRevision: 4 }),

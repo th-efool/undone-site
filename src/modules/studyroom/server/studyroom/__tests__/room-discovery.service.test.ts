@@ -33,6 +33,7 @@ describe('roomDiscoveryService', () => {
     vi.mocked(prisma.cohortMember.findMany).mockResolvedValue([]);
     vi.mocked(prisma.cohort.findMany).mockResolvedValue([]);
     vi.mocked(prisma.studyRoom.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.roomLease.findMany).mockResolvedValue([]);
   });
 
   describe('discoverRooms', () => {
@@ -40,11 +41,11 @@ describe('roomDiscoveryService', () => {
       vi.mocked(prisma.studyRoom.findMany).mockResolvedValueOnce([
         {
           id: 'room-1',
-          slug: 'library',
+          slug: 'lake-lodge',
           title: 'Library',
           description: 'Quiet sanctuary',
           thumbnail: '/images/studyrooms/scenes/library.webp',
-          visualPresetId: 'library',
+          visualPresetId: 'lake-lodge',
           status: 'OPEN',
           listing: 'LISTED',
           cohortId: null,
@@ -60,6 +61,11 @@ describe('roomDiscoveryService', () => {
         },
       ] as any);
 
+      vi.mocked(prisma.roomLease.findMany).mockResolvedValueOnce([
+        { studyRoomId: 'room-1', userId: 'ann', tabId: 'a', user: { name: 'Ann', username: 'ann', image: null } },
+        { studyRoomId: 'room-1', userId: 'ann', tabId: 'b', user: { name: 'Ann', username: 'ann', image: null } },
+      ] as any);
+
       const result = await roomDiscoveryService.discoverRooms({ tab: 'discover' }, null);
 
       expect(prisma.cohortMember.findMany).not.toHaveBeenCalled();
@@ -69,6 +75,7 @@ describe('roomDiscoveryService', () => {
             AND: [
               { status: 'OPEN' },
               { listing: 'LISTED' },
+              { ownerId: { not: null } },
               { cohortId: null },
             ],
           },
@@ -76,6 +83,8 @@ describe('roomDiscoveryService', () => {
       );
       expect(result.rooms).toHaveLength(1);
       expect(result.rooms[0].title).toBe('Library');
+      // Counted from the seats taken right now, one per person, not from the stored number.
+      expect(result.rooms[0].onlineCount).toBe(1);
       expect(result.rooms[0].scopeKind).toBe('STANDALONE');
     });
 
@@ -115,6 +124,7 @@ describe('roomDiscoveryService', () => {
             AND: [
               { status: 'OPEN' },
               { listing: 'LISTED' },
+              { ownerId: { not: null } },
               {
                 OR: [
                   { cohortId: null },
@@ -193,6 +203,7 @@ describe('roomDiscoveryService', () => {
             AND: [
               { status: 'OPEN' },
               { listing: 'LISTED' },
+              { ownerId: { not: null } },
               { cohortId: null },
               {
                 OR: [
@@ -249,6 +260,10 @@ describe('roomDiscoveryService', () => {
           updatedAt: new Date(),
         },
       ] as any);
+
+      vi.mocked(prisma.roomLease.findMany).mockResolvedValueOnce(Array.from({ length: 20 }, (_, i) => (
+        { studyRoomId: 'room-full', userId: `u${i}`, tabId: 't', user: { name: null, username: null, image: null } }
+      )) as any);
 
       const result = await roomDiscoveryService.discoverRooms({ availableOnly: true }, null);
 

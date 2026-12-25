@@ -21,7 +21,6 @@ export interface LeaveRoomDialogProps {
   open: boolean;
   onStay: () => void;
   onLeave: () => void;
-  onLeaveAll?: () => void;
   /** Present when the viewer is the room owner: offers handing the room over before leaving. */
   ownerHandover?: OwnerHandoverOptions;
 }
@@ -30,7 +29,7 @@ export function LeaveRoomDialog({ open, ...props }: LeaveRoomDialogProps) {
   return open ? <LeaveRoomContent {...props} /> : null;
 }
 
-function LeaveRoomContent({ onStay, onLeave, onLeaveAll, ownerHandover }: Omit<LeaveRoomDialogProps, 'open'>) {
+function LeaveRoomContent({ onStay, onLeave, ownerHandover }: Omit<LeaveRoomDialogProps, 'open'>) {
   const [successor, setSuccessor] = useState('');
   const [handingOver, setHandingOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +48,7 @@ function LeaveRoomContent({ onStay, onLeave, onLeaveAll, ownerHandover }: Omit<L
 
   return (
     <Sheet title="Leave this room?" variant="dialog" onClose={onStay}>
-      <p className={ui.note}>Tasks you added in this session will be cleared.</p>
+      <p className={ui.note}>This room is yours and people are still in it. Hand it to somebody, or keep it and go.</p>
 
       {ownerHandover && (
         <div className={ui.section}>
@@ -88,11 +87,6 @@ function LeaveRoomContent({ onStay, onLeave, onLeaveAll, ownerHandover }: Omit<L
         <button type="button" className={`${ui.secondary} ${styles.action}`} onClick={onStay} autoFocus>
           Stay
         </button>
-        {onLeaveAll && (
-          <button type="button" className={`${ui.text} ${styles.everywhere}`} onClick={onLeaveAll}>
-            Leave on all my devices
-          </button>
-        )}
       </div>
     </Sheet>
   );

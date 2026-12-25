@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { RoomRosterMemberDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { STUDY_ROOM_LIMITS } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { useRoomRefresh } from './useRoomRefresh';
+import { getTabId } from './useRoomOrchestration';
 import { useRealtime } from '@/src/client/realtime';
 
 export interface UseRoomRosterOptions {
@@ -41,12 +42,14 @@ export function useRoomRoster({
   const subscribe = realtime?.status === 'connected' ? realtime.subscribe : undefined;
 
   const requestVersion = useRef(0);
+  /** How far every stream was at the last look. A stream that moved on tells whoever shows it to load again. */
+  const streams = useRef<Record<string, string>>({});
   const fetchRoster = useCallback(async () => {
     if (!roomId || !enabled) return;
 
     try {
       const version = ++requestVersion.current;
-      const res = await fetch(`/api/studyroom/roster?roomId=${encodeURIComponent(roomId)}`);
+      const res = await fetch(`/api/studyroom/roster?roomId=${encodeURIComponent(roomId)}&tab=${encodeURIComponent(getTabId())}`);
       if (!res.ok) {
         throw new Error(`Failed to load roster (${res.status})`);
       }
@@ -64,13 +67,19 @@ export function useRoomRoster({
         }
         setRoster(members);
         setError(null);
+        const known = Object.keys(streams.current).length > 0;
+        for (const [name, at] of (res.headers.get('X-Room-Streams') ?? '').split(',').map((one) => one.split('='))) {
+          const before = streams.current[name];
+          streams.current[name] = at;
+          if (at && known && before !== at && !subscribe) window.dispatchEvent(new CustomEvent('studyroom:resync', { detail: name }));
+        }
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
         setError(err instanceof Error ? err.message : 'Unable to fetch roster');
       }
     }
-  }, [roomId, enabled]);
+  }, [roomId, enabled, subscribe]);
 
   useEffect(() => {
     isMountedRef.current = true;

@@ -1,57 +1,46 @@
-import { TOGETHER, type Running, type Seat, type Today, type TodayPerson } from '../cards';
+import type { Today, TodayPerson } from '../cards';
 import type { Look } from '../look';
 import { listOf } from '../photo';
-import { isOver, leftOf, minutesText } from './time';
 
 /** Who stands, in pencil, where somebody could still come. */
 export const NOBODY: { id: string; look: Look }[] = [
   { id: 'free-1', look: { face: 'bun', outfit: 'coat', company: null, place: 'quay' } },
   { id: 'free-2', look: { face: 'parting', outfit: 'raincoat', company: null, place: 'quay' } },
 ];
-/** Who has not stood up. */
-export const here = ({ seats }: { seats: Seat[] }) => seats.filter(({ left }) => !left);
-/** Later than this the server lets nobody sit down any more. */
-export const LAST_CALL_MS = 120_000;
-export const mayJoin = (clock: Pick<Running, 'seats' | 'endsAt'>, me: string, now: number) => clock.seats.length < TOGETHER.seats && leftOf(clock.endsAt, now) > LAST_CALL_MS && !clock.seats.some((seat) => seat.userId === me && !seat.left);
-type Crowd = Pick<Today, 'people' | 'running' | 'me'>;
+type Crowd = Pick<Today, 'people' | 'me'>;
+type Room = NonNullable<TodayPerson['room']>;
 
-const clockOf = (person: TodayPerson, running: Running[], now: number) => running.find(({ id, endsAt }) => id === person.runningId && !isOver(endsAt, now));
 export const callMe = (person: { id: string; name: string }, me: string) => (person.id === me ? 'You' : person.name);
 /** "Kai and Nora", "You and Kai", never "Kai and you". */
 export const together = (people: { id: string; name: string }[], me: string) => listOf([...people].sort((a, b) => Number(b.id === me) - Number(a.id === me)).map((person) => callMe(person, me)));
 
-/** People at the same clock who stand next to each other share one label. */
-export function atItNow({ people, running, me }: Crowd, now: number): { clock: Running; from: number; to: number; names: string }[] {
-  const groups: { clock: Running; from: number; to: number }[] = [];
-  people.forEach((person, index) => {
-    const clock = clockOf(person, running, now);
+/** People in the same study room who stand next to each other share one label. */
+export function studyingNow({ people, me }: Crowd): { room: Room; from: number; to: number; names: string }[] {
+  const groups: { room: Room; from: number; to: number }[] = [];
+  people.forEach(({ room }, index) => {
     const last = groups.at(-1);
-    if (!clock) return;
-    if (last?.clock === clock && last.to === index - 1) last.to = index;
-    else groups.push({ clock, from: index, to: index });
+    if (!room) return;
+    if (last?.room.slug === room.slug && last.to === index - 1) last.to = index;
+    else groups.push({ room, from: index, to: index });
   });
   return groups.map((group) => ({ ...group, names: together(people.slice(group.from, group.to + 1), me.id) }));
 }
 
-/** Clocks of people from my groups who do not stand in my photo, so there is no button under anybody for them. */
-export const elsewhere = ({ people, running, me }: Crowd, now: number) =>
-  (me.guest ? [] : running.filter((clock) => mayJoin(clock, me.id, now) && !people.some(({ runningId }) => runningId === clock.id)));
-
 export type OneThing =
-  | { kind: 'get-in' | 'dress' | 'open' | 'nudge' | 'cheer' }
-  | { kind: 'join'; clock: Running; many: boolean }
+  | { kind: 'get-in' | 'dress' | 'nudge' | 'cheer' }
+  | { kind: 'join'; room: Room; many: boolean }
   /** Nothing to press, only to read. */
   | { kind: 'said'; text: string }
   | null;
 
 /** The one thing worth doing about somebody right now. */
-export function oneThing(person: TodayPerson, { people, running, me }: Crowd, now: number): OneThing {
-  const clock = clockOf(person, running, now);
-  if (person.id === me.id) return { kind: clock ? 'open' : person.in ? 'dress' : 'get-in' };
-  if (clock) {
-    // One button for all who sit at it, under the first of them.
-    const first = people.find(({ runningId }) => runningId === clock.id)?.id === person.id;
-    return first && !me.guest && mayJoin(clock, me.id, now) ? { kind: 'join', clock, many: here(clock).length > 1 } : null;
+export function oneThing(person: TodayPerson, { people, me }: Crowd): OneThing {
+  if (person.id === me.id) return { kind: person.in ? 'dress' : 'get-in' };
+  const { room } = person;
+  if (room) {
+    const inside = people.filter((one) => one.room?.slug === room.slug);
+    // One button for all of them, under the first; none when I am in there already.
+    return inside.some(({ id }) => id === me.id) || inside[0]?.id !== person.id ? null : { kind: 'join', room, many: inside.length > 1 };
   }
   if (person.in) return person.cheered ? { kind: 'said', text: 'Flowers sent' } : { kind: 'cheer' };
   if (person.excuse) return { kind: 'said', text: 'Excused' };
@@ -60,8 +49,4 @@ export function oneThing(person: TodayPerson, { people, running, me }: Crowd, no
 }
 
 /** The small line under a name. */
-export function lineOf(person: TodayPerson, running: Running[], now: number): string {
-  const clock = clockOf(person, running, now);
-  if (clock) return `${minutesText(leftOf(clock.endsAt, now))} to go`;
-  return person.excuse && !person.in ? `“${person.excuse}”` : person.line;
-}
+export const lineOf = (person: TodayPerson) => (person.excuse && !person.in && !person.room ? `“${person.excuse}”` : person.line);

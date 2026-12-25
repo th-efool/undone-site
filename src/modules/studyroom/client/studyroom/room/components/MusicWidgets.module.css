@@ -1,0 +1,82 @@
+.sounds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.sounds button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 62px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(246, 245, 242, 0.8);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sounds button:hover,
+.stations button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.sounds button[aria-pressed='true'],
+.stations button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.volume input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.stations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stations button {
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(246, 245, 242, 0.85);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.spotify,
+.video {
+  display: block;
+  flex: none;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  background: #0a0a0d;
+}
+
+.spotify {
+  height: 152px;
+}
+
+.video {
+  aspect-ratio: 16 / 9;
+}

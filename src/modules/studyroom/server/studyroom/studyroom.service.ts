@@ -73,6 +73,8 @@ export interface RenewLeaseResult {
   success: boolean;
   reason?: 'not_in_room' | 'stale_generation';
   expiresAt?: string;
+  /** Set around every tenth minute of a stay: how long they have been here, so it can count for their day. */
+  sat?: { from: Date; to: Date };
 }
 
 export interface LeaveRoomResult {
@@ -90,55 +92,11 @@ export interface LeaveRoomParams {
 }
 
 export const LEASE_DURATION_MS = 90 * 1000; // 90 seconds
+/** Ten minutes in a room put somebody in today's photo. */
+const SITTING_COUNTS_MS = 10 * 60 * 1000;
 export const LEASE_RENEWAL_INTERVAL_MS = 30 * 1000; // 30 seconds
 
 export const studyRoomService = {
-  /**
-   * Explicit, idempotent setup task. Creates default rooms and associated channels.
-   * Never called during GET requests.
-   */
-  async seedRoomsIfEmpty(): Promise<void> {
-    const count = await prisma.studyRoom.count();
-    if (count > 0) return;
-
-    const defaultRooms = [
-      { title: 'Fireplace', thumbnail: '/rooms/fireplace.jpg', status: 'ACTIVE' },
-      { title: 'Library', thumbnail: '/rooms/library.jpg', status: 'ACTIVE' },
-      { title: 'Developer Den', thumbnail: '/rooms/dev-den.jpg', status: 'ACTIVE' },
-    ];
-
-    for (const r of defaultRooms) {
-      await prisma.$transaction(async (tx) => {
-        const room = await tx.studyRoom.create({
-          data: {
-            title: r.title,
-            thumbnail: r.thumbnail,
-            status: r.status,
-            onlineCount: 0,
-          },
-        });
-
-        // Ensure Channel exists for room chat
-        await tx.channel.create({
-          data: {
-            name: room.title,
-            studyRoomId: room.id,
-            messageCounter: 0,
-          },
-        });
-
-        // Ensure RealtimeStream exists
-        await tx.realtimeStream.create({
-          data: {
-            studyRoomId: room.id,
-            generation: 1,
-            eventCounter: 0,
-          },
-        });
-      });
-    }
-  },
-
   /**
    * Read-only public room catalog. Generates authoritative SHA-256 ETag.
    * Performs no seeding or database writes.
@@ -708,9 +666,12 @@ export const studyRoomService = {
       });
       if (!renewed.count) return { success: false, reason: 'not_in_room' };
 
+      const stayed = now.getTime() - (participant.joinedAt?.getTime() ?? now.getTime());
+      const tenth = stayed >= SITTING_COUNTS_MS && stayed % SITTING_COUNTS_MS < LEASE_DURATION_MS;
       return {
         success: true,
         expiresAt: expiresAt.toISOString(),
+        ...(tenth && { sat: { from: participant.joinedAt, to: now } }),
       };
     });
   },

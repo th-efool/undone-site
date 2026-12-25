@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render as plainRender, screen, cleanup, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import StudyRoomLoading from '../loading';
 import StudyRoomScreen from '@/src/modules/studyroom/client/studyroom/StudyRoomScreen';
 
+const render = (ui: React.ReactElement) => plainRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -43,7 +47,7 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
     const { container } = render(<StudyRoomLoading />);
 
     // Must render the real header and room titles
-    expect(screen.getByRole('heading', { level: 1, name: 'Study Rooms' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Study rooms' })).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Fireplace' })).toBeTruthy();
       expect(screen.getByRole('heading', { level: 2, name: 'Library' })).toBeTruthy();
@@ -60,7 +64,7 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
   it('contains zero skeleton or shimmer classes when rendering StudyRoomScreen directly', async () => {
     const { container } = render(<StudyRoomScreen />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Study Rooms' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Study rooms' })).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Fireplace' })).toBeTruthy();
     });

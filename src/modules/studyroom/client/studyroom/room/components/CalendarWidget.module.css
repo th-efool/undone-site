@@ -1,0 +1,95 @@
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.month span {
+  padding-bottom: 4px;
+  color: rgba(246, 245, 242, 0.5);
+  font-size: 12px;
+}
+
+.month button {
+  position: relative;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.month button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.month button[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.month button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.month button[data-planned]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.planned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planned li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.planned label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.planned input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.planned input:checked + span {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.planned small {
+  color: rgba(246, 245, 242, 0.55);
+}

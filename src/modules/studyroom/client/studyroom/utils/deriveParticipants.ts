@@ -2,7 +2,6 @@ import type {
   MockPeer,
   RoomDefinition,
   RoomParticipantView,
-  SessionGoal,
   Viewer,
   ViewerRole,
 } from '../types';
@@ -73,7 +72,8 @@ export function deriveViewer({
 export interface DeriveParticipantsParams {
   roster: readonly RosterItem[];
   viewer: Viewer;
-  goal: SessionGoal;
+  /** What I am on, only when I chose to show it. */
+  publicGoal: string | null;
   adminUserId: string;
   mountedAt: number;
 }
@@ -82,28 +82,23 @@ export interface DeriveParticipantsParams {
  * Derives the participant presentation view list.
  *
  * Strict invariants:
- * 1. Privacy invariant: The viewer's publicGoal is populated ONLY if goal.visibility === 'room'
- *    and goal.text is non-empty after trimming. Private goals NEVER populate this field.
+ * 1. Privacy invariant: the viewer's publicGoal is what they chose to show, and nothing else.
  * 2. Admin determination: If the viewer is admin, peer isAdmin is false. Otherwise, peer.userId === adminUserId.
  * 3. Ordering: Current user is placed first; peer rows follow.
  */
 export function deriveParticipants({
   roster,
   viewer,
-  goal,
+  publicGoal,
   adminUserId,
   mountedAt,
 }: DeriveParticipantsParams): RoomParticipantView[] {
-  const cleanGoalText = goal.text.trim();
-  const viewerPublicGoal =
-    goal.visibility === 'room' && cleanGoalText.length > 0 ? cleanGoalText : null;
-
   const currentUserView: RoomParticipantView = {
     userId: viewer.userId,
     displayName: viewer.displayName,
     avatarUrl: viewer.avatarUrl,
     joinedAt: mountedAt,
-    publicGoal: viewerPublicGoal,
+    publicGoal,
     isCurrentUser: true,
     isAdmin: viewer.role === 'admin',
     role: viewer.roomRole || (viewer.role === 'admin' ? 'OWNER' : 'PARTICIPANT'),

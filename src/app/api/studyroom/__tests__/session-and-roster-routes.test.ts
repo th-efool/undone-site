@@ -24,6 +24,11 @@ vi.mock('@/src/modules/studyroom/server/studyroom/studyroom.service', () => ({
   },
 }));
 
+vi.mock('@/src/modules/studyroom/server/studyroom/open-rooms.service', () => ({
+  guestSeats: { roster: vi.fn(async () => []) },
+  streamsOf: vi.fn(async () => 'room:room-1:g1=4'),
+}));
+
 vi.mock('@/src/modules/studyroom/server/studyroom/session.service', () => {
   class MockSessionConflictError extends Error {
     readonly status = 409;
@@ -90,6 +95,7 @@ describe('Phase 8 Study Room Roster & Session API Routes', () => {
       const res = await getRoster(req);
       expect(res.status).toBe(200);
       expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(res.headers.get('X-Room-Streams')).toBe('room:room-1:g1=4');
       const data = await res.json();
       expect(data).toHaveLength(1);
       expect(data[0].userId).toBe('user-1');

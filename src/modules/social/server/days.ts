@@ -1,7 +1,6 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { GEMS, dayIn, learn, minuteIn, settle, type Day, type Keep, type Step } from '@/src/modules/social/shared/rules';
-import { TOGETHER } from '@/src/modules/social/shared/cards';
 import { checkBadgesLater } from './badges';
 import { changeBetween, readyPresents, refreshPromise } from './cards';
 import { addGems, addMoments, firstName, lockProfile, personSelect, tell, wornBy, type Moment, type Tx } from './people';
@@ -77,12 +76,14 @@ export async function countDay(tx: Tx, userId: string, { profile, today, day: wa
   return { userId, step, nudges, ...await countPledges(tx, { userId, today, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
 }
 
+/** Sitting in a study room for this long gets you into the day's photo. */
+const COUNTS_MS = 10 * 60_000;
 /**
- * Somebody was next to somebody for long enough, so their day counts like one with the goal reached. It is the day on which those
+ * Somebody sat in a study room for long enough, so their day counts like one with the goal reached. It is the day on which those
  * minutes were full, on their own calendar: starting late in the evening still saves that evening.
  */
 export async function showUp(tx: Tx, userId: string, from: number, to: number): Promise<Counted> {
-  const at = new Date(from + TOGETHER.counts * 60_000);
+  const at = new Date(from + COUNTS_MS);
   return countDay(tx, userId, await openDay(tx, userId, undefined, at), { pieces: 0, seconds: 0, there: Math.round((to - from) / 1000) }, at);
 }
 

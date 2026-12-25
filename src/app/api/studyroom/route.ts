@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { studyRoomRepo } from '@/src/server/infrastructure/db/postgres/repositories/studyRoom.repo';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { roomDiscoveryService } from '@/src/modules/studyroom/server/studyroom/room-discovery.service';
 import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
 import { type DiscoveryTab, StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { ensureOpenRooms, guestSeats } from '@/src/modules/studyroom/server/studyroom/open-rooms.service';
+import { recordPresence } from '@/src/modules/social/server/activity';
 import { studyRoomCache } from './cache';
 import { rateLimiterService } from '@/src/modules/messaging/server/messaging/rate-limiter.service';
 import { studyRoomMetricsService } from '@/src/modules/studyroom/server/studyroom/studyroom-metrics.service';
@@ -101,10 +102,7 @@ export async function GET(req?: Request): Promise<Response> {
 
     // 2. Cache miss: check and seed rooms once per worker lifecycle
     if (!studyRoomCache.roomsSeeded) {
-      const roomCount = await prisma.studyRoom.count();
-      if (roomCount === 0) {
-        await studyRoomRepo.seedRooms();
-      }
+      await ensureOpenRooms();
       studyRoomCache.roomsSeeded = true;
     }
 
@@ -151,6 +149,31 @@ export async function GET(req?: Request): Promise<Response> {
   }
 }
 
+/** Guests share one account, so each tab only takes a seat of its own in an always-open room. */
+async function guestAction(guestId: string, body: Record<string, unknown>) {
+  const tab = validateBoundedString(body.tabId, 'tabId', 128);
+  if (!tab.valid) return tab.errorResponse!;
+  const tabId = String(body.tabId);
+  try {
+    switch (body.action) {
+      case 'join': {
+        const limit = await rateLimiterService.checkRoomJoinRateLimit(`${guestId}:${tabId}`);
+        if (!limit.allowed) return NextResponse.json({ error: 'Too many join attempts. Please wait.', code: 'RATE_LIMIT_EXCEEDED' }, { status: 429, headers: rateLimiterService.createHeaders(limit) });
+        return NextResponse.json(await guestSeats.join(guestId, String(body.roomId ?? ''), tabId));
+      }
+      case 'renew': {
+        const renewed = await guestSeats.renew(guestId, tabId);
+        return NextResponse.json(renewed, { status: renewed.success ? 200 : 409 });
+      }
+      case 'leave': return NextResponse.json(await guestSeats.leave(guestId, tabId));
+      default: return NextResponse.json({ error: 'Make an account to do that.', code: 'GUEST_RESTRICTED' }, { status: 403 });
+    }
+  } catch (error) {
+    if (error instanceof StudyRoomError) return NextResponse.json(error.toJSON(), { status: error.status });
+    throw error;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const originCheck = validateMutationOrigin(req);
@@ -170,13 +193,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (isSharedGuestAccount(user)) {
-      studyRoomMetricsService.recordAuthorizationFailure('guest_restricted');
-      return NextResponse.json(
-        { error: 'Guest accounts cannot join or manage study rooms', code: 'GUEST_RESTRICTED' },
-        { status: 403 }
-      );
-    }
+    if (isSharedGuestAccount(user)) return guestAction(user.id, body);
 
     const userId = user.id;
     const { action, roomId } = body ?? {};
@@ -295,7 +312,9 @@ export async function POST(req: Request) {
         return NextResponse.json(renewResult, { status: 409 });
       }
 
-      return NextResponse.json(renewResult);
+      const { sat, ...renewed } = renewResult;
+      if (sat) await recordPresence(userId, sat.from, sat.to).catch((error) => console.error('[studyroom] the stay was not counted', error));
+      return NextResponse.json(renewed);
     } else if (cleanAction === 'leave') {
       try {
         const leaveResult = await studyRoomService.leaveRoom({

@@ -1,0 +1,30 @@
+.rooms { display: grid; gap: 14px; padding: 20px 20px 20px; border-radius: 26px; background: #fff; color: #08143d; }
+.rooms header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.rooms h2 { margin: 0; color: inherit; font: 600 24px/1.2 var(--font-playfair-display), serif; }
+.rooms p { flex: 1 1 200px; margin: 0; color: #5a6079; font-size: 15px; }
+.rooms header a { color: #1f2a8f; font-size: 15px; font-weight: 700; text-decoration: none; }
+.rooms header a:hover { text-decoration: underline; }
+
+.doors { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.doors li > * { position: relative; isolation: isolate; display: flex; overflow: hidden; align-items: flex-end; justify-content: space-between; gap: 8px; box-sizing: border-box; width: 100%; height: 132px; padding: 12px 14px; border: 0; border-radius: 18px; background: #16171c; color: #fff !important; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.doors li > *::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(8 9 12 / 5%) 30%, rgb(8 9 12 / 78%)); }
+.doors img { z-index: -2; object-fit: cover; transition: transform 0.4s; }
+.doors li > *:hover img { transform: scale(1.05); }
+.doors li > *:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.doors button:disabled { opacity: 0.6; cursor: default; }
+.words { min-width: 0; }
+.words b { display: block; overflow: hidden; font-size: 16px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.words small { font-size: 13.5px; opacity: 0.85; }
+.faces { display: flex; flex: none; }
+.face { --face: 28px; border: 2px solid #fff; }
+.face + .face { margin-left: -9px; }
+
+.doors[data-list] { grid-template-columns: 1fr; gap: 8px; }
+.doors[data-list] li > * { height: 76px; align-items: center; }
+
+@container today (max-width: 900px) {
+  .rooms { padding: 18px 0 18px 18px; }
+  .rooms header { padding-right: 18px; }
+  .doors:not([data-list]) { grid-template-columns: repeat(5, 172px); overflow-x: auto; padding-right: 18px; scrollbar-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .doors img { transition: none; } }

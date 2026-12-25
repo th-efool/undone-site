@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Gift, Handshake, Shirt, Sparkles, UsersRound } from 'lucide-react';
 import type { MenuItem } from '@/src/client/components/ui/PaperMenu';
-import { PaperSheet } from '@/src/client/components/ui/PaperSheet/PaperSheet';
+import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
+import { useToast } from '@/src/client/hooks/useToast';
+import { apiUrl } from '@/src/shared/api/apiUrl';
 import type { ChatRow } from '@/src/modules/messaging/shared/chat';
 import { CLAIMS } from '../claims';
 import { PLEDGE_TIMES, type SocialAction } from '../contracts';
@@ -13,8 +15,8 @@ import { LEAVABLE, OUTFITS, type Company, type Look, type Outfit } from '../look
 import { LEFT_LINES } from '../nudges';
 import { Stage, stage } from '../stage/Stage';
 import { Tiles } from '../stage/Tiles';
-import { CLOCK_PATH, chatTodayQuery, todayQuery, useTogether } from '../today/api';
-import { StartBar } from '../today/StartBar';
+import { chatTodayQuery, todayQuery } from '../today/api';
+import { StudyDoors } from '../today/StudyDoors';
 import { NOBODY } from '../today/who';
 import { useAct } from '../useSocial';
 import sheet from '../today/Sheet.module.css';
@@ -26,7 +28,7 @@ type Chat = Pick<ChatRow, 'id' | 'kind' | 'title' | 'person' | 'canWrite'>;
 export function socialAttachItems({ chat: { id: chatId, kind, title, person, canWrite }, onDone }: { chat: Chat; onDone?: () => void }): MenuItem[] {
   if (!canWrite || (kind !== 'GROUP' && !(kind === 'DIRECT' && person?.friend && !person.blocked))) return [];
   const open = (next: SocialSheet) => () => { onDone?.(); openSheet(next); };
-  const items: MenuItem[] = [{ label: 'Do something together', icon: UsersRound, onPick: open({ kind: 'together', chatId, name: person?.name ?? title }) }];
+  const items: MenuItem[] = [{ label: 'Study together', icon: UsersRound, onPick: open({ kind: 'together', chatId, name: person?.name ?? title }) }];
   if (!person) return items;
   const about = { chatId, userId: person.id, name: person.name };
   const pledgeId = treatFor(person.id);
@@ -47,12 +49,24 @@ export function SocialAttachSheets() {
 }
 const close = () => openSheet(null);
 
+/** Goes into a study room and tells the chat where to come. Nobody is pulled in. */
 function TogetherSheet({ chatId, name }: { chatId: string; name: string }) {
   const router = useRouter();
-  const { run, busy } = useTogether();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const go = async (room: { slug: string; title: string }) => {
+    setBusy(true);
+    const text = `I’m in ${room.title}. Come and study with me: ${window.location.origin}/studyroom/${room.slug}`;
+    const sent = await fetch(apiUrl(`/api/chat/${encodeURIComponent(chatId)}/messages`), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: crypto.randomUUID(), text }) }).catch(() => null);
+    setBusy(false);
+    if (!sent?.ok) return toast.error('The invitation didn’t go out. Try again.');
+    close();
+    router.push(`/studyroom/${room.slug}`);
+  };
   return (
-    <PaperSheet title="Do something together" onClose={close}>
-      <StartBar fixed={{ chatId, name }} busy={busy} autoFocus onStart={async (start) => { if (await run(start)) { close(); router.push(CLOCK_PATH); } }} />
+    <PaperSheet title="Study together" onClose={close}>
+      <p className={paper.lead}>Pick a room. {name} gets a message with the way in.</p>
+      <StudyDoors busy={busy} onPick={(room) => void go(room)} />
     </PaperSheet>
   );
 }
@@ -78,7 +92,6 @@ function FriendSheet({ open }: { open: About }) {
 /** Something that opens once they are in today's photo: a thing only a friend can give, and a line. */
 function Leave({ friend, chatId, busy, run }: Props & { chatId: string }) {
   const me = useQuery(todayQuery).data?.me;
-  const router = useRouter();
   const [item, setItem] = useState<Company | null>(LEAVABLE[0]);
   const [line, setLine] = useState(0);
   const [own, setOwn] = useState<string | null>(null);
@@ -87,10 +100,7 @@ function Leave({ friend, chatId, busy, run }: Props & { chatId: string }) {
     return (
       <Stage title="First you, then a present" look={me.own} pencil scene="yellow" onClose={close}>
         <p className={stage.lead}>Get in today’s photo, and you can leave something for {friend.name}.</p>
-        <div className={stage.row}>
-          <button type="button" className={stage.main} onClick={() => openSheet({ kind: 'together', chatId, name: friend.name })}>Do something together</button>
-          <button type="button" className={stage.soft} onClick={() => { close(); router.push('/play'); }}>Open my feed</button>
-        </div>
+        <button type="button" className={stage.main} onClick={() => openSheet({ kind: 'together', chatId, name: friend.name })}>Study together</button>
       </Stage>
     );
   }

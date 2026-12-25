@@ -159,7 +159,7 @@ describe('Phase 4: Membership, Leases, and Cleanup Robustness', () => {
 
     it('strictly increments generation on room switch and emits left + joined events', async () => {
       vi.mocked(prisma.studyRoom.findUnique as any).mockImplementation(async ({ where }: any) => {
-        if (where.id === 'room-2') return { id: 'room-2', slug: 'library', status: 'ACTIVE' } as any;
+        if (where.id === 'room-2') return { id: 'room-2', slug: 'lake-lodge', status: 'ACTIVE' } as any;
         return { id: 'room-1', slug: 'fireplace', status: 'ACTIVE' } as any;
       });
 

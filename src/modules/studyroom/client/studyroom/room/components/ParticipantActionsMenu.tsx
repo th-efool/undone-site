@@ -115,7 +115,7 @@ export function ParticipantActionsMenu({
       () => (isHost
         ? send(controllerUrl, 'DELETE', undefined, 'Failed to revoke host role')
         : send(controllerUrl, 'PUT', { role: 'HOST' }, 'Failed to assign host role')),
-      isHost ? `Revoked Host role from ${targetName}` : `Promoted ${targetName} to Host`,
+      isHost ? `${targetName} is no longer a host` : `${targetName} is a host now`,
       'Action failed'
     );
 
@@ -125,7 +125,7 @@ export function ParticipantActionsMenu({
       () => (isModerator
         ? send(controllerUrl, 'DELETE', undefined, 'Failed to revoke moderator role')
         : send(controllerUrl, 'PUT', { role: 'MODERATOR' }, 'Failed to assign moderator role')),
-      isModerator ? `Revoked Moderator role from ${targetName}` : `Made ${targetName} a Moderator`,
+      isModerator ? `${targetName} is no longer a moderator` : `${targetName} is a moderator now`,
       'Action failed'
     );
 
@@ -176,19 +176,19 @@ export function ParticipantActionsMenu({
         <div className={styles.menu} role="menu" aria-label={`Actions for ${targetName}`}>
           {show.host && (
             <button type="button" role="menuitem" onClick={() => void toggleHost()} disabled={busy}>
-              {isHost ? 'Revoke Host' : 'Make Host'}
+              {isHost ? 'Take back host' : 'Make host'}
             </button>
           )}
 
           {show.moderator && (
             <button type="button" role="menuitem" onClick={() => void toggleModerator()} disabled={busy}>
-              {isModerator ? 'Revoke Moderator' : 'Make Moderator'}
+              {isModerator ? 'Take back moderator' : 'Make moderator'}
             </button>
           )}
 
           {show.transfer && (
             <button type="button" role="menuitem" onClick={() => void offerOwnership()} disabled={busy}>
-              Offer ownership
+              Hand over the room
             </button>
           )}
 

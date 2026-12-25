@@ -241,6 +241,12 @@ export function pomodoroReducer(
       };
     }
 
+    // The room's round, joined somewhere in the middle.
+    case 'FOLLOW': {
+      const { phase, phaseDurationMs, endsAt, now } = action;
+      return { ...state, status: 'running', phase, phaseDurationMs, endsAt, remainingMs: Math.max(0, endsAt - now) };
+    }
+
     case 'SYNC_SERVER_SESSION': {
       return {
         ...state,

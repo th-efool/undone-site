@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import { RoomScreen } from '../room/RoomScreen';
+import { renderWithClient } from './withClient';
 
 const pushSpy = vi.fn();
 
@@ -12,164 +13,164 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'me', name: 'Lena', image: null } }, status: 'authenticated' }),
 }));
 
-async function enterRoom(owner: boolean) {
+const seat = (userId: string, role = 'PARTICIPANT') => ({ id: userId, userId, name: userId, username: userId, image: '', role, joinedAt: new Date().toISOString(), tabCount: 1, publicGoal: null });
+const PROGRESS = { totalMinutes: 90, todayMinutes: 25, todayRounds: 1, streak: 3, longestStreak: 9, week: [] };
+
+async function enterRoom({ owner = false, slug = 'den', others = [] as string[], guest = false } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/roster')) return Response.json([seat('me', owner ? 'OWNER' : 'PARTICIPANT'), ...others.map((id) => seat(id))]);
+    if (url.includes('/progress')) return Response.json(guest ? null : PROGRESS);
+    if (url.includes('/messages')) return Response.json([]);
+    return Response.json({});
+  }));
   vi.spyOn(studyRoomRepository, 'getBootstrap').mockResolvedValue({
-    room: { id: 'r', slug: 'library', title: 'Library', rules: 'Mic muted.' },
+    room: { id: 'r', slug, title: 'Den', rules: 'Mic muted.', ownerId: slug === 'den' ? 'someone' : null },
     viewer: { isJoined: true, userId: 'me', role: owner ? 'OWNER' : 'PARTICIPANT' },
-    capabilities: { canJoin: true, canManageParticipants: owner, canControlEnvironment: owner, canEditRoom: owner, canStepDown: owner },
-  } as Awaited<ReturnType<typeof studyRoomRepository.getBootstrap>>);
-  await act(async () => {
-    render(<RoomScreen roomSlug="library" />);
-  });
+    channelId: 'c', chatGeneration: 1,
+    capabilities: { canJoin: true, canManageParticipants: owner, canManageRoles: owner, canControlEnvironment: owner, canEditRoom: owner, canStepDown: owner },
+  } as unknown as Awaited<ReturnType<typeof studyRoomRepository.getBootstrap>>);
+  await act(async () => { renderWithClient(<RoomScreen roomSlug={slug} />); });
 }
 
+const dock = (name: string | RegExp) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Room tools' })).getByRole('button', { name }));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const PEOPLE = /^People, \d+ studying now$/;
+const panel = (name: string) => screen.queryByRole('region', { name });
+const addTask = (title: string) => {
+  fireEvent.change(screen.getByLabelText('Add a task'), { target: { value: title } });
+  fireEvent.submit(screen.getByLabelText('Add a task').closest('form')!);
+};
 
 describe('RoomScreen', () => {
   beforeEach(() => {
     localStorage.clear();
     pushSpy.mockClear();
-    vi.spyOn(studyRoomRepository, 'joinRoom').mockResolvedValue({ success: true, generation: 1 } as Awaited<
-      ReturnType<typeof studyRoomRepository.joinRoom>
-    >);
+    vi.spyOn(studyRoomRepository, 'joinRoom').mockResolvedValue({ success: true, generation: 1 } as Awaited<ReturnType<typeof studyRoomRepository.joinRoom>>);
+    vi.spyOn(studyRoomRepository, 'updateRoomGoal').mockResolvedValue({ success: true, publicGoal: null });
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('names the room and says when nobody else is in it', async () => {
-    await enterRoom(false);
-    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: PEOPLE }).textContent).toContain('Just you');
+  it('opens with the clock, progress, timer and to-do, and nothing to fill in first', async () => {
+    await enterRoom();
+    expect(screen.getByRole('heading', { level: 1, name: 'Den' })).toBeTruthy();
+    for (const name of ['Progress', 'Pomodoro', 'To-do']) expect(panel(name)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close the clock' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('Level 2')).toBeTruthy();
   });
 
-  it.each([
-    ['Tasks', 'Tasks'],
-    [PEOPLE, 'Just you so far'],
-    ['Chat', 'Chat'],
-    ['Sound', 'Sound'],
-    ['Scene', 'Scene'],
-    ['More', 'Library'],
-  ])('opens %s and closes it with Escape', async (button, title) => {
-    await enterRoom(true);
-    press(button);
-    const sheet = screen.getByRole('dialog', { name: title });
-    expect(sheet.closest('[inert]')).toBeNull();
+  it('shows several panels at once, closes each from the dock, and remembers them', async () => {
+    await enterRoom();
+    dock('Calendar');
+    dock(/^People/);
+    expect(panel('Just you so far')).toBeTruthy();
+    expect(panel('Progress')).toBeTruthy();
+    dock('Progress');
+    expect(panel('Progress')).toBeNull();
+    cleanup();
 
-    fireEvent.keyDown(sheet, { key: 'Escape' });
-    // Chat and Sound stay mounted but unreachable, so drafts and playback survive.
-    expect(!sheet.isConnected || sheet.closest('[inert]') !== null).toBe(true);
+    await enterRoom();
+    expect(panel('Progress')).toBeNull();
+    expect(panel('Just you so far')).toBeTruthy();
   });
 
-  it('shows one panel at a time and the same button closes it', async () => {
-    await enterRoom(false);
-    press('Tasks');
-    press(PEOPLE);
-    expect(screen.queryByRole('dialog', { name: 'Tasks' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Just you so far' })).toBeTruthy();
-    press(PEOPLE);
-    expect(screen.queryByRole('dialog', { name: 'Just you so far' })).toBeNull();
-  });
+  it('keeps tasks and a half-written message when panels close', async () => {
+    await enterRoom();
+    addTask('Draft outline');
+    dock('To-do');
+    dock('To-do');
+    expect(screen.getByRole('checkbox', { name: 'Done: Draft outline' })).toBeTruthy();
 
-  it('keeps the goal draft, the tasks and the chat draft when panels close', async () => {
-    await enterRoom(false);
-    press('Tasks');
-    fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Write Chapter 1' } });
-    fireEvent.change(screen.getByLabelText('New task'), { target: { value: 'Draft outline' } });
-    press('Add task');
-    press('Tasks');
-    press('Tasks');
-    expect((screen.getByLabelText('Goal') as HTMLInputElement).value).toBe('Write Chapter 1');
-    expect(screen.getByRole('checkbox', { name: 'Draft outline' })).toBeTruthy();
-
-    press('Chat');
+    dock('Chat');
     fireEvent.change(screen.getByLabelText('Write a message'), { target: { value: 'half a thought' } });
-    press('Chat');
-    press('Chat');
+    dock('Chat');
+    dock('Chat');
     expect((screen.getByLabelText('Write a message') as HTMLInputElement).value).toBe('half a thought');
   });
 
-  it('keeps a private goal out of the people list until it is shared', async () => {
-    await enterRoom(false);
+  it('tells the room what I am on only after I switch it on', async () => {
+    await enterRoom();
+    addTask('Secret plan');
+    fireEvent.click(screen.getByRole('button', { name: 'Secret plan', pressed: true }));
+    dock(/^People/);
+    if (!screen.queryByLabelText('Show the room what I’m on')) press('Secret plan');
     const inPeopleList = () => screen.getByTestId('participant-row-me').textContent?.includes('Secret plan');
-
-    press('Tasks');
-    fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Secret plan' } });
-    fireEvent.blur(screen.getByLabelText('Goal'));
-    press(PEOPLE);
     expect(inPeopleList()).toBe(false);
-
-    press('Tasks');
-    fireEvent.click(screen.getByLabelText(/Show to the room/));
-    press(PEOPLE);
+    fireEvent.click(screen.getByLabelText('Show the room what I’m on'));
     expect(inPeopleList()).toBe(true);
-
-    press('Tasks');
-    fireEvent.click(screen.getByLabelText(/Show to the room/));
-    press(PEOPLE);
+    fireEvent.click(screen.getByLabelText('Show the room what I’m on'));
     expect(inPeopleList()).toBe(false);
   });
 
-  it('offers room management to the owner only', async () => {
-    await enterRoom(true);
-    press('More');
-    press('Manage room');
-    expect(screen.getByRole('dialog', { name: 'Manage room' })).toBeTruthy();
+  it('gives the settings and the shared scene to whoever runs the room', async () => {
+    await enterRoom({ owner: true });
+    dock('More');
+    press('Room settings');
+    expect(screen.getByRole('dialog')).toBeTruthy();
     cleanup();
 
-    await enterRoom(false);
-    press('More');
-    expect(screen.queryByRole('button', { name: 'Manage room' })).toBeNull();
-    press('About this room');
+    localStorage.clear();
+    await enterRoom();
+    dock('More');
+    expect(screen.queryByRole('button', { name: 'Room settings' })).toBeNull();
     expect(screen.getByText('Mic muted.')).toBeTruthy();
-  });
-
-  it('does not let a member change the shared scene, sound or music', async () => {
-    await enterRoom(false);
-    press('Scene');
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText('Everyone sees the same scene. Only a host can change it.')).toBeTruthy();
-    press('Sound');
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.queryByLabelText('Music link')).toBeNull();
-  });
-
-  it('keeps the same music player while panels open and close', async () => {
-    await enterRoom(true);
-    press('Sound');
-    fireEvent.change(screen.getByLabelText('Music link'), {
-      target: { value: 'https://www.youtube.com/watch?v=jfKfPfyJRdk' },
-    });
-    press('Add');
-    const player = screen.getByTitle('Room music (YouTube)');
-    press('Close Sound');
-    press('Tasks');
-    expect(screen.getByTitle('Room music (YouTube)')).toBe(player);
+    // A member may change the scene, but only on their own screen.
+    dock('Scene');
+    fireEvent.click(screen.getByRole('radio', { name: 'Harbour' }));
+    expect(screen.getByRole('radio', { name: 'Harbour' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByLabelText('Change it for everyone')).toBeNull();
   });
 
   it('has one timer button that starts and pauses', async () => {
-    await enterRoom(false);
+    await enterRoom();
     press('Start timer');
-    expect(screen.queryByRole('button', { name: 'Start timer' })).toBeNull();
     press('Pause timer');
     expect(screen.getByRole('button', { name: 'Resume timer' })).toBeTruthy();
   });
 
-  it('leaves in one tap when nothing would be lost, even for an owner alone', async () => {
-    await enterRoom(true);
-    press('Leave room');
+  it('is already in the middle of a round in an always-open room', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T10:20:00Z') });
+    await enterRoom({ slug: 'lake-lodge' });
+    expect(screen.getByRole('timer').textContent).toBe('30:00');
+    expect(screen.getByText('In step with the room')).toBeTruthy();
+    press('Pause timer');
+    expect(screen.getByRole('button', { name: /Back to the room’s round/ })).toBeTruthy();
+  });
+
+  it('lets a guest study without keeping or sharing anything', async () => {
+    await enterRoom({ slug: 'lake-lodge', guest: true });
+    addTask('Chapter 4');
+    expect(screen.queryByLabelText('Show the room what I’m on')).toBeNull();
+    expect(studyRoomRepository.updateRoomGoal).not.toHaveBeenCalled();
+  });
+
+  it('leaves in one tap, also for an owner who is alone', async () => {
+    await enterRoom({ owner: true });
+    press('Leave');
     expect(pushSpy).toHaveBeenCalledWith('/studyroom');
     expect(screen.getByTestId('room-leaving-stage')).toBeTruthy();
   });
 
-  it('asks before leaving a running timer', async () => {
-    await enterRoom(false);
-    press('Start timer');
-    press('Leave room');
+  it('asks an owner who to hand the room to when others are in it', async () => {
+    await enterRoom({ owner: true, others: ['Arjun'] });
+    press('Leave');
     expect(pushSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Leave this room?' })).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Leave this room?' })).getByRole('option', { name: 'Arjun' })).toBeTruthy();
+  });
+
+  it('takes a message away after four seconds, although the clock redraws every second', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await enterRoom();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: async () => {} } }));
+    dock(/^People/);
+    await act(async () => press('Copy invite link'));
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4500); });
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).toBeNull();
   });
 });

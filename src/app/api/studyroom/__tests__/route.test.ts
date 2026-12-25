@@ -9,8 +9,8 @@ vi.mock('server-only', () => ({}));
 
 const hoisted = vi.hoisted(() => ({
   getUser: vi.fn(),
-  seedRooms: vi.fn(),
-  studyRoomCount: vi.fn(),
+  ensureOpenRooms: vi.fn(),
+  guestSeats: { join: vi.fn(), renew: vi.fn(), leave: vi.fn() },
   studyRoomFindMany: vi.fn(),
   joinRoom: vi.fn(),
   renewLease: vi.fn(),
@@ -29,11 +29,11 @@ vi.mock('@/src/server/infrastructure/auth/getUser', () => ({
   getUser: hoisted.getUser,
 }));
 
-vi.mock('@/src/server/infrastructure/db/postgres/repositories/studyRoom.repo', () => ({
-  studyRoomRepo: {
-    seedRooms: hoisted.seedRooms,
-  },
+vi.mock('@/src/modules/studyroom/server/studyroom/open-rooms.service', () => ({
+  ensureOpenRooms: hoisted.ensureOpenRooms,
+  guestSeats: hoisted.guestSeats,
 }));
+vi.mock('@/src/modules/social/server/activity', () => ({ recordPresence: vi.fn() }));
 
 vi.mock('@/src/modules/messaging/server/messaging/rate-limiter.service', () => ({
   rateLimiterService: {
@@ -58,7 +58,6 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
   return {
     prisma: {
       studyRoom: {
-        count: hoisted.studyRoomCount,
         findMany: hoisted.studyRoomFindMany,
       },
     },
@@ -76,43 +75,8 @@ describe('/api/studyroom route', () => {
   });
 
   describe('GET /api/studyroom', () => {
-    it('seeds rooms when room count is 0', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(0);
-      hoisted.seedRooms.mockResolvedValue(undefined);
-      hoisted.studyRoomFindMany.mockResolvedValue([
-        { id: 'room-1', title: 'Fireplace', onlineCount: 0, participants: [] },
-      ]);
-
-      const res = await GET();
-      expect(res.status).toBe(200);
-      const data = await res.json();
-
-      expect(hoisted.studyRoomCount).toHaveBeenCalledTimes(1);
-      expect(hoisted.seedRooms).toHaveBeenCalledTimes(1);
-      expect(hoisted.studyRoomFindMany).toHaveBeenCalledTimes(1);
-      expect(data).toHaveLength(1);
-      expect(data[0].id).toBe('room-1');
-    });
-
-    it('does not seed rooms when room count is greater than 0', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(3);
-      hoisted.studyRoomFindMany.mockResolvedValue([
-        { id: 'room-1', title: 'Fireplace', onlineCount: 0, participants: [] },
-        { id: 'room-2', title: 'Library', onlineCount: 1, participants: [] },
-      ]);
-
-      const res = await GET();
-      expect(res.status).toBe(200);
-      const data = await res.json();
-
-      expect(hoisted.studyRoomCount).toHaveBeenCalledTimes(1);
-      expect(hoisted.seedRooms).not.toHaveBeenCalled();
-      expect(hoisted.studyRoomFindMany).toHaveBeenCalledTimes(1);
-      expect(data).toHaveLength(2);
-    });
-
     it('handles database errors gracefully and returns 500', async () => {
-      hoisted.studyRoomCount.mockRejectedValue(new Error('DB failure'));
+      hoisted.studyRoomFindMany.mockRejectedValue(new Error('DB failure'));
 
       const res = await GET();
       expect(res.status).toBe(500);
@@ -120,29 +84,16 @@ describe('/api/studyroom route', () => {
       expect(data.error).toBe('Internal server error');
     });
 
-    it('skips prisma.studyRoom.count() once roomsSeeded is true across requests', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(3);
-      hoisted.studyRoomFindMany.mockResolvedValue([
-        { id: 'room-1', title: 'Fireplace', onlineCount: 0, participants: [] },
-      ]);
-
-      // First call seeds and sets roomsSeeded = true
+    it('makes sure the always-open rooms exist once per process', async () => {
+      hoisted.studyRoomFindMany.mockResolvedValue([]);
       await GET();
-      expect(hoisted.studyRoomCount).toHaveBeenCalledTimes(1);
-
-      // Invalidate cache to force a new DB read while preserving roomsSeeded
       clearStudyRoomCacheForTest();
-      hoisted.studyRoomCount.mockClear();
-      hoisted.studyRoomFindMany.mockClear();
-
       await GET();
-      // count() should be completely skipped
-      expect(hoisted.studyRoomCount).not.toHaveBeenCalled();
-      expect(hoisted.studyRoomFindMany).toHaveBeenCalledTimes(1);
+      expect(hoisted.ensureOpenRooms).toHaveBeenCalledTimes(1);
+      expect(hoisted.studyRoomFindMany).toHaveBeenCalledTimes(2);
     });
 
     it('generates deterministic weak ETag and returns micro-cache headers on 200', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValue([
         {
           id: 'room-1',
@@ -170,7 +121,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('returns 304 Not Modified when If-None-Match matches ETag (both on cache miss and hit)', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValue([
         { id: 'room-1', onlineCount: 1, participants: [{ userId: 'user-a' }] },
       ]);
@@ -201,7 +151,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('micro-cache hit within 5000ms bypasses prisma.studyRoom.findMany', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValue([
         { id: 'room-1', title: 'Fireplace', onlineCount: 0, participants: [] },
       ]);
@@ -221,7 +170,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('generates a new ETag and returns 200 when a room visible field (title/topic) changes', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       const roomInitial = {
         id: 'room-1',
         title: 'Fireplace',
@@ -262,7 +210,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('generates a new ETag and returns 200 when occupancy or participants change', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       const roomInitial = {
         id: 'room-1',
         title: 'Fireplace',
@@ -399,19 +346,21 @@ describe('/api/studyroom route', () => {
       expect(data.error).toBe('Unauthorized');
     });
 
-    it('returns 403 when user is guest account', async () => {
+    it('gives a guest a seat of their own tab, and nothing that needs an account', async () => {
       hoisted.getUser.mockResolvedValue({ id: 'guest-1', email: 'guest@undone.com', isGuest: true });
+      hoisted.guestSeats.join.mockResolvedValue({ success: true, generation: 1 });
+      const send = (body: object) => POST(new Request('http://localhost/api/studyroom', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }));
 
-      const req = new Request('http://localhost/api/studyroom', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'join', roomId: 'room-1' }),
-      });
+      expect((await send({ action: 'join', roomId: 'lake-lodge', tabId: 't1' })).status).toBe(200);
+      expect(hoisted.guestSeats.join).toHaveBeenCalledWith('guest-1', 'lake-lodge', 't1');
+      expect(hoisted.joinRoom).not.toHaveBeenCalled();
+      expect((await send({ action: 'join', roomId: 'lake-lodge' })).status).toBe(400);
 
-      const res = await POST(req);
-      expect(res.status).toBe(403);
-      const data = await res.json();
-      expect(data.code).toBe('GUEST_RESTRICTED');
+      const refused = await send({ action: 'update_goal', tabId: 't1', publicGoal: 'x' });
+      expect(refused.status).toBe(403);
+      expect((await refused.json()).code).toBe('GUEST_RESTRICTED');
     });
 
     it('returns 400 when action is invalid', async () => {
@@ -691,7 +640,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('invalidates micro-cache after successful join operation so subsequent GET re-queries prisma', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValue([
         { id: 'room-1', title: 'Fireplace', onlineCount: 0, participants: [] },
       ]);
@@ -722,7 +670,6 @@ describe('/api/studyroom route', () => {
     });
 
     it('invalidates micro-cache after successful leave operation so subsequent GET re-queries prisma', async () => {
-      hoisted.studyRoomCount.mockResolvedValue(1);
       hoisted.studyRoomFindMany.mockResolvedValue([
         { id: 'room-1', title: 'Fireplace', onlineCount: 1, participants: [{ userId: 'user-1' }] },
       ]);

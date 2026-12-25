@@ -14,6 +14,7 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
+- 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-23: Home's progress hill and milestone card now vary: 9 animated scenes, 5 boards, seasonal weather and special days, picked by `pickLook` from the payload (`progress` gained `now` and `lastLearnedAt`).
 - 2026-12-23: Landing: CoreFlip, PlayerShowcase and SmartSegments merged into one scroll story, `DayStorySection` (a day from desk to sofa, `/play` player in a thought cloud, a channel switch per moment). Art in `public/images/landing/day`.
 - 2026-12-23: Landing below the day story rebuilt: WhyFeed, FlexibleOrder, EverydayMoments and CompoundingPayoff replaced by NothingCut, HardPart, Finished and Neighbours (`#community`); FAQ and closing redesigned. Art in `public/images/landing/after`.

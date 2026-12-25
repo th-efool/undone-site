@@ -10,6 +10,8 @@ import {
   type RoomScopeKind,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 
+import { peopleIn } from './open-rooms.service';
+
 export const roomDiscoveryService = {
   /**
    * Retrieves discoverable study rooms with tabs, search, filtering, and cursor pagination.
@@ -56,6 +58,8 @@ export const roomDiscoveryService = {
 
     // Tab-specific scoping
     if (tab === 'discover') {
+      // Rooms without an owner are the always-open ones; they have a list of their own.
+      whereConditions.push({ ownerId: { not: null } });
       if (userCohortIds.length > 0) {
         whereConditions.push({
           OR: [
@@ -172,6 +176,7 @@ export const roomDiscoveryService = {
     }
 
     // 8. Transform to Safe DTO
+    const people = await peopleIn(rooms.map(({ id }) => id));
     let results: StudyRoomCardDTO[] = rooms.map((r) => ({
       id: r.id,
       slug: r.slug || r.id,
@@ -190,7 +195,8 @@ export const roomDiscoveryService = {
         username: r.owner?.username || null,
         image: r.owner?.image || null,
       },
-      onlineCount: r.onlineCount,
+      onlineCount: people.get(r.id)?.here ?? 0,
+      faces: people.get(r.id)?.faces ?? [],
       capacity: r.capacity,
       tags: r.tags,
       language: r.language,

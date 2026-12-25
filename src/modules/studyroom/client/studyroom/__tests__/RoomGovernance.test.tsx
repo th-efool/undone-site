@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ParticipantActionsMenu } from '../room/components/ParticipantActionsMenu';
 import { RoomSettingsModal } from '../components/RoomSettingsModal';
 import { RoomScreen } from '../room/RoomScreen';
+import { renderWithClient } from './withClient';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -140,7 +141,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
           body: JSON.stringify({ role: 'HOST' }),
         })
       );
-      expect(onSuccess).toHaveBeenCalledWith('Promoted Alice to Host');
+      expect(onSuccess).toHaveBeenCalledWith('Alice is a host now');
     });
 
     it('allows kicking a participant from the room', async () => {
@@ -312,7 +313,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       global.fetch = fetchMock;
 
       await act(async () => {
-        render(<RoomScreen roomSlug="fireplace" />);
+        renderWithClient(<RoomScreen roomSlug="fireplace" />);
       });
 
       // The banner should appear

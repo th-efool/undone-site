@@ -153,7 +153,7 @@ describe('studyroomPolicy', () => {
   describe('resolveRoomEligibility', () => {
     const openRoom: RoomEntity = {
       id: 'room-1',
-      slug: 'library',
+      slug: 'lake-lodge',
       title: 'Library',
       ownerId: 'owner-1',
       cohortId: null,

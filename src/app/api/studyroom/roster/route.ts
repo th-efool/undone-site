@@ -1,7 +1,7 @@
 import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
-import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { guestSeats, streamsOf } from '@/src/modules/studyroom/server/studyroom/open-rooms.service';
 import { studyRoomService } from '@/src/modules/studyroom/server/studyroom/studyroom.service';
 
 export const dynamic = 'force-dynamic';
@@ -13,12 +13,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (isSharedGuestAccount(user)) {
-      return NextResponse.json([], {
-        headers: { 'Cache-Control': 'private, no-store' },
-      });
-    }
-
     const { searchParams } = new URL(req.url);
     const roomId = searchParams.get('roomId');
 
@@ -27,9 +21,10 @@ export async function GET(req: NextRequest) {
     }
 
     const roster = await studyRoomService.getRoomRoster(roomId, user.id);
-    return NextResponse.json(roster, {
+    const [guests, streams] = await Promise.all([guestSeats.roster(roomId, { userId: user.id, tabId: searchParams.get('tab') }), streamsOf(roomId)]);
+    return NextResponse.json([...roster, ...guests], {
       status: 200,
-      headers: { 'Cache-Control': 'private, no-store' },
+      headers: { 'Cache-Control': 'private, no-store', 'X-Room-Streams': streams },
     });
   } catch (error) {
     if (error instanceof StudyRoomError) return NextResponse.json(error.toJSON(),{status:error.status});

@@ -1,13 +1,16 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { render, screen, within, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { screen, within, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import StudyRoomScreen from '../StudyRoomScreen';
 import type { StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { renderWithClient as render } from './withClient';
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'me', name: 'Lena Okafor' } } }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push,
     replace: vi.fn(),
     prefetch: vi.fn(),
   }),
@@ -22,7 +25,7 @@ const mockRooms: StudyRoomCardDTO[] = [
     title: 'Library',
     description: 'Quiet sanctuary with gentle rustling pages',
     thumbnail: '/images/studyrooms/scenes/library.webp',
-    visualPresetId: 'library',
+    visualPresetId: 'lake-lodge',
     status: 'OPEN',
     listing: 'LISTED',
     scopeKind: 'STANDALONE',
@@ -58,171 +61,87 @@ const mockRooms: StudyRoomCardDTO[] = [
   },
 ];
 
-describe('StudyRoomScreen discovery component (Phase 3)', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+const page = (rooms: StudyRoomCardDTO[]) => Response.json({ rooms, nextCursor: null });
+
+describe('StudyRoomScreen', () => {
+  const asked: string[] = [];
+  let lists: () => Response | Promise<Response>;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    fetchSpy = vi.spyOn(global, 'fetch');
+    asked.length = 0;
+    lists = () => page(mockRooms);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      asked.push(url);
+      if (url === '/api/studyroom/open') return Response.json({ rooms: [{ slug: 'harbour', here: 3, faces: [{ id: 'a', name: 'Arjun', image: null }] }] });
+      if (url.includes('tab=my-rooms')) return page([]);
+      if (url === '/api/studyroom/rooms') return Response.json({ slug: 'lenas-room' });
+      return lists();
+    }));
   });
 
   afterEach(() => {
     cleanup();
-    fetchSpy.mockRestore();
+    vi.unstubAllGlobals();
   });
 
-  it('renders the discovery header, tabs, create button, and fetches query-backed rooms', async () => {
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ rooms: mockRooms, nextCursor: null }),
-    } as any);
-
+  it('always has rooms to walk into, with their round and who is in', async () => {
+    lists = () => page([]);
     render(<StudyRoomScreen />);
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Study Rooms' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /discover/i })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /my cohorts/i })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /my rooms/i })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /recent/i })).toBeTruthy();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('room-card-library')).toBeTruthy();
-      expect(screen.getByTestId('room-card-fireplace')).toBeTruthy();
-    });
-    expect(screen.getByTestId('create-room-btn')).toBeTruthy();
-
-    const libraryCard = screen.getByTestId('room-card-library');
-    expect(within(libraryCard).getByRole('heading', { level: 2, name: 'Library' })).toBeTruthy();
-    expect(within(libraryCard).getByText('4 of 25 here')).toBeTruthy();
-    expect(within(libraryCard).getByText('Hosted by Alice')).toBeTruthy();
+    const doors = within(screen.getByRole('region', { name: 'Always open' })).getAllByRole('link');
+    expect(doors).toHaveLength(5);
+    expect(doors[0].getAttribute('href')).toBe('/studyroom/lake-lodge');
+    expect(doors[0].textContent).toMatch(/(Focus|Break) \d+:\d\d.*Go in/);
+    await waitFor(() => expect(screen.getByTestId('open-room-harbour').textContent).toContain('3 here'));
+    expect(screen.getByText('Nobody has a room open right now.')).toBeTruthy();
   });
 
-  it('switches tabs and triggers fetch with updated tab query parameter', async () => {
-    fetchSpy
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ rooms: mockRooms, nextCursor: null }),
-      } as any)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ rooms: [], nextCursor: null }),
-      } as any);
-
+  it('starts my own room in one press, without a form', async () => {
     render(<StudyRoomScreen />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('room-card-library')).toBeTruthy();
-    });
-
-    // Click My Cohorts tab
-    const cohortsTab = screen.getByRole('tab', { name: /my cohorts/i });
-    fireEvent.click(cohortsTab);
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('tab=cohorts'));
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start your own' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/studyroom/lenas-room'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('renders empty state when no rooms are returned', async () => {
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ rooms: [], nextCursor: null }),
-    } as any);
-
+  it('lists the rooms people opened and who runs them', async () => {
     render(<StudyRoomScreen />);
-
-    await waitFor(() => {
-      expect(screen.getByText('No open rooms yet. The next one could be yours.')).toBeTruthy();
-    });
+    const card = await screen.findByTestId('room-card-library');
+    expect(within(card).getByRole('link', { name: 'Library' }).getAttribute('href')).toBe('/studyroom/library');
+    expect(within(card).getByText('4 of 25 here')).toBeTruthy();
+    expect(within(card).getByText('Alice')).toBeTruthy();
   });
 
-  it('renders error state and allows retry on fetch failure', async () => {
-    fetchSpy
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ rooms: mockRooms, nextCursor: null }),
-      } as any);
-
+  it('puts rooms with people in them first and marks a full one', async () => {
+    lists = () => page([{ ...mockRooms[0], onlineCount: 0 }, { ...mockRooms[1], onlineCount: 20 }]);
     render(<StudyRoomScreen />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeTruthy();
-      expect(screen.getByText('Network error')).toBeTruthy();
-    });
-
-    const retryBtn = screen.getByRole('button', { name: /try again/i });
-    fireEvent.click(retryBtn);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('room-card-library')).toBeTruthy();
-    });
+    const cards = await screen.findAllByTestId(/^room-card-/);
+    expect(cards.map((card) => card.dataset.testid)).toEqual(['room-card-fireplace', 'room-card-library']);
+    expect(within(cards[0]).getByText('Full')).toBeTruthy();
   });
 
-  it('opens CreateRoomModal when Create Room button is clicked', async () => {
-    fetchSpy
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ rooms: mockRooms, nextCursor: null }),
-      } as any)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ cohorts: [{ id: 'cohort-1', title: 'Chem 101' }] }),
-      } as any);
-
+  it('opens a cohort room from the cohort tab, where it needs a cohort picked', async () => {
     render(<StudyRoomScreen />);
-
-    const createBtn = await screen.findByTestId('create-room-btn');
-    fireEvent.click(createBtn);
-
+    fireEvent.click(screen.getByRole('tab', { name: 'My cohorts' }));
+    await waitFor(() => expect(asked.some((url) => url.includes('tab=cohorts'))).toBe(true));
+    fireEvent.click(screen.getByTestId('create-room-btn'));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Create a room' })).toBeTruthy();
   });
 
-  it('says honestly that nobody is in, and offers to start alone', async () => {
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ rooms: mockRooms.map((room) => ({ ...room, onlineCount: 0 })), nextCursor: null }),
-    } as any);
+  it('says when the list fails, keeps the open rooms, and tries again', async () => {
+    lists = () => { throw new Error('Network error'); };
     render(<StudyRoomScreen />);
-
-    expect(await screen.findByRole('button', { name: 'Start focusing' })).toBeTruthy();
-    expect(screen.getAllByText('Nobody in yet')).toHaveLength(2);
-    expect(screen.queryByText('Join')).toBeNull();
+    expect(await screen.findByText('Network error')).toBeTruthy();
+    expect(screen.getByTestId('open-room-lake-lodge')).toBeTruthy();
+    lists = () => page(mockRooms);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('room-card-library')).toBeTruthy();
   });
 
-  it('never leads with a full room', async () => {
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ rooms: [{ ...mockRooms[0], onlineCount: 25 }, mockRooms[1]], nextCursor: null }),
-    } as any);
+  it('keeps the card when its picture fails', async () => {
     render(<StudyRoomScreen />);
-
-    expect(within(await screen.findByTestId('room-card-fireplace')).getByText('Join')).toBeTruthy();
-    expect(within(screen.getByTestId('room-card-library')).getByText('Full')).toBeTruthy();
-  });
-
-  it('hides image on error while preserving room card and fallback base', async () => {
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ rooms: mockRooms, nextCursor: null }),
-    } as any);
-
-    render(<StudyRoomScreen />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('room-card-library')).toBeTruthy();
-    });
-
-    const libraryCard = screen.getByTestId('room-card-library');
-    const image = libraryCard.querySelector('img');
-    expect(image).toBeTruthy();
-
-    fireEvent.error(image!);
-
-    expect(libraryCard.querySelector('img')).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Library' })).toBeTruthy();
-    const link = libraryCard.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/studyroom/library');
+    const card = await screen.findByTestId('room-card-library');
+    fireEvent.error(card.querySelector('img')!);
+    expect(card.querySelector('img')).toBeNull();
+    expect(within(card).getByRole('link', { name: 'Library' })).toBeTruthy();
   });
 });

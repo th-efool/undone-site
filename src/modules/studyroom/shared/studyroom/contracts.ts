@@ -133,6 +133,8 @@ export interface StudyRoomCardDTO {
     image: string | null;
   };
   onlineCount: number;
+  /** A few of the people inside. */
+  faces?: { id: string; name: string; image: string | null }[];
   capacity: number;
   tags: string[];
   language: string;

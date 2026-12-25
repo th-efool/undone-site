@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** @vitest-environment jsdom */
 import React from 'react';
-import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
+import { screen, act, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RoomScreen } from '../room/RoomScreen';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
+import { renderWithClient } from './withClient';
 
 const pushSpy = vi.fn();
 
@@ -48,7 +49,7 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
     // Hang bootstrap promise to keep in loading state
     vi.spyOn(studyRoomRepository, 'getBootstrap').mockReturnValue(new Promise(() => {}));
 
-    render(<RoomScreen roomSlug="cozy-library" />);
+    renderWithClient(<RoomScreen roomSlug="cozy-library" />);
 
     expect(screen.getByTestId('room-loading-stage')).toBeTruthy();
     expect(screen.getByText('Finding your seat')).toBeTruthy();
@@ -96,7 +97,7 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
       } as any;
     });
 
-    render(<RoomScreen roomSlug="fireplace" />);
+    renderWithClient(<RoomScreen roomSlug="fireplace" />);
 
     await act(async () => {
       await Promise.resolve();
@@ -118,7 +119,7 @@ describe('RoomScreen orchestration stages (Phase 5)', () => {
       Object.assign(new Error('Room not found'), { status: 404 })
     );
 
-    render(<RoomScreen roomSlug="missing-slug" />);
+    renderWithClient(<RoomScreen roomSlug="missing-slug" />);
 
     await act(async () => {
       await Promise.resolve();

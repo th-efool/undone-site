@@ -20,7 +20,7 @@ export function PanelToday({ chatId, kind }: { chatId: string; kind: ChatRow['ki
     <section className={styles.today} aria-label="Today’s photo">
       <div className={styles.photo}><Crowd place={place} people={people.map((one) => ({ id: one.id, look: one.look, pencil: !one.in }))} label={`Today’s photo. ${words}`} /></div>
       <p><b>Today</b><span>{words}</span></p>
-      <button type="button" className={button.button} data-kind="blue" onClick={() => openSheet({ kind: 'together', chatId, name: title })}>Do something together</button>
+      <button type="button" className={button.button} data-kind="blue" onClick={() => openSheet({ kind: 'together', chatId, name: title })}>Study together</button>
     </section>
   );
 }

@@ -327,7 +327,7 @@ describe('Integration Phase 3: Unified Room Authorization and Bootstrap', () => 
   describe('Capability-Driven Frontend Derivation vs URL Overrides', () => {
     it('authoritative server capabilities override viewAsOverride query parameter', () => {
       const room = {
-        slug: 'library',
+        slug: 'lake-lodge',
         title: 'Library',
         atmosphere: 'Silent focus',
         previewImage: '/scenes/library.webp',
@@ -367,11 +367,11 @@ describe('Integration Phase 3: Unified Room Authorization and Bootstrap', () => 
     it('returns complete metadata, channel, environment, and sprint snapshots on GET', async () => {
       vi.mocked(prisma.studyRoom.findFirst).mockResolvedValue({
         id: 'room-1',
-        slug: 'library',
+        slug: 'lake-lodge',
         title: 'Library',
         description: 'Quiet study',
         thumbnail: '/rooms/lib.jpg',
-        visualPresetId: 'library',
+        visualPresetId: 'lake-lodge',
         status: 'OPEN',
         listing: 'LISTED',
         capacity: 25,
@@ -415,9 +415,9 @@ describe('Integration Phase 3: Unified Room Authorization and Bootstrap', () => 
       } as any);
       vi.mocked(isSharedGuestAccount).mockReturnValue(false);
 
-      const bootstrap = await roomManagementService.getRoomBootstrap('library', 'user-1');
+      const bootstrap = await roomManagementService.getRoomBootstrap('lake-lodge', 'user-1');
 
-      expect(bootstrap.room.slug).toBe('library');
+      expect(bootstrap.room.slug).toBe('lake-lodge');
       expect(bootstrap.channelId).toBe('chan-123');
       expect(bootstrap.environment?.sceneId).toBe('library-dawn');
       expect(bootstrap.environment?.revision).toBe(3);
