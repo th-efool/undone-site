@@ -20,12 +20,22 @@ interface PlayedProps {
   /** The beats it comes to rest on, and how long it takes to get to each, in milliseconds. */
   ready: number[];
   times: number[];
+  /** How many times faster than that each may be pushed. */
+  fast?: (number | undefined)[];
+  /** The beats the arrows go through when motion is off, if there is more to see than the rests. */
+  steps?: number[];
   /** What the arrows move through, when motion is off. */
   what: string;
 }
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const topOf = (node: HTMLElement, share: number) => node.getBoundingClientRect().top + window.scrollY + share * (node.offsetHeight - window.innerHeight);
+
+/** The beat one step on from the one nearest to `beat`. */
+const stepFrom = (beats: number[], beat: number, by: 1 | -1) => {
+  const here = beats.reduce((best, other, index) => (Math.abs(other - beat) < Math.abs(beats[best] - beat) ? index : best), 0);
+  return beats[Math.min(beats.length - 1, Math.max(0, here + by))];
+};
 
 function Arrows({ what, onStep }: { what: string; onStep: (by: 1 | -1) => void }) {
   return (
@@ -37,7 +47,7 @@ function Arrows({ what, onStep }: { what: string; onStep: (by: 1 | -1) => void }
 }
 
 /** On a computer the beat follows the wheel. */
-function PlayedWide({ id, className, Stage, ready, times, what }: PlayedProps) {
+function PlayedWide({ id, className, Stage, ready, times, fast, steps = ready, what }: PlayedProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<StageHandle>(null);
   const at = useRef(0);
@@ -53,14 +63,14 @@ function PlayedWide({ id, className, Stage, ready, times, what }: PlayedProps) {
   }, [paint, smooth]);
 
   const step = (by: 1 | -1) => {
-    const here = ready.reduce((best, beat, index) => (Math.abs(beat - at.current) < Math.abs(ready[best] - at.current) ? index : best), 0);
-    const p = ready[Math.min(ready.length - 1, Math.max(0, here + by))] / last;
+    const beats = still() ? steps : ready;
+    const p = stepFrom(beats, at.current, by) / last;
     if (still()) paint(p);
     else glideTo(topOf(track.current!, p));
   };
 
   return (
-    <section ref={track} id={id} {...restsOf(ready.map((beat, index) => [beat / last, times[index]]))} aria-labelledby={`${id}-heading`} className={clsx(styles.wide, className)} style={{ '--beats': last } as CSSProperties}>
+    <section ref={track} id={id} {...restsOf(ready.map((beat, index) => [beat / last, times[index], fast?.[index]]))} aria-labelledby={`${id}-heading`} className={clsx(styles.wide, className)} style={{ '--beats': last } as CSSProperties}>
       <Stage ref={stage} id={id} onStep={step} />
       <Arrows what={what} onStep={step} />
     </section>
@@ -68,7 +78,7 @@ function PlayedWide({ id, className, Stage, ready, times, what }: PlayedProps) {
 }
 
 /** In the hand one swipe is one scene, which plays by itself; whoever swipes ahead sees it hurry, never skip. */
-function PlayedHand({ id, className, Stage, ready, times, what }: PlayedProps) {
+function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, what }: PlayedProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<StageHandle>(null);
   const play = useRef({ beat: ready[0], to: 0, frame: 0, last: 0 });
@@ -83,14 +93,14 @@ function PlayedHand({ id, className, Stage, ready, times, what }: PlayedProps) {
       const way = Math.sign(goal - at.beat);
       const next = Math.max(1, ready.findIndex((beat) => beat > at.beat + (way > 0 ? 1e-6 : -1e-6)));
       const pace = (ready[next] - ready[next - 1]) / times[next];
-      const hurry = way < 0 || at.to > next ? 2.6 : 1;
+      const hurry = way < 0 ? 2.6 : at.to > next ? Math.min(2.6, fast?.[next] ?? 2.6) : 1;
       const move = Math.min(Math.abs(goal - at.beat), pace * hurry * Math.min(64, Math.max(0, time - at.last)));
       at.last = time;
       at.beat += way * move;
       stage.current?.paint(at.beat);
       at.frame = at.beat === goal ? 0 : requestAnimationFrame(tick);
     });
-  }, [ready, times]);
+  }, [ready, times, fast]);
   useEffect(() => {
     const at = play.current;
     stage.current?.paint(at.beat);
@@ -106,9 +116,9 @@ function PlayedHand({ id, className, Stage, ready, times, what }: PlayedProps) {
 
   const step = (by: 1 | -1) => {
     const at = play.current;
-    const next = Math.min(end, Math.max(0, at.to + by));
     triggerHaptic('light');
-    if (still()) { at.to = next; at.beat = ready[next]; stage.current?.paint(at.beat); return; }
+    if (still()) { at.beat = stepFrom(steps, at.beat, by); stage.current?.paint(at.beat); return; }
+    const next = Math.min(end, Math.max(0, at.to + by));
     window.scrollTo({ top: topOf(track.current!, next / end), behavior: 'smooth' });
   };
 

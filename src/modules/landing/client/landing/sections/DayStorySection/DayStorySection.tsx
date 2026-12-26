@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CHANNEL_ICONS, FeedPlayer, KIND_ICONS } from './FeedPlayer';
 import {
   PARTS, PART_SPANS, PICK, READY, RESTS, SCENES, SCENE_COUNT, TURN, WISHES, cloudPath, frameAt, percentWatched, playedScenes, ramp, spotOf,
@@ -29,8 +29,10 @@ const CLOUD = cloudPath();
 /** What the long strip is made of where none of today’s pieces sit. */
 const FRAMES = ['page-pdf', 'clip-gold', 'page-book', 'clip-light', 'page-article', 'clip-leavitt', 'clip-dark'].map((name) => `/images/landing/day/${name}.webp`);
 const TODAY = [{ kind: 'video', text: 'a short video' }, { kind: 'article', text: 'an article' }] as const;
-/** One push of the wheel plays from one of these to the next. The first time she uses the menu it takes its time, after that you know it. */
-const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 900, 1400, 2100, 1500, 3000, 1500, 2600, 1100][index]]));
+/** What she saved, in the order she thinks of it. */
+const SAVED = [['book', 287, 458, 'A 300-page book.'], ['video', 390, 339, 'A two-hour video.'], ['tabs', 307, 356, 'Nine open tabs.']] as const;
+/** One push of the wheel plays from one of these to the next. The opening cannot be rushed as much, because it has to be read. The first time she uses the menu it takes its time, after that you know it. */
+const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 2500, 2300, 2000, 2000, 2100, 1500, 3000, 1500, 2600, 1100][index], index < 4 ? 1 : undefined]));
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -49,6 +51,8 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   const boxes = useRef<{ w: number; bar: Box; ribbon: Box; map: Box; end: Box } | null>(null);
   const [now, setNow] = useState({ scene: 0, feed: 0, channel: 'default' as ChannelId, aim: null as ChannelId | null, open: false, tapped: false, moment: 0, got: false, made: false, pick: false, ended: false, played: 0, percent: 3 });
   const [awake, setAwake] = useState(false);
+  /** She starts thinking once she is properly on screen, and only once. */
+  const [met, setMet] = useState(false);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
   const smooth = useSpring(scrollYProgress, { stiffness: 900, damping: 48, mass: 0.35 });
@@ -91,11 +95,13 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(`--${name}`, value.toFixed(4));
     root.style.setProperty('--turn', `${((Math.atan2(hand.y, hand.x) * 180) / Math.PI).toFixed(2)}deg`);
     root.style.setProperty('--stretch', frame.stretch.toFixed(4));
-
+    root.style.setProperty('--said', frame.said.toFixed(4));
+    root.style.setProperty('--video', Math.min(1, frame.saved).toFixed(4));
+    root.style.setProperty('--tabs', Math.max(0, frame.saved - 1).toFixed(4));
     root.style.setProperty('--made', frame.made.toFixed(4));
     root.style.setProperty('--ended', frame.ended.toFixed(4));
 
-    // The long video: the bar of a paused video, one strip wider than the screen, the map of its parts, then one strip again.
+    // The long strip: squeezed out of what she saved, one strip wider than the screen, the map of its parts, then one strip again.
     const apart = ramp(frame.made, 0, 0.45);
     // It gathers into the player first and only then drops, so it never crosses her.
     const shrink = ramp(frame.made, 0.2, 0.75);
@@ -152,7 +158,10 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
     root.dataset.ready = 'true';
     const size = new ResizeObserver(measure);
     size.observe(root);
-    const seen = new IntersectionObserver(([entry]) => setAwake(entry.isIntersecting));
+    const seen = new IntersectionObserver(([entry]) => {
+      setAwake(entry.isIntersecting);
+      if (entry.intersectionRatio >= 0.6) setMet(true);
+    }, { threshold: [0, 0.6] });
     seen.observe(root);
     return () => { size.disconnect(); seen.disconnect(); };
   }, [paint]);
@@ -231,7 +240,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   return (
     <section ref={track} id={id} {...CADENCE} aria-labelledby={`${id}-heading`} className={clsx(styles.section, className)}>
       <span id="player-showcase" className={styles.anchor} aria-hidden="true" />
-      <div ref={stage} className={styles.stage} data-scene={SCENES[now.scene].id} data-made={now.made || undefined} data-pick={now.pick || undefined} data-ended={now.ended || undefined} data-awake={awake || undefined}>
+      <div ref={stage} className={styles.stage} data-scene={SCENES[now.scene].id} data-made={now.made || undefined} data-pick={now.pick || undefined} data-ended={now.ended || undefined} data-awake={awake || undefined} data-met={met || undefined}>
         {SCENES.map((scene, index) => (
           <div key={scene.id} ref={(node) => { scenes.current[index] = node; }} className={styles.scene} data-place={scene.id}>
             <Place scene={scene} />
@@ -271,23 +280,15 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
           </svg>
 
           <div className={styles.long}>
-            <p className={styles.this}>Everything she saved about space</p>
-            <div className={styles.sources}>
-              <Image src="/images/landing/day/sources.webp" alt="" width={1600} height={463} sizes="(max-width: 768px) 90vw, 760px" />
-              <p><span>Books</span><span>PDFs</span><span>Videos</span><span>Articles</span><span>Websites</span></p>
-              <i data-slot="bar" />
-              <small>where she stopped</small>
-            </div>
-            <p className={styles.fits}><ArrowDown aria-hidden="true" />fits into moments like these</p>
-            <ul className={styles.gaps}>
-              {SCENES.slice(1).map((scene) => (
-                <li key={scene.id}>
-                  <Image src={`/images/landing/day/gap-${scene.id}.webp`} alt="" width={480} height={352} sizes="(max-width: 768px) 25vw, 240px" />
-                  <b>{scene.clip.minutes} min</b> {scene.spot}
-                </li>
+            <div className={styles.saved}>
+              {SAVED.map(([name, width, height, text]) => (
+                <div key={name} data-saved={name}>
+                  <Image src={`/images/landing/day/saved-${name}.webp`} alt="" width={width} height={height} />
+                  <p>{text}</p>
+                </div>
               ))}
-            </ul>
-            <span className={styles.name}>A 300-page book, a two-hour video, nine open tabs.</span>
+            </div>
+            <i data-slot="bar" />
             <strong>Too much.</strong>
             <i data-slot="ribbon" />
           </div>

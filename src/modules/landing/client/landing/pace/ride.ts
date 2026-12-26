@@ -8,7 +8,7 @@ export interface Road {
   screen: number;
 }
 
-/** How much faster than its own pace a scene may be pushed. */
+/** How much faster than its own pace a scene may be pushed, unless it says otherwise. */
 const FAST = 3;
 /** Pixels the hand has to go before a nudge means "go on". */
 const MEANT = 30;
@@ -37,11 +37,11 @@ export function createRide() {
     ? road.stops.find(({ y }) => y > hand - MEANT)
     : road.stops.findLast(({ y }) => y < hand + MEANT))?.y;
 
-  /** The pace of the scene the page is in, in pixels a second. */
-  const pace = () => {
+  /** The pace of the scene the page is in, in pixels a second, and how many times faster it may go. */
+  const scene = (): [own: number, fast: number] => {
     const next = Math.max(1, road.stops.findIndex(({ y }) => y > at + (way > 0 ? 1 : -1)));
     const [a, b] = [road.stops[next - 1], road.stops[next]];
-    return a && b ? ((b.y - a.y) / b.ms) * (way > 0 ? 1150 : 1600) : road.screen;
+    return a && b ? [((b.y - a.y) / b.ms) * (way > 0 ? 1150 : 1600), (way > 0 && b.fast) || FAST] : [road.screen, FAST];
   };
 
   const step = (seconds: number, time: number) => {
@@ -52,8 +52,8 @@ export function createRide() {
       heading = road.stops.reduce((best, { y }) => (Math.abs(y - at) < Math.abs(best - at) ? y : best), at + road.screen * 0.15);
     }
     const lead = Math.max(0, (hand - at) * way) / 0.12;
-    const own = pace();
-    const limit = glide || (freely ? 6000 : Math.min(own * FAST, own + lead));
+    const [own, fast] = scene();
+    const limit = glide || (freely ? 6000 : Math.min(own * fast, own + lead));
     const left = heading - at;
     const want = Math.sign(left) * Math.min(limit, Math.abs(left) / (freely ? 0.12 : 0.2));
     speed += (want - speed) * (1 - Math.exp(-seconds / (freely ? 0.03 : 0.05)));
@@ -101,7 +101,7 @@ export function createRide() {
       glide = Math.max(200, (far * 1350) / (700 + 600 * Math.min(2.5, far / road.screen)));
       // One scene on: there is something to watch on the way, so it plays at its own pace.
       const [here, goal] = [at, heading];
-      if (goal < road.free && !road.stops.some(({ y }) => (y - here) * way > 1 && (goal - y) * way > 1)) glide = Math.min(glide, pace());
+      if (goal < road.free && !road.stops.some(({ y }) => (y - here) * way > 1 && (goal - y) * way > 1)) glide = Math.min(glide, scene()[0]);
     },
     /** Where the page is `ms` later. */
     after(ms: number, time: number): number {

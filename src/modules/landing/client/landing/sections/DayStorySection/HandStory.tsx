@@ -30,6 +30,8 @@ const spotOf = (channel: ChannelId) => {
 };
 /** The least time a beat is on screen on the way forward. A hard swipe plays what it passed instead of dropping it. */
 const LOOK = 1000;
+/** The first pictures say what this is about, so they stay long enough to be read. */
+const OPENING_LOOK = 1800;
 /** A piece needs longer: first she taps. */
 const TAPS = 1250;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,7 +43,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   const [brief, setBrief] = useState(false);
   const [awake, setAwake] = useState(false);
   /** `on` is the beat shown, `to` the one the scroll is at, `goal` one that was asked for by name. */
-  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: LOOK });
+  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: OPENING_LOOK });
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
@@ -51,7 +53,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
     const show = (beat: number) => {
       const hurry = beat < at.on || (at.goal < 0 && at.to > beat);
       setBrief(hurry);
-      at.look = LOOK + (BEATS[beat].kind === 'piece' && !hurry ? TAPS : 0);
+      at.look = (beat <= PIECES ? OPENING_LOOK : LOOK) + (BEATS[beat].kind === 'piece' && !hurry ? TAPS : 0);
       at.on = beat;
       at.since = performance.now();
       setNow(beat);
@@ -71,7 +73,12 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   // The picture leans in while you pull and settles once you let go, so the finger always moves something.
   const lean = useTransform(scrollYProgress, (p) => (p && !still() ? 1 + 0.014 * (1 - Math.cos(2 * Math.PI * p * END)) : 1));
   useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => { setAwake(entry.isIntersecting); pace.current.here = entry.isIntersecting; if (!still()) follow(); }, { threshold: 0.001 });
+    const seen = new IntersectionObserver(([entry]) => {
+      setAwake(entry.isIntersecting);
+      if (entry.isIntersecting && !pace.current.here) pace.current.since = performance.now();
+      pace.current.here = entry.isIntersecting;
+      if (!still()) follow();
+    }, { threshold: 0.001 });
     seen.observe(track.current!);
     const at = pace.current;
     return () => { seen.disconnect(); window.clearTimeout(at.timer); };
