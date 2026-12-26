@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { SOCIAL_PATH } from '../../shared/chat';
-import { chatStore } from './store';
+import { chatStore, useChats } from './store';
 import type { ChatUi } from './ui';
 import { useTell } from './useTell';
 
@@ -12,21 +12,16 @@ export function useAddress(show: ChatUi['show']) {
   const params = useSearchParams();
   const tell = useTell();
   const open = useRef<string | null>(null);
+  /** Null until the server said who I am. */
+  const guest = useChats((state) => (state.status === 'ready' ? state.guest : null));
+  const [to, text] = [params.get('to'), params.get('text')];
   /** Whether going back lands on this page without a chat. */
   const mayGoBack = useRef(false);
 
   useEffect(() => {
-    const [chat, seq, to, text, join, cohort] = ['chat', 'm', 'to', 'text', 'join', 'cohort'].map((key) => params.get(key));
+    const [chat, seq, join, cohort] = ['chat', 'm', 'join', 'cohort'].map((key) => params.get(key));
     if (join) { show({ kind: 'join', code: join }); put(chat ? `?chat=${chat}` : ''); return; }
-    if (to) {
-      void tell(chatStore.openWith({ userId: to }).then(({ id }) => {
-        const draft = chatStore.get().chats[id]?.draft;
-        if (text && !draft?.includes(text)) chatStore.draft(id, draft ? `${draft} ${text}` : text);
-        // Also when the chat was open already: the words are added once.
-        put(`?chat=${id}`);
-      }).catch((error) => { put(); throw error; }));
-      return;
-    }
+    if (params.has('to')) return;
     if (cohort) {
       void tell(chatStore.openWith({ cohortId: cohort }).catch((error) => { put(); throw error; }));
       return;
@@ -36,6 +31,17 @@ export function useAddress(show: ChatUi['show']) {
     chatStore.open(chat, Number(seq) || undefined);
     if (chat && seq) put(`?chat=${chat}`);
   }, [params, show, tell]);
+
+  useEffect(() => {
+    if (!to || guest === null || params.has('join')) return;
+    if (guest) { show({ kind: 'account', userId: to, text: text ?? undefined }); put(); return; }
+    void tell(chatStore.openWith({ userId: to }).then(({ id }) => {
+      const draft = chatStore.get().chats[id]?.draft;
+      if (text && !draft?.includes(text)) chatStore.draft(id, draft ? `${draft} ${text}` : text);
+      // Also when the chat was open already: the words are added once.
+      put(`?chat=${id}`);
+    }).catch((error) => { put(); throw error; }));
+  }, [params, to, text, guest, show, tell]);
 
   useEffect(() => chatStore.subscribe(() => {
     const { openId } = chatStore.get();

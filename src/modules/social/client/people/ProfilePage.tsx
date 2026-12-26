@@ -1,8 +1,8 @@
 'use client';
 
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { signOut } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, Camera, Ellipsis, Eye, Flag, Link2, Pencil, Share, Shirt, UserX, X } from 'lucide-react';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
@@ -101,7 +101,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
         )}
         <Postcard
           profile={profile} onPeople={hidden.includes('people') ? undefined : (list) => setOpen({ kind: 'people', list })}
-          acts={now.tie === 'me' ? <span className={styles.acts}><Link href={creationSignInUrl('/u')} className={button.button}>Make an account</Link></span> : (
+          acts={now.tie === 'me' ? <span className={styles.acts}><button type="button" className={button.button} onClick={() => void signOut({ redirectTo: creationSignInUrl('/u') })}>Make an account</button></span> : (
             // Through somebody else's eyes the buttons are only there to be seen.
             <span className={styles.acts} inert={!!as}>
               {profile.message !== 'none' && <MessageButton id={person.id} />}

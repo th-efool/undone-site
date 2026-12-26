@@ -2,6 +2,7 @@
 
 import type { ChatDialog } from '../ui';
 import { Viewer } from '../viewer/Viewer';
+import { Account } from './Account';
 import { Add } from './Add';
 import { Delete } from './Delete';
 import { Files } from './Files';
@@ -26,6 +27,7 @@ import { Write } from './Write';
 export function Dialogs({ dialog, onClose }: { dialog: ChatDialog; onClose: () => void }) {
   switch (dialog.kind) {
     case 'write': return <Write onClose={onClose} />;
+    case 'account': return <Account userId={dialog.userId} text={dialog.text} onClose={onClose} />;
     case 'new-group': return <NewGroup people={dialog.people} onClose={onClose} />;
     case 'group': return <Group chat={dialog.chat} onClose={onClose} />;
     case 'add': return <Add chat={dialog.chat} onClose={onClose} />;

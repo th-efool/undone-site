@@ -48,3 +48,4 @@
 - 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
 - 2026-12-26: Asking first, everywhere: rooms, groups, cohorts, notes and accounts ask before they add, share or remove; run `prisma/sql/consent/account-followups.sql` before deploying.
+- 2026-12-26: Social: on the shared guest account, tapping a friend (or Message on a profile) says why it cannot write and offers "Sign in", which signs the guest out first and comes back to that chat, or "See their page".

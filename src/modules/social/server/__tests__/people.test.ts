@@ -298,7 +298,7 @@ describe('a profile', () => {
     expect(await message('sam', 'maya')).toBe('ask');
     await prisma.conversation.update({ where: { id: chat.id }, data: { askedId: null } });
     expect(await message('sam', 'maya')).toBe('open');
-    expect([await message('guest', 'maya'), await message('maya', 'guest')]).toEqual(['none', 'none']);
+    expect([await message('guest', 'maya'), await message('maya', 'guest')]).toEqual(['ask', 'none']);
   });
 });
 

@@ -91,7 +91,8 @@ async function messageTo(userId: string, other: Someone, { tie, followsMe, asksM
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, username: true } }),
     prisma.conversation.findUnique({ where: { directKey: [userId, other.id].sort().join(':') }, select: { askedId: true, declinedAt: true } }),
   ]);
-  if (isSharedGuestAccount(me)) return 'none';
+  // They cannot write, but asking to is how they hear that it takes an account of their own.
+  if (isSharedGuestAccount(me)) return 'ask';
   return followsMe || asksMe || (chat && (chat.askedId ? chat.askedId !== other.id : !chat.declinedAt)) ? 'open' : 'ask';
 }
 

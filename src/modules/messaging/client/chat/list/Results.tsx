@@ -8,7 +8,8 @@ import { fits } from '../does';
 import { ChatFace } from '../ChatFace';
 import { chatStore, useChats } from '../store';
 import { plain } from '../text/format';
-import { useTell } from '../useTell';
+import { useChatUi } from '../ui';
+import { useOpenPerson } from '../useOpenPerson';
 import { people as countPeople, rowTime } from '../words';
 import styles from './List.module.css';
 
@@ -26,7 +27,7 @@ export function Results({ query, keys, onDone }: { query: string; keys: React.Re
   const mine = useChats((state) => state.chats);
   const [answer, setAnswer] = useState<{ query: string; found: ChatSearch | null } | null>(null);
   const [picked, setPicked] = useState({ query, index: 0 });
-  const tell = useTell();
+  const openPerson = useOpenPerson(useChatUi().show);
   const index = picked.query === query ? picked.index : 0;
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function Results({ query, keys, onDone }: { query: string; keys: React.Re
   const messages = found?.messages ?? [];
   const all = [
     ...chats.map((chat) => ({ key: chat.id, go: () => chatStore.open(chat.id) })),
-    ...people.map((person) => ({ key: person.id, go: () => void tell(chatStore.openWith({ userId: person.id })) })),
+    ...people.map((person) => ({ key: person.id, go: () => openPerson(person.id) })),
     ...messages.map((message) => ({ key: message.id, go: () => chatStore.open(message.chatId, message.seq) })),
   ];
 

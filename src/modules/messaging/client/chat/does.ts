@@ -1,5 +1,7 @@
 import { useContext } from 'react';
+import { signOut } from 'next-auth/react';
 import { ToastContext, type ToastItem } from '@/src/client/components/global/Toast/ToastProvider';
+import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { apiUrl } from '@/src/shared/api/apiUrl';
 import { SOCIAL_PATH, type ChatPerson, type ChatRow } from '../../shared/chat';
 import { ChatError, chatApi } from './api';
@@ -27,6 +29,9 @@ export async function groupPhoto(file: File) {
 const address = (query: Record<string, string>) => `${window.location.origin}${SOCIAL_PATH}?${new URLSearchParams(query)}`;
 export const messageUrl = (chatId: string, seq: number) => address({ chat: chatId, m: String(seq) });
 export const joinUrl = (code: string) => address({ join: code });
+
+/** From the shared guest account to one's own, and back to the person. The guest is signed out first: the sign-in page sends signed-in people straight back. */
+export const signInToWrite = (userId?: string, text?: string) => signOut({ redirectTo: creationSignInUrl(`${SOCIAL_PATH}${userId ? `?${new URLSearchParams({ to: userId, ...(text && { text }) })}` : ''}`) });
 
 /** Friends first, by how lately we talked; then the ones I only just met. */
 export function friendsOf({ chats, fresh }: Pick<ChatState, 'chats' | 'fresh'>): ChatPerson[] {

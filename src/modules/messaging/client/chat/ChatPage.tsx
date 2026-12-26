@@ -15,7 +15,7 @@ import { chatStore, useChats } from './store';
 import { ChatUiContext, type ChatDialog, type ChatMenu, type ChatUi } from './ui';
 import { useAddress } from './useAddress';
 import { useKeyboardRoom } from './useKeyboardRoom';
-import { useTell } from './useTell';
+import { useOpenPerson } from './useOpenPerson';
 import styles from './ChatPage.module.css';
 
 const PANEL = 'undone.chat.panel';
@@ -43,7 +43,7 @@ export function ChatPage() {
   const [dropping, setDropping] = useState(false);
   const narrow = useMedia(NARROW);
   const phone = useMedia(PHONE);
-  const tell = useTell();
+  const openPerson = useOpenPerson(show);
   const { today } = useAddress(show);
   useKeyboardRoom(page);
 
@@ -118,7 +118,6 @@ export function ChatPage() {
       if (files.length && chat?.canWrite && !dialog) show({ kind: 'files', chat, files, text: chat.draft ?? '', replyTo: ui.replyTo });
     },
   };
-  const openPerson = (userId: string) => void tell(chatStore.openWith({ userId }));
   const openToday = () => {
     if (openId) chatStore.open(null);
     if (phone) window.history.pushState(null, '', `${SOCIAL_PATH}?today=1`);

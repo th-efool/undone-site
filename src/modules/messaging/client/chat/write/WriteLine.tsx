@@ -1,13 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import Link from 'next/link';
 import { ArrowUp, BellOff, Bold, ChartColumn, Check, Clock, Code, EyeOff, File as FileIcon, Image as ImageIcon, Italic, Mic, Paperclip, Pencil, Reply, Smile, Strikethrough, X } from 'lucide-react';
 import { PaperMenu, type MenuItem, type MenuSpot } from '@/src/client/components/ui/PaperMenu';
 import { useToast } from '@/src/client/hooks/useToast';
 import { socialAttachItems } from '@/src/modules/social/shared/cards-ui/SocialAttach';
 import { peopleApi } from '@/src/modules/social/shared/people-ui/api';
 import { CHAT_LIMITS, type ChatPerson, type ChatRow } from '../../../shared/chat';
+import { signInToWrite } from '../does';
 import { EmojiPicker } from '../emoji/EmojiPicker';
 import { mayIn } from '../menus/items';
 import { chatStore, useChats } from '../store';
@@ -36,7 +36,7 @@ function Closed({ chat, guest }: { chat: ChatRow; guest: boolean }) {
     <footer className={styles.write}>
       <p className={styles.closed}>
         {guest ? 'You’re looking around as a guest.' : chat.closed ?? 'You can’t write here.'}
-        {guest ? <Link href="/auth">Sign in to write</Link> : chat.person?.blocked && <button type="button" onClick={() => void tell(peopleApi.act({ action: 'unblock', userId: chat.person!.id }).then(chatStore.load))}>Unblock</button>}
+        {guest ? <button type="button" onClick={() => void tell(signInToWrite(chat.person?.id))}>Sign in to write</button> : chat.person?.blocked && <button type="button" onClick={() => void tell(peopleApi.act({ action: 'unblock', userId: chat.person!.id }).then(chatStore.load))}>Unblock</button>}
       </p>
     </footer>
   );

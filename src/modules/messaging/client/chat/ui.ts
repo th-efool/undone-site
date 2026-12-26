@@ -5,6 +5,8 @@ import type { MenuSpot } from '@/src/client/components/ui/PaperMenu';
 /** Every popup of the messages page. `dialogs/Dialogs.tsx` draws them. */
 export type ChatDialog =
   | { kind: 'write' }
+  /** On the shared guest account: writing to somebody takes an account of one's own. */
+  | { kind: 'account'; userId: string; text?: string }
   | { kind: 'new-group'; people?: ChatPerson[] }
   | { kind: 'group'; chat: ChatRow }
   | { kind: 'add'; chat: ChatRow }
