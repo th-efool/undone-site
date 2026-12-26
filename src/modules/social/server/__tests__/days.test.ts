@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ lock: vi.fn(), gems: vi.fn(), moments: vi.fn()
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: {} }));
 vi.mock('../people', async (original) => ({ ...await original<typeof import('../people')>(), lockProfile: mocks.lock, addGems: mocks.gems, addMoments: mocks.moments }));
 
-import { showUp } from '../days';
+import { countDay, openDay, showUp } from '../days';
 import type { Tx } from '../people';
 
 const tx = {
@@ -24,6 +24,15 @@ beforeEach(() => {
   tx.activityDay.findUnique.mockResolvedValue(null);
   tx.nudge.updateManyAndReturn.mockResolvedValue([{ id: 'n', fromId: 'kai' }]);
   tx.pledgeMember.findMany.mockResolvedValue([]);
+});
+
+it('keeps a promise to finish a cohort when it is finished, however many pieces it had when they promised', async () => {
+  mocks.moments.mockResolvedValue(['FINISHED:co']);
+  tx.pledgeMember.findMany.mockResolvedValue([{ pledgeId: 'p', userId: 'maya', done: 3, target: 9, pledge: { id: 'p', kind: 'COHORT', cohortId: 'co' } }]);
+  tx.pledge.updateMany.mockResolvedValue({ count: 1 });
+  const db = tx as unknown as Tx;
+  const counted = await countDay(db, 'maya', await openDay(db, 'maya'), { pieces: 1, seconds: 60, cohortId: 'co', finished: true, seasons: [] });
+  expect(counted).toMatchObject({ kept: ['p'], ended: { cohort: true } });
 });
 
 describe('a day that counts by showing up', () => {

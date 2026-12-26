@@ -18,9 +18,9 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: db })
 vi.mock('../people', () => ({
   SocialError: class extends Error { constructor(message: string, readonly status = 400) { super(message); } },
   blockedWith: async () => new Set(), firstName: ({ name }: { name: string }) => name.split(' ')[0], friendOf: mocks.friendOf, lockProfile: mocks.lock,
-  pair: vi.fn(), personSelect: {}, piecesIn: vi.fn(), settled: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
+  pair: vi.fn(), personSelect: {}, settled: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
 }));
-vi.mock('../activity', () => ({ finishedPieces: vi.fn(), recordLearning: vi.fn() }));
+vi.mock('../activity', () => ({ finishedPieces: vi.fn(), piecesIn: vi.fn(), recordLearning: vi.fn() }));
 vi.mock('../days', () => ({ markRestored: mocks.restored, openDay: mocks.openDay }));
 vi.mock('../load', () => ({ readNotes: vi.fn(), seedOf: () => 1 }));
 vi.mock('../today', () => ({ loadToday: mocks.page }));

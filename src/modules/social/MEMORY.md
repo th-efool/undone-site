@@ -3,8 +3,8 @@
 > Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
 
 ## Hot Facts
-- Tables (`prisma/sql/social/social-foundation.sql`, applied by hand before a deploy): `SocialProfile`, `ActivityDay`, `Friendship`, `Nudge` (kind `NUDGE` or `CHEER`, one each a day per pair), `Pledge`, `PledgeMember`, `GemEntry`, `SocialEvent`, `Parcel` (kind `LEFT`, `CLAIM` or `OUTFIT`; one per sender, receiver, kind and `key`). `SocialEvent` holds what people pulled off: `STREAK`, `BIG_DAY`, `WON_BACK`, `FINISHED`, `PLEDGE`.
-- The app runs no timers against the database except the player's sign of life (`POST /api/social/sitting`, answers 204). Studying together happens in study rooms, which renew their own seats.
+- Tables (`prisma/sql/social/social-foundation.sql`, applied by hand before a deploy): `SocialProfile`, `ActivityDay`, `Friendship`, `Nudge` (kind `NUDGE` or `CHEER`, one each a day per pair), `Pledge`, `PledgeMember`, `GemEntry`, `SocialEvent`, `Parcel` (kind `LEFT`, `CLAIM` or `OUTFIT`; one per sender, receiver, kind and `key`). `SocialEvent` holds what people pulled off: `STREAK`, `BIG_DAY`, `WON_BACK`, `FINISHED`, `PLEDGE`, and `SEASON` (`{ cohortId, seasonId }`, only for the learner's own cohort page: never show it here or to friends).
+- The app runs no timers against the database except the player's sign of life (`POST /api/social/sitting`, answers 204; takes `left[]`, pieces left early, along for the cohort module). Studying together happens in study rooms, which renew their own seats.
 - The shared guest account takes part. Nobody becomes its friend without being asked, since many visitors use it at once.
 
 ## Rules (`shared/rules.ts`)
@@ -22,12 +22,14 @@
 | Winning it back | Twice the goal that day, for free, or 40 gems per missing restore. At most 3 missed days |
 | Gems | Earned silently: goal 5, extra piece 1 (10 a day), study session 2, nudge that worked 5 each, shared goal kept 30, streak milestones 10 to 200. Never sold, never shown as a counter |
 | Nudge / cheer | One a day per friend; nudge while they are not done; cheer once they are, or for something they pulled off lately. The server picks from `shared/nudges.ts`. The only words of their own people can send go with something they leave (140 characters, not from the guest account) |
+| Finishing a cohort | Every published piece is done, compared by id (`cohort/server/progress/standing.ts`), not by count |
 | Shared goal | Two people: minutes a day (5 of 7 days) or finishing a cohort together. Counted by itself |
 | Privacy | Friends only, both agree. Blocks end it. What somebody learns is never sent to a friend: no lesson, video or cohort names |
 
 ## Doing something together, and today
 - Contract: `shared/cards.ts` (`Running`, `TogetherAction`, `Today`, `GroupToday`, `SocialCard`). Routes: `/api/social/together`, `/api/social/today`, `/api/social/today/<chatId>`.
 - Studying together is a study room: Today and chats link to the always-open ones, and `today.ts` says which open, listed room a friend is in. `together.ts` only keeps `stay()` for old cards.
+- The card kind `event` belongs to `studyroom` (`shared/events`): it only names a planned study room, and asks that module who comes.
 - Nothing rings on the server: whoever asks first after `endsAt`, or the last one to finish, settles it once (`closedAt`). 10 minutes there get you into the photo without inventing pieces (`days.ts#showUp`, the day on which the tenth minute was full); friends who overlapped 5 minutes get a `SideBySide` day. Only `together.ts` writes `SideBySide`.
 - `days.ts` is the one place that makes a day count, for pieces and for showing up.
 - `cards.ts` puts nudges, flowers, presents, claims, promises and outfits into the chat of the two, in the same transaction as the row, and changes them later. A card can be read by both, so it never says what a present is or whether a claim is true.

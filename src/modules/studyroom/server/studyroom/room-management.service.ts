@@ -1,6 +1,7 @@
 import 'server-only';
 import { lockRooms, lockUser } from './room-access';
 import { randomUUID } from 'crypto';
+import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
 import { generateInviteCode, normalizeListing } from './room-invite.service';
@@ -37,6 +38,11 @@ export const roomManagementService = {
    * Idempotent atomic room creation.
    */
   async createRoom(input: CreateRoomInput, userId: string): Promise<CreateRoomResponse> {
+    return prisma.$transaction(tx => this.createRoomIn(tx, input, userId));
+  },
+
+  /** In the caller's transaction. With `event` it is a cohort event, which every member may create. */
+  async createRoomIn(tx: Prisma.TransactionClient, input: CreateRoomInput, userId: string, event?: { startsAt: Date; endsAt: Date }): Promise<CreateRoomResponse> {
     const {
       requestId,
       title,
@@ -54,224 +60,223 @@ export const roomManagementService = {
       publishImmediately = false,
     } = input;
 
-    return prisma.$transaction(async tx => {
-      await lockUser(tx, userId);
-      // 1. Idempotency Check: if requestId was already processed, return existing room
-      if (requestId) {
-        const existingAudit = await tx.roomAuditLog.findFirst({
-          where: {
-            clientRequestId: requestId,
-            actorId: userId,
-            action: 'ROOM_CREATED',
-          },
-          include: {
-            room: {
-              select: {
-                id: true,
-                slug: true,
-                title: true,
-                status: true,
-                revision: true,
-              },
+    await lockUser(tx, userId);
+    // 1. Idempotency Check: if requestId was already processed, return existing room
+    if (requestId) {
+      const existingAudit = await tx.roomAuditLog.findFirst({
+        where: {
+          clientRequestId: requestId,
+          actorId: userId,
+          action: 'ROOM_CREATED',
+        },
+        include: {
+          room: {
+            select: {
+              id: true,
+              slug: true,
+              title: true,
+              status: true,
+              revision: true,
             },
           },
-        });
+        },
+      });
 
-        if (existingAudit?.room) {
-          return {
-            id: existingAudit.room.id,
-            slug: existingAudit.room.slug || existingAudit.room.id,
-            title: existingAudit.room.title,
-            status: existingAudit.room.status as RoomStatus,
-            revision: existingAudit.room.revision,
-            isIdempotentReplay: true,
-          };
-        }
+      if (existingAudit?.room) {
+        return {
+          id: existingAudit.room.id,
+          slug: existingAudit.room.slug || existingAudit.room.id,
+          title: existingAudit.room.title,
+          status: existingAudit.room.status as RoomStatus,
+          revision: existingAudit.room.revision,
+          isIdempotentReplay: true,
+        };
       }
+    }
 
-      // 2. Validate Inputs
-      const cleanTitle = (title || '').trim();
-      if (
-        cleanTitle.length < STUDY_ROOM_LIMITS.TITLE_MIN_LENGTH ||
-        cleanTitle.length > STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH
-      ) {
+    // 2. Validate Inputs
+    const cleanTitle = (title || '').trim();
+    if (
+      cleanTitle.length < STUDY_ROOM_LIMITS.TITLE_MIN_LENGTH ||
+      cleanTitle.length > STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH
+    ) {
+      throw new RoomValidationError(
+        `Title must be between ${STUDY_ROOM_LIMITS.TITLE_MIN_LENGTH} and ${STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH} characters`
+      );
+    }
+
+    if (description && description.length > STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH) {
+      throw new RoomValidationError(
+        `Description cannot exceed ${STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH} characters`
+      );
+    }
+
+    if (rules && rules.length > STUDY_ROOM_LIMITS.RULES_MAX_LENGTH) {
+      throw new RoomValidationError(
+        `Rules cannot exceed ${STUDY_ROOM_LIMITS.RULES_MAX_LENGTH} characters`
+      );
+    }
+
+    if (tags.length > STUDY_ROOM_LIMITS.TAGS_MAX_COUNT) {
+      throw new RoomValidationError(
+        `Maximum ${STUDY_ROOM_LIMITS.TAGS_MAX_COUNT} tags allowed`
+      );
+    }
+
+    for (const tag of tags) {
+      if (tag.length > STUDY_ROOM_LIMITS.TAG_MAX_LENGTH) {
         throw new RoomValidationError(
-          `Title must be between ${STUDY_ROOM_LIMITS.TITLE_MIN_LENGTH} and ${STUDY_ROOM_LIMITS.TITLE_MAX_LENGTH} characters`
+          `Tag length cannot exceed ${STUDY_ROOM_LIMITS.TAG_MAX_LENGTH} characters`
         );
       }
+    }
 
-      if (description && description.length > STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH) {
-        throw new RoomValidationError(
-          `Description cannot exceed ${STUDY_ROOM_LIMITS.DESCRIPTION_MAX_LENGTH} characters`
-        );
+    if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
+      throw new RoomValidationError(
+        `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}`
+      );
+    }
+
+    // 3. Quota and Scope Checks
+    const effectiveScopeKind = scopeKind || (cohortId ? 'COHORT' : 'STANDALONE');
+    if (!['STANDALONE','COHORT'].includes(effectiveScopeKind) ||
+        (effectiveScopeKind === 'STANDALONE' && cohortId)) {
+      throw new RoomValidationError('Invalid room scope');
+    }
+    await studyroomPolicy.assertCreationQuota(userId, effectiveScopeKind === 'STANDALONE' && publishImmediately, tx);
+    if (effectiveScopeKind === 'COHORT') {
+      if (!cohortId) {
+        throw new RoomValidationError('Cohort ID is required for cohort-scoped room');
       }
 
-      if (rules && rules.length > STUDY_ROOM_LIMITS.RULES_MAX_LENGTH) {
-        throw new RoomValidationError(
-          `Rules cannot exceed ${STUDY_ROOM_LIMITS.RULES_MAX_LENGTH} characters`
-        );
+      const cohort = await tx.cohort.findUnique({
+        where: { id: cohortId },
+        select: { creatorId: true },
+      });
+
+      if (!cohort) {
+        throw new RoomValidationError('Cohort not found');
       }
 
-      if (tags.length > STUDY_ROOM_LIMITS.TAGS_MAX_COUNT) {
-        throw new RoomValidationError(
-          `Maximum ${STUDY_ROOM_LIMITS.TAGS_MAX_COUNT} tags allowed`
-        );
+      const membership = await tx.cohortMember.findUnique({
+        where: { cohortId_userId: { cohortId, userId } },
+        select: { role: true },
+      });
+
+      const isAuthorized =
+        cohort.creatorId === userId ||
+        (membership && (event || membership.role === 'CREATOR' || membership.role === 'MODERATOR'));
+
+      if (!isAuthorized) {
+        throw new RoomForbiddenError(event ? 'Only people in this cohort can plan something here.' : 'Only cohort creator or moderator can create cohort rooms');
       }
+    }
 
-      for (const tag of tags) {
-        if (tag.length > STUDY_ROOM_LIMITS.TAG_MAX_LENGTH) {
-          throw new RoomValidationError(
-            `Tag length cannot exceed ${STUDY_ROOM_LIMITS.TAG_MAX_LENGTH} characters`
-          );
-        }
-      }
+    // 4. Generate Slug with Collision Handling
+    const baseSlug = sanitizeSlug(cleanTitle) || 'study-room';
+    studyroomPolicy.validateRoomSlug(baseSlug);
 
-      if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
-        throw new RoomValidationError(
-          `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}`
-        );
-      }
+    let targetSlug = baseSlug;
+    let collisionCount = 0;
+    while (collisionCount < 10) {
+      const existing = await tx.studyRoom.findUnique({
+        where: { slug: targetSlug },
+        select: { id: true },
+      });
+      if (!existing) break;
+      collisionCount++;
+      targetSlug = `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
 
-      // 3. Quota and Scope Checks
-      const effectiveScopeKind = scopeKind || (cohortId ? 'COHORT' : 'STANDALONE');
-      if (!['STANDALONE','COHORT'].includes(effectiveScopeKind) ||
-          (effectiveScopeKind === 'STANDALONE' && cohortId)) {
-        throw new RoomValidationError('Invalid room scope');
-      }
-      await studyroomPolicy.assertCreationQuota(userId, effectiveScopeKind === 'STANDALONE' && publishImmediately, tx);
-      if (effectiveScopeKind === 'COHORT') {
-        if (!cohortId) {
-          throw new RoomValidationError('Cohort ID is required for cohort-scoped room');
-        }
+    if (collisionCount >= 10) {
+      throw new RoomConflictError('Could not allocate unique room slug; please try a different title');
+    }
 
-        const cohort = await tx.cohort.findUnique({
-          where: { id: cohortId },
-          select: { creatorId: true },
-        });
+    const initialStatus = publishImmediately ? 'OPEN' : 'DRAFT';
+    const now = new Date();
 
-        if (!cohort) {
-          throw new RoomValidationError('Cohort not found');
-        }
+    // 5. Atomic Transaction: Room, Channel, RealtimeStream, RoomEnvironment, AuditLog
+    const room = await (async () => {
+      const createdRoom = await tx.studyRoom.create({
+        data: {
+          title: cleanTitle,
+          slug: targetSlug,
+          description: description?.trim() || null,
+          thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/lake-lodge.webp',
+          ownerId: userId,
+          cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
+          listing: normalizeListing(listing),
+          inviteCode: normalizeListing(listing) === 'PRIVATE' ? generateInviteCode() : null,
+          capacity,
+          rules: rules?.trim() || null,
+          tags,
+          language,
+          visualPresetId: visualPresetId || null,
+          status: initialStatus,
+          revision: 1,
+          publishedAt: publishImmediately ? now : null,
+          onlineCount: 0,
+          ...event,
+        },
+      });
 
-        const membership = await tx.cohortMember.findUnique({
-          where: { cohortId_userId: { cohortId, userId } },
-          select: { role: true },
-        });
+      // Chat Channel
+      await tx.channel.create({
+        data: {
+          name: createdRoom.title,
+          studyRoomId: createdRoom.id,
+          messageCounter: 0,
+        },
+      });
 
-        const isAuthorized =
-          cohort.creatorId === userId ||
-          (membership && (membership.role === 'CREATOR' || membership.role === 'MODERATOR'));
+      // Event Stream
+      await tx.realtimeStream.create({
+        data: {
+          studyRoomId: createdRoom.id,
+          generation: 1,
+          eventCounter: 0,
+        },
+      });
 
-        if (!isAuthorized) {
-          throw new RoomForbiddenError('Only cohort creator or moderator can create cohort rooms');
-        }
-      }
+      // Shared Environment
+      await tx.roomEnvironment.create({
+        data: {
+          studyRoomId: createdRoom.id,
+          sceneId: initialSceneId,
+          soundscapeId: initialAmbiencePresetId,
+          revision: 1,
+          updatedByUserId: userId,
+        },
+      });
 
-      // 4. Generate Slug with Collision Handling
-      const baseSlug = sanitizeSlug(cleanTitle) || 'study-room';
-      studyroomPolicy.validateRoomSlug(baseSlug);
-
-      let targetSlug = baseSlug;
-      let collisionCount = 0;
-      while (collisionCount < 10) {
-        const existing = await tx.studyRoom.findUnique({
-          where: { slug: targetSlug },
-          select: { id: true },
-        });
-        if (!existing) break;
-        collisionCount++;
-        targetSlug = `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`;
-      }
-
-      if (collisionCount >= 10) {
-        throw new RoomConflictError('Could not allocate unique room slug; please try a different title');
-      }
-
-      const initialStatus = publishImmediately ? 'OPEN' : 'DRAFT';
-      const now = new Date();
-
-      // 5. Atomic Transaction: Room, Channel, RealtimeStream, RoomEnvironment, AuditLog
-      const room = await (async () => {
-        const createdRoom = await tx.studyRoom.create({
-          data: {
+      // Durable Audit Log
+      await tx.roomAuditLog.create({
+        data: {
+          studyRoomId: createdRoom.id,
+          actorId: userId,
+          action: 'ROOM_CREATED',
+          clientRequestId: requestId || null,
+          details: {
             title: cleanTitle,
             slug: targetSlug,
-            description: description?.trim() || null,
-            thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/lake-lodge.webp',
-            ownerId: userId,
+            scopeKind,
             cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
-            listing: normalizeListing(listing),
-            inviteCode: normalizeListing(listing) === 'PRIVATE' ? generateInviteCode() : null,
-            capacity,
-            rules: rules?.trim() || null,
-            tags,
-            language,
-            visualPresetId: visualPresetId || null,
             status: initialStatus,
-            revision: 1,
-            publishedAt: publishImmediately ? now : null,
-            onlineCount: 0,
+            capacity,
           },
-        });
+        },
+      });
 
-        // Chat Channel
-        await tx.channel.create({
-          data: {
-            name: createdRoom.title,
-            studyRoomId: createdRoom.id,
-            messageCounter: 0,
-          },
-        });
+      return createdRoom;
+    })();
 
-        // Event Stream
-        await tx.realtimeStream.create({
-          data: {
-            studyRoomId: createdRoom.id,
-            generation: 1,
-            eventCounter: 0,
-          },
-        });
-
-        // Shared Environment
-        await tx.roomEnvironment.create({
-          data: {
-            studyRoomId: createdRoom.id,
-            sceneId: initialSceneId,
-            soundscapeId: initialAmbiencePresetId,
-            revision: 1,
-            updatedByUserId: userId,
-          },
-        });
-
-        // Durable Audit Log
-        await tx.roomAuditLog.create({
-          data: {
-            studyRoomId: createdRoom.id,
-            actorId: userId,
-            action: 'ROOM_CREATED',
-            clientRequestId: requestId || null,
-            details: {
-              title: cleanTitle,
-              slug: targetSlug,
-              scopeKind,
-              cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
-              status: initialStatus,
-              capacity,
-            },
-          },
-        });
-
-        return createdRoom;
-      })();
-
-      return {
-        id: room.id,
-        slug: room.slug || room.id,
-        title: room.title,
-        status: room.status as RoomStatus,
-        revision: room.revision,
-      };
-    });
+    return {
+      id: room.id,
+      slug: room.slug || room.id,
+      title: room.title,
+      status: room.status as RoomStatus,
+      revision: room.revision,
+    };
   },
 
   /**
@@ -306,6 +311,9 @@ export const roomManagementService = {
     }
 
     // Validation
+    if (room.startsAt && listing !== undefined && normalizeListing(listing) !== room.listing) {
+      throw new RoomValidationError('Everybody in the cohort can come to this one.');
+    }
     if (capacity !== undefined) {
       if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
         throw new RoomValidationError(`Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}`);
@@ -416,6 +424,9 @@ export const roomManagementService = {
         break;
 
       case 'REOPEN':
+        if (room.startsAt) {
+          throw new RoomValidationError('This one is over. Plan a new one.');
+        }
         if (currentStatus !== 'CLOSED') {
           throw new RoomValidationError(`Cannot reopen room in status ${currentStatus}`);
         }
@@ -601,7 +612,9 @@ export const roomManagementService = {
 
     const admitted = Boolean(activeLease) && capabilities.canJoin;
     const managing = capabilities.canEditRoom;
-    if (!managing && !capabilities.canJoin &&
+    // A member who is too early or too late for an event is told when it is; everybody else learns nothing.
+    const timed = capabilities.eligibilityReason === 'EVENT_NOT_OPEN' || capabilities.eligibilityReason === 'EVENT_OVER';
+    if (!managing && !capabilities.canJoin && !timed &&
         (room.listing === 'UNLISTED' || room.listing === 'PRIVATE' || room.cohortId || room.status !== 'OPEN')) {
       throw new RoomNotFoundError();
     }
@@ -683,6 +696,7 @@ export const roomManagementService = {
         ownerName: room.owner?.name || null,
         ownerUsername: room.owner?.username || null,
         createdAt: room.createdAt.toISOString(),
+        ...(room.startsAt && { startsAt: room.startsAt.toISOString() }),
       },
       viewer: {
         userId,

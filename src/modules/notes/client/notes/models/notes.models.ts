@@ -1,19 +1,14 @@
 export type NotesSort =
   'manual' | 'alphabetical' | 'recentlyEdited' | 'recentlyCreated' | 'oldestFirst' | 'newestFirst';
-export type NotesFilter = 'all' | 'favorites' | 'recent' | 'shared' | 'archived';
-export type Permission = 'viewer' | 'editor' | 'owner';
+export type NotesFilter = 'all' | 'favorites' | 'recent' | 'archived';
 
 export type NoteDocument = {
   id: string;
   notebookId: string;
   title: string;
   ownerId: string | null;
-  permission: Permission;
-  sharedWith: string[];
-  publicLink: boolean;
   tags: string[];
   favorite: boolean;
-  shared: boolean;
   archived: boolean;
   order: number;
   createdAt: string;
@@ -34,7 +29,6 @@ export type NotebookEntity = {
   color: string;
   icon?: string;
   favorite: boolean;
-  shared: boolean;
   archived: boolean;
   collapsed: boolean;
   createdAt: string;

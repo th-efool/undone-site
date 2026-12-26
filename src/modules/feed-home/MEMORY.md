@@ -2,6 +2,13 @@
 
 > Read on demand (not auto-loaded). Current truth only; update in the same turn as the code. Budget ≤ 300 lines.
 
+## Feed: what somebody did before
+
+- `feedScoring.ts#historyScore` adds one term between -1.5 and +1.2: the next unfinished piece of a cohort watched lately (+0.8, fading over 7 days), a half-watched piece (+0.3 to +0.8), a swiped-away one (-1.5, fading over 3 days), and from 5 pieces with real `sec` on, lengths they finish (±0.25). Without rows the feed is exactly what it was (`history.test.ts` pins the numbers).
+- A cohort joined, not paused and not seen for 5 days may have every fifth place (`feedEngine.ts`, `waiting`), not in searches or requested lessons.
+- `resumeAt` on a feed item: a video left between 10 s and 85 % goes on there.
+- Lessons are cached once per season for everybody (`getFeedSeasonCache`), the result per person. Which seasons somebody gets always comes from a query with the access rule; never read the season cache without it.
+
 ## Home dashboard
 
 - Architecture & Projection: `src/modules/feed-home/server/home/home.service.ts` (`loadHomeForUser`) provides authoritative active, paused, and completed cohorts. Cohort completion is strictly derived from MongoDB `UserChunkProgress` via pure `retainedLessonCompleted` predicate: a retained lesson is completed ONLY if every unique retained chunk ID has matching completed progress. Malformed chunk IDs are marked incomplete. SQL `LessonProgress` is only used as a legacy fallback for legacy chunkless lessons. Missing or failed DB reads throw truthfully without swallowing into fake 0% progress, mock cohorts, or synthetic streaks.

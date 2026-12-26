@@ -11,10 +11,10 @@ import type {
   NotesFilter,
   NotesSort,
   NotesStateEntity,
-  Permission,
 } from '../models/notes.models';
 import { canvasRepository } from '../repositories/canvas.repository';
 import { notesRepository } from '../repositories/notes.repository';
+import { useNoteSharing } from '../../sharing/noteSharing';
 
 const stamp = () => new Date().toISOString();
 const id = (p: string) => `${p}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -47,6 +47,7 @@ export function useNotes() {
   // Wait for the session before touching storage so a signed-in user's edits are never
   // written to the anonymous 'local-user' workspace first (U17).
   const sessionReady = sessionStatus !== 'loading';
+  useNoteSharing(userId);
   const [state, setState] = useState<NotesStateEntity | null>(() => notesRepository.getInitialState(userId));
   const [hasLoadedRemote, setHasLoadedRemote] = useState(false);
   const [syncStatus, setSyncStatus] = useState<NotesSyncStatus>('saved');
@@ -226,7 +227,6 @@ export function useNotes() {
           color: '#4f46e5',
           icon: '📝',
           favorite: false,
-          shared: false,
           archived: false,
           collapsed: false,
           createdAt: stamp(),
@@ -306,14 +306,10 @@ export function useNotes() {
           title: options?.title || 'Untitled Note',
           tags: [],
           favorite: false,
-          shared: false,
           archived: false,
           createdAt: stamp(),
           updatedAt: stamp(),
           order: s.notes.filter((n) => n.notebookId === targetNbId).length,
-          publicLink: false,
-          permission: 'editor' as Permission,
-          sharedWith: [],
           contentType: (options?.contentType || 'canvas') as 'canvas' | 'kanban',
           ownerId: null,
           linkedConceptIds: [],
@@ -481,6 +477,7 @@ export function useNotes() {
     noteQuery,
     setNoteQuery,
     toast,
+    setToast,
     undo,
     syncStatus,
     actions,

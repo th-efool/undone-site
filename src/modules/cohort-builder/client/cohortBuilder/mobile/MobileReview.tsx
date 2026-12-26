@@ -27,6 +27,7 @@ export interface MobileReviewProps {
   title: string;
   description: string;
   coverImage: string;
+  level: ReactNode;
   outcomes: string[];
   requirements: string[];
   seasons: MobileReviewSeason[];
@@ -121,13 +122,15 @@ function Panel({ title, items, edit }: { title: string; items: string[]; edit: R
   return (
     <section className={styles.panel}>
       <div className={styles.row}><h2>{title}</h2>{edit}</div>
-      <ul className={styles.list}>{items.map(item => <li key={item}>{item}</li>)}</ul>
+      {items.length > 0
+        ? <ul className={styles.list}>{items.map(item => <li key={item}>{item}</li>)}</ul>
+        : <p>Nothing added yet.</p>}
     </section>
   );
 }
 
 export function MobileReview({
-  workspace, tab, onTab, title, description, coverImage, outcomes, requirements, seasons, chunkMap, sourceMap,
+  workspace, tab, onTab, title, description, coverImage, level, outcomes, requirements, seasons, chunkMap, sourceMap,
   blockedReason, fixAction, onEditField, onEditSeason, onEditLesson, onDiscuss, onGoLive,
 }: MobileReviewProps) {
   const lessonCount = workspace.lessons.length;
@@ -208,6 +211,7 @@ export function MobileReview({
               </ul>
             )}
             <PacingChips seasons={seasons.length} moments={lessonCount} dailyMinutes={workspace.dailyMinutes} />
+            {level}
           </section>
           <Panel title="What you’ll learn" items={outcomes} edit={<Edit label="learning outcomes" onClick={() => onEditField('outcomes')} />} />
           <Panel title="Before you begin" items={requirements} edit={<Edit label="requirements" onClick={() => onEditField('requirements')} />} />

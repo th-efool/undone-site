@@ -1,0 +1,3 @@
+.frame { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 9; background: #08143d; }
+.frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.frame .behind { inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(18px) brightness(0.86); }

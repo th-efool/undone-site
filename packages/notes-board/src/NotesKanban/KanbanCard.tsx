@@ -8,8 +8,9 @@ interface KanbanCardProps {
   open: boolean;
   lifted: boolean;
   onOpen: (card: Card) => void;
-  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLElement>, card: Card) => void;
+  /** Both are missing on a board that is only read. */
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>, card: Card) => void;
 }
 
 /** Shows only what someone chose for this card: defaults and "updated today" say nothing. */
@@ -36,10 +37,10 @@ export const KanbanCard = memo(function KanbanCard({
         type="button"
         className={styles.card}
         data-open={open || undefined}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+        aria-keyshortcuts={onKeyDown && 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
         onClick={() => onOpen(card)}
         onPointerDown={onPointerDown}
-        onKeyDown={(event) => onKeyDown(event, card)}
+        onKeyDown={onKeyDown && ((event) => onKeyDown(event, card))}
       >
         {card.cover && (
           <img

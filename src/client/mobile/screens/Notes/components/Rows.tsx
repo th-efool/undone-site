@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ChevronRight, MoreHorizontal, PenLine, SquareKanban, Star } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import { countLabel, notebookTone, timeAgo } from '@/src/modules/notes/client/notes/notes.utils';
+import { isShared, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
 import styles from './Rows.module.css';
 
 export function NotebookCover({ color, large }: { color: string; large?: boolean }) {
@@ -58,6 +59,7 @@ interface NoteRowProps {
 export function NoteRow({ note, notebookTitle, onOpen, onMore }: NoteRowProps) {
   const isBoard = note.contentType === 'kanban';
   const title = note.title || 'Untitled Note';
+  const shared = isShared(useSharing().notes.get(note.id));
   return (
     <li className={styles.row}>
       <button type="button" className={styles.open} onClick={onOpen}>
@@ -70,6 +72,7 @@ export function NoteRow({ note, notebookTitle, onOpen, onMore }: NoteRowProps) {
           meta={
             <span className={styles.metaText}>
               {timeAgo(note.updatedAt)}, {notebookTitle ? `in ${notebookTitle}` : isBoard ? 'board' : 'canvas'}
+              {shared && ', shared'}
             </span>
           }
         />

@@ -143,10 +143,6 @@ export async function POST(
         revalidateTag(cohortTag(result.receipt.cohortId), 'max');
         revalidatePath(`/cohort/${result.receipt.cohortId}`);
         revalidatePath(`/cohort/${result.receipt.cohortId}/overview`);
-        revalidatePath(`/cohort/${result.receipt.cohortId}/questline`);
-        revalidatePath(`/cohort/${result.receipt.cohortId}/archives`);
-        revalidatePath(`/cohort/${result.receipt.cohortId}/events`);
-        revalidatePath(`/cohort/${result.receipt.cohortId}/hall-of-fame`);
         // Expire now, not stale-while-revalidate: a new cohort should be on the next Explore train.
         revalidateTag(EXPLORE_CATALOG_TAG, { expire: 0 });
         revalidatePath('/explore');

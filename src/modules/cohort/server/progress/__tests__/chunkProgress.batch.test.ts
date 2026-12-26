@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+vi.mock('server-only', () => ({}));
+
 const f = vi.hoisted(() => ({
   find: vi.fn(),
   bulkWrite: vi.fn(),

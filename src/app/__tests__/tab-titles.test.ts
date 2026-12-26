@@ -25,9 +25,6 @@ import { metadata as policyMetadata } from '../policy/page';
 import { metadata as termsMetadata } from '../terms/page';
 import { metadata as aiPlannerMetadata } from '../features/ai-study-planner/page';
 import { metadata as microlearningMetadata } from '../features/microlearning/page';
-import { metadata as archivesMetadata } from '../(dashboard)/cohort/[cohortId]/archives/page';
-import { metadata as eventsMetadata } from '../(dashboard)/cohort/[cohortId]/events/page';
-import { metadata as hallOfFameMetadata } from '../(dashboard)/cohort/[cohortId]/hall-of-fame/page';
 import { metadata as startQuestMetadata } from '../(creation)/quest/start/page';
 import { metadata as questBuildMetadata } from '../(creation)/quest/build/[workspaceId]/page';
 
@@ -68,9 +65,6 @@ describe('Browser tab titles across the Undone site', () => {
     { name: 'AI Study Planner & Tracker', metadata: aiPlannerMetadata, expectedTitle: 'Undone > AI Study Planner & Tracker' },
     { name: 'Microlearning App', metadata: microlearningMetadata, expectedTitle: 'Undone > Microlearning App — Learn Anything in 5 Minutes a Day' },
     { name: 'Landing Page', metadata: landingMetadata, expectedTitle: 'Undone > Finish Anything Long, a Little at a Time' },
-    { name: 'Archives', metadata: archivesMetadata, expectedTitle: 'Undone > Archives' },
-    { name: 'Events', metadata: eventsMetadata, expectedTitle: 'Undone > Events' },
-    { name: 'Hall of Fame', metadata: hallOfFameMetadata, expectedTitle: 'Undone > Hall of Fame' },
     { name: 'Create a cohort', metadata: startQuestMetadata, expectedTitle: 'Undone > Create a cohort' },
     { name: 'Build your cohort', metadata: questBuildMetadata, expectedTitle: 'Undone > Build your cohort' },
   ];

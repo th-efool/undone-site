@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { DOORS_MS } from '@/src/modules/studyroom/shared/events/contracts';
 import { studyroomPolicy } from './studyroom.policy';
 
 export async function lockUser(tx: Prisma.TransactionClient, id: string) {
@@ -24,4 +25,9 @@ export async function hasRoomAccess(roomId: string, userId: string, control = fa
   if (!control) return (await studyroomPolicy.resolveRoomEligibility(room,userId,true,client)).eligible;
   const capabilities = await studyroomPolicy.evaluateCapabilities(room, userId, undefined, true,client);
   return capabilities.canJoin && (!control || capabilities.canControlEnvironment);
+}
+
+/** Which rooms a list may show: ordinary ones, and events from when their doors open until they end. */
+export function listedNow(now = Date.now()): Prisma.StudyRoomWhereInput {
+  return { OR: [{ startsAt: null }, { startsAt: { lte: new Date(now + DOORS_MS) }, endsAt: { gt: new Date(now) } }] };
 }

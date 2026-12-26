@@ -17,6 +17,8 @@ export interface UseRoomSprintOptions {
   enabled?: boolean;
   canControlSprint?: boolean;
   initialSprint?: RoomSprintSnapshotDTO | RoomSprintBootstrapDTO | null;
+  /** An event's timer starts by itself at this time, for whoever asks. */
+  startsAt?: string;
 }
 
 export interface UseRoomSprintReturn {
@@ -34,6 +36,8 @@ export interface UseRoomSprintReturn {
   joinSprint: () => Promise<void>;
   leaveSprint: () => Promise<void>;
   refreshSprint: () => Promise<void>;
+  /** An event: when it starts by itself. */
+  startsAt?: string;
 }
 
 function useSafeRealtime() {
@@ -133,6 +137,14 @@ export function useRoomSprint(options?: UseRoomSprintOptions): UseRoomSprintRetu
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchSprint();
   }, [fetchSprint]);
+
+  const startsAt = options?.startsAt;
+  useEffect(() => {
+    const wait = startsAt && enabled ? Date.parse(startsAt) - Date.now() : 0;
+    if (wait <= 0) return;
+    const timer = setTimeout(() => void fetchSprint(), wait + 500);
+    return () => clearTimeout(timer);
+  }, [startsAt, enabled, fetchSprint]);
 
   useRoomRefresh(enabled ? `room:${roomId}:g${streamGeneration}` : undefined, fetchSprint);
 
@@ -332,5 +344,6 @@ export function useRoomSprint(options?: UseRoomSprintOptions): UseRoomSprintRetu
     joinSprint,
     leaveSprint,
     refreshSprint: fetchSprint,
+    startsAt,
   };
 }

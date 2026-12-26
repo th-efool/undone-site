@@ -15,7 +15,9 @@ export type SocialCard =
   | { card: 'claim'; id: string; text: string; result: { right: boolean; truth: boolean; why: string } | null }
   | { card: 'promise'; id: string; title: string; status: 'PROPOSED' | 'ACTIVE' | 'KEPT' | 'ENDED'; days: number; endsAt: string | null; sides: { userId: string; done: number; target: number }[]; /** Who may still dress the other one. */ treats: string[] }
   | { card: 'outfit'; id: string; outfit: Outfit }
-  | { card: 'together'; id: string; minutes: number; place: Scene; startedAt: string; endsAt: string; over: boolean; seats: Seat[] };
+  | { card: 'together'; id: string; minutes: number; place: Scene; startedAt: string; endsAt: string; over: boolean; seats: Seat[] }
+  /** Planned in a cohort: a study room with a time. Who comes is asked separately (`studyroom/shared/events`). `off`: called off. */
+  | { card: 'event'; id: string; cohortId: string; title: string | null; host: string; startsAt: string; endsAt: string; off: boolean };
 
 export interface Seat {
   userId: string;

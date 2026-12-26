@@ -198,6 +198,13 @@ export function NotesCanvas({
     }
   }, [excalidrawAPI]);
 
+  // Whoever reads it sees the whole page first, whatever screen it was drawn on.
+  useEffect(() => {
+    if (!isReadOnly || !excalidrawAPI) return;
+    const frame = requestAnimationFrame(() => excalidrawAPI.scrollToContent(undefined, { fitToContent: true, animate: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [isReadOnly, excalidrawAPI]);
+
   // Right-click drag panning for desktop mouse users
   useEffect(() => {
     const container = containerRef.current;
@@ -419,8 +426,10 @@ export function NotesCanvas({
     window.addEventListener('pointermove', handlePointerMove, { capture: true });
     window.addEventListener('pointerup', handlePointerUp, { capture: true });
     container.addEventListener('contextmenu', handleContextMenu, { capture: true });
-    container.addEventListener('paste', handlePaste as any, { capture: true });
-    container.addEventListener('drop', handleDrop as any, { capture: true });
+    if (!isReadOnly) {
+      container.addEventListener('paste', handlePaste as any, { capture: true });
+      container.addEventListener('drop', handleDrop as any, { capture: true });
+    }
 
     return () => {
       window.removeEventListener('mousemove', trackMouse);
@@ -431,7 +440,7 @@ export function NotesCanvas({
       container.removeEventListener('paste', handlePaste as any, { capture: true });
       container.removeEventListener('drop', handleDrop as any, { capture: true });
     };
-  }, [excalidrawAPI]);
+  }, [excalidrawAPI, isReadOnly]);
 
   // Fired when the user draws on the canvas or changes state inside Excalidraw
   const handleChange = useCallback((elements: any, appState: any, files: any) => {

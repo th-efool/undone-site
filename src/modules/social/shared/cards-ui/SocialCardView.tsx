@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
+import { EventButton } from '@/src/modules/studyroom/shared/events/EventButton';
+import { eventsQuery } from '@/src/modules/studyroom/shared/events/api';
+import { dayText, timeText } from '@/src/modules/studyroom/shared/events/times';
 import type { SocialCard } from '../cards';
 import { CLAIMS } from '../claims';
 import type { SocialAction } from '../contracts';
@@ -30,24 +33,26 @@ interface About {
   myLook?: Look;
   busy: boolean;
   /** Does it, and shows `then` until the card itself has changed. */
-  run: (action: SocialAction, then?: SocialCard) => ReturnType<Act>;
-  show: (then: SocialCard) => void;
+  run: (action: SocialAction, then?: Between) => ReturnType<Act>;
+  show: (then: Between) => void;
 }
 type Props<K extends SocialCard['card']> = About & { card: Of<K> };
 
 /** Something between friends, in their chat. What a card does not know, it does not draw. */
 export function SocialCardView({ card, ...rest }: CardProps) {
-  return isCard(card) ? <Known card={card} {...rest} /> : null;
+  if (!isCard(card)) return null;
+  return card.card === 'event' ? <Planned card={card} /> : <Known card={card} {...rest} />;
 }
 interface CardProps { card: unknown; mine: boolean; author: { id: string; name: string }; /** Who the chat is with, when it is with one person. */ friend?: string; meId: string; chatId: string; messageId: string }
 
-function Known({ card, mine, author, friend, meId, chatId, messageId }: CardProps & { card: SocialCard }) {
-  const [shown, setShown] = useState<{ instead: string; card: SocialCard } | null>(null);
+type Between = Exclude<SocialCard, { card: 'event' }>;
+function Known({ card, mine, author, friend, meId, chatId, messageId }: CardProps & { card: Between }) {
+  const [shown, setShown] = useState<{ instead: string; card: Between } | null>(null);
   const { data, isPending } = useQuery(chatTodayQuery(chatId));
   const { act, busy } = useAct();
   const now = shown?.instead === JSON.stringify(card) ? shown.card : card;
   const other = data?.people.find(({ id }) => (mine ? id !== meId : id === author.id));
-  const show = (then: SocialCard) => setShown({ instead: JSON.stringify(card), card: then });
+  const show = (then: Between) => setShown({ instead: JSON.stringify(card), card: then });
   const about: About = {
     mine, meId, chatId, busy,
     friend: { id: other?.id ?? author.id, name: other?.name ?? (mine ? friend ?? 'your friend' : author.name), look: other?.look, in: other?.in ?? true },
@@ -64,7 +69,7 @@ function Known({ card, mine, author, friend, meId, chatId, messageId }: CardProp
   return <div className={styles.whole} data-waits={(mine && !friend && isPending) || undefined}><Drawn card={now} author={author} messageId={messageId} {...about} /></div>;
 }
 
-function Drawn({ card: now, author, messageId, ...about }: Props<SocialCard['card']> & Pick<CardProps, 'author' | 'messageId'>) {
+function Drawn({ card: now, author, messageId, ...about }: Props<Between['card']> & Pick<CardProps, 'author' | 'messageId'>) {
   const { mine } = about;
   switch (now.card) {
     case 'nudge': return <Nudge card={now} {...about} />;
@@ -99,6 +104,19 @@ function Frame({ tone, kicker, title, figure, pencil, thing, joy, children }: {
 }
 
 const Small = ({ kind, ...props }: { kind?: 'white' | 'yellow' | 'soft' } & React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className={button.button} data-size="small" data-kind={kind} {...props} />;
+
+/** Something planned in a cohort. Once it is over, called off or not for me, the buttons are gone. */
+function Planned({ card: { id, cohortId, title, host, startsAt, off } }: { card: Of<'event'> }) {
+  const { data } = useQuery({ ...eventsQuery(cohortId), enabled: !off });
+  const event = data?.events.find((one) => one.id === id);
+  const now = useNow(60_000);
+  return (
+    <Frame tone="white" kicker={off ? 'Called off' : `${dayText(startsAt, now)}, ${timeText(startsAt)}`} title={title ?? `Study with ${host}`}>
+      {title && <p>with {host}</p>}
+      {event && !data!.guest && <footer><EventButton event={event} cohortId={cohortId} now={now} /></footer>}
+    </Frame>
+  );
+}
 
 function Nudge({ card, mine, meId, friend, chatId, busy, run }: Props<'nudge'>) {
   const [menu, setMenu] = useState<{ at: HTMLElement; items: MenuItem[]; label: string } | null>(null);

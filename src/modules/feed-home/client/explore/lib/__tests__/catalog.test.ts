@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ExploreCohort } from '@/src/modules/feed-home/shared/explore/contracts';
 import { byLearners, coverOf, lengthLabel, litTopics, publishedLabel, searchCohorts, tallCovers, toMapCohorts, wideCovers } from '../catalog';
-import { TOPICS, WILD, topicOf } from '../topics';
+import { TOPICS, WILD, topicOf } from '@/src/modules/feed-home/shared/explore/topics';
 
 const cohort = (id: string, over: Partial<ExploreCohort> = {}): ExploreCohort => ({
   id, title: id, subtitle: null, blurb: null, cover: null, difficulty: 'BEGINNER', primaryTopic: null,

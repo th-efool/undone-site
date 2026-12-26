@@ -102,6 +102,7 @@ export const sprintService = {
     return await prisma.$transaction(async (tx) => {
       await lockRooms(tx,[roomId]);
       if (!(await hasRoomAccess(roomId,userId,true,tx))) throw new MessagingForbiddenError('Control revoked');
+      if (room.startsAt && room.startsAt > now) throw new MessagingConflictError('The timer starts by itself when the time comes.');
       // Check if an ACTIVE or PAUSED sprint already exists INSIDE transaction
       const existing = await tx.roomSprint.findFirst({
         where: {
@@ -550,6 +551,31 @@ export const sprintService = {
       participantCount: participants.filter((p) => p.status === 'JOINED' || p.status === 'COMPLETED').length,
       participants,
     };
+  },
+
+  /**
+   * An event's timer needs nobody to start it: whoever asks first from `startsAt` on does. It always ends at `endsAt`,
+   * and everybody in the room is on it. Stopped by a host, it stays stopped.
+   */
+  async joinEventSprint(roomId: string, userId: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const { startsAt, endsAt } = await tx.studyRoom.findUniqueOrThrow({ where: { id: roomId }, select: { startsAt: true, endsAt: true } });
+      if (!startsAt || !endsAt || now < startsAt || now >= endsAt) return;
+      await lockRooms(tx, [roomId]);
+      const latest = await tx.roomSprint.findFirst({ where: { studyRoomId: roomId }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, deadline: true } });
+      if (latest && (latest.status !== 'ACTIVE' || latest.deadline?.getTime() !== endsAt.getTime())) return;
+      const sprintId = latest?.id ?? (await tx.roomSprint.create({
+        data: {
+          studyRoomId: roomId, creatorId: userId, targetDurationSeconds: Math.round((endsAt.getTime() - startsAt.getTime()) / 1000),
+          status: 'ACTIVE', startedAt: startsAt, resumedAt: startsAt, deadline: endsAt,
+        },
+        select: { id: true },
+      })).id;
+      // Whoever left the timer keeps their row, so it does not pull them back in.
+      const { count } = await tx.roomSprintParticipant.createMany({ data: { sprintId, userId }, skipDuplicates: true });
+      if (count) await emitSprintOutboxEvent(tx, roomId, await this.getSprintSnapshot(sprintId, tx));
+    });
   },
 
   /**

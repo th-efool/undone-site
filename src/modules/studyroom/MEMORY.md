@@ -101,3 +101,14 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - Without a live connection the roster poll carries `X-Room-Streams`; a counter that moved fires `studyroom:resync` for the round, scene, roles and chat.
 - Ten minutes seated calls `recordPresence` (social): today's photo, and an evening beside each friend there.
 - Wallpapers in `public/images/studyrooms/scenes`: David Revoy (CC BY 4.0, credit shown in the Scene panel) and karem adem (Unsplash). Keep the credit.
+
+## Cohort events
+
+- An event is a room with `startsAt` and `endsAt` in a cohort; nothing else is stored but who said they would come (`RoomGoing`). Server: `server/studyroom/events.service.ts`. Client and contract: `shared/events/` (`Events`, `OpenNow`, `EventButton`; query key `['cohort-events', cohortId]`).
+- Routes: `GET/POST /api/cohort/<id>/events`, `PUT {going}` and `DELETE /api/cohort/<id>/events/<roomId>`. Home gets its line from `GET /api/studyroom?...&events`.
+- Any member plans one (not the shared guest): up to 30 days ahead, 2 upcoming per cohort, none within 10 minutes of another of theirs. `createRoomIn(..., event)` is the only way to set the times; the ordinary create route cannot.
+- Doors: `studyroom.policy.ts` lets people in from 10 minutes before the start until the end (`EVENT_NOT_OPEN`, `EVENT_OVER`); whoever is inside at the end stays. `room-access.ts#listedNow` keeps every other event off all room lists. An event that is over and empty is closed when somebody loads the cohort's events. It never reopens, and its listing cannot change. A block hides host and event from each other, and the room with it.
+- Timer: `sprint.service.ts#joinEventSprint`, called when a sprint is read. The first one there from `startsAt` on starts it, everybody in the room is on it, it ends at `endsAt`; stopped by a host it stays stopped. Nobody can start a sprint before the event starts.
+- Day: `countPresence` on lease renewal. Ten unbroken minutes from the start (a gap longer than the 90 s lease begins again) count through `social/server/days.ts#showUp`.
+- Messages: planning puts one silent `event` card in the cohort's chat, if it has one; calling it off marks the card. The first join tells whoever said they would come and is not there, once (`tellFirstIsIn`).
+- Tests: `server/studyroom/__tests__/events.test.ts` (Postgres in the process), `shared/events/__tests__/Events.test.tsx`.

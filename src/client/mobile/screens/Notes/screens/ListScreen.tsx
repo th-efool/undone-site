@@ -19,7 +19,6 @@ const TABS = ['notes', 'tasks', 'calendar'] as const;
 const EMPTY = {
   notebook: ['Nothing here yet', 'Start a note or a board for this notebook.'],
   favorites: ['No favorites yet', 'Open the options of a note or notebook to add it here.'],
-  shared: ['Nothing shared yet', 'Shared notes show up here.'],
   archived: ['Trash is empty', 'Notes you move to trash wait here until you restore or delete them.'],
 };
 

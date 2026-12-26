@@ -94,6 +94,9 @@ async function handleFeedExecution(
       status: string;
       watchedSeconds?: number;
       totalSeconds?: number;
+      sec?: number;
+      pos?: number;
+      lastWatchedAt?: Date;
       completedAt?: Date | null;
     }>();
     let userCohortConfigs: Array<{
@@ -207,6 +210,9 @@ async function handleFeedExecution(
               : 'in-progress',
           watchedSeconds: saved.watchedSeconds ?? 0,
           totalSeconds: saved.totalSeconds ?? 0,
+          sec: saved.sec,
+          pos: saved.pos,
+          lastWatchedAt: saved.lastWatchedAt ? new Date(saved.lastWatchedAt).toISOString() : undefined,
         };
       }
     }
@@ -228,6 +234,11 @@ async function handleFeedExecution(
       if (mc.chunkId && Array.isArray(mc.vector) && mc.vector.length === 12) {
         chunkVectorMap[mc.chunkId] = mc.vector;
       }
+    }
+
+    const lastSeen = new Map<string, string>();
+    for (const { cohortId: seenId, lastWatchedAt } of Object.values(chunkProgress)) {
+      if (lastWatchedAt && lastWatchedAt > (lastSeen.get(seenId) ?? '')) lastSeen.set(seenId, lastWatchedAt);
     }
 
     const hiddenCohortIds = new Set<string>();
@@ -254,7 +265,8 @@ async function handleFeedExecution(
         return {
           cohortId: cleanId,
           subscribedAt: cfg.createdAt ? new Date(cfg.createdAt).toISOString() : new Date().toISOString(),
-          lastActiveAt: cfg.updatedAt ? new Date(cfg.updatedAt).toISOString() : new Date().toISOString(),
+          // Settings change without anybody learning, so their date only stands in until something was watched.
+          lastActiveAt: lastSeen.get(cleanId) ?? (cfg.updatedAt ? new Date(cfg.updatedAt).toISOString() : new Date().toISOString()),
           dailyGoalMinutes: cfg.dailyGoalMinutes || 20,
           scheduleDays:
             Array.isArray(cfg.scheduleDays) && cfg.scheduleDays.length > 0

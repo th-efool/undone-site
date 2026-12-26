@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 
-import { cohortRepository } from '@/src/client/repositories/cohortRepository';
 import styles from './CommandPalette.module.css';
 
 export interface CommandResult {
@@ -102,8 +101,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     [navigate]
   );
 
-  const cohorts = useMemo(() => cohortRepository.list(), []);
-
   const results: CommandResult[] = useMemo(() => {
     const filtered: CommandResult[] = [];
     const q = query.toLowerCase().trim();
@@ -117,22 +114,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       );
     }
 
-    // Cohorts
-    cohorts.forEach((c) => {
-      if (!q || c.title.toLowerCase().includes(q) || (c.creator?.name && c.creator.name.toLowerCase().includes(q))) {
-        filtered.push({
-          id: `cohort-${c.id}`,
-          title: c.title,
-          subtitle: c.creator?.name || 'Undone',
-          icon: <BookOpen size={16} />,
-          category: 'cohort',
-          action: () => navigate(`/cohort/${c.id}`),
-        });
-      }
-    });
-
     return filtered.slice(0, 20);
-  }, [query, cohorts, quickActions, navigate]);
+  }, [query, quickActions]);
 
   // Close on escape — let Radix handle it, but also clear query
   useEffect(() => {
@@ -150,7 +133,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <input
               autoFocus
               type="text"
-              placeholder="Search cohorts, notes, explore..."
+              placeholder="Where to?"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className={styles.input}

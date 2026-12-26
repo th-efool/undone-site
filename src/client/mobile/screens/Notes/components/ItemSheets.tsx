@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Copy, Pencil, RotateCcw, Share2, Star, Trash2 } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
@@ -66,12 +65,14 @@ function RenameForm({ label, title, color, onSave }: RenameFormProps) {
 
 interface NoteSheetProps {
   note: NoteDocument;
+  userId: string | null;
   actions: UseNotesResult['actions'];
+  onMessage: (message: string) => void;
   onTrash: (note: NoteDocument) => void;
   onClose: () => void;
 }
 
-export function NoteSheet({ note, actions, onTrash, onClose }: NoteSheetProps) {
+export function NoteSheet({ note, userId, actions, onMessage, onTrash, onClose }: NoteSheetProps) {
   const [mode, setMode] = useState<'menu' | 'rename' | 'share'>('menu');
   const run = (action: () => void) => () => {
     action();
@@ -79,11 +80,7 @@ export function NoteSheet({ note, actions, onTrash, onClose }: NoteSheetProps) {
   };
 
   if (mode === 'share') {
-    // ShareDialog renders in place, so it is moved out of the page to sit above the tab bar.
-    return createPortal(
-      <ShareDialog note={note} onClose={onClose} onSave={(patch) => actions.patchNote(note.id, patch)} />,
-      document.body,
-    );
+    return <ShareDialog note={note} userId={userId} onMessage={onMessage} onClose={onClose} />;
   }
   if (mode === 'rename') {
     return (

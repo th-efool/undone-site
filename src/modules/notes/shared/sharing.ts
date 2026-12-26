@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import { kanbanCardSchema, kanbanColumnSchema } from './personal-workspace/contracts';
+
+/** One request stays under the 4.5 MB our host lets through. */
+export const SHARE_LIMITS = { contentBytes: 4_300_000, pictureBytes: 4_000_000, pictureSide: 1600, pictures: 60, noteBytes: 40_000_000, previewBytes: 150_000, page: 24, notes: 500 } as const;
+
+export type NoteKind = 'canvas' | 'kanban';
+export const PICTURE_HASH = /^[0-9a-f]{64}$/;
+/** How a note points at a picture: on this device and in what is shared. */
+const PICTURE_LINK = /^asset:\/\/([0-9a-f]{64})$/;
+export const pictureIn = (link: unknown): string | null => (typeof link === 'string' && PICTURE_LINK.exec(link)?.[1]) || null;
+
+/** What a shared drawing may hold. Not `iframe`: it runs whatever is written in it. */
+export const DRAWN = ['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'image', 'embeddable', 'frame', 'magicframe'] as const;
+const webLink = (link: unknown) => (typeof link === 'string' && /^(https?:\/\/|mailto:)/i.test(link) ? link : null);
+
+const elementSchema = z.looseObject({
+  id: z.string().max(100), type: z.enum(DRAWN), x: z.number(), y: z.number(), width: z.number(), height: z.number(),
+  text: z.string().optional(), originalText: z.string().optional(), fileId: z.string().max(200).nullish(), isDeleted: z.boolean().optional(),
+}).transform(({ link, customData: _customData, ...element }) => ({ ...element, link: element.type === 'embeddable' && pictureIn(link) ? (link as string) : webLink(link) }));
+
+const cardSchema = kanbanCardSchema.omit({ assetFileIds: true, attachments: true, updatedAt: true }).transform((card) => ({ ...card, cover: pictureIn(card.cover) ? card.cover : undefined }));
+
+/** What others read of a note. Nothing that was erased, and no address a page of ours should not open. */
+export const sharedBodySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('canvas'),
+    elements: z.array(elementSchema).transform((all) => all.filter((element) => !element.isDeleted && (element.type !== 'embeddable' || element.link))),
+    background: z.string().max(40).default(''),
+    /** Which picture an image on the page shows. */
+    files: z.record(z.string().max(200), z.string().regex(PICTURE_HASH)),
+  }),
+  z.object({ kind: z.literal('kanban'), columns: z.array(kanbanColumnSchema), cards: z.array(cardSchema) }),
+]);
+export type SharedBody = z.output<typeof sharedBodySchema>;
+
+export const contentSchema = z.object({
+  /** The version this was made from. */
+  version: z.number().int().min(1),
+  /** When the note was last changed on its owner's device. */
+  editedAt: z.iso.datetime(),
+  title: z.string().max(300),
+  /** A small picture of the page, in base64. */
+  preview: z.string().max(Math.ceil(SHARE_LIMITS.previewBytes * 1.4)).nullable(),
+  body: sharedBodySchema,
+});
+export type SharedContentInput = z.input<typeof contentSchema>;
+
+export const picturesOf = (body: SharedBody): string[] => [...new Set(body.kind === 'canvas'
+  ? body.elements.flatMap((element) => (element.type === 'image' ? body.files[element.fileId ?? ''] : pictureIn(element.link)) ?? [])
+  : body.cards.flatMap((card) => pictureIn(card.cover) ?? []))];
+
+/** What its owner knows about a shared note. */
+export interface SharedState {
+  id: string;
+  noteId: string;
+  open: boolean;
+  cohorts: string[];
+  /** Cohorts whose people took it down. */
+  hidden: string[];
+  version: number;
+  editedAt: string | null;
+}
+export interface MySharing { /** The shared account: it reads, and shares nothing. */ guest?: boolean; notes: SharedState[]; cohorts: { id: string; title: string }[] }
+export type SentContent = { version: number } | { missing: string[] } | { stale: { version: number; editedAt: string | null } };
+
+export interface SharedOwner { id: string; name: string; username: string | null; image: string | null }
+export interface SharedHead { id: string; title: string; kind: NoteKind; mine: boolean; owner: SharedOwner; noteId?: string }
+export interface SharedNoteView extends SharedHead { version: number; body: SharedBody; /** The type of every picture. */ pictures: Record<string, string> }
+
+export interface ArchiveNote { id: string; title: string; kind: NoteKind; owner: SharedOwner; sharedAt: string; saves: number; mine: boolean; preview: string | null }
+export interface ArchivePage { notes: ArchiveNote[]; total: number }
+
+export const shownTitle = ({ title, kind, owner }: Pick<SharedHead, 'title' | 'kind' | 'owner'>) => title || `${owner.name}’s ${kind === 'kanban' ? 'board' : 'drawing'}`;
+export const isUntitled = (title: string) => /^(untitled( (note|board))?( copy)*)?$/i.test(title.trim());
+
+/** Its own title; without one, the first words written in it; without any, nothing. */
+export function titleOf(title: string, body: SharedBody): string {
+  if (!isUntitled(title)) return title.trim();
+  const words = body.kind === 'canvas'
+    ? body.elements.filter(({ type }) => type === 'text').sort((a, b) => a.y - b.y || a.x - b.x).map(({ originalText, text }) => originalText ?? text)
+    : [...body.cards].sort((a, b) => a.order - b.order).map((card) => card.title);
+  return words.find((text) => text?.trim())?.trim().split('\n')[0].slice(0, 80) ?? '';
+}
+
+export const sharedPath = (id: string) => `/notes/s/${encodeURIComponent(id)}`;
+export const sharedApi = (id: string) => `/api/notes/shared/${encodeURIComponent(id)}`;

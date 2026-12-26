@@ -8,6 +8,15 @@ export interface IUserChunkProgress extends Document {
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
   watchedSeconds: number;
   totalSeconds: number;
+  /** Real seconds seen. `watchedSeconds` is the piece's length once it is finished. */
+  sec?: number;
+  /** Furthest second reached, from the start of the piece. */
+  pos?: number;
+  /** Seeks backwards of 5 s or more, and the second the latest one landed on. */
+  back?: number;
+  backAt?: number;
+  /** Finished by hand, not by playing to the end. */
+  tap?: boolean;
   lastWatchedAt: Date;
   completedAt?: Date;
   bookmarked: boolean;
@@ -28,6 +37,11 @@ const UserChunkProgressSchema: Schema = new Schema({
   },
   watchedSeconds: { type: Number, default: 0 },
   totalSeconds: { type: Number, default: 0 },
+  sec: { type: Number },
+  pos: { type: Number },
+  back: { type: Number },
+  backAt: { type: Number },
+  tap: { type: Boolean },
   lastWatchedAt: { type: Date, default: Date.now },
   completedAt: { type: Date },
   bookmarked: { type: Boolean, default: false },

@@ -25,7 +25,7 @@ export type Privacy = Record<Part, Audience>;
 export const DEFAULT_PRIVACY: Privacy = { about: 'everyone', days: 'followers', badges: 'everyone', photos: 'friends', people: 'followers', here: 'friends' };
 export const PART_LABELS: Record<Part, { title: string; line: string }> = {
   about: { title: 'Ask me about', line: 'The three things you like talking about' },
-  days: { title: 'My last four weeks', line: 'The days you were in, and your streak' },
+  days: { title: 'My last four weeks', line: 'The days you were in, and your streak. “Friends” or “Only me” also keeps your learning time out of a cohort’s Hall of Fame' },
   badges: { title: 'Badges', line: 'What you have collected' },
   photos: { title: 'Group photos', line: 'The days you were in the picture together' },
   people: { title: 'Followers and following', line: 'The lists, not the numbers' },

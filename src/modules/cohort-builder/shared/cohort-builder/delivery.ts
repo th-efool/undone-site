@@ -76,6 +76,8 @@ export const deliveryCohortSchema = z.strictObject({
   audience: z.string().trim().max(500),
   dailyMinutes: z.number().int().min(1).max(1_440),
   difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']),
+  /** False when the creator picked no level: `difficulty` is then only the database default. */
+  levelSet: z.boolean(),
   learningOutcomes: z.array(z.string().trim().min(1).max(500)),
   primaryTopic: z.string().trim().min(1).max(300),
   language: z.string().trim().default('en'),
@@ -116,7 +118,6 @@ export interface ProjectDeliveryOptions {
   cohortId: string;
   contentHash: string;
   mode: 'private_activation' | 'public_publish';
-  difficulty?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
   language?: string;
 }
 
@@ -343,7 +344,7 @@ export function projectCohortToLearnerDelivery(
 
     const isVideo = Boolean(detectedVideoId);
     const videoUrl = detectedVideoId ? `https://www.youtube.com/watch?v=${detectedVideoId}` : undefined;
-    const thumbnailUrl = detectedVideoId ? `https://i.ytimg.com/vi/${detectedVideoId}/hqdefault.jpg` : undefined;
+    const thumbnailUrl = detectedVideoId ? `https://i.ytimg.com/vi/${detectedVideoId}/mqdefault.jpg` : undefined;
     const sourceUrl = videoUrl || fallbackSourceUrl;
 
     const isOrphaned = lesson.evidenceStatus === 'orphaned' ||
@@ -399,8 +400,8 @@ export function projectCohortToLearnerDelivery(
 
   const primaryTopic = workspace.title || 'General Knowledge';
   const firstVideoThumbnail = projectedLessons.find(l => l.thumbnailUrl)?.thumbnailUrl;
-  const recommendedCover = workspace.recommendations?.items?.find(i => i.coverImage)?.coverImage;
-  const coverImage = workspace.presentation?.coverImage || recommendedCover || firstVideoThumbnail || getTopicCoverImage(primaryTopic);
+  // Recommendations are other people's cohorts, so their covers are never used here.
+  const coverImage = workspace.presentation?.coverImage || firstVideoThumbnail;
 
   const seo = buildCohortSeo({ ...workspace, lessons: workspace.lessons });
 
@@ -411,11 +412,9 @@ export function projectCohortToLearnerDelivery(
     coverImage,
     audience: workspace.audience || 'Curious learners',
     dailyMinutes: workspace.dailyMinutes,
-    difficulty: options.difficulty ?? 'BEGINNER',
-    learningOutcomes: [
-      `Master core concepts of ${workspace.title || workspace.intent.slice(0, 50)}`,
-      `Complete ${projectedLessons.length} targeted learning sessions`,
-    ],
+    difficulty: workspace.presentation?.difficulty ?? 'BEGINNER',
+    levelSet: workspace.presentation?.difficulty !== undefined,
+    learningOutcomes: workspace.presentation?.learningOutcomes ?? [],
     primaryTopic,
     language: options.language ?? 'en',
     subtitle: workspace.presentation?.subtitle,

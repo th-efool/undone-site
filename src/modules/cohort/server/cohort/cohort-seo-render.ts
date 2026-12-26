@@ -4,7 +4,7 @@ import type { CohortSeo } from '@/src/modules/cohort-builder/shared/cohort-build
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 const BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one').replace(/\/$/, '');
-export const cohortUrl = (id: string, tab: 'overview' | 'questline' = 'overview') => `${BASE}/cohort/${id}/${tab}`;
+export const cohortUrl = (id: string) => `${BASE}/cohort/${id}/overview`;
 
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '\u2026');
 
@@ -17,12 +17,10 @@ export function resolveSeo(row: any, seo: CohortSeo | null) {
   };
 }
 
-export function buildCohortMetadata(row: any, seo: CohortSeo | null, tab: 'overview' | 'questline'): Metadata {
+export function buildCohortMetadata(row: any, seo: CohortSeo | null): Metadata {
   const r = resolveSeo(row, seo);
-  const url = cohortUrl(row.id, tab);
-  const suffix = tab === 'questline' ? ' - Curriculum' : '';
-  const cleanTitle = r.title.replace(/^Undone\s*[-—–]\s*/i, '').replace(/\s*\|\s*Undone$/i, '');
-  const pageTitle = `${cleanTitle}${suffix}`;
+  const url = cohortUrl(row.id);
+  const pageTitle = r.title.replace(/^Undone\s*[-—–]\s*/i, '').replace(/\s*\|\s*Undone$/i, '');
   const image = [row.coverImage ? { url: row.coverImage, width: 1200, height: 630, alt: r.ogAlt } : SHARE_IMAGE];
   return {
     title: pageTitle,
@@ -65,7 +63,7 @@ export const NOINDEX_METADATA: Metadata = {
   },
 };
 
-/** Course + BreadcrumbList + FAQPage. NEVER include aggregateRating/review (UI rating is a placeholder). */
+/** Course + BreadcrumbList + FAQPage. NEVER include aggregateRating/review (nobody rates cohorts). */
 export function buildCohortJsonLd(row: any, seo: CohortSeo | null) {
   const r = resolveSeo(row, seo);
   const lessons = (row.seasons ?? []).flatMap((s: any) => s.lessons ?? []);
@@ -80,7 +78,7 @@ export function buildCohortJsonLd(row: any, seo: CohortSeo | null) {
     inLanguage: row.language || 'en',
     keywords: r.keywords.join(', '),
     teaches: seo?.teaches?.length ? seo.teaches : undefined,
-    educationalLevel: row.difficulty ? String(row.difficulty).toLowerCase() : undefined,
+    educationalLevel: row.creationSettings?.levelSet && row.difficulty ? String(row.difficulty).toLowerCase() : undefined,
     isAccessibleForFree: true,
     provider: { '@type': 'Organization', name: 'Undone', url: BASE },
     author: row.creator?.name ? { '@type': 'Person', name: row.creator.name } : undefined,

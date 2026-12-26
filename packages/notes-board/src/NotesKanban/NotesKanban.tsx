@@ -11,6 +11,7 @@ import {
 import { ChevronDown, Plus } from 'lucide-react';
 import { AddCardRow, Composer } from './AddCard';
 import { CardEditor } from './CardEditor';
+import { CardView } from './CardView';
 import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
 import { KanbanCard } from './KanbanCard';
 import {
@@ -46,7 +47,8 @@ interface Toast {
   run: () => void;
 }
 
-export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
+/** `isReadOnly`: the board and its cards can be opened and scrolled, nothing else. */
+export function NotesKanban({ noteId, notes, isReadOnly = false }: { noteId: string; notes: any; isReadOnly?: boolean }) {
   const note = notes?.state?.notes?.find((n: any) => n.id === noteId);
   const phone = usePhone();
 
@@ -362,6 +364,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
       ref={rootRef}
       className={styles.board}
       data-dragging={drop ? '' : undefined}
+      data-readonly={isReadOnly || undefined}
       data-panel={!phone && openCard ? '' : undefined}
       onClick={(event) => {
         // The side panel leaves the board usable, so a click on empty board closes it.
@@ -388,16 +391,16 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
                 data-tab={column.id}
                 data-target={drop?.column === column.id || undefined}
                 aria-current={current || undefined}
-                aria-haspopup={current ? 'dialog' : undefined}
+                aria-haspopup={current && !isReadOnly ? 'dialog' : undefined}
                 onClick={() =>
-                  current
+                  current && !isReadOnly
                     ? setSheetColumn({ id: column.id, isNew: false })
                     : showColumn(index - visible)
                 }
               >
                 <span>{column.label}</span>
                 <small>{cards.filter((card) => card.column === column.id).length || ''}</small>
-                {current && (
+                {current && !isReadOnly && (
                   <ChevronDown
                     size={16}
                     aria-label="Column options"
@@ -406,18 +409,20 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
               </button>
             );
           })}
-          <button
-            type="button"
-            aria-label="Add column"
-            onClick={addColumn}
-          >
-            <Plus
-              size={20}
-              aria-hidden="true"
-            />
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              aria-label="Add column"
+              onClick={addColumn}
+            >
+              <Plus
+                size={20}
+                aria-hidden="true"
+              />
+            </button>
+          )}
         </nav>
-      ) : (
+      ) : isReadOnly ? null : (
         <h2 className={styles.boardTitle}>{note?.title || 'Untitled'}</h2>
       )}
 
@@ -472,19 +477,21 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
                       onDone={() => setRenaming(null)}
                     />
                   ) : (
-                    <h3 onDoubleClick={() => setRenaming(column.id)}>
+                    <h3 onDoubleClick={isReadOnly ? undefined : () => setRenaming(column.id)}>
                       <span>{column.label}</span>
                       <small>{list.length || ''}</small>
                     </h3>
                   )}
-                  <ColumnMenu
-                    column={column}
-                    index={index}
-                    count={columns.length}
-                    actions={actions}
-                    onRename={() => setRenaming(column.id)}
-                    onCollapse={() => setCollapsed((prev) => new Set(prev).add(column.id))}
-                  />
+                  {!isReadOnly && (
+                    <ColumnMenu
+                      column={column}
+                      index={index}
+                      count={columns.length}
+                      actions={actions}
+                      onRename={() => setRenaming(column.id)}
+                      onCollapse={() => setCollapsed((prev) => new Set(prev).add(column.id))}
+                    />
+                  )}
                 </header>
               )}
               <ul
@@ -499,21 +506,21 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
                       open={!phone && openCard?.id === card.id}
                       lifted={drop?.id === String(card.id)}
                       onOpen={open}
-                      onPointerDown={startDrag}
-                      onKeyDown={onCardKeyDown}
+                      onPointerDown={isReadOnly ? undefined : startDrag}
+                      onKeyDown={isReadOnly ? undefined : onCardKeyDown}
                     />
                   </Fragment>
                 ))}
                 {drop?.column === column.id && drop.before === null && slot}
                 {phone && !list.length && !drop && (
                   <li className={styles.empty}>
-                    {cards.length
+                    {cards.length || isReadOnly
                       ? 'Nothing here yet.'
                       : 'What needs doing? Add your first card below.'}
                   </li>
                 )}
               </ul>
-              {!phone && (
+              {!phone && !isReadOnly && (
                 <AddCardRow
                   column={column.label}
                   onAdd={(title) => addCard(column.id, title)}
@@ -522,7 +529,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
             </section>
           );
         })}
-        {!phone && (
+        {!phone && !isReadOnly && (
           <button
             type="button"
             className={styles.addColumn}
@@ -537,7 +544,7 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
         )}
       </div>
 
-      {phone && (
+      {phone && !isReadOnly && (
         <Composer
           column={shown.label}
           onAdd={(title) => addCard(shown.id, title)}
@@ -568,7 +575,15 @@ export function NotesKanban({ noteId, notes }: { noteId: string; notes: any }) {
         </div>
       )}
 
-      {openCard && editing && (
+      {openCard && editing && isReadOnly && (
+        <CardView
+          key={openCard.id}
+          card={editing}
+          phone={phone}
+          onClose={closeCard}
+        />
+      )}
+      {openCard && editing && !isReadOnly && (
         <CardEditor
           key={openCard.id}
           card={editing}

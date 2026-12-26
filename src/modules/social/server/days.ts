@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import type { Ended } from '@/src/modules/social/shared/contracts';
 import { GEMS, dayIn, learn, minuteIn, settle, type Day, type Keep, type Step } from '@/src/modules/social/shared/rules';
 import { checkBadgesLater } from './badges';
 import { changeBetween, readyPresents, refreshPromise } from './cards';
@@ -35,6 +36,8 @@ interface Did {
   cohortId?: string;
   /** That was the last piece of the cohort. */
   finished?: boolean;
+  /** Seasons that are complete with it. */
+  seasons?: string[];
 }
 export interface Counted {
   userId: string;
@@ -44,6 +47,8 @@ export interface Counted {
   /** Promises that moved, and those both have now kept. */
   moved: string[];
   kept: string[];
+  /** What came to its end just now, for the first time. */
+  ended: Ended | null;
 }
 
 /** Adds to an open day: the streak, gems, promises, moments, and the place in the photo. `thank` follows once the transaction is through. */
@@ -67,13 +72,19 @@ export async function countDay(tx: Tx, userId: string, { profile, today, day: wa
   if (step.wonBack) moments.push({ kind: 'WON_BACK', key: `WON_BACK:${today}`, data: { days: step.wonBack } });
   if (step.bigDay) moments.push({ kind: 'BIG_DAY', key: `BIG_DAY:${today}`, data: { minutes: Math.round(step.day.seconds / 60) } });
   if (did.finished) moments.push({ kind: 'FINISHED', key: `FINISHED:${did.cohortId}`, data: { cohortId: did.cohortId! } });
-  await addMoments(tx, userId, moments);
+  const seasonKey = (seasonId: string) => `SEASON:${did.cohortId}:${seasonId}`;
+  for (const seasonId of did.seasons ?? []) moments.push({ kind: 'SEASON', key: seasonKey(seasonId), data: { cohortId: did.cohortId!, seasonId } });
+  const added = await addMoments(tx, userId, moments);
+  const cohort = !!did.finished && added.includes(`FINISHED:${did.cohortId}`);
+  const seasonId = did.seasons?.find((id) => added.includes(seasonKey(id)));
+  // A cohort that was complete before stays that way, even when a piece was added since.
+  const ended = (did.finished && !cohort) || !(cohort || seasonId) ? null : { ...(seasonId && { seasonId }), ...(cohort && { cohort }) };
 
   const nudges = step.justDone
     ? await tx.nudge.updateManyAndReturn({ where: { toId: userId, day: today, kind: 'NUDGE', answeredAt: null }, data: { answeredAt: now }, select: { id: true, fromId: true } })
     : [];
   await addGems(tx, userId, nudges.map(({ id }) => ({ reason: 'nudge', ref: id, amount: GEMS.nudge })));
-  return { userId, step, nudges, ...await countPledges(tx, { userId, today, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
+  return { userId, step, nudges, ended, ...await countPledges(tx, { userId, today, finished: did.finished, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
 }
 
 /** Sitting in a study room for this long gets you into the day's photo. */
@@ -88,7 +99,7 @@ export async function showUp(tx: Tx, userId: string, from: number, to: number): 
 }
 
 /** Moves this person's open pledges on. */
-async function countPledges(tx: Tx, now: { userId: string; today: string; seconds: number; pieces: number; cohortId?: string }) {
+async function countPledges(tx: Tx, now: { userId: string; today: string; seconds: number; pieces: number; cohortId?: string; finished?: boolean }) {
   const open = await tx.pledgeMember.findMany({
     where: { userId: now.userId, completedAt: null, pledge: { status: 'ACTIVE', endsAt: { gt: new Date() } } }, include: { pledge: true },
   });
@@ -96,7 +107,7 @@ async function countPledges(tx: Tx, now: { userId: string; today: string; second
   const kept: string[] = [];
   for (const { pledge, ...mine } of open) {
     const more = pledge.kind === 'COHORT'
-      ? (pledge.cohortId === now.cohortId ? now.pieces : 0)
+      ? (pledge.cohortId === now.cohortId ? (now.finished ? mine.target : now.pieces) : 0)
       : mine.lastDay !== now.today && now.seconds >= (pledge.minutes ?? 0) * 60 ? 1 : 0;
     if (!more) continue;
     moved.push(pledge.id);

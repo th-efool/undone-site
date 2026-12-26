@@ -14,6 +14,7 @@ import {
   RoomQuotaExceededError,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { openRoomOf } from '@/src/modules/studyroom/shared/studyroom/openRooms';
+import { doorsAt } from '@/src/modules/studyroom/shared/events/contracts';
 import { roleCan, outranks, effectiveRoomRole, type RoomAction } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 export interface RoomEntity {
@@ -27,6 +28,9 @@ export interface RoomEntity {
   capacity: number;
   revision: number;
   inviteCode?: string | null;
+  /** Both set: a cohort event. */
+  startsAt?: Date | null;
+  endsAt?: Date | null;
 }
 
 export interface UserContext {
@@ -228,7 +232,8 @@ export const studyroomPolicy = {
       return { eligible: false, reason: 'DRAFT_RESTRICTED' };
     }
 
-    if (status === 'CLOSED' || status === 'ARCHIVED') {
+    const over = Boolean(room.endsAt && room.endsAt <= new Date());
+    if ((status === 'CLOSED' && !over) || status === 'ARCHIVED') {
       return { eligible: false, reason: 'ROOM_CLOSED' };
     }
 
@@ -305,6 +310,20 @@ export const studyroomPolicy = {
           reason: 'ENROLLMENT_REQUIRED',
           details: { cohortId: room.cohortId },
         };
+      }
+    }
+
+    // 3b. Events: closed to newcomers before the doors open and once the time is up; whoever is inside stays
+    if (room.startsAt && room.endsAt) {
+      if (room.ownerId && room.ownerId !== userId && (await client.userBlock.count({
+        where: { OR: [{ blockerId: userId, blockedId: room.ownerId }, { blockerId: room.ownerId, blockedId: userId }] },
+      }))) {
+        // Looks like a room that does not exist, as in the list of events.
+        return { eligible: false, reason: 'ENROLLMENT_REQUIRED' };
+      }
+      if (over && (!hasActiveLease || status === 'CLOSED')) return { eligible: false, reason: 'EVENT_OVER' };
+      if (!hasActiveLease && doorsAt(room.startsAt) > now) {
+        return { eligible: false, reason: 'EVENT_NOT_OPEN', details: { opensAt: doorsAt(room.startsAt).toISOString() } };
       }
     }
 

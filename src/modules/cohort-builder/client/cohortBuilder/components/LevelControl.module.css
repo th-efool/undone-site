@@ -1,0 +1,12 @@
+/* A pacing-chip shaped select, so the level sits with the other cohort facts. */
+.level { margin-top: 8px; font-size: 13px; font-weight: 600; color: #0b1a52; }
+.level label { display: inline-flex; align-items: center; gap: 8px; }
+.level select { min-height: 32px; padding: 4px 11px; border: 1px solid #e4ddd0; border-radius: 999px; background: #fffdf9; color: inherit; font: inherit; cursor: pointer; }
+.level select:disabled { opacity: .6; cursor: progress; }
+.level p { margin: 6px 0 0; color: #b3261e; }
+
+@media (max-width: 768px) {
+  .level { font-size: 14px; color: var(--creation-ink); }
+  .level select { min-height: 44px; padding: 5px 14px; border-color: var(--creation-line); background: var(--creation-paper); font-size: 16px; }
+  .level p { color: inherit; }
+}
