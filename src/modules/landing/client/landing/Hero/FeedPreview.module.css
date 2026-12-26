@@ -1,31 +1,74 @@
-/* Four long things cut into pieces, and the player the chosen piece lands in. Sizes are in --u, the player's own in --p. */
+/* Four framed pictures cut into pieces, and the player the chosen piece lands in. Sizes are in --u, the player's own in --p. */
 .preview { --w: calc(174 * var(--u)); --g: calc(4 * var(--u)); --p: calc(0.832 * var(--u)); position: relative; font-family: var(--font-manrope-next), sans-serif; text-align: left; }
 .preview :is(p, h3, h4) { margin: 0; }
 .preview svg { flex: none; width: calc(20 * var(--p)); height: calc(20 * var(--p)); }
 .preview [data-clip='piano'] { background-image: image-set(url('/images/landing/hero/piano.avif') type('image/avif'), url('/images/landing/hero/piano.webp') type('image/webp')); }
 .preview [data-clip='bridge'] { background-image: image-set(url('/images/landing/hero/bridge.avif') type('image/avif'), url('/images/landing/hero/bridge.webp') type('image/webp')); }
+.preview [data-clip='market'] { background-image: image-set(url('/images/landing/hero/market.avif') type('image/avif'), url('/images/landing/hero/market.webp') type('image/webp')); }
 .preview [data-clip='coffee'] { background-image: image-set(url('/images/landing/hero/coffee.avif') type('image/avif'), url('/images/landing/hero/coffee.webp') type('image/webp')); }
 
-/* ---------- the long things ---------- */
-.sources { display: flex; justify-content: space-between; }
-.source { box-sizing: border-box; width: calc(196 * var(--u)); height: calc(98 * var(--u)); padding: calc(10 * var(--u)) calc(11 * var(--u)); border-radius: calc(12 * var(--u)); background: #fffdf7; color: #17171c; box-shadow: 0 10px 22px rgb(0 0 0 / 26%); }
-.source small { display: block; color: #5f5c57; font-size: calc(12.5 * var(--u)); font-weight: 600; line-height: 1.3; white-space: nowrap; }
-.source small b { font-weight: inherit; }
-.source strong { display: block; margin: calc(2 * var(--u)) 0 calc(8 * var(--u)); overflow: hidden; font-size: calc(14 * var(--u)); font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-/* Here, not on .preview: the number of pieces (--n) is only known from these two down. */
-.strip, .drop { --pw: calc((var(--w) - var(--g) * (var(--n) - 1)) / var(--n)); }
-.strip { display: flex; gap: var(--g); height: calc(38 * var(--u)); }
-.strip i { position: relative; width: var(--pw); height: 100%; overflow: hidden; border-radius: calc(4 * var(--u)); background-color: #ece5d6; background-position: calc(var(--i) * -1 * (var(--pw) + var(--g))) 45%; background-size: var(--w) auto; transition: translate 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
-.strip u { position: absolute; top: calc(2 * var(--u)); left: calc(3 * var(--u) - var(--i) * (var(--pw) + var(--g))); width: calc(var(--w) - 6 * var(--u)); color: #3b372f; font: 500 calc(7.5 * var(--u))/1.2 var(--font-lora), serif; text-decoration: none; }
-.strip i[data-lit] { z-index: 3; outline: calc(3 * var(--u)) solid #f5b32f; translate: 0 calc(16 * var(--u)); box-shadow: 0 8px 14px rgb(0 0 0 / 35%); }
+/* ---------- the four things: whole pictures side by side, then cut, then small enough to have at hand ---------- */
+/* Big, a card is --big times its small self, --across and --down apart. --top: where its picture starts then. --t: see fly(). */
+.preview { --pitch: calc(212 * var(--u)); --pad: calc(11 * var(--u)); --head: calc(52 * var(--u)); --small: calc(98 * var(--u)); --t: 0.31; --tall: calc((var(--w) + var(--g)) * 9 / 16); --glide: cubic-bezier(0.65, 0, 0.15, 1);
+  --big: 2.05; --across: calc(420 * var(--u)); --down: calc(331 * var(--u)); --from: 0px; --top: calc(46.5 * var(--u)); --label: 0.85; }
+.source { position: absolute; top: 0; left: calc(var(--c) * var(--pitch)); box-sizing: border-box; width: calc(var(--w) + 2 * var(--pad)); height: var(--small); transform-origin: 0 0; transition: transform 0.75s var(--glide) calc(var(--c) * 30ms); --s: calc((var(--w) + var(--g)) / var(--n)); }
+.source::before { content: ''; position: absolute; inset: 0 0 auto; height: 100%; border-radius: calc(12 * var(--u)); background: #fffdf7; box-shadow: 0 10px 22px rgb(0 0 0 / 26%); transition: height 0.75s var(--glide) calc(var(--c) * 30ms), border-radius 0.75s; }
+.name { position: absolute; top: calc(10 * var(--u)); left: var(--pad); max-width: var(--w); color: #17171c; transform-origin: 0 0; transition: transform 0.75s var(--glide) calc(var(--c) * 30ms); }
+.name small { display: block; color: #5f5c57; font-size: calc(12.5 * var(--u)); font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.name small b { font-weight: inherit; }
+.name strong { display: block; margin-top: calc(2 * var(--u)); overflow: hidden; font-size: calc(14 * var(--u)); font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 
-.drop { --x: calc(var(--c) * 212 * var(--u) + 11 * var(--u) + var(--i) * (var(--pw) + var(--g)) + var(--pw) / 2); position: absolute; z-index: 5; top: 0; left: 0; }
-.drop i { position: absolute; top: calc(110 * var(--u)); left: var(--x); width: calc(3 * var(--u)); height: calc(30 * var(--u)); background: #f5b32f; translate: -50% 0; transform-origin: top; animation: fall 0.4s ease-out 0.15s backwards; }
-.drop b { position: absolute; top: calc(138 * var(--u)); left: clamp(116 * var(--u), var(--x), 762 * var(--u)); padding: calc(7 * var(--u)) calc(14 * var(--u)); border-radius: 99px; background: #f5b32f; color: #17171c; font-size: calc(14 * var(--u)); font-weight: 800; line-height: 1.2; white-space: nowrap; translate: -50% -50%; animation: show 0.5s ease 0.3s backwards; }
+/* A piece is as wide as itself and the gap after it, so that closing the gaps makes the picture whole again.
+   It reaches 1px under the next one, or hairlines would show between them. */
+.strip { position: absolute; top: calc(var(--head) - var(--t) * var(--tall)); left: var(--pad); display: flex; width: calc(var(--w) + var(--g)); height: var(--tall); transition: transform 0.75s var(--glide) calc(var(--c) * 30ms); }
+.strip i { flex: none; width: calc(var(--s) + 1px); margin-right: -1px; height: 100%; background-position: calc(var(--i) * -1 * var(--s)) 0; background-size: calc(var(--w) + var(--g)) 100%; clip-path: inset(calc(var(--t) * 100%) calc(var(--g) + 1px) calc(var(--t) * 100%) 0 round calc(3 * var(--u))); filter: opacity(0.5); transition: clip-path 0.75s var(--glide) calc(var(--c) * 30ms), filter 0.6s, translate 0.5s; }
+.strip i[data-done], :is([data-act='pile'], [data-act='cut']) .strip i { filter: none; }
+.strip i[data-out] { background: #f5b32f; filter: none; transition: none; }
+
+[data-big] .source { transform: translate(calc(var(--from) + var(--col) * var(--across) - var(--c) * var(--pitch)), calc(var(--line) * var(--down))) scale(var(--big)); }
+[data-big] .source::before { height: calc(var(--top) + var(--tall) + 9 * var(--u)); border-radius: calc(7 * var(--u)); }
+[data-big] .name { max-width: calc(var(--w) / var(--label)); transform: scale(var(--label)); }
+[data-big] .strip { transform: translate(calc(var(--g) / -2), calc(var(--top) - var(--head) + var(--t) * var(--tall))); }
+[data-big] .strip i { clip-path: inset(0 calc(var(--g) + 1px) 0 0 round calc(1.5 * var(--u))); }
+.preview[data-big]:not([data-cut]) .strip i { clip-path: inset(0 0 0 0 round 0); }
+
+/* They are dealt onto the wall, one after another. */
+[data-act='pile'] .source { animation: deal 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--c) * 110ms + 60ms) backwards; }
+[data-wait] .source { translate: 90vw 20vh; animation: none; }
+[data-act='clear'] .source { translate: -120vw 0; transition: translate 0.5s cubic-bezier(0.6, 0, 0.9, 0.5) calc(var(--col) * 50ms); }
+@keyframes deal { from { translate: 90vw 20vh; rotate: 14deg; } }
+
+/* One line of light goes across, and behind it they spring apart. */
+.blade { position: absolute; z-index: 6; top: calc(-10 * var(--u)); left: var(--from); width: calc(3 * var(--u)); height: calc(var(--down) + (var(--top) + var(--tall) + 9 * var(--u)) * var(--big) + 20 * var(--u)); border-radius: 9px; background: #f5b32f; box-shadow: 0 0 calc(22 * var(--u)) calc(5 * var(--u)) rgb(245 179 47 / 65%); opacity: 0; }
+[data-act='cut'] .blade { animation: cut 0.85s linear 0.05s both; }
+@keyframes cut { from { opacity: 0; transform: none; } 5%, 95% { opacity: 1; } to { opacity: 0; transform: translateX(calc(var(--across) + (var(--w) + 2 * var(--pad)) * var(--big))); } }
+[data-act='cut'] .strip i { --hit: calc(50ms + (var(--col) * 0.51 + 0.02 + (var(--i) + 1) / var(--n) * 0.45) * 850ms); translate: 0 calc(-2 * var(--u)); transition: clip-path 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) var(--hit), translate 0.45s cubic-bezier(0.2, 2.2, 0.4, 1) var(--hit); }
+[data-act='cut'] .strip i:nth-child(even) { translate: 0 calc(3 * var(--u)); }
+
+/* Bit by bit the rest gets its colour too. Then the gaps close. */
+[data-act='sum'] .strip i { transition: filter 0.4s calc(var(--late) * 65ms); }
+[data-act='whole'] .strip i { transition: clip-path 0.45s var(--glide) calc(var(--c) * 110ms); }
+.finished { position: absolute; top: calc(var(--top) + var(--tall) - 27 * var(--u)); right: calc(16 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(3.5 * var(--u)); box-sizing: border-box; height: calc(19 * var(--u)); padding: 0 calc(9 * var(--u)); border-radius: 99px; background: #f5b32f; color: #17171c; font-size: calc(8 * var(--u)); font-weight: 800; opacity: 0; scale: 1.7; }
+.preview .finished svg { width: calc(9 * var(--u)); height: calc(9 * var(--u)); stroke-width: 3.5; }
+:is([data-act='whole'], [data-act='clear']) .finished { opacity: 1; scale: 1; }
+[data-act='whole'] .finished { transition: opacity 0.12s calc(var(--c) * 110ms + 380ms), scale 0.3s cubic-bezier(0.3, 0, 0.2, 1) calc(var(--c) * 110ms + 380ms); }
+
+.drop { --s: calc((var(--w) + var(--g)) / var(--n)); --x: calc(var(--c) * var(--pitch) + var(--pad) + (var(--i) + 0.5) * var(--s) - var(--g) / 2); position: absolute; z-index: 5; top: 0; left: 0; transition: opacity 0.3s; }
+.drop i { position: absolute; top: calc(92 * var(--u)); left: var(--x); width: calc(3 * var(--u)); height: calc(46 * var(--u)); background: #f5b32f; translate: -50% 0; transform-origin: top; animation: fall 0.25s ease-out 0.3s backwards; }
+.drop b { position: absolute; top: calc(138 * var(--u)); left: clamp(116 * var(--u), var(--x), 716 * var(--u)); padding: calc(7 * var(--u)) calc(14 * var(--u)); border-radius: 99px; background: #f5b32f; color: #17171c; font-size: calc(14 * var(--u)); font-weight: 800; line-height: 1.2; white-space: nowrap; translate: -50% -50%; animation: show 0.2s ease 0.45s backwards; }
+[data-act='back'] .drop { opacity: 0; }
 
 /* ---------- the feed ---------- */
-.player { position: relative; box-sizing: border-box; width: calc(1000 * var(--p)); height: calc(652 * var(--p)); margin-top: calc(54 * var(--u)); overflow: hidden; border-radius: calc(28 * var(--p)); background: #000; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 30px 60px rgb(0 0 0 / 45%); }
-.lesson { position: absolute; inset: 0; animation: show 0.7s ease; }
+.player { position: relative; box-sizing: border-box; width: calc(1000 * var(--p)); height: calc(652 * var(--p)); margin-top: calc(152 * var(--u)); border-radius: calc(28 * var(--p)); color: #fff; }
+/* The feed is only there while the day goes by. */
+.player { transition: opacity 0.35s, scale 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+:is([data-big], [data-act='fold']) .player { opacity: 0; scale: 0.96; transition: opacity 0.25s, scale 0.25s; }
+.sides { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 30px 60px rgb(0 0 0 / 45%); }
+.lesson { position: absolute; inset: 0; animation: show 0.3s ease 0.35s backwards; transition: opacity 0.25s; }
+[data-act='back'] .lesson { opacity: 0; }
+/* Between two pieces the empty player steps aside, so the next part of the day shows instead of a black box. */
+.player > :is(.sides, .rail) { transition: opacity 0.3s ease 0.15s; }
+[data-act='back'] .player > :is(.sides, .rail) { opacity: 0; transition: opacity 0.2s; }
 .neighbour { position: absolute; top: calc(150 * var(--p)); left: calc(-690 * var(--p)); width: calc(780 * var(--p)); height: calc(390 * var(--p)); border-radius: calc(24 * var(--p)); background-position: center; background-size: cover; filter: blur(calc(7 * var(--p))) brightness(0.42); }
 .neighbour + .neighbour { right: calc(-690 * var(--p)); left: auto; }
 .caps { position: absolute; top: calc(22 * var(--p)); right: 0; left: 0; display: flex; justify-content: center; gap: calc(6 * var(--p)); }
@@ -49,20 +92,67 @@
 .show p { color: #a9b2c3; font-size: calc(14 * var(--p)); font-weight: 500; line-height: 1.35; }
 .show b { display: block; color: #fff; font-size: calc(16 * var(--p)); font-weight: 700; }
 
-.film { position: absolute; top: calc(112 * var(--p)); right: calc(110 * var(--p)); left: calc(110 * var(--p)); height: calc(468 * var(--p)); overflow: hidden; border: 1px solid rgb(255 255 255 / 16%); border-radius: calc(24 * var(--p)); background-position: 50% 45%; background-size: cover; }
-.film p { position: absolute; bottom: calc(22 * var(--p)); left: 50%; width: max-content; max-width: 90%; padding: calc(9 * var(--p)) calc(16 * var(--p)); border-radius: calc(7 * var(--p)); background: rgb(8 8 8 / 82%); font-size: calc(21 * var(--p)); font-weight: 600; line-height: 1.3; text-align: center; translate: -50% 0; }
-.film i { position: absolute; bottom: 0; left: 0; height: calc(4 * var(--p)); background: #5430ff; }
+.film { position: absolute; top: calc(112 * var(--p)); right: calc(110 * var(--p)); left: calc(110 * var(--p)); height: calc(468 * var(--p)); overflow: hidden; border-radius: calc(24 * var(--p)); transform-origin: 0 0; will-change: transform, clip-path; }
+.art, .acting { position: absolute; inset: 0; }
+.art { background-position: 50% 50%; background-size: cover; }
+/* The camera leans in, slowly, for as long as it plays. */
+[data-act='play'] [data-film='watch'] .art { animation: lean var(--ms) linear both; }
+[data-act='back'] [data-film='watch'] .art { animation: leanBack 0.4s ease both; }
+@keyframes lean { to { scale: 1.07; } }
+@keyframes leanBack { from { scale: 1.07; } }
+/* What you read or hear came out of the page; the page itself steps back. */
+.film[data-film='read'] { transition: opacity 0.35s; }
+[data-act='play'] .film[data-film='read'] { opacity: 0; transition: opacity 0.35s; }
+.film p { opacity: 0; position: absolute; bottom: calc(22 * var(--p)); left: 50%; width: max-content; max-width: 90%; padding: calc(9 * var(--p)) calc(16 * var(--p)); border-radius: calc(7 * var(--p)); background: rgb(8 8 8 / 82%); font-size: calc(21 * var(--p)); font-weight: 600; line-height: 1.3; text-align: center; translate: -50% 0; }
+[data-act='play'] .film p { animation: say calc(var(--ms) / 2) ease calc(var(--i) * var(--ms) / 2) both; }
+@keyframes say { 0%, 100% { opacity: 0; } 8%, 93% { opacity: 1; } }
+.progress { position: absolute; left: 0; width: 100%; background: #5430ff; transform: scaleX(0.04); transform-origin: 0 0; }
+.film .progress { bottom: 0; height: calc(5 * var(--p)); }
+.readDock .progress { top: 0; height: calc(3 * var(--p)); }
+[data-act='play'] .progress { animation: run var(--ms) linear both; }
+[data-act='back'] .progress { transform: none; }
+@keyframes run { from { transform: scaleX(0.04); } to { transform: none; } }
+
+/* Three notes climb, a wait, the last one lands and goes through you. */
+.preview .acting { width: 100%; height: 100%; }
+.acting path[data-key] { fill: #ffb31f; mix-blend-mode: multiply; opacity: 0; }
+[data-act='play'] .acting [data-key] { animation: note 0.7s ease-out backwards; }
+[data-act='play'] .acting [data-key='1'] { animation-delay: calc(var(--ms) * 0.05); }
+[data-act='play'] .acting [data-key='2'] { animation-delay: calc(var(--ms) * 0.14); }
+[data-act='play'] .acting [data-key='3'] { animation-delay: calc(var(--ms) * 0.23); }
+[data-act='play'] .acting [data-key='4'] { animation: note 1.4s ease-out calc(var(--ms) * 0.54) backwards; }
+@keyframes note { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.acting circle { fill: none; stroke: #ffd98a; stroke-width: 5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+[data-act='play'] .acting circle { animation: shiver 1.4s ease-out calc(var(--ms) * 0.55 + var(--i) * 150ms) backwards; }
+@keyframes shiver { from { opacity: 0.95; scale: 0.05; } to { opacity: 0; scale: 1; } }
+
+/* The road, what it hangs from, and where the weight ends up. */
+.acting path[data-part] { fill: none; stroke: #ffc02e; stroke-width: 13; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 9px #ff9d00); opacity: 0; }
+.acting path[data-part='tower'] { stroke-width: 26; }
+.acting path[data-part='hang'] { stroke-width: 8; }
+[data-act='play'] .acting path[data-part] { animation: draw var(--long, 0.8s) cubic-bezier(0.4, 0, 0.3, 1) var(--from) both; }
+.acting path[data-part='road'] { --from: calc(var(--ms) * 0.02); }
+.acting path[data-part='hang'] { --long: 0.4s; --from: calc(var(--ms) * 0.16 + var(--i) * 55ms); }
+.acting path[data-part='cable'] { --from: calc(var(--ms) * 0.32); }
+.acting path[data-part='tower'] { --long: 0.8s; --from: calc(var(--ms) * 0.56); }
+@keyframes draw { from { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+[data-act='back'] .acting { opacity: 0; transition: opacity 0.35s; }
 .dock, .readDock { position: absolute; bottom: calc(12 * var(--p)); left: 50%; display: flex; gap: calc(10 * var(--p)); translate: -50% 0; }
 .dock span, .readDock span { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--p)); box-sizing: border-box; min-width: calc(58 * var(--p)); height: calc(42 * var(--p)); padding: 0 calc(14 * var(--p)); border: 1px solid rgb(255 255 255 / 18%); border-radius: 99px; background: #000; font-size: calc(14 * var(--p)); font-weight: 600; white-space: nowrap; }
 .dock .wedge { width: calc(66 * var(--p)); height: calc(16 * var(--p)); fill: rgb(255 255 255 / 16%); }
 .wedge path + path { fill: #5430ff; }
 
-.page { position: absolute; top: calc(136 * var(--p)); right: calc(172 * var(--p)); bottom: calc(80 * var(--p)); left: calc(172 * var(--p)); overflow: hidden; padding: 0 calc(8 * var(--p)); color: #d2d2da; font: 400 calc(22 * var(--p))/1.62 var(--font-lora), serif; }
+.page { opacity: 0; transition: opacity 0.35s; position: absolute; top: calc(136 * var(--p)); right: calc(172 * var(--p)); bottom: calc(80 * var(--p)); left: calc(172 * var(--p)); overflow: hidden; padding: 0 calc(8 * var(--p)); color: #d2d2da; font: 400 calc(22 * var(--p))/1.62 var(--font-lora), serif; }
 .page h4 { margin-bottom: calc(20 * var(--p)); color: #fff; font: 600 calc(39 * var(--p))/1.18 var(--font-lora), serif; }
 .page p { margin-bottom: calc(20 * var(--p)); }
-.page mark { margin: 0 -0.25em; padding: 0.16em 0.25em; border-radius: 5px; background: rgb(167 139 250 / 24%); color: #fff; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.page mark { padding: 0.12em 0; border-radius: 5px; background: linear-gradient(rgb(167 139 250 / 38%), rgb(167 139 250 / 38%)) no-repeat 0 0 / 0 100%; color: inherit; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
+[data-act='play'] .page { opacity: 1; transition: opacity 0.35s; }
+/* Somebody reads down the page, or it is read to them, line by line. */
+[data-act='play'] .page:not([data-aloud]) > div { animation: scroll var(--ms) cubic-bezier(0.4, 0, 0.6, 1) both; }
+@keyframes scroll { 12% { transform: none; } 100% { transform: translateY(-16%); } }
+[data-act='play'] .page[data-aloud] mark { animation: aloud calc(var(--ms) * 0.47) linear calc(var(--ms) * (0.04 + var(--i) * 0.48)) both; }
+@keyframes aloud { from { background-size: 0 100%; } to { background-size: 100% 100%; color: #fff; } }
 .readDock { gap: calc(8 * var(--p)); padding: calc(6 * var(--p)) calc(8 * var(--p)); overflow: hidden; border: 1px solid rgb(255 255 255 / 10%); border-radius: 99px; background: #141416; color: #d6d6de; }
-.readDock i { position: absolute; top: 0; left: 0; height: calc(3 * var(--p)); background: #5430ff; }
 .readDock span { min-width: calc(40 * var(--p)); height: calc(40 * var(--p)); padding: 0 calc(12 * var(--p)); border: 0; background: none; font-size: calc(15 * var(--p)); }
 .readDock span[data-on='true'] { background: #5430ff; color: #fff; }
 .readDock span[data-on='true'] svg { width: calc(14 * var(--p)); height: calc(14 * var(--p)); }
@@ -72,18 +162,16 @@
 
 /* ---------- in the hand: the same feed, still wide, only what fits ---------- */
 @media (max-aspect-ratio: 11/10) {
-  .preview { --w: calc(70 * var(--u)); --g: calc(3 * var(--u)); --p: var(--u); display: flex; flex-direction: column; }
-  .source { width: calc(84 * var(--u)); height: calc(66 * var(--u)); padding: calc(6 * var(--u)) calc(7 * var(--u)); border-radius: calc(9 * var(--u)); }
-  .source small { margin-bottom: calc(5 * var(--u)); color: #17171c; font-size: calc(14 * var(--u)); font-weight: 700; }
-  .source small span, .source strong { display: none; }
-  .strip { height: calc(30 * var(--u)); }
-  .strip i { border-radius: calc(3 * var(--u)); }
-  .strip u { font-size: calc(6 * var(--u)); }
-  .strip i[data-lit] { outline-width: calc(2.5 * var(--u)); translate: 0 calc(9 * var(--u)); }
-  .drop { --x: calc(var(--c) * 91.33 * var(--u) + 7 * var(--u) + var(--i) * (var(--pw) + var(--g)) + var(--pw) / 2); }
-  .drop i { top: calc(70 * var(--u)); height: calc(16 * var(--u)); }
+  .preview { --w: calc(70 * var(--u)); --g: calc(3 * var(--u)); --p: var(--u); --pitch: calc(91.33 * var(--u)); --pad: calc(7 * var(--u)); --head: calc(29 * var(--u)); --small: calc(66 * var(--u)); --t: 0.134; --big: 2.07; --across: calc(184 * var(--u)); --down: calc(166 * var(--u)); --top: calc(27 * var(--u)); --label: 0.5; display: flex; flex-direction: column; }
+  .source::before { border-radius: calc(9 * var(--u)); }
+  .name { top: calc(6 * var(--u)); }
+  .name small { color: #17171c; font-size: calc(14 * var(--u)); font-weight: 700; }
+  .name strong { font-size: calc(12.4 * var(--u)); }
+  .preview:not([data-big]) :is(.name strong, .name span) { display: none; }
+  .finished { top: calc(var(--top) + var(--tall) - 19 * var(--u)); right: calc(9 * var(--u)); height: calc(15 * var(--u)); padding: 0 calc(6 * var(--u)); font-size: calc(7 * var(--u)); }
+  .drop i { top: calc(62 * var(--u)); height: calc(20 * var(--u)); }
   .drop b { top: calc(92 * var(--u)); left: clamp(82 * var(--u), var(--x), 274 * var(--u)); padding: calc(5 * var(--u)) calc(12 * var(--u)); }
-  .player { flex: 1; width: 100%; height: auto; min-height: 0; margin-top: calc(32 * var(--u)); border-radius: calc(20 * var(--u)); }
+  .player { flex: 1; width: 100%; height: auto; min-height: 0; margin-top: calc(98 * var(--u)); border-radius: calc(20 * var(--u)); }
   .neighbour, .caps, .rail, .head hr, .show, .page h4 { display: none; }
   .head { top: calc(20 * var(--u)); right: calc(14 * var(--u)); left: calc(14 * var(--u)); justify-content: flex-start; }
   .what { text-align: left; }
@@ -91,7 +179,7 @@
   .what p { justify-content: flex-start; gap: calc(7 * var(--u)); font-size: calc(14 * var(--u)); }
   .film { top: calc(70 * var(--u)); right: calc(10 * var(--u)); bottom: calc(52 * var(--u)); left: calc(10 * var(--u)); height: auto; border-radius: calc(14 * var(--u)); }
   .film p { bottom: calc(9 * var(--u)); max-width: 96%; padding: calc(5 * var(--u)) calc(9 * var(--u)); font-size: calc(14 * var(--u)); box-sizing: border-box; }
-  .film i { height: 3px; }
+  .film .progress { height: 3px; }
   .preview .dock svg, .preview .readDock svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
   .dock, .readDock { bottom: calc(8 * var(--u)); }
   .dock { gap: calc(6 * var(--u)); }
@@ -105,11 +193,12 @@
 
 /* Upright tablets have the width for the ring and the episode too. */
 @media (max-aspect-ratio: 11/10) and (min-width: 600px) {
-  .drop { --x: calc(var(--c) * 149.33 * var(--u) + 7 * var(--u) + var(--i) * (var(--pw) + var(--g)) + var(--pw) / 2); }
+  .preview { --pitch: calc(149.33 * var(--u)); --t: 0.208; --big: 2.3; --across: calc(209 * var(--u)); --down: calc(182 * var(--u)); --from: calc(65 * var(--u)); }
   .drop b { left: clamp(82 * var(--u), var(--x), 450 * var(--u)); }
   .film p { font-size: calc(16 * var(--u)); }
 }
 
 @keyframes show { from { opacity: 0; } }
 @keyframes fall { from { scale: 1 0; } }
+@media (prefers-reduced-motion: reduce) { .film p:first-of-type { opacity: 1; } .page[data-aloud] p:nth-of-type(1) mark { background-size: 100% 100%; } .preview .progress { transform: scaleX(0.3); } }
 @media (prefers-reduced-motion: reduce) { .preview, .preview * { animation: none !important; transition: none !important; } }
