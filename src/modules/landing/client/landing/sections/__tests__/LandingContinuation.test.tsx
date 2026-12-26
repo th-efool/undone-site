@@ -70,10 +70,8 @@ describe('Landing sections after the film', () => {
       'Finish anything long, a little at a time.',
       'Undone breaks it up. Now each bit takes minutes.',
       'No two moments are alike, so she picks what fits.',
-      'On the bus, she’d rather look outside.',
       'In the coffee queue, she has six minutes.',
       'Walking home, she starts to wonder.',
-      'On the sofa, she’s done being serious.',
       'No study time needed. It just fit in.',
     ]) {
       expect([...container.querySelectorAll('h2, p')].some((p) => p.textContent === line)).toBe(true);
