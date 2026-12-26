@@ -52,7 +52,7 @@ describe('Cohort SEO render utilities', () => {
   };
 
   it('builds metadata with canonical url without double brand name', () => {
-    const meta = buildCohortMetadata(mockDbRow, mockSeo, 'overview');
+    const meta = buildCohortMetadata(mockDbRow, mockSeo);
     expect(meta.title).toBe('Master Systems Programming in Rust');
     expect(meta.description).toBe(mockSeo.metaDescription);
     expect(meta.alternates?.canonical).toBe(
@@ -61,14 +61,6 @@ describe('Cohort SEO render utilities', () => {
     expect(meta.robots).toMatchObject({ index: true, follow: true });
     expect(meta.openGraph?.title).toBe('Undone > Master Systems Programming in Rust');
     expect((meta.twitter as any)?.card).toBe('summary_large_image');
-  });
-
-  it('builds questline metadata with Curriculum suffix', () => {
-    const meta = buildCohortMetadata(mockDbRow, mockSeo, 'questline');
-    expect(meta.title).toBe('Master Systems Programming in Rust - Curriculum');
-    expect(meta.alternates?.canonical).toBe(
-      `https://www.undone.one/cohort/${mockDbRow.id}/questline`
-    );
   });
 
   it('builds Schema.org Course, BreadcrumbList, and FAQPage graphs', () => {

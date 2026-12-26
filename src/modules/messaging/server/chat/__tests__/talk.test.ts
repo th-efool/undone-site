@@ -131,6 +131,24 @@ describe('writing to somebody who does not follow me', () => {
   });
 });
 
+describe('after a friendship', () => {
+  it('is a question again, and only until the other one says yes', async () => {
+    const { part } = await import('@/src/modules/social/server/follows');
+    const id = await between('maya', 'sam');
+    await say('maya', id, 'Hey');
+    await say('sam', id, 'Hey you');
+    await part('maya', 'sam');
+    expect((await chat.home(who.sam)).chats).toMatchObject([{ id, canWrite: true }]);
+    await no(chat.send(who.sam, id, { clientId: 'after-later', text: 'x', sendAt: new Date(Date.now() + 60_000).toISOString() }), 403, /Say hello first/);
+    await say('sam', id, 'Why?');
+    await no(say('sam', id, 'Answer me'), 403, /once they say yes/);
+    expect((await chat.home(who.maya)).requests).toMatchObject([{ kind: 'CHAT', id, text: 'Why?' }]);
+    await chat.answerRequest(who.maya, id, { kind: 'CHAT', answer: 'accept' });
+    await say('sam', id, 'Thanks');
+    await say('sam', id, 'Really');
+  });
+});
+
 describe('blocking', () => {
   it('shuts a chat both ways, and hides somebody who blocked me', async () => {
     await no(between('maya', 'arjun'), 403, /You blocked them/);
@@ -205,6 +223,16 @@ describe('who may do what', () => {
     await say('sam', id, 'Still there?');
     expect((await chat.home(who.maya)).chats).toMatchObject([{ id, archived: false, unread: 1 }]);
     expect(await texts('sam', id)).toHaveLength(3);
+  });
+
+  it('takes back what the pinned line says, too', async () => {
+    const id = await between('maya', 'sam');
+    const { id: messageId } = await say('maya', id, 'The code is 4711');
+    await chat.act(who.sam, { action: 'pin', messageId, on: true });
+    await chat.act(who.maya, { action: 'edit', messageId, text: 'Never mind' });
+    await chat.act(who.maya, { action: 'delete', messageIds: [messageId], everyone: true });
+    expect(JSON.stringify(await chat.page(who.sam, id, {}))).not.toContain('4711');
+    expect(JSON.stringify((await chat.home(who.sam)).chats)).not.toContain('4711');
   });
 
   it('reacts once per emoji, and pins five at most', async () => {
@@ -287,6 +315,10 @@ describe('later, onward and for myself', () => {
     await chat.prisma.userBlock.create({ data: { blockerId: 'sam', blockedId: 'maya' } });
     expect(await texts('sam', id)).toEqual(['Now', 'Early']);
     expect(await chat.prisma.scheduledMessage.count()).toBe(0);
+    // The words are not lost, and she hears of it.
+    const notes = (await chat.openChat(who.maya, { saved: true })).chat.id;
+    expect(await texts('maya', notes)).toEqual(['Blocked']);
+    expect(await chat.prisma.notification.findMany({ where: { type: 'not_sent' } })).toMatchObject([{ userId: 'maya', scopeType: 'social', isRead: false }]);
   });
 
   it('passes messages on under their writer’s name, with a line, once', async () => {

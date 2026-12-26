@@ -15,6 +15,7 @@ import {
   secureTimingSafeEqual,
 } from './database';
 import type {
+  TransactionContext,
   StoreName,
   EntityType,
   MutationType,
@@ -1089,7 +1090,42 @@ export class PersonalWorkspaceRepository {
     });
   }
 
-  /** Applies a complete verified remote snapshot without creating local outbox writes. */
+  /** Queues a record that is already stored here, so the next publish sends it. */
+  private queueStored(ctx: TransactionContext, entityType: EntityType, record: { id: string }): void {
+    const id = `outbox-kept-${entityType}-${record.id}-${Date.now()}`;
+    ctx.put('outbox', id, {
+      id, clientTimestamp: new Date().toISOString(), mutationType: 'create', entityType, entityId: record.id,
+      payload: structuredClone(record), status: 'pending', retryCount: 0, generation: ++this.currentGeneration,
+    } satisfies OutboxEntry);
+  }
+
+  /** Adds copies of records from elsewhere. Whatever is here already under the same id stays as it is. */
+  async addRecords(records: { notebooks: NotebookRecord[]; notes: NoteRecord[]; assets: AssetRecord[] }): Promise<void> {
+    await this.seedGeneration();
+    await this.engine.runTransaction(['notebooks', 'notes', 'assets', 'outbox'], 'readwrite', (ctx) => {
+      const add = (store: StoreName, entityType: EntityType, items: Array<{ id: string }>) => {
+        for (const item of items) {
+          if (ctx.get(store, item.id)) continue;
+          ctx.put(store, item.id, item);
+          this.queueStored(ctx, entityType, item);
+        }
+      };
+      add('notebooks', 'notebook', records.notebooks);
+      add('assets', 'asset', records.assets);
+      add('notes', 'note', records.notes);
+    });
+    for (const note of records.notes) {
+      this.lockCoordinator.broadcast({ type: 'WORKSPACE_MUTATED', tabId: this.lockCoordinator.tabId, entityType: 'note', entityId: note.id });
+      for (const listener of this.saveSuccessListeners) {
+        listener({ entityType: 'note', entityId: note.id, outboxId: '', timestamp: new Date().toISOString() });
+      }
+    }
+  }
+
+  /**
+   * Applies a complete verified remote snapshot. Clean local records follow the remote, deletions too, but only
+   * while it is the same repository: after a switch everything here is kept and queued for the new one.
+   */
   async applyRemoteSnapshot(
     snapshot: {
       notebooks: NotebookRecord[];
@@ -1098,11 +1134,53 @@ export class PersonalWorkspaceRepository {
       schedules: ScheduleTaskRecord[];
     },
     remoteCommitSha: string | null,
+    repoFullName?: string,
   ): Promise<RecoverableRecordConflict[]> {
+    await this.seedGeneration();
     const conflicts = await this.engine.runTransaction(
       ['notebooks', 'notes', 'assets', 'schedules', 'outbox', 'metadata', 'conflicts'],
       'readwrite',
       (ctx) => {
+        const storeByType: Record<EntityType, StoreName> = {
+          notebook: 'notebooks', note: 'notes', asset: 'assets', schedule: 'schedules',
+        };
+        const remoteByType: Record<EntityType, Array<{ id: string }>> = {
+          notebook: snapshot.notebooks,
+          note: snapshot.notes,
+          asset: snapshot.assets,
+          schedule: snapshot.schedules,
+        };
+        const hashRecord = (record: unknown) => computeSha256(canonicalJsonStringify(record));
+        const previousCommit = ctx.get<{ value?: string | null }>('metadata', 'githubRemoteCommitSha')?.value ?? null;
+        let previousBase = ctx.get<{ value?: Partial<Record<EntityType, Record<string, string>>> }>(
+          'metadata', 'githubRemoteRecordHashes',
+        )?.value || {};
+
+        if (repoFullName) {
+          const knownRepo = ctx.get<{ value?: string }>('metadata', 'githubRepoFullName')?.value;
+          // Devices that synced before the repository was written down: another one shares no record with the last pull.
+          const sharesRecords = () => (Object.keys(remoteByType) as EntityType[]).some((type) =>
+            remoteByType[type].some((record) => previousBase[type]?.[record.id] !== undefined));
+          const moved = knownRepo ? knownRepo.toLowerCase() !== repoFullName.toLowerCase() : previousCommit !== null && !sharesRecords();
+          if (moved) {
+            const queued = new Set(ctx.getAll<OutboxEntry>('outbox')
+              .filter((entry) => entry.status === 'pending' || entry.status === 'in_flight')
+              .map((entry) => `${entry.entityType}:${entry.entityId}`));
+            for (const entityType of Object.keys(remoteByType) as EntityType[]) {
+              const remoteHashes = new Map(remoteByType[entityType].map((record) => [record.id, hashRecord(record)]));
+              for (const local of ctx.getAll<{ id: string }>(storeByType[entityType])) {
+                if (!queued.has(`${entityType}:${local.id}`) && remoteHashes.get(local.id) !== hashRecord(local)) {
+                  this.queueStored(ctx, entityType, local);
+                }
+              }
+            }
+            previousBase = {};
+          }
+          ctx.put('metadata', 'githubRepoFullName', {
+            key: 'githubRepoFullName', value: repoFullName, updatedAt: new Date().toISOString(),
+          });
+        }
+
         const dirtyIds = new Map<EntityType, Set<string>>();
         for (const mutation of ctx.getAll<OutboxEntry>('outbox')) {
           if (mutation.status !== 'pending' && mutation.status !== 'in_flight') continue;
@@ -1111,21 +1189,7 @@ export class PersonalWorkspaceRepository {
           dirtyIds.set(mutation.entityType, ids);
         }
 
-        const previousBase = ctx.get<{ value?: Partial<Record<EntityType, Record<string, string>>> }>(
-          'metadata', 'githubRemoteRecordHashes',
-        )?.value || {};
-        const previousCommit = ctx.get<{ value?: string | null }>('metadata', 'githubRemoteCommitSha')?.value ?? null;
         const conflictRecords: RecoverableRecordConflict[] = [];
-        const remoteByType: Record<EntityType, Array<{ id: string }>> = {
-          notebook: snapshot.notebooks,
-          note: snapshot.notes,
-          asset: snapshot.assets,
-          schedule: snapshot.schedules,
-        };
-        const storeByType: Record<EntityType, StoreName> = {
-          notebook: 'notebooks', note: 'notes', asset: 'assets', schedule: 'schedules',
-        };
-        const hashRecord = (record: unknown) => computeSha256(canonicalJsonStringify(record));
         for (const [entityType, ids] of dirtyIds) {
           const remoteById = new Map(remoteByType[entityType].map((record) => [record.id, record]));
           for (const entityId of ids) {

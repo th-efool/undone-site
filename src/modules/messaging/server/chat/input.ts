@@ -52,7 +52,7 @@ export const groupInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete') }),
 ]) satisfies z.ZodType<GroupAction>;
 
-export const answerInput = z.object({ kind: z.enum(['CHAT', 'GROUP', 'JOIN']), userId: id.optional(), answer: z.enum(['accept', 'delete', 'block']) }) satisfies z.ZodType<RequestAnswer>;
+export const answerInput = z.object({ kind: z.enum(['CHAT', 'GROUP', 'JOIN', 'OWNER']), userId: id.optional(), answer: z.enum(['accept', 'delete', 'block']) }) satisfies z.ZodType<RequestAnswer>;
 
 /** Facts about a file come as form fields, all of them text. The wave is up to 100 heights, 0 to 100. */
 const whole = z.coerce.number().transform(Math.round);

@@ -5,9 +5,12 @@ import type {
   ChunkProgress,
   FeedChunkInput,
 } from './feedEngine.types';
-import { calculateChunkScore, DEFAULT_WEIGHTS } from './feedScoring';
+import { calculateChunkScore, DEFAULT_WEIGHTS, historyScore, readHistory, resumeSecond } from './feedScoring';
 import * as curriculum from '@/src/modules/cohort-builder/shared/curriculum';
 import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum';
+
+const WAITING_MS = 5 * 86_400_000;
+const FAIR_EVERY = 5;
 
 const CHANNEL_LABELS: Record<string, string> = {
   default: 'Smart Feed',
@@ -278,6 +281,8 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
     ? candidateChunks.filter((chunk) => !excludedSet.has(chunk.chunkId))
     : candidateChunks;
 
+  const history = readHistory(allChunks, chunkProgress);
+
   // 3. Score Eligible Chunks with Channel-Weighted 12D Vector + Modality Rules + RAG Context
   const scoredItems: FeedItem[] = [];
 
@@ -350,6 +355,8 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
       bonus -= orderPenalty;
     }
 
+    bonus += historyScore(chunk, progress, history, currentTime);
+
     // Direct Request / Query Param Overrides
     if (requestedChunkId && chunk.chunkId === requestedChunkId) {
       bonus += 1000;
@@ -401,6 +408,7 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
       seasonOrder: chunk.seasonOrder,
       totalLessonsInSeason: chunk.totalLessonsInSeason,
       totalVideos: chunk.totalVideos ?? chunk.totalLessonsInSeason,
+      resumeAt: resumeSecond(chunk, progress),
     });
   }
 
@@ -433,6 +441,15 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
     }
   }
 
+  // Joined, not paused, and nothing seen of it for five days: such a cohort may have every fifth place, never more through this.
+  const waiting = new Set(
+    !history || requestedCohortId || requestedLessonId || requestedChunkId || searchQuery?.trim()
+      ? []
+      : cohortStates
+          .filter((state) => !state.isPaused && currentTime.getTime() - (history.lastSeen.get(state.cohortId) ?? Date.parse(state.subscribedAt)) >= WAITING_MS)
+          .map((state) => state.cohortId)
+  );
+
   while (pool.length > 0 && interleaved.length < targetFeedSize) {
     let nextIndex = 0;
 
@@ -443,6 +460,11 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
       nextIndex = diffLessonIndex;
     } else if (!requestedCohortId && lastCohortId && sameCohortCount >= 2 && diffCohortIndex !== -1) {
       nextIndex = diffCohortIndex;
+    }
+
+    if (interleaved.length % FAIR_EVERY === FAIR_EVERY - 1 && !interleaved.slice(1 - FAIR_EVERY).some((item) => waiting.has(item.cohortId))) {
+      const fair = pool.findIndex((item) => waiting.has(item.cohortId));
+      if (fair !== -1) nextIndex = fair;
     }
 
     const [selected] = pool.splice(nextIndex, 1);

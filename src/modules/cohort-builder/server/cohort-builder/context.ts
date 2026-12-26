@@ -13,7 +13,7 @@ const TOOL_HINTS: Record<string, string> = {
   set_intent: 'change the learning goal, only when the user changes it',
   set_audience: 'record who the learners are when the user tells you',
   set_daily_minutes: 'record daily study time when the user tells you',
-  edit_presentation: 'set the cohort title, description, learning outcomes or prerequisites',
+  edit_presentation: 'set the cohort title, description, level, learning outcomes or prerequisites',
   start_search: 'search existing community cohorts, only when the user explicitly asks to search or browse them',
   create_own_cohort: 'open the creation studio when the user wants to build their own cohort',
   choose_starting_point: 'pick a starting path (have_material, find_material, have_goal) when the user asks',

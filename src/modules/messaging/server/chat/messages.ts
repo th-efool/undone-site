@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { appendMessage } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
+import { appendMessage, chatUnder, savedKey } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
 import { CHAT_LIMITS, type ChatMessage, type MessagePage, type SendBody } from '@/src/modules/messaging/shared/chat';
 import { rateLimiterService } from '../messaging/rate-limiter.service';
 import { sanitizeMessageContent } from '../messaging/sanitizer';
@@ -46,13 +46,13 @@ export type Post = Omit<Prisma.MessageUncheckedCreateInput, 'channelId' | 'messa
 export async function post(tx: Tx, me: Me, chat: Chat, message: Post, files: string[] = [], options?: { read: boolean }) {
   const created = await appendMessage(tx, chat.id, { ...message, authorId: me.id }, options);
   if (chat.kind === 'DIRECT') {
-    const { askedId } = await tx.conversation.findUniqueOrThrow({ where: { id: chat.conversationId! }, select: { askedId: true } });
-    if (created.messageSequence === 1 && !chat.friend && !chat.followsMe) {
+    const { askedId, declinedAt } = await tx.conversation.findUniqueOrThrow({ where: { id: chat.conversationId! }, select: { askedId: true, declinedAt: true } });
+    if ((created.messageSequence === 1 || (declinedAt && !askedId)) && !chat.friend && !chat.followsMe) {
       if (message.kind !== 'TEXT' || files.length || message.forwardedFromId) throw new ChatError('Your first message can only be words.', 403);
-      await tx.conversation.update({ where: { id: chat.conversationId! }, data: { askedId: chat.other } });
+      await tx.conversation.update({ where: { id: chat.conversationId! }, data: { askedId: chat.other, declinedAt: null } });
     } else if (askedId === chat.other && pending({ ...chat, askedId })) throw new ChatError('You can write more once they say yes.', 403);
     // Writing back is a yes; so is following each other.
-    else if (askedId) await tx.conversation.update({ where: { id: chat.conversationId! }, data: { askedId: null, declinedAt: null } });
+    else if (askedId || declinedAt) await tx.conversation.update({ where: { id: chat.conversationId! }, data: { askedId: null, declinedAt: null } });
   }
   if (files.length) {
     const { count } = await tx.chatAttachment.updateMany({ where: { id: { in: files }, uploaderId: me.id, channelId: chat.id, messageId: null, status: 'READY' }, data: { messageId: created.id } });
@@ -122,7 +122,7 @@ export async function deliverDue(chatIds: string[]): Promise<void> {
   const due = await prisma.scheduledMessage.findMany({ where: { channelId: { in: chatIds }, sendAt: { lte: new Date() } }, orderBy: { sendAt: 'asc' }, take: 20 });
   for (const one of due) await deliver(one);
 }
-/** Null when somebody else was quicker, or when its writer may not write there any more. */
+/** Null when somebody else was quicker, or when its writer may not write there any more: then the words go to their own notes, and they are told. */
 export async function deliver(one: { id: string; channelId: string; authorId: string; content: string; silent: boolean; sendAt: Date }): Promise<ChatMessage | null> {
   const writer = { id: one.authorId, guest: false };
   const [chat] = await chatsOf(writer, [one.channelId]);
@@ -130,7 +130,12 @@ export async function deliver(one: { id: string; channelId: string; authorId: st
   const mentions = may ? await mentionsIn(chat, one.content) : [];
   const id = await prisma.$transaction(async (tx) => {
     const { count } = await tx.scheduledMessage.deleteMany({ where: { id: one.id } });
-    if (!count || !may) return null;
+    if (!count) return null;
+    if (!may) {
+      await appendMessage(tx, await chatUnder(tx, savedKey(writer.id), [writer.id]), { authorId: writer.id, kind: 'TEXT', content: one.content });
+      await tx.notification.create({ data: { userId: writer.id, scopeType: 'social', scopeId: 'social', type: 'not_sent', title: 'A message you planned didn’t go out', body: 'You can’t write there any more. It’s in My notes.' } });
+      return null;
+    }
     // It says the time it was meant for, unless something was said since.
     const last = await tx.message.findFirst({ where: { channelId: chat.id }, orderBy: { messageSequence: 'desc' }, select: { createdAt: true } });
     const createdAt = new Date(Math.min(Date.now(), Math.max(one.sendAt.getTime(), last?.createdAt.getTime() ?? 0)));

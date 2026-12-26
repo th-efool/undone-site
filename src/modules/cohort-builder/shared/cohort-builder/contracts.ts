@@ -298,7 +298,7 @@ export const cohortActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('set_intent'), intent: text }),
   z.strictObject({ type: z.literal('set_audience'), audience: z.string().trim().max(500) }),
   z.strictObject({ type: z.literal('set_daily_minutes'), dailyMinutes: z.number().int().min(1).max(1_440) }),
-  z.strictObject({ type: z.literal('edit_presentation'), title: text.optional(), description: z.string().trim().max(4_000).optional(), coverImage: publicSourceUrlSchema.nullable().optional(), subtitle: z.string().trim().max(500).optional(), difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).optional(), categories: z.array(z.string().trim().min(1).max(80)).max(12).optional(), learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(), requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional() }).refine(value => Object.keys(value).length > 1, 'Presentation edit needs a field'),
+  z.strictObject({ type: z.literal('edit_presentation'), title: text.optional(), description: z.string().trim().max(4_000).optional(), coverImage: publicSourceUrlSchema.nullable().optional(), subtitle: z.string().trim().max(500).optional(), difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).nullable().optional(), categories: z.array(z.string().trim().min(1).max(80)).max(12).optional(), learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(), requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional() }).refine(value => Object.keys(value).length > 1, 'Presentation edit needs a field'),
   z.strictObject({ type: z.literal('set_season_title'), seasonKey: z.string().min(1).max(200), title: z.string().trim().min(1).max(300) }),
   z.strictObject({ type: z.literal('edit_lesson'), lessonId: id, title: text.optional(), objective: text.optional() }).refine(value => value.title !== undefined || value.objective !== undefined, 'Lesson edit needs title or objective'),
   z.strictObject({ type: z.literal('add_lesson'), lessonId: id.optional(), title: text, objective: text }),
@@ -562,12 +562,12 @@ function planCohortActionTransition(state: CohortWorkspace, actionInput: unknown
   if (action.type === 'set_daily_minutes') { invalidateRelease(); next.dailyMinutes = action.dailyMinutes; invalidated.push('curriculum'); queueAfterPreferenceChange('assembly'); return { nextState: next, changed: [], invalidated, summary: 'Daily learning time updated.', undoable: true }; }
   if (action.type === 'edit_presentation') {
     invalidateRelease();
-    const { type: actionType, title, description, coverImage, ...presentation } = action;
+    const { type: actionType, title, description, coverImage, difficulty, ...presentation } = action;
     void actionType;
     if (title !== undefined) next.title = title;
     if (description !== undefined) next.description = description;
     const current = next.presentation ?? {};
-    next.presentation = { ...current, ...presentation, ...(coverImage === null ? { coverImage: undefined } : coverImage !== undefined ? { coverImage } : {}) };
+    next.presentation = { ...current, ...presentation, ...(coverImage === null ? { coverImage: undefined } : coverImage !== undefined ? { coverImage } : {}), ...(difficulty === undefined ? {} : { difficulty: difficulty ?? undefined }) };
     return { nextState: next, changed: [], invalidated: ['release'], summary: 'Cohort presentation updated.', undoable: true };
   }
   if (action.type === 'set_season_title') {

@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { encode } from 'next-auth/jwt';
-import { configureRequestOriginAuth } from '../auth.environment';
-import { getGuestAccount } from '../guestAccount';
+import { authSecret, configureRequestOriginAuth } from '../auth.environment';
+import { getGuestAccount, isSharedGuestAccount } from '../guestAccount';
 
-const state = vi.hoisted(() => ({ headers: new Headers(), findUnique: vi.fn(), upsert: vi.fn() }));
+const state = vi.hoisted(() => ({ headers: new Headers(), findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), count: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => state.headers }));
-vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { user: { findUnique: state.findUnique, upsert: state.upsert } } }));
+vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { user: { findUnique: state.findUnique, findFirst: state.findFirst, upsert: state.upsert }, $queryRaw: async (_sql: unknown, key: string) => [{ count: state.count(key) }] } }));
 
 let config: typeof import('../auth.config');
 beforeAll(async () => {
@@ -25,6 +25,12 @@ describe('request-origin auth and database-backed sessions', () => {
     configureRequestOriginAuth(env);
     expect(env).toEqual({ AUTH_SECRET: 'kept', AUTH_GITHUB_ID: 'kept' });
     expect(process.env.AUTH_URL).toBeUndefined(); expect(process.env.NEXTAUTH_URL).toBeUndefined();
+  });
+  it('refuses to run live without a secret, but still builds', () => {
+    expect(authSecret({ NODE_ENV: 'production', AUTH_SECRET: 'kept' })).toBe('kept');
+    expect(() => authSecret({ NODE_ENV: 'production' })).toThrow('AUTH_SECRET');
+    expect(authSecret({ NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' })).toBeTruthy();
+    expect(authSecret({ NODE_ENV: 'development' })).toBeTruthy();
   });
   it.each(['https://undone.one', 'https://www.undone.one', 'https://www.sidequesthq.in', 'http://localhost:3000'])('keeps actual provider callbacks on %s', async origin => {
     const response = await config.handlers.GET(new NextRequest(`${origin}/api/auth/providers`));
@@ -91,6 +97,32 @@ describe('request-origin auth and database-backed sessions', () => {
         expect(response.headers.getSetCookie().some(value => value.startsWith('__Secure-authjs.session-token='))).toBe(false);
       }
     } finally { warning.mockRestore(); }
+  });
+  it.each([['too many tries for the account', (key: string) => (key.startsWith('sign-in:') ? 21 : 1), 'too_many'], ['too many from one address', (key: string) => (key.startsWith('sign-in-from:') ? 201 : 1), 'too_many'], ['a wrong password', () => 1, 'credentials']])('says what is wrong: %s', async (_name, count, code) => {
+    const origin = 'https://www.undone.one';
+    const csrf = await config.handlers.GET(new NextRequest(`${origin}/api/auth/csrf`));
+    const { csrfToken } = await csrf.json();
+    const cookie = csrf.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+    state.count.mockImplementation(count);
+    state.findFirst.mockResolvedValue({ id: 'maya', passwordHash: 'x' });
+    const response = await config.handlers.POST(new NextRequest(`${origin}/api/auth/callback/credentials`, {
+      method: 'POST', headers: { cookie, 'x-forwarded-for': '1.2.3.4', 'content-type': 'application/x-www-form-urlencoded', 'x-auth-return-redirect': '1' },
+      body: new URLSearchParams({ csrfToken, email: 'maya', password: 'guess' }),
+    }));
+    expect(new URL((await response.json()).url).searchParams.get('code')).toBe(code);
+  });
+  it('tells the guest by email, never by a username', () => {
+    expect(isSharedGuestAccount({ email: 'Guest@undone.com' })).toBe(true);
+    expect(isSharedGuestAccount({ email: 'maya@example.test', username: 'guest' } as { email: string })).toBe(false);
+    expect(isSharedGuestAccount({ email: null })).toBe(false);
+  });
+  it('lets nobody make a cohort on the shared guest account', async () => {
+    const cookie = '__Secure-authjs.session-token';
+    const token = await encode({ token: { sub: 'guest-id', email: 'guest@undone.com' }, salt: cookie, secret: process.env.AUTH_SECRET! });
+    state.headers.set('cookie', `${cookie}=${token}`);
+    state.findUnique.mockResolvedValue({ id: 'guest-id' });
+    const { resolveCreationOwner } = await import('../getCreationOwner');
+    expect(await resolveCreationOwner()).toEqual({ status: 'signed_out' });
   });
   it('sends GitHub the current app callback URI instead of the legacy domain', async () => {
     const origin = 'https://www.undone.one';

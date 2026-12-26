@@ -15,6 +15,30 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('copies notes from before logging in, once, and leaves the originals', async () => {
+    const data = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const image = { id: 'p1', type: 'image', x: 0, y: 0, width: 9, height: 9, fileId: 'f1' };
+    const nobody = LocalWorkspace.getLocalWorkspace('local-user');
+    await nobody.open({ userId: 'local-user' });
+    await nobody.saveNotebook({ id: 'nb-before', title: 'Before', color: '#000000', favorite: false, archived: false, order: 0 });
+    const saved = await nobody.saveCanvasScene('n-before', { elements: [image], appState: {}, files: { f1: { id: 'f1', mimeType: 'image/gif', dataURL: `data:image/gif;base64,${data}` } } }, { title: 'Before', notebookId: 'nb-before' });
+    expect(saved.ok).toBe(true);
+    const original = await nobody.getRepository().getNote('n-before');
+
+    expect((await notesRepository.notesFromBefore('maya')).notes).toHaveLength(1);
+    expect(await LocalWorkspace.getLocalWorkspace('maya').getRepository().getAllNotes()).toHaveLength(0);
+    await notesRepository.bringOver('maya');
+
+    const mine = await LocalWorkspace.getLocalWorkspace('maya').getRepository().getSyncSnapshot();
+    expect(mine.notes).toEqual([original]);
+    expect(mine.notebooks.map(({ id }) => id)).toEqual(['nb-before']);
+    expect(mine.assets.map(({ base64Data }) => base64Data)).toEqual([data]);
+    expect(mine.outbox.map(({ entityType }) => entityType).sort()).toEqual(['asset', 'note', 'notebook']);
+    expect(await nobody.getRepository().getNote('n-before')).toEqual(original);
+    expect((await notesRepository.notesFromBefore('maya')).notes).toHaveLength(0);
+    expect((await notesRepository.notesFromBefore('sam')).notes).toHaveLength(0);
+  });
+
   it('inventories legacy canvas primary and backup snapshots without modifying them', () => {
     const primary = JSON.stringify({ elements: [], appState: { viewBackgroundColor: '#fff' } });
     const backup = JSON.stringify({ elements: [], appState: { viewBackgroundColor: '#000' } });
@@ -41,9 +65,7 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           title: 'Monkey King Adventures',
           description: 'Journey notes',
           color: '#e11d48',
-          favorite: true,
-          shared: false,
-          archived: false,
+          favorite: true,          archived: false,
           collapsed: false,
           order: 0,
           createdAt: new Date().toISOString(),
@@ -59,15 +81,8 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           order: 0,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          ownerId: TEST_USER,
-          permission: 'owner',
-          tags: ['electric', 'starter'],
-          favorite: true,
-          shared: false,
-          archived: false,
-          sharedWith: [],
-          publicLink: false,
-          linkedConceptIds: [],
+          ownerId: TEST_USER,          tags: ['electric', 'starter'],
+          favorite: true,          archived: false,          linkedConceptIds: [],
           linkedResourceIds: [],
           learningPathId: null,
           revision: 1,
@@ -117,14 +132,14 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
     const workspace = LocalWorkspace.getLocalWorkspace(TEST_USER);
     await workspace.open({ userId: TEST_USER });
     const notebook = (id: string, title: string) => ({
-      id, title, description: '', color: '#123456', favorite: false, shared: false,
+      id, title, description: '', color: '#123456', favorite: false,
       archived: false, collapsed: false, order: 0, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
     });
     const note = (id: string, title: string) => ({
       id, notebookId: 'nb-legacy', title, contentType: 'kanban' as const, order: 0,
       createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-      ownerId: TEST_USER, permission: 'owner' as const, tags: [], favorite: false, shared: false,
-      archived: false, sharedWith: [], publicLink: false, linkedConceptIds: [], linkedResourceIds: [],
+      ownerId: TEST_USER, tags: [], favorite: false,
+      archived: false, linkedConceptIds: [], linkedResourceIds: [],
       learningPathId: null, revision: 1, kanbanCards: [], kanbanColumns: [],
     });
     await notesRepository.syncWithLocalWorkspace({
@@ -161,7 +176,7 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
     const result = await notesRepository.save({
       notebooks: [{
         id: 'nb-quota', title: 'Notebook', description: '', color: '#000000', favorite: false,
-        shared: false, archived: false, collapsed: false, createdAt: new Date().toISOString(),
+        archived: false, collapsed: false, createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(), order: 0,
       }],
       notes: [], selectedNotebookId: null, selectedNoteId: null, notebookSort: 'manual',
@@ -200,9 +215,7 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           title: 'Notebook 1',
           description: '',
           color: '#3b82f6',
-          favorite: false,
-          shared: false,
-          archived: false,
+          favorite: false,          archived: false,
           collapsed: false,
           order: 0,
           createdAt: new Date().toISOString(),
@@ -218,15 +231,8 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           order: 0,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          ownerId: null,
-          permission: 'owner',
-          tags: [],
-          favorite: false,
-          shared: false,
-          archived: false,
-          sharedWith: [],
-          publicLink: false,
-          linkedConceptIds: [],
+          ownerId: null,          tags: [],
+          favorite: false,          archived: false,          linkedConceptIds: [],
           linkedResourceIds: [],
           learningPathId: null,
           revision: null,
@@ -270,9 +276,7 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           title: 'Undone diary',
           description: '',
           color: '#ff2b56',
-          favorite: false,
-          shared: false,
-          archived: false,
+          favorite: false,          archived: false,
           collapsed: false,
           order: 0,
           createdAt: '2026-10-27T12:00:00.000Z',
@@ -288,15 +292,8 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
           order: 0,
           createdAt: '2026-10-27T12:00:00.000Z',
           updatedAt: '2026-10-27T12:00:00.000Z',
-          ownerId: null,
-          permission: 'owner',
-          tags: [],
-          favorite: false,
-          shared: false,
-          archived: false,
-          sharedWith: [],
-          publicLink: false,
-          linkedConceptIds: [],
+          ownerId: null,          tags: [],
+          favorite: false,          archived: false,          linkedConceptIds: [],
           linkedResourceIds: [],
           learningPathId: null,
           revision: null,
@@ -352,7 +349,7 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
   describe('baseline (delta) saves across tabs', () => {
     const now = () => new Date().toISOString();
     const notebook = (id: string, title: string) => ({
-      id, title, description: '', color: '#000000', favorite: false, shared: false,
+      id, title, description: '', color: '#000000', favorite: false,
       archived: false, collapsed: false, order: 0, createdAt: now(), updatedAt: now(),
     });
     const stateWith = (notebooks: NotesStateEntity['notebooks']): NotesStateEntity => ({
@@ -416,15 +413,15 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
 
   const stamp = '2026-01-01T00:00:00Z';
   const testNotebook = {
-    id: 'nb', title: 'Notebook', description: '', color: '#123456', favorite: false, shared: false,
+    id: 'nb', title: 'Notebook', description: '', color: '#123456', favorite: false,
     archived: false, collapsed: false, order: 0, createdAt: stamp, updatedAt: stamp,
   };
   const stateWith = (note: Partial<NotesStateEntity['notes'][number]>): NotesStateEntity => ({
     notebooks: [testNotebook],
     notes: [{
       id: 'note', notebookId: 'nb', title: 'Note', contentType: 'canvas', order: 0, createdAt: stamp, updatedAt: stamp,
-      ownerId: null, permission: 'owner', tags: [], favorite: false, shared: false, archived: false, sharedWith: [],
-      publicLink: false, linkedConceptIds: [], linkedResourceIds: [], learningPathId: null, revision: 1, ...note,
+      ownerId: null, tags: [], favorite: false, archived: false,
+      linkedConceptIds: [], linkedResourceIds: [], learningPathId: null, revision: 1, ...note,
     }],
     selectedNotebookId: 'nb', selectedNoteId: 'note', notebookSort: 'manual', noteSort: 'manual', filter: 'all',
   });

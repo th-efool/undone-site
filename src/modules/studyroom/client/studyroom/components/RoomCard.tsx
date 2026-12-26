@@ -35,43 +35,20 @@ export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
   const isLive = room.status === 'OPEN' && room.onlineCount > 0;
   const note = roomNote(room);
 
-  const presence = (
-    <span className={`${styles.presence} ${isLive ? styles.live : ''}`}>
-      {isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}
-    </span>
-  );
-
   return (
-    <article
-      className={styles.card}
-      data-testid={`room-card-${room.slug}`}
-    >
+    <article className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
       <div className={styles.art} style={{ background: background.gradient }}>
-        {image && !imageFailed && (
-          <Image
-            src={image}
-            alt=""
-            fill
-            sizes="(max-width: 768px) 200px, 400px"
-            onError={() => setImageFailed(true)}
-          />
-        )}
-        {note && <span className={styles.note}>{note}</span>}
+        {image && !imageFailed && <Image src={image} alt="" fill sizes="(max-width: 768px) 45vw, 260px" onError={() => setImageFailed(true)} />}
       </div>
-
+      <span className={styles.sill} />
+      {note && <span className={styles.note}>{note}</span>}
       <div className={styles.text}>
-        <h2 className={styles.title}>
-          <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.link}>
-            {room.title}
-          </Link>
-        </h2>
+        <h3 className={styles.title}>
+          <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.link}>{room.title}</Link>
+        </h3>
         <div className={styles.meta}>
-          {presence}
-          {ownerName && (
-            <span className={styles.owner}>
-              <span>{ownerName}</span>
-            </span>
-          )}
+          <span>{isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}</span>
+          {ownerName && <span className={styles.owner}>{ownerName}</span>}
           {room.scopeKind === 'COHORT' && <span className={styles.owner}>{room.cohortTitle || 'Cohort'}</span>}
         </div>
       </div>

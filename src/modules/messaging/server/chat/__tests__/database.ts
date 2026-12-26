@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { PGlite, types } from '@electric-sql/pglite';
 import pg from 'pg';
 
@@ -36,7 +37,7 @@ class LitePool extends pg.Pool {
 /** Call before importing anything that imports the Prisma client. */
 export async function openDatabase() {
   const lite = new PGlite();
-  await lite.exec(execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  await lite.exec(execFileSync(process.execPath, [createRequire(import.meta.url).resolve('prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
   (globalThis as unknown as { pool: unknown }).pool = new LitePool(lite);
   return lite;
 }

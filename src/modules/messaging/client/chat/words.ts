@@ -52,6 +52,7 @@ export function serviceLine({ what, who, whom, text }: Service, me?: string): st
     case 'pinned': return text ? `${one} pinned “${plain(text)}”` : `${one} pinned a message`;
     case 'place': return `${one} changed the wallpaper`;
     case 'owner': { const owner = others || one; return /^you$/i.test(owner) ? 'You are the owner now' : `${owner} is the owner now`; }
+    case 'public': return `${one} opened this cohort to everybody. New people can’t read what was written before they came`;
     case 'friends': return `You and ${[...whom, who].find((person) => person && person.id !== me)?.name ?? 'a friend'} are friends now`;
   }
 }

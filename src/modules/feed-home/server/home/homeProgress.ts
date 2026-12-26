@@ -3,6 +3,7 @@ import type {
   HomeProgress,
   JourneySeason,
 } from '@/src/modules/feed-home/client/home/models/home';
+import { cleanSeason, lessonTitles } from '@/src/modules/cohort/shared/titles';
 
 /** Home shows this many cohorts under "How far you've come", however many the learner follows. */
 export const MAX_JOURNEYS = 3;
@@ -69,21 +70,6 @@ export function summariseProgress(records: ProgressRecord[], lessons: number, no
   };
 }
 
-const cleanSeason = (title = '') => title.replace(/^season\s*\d+\s*[:.–—-]\s*/i, '').trim() || title;
-const cleanLesson = (title = '') => title.replace(/\s+\|\s.*$/, '').replace(/\s*(\.{3}|…)$/, '').trim() || title;
-
-/** Imported cohorts repeat lesson names, so repeats become "part 1", "part 2". */
-function lessonTitles(lessons: JourneyLesson[]) {
-  const names = lessons.map((lesson) => cleanLesson(lesson.title));
-  const seen = new Map<string, number>();
-  return names.map((name) => {
-    if (names.filter((other) => other === name).length < 2) return name;
-    const part = (seen.get(name) ?? 0) + 1;
-    seen.set(name, part);
-    return `${name}, part ${part}`;
-  });
-}
-
 /** Finished seasons in one line, the season being learned opened up, and the next one named. */
 export function buildJourney(cohort: JourneyCohort, records: ProgressRecord[]): CohortJourney {
   const lessonTouched = new Map<string, number>();
@@ -123,7 +109,7 @@ export function buildJourney(cohort: JourneyCohort, records: ProgressRecord[]): 
     });
   }
   if (open) {
-    const titles = lessonTitles(open.lessons);
+    const titles = lessonTitles(open.lessons.map((lesson) => lesson.title));
     const current = open.lessons.findIndex((lesson) => !lesson.done);
     const start = Math.max(0, Math.min(current - 1, open.total - MAX_LESSONS));
     shown.push({

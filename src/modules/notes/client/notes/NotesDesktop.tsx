@@ -18,6 +18,7 @@ import { TasksPanel } from './desktop/TasksPanel';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
 import { useCanvasScene } from './hooks/useCanvasScene';
 import type { UseNotesResult } from './hooks/useNotes';
+import { isShared, useSharing } from '../sharing/noteSharing';
 import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
 import { useCreateItem, useNotesView, type NotesList } from './hooks/useNotesView';
 import type { NoteDocument } from './models/notes.models';
@@ -130,7 +131,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
     canvasOpen: isCanvas,
     onNewNote: () => create('canvas'),
     onNewNotebook: () => create('notebook'),
-    onShare: () => note && setSharing(note.id),
+    onShare: () => note && !note.archived && setSharing(note.id),
     onToggleSidebar: toggleSidebar,
     onSearch: () => {
       if (!sidebarOpen) flushSync(toggleSidebar);
@@ -150,6 +151,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const dialogNotebook = dialog?.item === 'notebook' ? findNotebook(dialog.id) : undefined;
   const dialogItem = dialogNote ?? dialogNotebook;
   const sharedNote = findNote(sharing);
+  const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
   const toast = trashed ? 'Moved to trash.' : notes.toast;
   const undo = trashed
     ? () => {
@@ -228,7 +230,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           </div>
           <div className={styles.actions}>
             {/* Mounted for the whole visit: it also runs the GitHub sync. */}
-            {notes.sessionReady !== false && (
+            {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl
                 userId={notes.userId}
                 isSavingLocal={(isCanvas && canvas.canvasState.status === 'saving') || notes.syncStatus === 'saving'}
@@ -246,12 +248,13 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
             {note && !note.archived && (
               <button
                 type="button"
-                className={ui.iconButton}
-                aria-label="Share note"
-                title="Share"
+                className={noteIsShared ? styles.shared : ui.iconButton}
+                aria-label={noteIsShared ? 'Shared. Change who reads this note' : 'Share note'}
+                title={noteIsShared ? 'Others can read this note' : 'Share'}
                 onClick={() => setSharing(note.id)}
               >
                 <Share2 size={17} />
+                {noteIsShared && 'Shared'}
               </button>
             )}
             {note && (
@@ -361,11 +364,13 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           onClose={() => setDialog(null)}
         />
       )}
+
       {sharedNote && (
         <ShareDialog
           note={sharedNote}
+          userId={notes.userId}
+          onMessage={notes.setToast}
           onClose={() => setSharing(null)}
-          onSave={(patch) => actions.patchNote(sharedNote.id, patch)}
         />
       )}
 

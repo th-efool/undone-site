@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
 
 export const dynamic = 'force-dynamic';
+
+/** Our own pictures, and those of the ways to sign in. Any other server would see who looks at it. */
+const PICTURE_HOSTS = ['avatars.githubusercontent.com', 'avatars.slack-edge.com', 'secure.gravatar.com', 'avatar.vercel.sh'];
+function mayBePicture(image: string): boolean {
+  if (!image || /^\/(images|mock)\/[\w./-]+$/.test(image)) return true;
+  const url = URL.canParse(image) ? new URL(image) : null;
+  return url?.protocol === 'https:' && PICTURE_HOSTS.includes(url.host);
+}
 
 /**
  * GET /api/user/profile
@@ -54,6 +63,10 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (isSharedGuestAccount(user)) {
+      return NextResponse.json({ error: 'Every guest shares this account. Make your own to change its profile.' }, { status: 403 });
+    }
+
     let body: { name?: string; bio?: string; image?: string };
     try {
       body = await req.json();
@@ -62,6 +75,9 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { name, bio, image } = body ?? {};
+    if (typeof image === 'string' && !mayBePicture(image.trim())) {
+      return NextResponse.json({ error: 'That picture can’t be used.' }, { status: 400 });
+    }
     const updated = await userRepo.update(user.id, {
       name: typeof name === 'string' ? name.trim().slice(0, 100) : undefined,
       bio: typeof bio === 'string' ? bio.trim().slice(0, 500) : undefined,

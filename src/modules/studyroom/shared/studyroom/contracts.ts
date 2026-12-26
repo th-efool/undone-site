@@ -26,10 +26,16 @@ export type RoomEligibilityReason =
   | 'NOT_AUTHENTICATED'
   | 'DRAFT_RESTRICTED'
   | 'GUEST_RESTRICTED'
-  | 'INVITE_REQUIRED';
+  | 'INVITE_REQUIRED'
+  /** A cohort event whose doors are still shut, or whose time is up. */
+  | 'EVENT_NOT_OPEN'
+  | 'EVENT_OVER'
+  /** The owner and this person blocked each other: the room looks as if it did not exist. */
+  | 'NOT_FOUND';
 
 export type RestrictionAction = 'REMOVE' | 'BAN';
-export type TransferStatus = 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
+/** DECLINED: the owner has left and this person said no. The room still closes when the day is over. */
+export type TransferStatus = 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'DECLINED' | 'EXPIRED';
 
 export const STUDY_ROOM_LIMITS = {
   TITLE_MIN_LENGTH: 1,
@@ -86,6 +92,8 @@ export interface RoomCapabilities {
   canViewAudit?: boolean;
   /** Durable owner may hand ownership to a successor and step down. */
   canStepDown?: boolean;
+  /** A helper by their own yes may stop at any time. Running the cohort is no role of the room. */
+  canGiveUpRole?: boolean;
   eligibilityReason: RoomEligibilityReason;
 }
 
@@ -264,6 +272,8 @@ export interface RoomBootstrapResponse {
     ownerName: string | null;
     ownerUsername: string | null;
     createdAt: string;
+    /** Only for a cohort event. */
+    startsAt?: string;
   };
   viewer: {
     userId: string | null;
@@ -275,6 +285,10 @@ export interface RoomBootstrapResponse {
   capabilities: RoomCapabilities;
   chatGeneration?: number;
   pendingTransfer?: OwnershipTransferDTO | null;
+  /** The role this person was asked to take and has not answered yet. */
+  askedToHelp?: DelegatedRoomRole | null;
+  /** Whose chat messages are not shown to this person, because one blocked the other. */
+  hiddenUserIds?: string[];
   channelId?: string | null;
   environment?: RoomEnvironmentBootstrapDTO | null;
   sprint?: RoomSprintBootstrapDTO | null;
@@ -363,6 +377,8 @@ export interface RoomControllerDTO {
   username: string | null;
   image: string | null;
   role: DelegatedRoomRole;
+  /** Asked, but has not said yes. */
+  asked?: boolean;
   assignedByUserId: string;
   assignedAt: string;
 }
@@ -428,6 +444,7 @@ export type RoomAuditAction =
   | 'ROOM_CREATED'
   | 'SETTINGS_UPDATED'
   | 'LIFECYCLE_CHANGED'
+  | 'CONTROLLER_ASKED'
   | 'CONTROLLER_ASSIGNED'
   | 'CONTROLLER_REVOKED'
   | 'PARTICIPANT_REMOVED'
@@ -597,11 +614,12 @@ export class RoomStaleGenerationError extends StudyRoomError {
  * ───────────────────────────────────────────────────────────────── */
 
 export interface RoomInviteDTO {
-  inviteCode: string;
+  /** null for a link-only room: its address is the secret. */
+  inviteCode: string | null;
   /** App-relative invite path, e.g. /studyroom/my-room?invite=abc */
   path: string;
 }
 
-export function buildRoomInvitePath(slug: string, inviteCode: string): string {
-  return `/studyroom/${encodeURIComponent(slug)}?invite=${encodeURIComponent(inviteCode)}`;
+export function buildRoomInvitePath(slug: string, inviteCode: string | null): string {
+  return `/studyroom/${encodeURIComponent(slug)}${inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : ''}`;
 }

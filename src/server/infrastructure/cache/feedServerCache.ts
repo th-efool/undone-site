@@ -11,11 +11,18 @@ export type CachedMongoVectorsEntry = {
   expiresAt: number;
 };
 
+/** Lessons of one season as Postgres gave them, shared by everybody who may read that season. */
+export type CachedFeedSeasonEntry = {
+  fingerprint: string;
+  lessons: unknown[];
+};
+
 export const FEED_CATALOG_TTL_MS = 5 * 60 * 1000;
 export const MONGO_VECTORS_TTL_MS = 120_000;
 
 const globalForFeedCache = globalThis as unknown as {
   __undoneFeedCatalogCache?: BoundedMemoryCache<CachedFeedCatalogEntry>;
+  __undoneFeedSeasonCache?: BoundedMemoryCache<CachedFeedSeasonEntry>;
   __undoneFeedVectorsCache?: BoundedMemoryCache<CachedMongoVectorsEntry>;
 };
 
@@ -27,6 +34,13 @@ export function getFeedCatalogCache(): BoundedMemoryCache<CachedFeedCatalogEntry
     });
   }
   return globalForFeedCache.__undoneFeedCatalogCache;
+}
+
+export function getFeedSeasonCache(): BoundedMemoryCache<CachedFeedSeasonEntry> {
+  return (globalForFeedCache.__undoneFeedSeasonCache ??= new BoundedMemoryCache<CachedFeedSeasonEntry>({
+    maxEntries: 500,
+    defaultTtlMs: FEED_CATALOG_TTL_MS,
+  }));
 }
 
 export function getFeedVectorsCache(): BoundedMemoryCache<CachedMongoVectorsEntry> {

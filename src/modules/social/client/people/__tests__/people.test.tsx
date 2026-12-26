@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
 import type { PersonProfile, PersonRow, Tie } from '@/src/modules/social/shared/people';
 import { FollowButton } from '@/src/modules/social/shared/people-ui/FollowButton';
+import { useNews } from '@/src/modules/social/shared/today/useNews';
 import { tieAfter } from '@/src/modules/social/shared/people-ui/ties';
 import { moved, turned, WHOLE } from '../crop';
 import { groupsOf } from '../PeoplePage';
@@ -23,6 +24,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 const render = (ui: React.ReactElement) => draw(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{ui}</ToastProvider></QueryClientProvider>);
+
+it('says news once, and calls it read only then', async () => {
+  answers.mockReturnValue({ body: {} });
+  const news = [{ id: 'n1', title: 'You and Sam are friends now', body: 'Say hello', href: '/social?to=sam' }];
+  function Page({ at }: { at: number }) { useNews(news, at); return null; }
+  const { rerender } = render(<Page at={1} />);
+  expect(await screen.findByText('You and Sam are friends now. Say hello')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Look' })).toBeTruthy();
+  expect(answers).toHaveBeenCalledWith('/api/social', { action: 'read', ids: ['n1'] });
+  // The same news with the next answer is only marked again.
+  rerender(<QueryClientProvider client={new QueryClient()}><ToastProvider><Page at={2} /></ToastProvider></QueryClientProvider>);
+  await waitFor(() => expect(answers.mock.calls.length).toBeGreaterThan(1));
+  expect(screen.getAllByText('You and Sam are friends now. Say hello')).toHaveLength(1);
+});
 
 const sam = { id: 'sam', name: 'Sam', username: 'sam', image: null, fullName: 'Sam Osei' };
 const state = (tie: Tie, followsMe = tie === 'friends' || tie === 'follower', asksMe = false) => ({ tie, followsMe, asksMe });
@@ -56,7 +71,7 @@ describe('the follow button', () => {
     answers.mockReturnValue({ status: 429, body: { error: 'Give it a little while, then try again.' } });
     render(<FollowButton person={sam} state={state('follower')} />);
     fireEvent.click(button());
-    expect(button().textContent).toBe('Friends');
+    expect(button().textContent).toBe('Requested');
     await screen.findByText('Give it a little while, then try again.');
     expect(button().textContent).toBe('Follow back');
   });
@@ -66,7 +81,7 @@ describe('the follow button', () => {
     render(<FollowButton person={sam} state={state('friends')} />);
     fireEvent.click(button());
     expect(answers).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stop following', 'Take off my followers']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stop following', 'Remove friend']);
     fireEvent.click(screen.getByText('Stop following'));
     await waitFor(() => expect(button().textContent).toBe('Follow back'));
   });
@@ -77,7 +92,8 @@ describe('the follow button', () => {
     expect(tieAfter(state('asked'), 'unfollow').tie).toBe('none');
     expect(tieAfter(state('none', false, true), 'accept', { back: true })).toEqual(state('friends'));
     expect(tieAfter(state('none', false, true), 'accept')).toEqual(state('follower'));
-    expect(tieAfter(state('friends'), 'remove-follower')).toEqual(state('following'));
+    expect(tieAfter(state('friends'), 'remove-follower')).toEqual(state('none'));
+    expect(tieAfter(state('follower'), 'follow')).toEqual(state('asked', true));
     expect(tieAfter(state('friends'), 'block')).toEqual(state('blocked'));
   });
 });

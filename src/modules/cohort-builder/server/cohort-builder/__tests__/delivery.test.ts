@@ -84,6 +84,38 @@ function createSampleWorkspace(overrides?: Partial<CohortWorkspace>): CohortWork
   };
 }
 
+describe('what the creator set is what gets published', () => {
+  const options = { workspaceId: 'ws-123', workspaceRevision: 4, cohortId: 'cohort-test-1', contentHash: 'f'.repeat(64), mode: 'private_activation' as const };
+
+  it('publishes the creator level, outcomes and cover', () => {
+    const payload = projectCohortToLearnerDelivery(createSampleWorkspace({
+      presentation: { difficulty: 'ADVANCED', learningOutcomes: ['Write a mapped type'], coverImage: 'https://example.com/cover.png' },
+    }), options);
+    expect(payload.cohort).toMatchObject({ difficulty: 'ADVANCED', levelSet: true, learningOutcomes: ['Write a mapped type'], coverImage: 'https://example.com/cover.png' });
+    const row = buildPrismaCohortCreateInput(payload, 'user-1');
+    expect(row).toMatchObject({ difficulty: 'ADVANCED', learningOutcomes: ['Write a mapped type'], creationSettings: { levelSet: true } });
+  });
+
+  it('invents nothing when the creator left them out', () => {
+    const payload = projectCohortToLearnerDelivery(createSampleWorkspace({
+      recommendations: { requestId: 'req', fingerprint: 'fp', status: 'ready', generation: 0, items: [{ id: 'r', label: 'Another cohort', url: 'https://example.com/r', coverImage: 'https://example.com/theirs.png' }] },
+    }), options);
+    expect(payload.cohort.learningOutcomes).toEqual([]);
+    expect(payload.cohort.coverImage).toBeUndefined();
+    expect(buildPrismaCohortCreateInput(payload, 'user-1')).toMatchObject({ difficulty: 'BEGINNER', creationSettings: { levelSet: false } });
+  });
+
+  it('corrects level and outcomes when an earlier private release goes public', async () => {
+    const payload = projectCohortToLearnerDelivery(createSampleWorkspace({ presentation: { difficulty: 'INTERMEDIATE' } }), { ...options, mode: 'public_publish' });
+    const update = vi.fn();
+    const tx = { cohort: { update, findUnique: async () => ({
+      id: 'cohort-test-1', creatorId: 'user-1', visibility: 'PRIVATE', creationSettings: { workspaceId: 'ws-123', contentHash: 'f'.repeat(64), totalLessons: 2 },
+    }) }, channel: { findFirst: async () => null } } as unknown as Prisma.TransactionClient;
+    expect((await materializeLearnerCohort(tx, 'user-1', payload)).cohortId).toBe('cohort-test-1');
+    expect(update.mock.calls[0][0].data).toMatchObject({ difficulty: 'INTERMEDIATE', learningOutcomes: [], creationSettings: { totalLessons: 2, levelSet: true } });
+  });
+});
+
 describe('S5 Delivery DTO (delivery.ts)', () => {
   it('projects a valid CohortWorkspace into a schema-compliant LearnerDeliveryPayload', () => {
     const ws = createSampleWorkspace();
@@ -289,6 +321,7 @@ describe('S5 Delivery Adapter (delivery.adapter.ts)', () => {
           return updated;
         },
       },
+      channel: { findFirst: async () => null },
     } as unknown as Prisma.TransactionClient;
 
     const ws = createSampleWorkspace();

@@ -25,9 +25,10 @@ export interface PeopleWidgetProps {
   /** Always-open rooms belong to nobody. */
   ownerless: boolean;
   onOwnRoom?: () => void;
+  onGiveUpRole?: () => void;
 }
 
-export function PeopleWidget({ participants, viewer, now, roomSlug, roomRevision, onClose, onInvite, invitePanel, onNotify, onRosterMutated, ownerless, onOwnRoom }: PeopleWidgetProps) {
+export function PeopleWidget({ participants, viewer, now, roomSlug, roomRevision, onClose, onInvite, invitePanel, onNotify, onRosterMutated, ownerless, onOwnRoom, onGiveUpRole }: PeopleWidgetProps) {
   const can = viewer.capabilities;
   return (
     <Widget
@@ -38,10 +39,10 @@ export function PeopleWidget({ participants, viewer, now, roomSlug, roomRevision
     >
       <ParticipantPanel
         participants={participants} now={now} roomSlug={roomSlug} roomRevision={roomRevision} capabilities={can}
-        canManageRoles={can?.canManageRoles} canManageParticipants={can?.canManageParticipants} onNotify={onNotify} onRosterMutated={onRosterMutated}
+        canManageRoles={can?.canManageRoles} canManageParticipants={can?.canManageParticipants} onNotify={onNotify} onRosterMutated={onRosterMutated} onGiveUpRole={onGiveUpRole}
       />
       {can?.canManageRoles && participants.length > 1 && (
-        <p className={ui.note}>Hosts change the scene, the sound and the round. Moderators can also remove people. Open the dots next to a name to hand any of it over.</p>
+        <p className={ui.note}>Hosts change the scene, the sound and the round. Moderators can also remove people. Open the dots next to a name to ask them.</p>
       )}
       {invitePanel}
       {can?.canManageParticipants && !ownerless && <RoomBans slug={roomSlug} />}

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { RoomDefinition, ViewerRole } from '../types';
+import { doorsAt } from '@/src/modules/studyroom/shared/events/contracts';
+import { dayText, timeText } from '@/src/modules/studyroom/shared/events/times';
 import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomRepository } from '@/src/client/repositories/studyRoomRepository';
 import { deriveParticipants } from '../utils/deriveParticipants';
@@ -39,7 +41,8 @@ const DENIED_COPY: Record<string, { title: string; text: string }> = {
   ENROLLMENT_REQUIRED: { title: 'For cohort members', text: 'Join the cohort first, then come straight back here.' },
   USER_BANNED: { title: 'You can’t join this room', text: 'The people running it have blocked your account.' },
   USER_KICKED_COOLDOWN: { title: 'Give it a little while', text: 'You were removed from this room. You can try again shortly.' },
-  INVITE_REQUIRED: { title: 'This room is private', text: 'Ask the owner or a moderator for an invite link.' },
+  EVENT_OVER: { title: 'This one is over', text: '' },
+  INVITE_REQUIRED: { title: 'This room is private', text: 'Ask the owner or a moderator for a new invite link.' },
   GUEST_RESTRICTED: { title: 'You need an account', text: 'This is somebody’s own room. The always-open rooms are free to walk into.' },
 };
 const DENIED_DEFAULT = { title: 'You can’t join this room', text: 'You do not have access to it right now.' };
@@ -65,13 +68,15 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-  const [isAcceptingTransfer, setIsAcceptingTransfer] = useState(false);
+  const [isAnswering, setIsAnswering] = useState(false);
 
   // A dropped heartbeat keeps the room on screen: the timer and tasks are still the person's own.
   const isReconnecting = orchestrationState === 'reconnecting' && generation !== null;
   const isInside = orchestrationState === 'joined' || isReconnecting;
   const roomInfo = roomBootstrap?.room;
   const capabilities = viewer.capabilities;
+  // A room can get a new address while people are inside, so everything asks for it by id.
+  const roomKey = roomInfo?.id || roomSlug;
 
   const isDenied =
     orchestrationState === 'denied' ||
@@ -84,7 +89,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   }, [notify]);
 
   const { roster: liveRoster, refresh: refreshRoster } = useRoomRoster({
-    roomId: roomInfo?.id || roomSlug,
+    roomId: roomKey,
     enabled: isInside,
     streamGeneration: roomInfo?.streamGeneration,
   });
@@ -98,7 +103,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   const owned = isInside && !openRoom;
 
   const env = useSharedEnvironment(room.defaultEnvironment, viewer.userId, {
-    roomSlug: owned ? roomSlug : undefined,
+    roomSlug: owned ? roomKey : undefined,
     canControlEnvironment: canControlRoom,
     roomId: owned ? roomInfo?.id : undefined,
     streamGeneration: roomInfo?.streamGeneration,
@@ -111,16 +116,17 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   const look = useRoomLook(roomSlug, environment, env.actions, canControlRoom && !openRoom);
 
   const sprint = useRoomSprint({
-    roomSlug,
-    roomId: roomInfo?.id || roomSlug,
+    roomSlug: roomKey,
+    roomId: roomKey,
     streamGeneration: roomInfo?.streamGeneration,
     enabled: owned,
     canControlSprint: canControlRoom,
     initialSprint: roomBootstrap?.sprint,
+    startsAt: roomInfo?.startsAt,
   });
 
   const pomodoro = usePomodoro(room.title, undefined, roomInfo?.id ?? null);
-  const round = useRoomRound(pomodoro, sprint, openRoom, isInside);
+  const round = useRoomRound(pomodoro, sprint, openRoom, isInside, roomInfo?.startsAt);
   const { data: session } = useSession();
   const [roundsHere, setRoundsHere] = useState({ seq: pomodoro.state.completionSeq, done: 0 });
   if (roundsHere.seq !== pomodoro.state.completionSeq) {
@@ -190,24 +196,26 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   };
 
   const handOverAndLeave = async (successorUserId: string | null) => {
-    await studyRoomRepository.stepDownAsOwner(roomSlug, { successorUserId, leaving: true });
+    await studyRoomRepository.stepDownAsOwner(roomKey, { successorUserId, leaving: true });
     leaveRoom(true);
   };
 
-  const acceptTransfer = async (transferId: string) => {
-    setIsAcceptingTransfer(true);
+  /** Yes or no to something this person was offered, or giving a role back. */
+  const answer = async (path: string, method: 'POST' | 'PUT' | 'DELETE', done: string) => {
+    setIsAnswering(true);
     try {
-      const res = await fetch(`/api/studyroom/${roomSlug}/ownership-transfers/${transferId}/accept`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not accept the room.');
-      notify('This room is yours now.');
+      const res = await fetch(`/api/studyroom/${encodeURIComponent(roomKey)}/${path}`, { method });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'That did not work. Try again.');
+      notify(done);
       await Promise.all([refreshBootstrap(), refreshRoster()]);
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Could not accept the room.');
+      notify(err instanceof Error ? err.message : 'That did not work. Try again.');
     } finally {
-      setIsAcceptingTransfer(false);
+      setIsAnswering(false);
     }
   };
+  const myRole = `controllers/${encodeURIComponent(viewer.userId)}`;
 
   const browse = { label: 'See other rooms', onPress: () => router.push('/studyroom') };
   const backgroundId = room.defaultEnvironment.backgroundId;
@@ -256,7 +264,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
 
   const settingsRoom = {
     id: roomInfo?.id || room.slug,
-    slug: roomSlug,
+    slug: roomKey,
     title: roomInfo?.title || room.title,
     description: roomInfo?.description ?? null,
     listing: roomInfo?.listing || 'LISTED',
@@ -270,7 +278,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
 
   if (isDenied) {
     // The owner of a draft or closed room lands on the controls that open it again.
-    if (roomBootstrap?.capabilities?.canEditRoom && settingsRoom.status !== 'OPEN') {
+    if (roomBootstrap?.capabilities?.canEditRoom && settingsRoom.status !== 'OPEN' && !roomInfo?.startsAt) {
       return (
         <RoomNotice backgroundId={backgroundId} title={settingsRoom.title}>
           <RoomSettingsModal
@@ -296,14 +304,27 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
   }
 
   const transfer = roomBootstrap?.pendingTransfer;
+  const asked = roomBootstrap?.askedToHelp;
   const banner = isReconnecting
     ? { text: 'Connection lost. Your timer keeps going while we reconnect.' }
     : transfer && transfer.recipientId === viewer.userId && transfer.status === 'PENDING'
     ? {
         text: 'You have been offered this room.',
-        action: isAcceptingTransfer ? 'Accepting' : 'Accept',
-        onAction: () => void acceptTransfer(transfer.id),
+        action: isAnswering ? 'One moment' : 'Accept',
+        onAction: () => void answer(`ownership-transfers/${transfer.id}/accept`, 'POST', 'This room is yours now.'),
+        onDecline: isAnswering ? undefined : () => void answer(`ownership-transfers/${transfer.id}`, 'DELETE', 'You said no to the room.'),
       }
+    : asked
+    ? {
+        text: asked === 'HOST'
+          ? 'You were asked to be a host. Hosts change the scene, the sound and the round.'
+          : 'You were asked to be a moderator. Moderators can also remove people.',
+        action: isAnswering ? 'One moment' : 'Yes',
+        onAction: () => void answer(myRole, 'PUT', asked === 'HOST' ? 'You are a host now.' : 'You are a moderator now.'),
+        onDecline: isAnswering ? undefined : () => void answer(myRole, 'DELETE', 'You said no.'),
+      }
+    : roomInfo?.startsAt && Date.parse(roomInfo.startsAt) > now
+    ? { text: `Starts at ${timeText(roomInfo.startsAt)}` }
     : null;
 
   const isPrivate = roomInfo?.listing === 'PRIVATE';
@@ -317,7 +338,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         viewer={viewer}
         participants={participants}
         now={now}
-        roomSlug={roomSlug}
+        roomSlug={roomKey}
         roomRevision={roomInfo?.revision}
         pomodoro={pomodoro}
         round={round}
@@ -329,10 +350,11 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         banner={banner}
         ownerless={Boolean(openRoom)}
         onOwnRoom={isGuest ? undefined : () => void openOwnRoom()}
+        onGiveUpRole={capabilities?.canGiveUpRole ? () => void answer(myRole, 'DELETE', 'You gave your role back.') : undefined}
         onLeave={requestLeave}
         onManage={canEditRoom && !openRoom ? () => setSettingsOpen(true) : undefined}
-        onInvite={isPrivate ? undefined : () => void copyRoomLink(roomSlug, cohortTitle, notify)}
-        invitePanel={isPrivate && capabilities?.canManageInvites && <RoomInvitePanel roomSlug={roomSlug} />}
+        onInvite={isPrivate ? undefined : () => void copyRoomLink(roomInfo?.slug || roomSlug, cohortTitle, notify)}
+        invitePanel={isPrivate && capabilities?.canManageInvites && <RoomInvitePanel roomSlug={roomKey} />}
         onNotify={notify}
         onRosterMutated={() => void refreshRoster()}
         renderChat={(chat) => (
@@ -341,6 +363,7 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
             viewer={viewer}
             channelId={isInside ? roomBootstrap?.channelId : null}
             streamGeneration={roomBootstrap?.chatGeneration}
+            hiddenUserIds={roomBootstrap?.hiddenUserIds}
           />
         )}
       />
@@ -380,7 +403,21 @@ interface DeniedNoticeProps {
 function DeniedNotice({ room, bootstrap, returnTo, onBrowse, onRetry, onNavigate }: DeniedNoticeProps) {
   const reason = bootstrap?.capabilities?.eligibilityReason ?? '';
   const cohortId = bootstrap?.room?.cohortId;
-  const { title, text } = DENIED_COPY[reason] ?? DENIED_DEFAULT;
+  const now = useNow(60_000);
+  const startsAt = reason === 'EVENT_NOT_OPEN' ? bootstrap?.room?.startsAt : undefined;
+  const opensAt = startsAt && doorsAt(new Date(startsAt)).toISOString();
+  const { title, text } = opensAt
+    ? { title: `Opens ${dayText(opensAt, now).replace(/^To/, 'to')} at ${timeText(opensAt)}`, text: bootstrap!.room.title }
+    : DENIED_COPY[reason] ?? DENIED_DEFAULT;
+
+  // Whoever waits at the door goes in when it opens.
+  useEffect(() => {
+    const wait = opensAt ? Date.parse(opensAt) - Date.now() : Infinity;
+    if (wait > 24 * 60 * 60_000) return;
+    const timer = setTimeout(onRetry, Math.max(1000, wait + 500));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onRetry is new on every render
+  }, [opensAt]);
 
   const actions = [{ label: 'See other rooms', onPress: onBrowse }];
   if (reason === 'GUEST_RESTRICTED') {
@@ -391,7 +428,7 @@ function DeniedNotice({ room, bootstrap, returnTo, onBrowse, onRetry, onNavigate
   } else if (reason === 'ROOM_FULL') {
     actions.unshift({ label: 'Try again', onPress: onRetry });
   } else if (cohortId) {
-    actions.unshift({ label: 'View the cohort', onPress: () => onNavigate(`/cohorts/${cohortId}`) });
+    actions.unshift({ label: 'View the cohort', onPress: () => onNavigate(`/cohort/${cohortId}`) });
   }
 
   return (

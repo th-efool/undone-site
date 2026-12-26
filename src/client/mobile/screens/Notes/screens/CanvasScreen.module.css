@@ -33,6 +33,13 @@
   min-width: 0;
 }
 
+.state {
+  display: flex;
+  gap: 8px;
+  color: #c9c5bc;
+  font-size: 12px;
+}
+
 .title,
 .titleInput.titleInput {
   display: block;

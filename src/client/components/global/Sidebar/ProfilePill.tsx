@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { LogOut, UserRound, UserSearch } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
-import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
+import { arrive, leave } from '@/src/client/repositories/deviceData';
 import styles from './ProfilePill.module.css';
 
 export function ProfilePill() {
@@ -32,6 +32,8 @@ export function ProfilePill() {
   }, [isOpen]);
 
   const user = session?.user;
+  const userId = user?.id;
+  useEffect(() => { if (userId) arrive(userId); }, [userId]);
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'G';
 
   return (
@@ -51,9 +53,7 @@ export function ProfilePill() {
               <button
                 type="button"
                 onClick={() => {
-                  sessionStorage.removeItem('undone:cohort-intake');
-                  homeStorageAdapter.clearUserChoices(user?.id);
-                  void signOut({ callbackUrl: '/' });
+                  void leave(userId).finally(() => signOut({ callbackUrl: '/' }));
                 }}
                 className={`${styles.item} ${styles.logout}`}
                 role="menuitem"

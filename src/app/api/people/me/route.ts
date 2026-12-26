@@ -11,9 +11,11 @@ const schema: z.ZodType<MyProfilePatch> = z.strictObject({
   bio: z.string().trim().max(LIMITS.bio),
   username: z.string().max(64),
   open: z.boolean(),
+  findable: z.boolean(),
   privacy: z.partialRecord(z.enum(PARTS), z.enum(AUDIENCES)),
   askMe: z.array(z.string().trim().max(LIMITS.askMeLength)).max(LIMITS.askMe),
   pinned: z.array(z.string().max(64)).max(LIMITS.pinned),
+  newLink: z.literal(true),
 }).partial();
 
 export const GET = () => answer(({ id }) => loadMySettings(id));

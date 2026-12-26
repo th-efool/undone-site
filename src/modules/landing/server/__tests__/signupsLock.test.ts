@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('../visits', () => ({ countTry: vi.fn() }));
+vi.mock('@/src/server/infrastructure/rateLimit', () => ({ countTry: vi.fn() }));
 import { HOURS, isOpen, unlock } from '../signupsLock';
 
 describe('the lock on /signups', () => {

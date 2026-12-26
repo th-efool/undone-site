@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateFeed } from '@/src/modules/feed-home/shared/feed/feedEngine';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
 import type { ChunkProgress, CohortLearnerState } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
@@ -94,6 +95,9 @@ async function handleFeedExecution(
       status: string;
       watchedSeconds?: number;
       totalSeconds?: number;
+      sec?: number;
+      pos?: number;
+      lastWatchedAt?: Date;
       completedAt?: Date | null;
     }>();
     let userCohortConfigs: Array<{
@@ -115,7 +119,8 @@ async function handleFeedExecution(
     }> = [];
     let userChannelDoc: { prefs?: Record<string, string> } | null = null;
 
-    if (userId) {
+    // What the guest account once saved came from many different visitors, so it says nothing about this one.
+    if (userId && !isSharedGuestAccount(session?.user)) {
       try {
         const { connectToMongoDB } = await import('@/src/server/infrastructure/db/mongodb/client');
         await connectToMongoDB();
@@ -207,6 +212,9 @@ async function handleFeedExecution(
               : 'in-progress',
           watchedSeconds: saved.watchedSeconds ?? 0,
           totalSeconds: saved.totalSeconds ?? 0,
+          sec: saved.sec,
+          pos: saved.pos,
+          lastWatchedAt: saved.lastWatchedAt ? new Date(saved.lastWatchedAt).toISOString() : undefined,
         };
       }
     }
@@ -228,6 +236,11 @@ async function handleFeedExecution(
       if (mc.chunkId && Array.isArray(mc.vector) && mc.vector.length === 12) {
         chunkVectorMap[mc.chunkId] = mc.vector;
       }
+    }
+
+    const lastSeen = new Map<string, string>();
+    for (const { cohortId: seenId, lastWatchedAt } of Object.values(chunkProgress)) {
+      if (lastWatchedAt && lastWatchedAt > (lastSeen.get(seenId) ?? '')) lastSeen.set(seenId, lastWatchedAt);
     }
 
     const hiddenCohortIds = new Set<string>();
@@ -254,7 +267,8 @@ async function handleFeedExecution(
         return {
           cohortId: cleanId,
           subscribedAt: cfg.createdAt ? new Date(cfg.createdAt).toISOString() : new Date().toISOString(),
-          lastActiveAt: cfg.updatedAt ? new Date(cfg.updatedAt).toISOString() : new Date().toISOString(),
+          // Settings change without anybody learning, so their date only stands in until something was watched.
+          lastActiveAt: lastSeen.get(cleanId) ?? (cfg.updatedAt ? new Date(cfg.updatedAt).toISOString() : new Date().toISOString()),
           dailyGoalMinutes: cfg.dailyGoalMinutes || 20,
           scheduleDays:
             Array.isArray(cfg.scheduleDays) && cfg.scheduleDays.length > 0

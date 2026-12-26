@@ -10,6 +10,8 @@ import type { Today as Data, TodayPerson } from '../cards';
 import { allOf, headline } from '../photo';
 import { useSharePhoto } from '../picture/BigPrint';
 import { DressStage } from '../stage/DressStage';
+import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
+import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import { useAct } from '../useSocial';
 import { useShareLink } from '../useShareLink';
 import button from '../people-ui/Button.module.css';
@@ -117,7 +119,8 @@ function Alone({ code, guest }: { code: string; guest: boolean }) {
   return (
     <div className={styles.alone}>
       <p>One photo a day with your friends. Study for ten minutes and you’re in it, in colour. Until then you’re a sketch.</p>
-      <button type="button" className={button.button} onClick={share}><Link2 aria-hidden="true" />Invite a friend</button>
+      {guest ? <Link href={creationSignInUrl(SOCIAL_PATH)} className={button.button}>Make an account</Link>
+        : <button type="button" className={button.button} onClick={share}><Link2 aria-hidden="true" />Invite a friend</button>}
       {!guest && <Link href="/people" className={button.button} data-kind="soft"><Search aria-hidden="true" />Find people</Link>}
     </div>
   );

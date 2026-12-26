@@ -1,6 +1,9 @@
 import type { CanvasDocument, CanvasSceneData } from '../models/canvas.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
+import { pictureIn } from '@/src/modules/notes/shared/sharing';
 import { computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
+import type { AssetRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
+import type { PersonalWorkspaceRepository } from '@/src/modules/notes/client/personal-workspace/local/repository';
 import { notesRepository } from './notes.repository';
 
 /** Max size for a single image file added to the canvas (checked at upload time). */
@@ -13,6 +16,22 @@ export type SaveResult =
   | { ok: true; trimmed: false }
   | { ok: true; trimmed: true; droppedFileIds: string[]; reason: string }
   | { ok: false; error: string };
+
+type StoredDrawing = { elements?: Array<Record<string, unknown>>; assetHashes?: Record<string, string>; files?: Record<string, unknown> };
+
+/** The pictures of a stored drawing, by the file id its images use. The bytes lie under that id, or under their hash. */
+export async function storedPictures(repository: PersonalWorkspaceRepository, drawing: StoredDrawing): Promise<Map<string, AssetRecord>> {
+  const found = new Map<string, AssetRecord>();
+  for (const { fileId, isDeleted } of drawing.elements ?? []) {
+    if (typeof fileId !== 'string' || isDeleted || found.has(fileId)) continue;
+    const hash = drawing.assetHashes?.[fileId] ?? (drawing.files?.[fileId] as { assetHash?: string } | undefined)?.assetHash;
+    const asset = (await repository.getAsset(fileId)) ?? (hash ? await repository.getAsset(hash) : null);
+    if (asset) found.set(fileId, asset);
+  }
+  return found;
+}
+
+const dataUrl = (asset: AssetRecord) => `data:${asset.mimeType};base64,${asset.base64Data}`;
 
 /** Minimum interval between crash-buffer writes for one note. */
 const EDITOR_BUFFER_THROTTLE_MS = 1000;
@@ -107,25 +126,22 @@ export class CanvasRepository {
         if (note && note.contentType === 'canvas') {
           const rawCanvasData = (note as any).canvasData;
           if (rawCanvasData) {
-            const files = { ...(rawCanvasData.files || {}) };
-
-            // Rehydrate any content-addressable `asset://${hash}` references
-            for (const [fileId, fileObj] of Object.entries(files)) {
-              const f = fileObj as { dataURL?: string; assetHash?: string; [k: string]: unknown };
-              if (f.dataURL && f.dataURL.startsWith('asset://')) {
-                const hash = f.dataURL.replace(/^asset:\/\//, '');
-                const asset = await workspace.getRepository().getAsset(hash);
-                if (asset) {
-                  files[fileId] = {
-                    ...f,
-                    dataURL: `data:${asset.mimeType};base64,${asset.base64Data}`,
-                  };
-                }
-              }
+            const repository = workspace.getRepository();
+            const files: Record<string, unknown> = { ...(rawCanvasData.files || {}) };
+            for (const [fileId, asset] of await storedPictures(repository, rawCanvasData)) {
+              files[fileId] = { id: fileId, mimeType: asset.mimeType, dataURL: dataUrl(asset), created: Date.parse(note.createdAt) || 0 };
             }
+            // Pasted and dropped pictures are their own element, with the picture as its link.
+            const elements = await Promise.all(
+              ((rawCanvasData.elements || []) as Array<Record<string, unknown>>).map(async (element) => {
+                const hash = pictureIn(element.link);
+                const asset = hash && !element.isDeleted ? await repository.getAsset(hash) : null;
+                return asset ? { ...element, link: dataUrl(asset) } : element;
+              }),
+            );
 
             let rehydratedScene: CanvasSceneData = {
-              elements: rawCanvasData.elements || [],
+              elements,
               appState: rawCanvasData.appState || {},
               files,
             };

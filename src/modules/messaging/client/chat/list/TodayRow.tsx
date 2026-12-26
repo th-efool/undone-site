@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { placeOf, pictureOf } from '@/src/modules/social/shared/look';
 import type { Today } from '@/src/modules/social/shared/cards';
 import { todayQuery } from '@/src/modules/social/shared/today/api';
+import { useNews } from '@/src/modules/social/shared/today/useNews';
 import { studyingNow, together } from '@/src/modules/social/shared/today/who';
 import { SOCIAL_PATH } from '../../../shared/chat';
 import styles from './List.module.css';
@@ -21,7 +22,8 @@ function wordsOf(today: Today): string {
 
 /** Always the first row: the group photo of the day. */
 export function TodayRow({ open, onOpen }: { open: boolean; onOpen: () => void }) {
-  const { data } = useQuery(todayQuery);
+  const { data, dataUpdatedAt } = useQuery(todayQuery);
+  useNews(data?.news, dataUpdatedAt);
   const middle = data && [...data.people].sort((a, b) => Number(b.in) - Number(a.in)).slice(0, 3);
   return (
     <a href={`${SOCIAL_PATH}?today=1`} className={styles.row} aria-current={open || undefined} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); onOpen(); }}>

@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
+import { SHARED_GUEST_EMAILS } from '@/src/server/infrastructure/auth/guestAccount';
 
 export type CohortAccess = {
   creatorId: string;
@@ -13,6 +14,9 @@ export function canReadCohort(cohort: CohortAccess, userId: string | null, membe
   return cohort.isPublished && (cohort.visibility === 'PUBLIC' || (!!userId && member));
 }
 
+/** Everybody shares the guest account, so what it once made in private is nobody's. An account without an email counts as its own. */
+const ownAccount = { OR: [{ email: null }, { email: { notIn: [...SHARED_GUEST_EMAILS] } }] };
+
 /** Apply inside database query for content discovery. Does not grant chat access. */
 export function accessibleCohortWhere(userId: string | null): Prisma.CohortWhereInput {
   const publicCohort = { isPublished: true, visibility: 'PUBLIC' as const };
@@ -20,10 +24,11 @@ export function accessibleCohortWhere(userId: string | null): Prisma.CohortWhere
     ? {
         OR: [
           publicCohort,
-          { creatorId: userId },
+          { creatorId: userId, creator: ownAccount },
           {
             isPublished: true,
             visibility: { in: ['PRIVATE', 'INVITE_ONLY'] as const },
+            creator: ownAccount,
             members: { some: { userId } },
           },
         ],

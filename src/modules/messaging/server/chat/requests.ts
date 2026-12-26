@@ -1,9 +1,9 @@
 import 'server-only';
 import { SHARED_GUEST_EMAILS } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import type { ChatRequest, ChatRow, FreshFriend, RequestAnswer } from '@/src/modules/messaging/shared/chat';
+import type { Answered, ChatRequest, FreshFriend, RequestAnswer } from '@/src/modules/messaging/shared/chat';
 import { asksMe, enter, isAdmin, type Chat, type Me } from './access';
-import { answerJoin, letIn, settleInvites } from './members';
+import { answerJoin, letIn, reshape, settleInvites } from './members';
 import { service } from './messages';
 import { ChatError, block, mutualWith, personSelect, presence, tiesWith, toPerson } from './people';
 import { toRow, toRows } from './rows';
@@ -27,14 +27,14 @@ export async function requestsFor(me: Me, chats: Chat[]): Promise<ChatRequest[]>
   const [rows, invites, joins] = await Promise.all([
     toRows(me, asking),
     prisma.conversationInvitation.findMany({
-      where: { inviteeId: me.id, status: 'PENDING', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], inviter: { blockedUsers: { none: { blockedId: me.id } }, blockedByUsers: { none: { blockerId: me.id } } } },
+      where: { inviteeId: me.id, status: { in: ['PENDING', 'OWNER'] }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], inviter: { blockedUsers: { none: { blockedId: me.id } }, blockedByUsers: { none: { blockerId: me.id } } } },
       orderBy: { createdAt: 'desc' }, take: 50, include: { inviter: { select: personSelect }, conversation: { select: { title: true } } },
     }),
     joinRequests(me, chats),
   ]);
   const asks = await withMutual(me, [
     ...rows.flatMap(({ id, person, last }) => (person && last ? [{ kind: 'CHAT' as const, id, person: { id: person.id, name: person.name, fullName: person.fullName, username: person.username, image: person.image }, text: last.text, at: last.at }] : [])),
-    ...invites.map(({ id, inviter, conversation, createdAt }) => ({ kind: 'GROUP' as const, id, person: toPerson(inviter), text: conversation.title ?? 'Group', at: createdAt.toISOString() })),
+    ...invites.map(({ id, status, inviter, conversation, createdAt }) => ({ kind: status === 'OWNER' ? 'OWNER' as const : 'GROUP' as const, id, person: toPerson(inviter), text: conversation.title ?? 'Group', at: createdAt.toISOString() })),
   ]);
   return [...asks, ...joins].sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -52,9 +52,10 @@ export async function freshFriends(me: Me, chats: Chat[]): Promise<FreshFriend[]
     .map(({ user, since }) => ({ person: { ...toPerson(user), ...presence(ties.get(user.id), user.socialProfile) }, since: since.toISOString() }));
 }
 
-export async function answerRequest(me: Me, id: string, { kind, userId, answer }: RequestAnswer): Promise<{ chat: ChatRow | null }> {
+export async function answerRequest(me: Me, id: string, { kind, userId, answer }: RequestAnswer): Promise<Answered> {
   const yes = answer === 'accept';
-  if (kind === 'GROUP') return { chat: await answerInvite(me, id, answer) };
+  if (kind === 'GROUP') return answerInvite(me, id, answer);
+  if (kind === 'OWNER') return answerOffer(me, id, yes);
   const chat = await enter(me, id);
   if (kind === 'JOIN') {
     if (!userId) throw new ChatError('Who is it about?');
@@ -71,7 +72,7 @@ export async function answerRequest(me: Me, id: string, { kind, userId, answer }
   return { chat: yes ? await toRow(me, await enter(me, id)) : null };
 }
 
-async function answerInvite(me: Me, id: string, answer: RequestAnswer['answer']): Promise<ChatRow | null> {
+async function answerInvite(me: Me, id: string, answer: RequestAnswer['answer']): Promise<Answered> {
   const invitation = await prisma.conversationInvitation.findFirst({ where: { id, inviteeId: me.id }, include: { conversation: { select: { channel: { select: { id: true } } } } } });
   const chatId = invitation?.conversation.channel?.id;
   if (!invitation || !chatId) throw new ChatError('That invitation is over.', 404);
@@ -81,15 +82,44 @@ async function answerInvite(me: Me, id: string, answer: RequestAnswer['answer'])
       await settleInvites(tx, { id }, 'DECLINED');
       if (answer === 'block') await block(tx, me.id, invitation.inviterId);
     });
-    return null;
+    return { chat: null };
   }
-  await prisma.$transaction(async (tx) => {
+  const waits = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM channels WHERE id = ${chatId} FOR UPDATE`;
-    if (await tx.conversationParticipant.count({ where: { conversationId, userId: me.id, leftAt: null } })) return;
+    if (await tx.conversationParticipant.count({ where: { conversationId, userId: me.id, leftAt: null } })) return false;
     const { status, expiresAt } = await tx.conversationInvitation.findUniqueOrThrow({ where: { id }, select: { status: true, expiresAt: true } });
     if (status !== 'PENDING' || (expiresAt && expiresAt < new Date())) throw new ChatError('That invitation is over.', 409);
+    // A group that asks first at its door asks first for whoever a plain member brings, too.
+    const { inviteCode, inviteApproval, participants } = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { inviteCode: true, inviteApproval: true, participants: { where: { userId: invitation.inviterId, leftAt: null, role: { not: 'MEMBER' } }, select: { userId: true } } } });
+    if (inviteCode && inviteApproval && !participants.length) {
+      await tx.conversationJoinRequest.createMany({ data: { conversationId, userId: me.id }, skipDuplicates: true });
+      await settleInvites(tx, { id }, 'ACCEPTED');
+      await reshape(tx, { conversationId });
+      return true;
+    }
     await letIn(tx, { id: chatId, conversationId }, [me.id]);
     await service(tx, chatId, me.id, { what: 'joined' });
+    return false;
   });
-  return toRow(me, await enter(me, chatId));
+  return waits ? { chat: null, waits } : { chat: await toRow(me, await enter(me, chatId)) };
+}
+
+/** Whether I take over a group. Whoever offered it runs it until then, and stays an admin. */
+async function answerOffer(me: Me, id: string, yes: boolean): Promise<Answered> {
+  const over = new ChatError('That offer is over.', 409);
+  const offer = await prisma.conversationInvitation.findFirst({ where: { id, inviteeId: me.id, status: 'OWNER' }, include: { conversation: { select: { channel: { select: { id: true } } } } } });
+  const chatId = offer?.conversation.channel?.id;
+  if (!offer || !chatId) throw over;
+  const { conversationId, inviterId, expiresAt } = offer;
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM channels WHERE id = ${chatId} FOR UPDATE`;
+    const { count } = await tx.conversationInvitation.deleteMany({ where: { id, status: 'OWNER' } });
+    if (!yes) return;
+    if (!count || (expiresAt && expiresAt < new Date())) throw over;
+    const change = (userId: string, was: object, role: string) => tx.conversationParticipant.updateMany({ where: { conversationId, userId, leftAt: null, ...was }, data: { role } });
+    if (!(await change(inviterId, { role: 'OWNER' }, 'ADMIN')).count || !(await change(me.id, {}, 'OWNER')).count) throw over;
+    await service(tx, chatId, inviterId, { what: 'owner', whom: [me.id] });
+    await reshape(tx, { conversationId });
+  });
+  return { chat: yes ? await toRow(me, await enter(me, chatId)) : null };
 }

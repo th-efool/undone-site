@@ -10,7 +10,7 @@ const BITES = 24;
 
 /** Every public cohort, newest first. Lengths are summed in SQL so lesson rows never leave the database. */
 export async function loadExploreCatalog(): Promise<ExploreCatalog> {
-  const [rows, lengths, crowds, bites] = await Promise.all([
+  const [rows, lengths, bites] = await Promise.all([
     prisma.cohort.findMany({
       where: { isPublished: true, visibility: 'PUBLIC' },
       orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
@@ -40,17 +40,6 @@ export async function loadExploreCatalog(): Promise<ExploreCatalog> {
       JOIN cohorts c ON c.id = s."cohortId"
       WHERE c."isPublished" AND c.visibility = 'PUBLIC'
       GROUP BY s."cohortId"`,
-    prisma.$queryRaw<{ id: string; faces: string[] }[]>`
-      SELECT id, ARRAY_AGG(image ORDER BY place) AS faces
-      FROM (
-        SELECT m."cohortId" AS id, u.image, ROW_NUMBER() OVER (PARTITION BY m."cohortId" ORDER BY m."joinedAt", u.id) AS place
-        FROM cohort_members m
-        JOIN users u ON u.id = m."userId"
-        JOIN cohorts c ON c.id = m."cohortId"
-        WHERE c."isPublished" AND c.visibility = 'PUBLIC' AND u.image ~ '^(https?://|/)' AND u.image NOT LIKE 'https://avatar.vercel.sh/%'
-      ) crowd
-      WHERE place <= 3
-      GROUP BY id`,
     // Openings of lessons first, because they make sense on their own. One per cohort, then round again.
     prisma.$queryRaw<ExploreBite[]>`
       WITH recent AS (
@@ -80,7 +69,6 @@ export async function loadExploreCatalog(): Promise<ExploreCatalog> {
       LIMIT ${BITES}`,
   ]);
   const lengthById = new Map(lengths.map((row) => [row.id, row]));
-  const facesById = new Map(crowds.map((row) => [row.id, row.faces]));
 
   return {
     bites,
@@ -98,7 +86,6 @@ export async function loadExploreCatalog(): Promise<ExploreCatalog> {
         tags: row.tags.slice(0, 8),
         creator: row.creator?.name ? { name: row.creator.name, image: row.creator.image } : null,
         learners: row._count.members,
-        faces: facesById.get(row.id) ?? [],
         youtube: length?.youtube ?? false,
         video: length?.video ?? null,
         lessons: length?.lessons ?? 0,
@@ -110,7 +97,7 @@ export async function loadExploreCatalog(): Promise<ExploreCatalog> {
 }
 
 /** Shared across requests and instances. Publishing clears it; learner counts refresh every five minutes. */
-export const getExploreCatalog = unstable_cache(loadExploreCatalog, ['explore-catalog', 'v5'], {
+export const getExploreCatalog = unstable_cache(loadExploreCatalog, ['explore-catalog', 'v6'], {
   revalidate: 300,
   tags: [EXPLORE_CATALOG_TAG],
 });

@@ -1,0 +1,258 @@
+import 'server-only';
+import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@/generated/prisma/client';
+import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import {
+  SHARE_LIMITS, picturesOf, sharedApi, titleOf,
+  type ArchivePage, type MySharing, type NoteKind, type SentContent, type SharedBody, type SharedHead, type SharedNoteView, type SharedOwner, type SharedState, type contentSchema,
+} from '@/src/modules/notes/shared/sharing';
+import type { z } from 'zod';
+import { tell } from '@/src/modules/social/server/people';
+import { contents } from './contents';
+
+type Tx = Prisma.TransactionClient;
+export type Reader = { id: string; guest: boolean };
+
+export class SharingError extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+    this.name = 'SharingError';
+  }
+}
+const GONE = 'This note isn’t shared any more.';
+const DAY = 86_400_000;
+/** MongoDB is written while the Postgres row is held, so it gets longer than Prisma's 5 seconds. */
+const HELD = { maxWait: 10_000, timeout: 30_000 };
+
+const ownerSelect = { id: true, name: true, username: true, image: true } as const;
+const toOwner = ({ id, name, username, image }: { id: string; name: string | null; username: string | null; image: string | null }): SharedOwner =>
+  ({ id, name: name?.trim().split(/\s+/)[0] || username || 'Somebody', username, image });
+/** Whoever is in a cohort: its creator too, even without a membership of their own. */
+const isIn = (userId: string) => ({ OR: [{ creatorId: userId }, { members: { some: { userId } } }] });
+/** For LIKE, where `_` and `%` mean "anything". */
+const likeText = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+
+/** What the first bytes say a picture is. Everything else, SVG and pages above all, is refused. */
+export function pictureType(bytes: Buffer): string | null {
+  const at = (from: number, text: string) => bytes.subarray(from, from + text.length).toString('latin1') === text;
+  if (bytes[0] === 0x89 && at(1, 'PNG\r\n\u001a\n')) return 'image/png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (at(0, 'GIF87a') || at(0, 'GIF89a')) return 'image/gif';
+  return at(0, 'RIFF') && at(8, 'WEBP') ? 'image/webp' : null;
+}
+
+/** The note, if this person may read it right now. */
+async function readable(me: Reader | null, id: string) {
+  const note = await prisma.sharedNote.findUnique({
+    where: { id }, include: { owner: { select: ownerSelect }, cohorts: { where: { hiddenAt: null }, select: { cohortId: true } } },
+  });
+  if (!note) return null;
+  if (note.open || note.ownerId === me?.id) return note;
+  if (!me || !note.cohorts.length) return null;
+  const [together, block] = await Promise.all([
+    prisma.cohort.findFirst({ where: { id: { in: note.cohorts.map(({ cohortId }) => cohortId) }, ...isIn(me.id) }, select: { id: true } }),
+    prisma.userBlock.findFirst({ where: { OR: [{ blockerId: me.id, blockedId: note.ownerId }, { blockerId: note.ownerId, blockedId: me.id }] }, select: { blockerId: true } }),
+  ]);
+  return together && !block ? note : null;
+}
+const toHead = (me: Reader | null, note: NonNullable<Awaited<ReturnType<typeof readable>>>): SharedHead => {
+  const mine = note.ownerId === me?.id;
+  return { id: note.id, title: note.title, kind: note.kind as NoteKind, mine, owner: toOwner(note.owner), ...(mine && { noteId: note.noteId }) };
+};
+
+export async function sharedHead(me: Reader | null, id: string): Promise<(SharedHead & { open: boolean }) | null> {
+  const note = await readable(me, id);
+  return note && (await contents.about([id])).size ? { ...toHead(me, note), open: note.open } : null;
+}
+
+export async function readShared(me: Reader | null, id: string): Promise<SharedNoteView | null> {
+  const note = await readable(me, id);
+  if (!note) return null;
+  const [content, pictures] = await Promise.all([contents.get(id), contents.pictures(id)]);
+  return content && { ...toHead(me, note), version: content.version, body: JSON.parse(content.body) as SharedBody, pictures: Object.fromEntries(pictures.map(({ hash, type }) => [hash, type])) };
+}
+export const readPicture = async (me: Reader | null, id: string, hash: string) => ((await readable(me, id)) ? contents.picture(id, hash) : null);
+export const readPreview = async (me: Reader | null, id: string) => ((await readable(me, id)) ? contents.preview(id) : null);
+
+/* ── Its owner ── */
+
+const stateInclude = { cohorts: { select: { cohortId: true, hiddenAt: true } } } as const;
+const toState = (note: Prisma.SharedNoteGetPayload<{ include: typeof stateInclude }>, editedAt?: Date): SharedState => ({
+  id: note.id, noteId: note.noteId, open: note.open, version: note.version, editedAt: editedAt?.toISOString() ?? null,
+  cohorts: note.cohorts.filter(({ hiddenAt }) => !hiddenAt).map(({ cohortId }) => cohortId),
+  hidden: note.cohorts.filter(({ hiddenAt }) => hiddenAt).map(({ cohortId }) => cohortId),
+});
+
+/** Everything I share, and the cohorts I can share with. */
+export async function mySharing(me: Reader): Promise<MySharing> {
+  const notes = await prisma.sharedNote.findMany({ where: { ownerId: me.id }, include: stateInclude });
+  // One I left still has my notes: it stays on the list so I can take them back.
+  const still = notes.flatMap((note) => toState(note).cohorts);
+  const cohorts = await prisma.cohort.findMany({ where: { OR: [{ creatorId: me.id, isPublished: true }, { members: { some: { userId: me.id } } }, { id: { in: still } }] }, select: { id: true, title: true, visibility: true }, orderBy: { title: 'asc' } });
+  const about = await contents.about(notes.map(({ id }) => id));
+  return { notes: notes.map((note) => toState(note, about.get(note.id)?.editedAt)), cohorts: cohorts.map(({ id, title, visibility }) => ({ id, title, public: visibility === 'PUBLIC' })) };
+}
+
+/** Gives a note its address. Nobody else can read it before `setAudience`. */
+export async function startSharing(me: Reader, { noteId, kind }: { noteId: string; kind: NoteKind }): Promise<SharedState> {
+  await sweep(me);
+  const mine = { ownerId_noteId: { ownerId: me.id, noteId } };
+  if (!(await prisma.sharedNote.findUnique({ where: mine, select: { id: true } })) && (await prisma.sharedNote.count({ where: { ownerId: me.id } })) >= SHARE_LIMITS.notes) {
+    throw new SharingError(`You can share up to ${SHARE_LIMITS.notes} notes.`, 409);
+  }
+  return toState(await prisma.sharedNote.upsert({ where: mine, create: { ownerId: me.id, noteId, kind, title: '' }, update: {}, include: stateInclude }));
+}
+
+/** Notes nobody can read any more: a start that was never finished, or a cohort that was deleted. */
+async function sweep(me: Reader) {
+  const old = await prisma.sharedNote.findMany({ where: { ownerId: me.id, open: false, cohorts: { none: { hiddenAt: null } }, updatedAt: { lt: new Date(Date.now() - DAY) } }, select: { id: true }, take: 20 });
+  for (const { id } of old) await prisma.$transaction(async (tx) => { await hold(tx, id); await settle(tx, id); }, HELD);
+}
+
+/** Holds the note until the transaction ends, so saving, sharing and stopping take turns. */
+async function hold(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT 1 FROM shared_notes WHERE id = ${id} FOR UPDATE`;
+  return tx.sharedNote.findUnique({ where: { id }, include: stateInclude });
+}
+
+/** Whoever can still read it. With nobody left, the note and its pictures leave the server before the change counts. */
+async function settle(tx: Tx, id: string): Promise<SharedState | null> {
+  const note = await tx.sharedNote.findUnique({ where: { id }, include: stateInclude });
+  if (!note) return null;
+  const state = toState(note);
+  if (state.open || state.cohorts.length) return state;
+  await contents.drop(id);
+  // A note that was taken down somewhere keeps its row: its owner cannot put it back there.
+  if (!state.hidden.length) await tx.sharedNote.delete({ where: { id } });
+  return state.hidden.length ? state : null;
+}
+
+/** Gives the note another address. Its cohorts and saves follow it in the database. */
+async function readdress(tx: Tx, id: string): Promise<string> {
+  const next = randomUUID().replaceAll('-', '');
+  await tx.sharedNote.update({ where: { id }, data: { id: next } });
+  await contents.move(id, next);
+  return next;
+}
+
+/** The note as it is now. Only a copy made from the newest version is taken. */
+export async function saveContent(me: Reader, id: string, { version, editedAt, title, preview, body }: z.output<typeof contentSchema>): Promise<SentContent> {
+  const mine = { id, ownerId: me.id };
+  if (!(await prisma.sharedNote.findFirst({ where: mine, select: { id: true } }))) throw new SharingError(GONE, 404);
+  const needed = picturesOf(body);
+  if (needed.length > SHARE_LIMITS.pictures) throw new SharingError(`A shared note can have up to ${SHARE_LIMITS.pictures} pictures.`, 413);
+  const have = new Set(needed.length ? (await contents.pictures(id)).map(({ hash }) => hash) : []);
+  const missing = needed.filter((hash) => !have.has(hash));
+  if (missing.length) return { missing };
+
+  const picture = preview ? Buffer.from(preview, 'base64') : null;
+  const previewType = picture && pictureType(picture);
+  const sent = await prisma.$transaction(async (tx): Promise<SentContent> => {
+    const { count } = await tx.sharedNote.updateMany({ where: { ...mine, version }, data: { title: titleOf(title, body), kind: body.kind, version: { increment: 1 } } });
+    if (count) {
+      await contents.put(id, { version: version + 1, editedAt: new Date(editedAt), body: JSON.stringify(body), preview: previewType ? picture : null, previewType });
+      return { version: version + 1 };
+    }
+    const now = await tx.sharedNote.findFirst({ where: mine, select: { version: true } });
+    if (!now) throw new SharingError(GONE, 404);
+    return { stale: { version: now.version, editedAt: (await contents.about([id])).get(id)?.editedAt.toISOString() ?? null } };
+  }, HELD);
+  if ('version' in sent) await contents.keepPictures(id, needed).catch((error) => console.error('[notes] old pictures stayed', error));
+  return sent;
+}
+
+export async function addPicture(me: Reader, id: string, hash: string, bytes: Buffer): Promise<{ ok: true }> {
+  if (!(await prisma.sharedNote.findFirst({ where: { id, ownerId: me.id }, select: { id: true } }))) throw new SharingError(GONE, 404);
+  if (bytes.length > SHARE_LIMITS.pictureBytes) throw new SharingError('A picture in this note is too large to share.', 413);
+  const type = pictureType(bytes);
+  if (!type) throw new SharingError('A picture in this note can’t be shared.', 415);
+  const have = await contents.pictures(id);
+  if (have.some((picture) => picture.hash === hash)) return { ok: true };
+  if (have.length >= SHARE_LIMITS.pictures * 2 || have.reduce((sum, picture) => sum + picture.bytes, bytes.length) > SHARE_LIMITS.noteBytes) throw new SharingError('The pictures in this note are too large to share.', 413);
+  await contents.putPicture(id, hash, type, bytes);
+  return { ok: true };
+}
+
+/** Who may read it: anyone with the link, and these cohorts. Each is left alone when it is not named. */
+export async function setAudience(me: Reader, id: string, { open, cohorts }: { open?: boolean; cohorts?: string[] }): Promise<{ note: SharedState | null }> {
+  return { note: await prisma.$transaction(async (tx) => {
+    const note = await hold(tx, id);
+    if (note?.ownerId !== me.id) throw new SharingError(GONE, 404);
+    if (open !== undefined) await tx.sharedNote.update({ where: { id }, data: { open } });
+    if (cohorts) {
+      const known = new Set(note.cohorts.map(({ cohortId }) => cohortId));
+      const added = [...new Set(cohorts)].filter((cohortId) => !known.has(cohortId));
+      if (added.length && (await tx.cohort.count({ where: { id: { in: added }, ...isIn(me.id) } })) !== added.length) throw new SharingError('You’re not in that cohort.', 403);
+      await tx.sharedNoteCohort.deleteMany({ where: { sharedNoteId: id, hiddenAt: null, cohortId: { notIn: cohorts } } });
+      await tx.sharedNoteCohort.createMany({ data: added.map((cohortId) => ({ sharedNoteId: id, cohortId })) });
+    }
+    let state = await settle(tx, id);
+    // The old link stops for good: turned on again, the note gets a new one.
+    if (state && note.open && open === false) state = { ...state, id: await readdress(tx, id) };
+    if (state && (state.open || state.cohorts.length)) {
+      const about = (await contents.about([state.id])).get(state.id);
+      if (!about) throw new SharingError('That didn’t work. Try again.', 409);
+      return { ...state, editedAt: about.editedAt.toISOString() };
+    }
+    return state;
+  }, HELD) };
+}
+
+/* ── A cohort's Archives ── */
+
+export async function listArchives(me: Reader, cohortId: string, { sort, q, mine, page }: { sort: 'newest' | 'saved'; q: string; mine: boolean; page: number }): Promise<ArchivePage | null> {
+  if (!(await prisma.cohort.findFirst({ where: { id: cohortId, ...isIn(me.id) }, select: { id: true } }))) return null;
+  const blocks = await prisma.userBlock.findMany({ where: { OR: [{ blockerId: me.id }, { blockedId: me.id }] }, select: { blockerId: true, blockedId: true } });
+  const has = { contains: likeText(q), mode: 'insensitive' as const };
+  const where: Prisma.SharedNoteCohortWhereInput = {
+    cohortId, hiddenAt: null,
+    note: {
+      ownerId: mine ? me.id : { notIn: blocks.map(({ blockerId, blockedId }) => (blockerId === me.id ? blockedId : blockerId)) },
+      ...(q && { OR: [{ title: has }, { owner: { name: has } }, { owner: { username: has } }] }),
+    },
+  };
+  const newest: Prisma.SharedNoteCohortOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { sharedNoteId: 'desc' }];
+  const [rows, total] = await Promise.all([
+    prisma.sharedNoteCohort.findMany({
+      where, orderBy: sort === 'saved' ? [{ note: { saves: { _count: 'desc' } } }, ...newest] : newest, skip: page * SHARE_LIMITS.page, take: SHARE_LIMITS.page,
+      include: { note: { include: { owner: { select: ownerSelect }, _count: { select: { saves: true } } } } },
+    }),
+    prisma.sharedNoteCohort.count({ where }),
+  ]);
+  const about = await contents.about(rows.map(({ sharedNoteId }) => sharedNoteId));
+  return {
+    total,
+    notes: rows.map(({ note, createdAt }) => ({
+      id: note.id, title: note.title, kind: note.kind as NoteKind, owner: toOwner(note.owner), sharedAt: createdAt.toISOString(), saves: note._count.saves, mine: note.ownerId === me.id,
+      preview: about.get(note.id)?.previewType ? `${sharedApi(note.id)}/preview?v=${note.version}` : null,
+    })),
+  };
+}
+
+/** Its owner takes it back; whoever runs the cohort takes it down for good. */
+export async function takeOut(me: Reader, id: string, cohortId: string): Promise<{ ok: true }> {
+  const down = await prisma.$transaction(async (tx) => {
+    const note = await hold(tx, id);
+    const mine = note?.ownerId === me.id;
+    const runs = mine || (await tx.cohort.findFirst({ where: { id: cohortId, OR: [{ creatorId: me.id }, { members: { some: { userId: me.id, role: { in: ['CREATOR', 'MODERATOR'] } } } }] }, select: { id: true } }));
+    if (!note || !runs) throw new SharingError(GONE, 404);
+    const row = { sharedNoteId: id, cohortId, hiddenAt: null };
+    if (mine) await tx.sharedNoteCohort.deleteMany({ where: row });
+    const { count } = mine ? { count: 0 } : await tx.sharedNoteCohort.updateMany({ where: row, data: { hiddenAt: new Date() } });
+    await settle(tx, id);
+    return count ? { ownerId: note.ownerId, title: note.title } : null;
+  }, HELD);
+  if (down) {
+    const cohort = await prisma.cohort.findUnique({ where: { id: cohortId }, select: { title: true } });
+    await tell(down.ownerId, { type: 'note_taken_down', title: `Your note was taken down${cohort ? ` from ${cohort.title}` : ''}`, body: `${down.title ? `“${down.title}”` : 'It'} is still in your Notes.`, ref: '/notes' });
+  }
+  return { ok: true };
+}
+
+/** Somebody took a copy. A person counts once, its owner never. */
+export async function countSave(me: Reader, id: string): Promise<{ saves: number }> {
+  const note = await readable(me, id);
+  if (!note) throw new SharingError(GONE, 404);
+  if (note.ownerId !== me.id) await prisma.sharedNoteSave.createMany({ data: [{ sharedNoteId: id, userId: me.id }], skipDuplicates: true });
+  return { saves: await prisma.sharedNoteSave.count({ where: { sharedNoteId: id } }) };
+}

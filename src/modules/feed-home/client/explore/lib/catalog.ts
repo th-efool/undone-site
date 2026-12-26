@@ -1,5 +1,5 @@
 import type { ExploreCohort } from '@/src/modules/feed-home/shared/explore/contracts';
-import { topicOf, type Topic } from './topics';
+import { hash, topicOf, type Topic } from '@/src/modules/feed-home/shared/explore/topics';
 
 const DAY = 86_400_000;
 
@@ -8,12 +8,6 @@ export interface MapCohort extends ExploreCohort {
   topic: Topic;
   /** Stable per-cohort number, for tilts and picks that must not reshuffle. */
   seed: number;
-}
-
-export function hash(text: string): number {
-  let value = 0;
-  for (const char of text) value = (value * 31 + char.charCodeAt(0)) >>> 0;
-  return value;
 }
 
 export function toMapCohorts(cohorts: ExploreCohort[]): MapCohort[] {

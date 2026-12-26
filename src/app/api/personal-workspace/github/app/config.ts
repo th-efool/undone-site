@@ -463,58 +463,34 @@ export interface InstallationRepo {
 }
 
 /**
- * Lists every repository the installation can access (paginated).
- * Returns [] only when GitHub confirms there are none; throws GitHubUnavailableError
- * on transient failures so callers never mistake an outage for "no repositories".
+ * Every repository of the installation that this person can write to themselves (paginated), asked with their own key: an
+ * organisation's installation may hold more than its members are allowed to see.
+ * Returns [] only when GitHub confirms there are none; throws GitHubUnavailableError on passing trouble.
  */
-export async function getInstallationRepos(
-  installationId: string,
-  credentials: GitHubAppCredentials,
-): Promise<InstallationRepo[]> {
-  let tokenResult = await getInstallationToken(installationId, credentials);
-  if (!tokenResult) throw new GitHubUnavailableError('Could not create a GitHub installation token');
-
+export async function getUserInstallationRepos(userToken: string, installationId: string): Promise<InstallationRepo[]> {
   const repos: InstallationRepo[] = [];
-  let refreshed = false;
   for (let page = 1; page <= 20; page++) {
     const { status, data } = await httpsRequest<{
-      repositories?: Array<{ full_name: string; private: boolean; default_branch: string }>;
+      repositories?: Array<{ full_name: string; private: boolean; default_branch: string; permissions?: { push?: boolean } }>;
     }>({
       hostname: 'api.github.com',
-      path: `/installation/repositories?per_page=100&page=${page}`,
+      path: `/user/installations/${encodeURIComponent(installationId)}/repositories?per_page=100&page=${page}`,
       method: 'GET',
       headers: {
-        Authorization: `Bearer ${tokenResult.token}`,
+        Authorization: `Bearer ${userToken}`,
         Accept: 'application/vnd.github+json',
         'User-Agent': 'undone-notes-app',
       },
     });
-
-    if (status === 401 && !refreshed) {
-      refreshed = true;
-      tokenResult = await getInstallationToken(installationId, credentials, true);
-      if (!tokenResult) throw new GitHubUnavailableError('Could not refresh the GitHub installation token');
-      page--;
-      continue;
-    }
     if (status < 200 || status >= 300 || !Array.isArray(data?.repositories)) {
       throw new GitHubUnavailableError(`Listing installation repositories failed (${status})`, status);
     }
     for (const r of data.repositories) {
-      repos.push({ fullName: r.full_name, isPrivate: r.private, defaultBranch: r.default_branch });
+      if (r.permissions?.push) repos.push({ fullName: r.full_name, isPrivate: r.private, defaultBranch: r.default_branch });
     }
     if (data.repositories.length < 100) break;
   }
   return repos;
-}
-
-/** Prefers the dedicated undone-notes repository, then any undone repo, then the first one. */
-export function pickWorkspaceRepo(repos: InstallationRepo[]): InstallationRepo {
-  return (
-    repos.find((item) => item.fullName.toLowerCase().endsWith('/undone-notes')) ||
-    repos.find((item) => item.fullName.toLowerCase().includes('undone')) ||
-    repos[0]
-  );
 }
 
 /**
@@ -620,6 +596,40 @@ export function renderAppSuccessHtml(data: {
 </html>`;
 }
 
+/** Asks which repository the notes go to. */
+export function renderAppChooseRepoHtml(data: { choices: { installationId: string; fullName: string }[]; stateNonce: string }): string {
+  const safe = (text: string) => text.replace(/[<>"'&]/g, '');
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Where should your notes go? - Undone</title>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #09090b; color: #f4f4f5; }
+      .card { padding: 2rem; background: #18181b; border: 1px solid #27272a; border-radius: 1rem; width: min(400px, 86vw); }
+      h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 0.5rem; }
+      p { font-size: 0.875rem; color: #a1a1aa; line-height: 1.5; margin: 0 0 1rem; }
+      .list { max-height: 45vh; overflow: auto; margin-bottom: 1.25rem; }
+      label { display: flex; gap: 0.625rem; align-items: center; padding: 0.625rem 0.75rem; border-radius: 0.5rem; font-size: 0.875rem; cursor: pointer; overflow-wrap: anywhere; }
+      label:hover, label:has(:checked) { background: #27272a; }
+      button { width: 100%; padding: 0.7rem; border: 0; border-radius: 999px; background: #f4f4f5; color: #09090b; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <form class="card" method="post" action="/api/personal-workspace/github/app/choose">
+      <h1>Where should your notes go?</h1>
+      <p>Pick a private repository. Anybody who can open it on GitHub can read your notes.</p>
+      <input type="hidden" name="state" value="${safe(data.stateNonce)}" />
+      <div class="list">
+        ${data.choices.map(({ installationId, fullName }) => `<label><input type="radio" name="repo" required value="${safe(installationId)}/${safe(fullName)}" />${safe(fullName)}</label>`).join('\n        ')}
+      </div>
+      <button type="submit">Keep my notes here</button>
+    </form>
+  </body>
+</html>`;
+}
+
 export function renderAppErrorHtml(error: string, description?: string): string {
   const safeError = error.replace(/[<>"']/g, '');
   const safeDesc = (description || 'GitHub App installation failed.').replace(/[<>"']/g, '');
@@ -699,11 +709,11 @@ export function renderAppExistingInstallationAccessHtml(data: {
       </div>
       <h1>Existing Installation Detected</h1>
       <div><span class="account-badge">@${safeLogin}</span></div>
-      <p>The Undone App is already installed, but doesn't have permission to access any repositories yet.</p>
+      <p>The Undone App is already installed, but it can't open a private repository of yours yet.</p>
       
       <div class="steps">
         <ol>
-          <li>Open GitHub settings and select your <code>undone-notes</code> repository (or <i>All repositories</i>).</li>
+          <li>Open GitHub settings and select a private repository for your notes.</li>
           <li>Click <b>Save</b> on GitHub, then return here.</li>
         </ol>
       </div>
@@ -721,7 +731,6 @@ export function renderAppExistingInstallationAccessHtml(data: {
     </div>
 
     <script>
-      ${CONNECT_RESULT_NOTIFY_JS}
       var isChecking = false;
       function checkAccess() {
         if (isChecking) return;
@@ -741,17 +750,7 @@ export function renderAppExistingInstallationAccessHtml(data: {
         .then(function(data) {
           isChecking = false;
           if (data && data.success) {
-            if (statusMsg) {
-              statusMsg.style.color = '#10b981';
-              statusMsg.innerText = 'Connected! Closing window...';
-            }
-            var payload = {
-              type: 'UNDONE_GITHUB_AUTH_SUCCESS',
-              repoFullName: data.repoFullName,
-              defaultBranch: data.defaultBranch || 'main',
-              isPrivate: data.isPrivate ?? true
-            };
-            notifyUndoneConnectResult(payload, '/notes?github_connected=true');
+            window.location.href = '/api/personal-workspace/github/app/callback?resume_installation_id=${safeId}&state=${safeNonce}';
           } else {
             if (btn) btn.innerText = "I've Updated Access — Resume Connection";
             if (statusMsg) {

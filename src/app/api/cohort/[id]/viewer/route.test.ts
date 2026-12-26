@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearPermissionsCache, getCachedCohortMember } from '@/src/server/infrastructure/auth/permissionsCache';
 
+vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
+  inside: vi.fn(),
   auth: vi.fn(),
   cohortMemberFindUnique: vi.fn(),
   cohortFindUnique: vi.fn(),
@@ -22,11 +24,14 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   },
 }));
 
+vi.mock('@/src/modules/cohort/server/cohort/viewer.service', () => ({ insideCohort: mocks.inside }));
+
 import { GET } from './route';
 
 describe('Cohort Viewer Route (GET /api/cohort/[id]/viewer)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.inside.mockResolvedValue({ guest: false });
     clearPermissionsCache();
     mocks.auth.mockResolvedValue({ user: { id: 'user-1' } });
     mocks.cohortFindUnique.mockResolvedValue({ creatorId: 'user-creator' });
@@ -56,7 +61,7 @@ describe('Cohort Viewer Route (GET /api/cohort/[id]/viewer)', () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    expect(data).toEqual({ enrolled: true, role: 'CREATOR', isCreator: true });
+    expect(data).toEqual({ enrolled: true, role: 'CREATOR', isCreator: true, inside: { guest: false } });
     expect(mocks.cohortMemberFindUnique).not.toHaveBeenCalled();
     expect(getCachedCohortMember('cohort-1', 'user-creator')).toEqual({ isMember: true, role: 'CREATOR' });
   });
@@ -68,7 +73,7 @@ describe('Cohort Viewer Route (GET /api/cohort/[id]/viewer)', () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    expect(data).toEqual({ enrolled: true, role: 'EXPLORER', isCreator: false });
+    expect(data).toEqual({ enrolled: true, role: 'EXPLORER', isCreator: false, inside: { guest: false } });
     expect(mocks.cohortMemberFindUnique).toHaveBeenCalledTimes(1);
 
     // Cache should now have the entry
@@ -81,7 +86,7 @@ describe('Cohort Viewer Route (GET /api/cohort/[id]/viewer)', () => {
     const secondData = await secondResponse.json();
 
     expect(secondResponse.status).toBe(200);
-    expect(secondData).toEqual({ enrolled: true, role: 'EXPLORER', isCreator: false });
+    expect(secondData).toEqual({ enrolled: true, role: 'EXPLORER', isCreator: false, inside: { guest: false } });
     expect(mocks.cohortMemberFindUnique).not.toHaveBeenCalled();
   });
 

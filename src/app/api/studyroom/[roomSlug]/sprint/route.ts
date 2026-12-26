@@ -35,6 +35,7 @@ export async function GET(
       return NextResponse.json({ error: 'Active room membership required' }, { status: 403 });
     }
 
+    if (room.startsAt) await sprintService.joinEventSprint(room.id, user.id);
     const sprint = await sprintService.getCurrentRoomSprint(room.id);
     return NextResponse.json({ sprint }, {
       status: 200,

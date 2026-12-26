@@ -1,15 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
+import { addressOf, countTry } from '@/src/server/infrastructure/rateLimit';
+import { usernameService, validateUsername } from '@/src/modules/auth-user/server/user/username.service';
 import { hashPassword } from '@/src/server/infrastructure/auth/password';
 
 export const dynamic = 'force-dynamic';
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function isValidUsername(username: string): boolean {
-  return /^[a-zA-Z0-9_]{3,24}$/.test(username);
 }
 
 export async function POST(req: NextRequest) {
@@ -24,9 +23,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return NextResponse.json(
-        { error: 'Password must be at least 6 characters long.' },
+        { error: 'Password must be at least 8 characters long.' },
         { status: 400 }
       );
     }
@@ -34,17 +33,15 @@ export async function POST(req: NextRequest) {
     const cleanEmail = email.trim().toLowerCase();
 
     // Determine and validate username
-    let cleanUsername = username && typeof username === 'string' ? username.trim().replace(/^@+/, '') : '';
-    if (!cleanUsername) {
-      const emailPrefix = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 20);
-      cleanUsername = emailPrefix.length >= 3 ? emailPrefix : `user_${Math.random().toString(36).substring(2, 8)}`;
-    }
+    // Without one they get a name that says nothing about their email; they can change it on their profile.
+    const wanted = typeof username === 'string' ? username.trim().replace(/^@+/, '') : '';
+    const { valid, error: badName, cleanHandle: cleanUsername } = validateUsername(wanted || `explorer_${randomBytes(4).toString('hex')}`);
+    if (!valid) return NextResponse.json({ error: badName }, { status: 400 });
 
-    if (!isValidUsername(cleanUsername)) {
-      return NextResponse.json(
-        { error: 'Username must be 3-24 characters containing only letters, numbers, and underscores.' },
-        { status: 400 }
-      );
+    // A whole campus can share one address, so this is wide.
+    const address = addressOf(req);
+    if (address && !(await countTry('register', address, 60))) {
+      return NextResponse.json({ error: 'Too many tries from here. Give it an hour.' }, { status: 429 });
     }
 
     // Check if email already taken
@@ -57,8 +54,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if username already taken
-    const existingByUsername = await userRepo.findByUsername(cleanUsername);
-    if (existingByUsername) {
+    if (!(await usernameService.checkAvailability(cleanUsername)).available) {
       return NextResponse.json(
         { error: 'This username is already taken. Please choose another.' },
         { status: 409 }

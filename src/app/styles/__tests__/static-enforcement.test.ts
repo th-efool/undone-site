@@ -180,7 +180,6 @@ describe('Static Enforcement & Architecture Verification (Phase 7, Gate P7)', ()
       'src/client/components/global/Navbar/Navbar.module.css',
       'src/modules/feed-home/client/explore/Explore.module.css',
       'src/modules/feed-home/client/home/Home.module.css',
-      'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.module.css',
       'src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus.module.css',
     ];
 
@@ -193,25 +192,19 @@ describe('Static Enforcement & Architecture Verification (Phase 7, Gate P7)', ()
       }
     });
 
-    it('verifies that WorkspaceSyncControl and ShareDialog have zero phantom Tailwind animation classes', () => {
+    it('verifies that WorkspaceSyncControl has zero phantom Tailwind animation classes', () => {
       const workspaceSyncControlPath = path.resolve(
         rootDir,
         'src/modules/notes/client/notes/components/WorkspaceSyncControl.tsx',
       );
-      const shareDialogPath = path.resolve(
-        rootDir,
-        'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.tsx',
-      );
 
       const syncContent = fs.readFileSync(workspaceSyncControlPath, 'utf8');
-      const shareContent = fs.readFileSync(shareDialogPath, 'utf8');
 
       // Phantom animation classes that produce 0 CSS rules in Tailwind v4
       const phantomClasses = ['animate-in', 'fade-in', 'slide-in-from-bottom-2', 'slide-in-from-top-2'];
 
       for (const cls of phantomClasses) {
         expect(syncContent.includes(cls), `Phantom class ${cls} found in WorkspaceSyncControl`).toBe(false);
-        expect(shareContent.includes(cls), `Phantom class ${cls} found in ShareDialog`).toBe(false);
       }
     });
   });

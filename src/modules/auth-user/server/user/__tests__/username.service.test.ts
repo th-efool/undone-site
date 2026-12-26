@@ -20,6 +20,8 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
+    rateLimitBucket: { upsert: vi.fn() },
+    $queryRaw: vi.fn(async () => []),
   },
 }));
 
@@ -167,6 +169,15 @@ describe('Username Validation & Service Tests', () => {
       const updated = await usernameService.claimUsername('u1', 'new_handle');
       expect(updated.username).toBe('new_handle');
       expect(userRepo.updateUsername).toHaveBeenCalledWith('u1', 'new_handle');
+      // The old one stays theirs for a while.
+      expect(prisma.rateLimitBucket.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: 'old-name:old_handle:u1' } }));
+    });
+
+    it('keeps a name somebody else gave up lately', async () => {
+      vi.mocked(userRepo.findById).mockResolvedValueOnce({ id: 'u1', username: 'old_handle' } as any);
+      vi.mocked(prisma.user.findFirst).mockResolvedValueOnce(null);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{}]);
+      await expect(usernameService.claimUsername('u1', 'free_again')).rejects.toThrow(UsernameConflictError);
     });
 
     it('allows casing updates for the user who already owns the handle', async () => {

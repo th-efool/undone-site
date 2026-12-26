@@ -10,7 +10,7 @@ import { Lines, Popup, Radios, Tick, useTask } from './parts';
 
 const REASONS = (Object.keys(REPORT_REASONS) as ReportReason[]).map((value) => ({ value, label: REPORT_REASONS[value] }));
 
-/** Tells us about a message, or about somebody. They never hear of it. */
+/** Keeps a report about a message, or about somebody. They never hear of it. */
 export function Report({ chat, message, onClose }: { chat: ChatRow; message?: ChatMessage; onClose: () => void }) {
   const task = useTask();
   const say = useSay();
@@ -26,12 +26,12 @@ export function Report({ chat, message, onClose }: { chat: ChatRow; message?: Ch
     } else await peopleApi.act({ action: 'report', userId: person.id, reason, details: more || undefined, block });
     if (block) await chatStore.load();
     onClose();
-    say('Thank you. We’ll look at it.');
+    say(block ? `Your report is saved, and ${person.name} is blocked.` : 'Your report is saved.');
   };
   return (
     <Popup title={message ? 'What’s wrong with it?' : `What did ${person.name} do?`} main="Send report" cancel="Cancel" task={task} keep={!!details} onMain={send} onClose={onClose}>
       <Radios label="Reason" options={REASONS} value={reason} onChange={setReason} />
-      <Lines aria-label="Anything else" placeholder="Anything else we should know? (optional)" value={details} maxLength={400} onChange={(event) => setDetails(event.target.value)} />
+      <Lines aria-label="Anything else" placeholder="Anything else? (optional)" value={details} maxLength={400} onChange={(event) => setDetails(event.target.value)} />
       <Tick label={`Also block ${person.name}`} on={block} onChange={setBlock} />
     </Popup>
   );

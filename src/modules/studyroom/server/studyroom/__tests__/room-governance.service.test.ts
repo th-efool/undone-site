@@ -109,7 +109,7 @@ describe('roomGovernanceService', () => {
           create: expect.objectContaining({
             studyRoomId: 'room-1',
             userId: 'target-mod',
-            role: 'MODERATOR',
+            role: 'MODERATOR_ASKED',
             assignedByUserId: 'user-owner',
           }),
         })
@@ -290,7 +290,7 @@ describe('roomGovernanceService', () => {
 
       expect(transfer.id).toBe('transfer-1');
       expect(prisma.roomOwnershipTransfer.updateMany).toHaveBeenCalledWith({
-        where: { studyRoomId: 'room-1', status: 'PENDING' },
+        where: { studyRoomId: 'room-1', status: { in: ['PENDING', 'DECLINED'] } },
         data: { status: 'CANCELLED' },
       });
     });

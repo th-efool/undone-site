@@ -18,6 +18,8 @@ export interface RoomChatProps {
   viewer: Viewer;
   channelId?: string | null;
   streamGeneration?: number;
+  /** People whose messages are not shown, because one blocked the other. */
+  hiddenUserIds?: string[];
   /** Reports the newest message, for the unread dot. */
   onLatestMessage?: (id: string, sentAt: string, mine: boolean) => void;
 }
@@ -30,13 +32,15 @@ function continues(message: OptimisticChatMessage, previous?: OptimisticChatMess
   );
 }
 
-export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 1, onLatestMessage }: RoomChatProps) {
+export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 1, hiddenUserIds, onLatestMessage }: RoomChatProps) {
   const [draft, setDraft] = useState('');
-  const { messages, isLoading, error, sendMessage, retryMessage, refreshMessages } = useRoomChat({
+  const { messages: written, isLoading, error, sendMessage, retryMessage, refreshMessages } = useRoomChat({
     channelId,
     streamGeneration,
     enabled: Boolean(channelId),
   });
+
+  const messages = hiddenUserIds?.length ? written.filter(({ authorId }) => !hiddenUserIds.includes(authorId)) : written;
 
   const feedRef = useRef<HTMLDivElement>(null);
   const pinnedToEnd = useRef(true);

@@ -8,7 +8,7 @@ import type { ExploreCatalog } from '@/src/modules/feed-home/shared/explore/cont
 import { useExplore } from './hooks/useExplore';
 import { useNow } from './hooks/useNow';
 import { searchCohorts } from './lib/catalog';
-import { TOPIC_BY_ID } from './lib/topics';
+import { TOPIC_BY_ID } from '@/src/modules/feed-home/shared/explore/topics';
 import { Moments } from './components/world/Moments';
 import { Night } from './components/world/Night';
 import { Results } from './components/world/Results';

@@ -428,9 +428,9 @@ class ChatStore {
     const before = this.state.requests;
     this.set({ requests: before.filter((one) => !(one.id === request.id && one.person.id === request.person.id)) });
     try {
-      const { chat } = await chatApi.answer(request.id, { kind: request.kind, answer, ...(request.kind === 'JOIN' && { userId: request.person.id }) });
-      if (chat) this.chat(chat);
-      return chat;
+      const done = await chatApi.answer(request.id, { kind: request.kind, answer, ...(request.kind === 'JOIN' && { userId: request.person.id }) });
+      if (done.chat) this.chat(done.chat);
+      return done;
     } catch (error) {
       this.set({ requests: before });
       throw error;

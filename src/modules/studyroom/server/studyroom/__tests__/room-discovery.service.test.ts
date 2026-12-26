@@ -7,6 +7,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
+    userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     cohortMember: {
       findMany: vi.fn(),
     },
@@ -72,12 +73,12 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               { ownerId: { not: null } },
               { cohortId: null },
-            ],
+            ]),
           },
         })
       );
@@ -121,7 +122,7 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               { ownerId: { not: null } },
@@ -131,7 +132,7 @@ describe('roomDiscoveryService', () => {
                   { cohortId: { in: ['cohort-101'] } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );
@@ -178,14 +179,14 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               {
                 OR: [
                   { ownerId: 'user-me' },
-                  { controllers: { some: { userId: 'user-me' } } },
+                  { controllers: { some: { userId: 'user-me', role: { in: ['HOST', 'MODERATOR'] } } } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );
@@ -200,7 +201,7 @@ describe('roomDiscoveryService', () => {
       expect(prisma.studyRoom.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
+            AND: expect.arrayContaining([
               { status: 'OPEN' },
               { listing: 'LISTED' },
               { ownerId: { not: null } },
@@ -211,7 +212,7 @@ describe('roomDiscoveryService', () => {
                   { description: { contains: 'calculus', mode: 'insensitive' } },
                 ],
               },
-            ],
+            ]),
           },
         })
       );

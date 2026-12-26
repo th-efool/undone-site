@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { apiUrl } from '@/src/shared/api/apiUrl';
+import { takeLeft } from './left';
 
 const STILL_HERE_MS = 4 * 60_000;
-const post = (body: object) => fetch(apiUrl('/api/social/sitting'), {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', keepalive: true, body: JSON.stringify(body),
-  // Watching goes on without it; the next sign of life tries again.
-}).catch(() => undefined);
+const post = (body: object) => {
+  const left = takeLeft();
+  return fetch(apiUrl('/api/social/sitting'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', keepalive: true, body: JSON.stringify(left.length ? { ...body, left } : body),
+    // Watching goes on without it; the next sign of life tries again.
+  }).catch(() => undefined);
+};
 
 /** The player's sign of life: friends see that somebody is here, never what they watch. */
 export function useSitting(active: boolean) {

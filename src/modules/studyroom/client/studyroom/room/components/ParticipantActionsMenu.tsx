@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Ellipsis } from 'lucide-react';
 import type { RoomCapabilities, RoomRole } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { outranks } from '@/src/modules/studyroom/shared/studyroom/permissions';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import styles from './ParticipantPanel.module.css';
 
 export interface ParticipantActionsMenuProps {
@@ -54,6 +55,7 @@ export function ParticipantActionsMenu({
   onRosterMutated,
 }: ParticipantActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [askBan, setAskBan] = useState(false);
   const [loadingAction, setLoadingAction] = useState<ActionKey | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -63,6 +65,9 @@ export function ParticipantActionsMenu({
   const canModerate = (capabilities?.canManageParticipants ?? canManageParticipants) && outranks(actor, targetRole);
   const isHost = targetRole === 'HOST';
   const isModerator = targetRole === 'MODERATOR';
+  // Somebody who helps already changes role at once, everybody else has to say yes first.
+  const helps = isHost || isModerator;
+  const given = (role: string) => (helps ? `${targetName} is a ${role} now` : `Asked ${targetName} to be a ${role}. They need to say yes.`);
 
   const show = {
     // Changing a moderator (in either direction) is owner-only; hosts are managed by owner + moderators.
@@ -115,7 +120,7 @@ export function ParticipantActionsMenu({
       () => (isHost
         ? send(controllerUrl, 'DELETE', undefined, 'Failed to revoke host role')
         : send(controllerUrl, 'PUT', { role: 'HOST' }, 'Failed to assign host role')),
-      isHost ? `${targetName} is no longer a host` : `${targetName} is a host now`,
+      isHost ? `${targetName} is no longer a host` : given('host'),
       'Action failed'
     );
 
@@ -125,7 +130,7 @@ export function ParticipantActionsMenu({
       () => (isModerator
         ? send(controllerUrl, 'DELETE', undefined, 'Failed to revoke moderator role')
         : send(controllerUrl, 'PUT', { role: 'MODERATOR' }, 'Failed to assign moderator role')),
-      isModerator ? `${targetName} is no longer a moderator` : `${targetName} is a moderator now`,
+      isModerator ? `${targetName} is no longer a moderator` : given('moderator'),
       'Action failed'
     );
 
@@ -176,13 +181,13 @@ export function ParticipantActionsMenu({
         <div className={styles.menu} role="menu" aria-label={`Actions for ${targetName}`}>
           {show.host && (
             <button type="button" role="menuitem" onClick={() => void toggleHost()} disabled={busy}>
-              {isHost ? 'Take back host' : 'Make host'}
+              {isHost ? 'Take back host' : helps ? 'Make host' : 'Ask to be host'}
             </button>
           )}
 
           {show.moderator && (
             <button type="button" role="menuitem" onClick={() => void toggleModerator()} disabled={busy}>
-              {isModerator ? 'Take back moderator' : 'Make moderator'}
+              {isModerator ? 'Take back moderator' : helps ? 'Make moderator' : 'Ask to be moderator'}
             </button>
           )}
 
@@ -199,11 +204,18 @@ export function ParticipantActionsMenu({
           )}
 
           {show.ban && (
-            <button type="button" role="menuitem" className={styles.danger} onClick={() => void banUser()} disabled={busy}>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setIsOpen(false); setAskBan(true); }} disabled={busy}>
               Ban
             </button>
           )}
         </div>
+      )}
+
+      {askBan && (
+        <ConfirmDialog
+          title={`Ban ${targetName}?`} text="They leave the room now and cannot come back until the ban is lifted." action="Ban" danger
+          onConfirm={() => void banUser()} onClose={() => setAskBan(false)}
+        />
       )}
     </div>
   );

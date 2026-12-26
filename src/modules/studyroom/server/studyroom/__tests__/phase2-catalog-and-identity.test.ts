@@ -17,6 +17,7 @@ import { RoomNotFoundError } from '@/src/modules/studyroom/shared/studyroom/cont
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
+    userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     studyRoom: {
       findUniqueOrThrow: vi.fn(async () => {
       const model = prisma.studyRoom;
@@ -60,8 +61,10 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
       findUnique: vi.fn(),
     },
     roomController: {
+      findUnique: vi.fn(),
       findMany: vi.fn(),
     },
+    user: { findUnique: vi.fn(async () => null) },
     roomLease: {
       findFirst: vi.fn(),
       findMany: vi.fn(async () => []),

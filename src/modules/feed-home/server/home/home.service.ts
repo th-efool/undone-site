@@ -95,7 +95,8 @@ export interface HomeServerPayload {
   progress: HomeProgress;
 }
 
-export async function loadHomeForUser(userId: string): Promise<HomeServerPayload> {
+/** `guest`: the account every visitor shares, whose saved progress and settings belong to nobody. */
+export async function loadHomeForUser(userId: string, guest = false): Promise<HomeServerPayload> {
   const cohortSummarySelect = {
     id: true,
     title: true,
@@ -139,6 +140,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     prisma.cohort.findMany({
       where: {
         creatorId: userId,
+        ...accessibleCohortWhere(userId),
       },
       select: cohortSummarySelect,
     }),
@@ -161,7 +163,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     })),
   ];
 
-  const [userCohortConfigs, progressMap] = await Promise.all([
+  const [userCohortConfigs, progressMap] = guest ? [[], new Map<string, never>()] : await Promise.all([
     (async () => {
       const { connectToMongoDB } = await import('@/src/server/infrastructure/db/mongodb/client');
       const { UserCohortConfig } = await import('@/src/server/database/mongo/models/UserCohortConfig');
@@ -199,7 +201,8 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
   const recentlyCompleted: CompletedCourse[] = [];
   const continueLater: PausedCohort[] = [];
   const now = new Date();
-  const records: ProgressRecord[] = Array.from(progressMap.values());
+  // A piece somebody swiped away is no learning, so it moves nothing here.
+  const records: ProgressRecord[] = Array.from(progressMap.values()).filter((record) => record.status !== 'SKIPPED');
   const lastTouched = lastTouchedByCohort(records);
   const journeyCohorts: JourneyCohort[] = [];
   let finishedLessons = 0;

@@ -91,14 +91,14 @@ describe('StudyRoomScreen', () => {
     const doors = within(screen.getByRole('region', { name: 'Always open' })).getAllByRole('link');
     expect(doors).toHaveLength(5);
     expect(doors[0].getAttribute('href')).toBe('/studyroom/lake-lodge');
-    expect(doors[0].textContent).toMatch(/(Focus|Break) \d+:\d\d.*Go in/);
+    expect(doors[0].textContent).toMatch(/Lake Lodge(Break in|Starts again in) \d+ min/);
     await waitFor(() => expect(screen.getByTestId('open-room-harbour').textContent).toContain('3 here'));
     expect(screen.getByText('Nobody has a room open right now.')).toBeTruthy();
   });
 
   it('starts my own room in one press, without a form', async () => {
     render(<StudyRoomScreen />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start your own' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start your own room' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/studyroom/lenas-room'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

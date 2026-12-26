@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { ProviderBadge } from '@/src/client/components/global/ProviderBadge';
 import { getAvatarSlice } from '@/src/client/mock/avatars';
@@ -12,15 +11,12 @@ import styles from './CohortTile.module.css';
 
 const FACES = 3;
 
-/** Learners without a photo of their own get one of the app's avatars, always the same ones for a cohort. */
+/** Learners are drawn as the app's avatars, always the same ones for a cohort: everybody can open Explore, so no photos of real people. */
 export function Faces({ cohort }: { cohort: MapCohort }) {
-  const [broken, setBroken] = useState<string[]>([]);
-  const photos = cohort.faces.filter((src) => !broken.includes(src));
-  const spare = getAvatarSlice(Math.min(FACES, cohort.learners) - photos.length, cohort.seed);
   return (
     <span className={styles.faces}>
-      {[...photos, ...spare].map((src) => (
-        <img key={src} src={src} alt="" width={28} height={28} loading="lazy" draggable={false} onError={() => setBroken((list) => [...list, src])} />
+      {getAvatarSlice(Math.min(FACES, cohort.learners), cohort.seed).map((src) => (
+        <img key={src} src={src} alt="" width={28} height={28} loading="lazy" draggable={false} />
       ))}
     </span>
   );

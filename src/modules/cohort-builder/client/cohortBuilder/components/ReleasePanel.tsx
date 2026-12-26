@@ -8,6 +8,9 @@ import { sanitizeHref } from '@/src/modules/cohort-builder/shared/cohort-builder
 import styles from '../CohortBuilder.module.css';
 
 export type ReleaseMode = 'private_activation' | 'public_publish';
+/** Said before a cohort with the creator's own material goes public. */
+export const OWN_TEXT_WARNING = 'The text of your PDFs and notes will be open to everybody.';
+export const hasOwnText = (workspace: CohortWorkspace) => workspace.sources.some(({ input }) => !input || input.kind === 'pdf');
 
 export type ReleaseOutcome =
   | { ok: true; receipt: CohortReleaseReceipt }
@@ -173,9 +176,9 @@ export function ReleasePanel({
             </strong>
             <span>
               {isLive
-                ? 'List it in Explore so anyone can find and join it.'
+                ? 'List it in Explore so anyone can find and join it. The people in it are told, and new people can’t read what was written in the chat before they came.'
                 : 'Off: only you can see it. On: it is listed in Explore so anyone can join.'}{' '}
-              Public cohorts can’t be made private again.
+              {hasOwnText(workspace) && `${OWN_TEXT_WARNING} `}Public cohorts can’t be made private again.
             </span>
           </span>
         </label>

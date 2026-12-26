@@ -23,7 +23,7 @@ import type { Upload } from '../files';
 import { openDatabase, somePeople, type People } from './database';
 
 const load = async () => ({
-  ...(await import('@/src/server/infrastructure/db/postgres/client')), ...(await import('../open')), ...(await import('../messages')), ...(await import('../actions')), ...(await import('../files')), ...(await import('../shelf')), ...(await import('../groups')),
+  ...(await import('@/src/server/infrastructure/db/postgres/client')), ...(await import('../open')), ...(await import('../messages')), ...(await import('../actions')), ...(await import('../files')), ...(await import('../shelf')), ...(await import('../groups')), ...(await import('../sync')), ...(await import('../requests')),
 });
 let chat: Awaited<ReturnType<typeof load>>;
 let who: People;
@@ -105,6 +105,8 @@ it('keeps files out of first messages and out of groups that do not want them', 
   id = (await chat.openChat(who.lena, { userId: 'maya' })).chat.id;
   await no(up({}, PNG, who.lena), 403, /only be words/);
   id = (await chat.newGroup(who.maya, { clientId: 'files-group', title: 'Quiet', people: ['sam'], rules: { media: false } })).chat.id;
+  const [{ id: invitation }] = (await chat.home(who.sam)).requests.filter(({ kind }) => kind === 'GROUP');
+  await chat.answerRequest(who.sam, invitation, { kind: 'GROUP', answer: 'accept' });
   await no(up({}, PNG, who.sam), 403);
   await up();
 });

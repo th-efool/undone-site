@@ -14,7 +14,6 @@ import {
   Search,
   Star,
   Trash2,
-  UsersRound,
   X,
 } from 'lucide-react';
 import { sortItems } from '../adapters/notes.adapter';
@@ -39,7 +38,6 @@ export const NoteIcon = ({ note, size = 16 }: { note: NoteDocument; size?: numbe
 
 const COLLECTIONS = [
   { filter: 'favorites', label: 'Favorites', Icon: Star },
-  { filter: 'shared', label: 'Shared', Icon: UsersRound },
   { filter: 'archived', label: 'Trash', Icon: Trash2 },
 ] as const;
 

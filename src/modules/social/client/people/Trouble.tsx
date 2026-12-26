@@ -14,7 +14,7 @@ export function BlockSheet({ name, onBlock, onClose }: { name: string; onBlock: 
       title={`Block ${name}?`} size="medium" onClose={onClose}
       footer={<><button type="button" className={paper.soft} onClick={onClose}>Not now</button><button type="button" className={paper.danger} onClick={() => { onClose(); onBlock(); }}>Block</button></>}
     >
-      <p className={paper.lead}>{name} can’t find you, see your page or write to you any more, and you stop following each other. We don’t tell them.</p>
+      <p className={paper.lead}>{name} can’t find you, see your page or write to you any more, and you stop following each other. In groups you share you still see each other. We don’t tell them.</p>
     </PaperSheet>
   );
 }
@@ -30,7 +30,7 @@ export function ReportSheet({ person, onDone, onClose }: { person: { id: string;
     setBusy(true);
     try {
       onDone(await peopleApi.act({ action: 'report', userId: person.id, reason, details: details.trim() || undefined, block }));
-      toast.success('Thank you. We’ll look at it.');
+      toast.success(block ? `Your report is saved, and ${person.name} is blocked.` : 'Your report is saved.');
       onClose();
     } catch (problem) {
       toast.error((problem as Error).message);
@@ -45,7 +45,7 @@ export function ReportSheet({ person, onDone, onClose }: { person: { id: string;
       <fieldset className={styles.reasons} aria-label="Reason">
         {Object.entries(REPORT_REASONS).map(([key, label]) => <label key={key}><input type="radio" name="reason" checked={reason === key} onChange={() => setReason(key as ReportReason)} />{label}</label>)}
       </fieldset>
-      <label className={styles.field}>Anything else we should know<textarea rows={3} maxLength={1000} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+      <label className={styles.field}>Anything else<textarea rows={3} maxLength={1000} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
       <label className={styles.check}><input type="checkbox" checked={block} onChange={(event) => setBlock(event.target.checked)} />Block {person.name} too</label>
     </PaperSheet>
   );

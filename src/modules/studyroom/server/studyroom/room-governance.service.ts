@@ -1,12 +1,14 @@
 import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
-import { roleCan, outranks, roleActionFor, effectiveRoomRole } from '@/src/modules/studyroom/shared/studyroom/permissions';
+import { askedFor, askedRole, roleCan, outranks, roleActionFor, effectiveRoomRole } from '@/src/modules/studyroom/shared/studyroom/permissions';
 import { lockRooms, lockUser } from './room-access';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { emitRoomChange } from './room-change';
+import { firstName, tell } from '@/src/modules/social/server/people';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
+import { roomManagementService } from './room-management.service';
 import {
   type DelegatedRoomRole,
   type RoomControllerDTO,
@@ -55,14 +57,16 @@ export const roomGovernanceService = {
       name: c.user.name,
       username: c.user.username,
       image: c.user.image,
-      role: c.role as DelegatedRoomRole,
+      role: askedRole(c.role) ?? (c.role as DelegatedRoomRole),
+      ...(askedRole(c.role) && { asked: true }),
       assignedByUserId: c.assignedByUserId || '',
       assignedAt: c.createdAt.toISOString(),
     }));
   },
 
   /**
-   * Assigns or updates a delegated controller (MODERATOR or HOST). Owner only.
+   * Asks somebody to help as MODERATOR or HOST. It counts once they say yes, which they do by setting it for themselves.
+   * Somebody who helps already gets the other role at once.
    */
   async setController(
     roomId: string,
@@ -81,6 +85,8 @@ export const roomGovernanceService = {
     if (targetUserId === room.ownerId) {
       throw new RoomValidationError('Cannot assign delegated controller role to room owner');
     }
+
+    if (targetUserId === actorUserId) return acceptHelp(roomId, actorUserId);
 
     await assertCanChangeDelegatedRole(prisma, room as unknown as RoomEntity, actorUserId, targetUserId, role);
 
@@ -113,6 +119,9 @@ export const roomGovernanceService = {
       await assertCanChangeDelegatedRole(tx, locked as unknown as RoomEntity, actorUserId, targetUserId, role);
       await assertTargetNotRestricted(tx, roomId, targetUserId);
       await emitRoomChange(tx,roomId,'room.governance.changed',{roomId});
+      const held = await tx.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: targetUserId } }, select: { role: true } });
+      const helps = held?.role === 'HOST' || held?.role === 'MODERATOR';
+      const next = helps ? role : askedFor(role);
       await tx.roomController.upsert({
         where: {
           studyRoomId_userId: {
@@ -123,11 +132,11 @@ export const roomGovernanceService = {
         create: {
           studyRoomId: roomId,
           userId: targetUserId,
-          role,
+          role: next,
           assignedByUserId: actorUserId,
         },
         update: {
-          role,
+          role: next,
           assignedByUserId: actorUserId,
           updatedAt: new Date(),
         },
@@ -137,7 +146,7 @@ export const roomGovernanceService = {
         data: {
           studyRoomId: roomId,
           actorId: actorUserId,
-          action: 'CONTROLLER_ASSIGNED',
+          action: helps ? 'CONTROLLER_ASSIGNED' : 'CONTROLLER_ASKED',
           targetUserId,
           details: { role },
         },
@@ -146,7 +155,7 @@ export const roomGovernanceService = {
   },
 
   /**
-   * Revokes a delegated controller role. Owner only.
+   * Revokes a delegated role. Everybody may give up their own, or say no to one they were asked to take.
    */
   async revokeController(roomId: string, targetUserId: string, actorUserId: string): Promise<void> {
     const room = await prisma.studyRoom.findUnique({
@@ -157,13 +166,18 @@ export const roomGovernanceService = {
       throw new RoomNotFoundError();
     }
 
-    await assertCanChangeDelegatedRole(prisma, room as unknown as RoomEntity, actorUserId, targetUserId, null);
+    const assertMay = async (db: Prisma.TransactionClient, current: RoomEntity) => {
+      if (actorUserId !== targetUserId) return assertCanChangeDelegatedRole(db, current, actorUserId, targetUserId, null);
+      const own = await db.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: actorUserId } }, select: { role: true } });
+      if (!own) throw new RoomValidationError('You have no role to give up here.');
+    };
+    await assertMay(prisma, room as unknown as RoomEntity);
 
     await prisma.$transaction(async (tx) => {
       await lockRooms(tx,[roomId]);
       const locked = await tx.studyRoom.findUniqueOrThrow({where:{id:roomId}});
       if (locked.ownerId !== room.ownerId) throw new RoomConflictError();
-      await assertCanChangeDelegatedRole(tx, locked as unknown as RoomEntity, actorUserId, targetUserId, null);
+      await assertMay(tx, locked as unknown as RoomEntity);
       await emitRoomChange(tx,roomId,'room.governance.changed',{roomId});
       await tx.roomController.deleteMany({
         where: {
@@ -225,8 +239,13 @@ export const roomGovernanceService = {
       // Kick and ban revoke private-room admission (SR-11)
       await tx.roomAdmission?.deleteMany({ where: { studyRoomId: roomId, userId: targetUserId } });
 
-      // 2. Set cooldown restriction
-      await tx.roomRestriction.upsert({
+      // An unanswered request to help is an invitation too
+      await tx.roomController.deleteMany({ where: { studyRoomId: roomId, userId: targetUserId, role: { in: [askedFor('HOST'), askedFor('MODERATOR')] } } });
+
+      // 2. Set cooldown restriction. A ban is longer than that and stays
+      const before = await tx.roomRestriction.findUnique({ where: { studyRoomId_userId: { studyRoomId: roomId, userId: targetUserId } } });
+      const banned = before?.action === 'BAN' && (!before.expiresAt || before.expiresAt > now);
+      if (!banned) await tx.roomRestriction.upsert({
         where: {
           studyRoomId_userId: {
             studyRoomId: roomId,
@@ -595,7 +614,7 @@ export const roomGovernanceService = {
       await tx.roomOwnershipTransfer.updateMany({
         where: {
           studyRoomId: roomId,
-          status: 'PENDING',
+          status: { in: ['PENDING', 'DECLINED'] },
         },
         data: {
           status: 'CANCELLED',
@@ -710,7 +729,7 @@ export const roomGovernanceService = {
       });
 
       // 1b. New owner needs no delegated row; former owner keeps authority as MODERATOR (SR-05)
-      await reassignOwnerRoles(tx, roomId, transfer.senderId, recipientUserId, recipientUserId);
+      await reassignOwnerRoles(tx, roomId, transfer.senderId, recipientUserId, recipientUserId, !transfer.leaving);
 
       // 2. Mark transfer ACCEPTED
       await tx.roomOwnershipTransfer.update({
@@ -734,15 +753,15 @@ export const roomGovernanceService = {
   },
 
   /**
-   * Durable owner hands ownership to a successor immediately and steps down (SR-07/08).
+   * Offers the room to a successor (SR-07/08). The owner stays the owner until they accept.
    * Successor: explicit `successorUserId`, else auto-pick (moderator → host → longest-present live participant).
-   * The former owner stays MODERATOR unless `leaving` (then no delegated role is kept).
+   * An owner who is `leaving` keeps no role once it is accepted, and nobody accepting closes the room.
    */
   async stepDownAsOwner(
     roomId: string,
     actorUserId: string,
     options: { successorUserId?: string | null; leaving?: boolean } = {}
-  ): Promise<{ newOwnerId: string }> {
+  ): Promise<{ offeredTo: string }> {
     return prisma.$transaction(async (tx) => {
       await lockRooms(tx, [roomId]);
       const room = await tx.studyRoom.findUnique({ where: { id: roomId } });
@@ -758,39 +777,55 @@ export const roomGovernanceService = {
         throw new RoomConflictError('No eligible successor is available. Close the room instead.');
       }
 
-      await tx.studyRoom.update({
-        where: { id: roomId },
-        data: { ownerId: successorId, revision: { increment: 1 } },
-      });
-      await reassignOwnerRoles(tx, roomId, actorUserId, successorId, actorUserId, !options.leaving);
       await tx.roomOwnershipTransfer.updateMany({
-        where: { studyRoomId: roomId, status: 'PENDING' },
+        where: { studyRoomId: roomId, status: { in: ['PENDING', 'DECLINED'] } },
         data: { status: 'CANCELLED' },
+      });
+      const offer = await tx.roomOwnershipTransfer.create({
+        data: {
+          studyRoomId: roomId, senderId: actorUserId, recipientId: successorId, expectedRevision: room.revision,
+          leaving: options.leaving === true, expiresAt: new Date(Date.now() + STUDY_ROOM_LIMITS.TRANSFER_EXPIRY_MS),
+        },
       });
       await tx.roomAuditLog.create({
         data: {
           studyRoomId: roomId,
           actorId: actorUserId,
-          action: 'OWNERSHIP_SUCCEEDED',
+          action: 'OWNERSHIP_TRANSFER_PROPOSED',
           targetUserId: successorId,
-          details: {
-            previousOwnerId: actorUserId,
-            newOwnerId: successorId,
-            selection: options.successorUserId ? 'EXPLICIT' : 'AUTO',
-          },
+          details: { transferId: offer.id, leaving: offer.leaving, selection: options.successorUserId ? 'EXPLICIT' : 'AUTO' },
         },
       });
-      await emitRoomChange(tx, roomId, 'room.governance.changed', {
-        roomId,
-        kind: 'OWNERSHIP_SUCCEEDED',
-        newOwnerId: successorId,
-      });
-      return { newOwnerId: successorId };
+      await emitRoomChange(tx, roomId, 'room.governance.changed', { roomId });
+      return { offeredTo: successorId };
     });
   },
 
+  /** Rooms whose owner left and whose offer nobody accepted in time. An owner who came back keeps theirs. */
+  async closeAbandonedRooms(now = new Date()): Promise<number> {
+    const offers = await prisma.roomOwnershipTransfer.findMany({
+      where: { status: { in: ['PENDING', 'DECLINED'] }, leaving: true, expiresAt: { lte: now } },
+      select: { id: true, studyRoomId: true, senderId: true },
+    });
+    let closed = 0;
+    for (const offer of offers) {
+      const { room, back } = await prisma.$transaction(async (tx) => {
+        await lockRooms(tx, [offer.studyRoomId]);
+        const { count } = await tx.roomOwnershipTransfer.updateMany({ where: { id: offer.id, status: { in: ['PENDING', 'DECLINED'] } }, data: { status: 'EXPIRED' } });
+        return {
+          room: count ? await tx.studyRoom.findUnique({ where: { id: offer.studyRoomId } }) : null,
+          back: await tx.roomLease.findFirst({ where: { studyRoomId: offer.studyRoomId, userId: offer.senderId, expiresAt: { gt: now } } }),
+        };
+      });
+      if (!room || back || room.ownerId !== offer.senderId || room.status !== 'OPEN') continue;
+      await roomManagementService.transitionLifecycle(room.id, { action: 'CLOSE', expectedRevision: room.revision, requestId: offer.id }, offer.senderId);
+      closed += 1;
+    }
+    return closed;
+  },
+
   /**
-   * Cancels a pending ownership transfer proposal.
+   * Withdraws an offer, or says no to it. The owner hears about a no.
    */
   async cancelOwnershipTransfer(
     roomId: string,
@@ -827,7 +862,8 @@ export const roomGovernanceService = {
       await emitRoomChange(tx,roomId,'room.governance.changed',{roomId});
       await tx.roomOwnershipTransfer.update({
         where: { id: transferId },
-        data: { status: 'CANCELLED' },
+        // A room whose owner has left still closes when nobody takes it (closeAbandonedRooms).
+        data: { status: pending.leaving && pending.recipientId === actorUserId ? 'DECLINED' : 'CANCELLED' },
       });
 
       await tx.roomAuditLog.create({
@@ -839,10 +875,18 @@ export const roomGovernanceService = {
         },
       });
     });
+    if (transfer.recipientId === actorUserId) {
+      const me = await prisma.user.findUnique({ where: { id: actorUserId }, select: { name: true, username: true } });
+      await tell(transfer.senderId, {
+        type: 'room_declined', actorId: actorUserId, title: `${firstName(me ?? { name: null, username: null })} said no to your room`,
+        body: transfer.leaving ? `“${transfer.room.title}” closes soon unless you come back or offer it to somebody else.` : `“${transfer.room.title}” stays yours.`,
+        ref: `/studyroom/${encodeURIComponent(transfer.room.slug ?? roomId)}`,
+      });
+    }
   },
 
   /**
-   * Retrieves paginated management audit log for a study room. Owner or Moderator.
+   * What was changed in the room, page by page. Owner or Moderator. Who came and when is nobody's business and is left out.
    */
   async getAuditLogs(
     roomId: string,
@@ -866,7 +910,7 @@ export const roomGovernanceService = {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
 
     const logs = await prisma.roomAuditLog.findMany({
-      where: { studyRoomId: roomId },
+      where: { studyRoomId: roomId, action: { notIn: ['ROOM_JOIN', 'ROOM_SWITCH'] } },
       take: safeLimit + 1,
       skip: cursor ? 1 : 0,
       cursor: cursor ? { id: cursor } : undefined,
@@ -926,7 +970,7 @@ async function assertCanChangeDelegatedRole(
     select: { role: true },
   });
   const currentRole: DelegatedRoomRole | null =
-    current?.role === 'MODERATOR' || current?.role === 'HOST' ? current.role : null;
+    current?.role === 'MODERATOR' || current?.role === 'HOST' ? current.role : askedRole(current?.role);
   if (!roleCan(actor, 'role.assignHost')) {
     throw new RoomForbiddenError(`A ${actor} cannot manage room roles`);
   }
@@ -938,6 +982,19 @@ async function assertCanChangeDelegatedRole(
   if (currentRole && !outranks(actor, currentRole)) {
     throw new RoomForbiddenError(`A ${actor} cannot change the role of a ${currentRole}`);
   }
+}
+
+/** The yes of somebody who was asked to help. */
+async function acceptHelp(roomId: string, userId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await lockRooms(tx, [roomId]);
+    const key = { studyRoomId_userId: { studyRoomId: roomId, userId } };
+    const role = askedRole((await tx.roomController.findUnique({ where: key, select: { role: true } }))?.role);
+    if (!role) throw new RoomForbiddenError('You cannot change your own room role');
+    await tx.roomController.update({ where: key, data: { role } });
+    await tx.roomAuditLog.create({ data: { studyRoomId: roomId, actorId: userId, action: 'CONTROLLER_ASSIGNED', targetUserId: userId, details: { role } } });
+    await emitRoomChange(tx, roomId, 'room.governance.changed', { roomId });
+  });
 }
 
 /** Banned or cooling-down users cannot receive delegated authority (SR-03). */
@@ -973,9 +1030,13 @@ async function reassignOwnerRoles(
 
 type SuccessionRoom = { id: string; cohortId: string | null };
 
-async function isEligibleSuccessor(db: Prisma.TransactionClient, room: SuccessionRoom, userId: string): Promise<boolean> {
+async function isEligibleSuccessor(db: Prisma.TransactionClient, room: SuccessionRoom, userId: string, ownerId: string): Promise<boolean> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, username: true } });
   if (!user || isSharedGuestAccount(user)) return false;
+  const blocked = await db.userBlock.findFirst({
+    where: { OR: [{ blockerId: ownerId, blockedId: userId }, { blockerId: userId, blockedId: ownerId }] },
+  });
+  if (blocked) return false;
   const restriction = await db.roomRestriction.findUnique({
     where: { studyRoomId_userId: { studyRoomId: room.id, userId } },
   });
@@ -996,7 +1057,10 @@ async function assertEligibleSuccessor(
   actorUserId: string
 ): Promise<string> {
   if (successorId === actorUserId) throw new RoomValidationError('Choose someone else as the new owner');
-  if (!(await isEligibleSuccessor(db, room, successorId))) {
+  const belongs =
+    (await db.roomController.findFirst({ where: { studyRoomId: room.id, userId: successorId, role: { in: ['HOST', 'MODERATOR'] } } })) ??
+    (await db.roomLease.findFirst({ where: { studyRoomId: room.id, userId: successorId, expiresAt: { gt: new Date() } } }));
+  if (!belongs || !(await isEligibleSuccessor(db, room, successorId, actorUserId))) {
     throw new RoomValidationError('That user cannot become the owner of this room');
   }
   return successorId;
@@ -1032,7 +1096,7 @@ export async function pickSuccessor(
   for (const p of live) if (!ordered.includes(p.userId)) ordered.push(p.userId);
 
   for (const candidate of ordered) {
-    if (await isEligibleSuccessor(db, room, candidate)) return candidate;
+    if (await isEligibleSuccessor(db, room, candidate, excludeUserId)) return candidate;
   }
   return null;
 }

@@ -19,6 +19,12 @@ export interface DayStep {
   message: string | null;
 }
 
+/** What a finished piece brought to an end for the first time: a season, the whole cohort, or both. */
+export interface Ended {
+  seasonId?: string;
+  cohort?: boolean;
+}
+
 export const PLEDGE_TIMES = [
   { minutes: 15, target: 5, days: 7, label: '15 minutes a day, this week' },
   { minutes: 30, target: 5, days: 7, label: '30 minutes a day, this week' },
@@ -36,7 +42,8 @@ export type SocialAction =
   | { action: 'answer-pledge'; pledgeId: string; accept: boolean }
   | { action: 'rescue'; userId?: string }
   | { action: 'goal'; goal: number }
-  | { action: 'read' }
+  /** News the page has said out loud. */
+  | { action: 'read'; ids: string[] }
   | { action: 'dress'; look: Look }
   | { action: 'treat'; pledgeId: string; outfit: Outfit }
   | { action: 'leave'; userId: string; item: Company | null; text: string }

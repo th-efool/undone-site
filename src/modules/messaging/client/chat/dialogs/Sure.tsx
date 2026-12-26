@@ -48,15 +48,21 @@ export function Block({ chat, onClose }: { chat: ChatRow; onClose: () => void })
   const act = async (action: 'block' | 'unblock') => { await peopleApi.act({ action, userId: id }); await chatStore.load(); };
   return (
     <Sure
-      title={`Block ${name}?`} text={`${name} can’t write to you, find you or open your page. We won’t say anything about it. You can change your mind.`} main="Block"
+      title={`Block ${name}?`} text={`${name} can’t write to you, find you or open your page. In groups you share you still see each other. We won’t say anything about it. You can change your mind.`} main="Block"
       does={async () => { await act('block'); say(`${name} is blocked.`, { label: 'Undo', onPick: () => void act('unblock') }); }} onClose={onClose}
     />
   );
 }
 
-export const Owner = ({ chat, member: { person }, onClose }: { chat: ChatRow; member: GroupMember; onClose: () => void }) => (
-  <Sure title={`Hand it to ${person.name}?`} text={`${person.name} runs ${chat.title} from then on, and only ${person.name} can give it back. You stay an admin.`} main={`Make ${person.name} owner`} does={() => chatStore.group(chat.id, { action: 'owner', userId: person.id })} onClose={onClose} />
-);
+export function Owner({ chat, member: { person }, onClose }: { chat: ChatRow; member: GroupMember; onClose: () => void }) {
+  const say = useSay();
+  return (
+    <Sure
+      title={`Hand it to ${person.name}?`} text={`When ${person.name} says yes, they run ${chat.title}, and only they can give it back. You stay an admin.`} main={`Ask ${person.name}`}
+      does={async () => { await chatStore.group(chat.id, { action: 'owner', userId: person.id }); say(`We asked ${person.name}. Until they say yes, you run it.`, undefined, 'info'); }} onClose={onClose}
+    />
+  );
+}
 export const Remove = ({ chat, member: { person }, onClose }: { chat: ChatRow; member: GroupMember; onClose: () => void }) => (
-  <Sure title={`Remove ${person.name}?`} text={`${person.name} can’t read or write in ${chat.title} any more. What they wrote stays.`} main="Remove" does={() => chatStore.group(chat.id, { action: 'remove', userId: person.id })} onClose={onClose} />
+  <Sure title={`Remove ${person.name}?`} text={chat.kind === 'COHORT' ? `${person.name} is out of ${chat.title} and its chat, and can’t join again. What they wrote stays.` : `${person.name} can’t read or write in ${chat.title} any more. What they wrote stays.`} main="Remove" does={() => chatStore.group(chat.id, { action: 'remove', userId: person.id })} onClose={onClose} />
 );

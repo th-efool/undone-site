@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { getUser } from './getUser';
+import { isSharedGuestAccount } from './guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
 export type CreationOwnerResult =
@@ -16,7 +17,8 @@ export type CreationOwnerResult =
  */
 export const resolveCreationOwner = cache(async function resolveCreationOwner(): Promise<CreationOwnerResult> {
   const user = await getUser();
-  if (!user?.id) return { status: 'signed_out' };
+  // Everybody shares the guest account, so what one guest makes every other guest could open.
+  if (!user?.id || isSharedGuestAccount(user)) return { status: 'signed_out' };
   try {
     let owner = await prisma.user.findUnique({ where: { id: user.id }, select: { id: true } });
     if (!owner && user.email) {

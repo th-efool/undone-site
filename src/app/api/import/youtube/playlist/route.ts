@@ -5,6 +5,7 @@ import {
   importYouTubeVideo,
   importWebArticle,
 } from '@/src/server/imports/youtube/youtube-import.service';
+import { tooMany } from '../../limit';
 import { createYoutubeImportError } from '@/src/server/imports/youtube/youtube-errors';
 
 export const runtime = 'nodejs';
@@ -40,6 +41,9 @@ export async function POST(request: NextRequest) {
   if (!url || !sourceId) {
     return Response.json(createYoutubeImportError('invalid_url'), { status: 400 });
   }
+
+  const limited = await tooMany(request, 'lookup');
+  if (limited) return limited;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {

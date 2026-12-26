@@ -3,6 +3,7 @@
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
 import type { CanvasDocument } from '../models/canvas.models';
 import type {
@@ -10,10 +11,10 @@ import type {
   NotesFilter,
   NotesSort,
   NotesStateEntity,
-  Permission,
 } from '../models/notes.models';
 import { canvasRepository } from '../repositories/canvas.repository';
 import { notesRepository } from '../repositories/notes.repository';
+import { useNoteSharing } from '../../sharing/noteSharing';
 
 const stamp = () => new Date().toISOString();
 const id = (p: string) => `${p}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -41,9 +42,12 @@ export type NotesSyncStatus = 'saved' | 'saving' | 'offline' | 'error';
 export function useNotes() {
   const { data: session, status: sessionStatus } = useSafeSession();
   const userId = session?.user?.id ?? null;
+  // Everybody shares the guest account, so it never syncs anywhere.
+  const guest = isSharedGuestAccount(session?.user);
   // Wait for the session before touching storage so a signed-in user's edits are never
   // written to the anonymous 'local-user' workspace first (U17).
   const sessionReady = sessionStatus !== 'loading';
+  useNoteSharing(userId);
   const [state, setState] = useState<NotesStateEntity | null>(() => notesRepository.getInitialState(userId));
   const [hasLoadedRemote, setHasLoadedRemote] = useState(false);
   const [syncStatus, setSyncStatus] = useState<NotesSyncStatus>('saved');
@@ -84,6 +88,13 @@ export function useNotes() {
       });
     });
   }, [userId]);
+
+  const bringOver = useCallback(async () => {
+    if (!userId) return;
+    await pendingSaveRef.current?.();
+    await notesRepository.bringOver(userId);
+    await reload();
+  }, [userId, reload]);
 
   useEffect(() => {
     if (!sessionReady) return;
@@ -223,7 +234,6 @@ export function useNotes() {
           color: '#4f46e5',
           icon: '📝',
           favorite: false,
-          shared: false,
           archived: false,
           collapsed: false,
           createdAt: stamp(),
@@ -303,14 +313,10 @@ export function useNotes() {
           title: options?.title || 'Untitled Note',
           tags: [],
           favorite: false,
-          shared: false,
           archived: false,
           createdAt: stamp(),
           updatedAt: stamp(),
           order: s.notes.filter((n) => n.notebookId === targetNbId).length,
-          publicLink: false,
-          permission: 'editor' as Permission,
-          sharedWith: [],
           contentType: (options?.contentType || 'canvas') as 'canvas' | 'kanban',
           ownerId: null,
           linkedConceptIds: [],
@@ -469,6 +475,7 @@ export function useNotes() {
 
   return {
     userId,
+    guest,
     sessionReady,
     state,
     data,
@@ -477,7 +484,9 @@ export function useNotes() {
     noteQuery,
     setNoteQuery,
     toast,
+    setToast,
     undo,
+    bringOver,
     syncStatus,
     actions,
   };

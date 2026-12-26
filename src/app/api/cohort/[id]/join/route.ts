@@ -6,10 +6,11 @@ import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/fe
 import { setCachedCohortMember } from '@/src/server/infrastructure/auth/permissionsCache';
 import { canEnrollCohort } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import { acceptCohortInvitation } from '@/src/modules/cohort/server/cohort/cohortInvitation.service';
 import { enrolLearner, refreshLearners } from '@/src/modules/cohort/server/cohort/enrolment.service';
+import { TurnedAway } from '@/src/server/infrastructure/db/postgres/repositories/cohortDoor.repo';
 import { isInviteCode } from '@/src/modules/cohort/server/cohort/inviteLink.service';
 import { friendsAround } from '@/src/modules/social/server/actions';
+import { tell } from '@/src/modules/social/server/people';
 import { syncEnrollmentMongoPreferences } from '@/src/modules/messaging/server/messaging/enrollment-effects.service';
 
 export async function POST(
@@ -38,6 +39,8 @@ export async function POST(
       select: {
         id: true,
         creatorId: true,
+        title: true,
+        members: { where: { userId }, select: { userId: true } },
         isPublished: true,
         visibility: true,
         community: {
@@ -51,14 +54,10 @@ export async function POST(
       return NextResponse.json({ error: 'Cohort not found' }, { status: 404 });
     }
 
-    // An invite-only cohort opens with its link's code, or with a single-use token.
-    let invitationToken: string | undefined;
+    // An invite-only cohort opens with its link's code.
     let inviteCode: string | undefined;
     try {
       const body = await request.json();
-      if (body && typeof body.invitationToken === 'string') {
-        invitationToken = body.invitationToken;
-      }
       if (body && typeof body.inviteCode === 'string') inviteCode = body.inviteCode;
     } catch {
       // Body empty or not JSON
@@ -72,14 +71,7 @@ export async function POST(
         return NextResponse.json({ error: 'Sign in with your own account to use an invite.' }, { status: 403 });
       }
       if (enrollPolicy.reason === 'requires_invitation') {
-        if (invitationToken) {
-          await acceptCohortInvitation({
-            rawToken: invitationToken,
-            cohortId,
-            userId,
-            userEmail: session?.user?.email ?? undefined,
-          });
-        } else if (!inviteCode || !(await isInviteCode(cohortId, inviteCode))) {
+        if (!inviteCode || !(await isInviteCode(cohortId, inviteCode))) {
           return NextResponse.json(
             { error: 'This cohort needs an invite link that still works.' },
             { status: 403 }
@@ -95,6 +87,13 @@ export async function POST(
 
     // Idempotent; the creator keeps the CREATOR role.
     const membership = await enrolLearner(userId, cohortId, isCreator ? 'CREATOR' : 'EXPLORER');
+
+    // Links get passed on, so whoever made the cohort hears who came in with one.
+    if (inviteCode && !isCreator && !enrollPolicy.allowed && !cohort.members.length) {
+      await tell(cohort.creatorId, {
+        type: 'cohort_joined', actorId: userId, title: `${session.user?.name || 'Somebody'} joined with your link`, body: cohort.title, ref: `/cohort/${cohortId}/overview`,
+      });
+    }
 
     // Joining never fails because the list of friends does.
     const friends = await friendsAround(userId, cohortId).then((list) => list.filter((friend) => friend.member), (error: unknown) => {
@@ -112,6 +111,7 @@ export async function POST(
       friends,
     });
   } catch (error) {
+    if (error instanceof TurnedAway) return NextResponse.json({ error: error.message }, { status: 403 });
     console.error('Failed to join cohort', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -125,6 +125,8 @@ export async function DELETE(
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // One guest leaving would take it away from all of them.
+  if (isSharedGuestAccount(session.user)) return NextResponse.json({ error: 'Every guest shares this account. Make your own to change this.' }, { status: 403 });
 
   const { id: rawId } = await params;
   const cohortId = rawId?.trim();

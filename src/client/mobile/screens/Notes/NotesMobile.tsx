@@ -134,7 +134,14 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
       )}
 
       {optionsNote && (
-        <NoteSheet note={optionsNote} actions={actions} onTrash={trash} onClose={() => setOptionsFor(null)} />
+        <NoteSheet
+          note={optionsNote}
+          userId={notes.userId}
+          actions={actions}
+          onMessage={notes.setToast}
+          onTrash={trash}
+          onClose={() => setOptionsFor(null)}
+        />
       )}
 
       {toast && (

@@ -14,6 +14,7 @@ import {
   RoomQuotaExceededError,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { openRoomOf } from '@/src/modules/studyroom/shared/studyroom/openRooms';
+import { doorsAt } from '@/src/modules/studyroom/shared/events/contracts';
 import { roleCan, outranks, effectiveRoomRole, type RoomAction } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 export interface RoomEntity {
@@ -27,6 +28,9 @@ export interface RoomEntity {
   capacity: number;
   revision: number;
   inviteCode?: string | null;
+  /** Both set: a cohort event. */
+  startsAt?: Date | null;
+  endsAt?: Date | null;
 }
 
 export interface UserContext {
@@ -98,17 +102,7 @@ export const studyroomPolicy = {
       }
     }
 
-    // 1. Direct Owner Check
-    if (room.ownerId && room.ownerId === userId) {
-      return {
-        role: 'OWNER',
-        isOwner: true,
-        isPlatformAdmin,
-        isCohortGovernor: false,
-      };
-    }
-
-    // 2. Cohort Governance Check (if room is attached to a cohort)
+    // 1. Cohort Governance Check (if room is attached to a cohort)
     let isCohortGovernor = false;
     if (room.cohortId) {
       const cohort = await client.cohort.findUnique({
@@ -129,10 +123,22 @@ export const studyroomPolicy = {
           select: { role: true },
         });
 
-        if (membership && (membership.role === 'CREATOR' || membership.role === 'MODERATOR')) {
-          isCohortGovernor = true;
+        // Whoever left the cohort has no say in its rooms any more, not even in one they opened.
+        if (!membership) {
+          return { role: isPlatformAdmin ? 'MODERATOR' : 'VIEWER', isOwner: false, isPlatformAdmin, isCohortGovernor: false };
         }
+        isCohortGovernor = membership.role === 'CREATOR' || membership.role === 'MODERATOR';
       }
+    }
+
+    // 2. Direct Owner Check
+    if (room.ownerId && room.ownerId === userId) {
+      return {
+        role: 'OWNER',
+        isOwner: true,
+        isPlatformAdmin,
+        isCohortGovernor: false,
+      };
     }
 
     // 3. Delegated RoomController Check
@@ -221,6 +227,13 @@ export const studyroomPolicy = {
       }
     }
 
+    // 0. A block between this person and the owner: the room is not there for them
+    if (room.ownerId && room.ownerId !== userId && (await (client as Partial<typeof client>).userBlock?.findFirst({
+      where: { OR: [{ blockerId: userId, blockedId: room.ownerId }, { blockerId: room.ownerId, blockedId: userId }] },
+    }))) {
+      return { eligible: false, reason: 'NOT_FOUND' };
+    }
+
     // 1. Room Lifecycle State
     const status = (room.status || 'OPEN').toUpperCase();
     if (status === 'DRAFT') {
@@ -228,7 +241,8 @@ export const studyroomPolicy = {
       return { eligible: false, reason: 'DRAFT_RESTRICTED' };
     }
 
-    if (status === 'CLOSED' || status === 'ARCHIVED') {
+    const over = Boolean(room.endsAt && room.endsAt <= new Date());
+    if ((status === 'CLOSED' && !over) || status === 'ARCHIVED') {
       return { eligible: false, reason: 'ROOM_CLOSED' };
     }
 
@@ -280,8 +294,10 @@ export const studyroomPolicy = {
       }
     }
 
-    // 2b. Private (invite-only) rooms: owner, delegated controllers, admitted users or a valid invite code
-    if ((room.listing || '').toUpperCase() === 'PRIVATE' && !(await hasPrivateRoomAccess(client, room, userId, options.inviteCode))) {
+    // 2b. Private (invite-only) rooms: owner, delegated controllers, admitted users or a valid invite code.
+    // Somebody who was removed needs a new link: resetting it forgets who was removed (room-invite.service.ts#forgetRemovals).
+    const inviteCode = restriction?.action === 'REMOVE' ? null : options.inviteCode;
+    if ((room.listing || '').toUpperCase() === 'PRIVATE' && !(await hasPrivateRoomAccess(client, room, userId, inviteCode))) {
       return { eligible: false, reason: 'INVITE_REQUIRED' };
     }
 
@@ -305,6 +321,14 @@ export const studyroomPolicy = {
           reason: 'ENROLLMENT_REQUIRED',
           details: { cohortId: room.cohortId },
         };
+      }
+    }
+
+    // 3b. Events: closed to newcomers before the doors open and once the time is up; whoever is inside stays
+    if (room.startsAt && room.endsAt) {
+      if (over && (!hasActiveLease || status === 'CLOSED')) return { eligible: false, reason: 'EVENT_OVER' };
+      if (!hasActiveLease && doorsAt(room.startsAt) > now) {
+        return { eligible: false, reason: 'EVENT_NOT_OPEN', details: { opensAt: doorsAt(room.startsAt).toISOString() } };
       }
     }
 
@@ -362,6 +386,7 @@ export const studyroomPolicy = {
       canManageInvites: can('invite.manage'),
       canViewAudit: can('audit.view'),
       canStepDown: roleResolution.isOwner,
+      canGiveUpRole: ['HOST', 'MODERATOR'].includes(roleResolution.role) && !roleResolution.isCohortGovernor && !roleResolution.isPlatformAdmin,
       eligibilityReason: eligibility.reason,
     };
   },
@@ -446,6 +471,15 @@ export const studyroomPolicy = {
     }
   },
 
+  /** An account that may not write may not put words on a room either. */
+  async assertMayWrite(userId: string, db: Pick<typeof prisma, 'user'> = prisma): Promise<void> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { restriction: { select: { expiresAt: true } } } });
+    const restriction = user?.restriction;
+    if (restriction && (!restriction.expiresAt || restriction.expiresAt > new Date())) {
+      throw new RoomForbiddenError('You can’t write at the moment.');
+    }
+  },
+
   /**
    * Enforces room creation quotas.
    */
@@ -458,6 +492,7 @@ export const studyroomPolicy = {
       if (isSharedGuestAccount(userRecord)) {
         throw new RoomForbiddenError('Guest accounts cannot create study rooms');
       }
+      await this.assertMayWrite(userId, db);
     }
 
     // 1. Max open standalone rooms limit

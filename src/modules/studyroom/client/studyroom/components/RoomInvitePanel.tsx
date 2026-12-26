@@ -7,10 +7,11 @@ import ui from './ui.module.css';
 
 export interface RoomInvitePanelProps {
   roomSlug: string;
+  onReset?: () => void;
 }
 
-/** Invite link for a PRIVATE room: copy it, or reset it so the old link stops working. Owner + moderators. */
-export function RoomInvitePanel({ roomSlug }: RoomInvitePanelProps) {
+/** Link of a private or link-only room: copy it, or reset it so the old link stops working. Owner + moderators. */
+export function RoomInvitePanel({ roomSlug, onReset }: RoomInvitePanelProps) {
   const [invite, setInvite] = useState<RoomInviteDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -45,12 +46,13 @@ export function RoomInvitePanel({ roomSlug }: RoomInvitePanelProps) {
       setInvite(await studyRoomRepository.rotateRoomInvite(roomSlug));
       setStatus('New invite link created. The old link no longer works.');
       setConfirmingReset(false);
+      onReset?.();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to reset invite link');
     } finally {
       setBusy(false);
     }
-  }, [roomSlug]);
+  }, [roomSlug, onReset]);
 
   return (
     <section className={ui.section} aria-label="Invite link">
@@ -79,7 +81,7 @@ export function RoomInvitePanel({ roomSlug }: RoomInvitePanelProps) {
 
           {confirmingReset ? (
             <>
-              <p className={ui.note}>The old link will stop working. People who already joined keep access.</p>
+              <p className={ui.note}>{invite.inviteCode ? 'The old link will stop working. People who already joined keep access, and whoever you removed can use the new one.' : 'The old link will stop working. People inside can stay.'}</p>
               <div className={ui.inline}>
                 <button type="button" className={ui.danger} onClick={() => void reset()} disabled={busy}>
                   {busy ? 'Resetting' : 'Reset link'}

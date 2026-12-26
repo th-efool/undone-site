@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, type CSSProperties, type PointerEvent } from 'react';
 import { litTopics, type MapCohort } from '../../lib/catalog';
-import { TOPICS, WILD, type Topic } from '../../lib/topics';
+import { TOPICS, WILD, type Topic } from '@/src/modules/feed-home/shared/explore/topics';
 import { TornEdge } from './TornEdge';
 import styles from './World.module.css';
 

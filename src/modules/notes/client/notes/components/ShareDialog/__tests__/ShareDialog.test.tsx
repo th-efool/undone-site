@@ -1,95 +1,96 @@
 // @vitest-environment jsdom
-import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { ShareDialog } from '../ShareDialog';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { SharedState } from '@/src/modules/notes/shared/sharing';
+import type { Sharing } from '../../../../sharing/noteSharing';
 import type { NoteDocument } from '../../../models/notes.models';
+import { copyNoteText, sendNoteCopy } from '../../../noteCopy';
+import { ShareDialog } from '../ShareDialog';
 
+const at = vi.hoisted(() => ({ sharing: null as unknown, setAudience: vi.fn() }));
+vi.mock('../../../noteCopy', () => ({ sendNoteCopy: vi.fn(async () => 'Copy downloaded.'), copyNoteText: vi.fn(async () => 'Copied as text.') }));
+vi.mock('../../../../sharing/noteSharing', () => ({ useNoteSharing: () => at.sharing, sharingOf: () => ({ setAudience: at.setAudience }) }));
+
+const note = { id: 'n1', title: 'Paper plan', contentType: 'kanban' } as unknown as NoteDocument;
+const sharing = (state?: Partial<SharedState>, more: Partial<Sharing> = {}) => {
+  at.sharing = {
+    ready: true, guest: false, problems: new Map(), left: new Set(), cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: false }],
+    notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), ...more,
+  } satisfies Sharing;
+};
+const open = (userId: string | null = 'u1') => {
+  const [onMessage, onClose] = [vi.fn(), vi.fn()];
+  render(<ShareDialog note={note} userId={userId} onMessage={onMessage} onClose={onClose} />);
+  return { onMessage, onClose };
+};
+beforeEach(() => { sharing(); at.setAudience.mockReset().mockResolvedValue(undefined); });
 afterEach(cleanup);
 
-const mockNote: NoteDocument = {
-  id: 'note-123',
-  notebookId: 'nb-1',
-  title: 'Architecture Review',
-  contentType: 'canvas',
-  ownerId: null,
-  permission: 'editor',
-  sharedWith: ['alice@example.com'],
-  publicLink: false,
-  tags: [],
-  favorite: false,
-  shared: true,
-  archived: false,
-  order: 1,
-  createdAt: '2026-10-27T00:00:00.000Z',
-  updatedAt: '2026-10-27T00:00:00.000Z',
-  linkedConceptIds: [],
-  linkedResourceIds: [],
-  learningPathId: null,
-  revision: 1,
-};
+it.each([
+  [/Send as a text file/, sendNoteCopy, 'Copy downloaded.'],
+  [/Copy as text/, copyNoteText, 'Copied as text.'],
+])('%s runs, closes and reports', async (name, action, message) => {
+  const { onClose, onMessage } = open();
+  expect(screen.getByRole('dialog', { name: 'Share “Paper plan”' })).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name }));
+  expect(action).toHaveBeenCalledWith(note, 'u1');
+  expect(onClose).toHaveBeenCalled();
+  await waitFor(() => expect(onMessage).toHaveBeenCalledWith(message));
+});
 
-describe('ShareDialog', () => {
-  it('renders with clean title quotes and proper dialog structure', () => {
-    render(<ShareDialog note={mockNote} onClose={vi.fn()} onSave={vi.fn()} />);
+it('adds and takes away one cohort without touching the others or the link', async () => {
+  sharing({ cohorts: ['maths'] });
+  open();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Paper club' }));
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { cohorts: ['maths', 'club'] });
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Maths' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Maths' }));
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { cohorts: [] });
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Maths' }).disabled).toBe(false));
+});
 
-    expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText('Share “Architecture Review”')).toBeDefined();
-    expect(screen.getByLabelText(/Public link/i)).toBeDefined();
-    expect(screen.getByPlaceholderText('teammate@example.com')).toBeDefined();
-    expect(screen.getByLabelText('Permission level')).toBeDefined();
-    expect(screen.getByText('alice@example.com')).toBeDefined();
-  });
+it('turns the link on, and copies it only while it works', async () => {
+  const writeText = vi.fn(async () => undefined);
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  open();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  fireEvent.click(screen.getByRole('switch', { name: 'Anyone with the link' }));
+  expect(at.setAudience).toHaveBeenCalledWith('n1', { open: true });
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>('switch').disabled).toBe(false));
+  cleanup();
+  sharing({ open: true });
+  const { onMessage } = open();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+  await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Link copied.'));
+  expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/notes/s/abc`);
+  vi.unstubAllGlobals();
+});
 
-  it('renders distinct action button hierarchy', () => {
-    render(<ShareDialog note={mockNote} onClose={vi.fn()} onSave={vi.fn()} />);
+it('says why it did not work, and puts the tick back', async () => {
+  at.setAudience.mockRejectedValue(new Error('You’re offline. Try again when you’re back.'));
+  open();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Paper club' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('You’re offline. Try again when you’re back.');
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Paper club' }).checked).toBe(false);
+});
 
-    const shareBtn = screen.getByRole('button', { name: /Share with user/i });
-    const copyBtn = screen.getByRole('button', { name: /Copy Link/i });
-    const doneBtn = screen.getByRole('button', { name: /Done/i });
+it('says that later changes are shared, and which cohort anybody can read', () => {
+  sharing(undefined, { cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: true }] });
+  open();
+  expect(screen.getByText('They also see what you change later.')).toBeDefined();
+  expect(screen.getAllByText('Anyone can join and read')).toHaveLength(1);
+  expect(screen.getByRole('checkbox', { name: /Maths.*Anyone can join/ })).toBeDefined();
+});
 
-    expect(shareBtn).toBeDefined();
-    expect(copyBtn).toBeDefined();
-    expect(doneBtn).toBeDefined();
+it('does not offer a cohort that took it down', () => {
+  sharing({ hidden: ['club'], open: true });
+  open();
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Paper club/ }).disabled).toBe(true);
+});
 
-    // Share with user is disabled when email is empty
-    expect((shareBtn as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('calls onSave when toggling public link', () => {
-    const onSave = vi.fn();
-    render(<ShareDialog note={mockNote} onClose={vi.fn()} onSave={onSave} />);
-
-    const checkbox = screen.getByLabelText(/Public link/i);
-    fireEvent.click(checkbox);
-
-    expect(onSave).toHaveBeenCalledWith({ publicLink: true });
-  });
-
-  it('calls onSave when sharing with new collaborator email', () => {
-    const onSave = vi.fn();
-    render(<ShareDialog note={mockNote} onClose={vi.fn()} onSave={onSave} />);
-
-    const emailInput = screen.getByPlaceholderText('teammate@example.com');
-    fireEvent.change(emailInput, { target: { value: 'bob@example.com' } });
-
-    const shareBtn = screen.getByRole('button', { name: /Share with user/i });
-    expect((shareBtn as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(shareBtn);
-
-    expect(onSave).toHaveBeenCalledWith({
-      shared: true,
-      sharedWith: ['alice@example.com', 'bob@example.com'],
-    });
-  });
-
-  it('calls onClose when clicking Done', () => {
-    const onClose = vi.fn();
-    render(<ShareDialog note={mockNote} onClose={onClose} onSave={vi.fn()} />);
-
-    const doneBtn = screen.getByRole('button', { name: /Done/i });
-    fireEvent.click(doneBtn);
-
-    expect(onClose).toHaveBeenCalled();
-  });
+it.each([['signed out', null, false], ['the guest account', 'guest', true]])('%s: log in first', (_who, userId, guest) => {
+  sharing(undefined, { guest, cohorts: [] });
+  open(userId);
+  expect(screen.getByRole('link', { name: /Log in/ })).toBeDefined();
+  expect(screen.queryByRole('switch')).toBeNull();
 });

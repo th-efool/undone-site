@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import type { Prisma } from '@/generated/prisma/client';
+import { listedNow } from './room-access';
 import {
   type StudyRoomDiscoveryQuery,
   type StudyRoomDiscoveryResponse,
@@ -50,6 +51,12 @@ export const roomDiscoveryService = {
     // 2. Build Where Clauses based on Tab and Visibility
     const whereConditions: Prisma.StudyRoomWhereInput[] = [];
 
+    // Events are rooms only while their doors are open, and no room shows across a block with its owner
+    whereConditions.push(listedNow());
+    if (userId) {
+      whereConditions.push({ OR: [{ ownerId: null }, { owner: { blockedUsers: { none: { blockedId: userId } }, blockedByUsers: { none: { blockerId: userId } } } }] });
+    }
+
     // Exclude archived rooms from general discovery
     if (tab !== 'my-rooms') {
       whereConditions.push({ status: 'OPEN' });
@@ -82,9 +89,10 @@ export const roomDiscoveryService = {
       whereConditions.push({
         OR: [
           { ownerId: userId },
-          { controllers: { some: { userId } } },
+          { controllers: { some: { userId, role: { in: ['HOST', 'MODERATOR'] } } } },
         ],
       });
+      whereConditions.push({ OR: [{ cohortId: null }, { cohortId: { in: userCohortIds } }, { cohort: { creatorId: userId } }] });
     } else if (tab === 'recent') {
       if (!userId) {
         return { rooms: [], nextCursor: null, totalEstimatedCount: 0 };
@@ -176,7 +184,7 @@ export const roomDiscoveryService = {
     }
 
     // 8. Transform to Safe DTO
-    const people = await peopleIn(rooms.map(({ id }) => id));
+    const people = await peopleIn(rooms.map(({ id }) => id), userId);
     let results: StudyRoomCardDTO[] = rooms.map((r) => ({
       id: r.id,
       slug: r.slug || r.id,

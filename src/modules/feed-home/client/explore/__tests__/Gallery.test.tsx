@@ -10,7 +10,7 @@ const bite = (id: string, title: string, start = 0) => ({ cohortId: id, cohort: 
 const bites = [bite('a', 'Rolling downhill', 200), bite('b', 'No plan'), bite('c', 'Movement'), bite('d', 'Digits'), bite('e', 'Hilbert'), bite('f', 'Shear')];
 const cohorts = toMapCohorts([...new Set(bites.map((b) => b.cohortId))].map((id): ExploreCohort => ({
   id, title: `Cohort ${id}`, subtitle: null, blurb: null, cover: null, difficulty: 'BEGINNER', primaryTopic: null, categories: [], tags: [],
-  creator: null, learners: 3, faces: [], youtube: true, video: null, lessons: 5, minutes: 44, publishedAt: '2026-12-10T00:00:00.000Z',
+  creator: null, learners: 3, youtube: true, video: null, lessons: 5, minutes: 44, publishedAt: '2026-12-10T00:00:00.000Z',
 })));
 const Gallery = ({ bites: some }: { bites: ExploreBite[] }) => <Wall bites={some} cohorts={cohorts} />;
 const frame = () => document.querySelector('iframe');

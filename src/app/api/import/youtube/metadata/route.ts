@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { extractPlaylistId, extractVideoId } from '@/src/server/imports/youtube/youtube-url';
+import { tooMany } from '../../limit';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 const YT_BASE = 'https://www.googleapis.com/youtube/v3';
@@ -125,6 +126,8 @@ export async function GET(request: NextRequest) {
         youtubeMetadataCache.delete(cacheKey);
       }
 
+      const limited = await tooMany(request, 'lookup');
+      if (limited) return limited;
       const res = await fetch(`${YT_BASE}/playlists?part=snippet&id=${playlistId}&key=${apiKey}`);
       if (res.ok) {
         const data = await res.json().catch(() => null);
@@ -228,6 +231,8 @@ export async function GET(request: NextRequest) {
         youtubeMetadataCache.delete(cacheKey);
       }
 
+      const limited = await tooMany(request, 'lookup');
+      if (limited) return limited;
       const res = await fetch(`${YT_BASE}/videos?part=snippet,status&id=${videoId}&key=${apiKey}`);
       if (res.ok) {
         const data = await res.json().catch(() => null);

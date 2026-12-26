@@ -1,0 +1,51 @@
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 28px;
+  padding: 14px 18px;
+  border: 1px solid rgba(245, 241, 234, 0.08);
+  border-radius: 16px;
+  background: #17171a;
+  text-align: left;
+}
+
+.box.box p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: #f5f1ea;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.box.box p[role='alert'] {
+  color: #ff8b80;
+}
+
+.box > div {
+  display: flex;
+  gap: 8px;
+}
+
+.box button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(245, 241, 234, 0.08);
+  color: #f5f1ea;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.box button:first-child {
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+.box button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

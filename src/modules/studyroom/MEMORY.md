@@ -95,9 +95,30 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - Always-open rooms: `shared/studyroom/openRooms.ts` (five, no owner). `ensureOpenRooms` writes their rows once per process. Their round is worked out from the time of day (`roundAt`); no server job runs it.
 - Guests share one account, so each tab takes a seat of its own (`guestSeats`, a lease with tab `guest:<tab>`), only in always-open rooms. Head counts come from warm leases (`peopleIn`), not `onlineCount`.
 - "Start your own" (`startOwnRoom`) opens "<Name>'s room" with no form; everything is changed from inside. Only cohort rooms use `CreateRoomModal`.
+- The list (`StudyRoomScreen`) is on paper like Explore, so `/studyroom` is light and `/studyroom/<room>` dark (`routeThemeConfig`). Each always-open room is a drawn island (`components/Island`, art in `public/images/studyrooms/islands`) whose clock shows the real time and the rest of the round; a new open room needs its drawing and clock position in `ART`. Rooms people opened are windows (`RoomCard`), lit when somebody is in.
 - `room/RoomStage`: wallpaper, clock, panels (`room/components/*Widget`), one dock. `usePanels` remembers open panels; a phone shows one (768px). `useRoomRound` keeps my timer on the room's round until I touch it.
 - `useRoomLook`: scene and sound are mine unless a host switches on "Change it for everyone".
-- Hand-over: People panel, dots next to a name; the other person has to accept.
+- Hand-over and helpers: People panel, dots next to a name; the other person has to accept.
 - Without a live connection the roster poll carries `X-Room-Streams`; a counter that moved fires `studyroom:resync` for the round, scene, roles and chat.
 - Ten minutes seated calls `recordPresence` (social): today's photo, and an evening beside each friend there.
 - Wallpapers in `public/images/studyrooms/scenes`: David Revoy (CC BY 4.0, credit shown in the Scene panel) and karem adem (Unsplash). Keep the credit.
+
+## Nobody is moved without a yes (2026-12-26, tests: `server/studyroom/__tests__/consent.test.ts`)
+- Link-only rooms: the slug is the key (`generateSecretSlug`), new on creation, when a room turns UNLISTED, and on a reset in the settings. Because a slug can change while people are inside, the client asks by room id (`roomKey` in `RoomScreen`) and only shows the slug.
+- Blocks: `NOT_FOUND` between a person and the owner (list, view, join, renewal). Two others who blocked each other are left out of each other's roster and faces on the server, and of the chat in the client (`hiddenUserIds`). Whoever may remove people sees everybody.
+- Helpers are asked: `RoomController.role` is `HOST_ASKED` / `MODERATOR_ASKED` until they PUT their own `controllers/<me>`; DELETE on it says no or gives the role up. Only `HOST` and `MODERATOR` give power. A change between the two is at once.
+- Whoever left a cohort has no role in its rooms, owners too.
+- Removed from a private room: the old code no longer works for them, a new link does (`forgetRemovals`). A removal never shortens a ban. A room that turns private admits whoever is inside.
+- A no to an offered room tells the owner. If the owner has left it is `DECLINED`, and `closeAbandonedRooms` still closes the room after the day.
+- An account with a `UserRestriction` cannot open a room or change its words (`assertMayWrite`). The history leaves out joins.
+
+## Cohort events
+
+- An event is a room with `startsAt` and `endsAt` in a cohort; nothing else is stored but who said they would come (`RoomGoing`). Server: `server/studyroom/events.service.ts`. Client and contract: `shared/events/` (`Events`, `OpenNow`, `EventButton`; query key `['cohort-events', cohortId]`).
+- Routes: `GET/POST /api/cohort/<id>/events`, `PUT {going}` and `DELETE /api/cohort/<id>/events/<roomId>`. Home gets its line from `GET /api/studyroom?...&events`.
+- Any member plans one (not the shared guest): up to 30 days ahead, 2 upcoming per cohort, none within 10 minutes of another of theirs. `createRoomIn(..., event)` is the only way to set the times; the ordinary create route cannot.
+- Doors: `studyroom.policy.ts` lets people in from 10 minutes before the start until the end (`EVENT_NOT_OPEN`, `EVENT_OVER`); whoever is inside at the end stays. `room-access.ts#listedNow` keeps every other event off all room lists. An event that is over and empty is closed when somebody loads the cohort's events. It never reopens, and its listing cannot change. A block hides host and event from each other, and the room with it.
+- Timer: `sprint.service.ts#joinEventSprint`, called when a sprint is read. The first one there from `startsAt` on starts it, everybody in the room is on it, it ends at `endsAt`; stopped by a host it stays stopped. Nobody can start a sprint before the event starts.
+- Day: `countPresence` on lease renewal. Ten unbroken minutes from the start (a gap longer than the 90 s lease begins again) count through `social/server/days.ts#showUp`.
+- Messages: planning puts one silent `event` card in the cohort's chat, if it has one; calling it off marks the card and tells whoever said they would come (`event_off`). The first join tells whoever said they would come and is not there, once (`tellFirstIsIn`).
+- Tests: `server/studyroom/__tests__/events.test.ts` (Postgres in the process), `shared/events/__tests__/Events.test.tsx`.

@@ -602,8 +602,8 @@ export const studyRoomRepository = {
     return res.json();
   },
 
-  /** Owner hands the room to a successor (auto-picked when omitted) and steps down. */
-  async stepDownAsOwner(roomSlug: string, options: { successorUserId?: string | null; leaving?: boolean } = {}): Promise<{ newOwnerId: string }> {
+  /** Owner offers the room to a successor (auto-picked when omitted), who has to accept. */
+  async stepDownAsOwner(roomSlug: string, options: { successorUserId?: string | null; leaving?: boolean } = {}): Promise<{ offeredTo: string }> {
     return studyRoomJson(roomApi(roomSlug, 'ownership/step-down'), 'POST', options, 'Failed to hand over ownership');
   },
 

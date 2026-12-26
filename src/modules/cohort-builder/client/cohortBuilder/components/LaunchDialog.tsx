@@ -5,7 +5,7 @@ import { AlertCircle, ArrowRight, Globe2, Loader2, Lock, X } from 'lucide-react'
 import type { CohortReleaseReceipt, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { validateCohortReadiness } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
 import { BuilderDialog } from '../BuilderDialog';
-import { requestCohortRelease, type ReleaseMode } from './ReleasePanel';
+import { OWN_TEXT_WARNING, hasOwnText, requestCohortRelease, type ReleaseMode } from './ReleasePanel';
 import styles from './LaunchDialog.module.css';
 
 export interface LaunchDialogProps {
@@ -41,7 +41,7 @@ export function LaunchDialog({
 
   const choices: { value: ReleaseMode; icon: typeof Lock; name: string; line: string }[] = [
     { value: 'private_activation', icon: Lock, name: 'Just me', line: 'Private, only you can see it' },
-    { value: 'public_publish', icon: Globe2, name: 'Everyone', line: 'Listed in Explore, anyone can join' },
+    { value: 'public_publish', icon: Globe2, name: 'Everyone', line: `Listed in Explore, anyone can join.${hasOwnText(workspace) ? ` ${OWN_TEXT_WARNING}` : ''}` },
   ];
   const isPublic = mode === 'public_publish';
 

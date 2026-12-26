@@ -142,6 +142,7 @@ function createMockPrisma(db: PGlite) {
         return updated;
       },
     },
+    channel: { findFirst: async () => null },
     interactionWorkspace: {
       update: async ({ where, data }: { where: { id: string }; data: any }) => {
         await db.query(

@@ -6,6 +6,7 @@ import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
 import { formatElapsed } from '../../utils/formatTime';
 import ParticipantActionsMenu from './ParticipantActionsMenu';
+import ui from '../../components/ui.module.css';
 import styles from './ParticipantPanel.module.css';
 
 export interface ParticipantPanelProps {
@@ -18,6 +19,8 @@ export interface ParticipantPanelProps {
   roomRevision?: number;
   onNotify?: (text: string) => void;
   onRosterMutated?: () => void;
+  /** Present for a helper who may stop helping. */
+  onGiveUpRole?: () => void;
 }
 
 function roleLabel({ role, isAdmin }: RoomParticipantView): string | null {
@@ -37,6 +40,7 @@ export function ParticipantPanel({
   roomRevision,
   onNotify,
   onRosterMutated,
+  onGiveUpRole,
 }: ParticipantPanelProps) {
   // You first, then whoever runs the room, then whoever has been here longest.
   const sorted = useMemo(
@@ -67,6 +71,9 @@ export function ParticipantPanel({
               </p>
               <p className={styles.detail}>{goal || `Here ${formatElapsed(now - person.joinedAt).replace('Just joined', 'since just now')}`}</p>
             </div>
+            {person.isCurrentUser && onGiveUpRole && role && (
+              <button type="button" className={ui.text} onClick={onGiveUpRole}>Stop being {role.toLowerCase()}</button>
+            )}
             {canManageParticipants && roomSlug && !person.isCurrentUser && person.role !== 'OWNER' && (
               <ParticipantActionsMenu
                 roomSlug={roomSlug}

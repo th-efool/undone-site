@@ -165,5 +165,23 @@ describe('User API Routes', () => {
       const data = await res.json();
       expect(data.user.name).toBe('Alpha Updated');
     });
+
+    const patch = (body: object) => patchProfile(new NextRequest('http://localhost:3000/api/user/profile', { method: 'PATCH', body: JSON.stringify(body) }));
+    it('never changes the account all guests share', async () => {
+      vi.mocked(getUser).mockResolvedValueOnce({ id: 'guest' } as any);
+      vi.mocked(isSharedGuestAccount).mockReturnValueOnce(true);
+      expect((await patch({ name: 'Mine now' })).status).toBe(403);
+      expect(userRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('takes pictures only from us and the ways to sign in', async () => {
+      vi.mocked(getUser).mockResolvedValue({ id: 'user-1' } as any);
+      vi.mocked(userRepo.update).mockResolvedValue({ id: 'user-1' } as any);
+      for (const image of ['https://evil.example/a.png', 'http://avatars.githubusercontent.com/u/1', '//evil.example/a.png', 'https://avatars.githubusercontent.com.evil.example/u/1']) {
+        expect((await patch({ image })).status).toBe(400);
+      }
+      expect(userRepo.update).not.toHaveBeenCalled();
+      for (const image of ['https://avatars.githubusercontent.com/u/1?v=4', '/mock/avatars/a.webp', '']) expect((await patch({ image })).status).toBe(200);
+    });
   });
 });

@@ -9,6 +9,7 @@ import { useCanvasScene } from '@/src/modules/notes/client/notes/hooks/useCanvas
 import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/useCanvasPersistence';
 import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
 import { useOnline } from '@/src/modules/notes/client/notes/hooks/useNotesView';
+import { isShared, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
 import styles from './CanvasScreen.module.css';
 
 const Loading = () => <p className={styles.message}>Opening your note...</p>;
@@ -63,6 +64,7 @@ interface CanvasScreenProps {
 export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const online = useOnline();
+  const shared = isShared(useSharing().notes.get(note.id));
   const isCanvas = note.contentType === 'canvas';
   const canvasId = isCanvas ? note.id : null;
 
@@ -124,7 +126,8 @@ export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenPro
             title={note.title || 'Untitled Note'}
             onSave={(title) => notes.actions.patchNote(note.id, { title })}
           />
-          <div role="status">
+          <div role="status" className={styles.state}>
+            {shared && <span>Shared</span>}
             <NotesSaveStatus state={isCanvas && canvasReports ? canvasState : undefined} syncStatus={notesStatus} />
           </div>
         </div>

@@ -16,6 +16,8 @@ import { loadMessages, showMessages, visible, type MessageRow, type PollData } f
 type Answer = { messages?: ChatMessage[]; sent?: { chatId: string; message: ChatMessage }[] };
 type Of<A extends MessageAction['action']> = Extract<MessageAction, { action: A }>;
 const GONE = 'That message is gone.';
+/** How much of a pinned message its line in the chat says. */
+const PINNED = 80;
 const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;
 /** Changes a message, so that everybody's next question brings it. */
 const stir = { revision: { increment: 1 } } satisfies Prisma.MessageUpdateInput;
@@ -72,6 +74,11 @@ async function remove(me: Me, { messageIds, everyone }: Of<'delete'>): Promise<A
   }
   dropLater(await prisma.$transaction(async (tx) => {
     const keys = await wipe(tx, { id: { in: messageIds } });
+    // The line "Maya pinned …" said it too. Older lines do not know which message they mean, only its words.
+    for (const { row } of found) await tx.message.updateMany({
+      where: { channelId: chat.id, kind: 'SERVICE', data: { path: ['what'], equals: 'pinned' }, OR: [{ data: { path: ['of'], equals: row.id } }, ...(row.content ? [{ data: { path: ['text'], equals: row.content.slice(0, PINNED) } }] : [])] },
+      data: { ...stir, data: { what: 'pinned' } },
+    });
     await tx.channel.update({ where: { id: chat.id }, data: { updatedAt: new Date() } });
     return keys;
   }));
@@ -102,7 +109,7 @@ async function pin(me: Me, { messageId, on }: Of<'pin'>): Promise<Answer> {
     await tx.channel.update({ where: { id: chat.id }, data: { updatedAt: new Date() } });
     if (on && (await tx.message.count({ where: { channelId: chat.id, isPinned: true, deletedAt: null } })) >= CHAT_LIMITS.pins) throw new ChatError(`${CHAT_LIMITS.pins} messages are pinned already. Take one down first.`, 409);
     await tx.message.update({ where: { id: messageId }, data: { ...stir, isPinned: on, pinnedAt: on ? new Date() : null, pinnedById: on ? me.id : null } });
-    return on && chat.kind !== 'SAVED' ? (await service(tx, chat.id, me.id, { what: 'pinned', text: row.content.slice(0, 80) })).id : null;
+    return on && chat.kind !== 'SAVED' ? (await service(tx, chat.id, me.id, { what: 'pinned', text: row.content.slice(0, PINNED), of: messageId })).id : null;
   });
   return { messages: await showMessages(me, chat, [messageId, ...(line ? [line] : [])]) };
 }

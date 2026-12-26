@@ -25,10 +25,10 @@ export type Privacy = Record<Part, Audience>;
 export const DEFAULT_PRIVACY: Privacy = { about: 'everyone', days: 'followers', badges: 'everyone', photos: 'friends', people: 'followers', here: 'friends' };
 export const PART_LABELS: Record<Part, { title: string; line: string }> = {
   about: { title: 'Ask me about', line: 'The three things you like talking about' },
-  days: { title: 'My last four weeks', line: 'The days you were in, and your streak' },
+  days: { title: 'My last four weeks', line: 'The days you were in, and your streak. “Friends” or “Only me” also keeps your learning time out of a cohort’s Hall of Fame' },
   badges: { title: 'Badges', line: 'What you have collected' },
   photos: { title: 'Group photos', line: 'The days you were in the picture together' },
-  people: { title: 'Followers and following', line: 'The lists, not the numbers' },
+  people: { title: 'Followers and following', line: 'The lists, not the numbers. “Only me” also hides the friends you share with somebody' },
   here: { title: 'When I’m here', line: 'The green dot and “last here”' },
 };
 export const AUDIENCE_LABELS: Record<Audience, string> = { everyone: 'Everyone', followers: 'People who follow me', friends: 'Friends', me: 'Only me' };
@@ -37,6 +37,8 @@ export function readPrivacy(saved: unknown): Privacy {
   const value = saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {};
   return Object.fromEntries(PARTS.map((part) => [part, AUDIENCES.includes(value[part] as Audience) ? value[part] : DEFAULT_PRIVACY[part]])) as Privacy;
 }
+/** Kept next to the parts. Friends, and whoever types the exact username, always find somebody. */
+export const readFindable = (saved: unknown) => (saved as { findable?: unknown } | null)?.findable !== false;
 /** Whether somebody with this tie to the owner may see a part. `asked` counts as a stranger. */
 export function maySee(tie: Tie, audience: Audience): boolean {
   if (tie === 'me') return true;
@@ -114,10 +116,12 @@ export const SEEN_AS = { everyone: 'none', followers: 'following', friends: 'fri
 export type SeenAs = keyof typeof SEEN_AS;
 export interface MyProfileSettings {
   open: boolean;
+  /** Shows up when people search a name, and as somebody they might know. */
+  findable: boolean;
   privacy: Privacy;
   askMe: string[];
   pinned: string[];
-  /** `/friend/<code>`: whoever opens it becomes a friend at once. */
+  /** `/friend/<code>`: whoever opens it asks to be friends. Empty for the shared guest account. */
   friendCode: string;
 }
 
@@ -127,9 +131,12 @@ export interface MyProfilePatch {
   bio?: string;
   username?: string;
   open?: boolean;
+  findable?: boolean;
   privacy?: Partial<Privacy>;
   askMe?: string[];
   pinned?: string[];
+  /** Ends the old friend link and makes another. */
+  newLink?: true;
 }
 
 /** POST /api/people/act. Every answer is the new state of that person: `{ tie, followsMe, asksMe }`. */
@@ -141,6 +148,7 @@ export type PeopleAction =
   | { action: 'accept'; userId: string; back: boolean }
   /** Quiet: they are never told. */
   | { action: 'decline'; userId: string }
+  /** Ends it both ways: they stop following me and I stop following them. */
   | { action: 'remove-follower'; userId: string }
   | { action: 'block'; userId: string }
   | { action: 'unblock'; userId: string }

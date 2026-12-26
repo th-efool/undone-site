@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
   parcel: { createManyAndReturn: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   activityDay: { update: vi.fn(), findUnique: vi.fn() },
   pledge: { findFirst: vi.fn() },
+  userRestriction: { count: vi.fn() },
   $transaction: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({ friendOf: vi.fn(), tell: vi.fn(), lock: vi.fn(), openDay: vi.fn(), restored: vi.fn(), page: vi.fn(), post: vi.fn(), change: vi.fn() }));
@@ -18,15 +19,16 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: db })
 vi.mock('../people', () => ({
   SocialError: class extends Error { constructor(message: string, readonly status = 400) { super(message); } },
   blockedWith: async () => new Set(), firstName: ({ name }: { name: string }) => name.split(' ')[0], friendOf: mocks.friendOf, lockProfile: mocks.lock,
-  pair: vi.fn(), personSelect: {}, piecesIn: vi.fn(), settled: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
+  pair: vi.fn(), personSelect: {}, settled: vi.fn(), tell: mocks.tell, toPerson: (user: { id: string }) => user, wornBy: (_: string, look: object, picked?: string) => ({ ...look, ...(picked && { outfit: picked }) }),
 }));
-vi.mock('../activity', () => ({ finishedPieces: vi.fn(), recordLearning: vi.fn() }));
+vi.mock('../activity', () => ({ finishedPieces: vi.fn(), piecesIn: vi.fn(), recordLearning: vi.fn() }));
 vi.mock('../days', () => ({ markRestored: mocks.restored, openDay: mocks.openDay }));
 vi.mock('../load', () => ({ readNotes: vi.fn(), seedOf: () => 1 }));
 vi.mock('../today', () => ({ loadToday: mocks.page }));
 vi.mock('../cards', () => ({ OPENS_MS: 86_400_000, changeBetween: mocks.change, pledgeTitle: vi.fn(), postBetween: mocks.post, promiseCard: vi.fn(), refreshPromise: vi.fn() }));
 
 import { CLAIMS } from '../../shared/claims';
+import { LEFT_LINES } from '../../shared/nudges';
 import { winBackPrice } from '../../shared/rules';
 import { act } from '../actions';
 
@@ -131,6 +133,9 @@ describe('leaving something and opening it', () => {
     // The surprise is neither in the message nor in the card, which both can read.
     expect(mocks.post.mock.lastCall![4]).toEqual({ card: 'present', id: 'x', ready: false, opened: false, item: null, text: null });
     expect(JSON.stringify([mocks.tell.mock.calls, mocks.post.mock.calls.map((call) => call.slice(1))])).not.toMatch(/My own words|lemon/);
+    db.userRestriction.count.mockResolvedValue(1);
+    await expect(act('tom', left)).rejects.toMatchObject({ status: 403 });
+    await act('tom', { ...left, text: LEFT_LINES[0] });
     db.user.findUniqueOrThrow.mockResolvedValue({ id: 'guest', name: 'Guest', email: 'guest@undone.com' });
     await expect(act('guest', left)).rejects.toMatchObject({ status: 403 });
   });

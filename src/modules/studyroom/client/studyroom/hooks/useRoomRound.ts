@@ -28,7 +28,7 @@ export interface RoomRoundReturn {
  * Keeps the personal clock in step with the room. An always-open room has a round worked out from the time of day; in somebody's own
  * room it is the one that an owner, moderator or host started. Touching the clock takes a person out of the room's round, never the others.
  */
-export function useRoomRound(pomodoro: UsePomodoroReturn, sprint: UseRoomSprintReturn, openRoom: OpenRoom | null, inside: boolean): RoomRoundReturn {
+export function useRoomRound(pomodoro: UsePomodoroReturn, sprint: UseRoomSprintReturn, openRoom: OpenRoom | null, inside: boolean, startsAt?: string): RoomRoundReturn {
   const now = useNow(1000);
   const [following, setFollowing] = useState(true);
   const [forAll, setForAll] = useState(false);
@@ -48,7 +48,8 @@ export function useRoomRound(pomodoro: UsePomodoroReturn, sprint: UseRoomSprintR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, follow, pause]);
 
-  const canRun = sprint.canControl && !openRoom;
+  // The timer of an event starts by itself, never before its time.
+  const canRun = sprint.canControl && !openRoom && !(startsAt && Date.parse(startsAt) > now);
   const runsIt = canRun && following && Boolean(live);
   const mine = (action: () => void) => () => { setFollowing(false); action(); };
 

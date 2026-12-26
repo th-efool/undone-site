@@ -1,0 +1,53 @@
+.page { box-sizing: border-box; min-height: 100vh; padding: 26px max(32px, calc((100% - 1376px) / 2)) 64px; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+
+.top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'cover info acts' 'cover progress acts'; grid-template-rows: 1fr auto; column-gap: 22px; align-items: center; }
+.top:not(:has(.progress)) { grid-template-areas: 'cover info acts'; grid-template-rows: auto; }
+.cover { grid-area: cover; width: 208px; overflow: hidden; border-radius: 14px; }
+.painted { grid-area: cover; width: 96px; height: 120px; border-radius: 14px; object-fit: cover; }
+.info { grid-area: info; align-self: end; min-width: 0; }
+.top:not(:has(.progress)) .info { align-self: center; }
+.info h1 { display: -webkit-box; margin: 0; padding-bottom: 3px; overflow: hidden; color: inherit; font-family: var(--font-playfair-display), serif; font-size: 34px; font-weight: 600; line-height: 1.18; letter-spacing: -0.015em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.info p { display: flex; flex-wrap: wrap; margin: 4px 0 0; color: #5a6079; font-size: 14px; white-space: pre-wrap; }
+.info p > * + span::before { content: ' · '; }
+.info a { color: #1f2a8f; font-weight: 700; text-decoration: none; }
+.info a:hover { text-decoration: underline; }
+.progress { grid-area: progress; display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.progress > span { width: 260px; height: 6px; overflow: hidden; border-radius: 99px; background: rgba(8, 20, 61, 0.1); }
+.progress i { display: block; height: 100%; border-radius: inherit; background: #ffb31a; }
+
+.acts { grid-area: acts; display: flex; gap: 10px; }
+.button, .more, .join { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 18px; border: 0; border-radius: 13px; background: #fff; color: #08143d; font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); cursor: pointer; }
+.button:hover, .more:hover { background: #f1f2fb; }
+.button svg, .more svg { width: 18px; height: 18px; }
+.more { width: 44px; padding: 0; }
+.join { padding: 0 26px; background: #1f2a8f; color: #fff; }
+.join:hover:not(:disabled) { background: #18216f; }
+
+.tabs { display: flex; gap: 4px; margin-top: 24px; }
+.tabs a { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 99px; color: #5a6079; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.tabs a:hover:not([aria-current]) { background: rgba(8, 20, 61, 0.06); }
+.tabs a[aria-current] { background: #08143d; color: #fff; }
+.tabs span { margin-left: 5px; font-weight: 500; opacity: 0.75; }
+.page a:focus-visible, .page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+
+@media (max-width: 768px) {
+  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
+  .page { visibility: visible; min-height: 100dvh; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 32px; }
+  .top, .top:not(:has(.progress)) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'cover info' 'progress progress' 'acts acts'; grid-template-rows: auto; column-gap: 14px; }
+  .cover { align-self: start; width: 112px; border-radius: 11px; }
+  .painted { align-self: start; width: 72px; height: 90px; border-radius: 11px; }
+  .info, .top:not(:has(.progress)) .info { align-self: start; }
+  .info h1 { font-size: 22px; -webkit-line-clamp: 3; }
+  .progress { margin-top: 12px; }
+  .progress > span { flex: 1; width: auto; }
+  .acts { margin-top: 12px; }
+  .acts:empty { display: none; }
+  .button { flex: 1; box-shadow: none; }
+  .more { flex: none; box-shadow: none; }
+  .join { position: fixed; right: 18px; bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 12px); left: 18px; z-index: 5; height: 50px; }
+  .page:has(.join) { padding-bottom: 96px; }
+  /* Only the questline keeps the whole header, so the others start right away. */
+  .page:not([data-tab='overview']) :is(.progress, .acts) { display: none; }
+  .tabs { justify-content: space-between; gap: 0; margin: 14px -10px 0; }
+  .tabs a { height: 40px; padding: 0 clamp(6px, 2.7vw, 11px); font-size: 13px; }
+}

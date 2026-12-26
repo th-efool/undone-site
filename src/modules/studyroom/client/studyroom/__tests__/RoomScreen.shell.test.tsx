@@ -16,7 +16,7 @@ vi.mock('next-auth/react', () => ({
 const seat = (userId: string, role = 'PARTICIPANT') => ({ id: userId, userId, name: userId, username: userId, image: '', role, joinedAt: new Date().toISOString(), tabCount: 1, publicGoal: null });
 const PROGRESS = { totalMinutes: 90, todayMinutes: 25, todayRounds: 1, streak: 3, longestStreak: 9, week: [] };
 
-async function enterRoom({ owner = false, slug = 'den', others = [] as string[], guest = false } = {}) {
+async function enterRoom({ owner = false, slug = 'den', others = [] as string[], guest = false, more = {} as object } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url.includes('/roster')) return Response.json([seat('me', owner ? 'OWNER' : 'PARTICIPANT'), ...others.map((id) => seat(id))]);
     if (url.includes('/progress')) return Response.json(guest ? null : PROGRESS);
@@ -28,6 +28,7 @@ async function enterRoom({ owner = false, slug = 'den', others = [] as string[],
     viewer: { isJoined: true, userId: 'me', role: owner ? 'OWNER' : 'PARTICIPANT' },
     channelId: 'c', chatGeneration: 1,
     capabilities: { canJoin: true, canManageParticipants: owner, canManageRoles: owner, canControlEnvironment: owner, canEditRoom: owner, canStepDown: owner },
+    ...more,
   } as unknown as Awaited<ReturnType<typeof studyRoomRepository.getBootstrap>>);
   await act(async () => { renderWithClient(<RoomScreen roomSlug={slug} />); });
 }
@@ -62,6 +63,16 @@ describe('RoomScreen', () => {
     expect(screen.getByRole('button', { name: 'Close the clock' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText('Level 2')).toBeTruthy();
+  });
+
+  it.each([
+    [{ askedToHelp: 'HOST' }, 'Yes', '/api/studyroom/r/controllers/me', 'PUT'],
+    [{ askedToHelp: 'HOST' }, 'No, thanks', '/api/studyroom/r/controllers/me', 'DELETE'],
+    [{ pendingTransfer: { id: 't', recipientId: 'me', status: 'PENDING' } }, 'No, thanks', '/api/studyroom/r/ownership-transfers/t', 'DELETE'],
+  ])('takes a yes or a no to %j', async (more, button, url, method) => {
+    await enterRoom({ more });
+    await act(async () => { press(button); });
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method }));
   });
 
   it('shows several panels at once, closes each from the dock, and remembers them', async () => {

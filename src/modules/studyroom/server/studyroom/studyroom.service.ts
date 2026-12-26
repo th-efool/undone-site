@@ -1,6 +1,6 @@
 import 'server-only';
 import { emitRoomChange } from './room-change';
-import { lockRooms, lockUser, hasRoomAccess } from './room-access';
+import { lockRooms, lockUser, hasRoomAccess, listedNow } from './room-access';
 import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { studyroomPolicy, inviteCodeMatches, type RoomEntity } from './studyroom.policy';
@@ -11,6 +11,9 @@ import {
   RoomQuotaExceededError,
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomMetricsService } from './studyroom-metrics.service';
+import { countPresence, tellFirstIsIn } from './events.service';
+import { blockedWith } from '@/src/modules/social/server/people';
+import { askedRole, roleCan } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 interface RoomFinderModel {
   findUnique: (args: { where: { id: string } }) => Promise<RoomEntity | null>;
@@ -107,6 +110,7 @@ export const studyRoomService = {
     notModified: boolean;
   }> {
     const rooms = await prisma.studyRoom.findMany({
+      where: listedNow(),
       select: {
         id: true,
         title: true,
@@ -208,11 +212,11 @@ export const studyRoomService = {
     const governors = room.cohortId ? await prisma.cohortMember.findMany({where:{cohortId:room.cohortId,userId:{in:userIds},role:{in:['CREATOR','MODERATOR']}},select:{userId:true}}) : [];
     const inherited = new Set([cohort?.creatorId,...governors.map(member=>member.userId)]);
     const controllerMap = new Map<string, RoomRole>(
-      controllers.map((c) => [c.userId, c.role as RoomRole])
+      controllers.filter((c) => !askedRole(c.role)).map((c) => [c.userId, c.role as RoomRole])
     );
 
     // Only return participants with active leases or recently joined
-    return participants
+    const roster = participants
       .filter((p) => (leaseCountMap.get(p.userId) ?? 0) > 0)
       .map((p) => {
         let role: RoomRole = 'PARTICIPANT';
@@ -238,6 +242,10 @@ export const studyRoomService = {
           publicGoal: p.publicGoal ?? null,
         };
       });
+    // Two people who blocked each other do not see each other here. Whoever may remove people sees everybody.
+    if (!_userId || roleCan(roster.find((one) => one.userId === _userId)?.role, 'participant.remove')) return roster;
+    const blocked = await blockedWith(_userId);
+    return roster.filter((one) => !blocked.has(one.userId));
   },
 
   /**
@@ -294,7 +302,8 @@ export const studyRoomService = {
       }
     }
 
-    return prisma.$transaction(async (tx) => {
+    let firstIn = false;
+    const joined: JoinRoomResult = await prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
       // 1. Verify target room exists
       let targetRoom = await findRoomByIdOrSlug(tx.studyRoom, roomId);
@@ -327,6 +336,9 @@ export const studyRoomService = {
           if (eligibility.reason === 'ROOM_FULL') {
             throw new RoomQuotaExceededError('Room is at full capacity');
           }
+          if (eligibility.reason === 'NOT_FOUND') {
+            throw new RoomNotFoundError('Study room not found');
+          }
           if (eligibility.reason === 'ROOM_CLOSED') {
             throw new RoomForbiddenError('Room is closed');
           }
@@ -347,6 +359,13 @@ export const studyRoomService = {
           }
           if (eligibility.reason === 'GUEST_RESTRICTED') {
             throw new RoomForbiddenError('Guest accounts cannot join study rooms');
+          }
+          if (eligibility.reason === 'EVENT_NOT_OPEN') {
+            const minutes = Math.ceil((Date.parse(String(eligibility.details?.opensAt)) - Date.now()) / 60_000);
+            throw new RoomForbiddenError(`The doors open in ${minutes < 60 ? `${minutes} min` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`}.`);
+          }
+          if (eligibility.reason === 'EVENT_OVER') {
+            throw new RoomForbiddenError('This one is over.');
           }
           throw new RoomForbiddenError(`Cannot join room: ${eligibility.reason}`);
         }
@@ -494,6 +513,8 @@ export const studyRoomService = {
           studyRoomId: targetRoom.id,
           publicGoal: params.publicGoal?.trim().slice(0,80) || (isAlreadyInTarget ? undefined : null),
           generation,
+          // At an event only an unbroken stay counts (events.service.ts#countPresence).
+          ...(targetRoom.startsAt && !isAlreadyInTarget && { joinedAt: now }),
           updatedAt: now,
         },
       });
@@ -591,6 +612,9 @@ export const studyRoomService = {
       }
 
       // 8. Record RoomAuditLog for join / switch
+      firstIn = Boolean(targetRoom.startsAt) && !(await tx.roomAuditLog.findFirst({
+        where: { studyRoomId: targetRoom.id, action: { in: ['ROOM_JOIN', 'ROOM_SWITCH'] } }, select: { id: true },
+      }));
       if (tx.roomAuditLog?.create) {
         await tx.roomAuditLog.create({
           data: {
@@ -624,6 +648,8 @@ export const studyRoomService = {
         },
       };
     });
+    if (firstIn) await tellFirstIsIn(joined.roomId, userId);
+    return joined;
   },
 
   /**
@@ -637,7 +663,8 @@ export const studyRoomService = {
   }): Promise<RenewLeaseResult> {
     const { userId, roomId, tabId, generation } = params;
 
-    return prisma.$transaction(async (tx) => {
+    let there: Parameters<typeof countPresence>[1] | null = null;
+    const result: RenewLeaseResult = await prisma.$transaction(async (tx) => {
       const targetRoom = await findRoomByIdOrSlug(tx.studyRoom, roomId);
       const actualRoomId = targetRoom?.id || roomId;
 
@@ -660,11 +687,15 @@ export const studyRoomService = {
       const expiresAt = new Date(now.getTime() + LEASE_DURATION_MS);
 
       if (!targetRoom || !(await studyroomPolicy.resolveRoomEligibility(targetRoom,userId,true,tx)).eligible) return { success: false, reason: 'not_in_room' };
+      const before = targetRoom.startsAt && targetRoom.endsAt
+        ? await tx.roomLease.findFirst({ where: { userId, studyRoomId: actualRoomId }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } })
+        : null;
       const renewed = await tx.roomLease.updateMany({
         where: { userId, tabId, studyRoomId: actualRoomId, generation, expiresAt: { gt: now } },
         data: { expiresAt },
       });
       if (!renewed.count) return { success: false, reason: 'not_in_room' };
+      if (before) there = { startsAt: targetRoom.startsAt!, endsAt: targetRoom.endsAt!, joinedAt: participant.joinedAt, seenAt: before.updatedAt, now };
 
       const stayed = now.getTime() - (participant.joinedAt?.getTime() ?? now.getTime());
       const tenth = stayed >= SITTING_COUNTS_MS && stayed % SITTING_COUNTS_MS < LEASE_DURATION_MS;
@@ -674,6 +705,8 @@ export const studyRoomService = {
         ...(tenth && { sat: { from: participant.joinedAt, to: now } }),
       };
     });
+    if (there) await countPresence(userId, there);
+    return result;
   },
 
   /**
@@ -1003,7 +1036,7 @@ export const studyRoomService = {
       userId,
       false
     );
-    if (!eligibility.eligible && eligibility.reason !== 'ROOM_FULL') {
+    if (!eligibility.eligible && eligibility.reason !== 'ROOM_FULL' && eligibility.reason !== 'EVENT_OVER') {
       throw new RoomForbiddenError('Not authorized to access room events');
     }
 
@@ -1058,7 +1091,8 @@ export const studyRoomService = {
         currentSequence,
         generation: streamGeneration,
         roster,
-        room: room as unknown as RoomEntity,
+        // The code of a private room is only for whoever may invite (room-invite.service.ts).
+        room: { ...room, inviteCode: undefined },
         serverTime: new Date().toISOString(),
       };
     }

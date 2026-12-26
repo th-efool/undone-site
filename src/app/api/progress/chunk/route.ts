@@ -1,8 +1,10 @@
 import { z } from 'zod';
-import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
-import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { findPieces, pieceKey } from '@/src/modules/cohort/server/progress/pieces';
+import { clampWatched, watchedFields, withinTime } from '@/src/modules/cohort/server/progress/watched';
+import type { DayStep, Ended } from '@/src/modules/social/shared/contracts';
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { recordLearning } from '@/src/modules/social/server/activity';
 import { timeZoneOf } from '@/src/modules/social/server/session';
 import {
@@ -36,6 +38,8 @@ const singleItemSchema = z.object({
   watchedSeconds: watchedSecondsSchema,
   totalSeconds: totalSecondsSchema,
   forceStatus: chunkStatusSchema.optional(),
+  ...watchedFields,
+  tap: z.boolean().optional().catch(undefined),
 }).refine(data => !!(data.chunkId || data.id), {
   message: 'chunkId or id is required',
 }).transform(data => ({
@@ -45,27 +49,36 @@ const singleItemSchema = z.object({
   watchedSeconds: data.watchedSeconds,
   totalSeconds: data.totalSeconds,
   forceStatus: data.forceStatus as ChunkStatus | undefined,
+  ...clampWatched(data, data.totalSeconds),
+  ...(data.tap === undefined ? {} : { tap: data.tap }),
 }));
 
 /** No single piece counts for more than half an hour of the day's goal. */
 const MAX_PIECE_SECONDS = 1800;
-type Finished = { cohortId: string; totalSeconds: number };
+type Finished = { cohortId: string; chunkId: string; totalSeconds: number };
+type Today = { day: DayStep | null; ended: Ended | null };
 
 /** What the finished pieces did to today's light. Saving progress never depends on it. */
-async function countToday(userId: string, finished: Finished[]) {
-  if (!finished.length) return null;
+async function countToday(userId: string, finished: Finished[], room: number): Promise<Today> {
+  let today: Today = { day: null, ended: null };
+  if (!finished.length) return today;
   try {
     const timeZone = await timeZoneOf();
-    let day = null;
     for (const cohortId of new Set(finished.map(piece => piece.cohortId))) {
       const pieces = finished.filter(piece => piece.cohortId === cohortId);
-      const seconds = pieces.reduce((sum, piece) => sum + Math.min(piece.totalSeconds, MAX_PIECE_SECONDS), 0);
-      day = await recordLearning({ userId, timeZone, cohortId, pieces: pieces.length, seconds: Math.round(seconds) });
+      const seconds = Math.min(room, pieces.reduce((sum, piece) => sum + Math.min(piece.totalSeconds, MAX_PIECE_SECONDS), 0));
+      room -= seconds;
+      const learned = await recordLearning({
+        userId, timeZone, cohortId, chunkIds: pieces.map(piece => piece.chunkId), pieces: pieces.length, seconds: Math.round(seconds),
+      });
+      if (!learned) continue;
+      const { ended, ...day } = learned;
+      today = { day, ended };
     }
-    return day;
+    return today;
   } catch (error) {
     console.error('[API Chunk Progress] today was not counted:', error);
-    return null;
+    return today;
   }
 }
 
@@ -97,6 +110,8 @@ export async function POST(req: Request) {
     }
 
     const raw = body as Record<string, unknown>;
+    // The guest account is every visitor at once: what one of them finishes is answered, but not kept, so it never goes missing for the others.
+    const guest = isSharedGuestAccount(session.user);
 
     // 1. Single chunk update branch
     if ((raw.chunkId !== undefined || raw.id !== undefined) && raw.batch === undefined && raw.updates === undefined) {
@@ -110,45 +125,20 @@ export async function POST(req: Request) {
 
       const item = parsed.data;
 
-      const lesson = await prisma.lesson.findFirst({
-        where: {
-          id: item.lessonId,
-          season: { cohortId: item.cohortId, cohort: accessibleCohortWhere(userId) },
-        },
-        select: { chunks: true },
-      });
-
-      const chunkExists =
-        lesson &&
-        Array.isArray(lesson.chunks) &&
-        lesson.chunks.some((chunk: unknown) => {
-          if (!chunk || typeof chunk !== 'object' || Array.isArray(chunk)) return false;
-          const c = chunk as Record<string, unknown>;
-          const cid =
-            c.id !== undefined && c.id !== null
-              ? String(c.id).trim()
-              : c.chunkId !== undefined && c.chunkId !== null
-              ? String(c.chunkId).trim()
-              : '';
-          return cid === item.chunkId;
-        });
-
-      if (!chunkExists) {
+      if (!(await findPieces(userId, [item])).size) {
         return NextResponse.json({ error: 'Chunk not found' }, { status: 404 });
       }
 
-      const { progress, firstTime } = await ChunkProgressService.recordProgress({
-        userId,
-        chunkId: item.chunkId,
-        lessonId: item.lessonId,
-        cohortId: item.cohortId,
-        watchedSeconds: item.watchedSeconds,
-        totalSeconds: item.totalSeconds,
-        forceStatus: item.forceStatus,
-      });
+      if (guest) {
+        const status = ChunkProgressService.computeStatus(null, item.watchedSeconds, item.totalSeconds, item.forceStatus);
+        return NextResponse.json({ success: true, progress: { chunkId: item.chunkId, status }, day: null, ended: null });
+      }
 
-      const day = await countToday(userId, firstTime ? [item] : []);
-      return NextResponse.json({ success: true, progress, day });
+      const room = await ChunkProgressService.timeLeft(userId, [item.chunkId]);
+      const { progress, firstTime } = await ChunkProgressService.recordProgress({ userId, ...withinTime([item], room.sec)[0] });
+
+      const { day, ended } = await countToday(userId, firstTime ? [item] : [], room.total);
+      return NextResponse.json({ success: true, progress, day, ended });
     }
 
     // 2. Batch chunk update branch
@@ -172,61 +162,18 @@ export async function POST(req: Request) {
         });
       }
 
-      const lessonIds = Array.from(new Set(items.map(i => i.lessonId)));
-      const cohortIds = Array.from(new Set(items.map(i => i.cohortId)));
-
-      const lessons = await prisma.lesson.findMany({
-        where: {
-          id: { in: lessonIds },
-          season: {
-            cohortId: { in: cohortIds },
-            cohort: accessibleCohortWhere(userId),
-          },
-        },
-        select: {
-          id: true,
-          chunks: true,
-          season: {
-            select: { cohortId: true },
-          },
-        },
-      });
-
-      const validLessonChunkSet = new Set<string>();
-      for (const lesson of lessons) {
-        const cohortId = lesson.season?.cohortId;
-        if (!cohortId || !Array.isArray(lesson.chunks)) continue;
-        for (const chunk of lesson.chunks as Array<Record<string, unknown>>) {
-          if (!chunk || typeof chunk !== 'object' || Array.isArray(chunk)) continue;
-          const cid =
-            chunk.id !== undefined && chunk.id !== null
-              ? String(chunk.id).trim()
-              : chunk.chunkId !== undefined && chunk.chunkId !== null
-              ? String(chunk.chunkId).trim()
-              : '';
-          if (cid) {
-            validLessonChunkSet.add(`${cohortId}:${lesson.id}:${cid}`);
-          }
-        }
-      }
+      const known = await findPieces(userId, items);
 
       // Reject entire batch if any chunk is missing or inaccessible
-      const missingItem = items.find(
-        item => !validLessonChunkSet.has(`${item.cohortId}:${item.lessonId}:${item.chunkId}`)
-      );
+      const missingItem = items.find(item => !known.has(pieceKey(item)));
       if (missingItem) {
         return NextResponse.json({ error: 'Chunk not found or inaccessible' }, { status: 404 });
       }
 
-      const validInputs: UpdateChunkProgressInput[] = items.map(item => ({
-        userId,
-        chunkId: item.chunkId,
-        lessonId: item.lessonId,
-        cohortId: item.cohortId,
-        watchedSeconds: item.watchedSeconds,
-        totalSeconds: item.totalSeconds,
-        forceStatus: item.forceStatus,
-      }));
+      if (guest) return NextResponse.json({ success: true, count: 0, completed: [], day: null });
+
+      const room = await ChunkProgressService.timeLeft(userId, items.map(item => item.chunkId));
+      const validInputs: UpdateChunkProgressInput[] = withinTime(items, room.sec).map(item => ({ userId, ...item }));
 
       const result = await ChunkProgressService.recordProgressBatch(validInputs);
       const firstTime = new Set(result.firstTimeIds);
@@ -236,7 +183,7 @@ export async function POST(req: Request) {
         success: true,
         count: result.count,
         completed: result.completedIds,
-        day: await countToday(userId, finished),
+        day: (await countToday(userId, finished, room.total)).day,
       });
     }
 

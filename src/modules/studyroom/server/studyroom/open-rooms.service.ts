@@ -3,6 +3,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { SHARED_GUEST_EMAILS } from '@/src/server/infrastructure/auth/guestAccount';
 import { OPEN_ROOMS, openRoomOf, type OpenRoomNow } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import { RoomForbiddenError, RoomQuotaExceededError, type RoomRosterMemberDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { blockedWith } from '@/src/modules/social/server/people';
 import { LEASE_DURATION_MS, type JoinRoomResult, type RenewLeaseResult } from './studyroom.service';
 
 const FACES = 5;
@@ -40,24 +41,25 @@ async function write() {
 }
 
 /** Who sits in the always-open rooms right now, counted from seats that are still warm. */
-export async function openRoomsNow(): Promise<OpenRoomNow[]> {
+export async function openRoomsNow(viewerId?: string | null): Promise<OpenRoomNow[]> {
   await ensureOpenRooms();
   const rooms = await prisma.studyRoom.findMany({ where: { slug: { in: OPEN_ROOMS.map(({ slug }) => slug) }, ownerId: null }, select: { id: true, slug: true } });
-  const people = await peopleIn(rooms.map(({ id }) => id));
+  const people = await peopleIn(rooms.map(({ id }) => id), viewerId);
   return OPEN_ROOMS.map(({ slug }) => {
     const id = rooms.find((room) => room.slug === slug)?.id;
     return { slug, here: 0, faces: [], ...(id && people.get(id)) };
   });
 }
 
-/** Counts and faces per room. Guests are counted but have no face. */
-export async function peopleIn(roomIds: string[]): Promise<Map<string, Pick<OpenRoomNow, 'here' | 'faces'>>> {
+/** Counts and faces per room. Guests are counted but have no face, and neither has anybody blocked by the viewer or who blocked them. */
+export async function peopleIn(roomIds: string[], viewerId?: string | null): Promise<Map<string, Pick<OpenRoomNow, 'here' | 'faces'>>> {
   const found = new Map<string, Pick<OpenRoomNow, 'here' | 'faces'>>();
   if (roomIds.length === 0) return found;
   const leases = await prisma.roomLease.findMany({
     where: { studyRoomId: { in: roomIds }, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'asc' },
     select: { studyRoomId: true, userId: true, tabId: true, user: { select: { name: true, username: true, image: true } } },
   });
+  const blocked = viewerId ? await blockedWith(viewerId) : new Set<string>();
   const seen = new Set<string>();
   for (const { studyRoomId, userId, tabId, user } of leases) {
     const guest = tabId.startsWith(GUEST_TAB);
@@ -66,7 +68,7 @@ export async function peopleIn(roomIds: string[]): Promise<Map<string, Pick<Open
     seen.add(key);
     const room = found.get(studyRoomId) ?? { here: 0, faces: [] };
     room.here += 1;
-    if (!guest && room.faces.length < FACES) room.faces.push({ id: userId, name: user.name || user.username || 'Somebody', image: user.image });
+    if (!guest && !blocked.has(userId) && room.faces.length < FACES) room.faces.push({ id: userId, name: user.name || user.username || 'Somebody', image: user.image });
     found.set(studyRoomId, room);
   }
   return found;

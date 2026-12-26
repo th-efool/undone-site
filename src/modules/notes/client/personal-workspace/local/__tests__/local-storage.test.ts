@@ -137,6 +137,43 @@ describe('Production Personal Workspace Local Storage Engine & Repository', () =
     expect(await repo1.getPendingOutbox()).toEqual(pendingBefore);
   });
 
+  describe('another repository', () => {
+    const note = FIXTURE_CANVAS_NOTE as unknown as NoteRecord;
+    const records = (notes: NoteRecord[]) => ({ notebooks: [FIXTURE_NOTEBOOK], notes, assets: [], schedules: [] });
+    const empty = { notebooks: [], notes: [], assets: [], schedules: [] };
+    const queued = async () => (await repo1.getPendingOutbox()).map((entry) => entry.entityId).sort();
+
+    it('keeps what is here and queues it, instead of deleting it', async () => {
+      await repo1.applyRemoteSnapshot(records([note]), 'sha-a', 'me/first');
+      expect(await queued()).toEqual([]);
+      await repo1.applyRemoteSnapshot({ ...empty, notes: [{ ...note, id: 'theirs' }] }, 'sha-b', 'me/second');
+      expect(await repo1.getNote(note.id)).toEqual(note);
+      expect(await repo1.getNotebook(FIXTURE_NOTEBOOK.id)).toEqual(FIXTURE_NOTEBOOK);
+      expect(await repo1.getNote('theirs')).toBeTruthy();
+      expect(await queued()).toEqual([FIXTURE_NOTEBOOK.id, note.id].sort());
+    });
+
+    it('keeps both versions of a note that is in both', async () => {
+      await repo1.applyRemoteSnapshot(records([note]), 'sha-a', 'me/first');
+      const conflicts = await repo1.applyRemoteSnapshot(records([{ ...note, title: 'Older' }]), 'sha-b', 'me/second');
+      expect((await repo1.getNote(note.id))?.title).toBe(note.title);
+      expect(conflicts).toMatchObject([{ entityId: note.id, remoteVersion: { title: 'Older' } }]);
+    });
+
+    it('still follows deletions in the same one', async () => {
+      await repo1.applyRemoteSnapshot(records([note]), 'sha-a', 'me/first');
+      await repo1.applyRemoteSnapshot(records([]), 'sha-b', 'Me/First');
+      expect(await repo1.getNote(note.id)).toBeFalsy();
+      expect(await queued()).toEqual([]);
+    });
+
+    it('is noticed on a device that synced before repositories were written down', async () => {
+      await repo1.applyRemoteSnapshot(records([note]), 'sha-a');
+      await repo1.applyRemoteSnapshot(empty, 'sha-b', 'me/second');
+      expect(await repo1.getNote(note.id)).toEqual(note);
+    });
+  });
+
   it('builds a migration inventory with counts and hashes without changing the outbox', async () => {
     await repo1.saveNotebookAtomic(FIXTURE_NOTEBOOK, 'create');
     const before = await repo1.getPendingOutbox();

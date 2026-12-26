@@ -1,0 +1,64 @@
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 36px; align-items: start; }
+.main { display: grid; gap: 28px; min-width: 0; }
+.rail { display: grid; gap: 18px; min-width: 0; }
+.grid h2 { margin: 0; color: #08143d; font-family: var(--font-playfair-display), serif; font-size: 25px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+.head { display: flex; align-items: center; gap: 14px; min-height: 40px; margin-bottom: 12px; }
+.head > span { color: #5a6079; font-size: 13px; }
+.pills { display: flex; margin-left: auto; }
+.pills button { height: 34px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: #5a6079; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pills button[aria-pressed='true'] { background: #08143d; color: #fff; }
+.who { display: flex; align-items: center; gap: 11px; min-width: 0; color: inherit; text-decoration: none; }
+.who > span { min-width: 0; }
+.who b { overflow-wrap: anywhere; line-height: 1.3; }
+.who:hover b { text-decoration: underline; }
+.who small { display: block; color: #5a6079; font-size: 13px; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.field { min-width: 0; box-sizing: border-box; padding: 20px 22px 16px; border-radius: 22px; }
+.field[data-field='explorers'] { background: #ffd477; color: #08143d; }
+.field[data-field='sages'] { background: #08143d; color: #fff; }
+.field[data-field='guides'] { background: #1f2a8f; color: #fff; }
+.field[data-field='consistency'] { background: #fff; color: #08143d; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); }
+.field h3 { margin: 0; color: inherit; font-family: inherit; font-size: 15px; font-weight: 700; }
+.field header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.field header span { font-size: 13.5px; opacity: 0.85; }
+.field > .who { --face: 84px; gap: 18px; margin: 18px 0 20px; }
+.field strong { display: block; font-family: var(--font-playfair-display), serif; font-size: 36px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.field > .who b { font-size: 16px; }
+.field ul { margin: 0; padding: 0; list-style: none; }
+.field li { border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); font-size: 14px; }
+.field li .who { --face: 28px; min-height: 44px; }
+.field li b { flex: 1; min-width: 0; }
+.field li span { flex: none; }
+
+.together, .legends, .hero, .you { border-radius: 20px; background: #fff; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); }
+.together { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 22px 20px; color: #5a6079; font-size: 14px; }
+.together p { margin: 0; }
+.together b { display: block; color: #08143d; font-family: var(--font-playfair-display), serif; font-size: 40px; font-weight: 600; line-height: 1.1; }
+.legends { padding: 10px 20px; }
+.legends ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+.legends .who { --face: 36px; padding: 9px 0; font-size: 14px; }
+.legends button { display: none; min-height: 44px; margin: 0 auto; border: 0; background: none; color: #1f2a8f; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.hero, .you { padding: 20px; }
+.hero .who { --face: 52px; margin-top: 14px; font-size: 15px; }
+.grid .you h2 { display: flex; align-items: center; gap: 9px; }
+.you svg { width: 18px; height: 18px; color: #5a6079; }
+.you dl { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
+.you dl div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; }
+.you dl div + div { border-top: 1px solid rgba(8, 20, 61, 0.07); }
+.you dd { margin: 0; font-weight: 700; }
+.line { margin: 10px 0; color: #5a6079; font-size: 15px; }
+.waiting { height: 260px; border-radius: 20px; background: rgba(8, 20, 61, 0.05); }
+
+@media (max-width: 1120px) { .grid { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+@media (max-width: 768px) {
+  .grid h2 { font-size: 22px; }
+  .pills button { min-height: 40px; padding: 0 11px; font-size: 13px; }
+  .fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .field strong { font-size: 32px; }
+  .together { gap: 10px; }
+  .together b { font-size: 32px; }
+  .legends ul { grid-template-columns: minmax(0, 1fr); }
+  .legends:not([data-all]) li:nth-child(n + 6) { display: none; }
+  .legends button { display: block; }
+}

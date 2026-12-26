@@ -215,6 +215,7 @@ export const homeStorageAdapter = {
         localStorage.removeItem(getChannelConfigKey(userId));
       }
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(SEARCH_QUERY_KEY);
       localStorage.removeItem(getChannelConfigKey(null));
     } catch {}
   },

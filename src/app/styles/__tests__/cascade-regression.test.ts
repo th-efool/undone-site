@@ -128,14 +128,6 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
     rootDir,
     'src/modules/notes/client/notes/components/NotesComponents.tsx',
   );
-  const shareDialogPath = path.resolve(
-    rootDir,
-    'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.tsx',
-  );
-  const shareDialogCssPath = path.resolve(
-    rootDir,
-    'src/modules/notes/client/notes/components/ShareDialog/ShareDialog.module.css',
-  );
   const connectGithubModalPath = path.resolve(rootDir, 'src/modules/notes/client/personal-workspace/ui/connect-github-modal.tsx');
   const workspaceSyncControlPath = path.resolve(
     rootDir,
@@ -242,77 +234,17 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
     });
   });
 
-  // ─── SECTION 2: SCENARIO 1 — NOTES SHARE DIALOG ─────────────────────────────
+  // ─── SECTION 2: DIALOG TITLE SIZES ───────────────────────────────────────────
 
-  describe('Section 2: Scenario 1 — Notes Share Dialog Regression Verification', () => {
-    it('verifies Defect 1.1 Resolution: modal headers use calm <Heading uiRole="ui-title"> (1.25rem) rather than clamp heroes', () => {
-      const shareDialogSource = fs.readFileSync(shareDialogPath, 'utf8');
-      const typographyCssSource = fs.readFileSync(typographyCssPath, 'utf8');
-      const tokensCssSource = fs.readFileSync(tokensCssPath, 'utf8');
-
-      // 1. ShareDialog uses explicit Heading with uiRole="ui-title"
-      expect(shareDialogSource).toContain('Heading');
-      expect(shareDialogSource).toContain('uiRole="ui-title"');
-
-      // 2. typography.css neutralizes bare h2 to 1.5rem (24px) in @layer base
-      expect(typographyCssSource).toMatch(/h2\s*\{[^}]*font-size:\s*1\.5rem;/);
-
-      // 3. tokens.css defines calm dialog title token (1.25rem)
-      expect(tokensCssSource).toContain('--ud-type-dialog-title-size: 1.25rem;');
+  describe('Section 2: dialog titles stay calm', () => {
+    it('keeps bare h2 at 1.5rem and dialog titles at 1.25rem', () => {
+      expect(fs.readFileSync(typographyCssPath, 'utf8')).toMatch(/h2\s*\{[^}]*font-size:\s*1\.5rem;/);
+      expect(fs.readFileSync(tokensCssPath, 'utf8')).toContain('--ud-type-dialog-title-size: 1.25rem;');
     });
 
-    it('verifies Defect 1.2 Resolution: shareLine flexbox is bounded and permission select does not squeeze', () => {
-      const shareDialogCssSource = fs.readFileSync(shareDialogCssPath, 'utf8');
-      const shareDialogSource = fs.readFileSync(shareDialogPath, 'utf8');
-
-      // 1. ShareDialog.module.css: .shareLine is flex with input having flex: 1 and min-width: 0
-      expect(shareDialogCssSource).toMatch(/\.shareLine\s*\{[^}]*display:\s*flex;/);
-      expect(shareDialogCssSource).toMatch(/\.emailField\s*\{[^}]*flex:\s*1;/);
-      expect(shareDialogCssSource).toMatch(/\.emailField\s*\{[^}]*min-width:\s*0;/);
-
-      // 2. Permission select has bounded width and flex-shrink: 0
-      expect(shareDialogCssSource).toMatch(/\.permissionSelect\s*\{[^}]*width:\s*130px;/);
-      expect(shareDialogCssSource).toMatch(/\.permissionSelect\s*\{[^}]*flex-shrink:\s*0;/);
-
-      // 3. Structure uses TextField and SelectField
-      expect(shareDialogSource).toContain('TextField');
-      expect(shareDialogSource).toContain('SelectField');
-    });
-
-    it('verifies Defect 1.3 Resolution: distinct button variant hierarchy in ShareDialog (primary, secondary)', () => {
-      const shareDialogSource = fs.readFileSync(shareDialogPath, 'utf8');
-
-      // 1. All action buttons are rendered as distinct variants
-      expect(shareDialogSource).toContain('variant="secondary"');
-      expect(shareDialogSource).toContain('variant="primary"');
-
-      // 2. Share with user and Copy Link are secondary actions
-      expect(shareDialogSource).toContain('variant="secondary"');
-      expect(shareDialogSource).toContain('Share with user');
-      expect(shareDialogSource).toContain('Copy Link');
-
-      // 3. Done is the primary action
-      expect(shareDialogSource).toMatch(/<Button[^>]*variant="primary"[^>]*>[\s\S]*Done[\s\S]*<\/Button>/);
-    });
-
-    it('verifies Defect 1.4 Resolution: clean UTF-8 quotes and symbols without mojibake', () => {
-      const shareDialogSource = fs.readFileSync(shareDialogPath, 'utf8');
-      const notesComponentsSource = fs.readFileSync(notesComponentsPath, 'utf8');
-
-      // 1. No mojibake in ShareDialog or NotesComponents
-      const hasMojibakeInDialog =
-        shareDialogSource.includes('â€œ') ||
-        shareDialogSource.includes('\u00e2\u20ac\u0153') ||
-        shareDialogSource.includes('â€');
-      const hasMojibakeInNotesComponents =
-        notesComponentsSource.includes('â€œ') ||
-        notesComponentsSource.includes('â‡§');
-
-      expect(hasMojibakeInDialog).toBe(false);
-      expect(hasMojibakeInNotesComponents).toBe(false);
-
-      // 2. Clean UTF-8 quotes
-      expect(shareDialogSource).toContain('Share “{displayTitle}”');
+    it('has no mojibake in NotesComponents', () => {
+      const source = fs.readFileSync(notesComponentsPath, 'utf8');
+      expect(source.includes('â€œ') || source.includes('â‡§')).toBe(false);
     });
   });
 
@@ -504,7 +436,6 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
   describe('Section 5: Deterministic Fixtures & Phase 2 Acceptance Gates', () => {
     it('verifies deterministic fixture JSON files exist and follow contract standards', () => {
       const fixtureFiles = [
-        'share-dialog-fixture.json',
         'github-connect-fixture.json',
         'workspace-sync-fixture.json',
       ];

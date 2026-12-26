@@ -36,8 +36,8 @@ export async function tellAbout(chat: Chat, message: ChatMessage) {
   const named = new Set(message.mentions.map(({ id }) => id));
   const called = (direct ? [chat.other!] : [...named, ...(message.replyTo ? [message.replyTo.author.id] : [])]).filter((id) => id !== message.author.id);
   if (!called.length) return;
-  // Whoever wrote what is answered here may have left since.
-  const wanted = (await prisma.user.findMany({ where: { AND: [{ id: { in: called } }, insiders(chat)] }, select: { id: true } })).map(({ id }) => id);
+  // Whoever wrote what is answered here may have left since. In a group, somebody blocked says nothing to whoever blocked them.
+  const wanted = (await prisma.user.findMany({ where: { AND: [{ id: { in: called }, blockedUsers: { none: { blockedId: message.author.id } } }, insiders(chat)] }, select: { id: true } })).map(({ id }) => id);
   const [states, here] = await Promise.all([
     prisma.channelUserState.findMany({ where: { channelId: chat.id, userId: { in: wanted } }, select: { userId: true, mutedUntil: true, lastReadSequence: true, updatedAt: true } }),
     prisma.socialProfile.findMany({ where: { userId: { in: wanted }, hereAt: { gt: new Date(Date.now() - HERE_MS) } }, select: { userId: true } }),

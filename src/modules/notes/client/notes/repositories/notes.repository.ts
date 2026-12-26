@@ -2,7 +2,7 @@ import type { NotesStateEntity } from '../models/notes.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import { toKanbanNoteData } from '../adapters/kanban.adapter';
 import { canvasRepository } from './canvas.repository';
-import { canonicalJsonStringify, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
+import { canonicalJsonStringify, collectReferencedAssetIds, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 
 const EMPTY_NOTES_STATE: NotesStateEntity = {
   notebooks: [],
@@ -14,6 +14,9 @@ const EMPTY_NOTES_STATE: NotesStateEntity = {
   filter: 'all',
 };
 
+/** Whose notes they are while nobody is logged in. */
+const NOBODY = 'local-user';
+const BROUGHT_OVER = 'broughtOver';
 const LEGACY_NOTES_CACHE_PREFIX = 'sidequest_notes_state_v1:';
 const memoryNotesStateByUser = new Map<string, NotesStateEntity>();
 
@@ -34,7 +37,6 @@ function isNotebookUnchanged(
     existing.color === incoming.color &&
     existing.icon === incoming.icon &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
-    Boolean(existing.shared) === Boolean(incoming.shared) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     Boolean(existing.collapsed) === Boolean(incoming.collapsed) &&
     (existing.order ?? 0) === (incoming.order ?? 0)
@@ -50,7 +52,6 @@ function isNoteMetadataUnchanged(
     existing.notebookId === incoming.notebookId &&
     (existing.order ?? 0) === (incoming.order ?? 0) &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
-    Boolean(existing.shared) === Boolean(incoming.shared) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     canonicalJsonStringify(existing.tags || []) === canonicalJsonStringify(incoming.tags || [])
   );
@@ -126,6 +127,40 @@ function dropLegacyNotesCache(): void {
 }
 
 export class NotesRepository {
+  /**
+   * Notes written on this device before anybody logged in, that nobody has taken into an account yet.
+   * One this person already has under the same id is theirs: `rescueAnonymousDrawing` looks after those.
+   */
+  async notesFromBefore(userId: string) {
+    const from = LocalWorkspace.getLocalWorkspace(NOBODY).getRepository();
+    const own = LocalWorkspace.getLocalWorkspace(userId).getRepository();
+    await Promise.all([from.initialize(), own.initialize()]);
+    const [stored, mine, brought] = await Promise.all([
+      from.getSyncSnapshot(),
+      own.getSyncSnapshot(),
+      from.getDatabase().runTransaction(['metadata'], 'readonly', (ctx) => ctx.get<{ ids?: string[] }>('metadata', BROUGHT_OVER)?.ids ?? []),
+    ]);
+    const skip = new Set([...brought, ...mine.notes.map((note) => note.id)]);
+    return { stored, brought, notes: stored.notes.filter((note) => !note.archived && !skip.has(note.id)) };
+  }
+
+  /** Copies those notes into this person's own. The originals stay where they are. */
+  async bringOver(userId: string): Promise<void> {
+    const { stored, brought, notes } = await this.notesFromBefore(userId);
+    if (!notes.length) return;
+    const books = new Set(notes.map((note) => note.notebookId));
+    const needed = new Set(notes.flatMap((note) => [...collectReferencedAssetIds(note)]));
+    await LocalWorkspace.getLocalWorkspace(userId).getRepository().addRecords({
+      notebooks: stored.notebooks.filter((notebook) => books.has(notebook.id)).map((notebook) => ({ ...notebook, archived: false })),
+      notes,
+      assets: stored.assets.filter((asset) => needed.has(asset.id) || needed.has(asset.hash)),
+    });
+    // So the next person to log in here is not offered them.
+    await LocalWorkspace.getLocalWorkspace(NOBODY).getRepository().getDatabase().runTransaction(['metadata'], 'readwrite', (ctx) => {
+      ctx.put('metadata', BROUGHT_OVER, { key: BROUGHT_OVER, ids: [...brought, ...notes.map((note) => note.id)] });
+    });
+  }
+
   /** Subscribes to workspace changes made by another tab (already re-read from IndexedDB). */
   onExternalChange(userId: string | null | undefined, listener: () => void): () => void {
     if (typeof window === 'undefined') return () => undefined;
@@ -259,7 +294,6 @@ export class NotesRepository {
         color: nb.color,
         icon: nb.icon,
         favorite: nb.favorite ?? false,
-        shared: nb.shared ?? false,
         archived: nb.archived ?? false,
         collapsed: nb.collapsed ?? false,
         order: nb.order ?? 0,
@@ -286,7 +320,6 @@ export class NotesRepository {
               updatedAt: resolveMonotonicUpdatedAt(existingNote.updatedAt, note.updatedAt),
               tags: note.tags || [],
               favorite: note.favorite ?? false,
-              shared: note.shared ?? false,
               archived: note.archived ?? false,
             },
           }));
@@ -337,10 +370,8 @@ export class NotesRepository {
             createdAt: existingNote?.createdAt || note.createdAt || new Date().toISOString(),
             updatedAt: resolveMonotonicUpdatedAt(existingNote?.updatedAt, note.updatedAt),
             ownerId: note.ownerId,
-            permission: note.permission,
             tags: note.tags || [],
             favorite: note.favorite ?? false,
-            shared: note.shared ?? false,
             archived: note.archived ?? false,
             contentType: 'kanban',
             kanbanData: nextKanbanData,

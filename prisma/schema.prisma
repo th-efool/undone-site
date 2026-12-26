@@ -28,6 +28,7 @@ model User {
 
   cohorts           Cohort[]
   cohortMemberships CohortMember[]
+  cohortRemovals    CohortRemoval[]
   messages          Message[]
   studyRooms        RoomParticipant[]
   lessonProgress    LessonProgress[]
@@ -93,6 +94,9 @@ model User {
   scheduledMessages ScheduledMessage[]
   togetherStarted  Together[]
   togetherSeats    TogetherSeat[]
+  roomsGoing       RoomGoing[]
+  sharedNotes      SharedNote[]
+  savedNotes       SharedNoteSave[]
 
   @@map("users")
 }
@@ -527,11 +531,16 @@ model Cohort {
   community Community?
   sources   CohortSource[]
   invitations CohortInvitation[]
+  removals    CohortRemoval[]
   studyRooms StudyRoom[]
   pledges    Pledge[]
 
   /// The reusable link of an INVITE_ONLY cohort (/invite/<code>). Null: no link, nobody new can join.
   inviteCode String? @unique
+  /// When that link stops working. Null: never.
+  inviteExpiresAt DateTime?
+
+  sharedNotes SharedNoteCohort[]
 
   @@index([creatorId])
   @@index([isPublished, visibility, publishedAt])
@@ -672,6 +681,8 @@ model ConversationParticipant {
   role                       String                   @default("MEMBER")
   joinedAt                   DateTime                 @default(now())
   leftAt                     DateTime?
+  /// Taken out by the people who run the group: only they can ask them back.
+  removedAt                  DateTime?
   historyVisibleFromSequence Int                      @default(0)
 
   conversation               Conversation             @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -898,9 +909,14 @@ model StudyRoom {
   /// Invite-link secret for PRIVATE rooms (rotatable). Null for LISTED/UNLISTED.
   inviteCode     String?   @unique
 
+  /// Both set: a cohort event. Its doors open shortly before startsAt and it ends at endsAt. Null: an ordinary room.
+  startsAt       DateTime?
+  endsAt         DateTime?
+
   createdAt      DateTime                @default(now())
   updatedAt      DateTime                @updatedAt
 
+  going          RoomGoing[]
   owner          User?                   @relation("StudyRoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   cohort         Cohort?                 @relation(fields: [cohortId], references: [id], onDelete: SetNull)
   participants   RoomParticipant[]
@@ -919,7 +935,77 @@ model StudyRoom {
   @@index([ownerId, status])
   @@index([cohortId, status, listing])
   @@index([listing, status, createdAt])
+  @@index([cohortId, endsAt])
   @@map("study_rooms")
+}
+
+/// Who said they will be at a cohort event.
+model RoomGoing {
+  studyRoomId String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  room StudyRoom @relation(fields: [studyRoomId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([studyRoomId, userId])
+  @@index([userId])
+  @@map("room_going")
+}
+
+/// A note its owner shares. The note itself lives on their devices; Mongo (`shared_note_contents`) holds what others read, replaced on every save.
+model SharedNote {
+  /// Also its public address: /notes/s/<id>.
+  id        String   @id @default(cuid())
+  ownerId   String
+  /// Its id in the owner's own Notes.
+  noteId    String
+  title     String   @db.VarChar(300)
+  /// "canvas" or "kanban"
+  kind      String
+  /// Anyone with the link may read it, not only the cohorts it is shared with.
+  open      Boolean  @default(false)
+  /// Goes up with every save, so an older copy never replaces a newer one.
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner   User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  cohorts SharedNoteCohort[]
+  saves   SharedNoteSave[]
+
+  @@unique([ownerId, noteId])
+  @@map("shared_notes")
+}
+
+/// A shared note in a cohort's Archives.
+model SharedNoteCohort {
+  sharedNoteId String
+  cohortId     String
+  createdAt    DateTime  @default(now())
+  /// Taken down by whoever runs the cohort. The owner cannot put it back.
+  hiddenAt     DateTime?
+
+  note   SharedNote @relation(fields: [sharedNoteId], references: [id], onDelete: Cascade)
+  cohort Cohort     @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+
+  @@id([sharedNoteId, cohortId])
+  @@index([cohortId, createdAt])
+  @@map("shared_note_cohorts")
+}
+
+/// Somebody took a copy into their own Notes. Counted once a person.
+model SharedNoteSave {
+  sharedNoteId String
+  userId       String
+  createdAt    DateTime @default(now())
+
+  note SharedNote @relation(fields: [sharedNoteId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sharedNoteId, userId])
+  @@index([userId])
+  @@map("shared_note_saves")
 }
 
 model RoomParticipant {
@@ -1013,6 +1099,20 @@ model CohortMember {
   @@id([cohortId, userId])
   @@index([userId])
   @@map("cohort_members")
+}
+
+/// Taken out by whoever runs the cohort, so they cannot join again. Leaving by yourself does not add one.
+model CohortRemoval {
+  cohortId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  cohort Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([cohortId, userId])
+  @@index([userId])
+  @@map("cohort_removals")
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -1363,6 +1463,8 @@ model RoomOwnershipTransfer {
   recipientId      String
   status           String    @default("PENDING")
   expectedRevision Int
+  /// The owner has left: nobody accepts in time, the room closes.
+  leaving          Boolean   @default(false)
   expiresAt        DateTime
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @default(now()) @updatedAt

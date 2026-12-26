@@ -60,9 +60,10 @@ export interface RoomStageProps {
   progress: StudyProgress | null | undefined;
   todayRounds: number;
   look: RoomLook;
-  banner: { text: string; action?: string; onAction?: () => void } | null;
+  banner: { text: string; action?: string; onAction?: () => void; onDecline?: () => void } | null;
   ownerless: boolean;
   onOwnRoom?: () => void;
+  onGiveUpRole?: () => void;
   onLeave: () => void;
   /** Present only for people who may edit the room. */
   onManage?: () => void;
@@ -135,6 +136,7 @@ export function RoomStage(props: RoomStageProps) {
         <aside className={styles.banner} role="status">
           <span>{banner.text}</span>
           {banner.action && <button type="button" onClick={banner.onAction}>{banner.action}</button>}
+          {banner.onDecline && <button type="button" onClick={banner.onDecline}>No, thanks</button>}
         </aside>
       )}
 
@@ -145,7 +147,7 @@ export function RoomStage(props: RoomStageProps) {
         {isOpen('people') && (
           <PeopleWidget
             participants={participants} viewer={viewer} now={now} roomSlug={roomSlug} roomRevision={props.roomRevision} onClose={closer('people')} onInvite={props.onInvite}
-            invitePanel={props.invitePanel} onNotify={onNotify} onRosterMutated={props.onRosterMutated} ownerless={props.ownerless} onOwnRoom={props.onOwnRoom}
+            invitePanel={props.invitePanel} onNotify={onNotify} onRosterMutated={props.onRosterMutated} ownerless={props.ownerless} onOwnRoom={props.onOwnRoom} onGiveUpRole={props.onGiveUpRole}
           />
         )}
         {/* Chat stays mounted so a draft and the live message list survive closing it. */}

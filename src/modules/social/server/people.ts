@@ -37,12 +37,14 @@ export const called = (handle: string) => {
   return { OR: [{ username: { equals: likeText(clean), mode: 'insensitive' as const } }, { id: clean }] };
 };
 
+export const newFriendCode = () => randomBytes(9).toString('base64url');
+
 /** Creates the profile on first use and holds its row until the transaction ends, so two finished pieces cannot count over each other. */
 export function lockProfile(tx: Tx, userId: string, timeZone?: string) {
   const timezone = isTimeZone(timeZone) ? timeZone : undefined;
   return tx.socialProfile.upsert({
     where: { userId },
-    create: { userId, timezone: timezone ?? 'UTC', friendCode: randomBytes(9).toString('base64url') },
+    create: { userId, timezone: timezone ?? 'UTC', friendCode: newFriendCode() },
     update: { ...(timezone && { timezone }), updatedAt: new Date() },
   });
 }
@@ -62,10 +64,11 @@ export async function addGems(tx: Tx, userId: string, entries: { reason: string;
 }
 
 export type Moment = { kind: string; key: string; data?: Prisma.InputJsonObject };
-export const addMoments = (tx: Tx, userId: string, moments: Moment[]) =>
+/** Keeps each moment once and returns the keys that were new. */
+export const addMoments = async (tx: Tx, userId: string, moments: Moment[]): Promise<string[]> =>
   moments.length
-    ? tx.socialEvent.createMany({ data: moments.map(({ kind, key, data = {} }) => ({ userId, kind, key, data })), skipDuplicates: true })
-    : Promise.resolve({ count: 0 });
+    ? (await tx.socialEvent.createManyAndReturn({ data: moments.map(({ kind, key, data = {} }) => ({ userId, kind, key, data })), skipDuplicates: true, select: { key: true } })).map(({ key }) => key)
+    : [];
 
 /** What a note asked for was answered or taken back, so it has nothing left to say. */
 export const settled = (userId: string, actorId: string, type: 'follow_request' | 'pledge' | 'left' | 'claim' | 'nudge') =>
@@ -104,12 +107,4 @@ export async function friendOf(userId: string, friendId: string) {
   });
   if (!row?.acceptedAt || (await blockedWith(userId)).has(friendId)) throw new SocialError('You two are not friends yet.', 403);
   return row.lowId === friendId ? row.low : row.high;
-}
-
-/** How many pieces a cohort has. */
-export async function piecesIn(cohortId: string): Promise<number> {
-  const [row] = await prisma.$queryRaw<{ total: number | null }[]>`
-    SELECT SUM(CASE WHEN jsonb_typeof(l.chunks) = 'array' THEN jsonb_array_length(l.chunks) ELSE 0 END)::int AS total
-    FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${cohortId}`;
-  return row?.total ?? 0;
 }

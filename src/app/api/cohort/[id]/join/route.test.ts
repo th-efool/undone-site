@@ -14,14 +14,15 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   join: vi.fn(),
   findCohort: vi.fn(),
+  turnedAway: vi.fn(),
   allowed: vi.fn(),
   codeWorks: vi.fn(),
-  accept: vi.fn(),
+  tell: vi.fn(),
   revalidateTag: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidateTag: mocks.revalidateTag, unstable_cache: (run: unknown) => run }));
 vi.mock('@/src/modules/cohort/server/cohort/inviteLink.service', () => ({ isInviteCode: mocks.codeWorks }));
-vi.mock('@/src/modules/cohort/server/cohort/cohortInvitation.service', () => ({ acceptCohortInvitation: mocks.accept }));
+vi.mock('@/src/modules/social/server/people', () => ({ tell: mocks.tell }));
 vi.mock('@/src/modules/social/server/actions', () => ({ friendsAround: async () => [{ id: 'maya', name: 'Maya', image: null, member: true }, { id: 'jo', name: 'Jo', image: null, member: false }] }));
 
 vi.mock('@/src/server/infrastructure/auth/auth.config', () => ({ auth: mocks.auth }));
@@ -31,7 +32,7 @@ vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
 }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
-    cohort: { findUnique: mocks.findCohort },
+    cohort: { findUnique: mocks.findCohort, count: mocks.turnedAway },
     cohortMember: { deleteMany: mocks.remove, upsert: mocks.join },
   },
 }));
@@ -51,23 +52,38 @@ beforeEach(() => {
   mocks.findCohort.mockResolvedValue({
     id: 'systems',
     creatorId: 'creator-1',
+    title: 'Systems',
+    members: [],
     isPublished: true,
     visibility: 'PUBLIC',
     community: { id: 'comm-systems', chatEnabled: true },
   });
   mocks.join.mockResolvedValue({ role: 'EXPLORER' });
+  mocks.turnedAway.mockResolvedValue(0);
   mocks.allowed.mockReturnValue({ allowed: true });
 });
 
 const params = () => ({ params: Promise.resolve({ id: 'systems' }) });
 
 describe('cohort subscription removal and join', () => {
+  it('turns away somebody who was removed, or blocked by whoever made it', async () => {
+    mocks.turnedAway.mockResolvedValue(1);
+    expect((await POST(new Request('http://localhost', { method: 'POST' }), params())).status).toBe(403);
+    expect(mocks.join).not.toHaveBeenCalled();
+  });
   it('rejects unauthenticated deletion before touching data', async () => {
     mocks.auth.mockResolvedValue(null);
     expect((await DELETE(new Request('http://localhost'), params())).status).toBe(401);
     expect(mocks.config).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(getCachedCohortMember('systems', 'learner')).toBeNull();
+  });
+
+  it('does not let one guest leave for all of them', async () => {
+    mocks.auth.mockResolvedValue({ user: { id: 'guest', email: 'guest@undone.com' } });
+    expect((await DELETE(new Request('http://localhost'), params())).status).toBe(403);
+    expect(mocks.config).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it('removes only the signed-in membership and persists a user-scoped removal marker', async () => {
@@ -118,7 +134,7 @@ describe('cohort subscription removal and join', () => {
     const ask = (body: object) => POST(new Request('http://localhost', { method: 'POST', body: JSON.stringify(body) }), params());
     beforeEach(() => {
       mocks.allowed.mockReturnValue({ allowed: false, reason: 'requires_invitation' });
-      mocks.findCohort.mockResolvedValue({ id: 'systems', creatorId: 'creator-1', isPublished: true, visibility: 'INVITE_ONLY', community: null });
+      mocks.findCohort.mockResolvedValue({ id: 'systems', creatorId: 'creator-1', title: 'Systems', members: [], isPublished: true, visibility: 'INVITE_ONLY', community: null });
     });
 
     it('stays shut without a link, or with one that was turned off', async () => {
@@ -135,9 +151,14 @@ describe('cohort subscription removal and join', () => {
       expect(mocks.join).toHaveBeenCalledOnce();
     });
 
-    it('checks a single-use token against this cohort', async () => {
-      await ask({ invitationToken: 'token' });
-      expect(mocks.accept).toHaveBeenCalledWith(expect.objectContaining({ rawToken: 'token', cohortId: 'systems' }));
+    it('tells whoever made it who came in, once', async () => {
+      mocks.auth.mockResolvedValue({ user: { id: 'learner', name: 'Tom' } });
+      mocks.codeWorks.mockResolvedValue(true);
+      await ask({ inviteCode: 'good' });
+      expect(mocks.tell).toHaveBeenCalledExactlyOnceWith('creator-1', expect.objectContaining({ actorId: 'learner', title: 'Tom joined with your link', body: 'Systems' }));
+      mocks.findCohort.mockResolvedValue({ id: 'systems', creatorId: 'creator-1', title: 'Systems', members: [{ userId: 'learner' }], isPublished: true, visibility: 'INVITE_ONLY', community: null });
+      await ask({ inviteCode: 'good' });
+      expect(mocks.tell).toHaveBeenCalledOnce();
     });
   });
 });

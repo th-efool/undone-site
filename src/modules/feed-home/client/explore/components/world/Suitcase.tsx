@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { MapCohort } from '../../lib/catalog';
 import { firstSpot, monthLabel, toSpots, type Spot } from '../../lib/suitcase';
-import type { Topic } from '../../lib/topics';
+import type { Topic } from '@/src/modules/feed-home/shared/explore/topics';
 import { useTrips } from '../../hooks/useTrips';
 import { CohortTile } from './CohortTile';
 import { Label, LabelDefs } from './Label';

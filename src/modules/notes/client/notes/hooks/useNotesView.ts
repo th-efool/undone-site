@@ -49,7 +49,7 @@ export function useCanvasPreview(note: NoteDocument | undefined, active: boolean
  * note. Kept in the browser history entry so the phone's back button walks the same path.
  */
 export interface NotesView {
-  list: { filter: 'notebook' | 'favorites' | 'shared' | 'archived'; notebookId: string | null } | null;
+  list: { filter: 'notebook' | 'favorites' | 'archived'; notebookId: string | null } | null;
   noteId: string | null;
 }
 
@@ -61,7 +61,13 @@ export function useNotesView() {
   const [view, setView] = useState<NotesView>(HOME);
 
   useEffect(() => {
-    const read = () => setView((window.history.state?.notesView as NotesView | undefined) ?? HOME);
+    const read = () => {
+      const saved = window.history.state?.notesView as NotesView | undefined;
+      // `/notes?note=<id>` opens that note.
+      const linked = new URLSearchParams(window.location.search).get('note');
+      // A tab left on the removed "Shared" list keeps it in its history: open the start page instead.
+      setView(saved && (saved.list?.filter as string) !== 'shared' ? saved : linked ? { list: null, noteId: linked } : HOME);
+    };
     read();
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);

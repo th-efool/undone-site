@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Prisma, SourceType } from '@/generated/prisma/client';
+import { appendMessage } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
 import type { LearnerDeliveryPayload, DeliverySource } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 
 export interface DeliveryRightsValidationResult {
@@ -97,6 +98,7 @@ export function buildPrismaCohortCreateInput(
       totalLessons: delivery.metadata.totalLessons,
       totalEstimatedMinutes: delivery.metadata.totalEstimatedMinutes,
       deliveryVersion: 1,
+      levelSet: delivery.cohort.levelSet,
       seo: delivery.cohort.seo ?? null,
     } as Prisma.InputJsonValue,
     members: {
@@ -139,7 +141,7 @@ export function buildPrismaCohortCreateInput(
             order: lessonOrder,
             lessonType: lesson.lessonType,
             isPublished: true,
-            thumbnailUrl: lesson.thumbnailUrl || (lesson.videoId ? `https://i.ytimg.com/vi/${lesson.videoId}/hqdefault.jpg` : undefined),
+            thumbnailUrl: lesson.thumbnailUrl || (lesson.videoId ? `https://i.ytimg.com/vi/${lesson.videoId}/mqdefault.jpg` : undefined),
             videoId: lesson.videoId,
             videoUrl: lesson.videoUrl,
             sourceUrl: lesson.sourceUrl || (lesson.videoId ? `https://www.youtube.com/watch?v=${lesson.videoId}` : `/cohort/${delivery.cohort.id}?lesson=${lesson.lessonId}`),
@@ -206,14 +208,23 @@ export async function materializeLearnerCohort(
         data: {
           visibility: 'PUBLIC',
           isPublished: true,
+          // Same content hash, so this only corrects rows released before level and outcomes were published.
+          difficulty: delivery.cohort.difficulty,
+          learningOutcomes: delivery.cohort.learningOutcomes,
           creationSettings: {
             ...(existing.creationSettings as Record<string, unknown>),
             mode: 'public_publish',
             promotedAt: now.toISOString(),
+            levelSet: delivery.cohort.levelSet,
             seo: delivery.cohort.seo ?? null,
           } as Prisma.InputJsonValue,
         },
       });
+      // Whoever talks in there hears it. With nobody else in, there is nobody to tell.
+      const chat = await tx.channel.findFirst({
+        where: { community: { cohort: { id: existing.id, members: { some: { userId: { not: creatorId } } } } } }, orderBy: { createdAt: 'asc' }, select: { id: true },
+      });
+      if (chat) await appendMessage(tx, chat.id, { authorId: creatorId, kind: 'SERVICE', content: '', data: { what: 'public' } });
       return {
         cohortId: existing.id,
         isNew: false,

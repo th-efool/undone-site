@@ -1,135 +1,186 @@
-.dialogContent.dialogContent {
+.overlay.overlay {
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: none;
+}
+
+.dialog.dialog {
+  z-index: 1110;
   width: 100%;
   max-width: 460px;
+  gap: 0;
   padding: 24px;
   border: 1px solid rgba(245, 241, 234, 0.08);
   border-radius: 24px;
   background: #17171a;
   color: #f5f1ea;
-  color-scheme: dark;
 }
 
-.dialogContent h2 {
-  margin-right: 16px;
+.title.title {
+  margin: 0 40px 12px 0;
   color: #f5f1ea;
   font-family: var(--font-playfair-display), serif;
   font-size: 22px;
   font-weight: 600;
-  letter-spacing: 0;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.who {
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(245, 241, 234, 0.08);
 }
 
-.publicSection {
-  padding: 14px;
-  border-radius: 16px;
-  background: #08090c;
-}
-
-.publicSection input {
-  accent-color: #f5f1ea;
-}
-
-.shareSection,
-.collaboratorsList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sectionHeading {
+.who h3 {
+  margin: 0 0 4px;
   color: #9a978f;
   font-size: 14px;
+  font-weight: 500;
 }
 
-.shareLine {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
+.who ul {
+  max-height: 34dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
 }
 
-.emailField {
-  flex: 1;
-  min-width: 0;
-}
-
-.permissionSelect {
-  width: 130px;
-  flex-shrink: 0;
-}
-
-.dialogContent .emailField input,
-.dialogContent .permissionSelect select {
-  height: 44px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background-color: #08090c;
-  color: #f5f1ea;
-}
-
-.dialogContent .emailField input:focus,
-.dialogContent .permissionSelect select:focus {
-  border-color: rgba(245, 241, 234, 0.32);
-  outline: none;
-  box-shadow: none;
-}
-
-.dialogContent .shareButton {
-  align-self: flex-start;
-  min-height: 36px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(245, 241, 234, 0.08);
-  color: #f5f1ea;
-}
-
-.collaboratorItem {
+.who label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
+  min-height: 46px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.who label > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who label small {
+  color: #9a978f;
   font-size: 14px;
 }
 
-.collaboratorEmail {
-  word-break: break-all;
+.who input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #f5f1ea;
+  color-scheme: dark;
 }
 
-.collaboratorBadge {
-  color: #9a978f;
-  font-size: 13px;
-  text-transform: capitalize;
+.who label:has(input:disabled) {
+  cursor: default;
 }
 
-.dialogContent [data-align='between'] {
-  padding-top: 0;
-  border: 0;
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.dialogContent [data-align='between'] button {
-  min-height: 40px;
+.link label {
+  flex: 1;
+}
+
+.who .copy,
+.login {
+  height: 36px;
+  flex: none;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  background: rgba(245, 241, 234, 0.08);
-  color: #f5f1ea;
-}
-
-.dialogContent [data-align='between'] button:last-child {
   background: #f5f1ea;
   color: #08090c;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.problem {
+  margin: 4px 0 0;
+  color: #ff8b80;
+  font-size: 14px;
+}
+
+.quiet {
+  margin: 4px 0 0;
+  color: #9a978f;
+  font-size: 14px;
+}
+
+.dialog :is(button, input, a):focus-visible {
+  outline: 2px solid #f5f1ea;
+  outline-offset: 2px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choices button + button {
+  border-top: 1px solid rgba(245, 241, 234, 0.08);
+}
+
+.choices button:hover {
+  color: #fff;
+}
+
+.choices button:active {
+  opacity: 0.6;
+}
+
+.choices svg {
+  flex: none;
+}
+
+.choices span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choices small {
+  color: #9a978f;
+  font-size: 14px;
 }
 
 /* Phone: a bottom sheet above the tab bar, like the other notes sheets. */
 @media (max-width: 768px) {
-  .dialogContent.dialogContent {
+  .dialog.dialog {
     inset: auto 0 0;
     transform: none;
-    z-index: 1110;
     max-width: none;
     max-height: calc(100dvh - 48px);
     padding: 28px 20px calc(16px + env(safe-area-inset-bottom, 0px));
@@ -137,46 +188,13 @@
     border-top: 1px solid rgba(245, 241, 234, 0.1);
     border-radius: 24px 24px 0 0;
     background: #15171d;
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6);
     animation: none;
   }
 
-  .dialogContent::before {
-    content: '';
-    position: absolute;
-    top: 10px;
-    left: 50%;
-    width: 36px;
-    height: 4px;
-    margin-left: -18px;
-    border-radius: 2px;
-    background: rgba(245, 241, 234, 0.24);
-  }
-
-  .dialogContent > button[aria-label='Close dialog'] {
+  .dialog > button[aria-label='Close dialog'] {
     top: 16px;
     right: 12px;
     width: 44px;
     height: 44px;
-  }
-
-  .publicSection label {
-    min-height: 44px;
-  }
-
-  .dialogContent .emailField input,
-  .dialogContent .permissionSelect select {
-    height: 48px;
-    font-size: 16px;
-  }
-
-  .dialogContent .shareButton {
-    align-self: stretch;
-    min-height: 48px;
-  }
-
-  .dialogContent [data-align='between'] button {
-    flex: 1;
-    min-height: 52px;
   }
 }

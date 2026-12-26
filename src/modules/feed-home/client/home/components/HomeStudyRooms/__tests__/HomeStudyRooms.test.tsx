@@ -21,6 +21,13 @@ describe('HomeStudyRooms', () => {
     expect(doors().slice(0, 2)).toEqual([['Night Shift 4 here', '/studyroom/night-shift'], ['The Harbour 1 here', '/studyroom/harbour']]);
   });
 
+  it('puts my next event first, then one room', async () => {
+    const event = { id: 'den', title: 'Study with Maya', startsAt: new Date(Date.now() - 60_000).toISOString(), path: '/studyroom/den' };
+    show(() => Response.json({ rooms: [], events: [event] }));
+    await screen.findByText('Study with Maya');
+    expect(doors().slice(0, 2)).toEqual([['Study with Maya now', '/studyroom/den'], ['Lake Lodge Go in', '/studyroom/lake-lodge']]);
+  });
+
   it('has rooms to go into when nobody is in, and when the check fails', async () => {
     show(() => new Response(null, { status: 500 }));
     expect(doors()).toEqual([['Lake Lodge Go in', '/studyroom/lake-lodge'], ['The Harbour Go in', '/studyroom/harbour'], ['', '/studyroom']]);
