@@ -9,7 +9,7 @@ import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { CHANNEL_ICONS, FeedPlayer, KIND_ICONS } from './FeedPlayer';
 import {
-  PARTS, PART_SPANS, PICK, READY, RESTS, SCENES, TURN, WISHES, cloudPath, frameAt, percentWatched, playedScenes, ramp, spotOf,
+  PARTS, PART_SPANS, PICK, READY, RESTS, SCENES, SCENE_COUNT, TURN, WISHES, cloudPath, frameAt, percentWatched, playedScenes, ramp, spotOf,
 } from './story';
 import type { ChannelId, Scene } from './story';
 import type { Rest } from '../../pace/cadence';
@@ -23,14 +23,14 @@ export interface DayStorySectionProps {
   className?: string;
 }
 
-/** The painted figures' own sizes. All five were drawn at one scale. */
-const HER: Record<Scene['id'], [number, number]> = { desk: [736, 790], bus: [656, 932], ten: [406, 1026], curious: [504, 998], tired: [1154, 768] };
+/** The painted figures' own sizes. All were drawn at one scale. */
+const HER: Record<Scene['id'], [number, number]> = { desk: [736, 790], ten: [406, 1026], curious: [504, 998] };
 const CLOUD = cloudPath();
 /** What the long strip is made of where none of today’s pieces sit. */
 const FRAMES = ['page-pdf', 'clip-gold', 'page-book', 'clip-light', 'page-article', 'clip-leavitt', 'clip-dark'].map((name) => `/images/landing/day/${name}.webp`);
-const TODAY = [{ kind: 'book', text: 'a book chapter' }, { kind: 'video', text: 'two videos' }, { kind: 'article', text: 'an article' }] as const;
+const TODAY = [{ kind: 'video', text: 'a short video' }, { kind: 'article', text: 'an article' }] as const;
 /** One push of the wheel plays from one of these to the next. The first time she uses the menu it takes its time, after that you know it. */
-const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 900, 1400, 2100, 1500, 3000, 1500, 2600, 1500, 2600, 1500, 2600, 1100][index]]));
+const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 900, 1400, 2100, 1500, 3000, 1500, 2600, 1100][index]]));
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -246,12 +246,12 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
                     <p className={clsx(styles.line, styles.pick)}>No two moments are alike, <em>so she picks what fits.</em></p>
                   </>
                 ) : (
-                  <div className={clsx(scene.id === 'tired' && styles.last)}>
+                  <div className={clsx(index === SCENE_COUNT && styles.last)}>
                     <p className={styles.line}>{scene.lead} <em>{scene.accent}</em></p>
                     <p className={clsx(styles.why, styles.gets)} data-on={now.moment > index || (now.moment === index && now.got) || undefined}>{scene.gets}</p>
                   </div>
                 )}
-                {scene.id === 'tired' && (
+                {index === SCENE_COUNT && (
                   <p className={clsx(styles.line, styles.finale)}>No study time needed. <em>It just fit in.</em></p>
                 )}
               </div>
@@ -331,11 +331,10 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
   );
 }
 
-/** What is behind her: a painted set, plus whatever in it moves. */
+/** What is behind her: a painted set. */
 function Place({ scene }: { scene: Scene }) {
   return (
     <div className={styles.place} aria-hidden="true">
-      {scene.id === 'bus' && <div className={styles.street}><i /></div>}
       <Image src={`/images/landing/day/place-${scene.id}.webp`} alt="" fill sizes="(max-aspect-ratio: 11/10) 180vh, 118vw" className={styles.back} />
     </div>
   );

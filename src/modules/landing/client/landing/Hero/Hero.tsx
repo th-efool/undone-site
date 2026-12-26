@@ -1,91 +1,70 @@
 'use client';
 
-import { useRef } from 'react';
-import type { CSSProperties, PointerEvent } from 'react';
-import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useTheme } from '@/src/client/hooks/useTheme';
+import { whenOpen } from '../pageOpen';
 import { HeaderNav } from './components/HeaderNav';
-import { CentralInterface } from './components/CentralInterface';
 import { FeaturedCohortsStrip } from './components/FeaturedCohortsStrip';
 import { Curtain } from './Curtain';
-import { useWorlds } from './useWorlds';
-import { WORLDS } from './worlds';
+import { FeedPreview } from './FeedPreview';
+import { MOODS } from './moods';
 import styles from './Hero.module.css';
-
-/** Small things adrift in each world: stars, bubbles, sand, notes. They keep to the sides, clear of the words. */
-const ADRIFT = Array.from({ length: 16 }, (_, i) => ({
-  '--x': `${(i % 2 ? 73 : 0) + ((i * 11 + 3) % 27)}%`,
-  '--y': `${(i * 23 + 9) % 74}%`,
-  '--s': `${0.6 + ((i * 7) % 10) / 10}`,
-  '--d': `${-((i * 13) % 17)}s`,
-}) as CSSProperties);
-
-const still = { stiffness: 60, damping: 18, mass: 0.6 };
 
 export function Hero() {
   useTheme(); // Always light here, also when somebody arrives from a dark page.
-  const { root, at, was, held, arrived, typed, choose, follow } = useWorlds();
-  const { tone } = WORLDS[at];
-
-  // The painting leans away from the pointer and she leans further, so the picture has depth.
-  const px = useSpring(0, still);
-  const py = useSpring(0, still);
-  const farX = useTransform(px, (v) => v * -14);
-  const nearX = useTransform(px, (v) => v * -38);
-  const nearY = useTransform(py, (v) => v * -16);
-  const lean = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    px.set(event.clientX / window.innerWidth - 0.5);
-    py.set(event.clientY / window.innerHeight - 0.5);
-  };
-  // Leaving, the world sinks more slowly than the page.
-  const frame = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: frame, offset: ['start start', 'end start'] });
-  const sink = useTransform(scrollYProgress, [0, 1], ['0%', '16%']);
-
-  /** The new world opens from under the finger, because that is where the eye is. */
-  const enter = (index: number, button: HTMLElement) => {
-    const [hero, place] = [frame.current!.getBoundingClientRect(), button.getBoundingClientRect()];
-    frame.current!.style.setProperty('--from', `${Math.round(place.left + place.width / 2 - hero.left)}px ${Math.round(place.top + place.height / 2 - hero.top)}px`);
-    choose(index);
-  };
-
-  /** A picture that failed counts as arrived too: the sky behind it is still there. */
-  const here = (index: number) => ({ onLoad: () => arrived(index), onError: () => arrived(index) });
+  const [at, setAt] = useState(0);
+  // The first picture is all the curtain waits for. The other two come once it is up.
+  const [open, setOpen] = useState(false);
+  useEffect(() => whenOpen(() => setOpen(true)), []);
+  const { id, tone, why } = MOODS[at];
 
   return (
-    <div ref={frame} id="hero" className={styles.heroWrapper} data-tone={tone} data-at={WORLDS[at].id} onPointerMove={lean}>
+    <div id="hero" className={styles.heroWrapper} data-tone={tone} data-at={id}>
       {/* First, or a slow phone shows a bare header before it. */}
       <Curtain />
-      <motion.div className={styles.worlds} style={{ y: sink }} aria-hidden="true">
-        {WORLDS.map(({ id }, index) => (
-          <div key={id} className={styles.world} data-world={id} data-state={index === at ? (was === null ? 'first' : 'on') : index === was ? 'was' : undefined}>
-            <motion.div className={styles.scene} style={{ x: farX }}>
-              {held.includes(index) && <picture>
-                <source media="(max-aspect-ratio: 11/10)" type="image/avif" srcSet={`/images/landing/hand/world-${id}.avif`} />
-                <source media="(max-aspect-ratio: 11/10)" srcSet={`/images/landing/hand/world-${id}.webp`} />
-                <img src={`/images/landing/worlds/${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" {...here(index)} />
+      <div className={styles.first}>
+        <div className={styles.scenes} aria-hidden="true">
+          {MOODS.map((mood, index) => (
+            <div key={mood.id} className={styles.scene} data-mood={mood.id} data-on={index === at || undefined}>
+              {(index === 0 || open) && <picture>
+                <source type="image/avif" srcSet={`/images/landing/hero/${mood.id}.avif`} />
+                <img src={`/images/landing/hero/${mood.id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" />
               </picture>}
-            </motion.div>
-            <div className={styles.adrift}>
-              {ADRIFT.map((place, n) => <i key={n} style={place}>{id === 'music' ? '♪♫♩'[n % 3] : null}</i>)}
             </div>
-            <motion.div className={styles.her} style={{ x: nearX, y: nearY }}>
-              {held.includes(index) && <picture>
-                <source type="image/avif" srcSet={`/images/landing/worlds/her-${id}.avif`} />
-                <img src={`/images/landing/worlds/her-${id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" {...here(index)} />
-              </picture>}
-            </motion.div>
-          </div>
-        ))}
-      </motion.div>
+          ))}
+        </div>
 
-      <HeaderNav onDark={tone === 'dark'} />
-      <div ref={root} className={styles.middle} id="explore">
-        <CentralInterface at={at} typed={typed} onChoose={enter} onType={follow} />
+        <HeaderNav onDark={tone === 'dark'} />
+
+        <div className={styles.stage} id="explore">
+          <div className={styles.copy}>
+            <h1 className={styles.headline}>Turn your playlists and PDFs into <em>a feed</em></h1>
+            <p className={styles.line}>
+              <span className={styles.wide}>Add videos and articles too, in any mix. We cut it all into short pieces, then play the one that fits you right now.</span>
+              <span className={styles.hand}>Videos and articles too. We cut it all into short pieces and play the one that fits right now.</span>
+            </p>
+            <div className={styles.now}>
+              <p className={styles.ask} id="hero-mood">Right now I’m</p>
+              <div className={styles.moods} role="group" aria-labelledby="hero-mood">
+                {MOODS.map((mood, index) => (
+                  <button key={mood.id} type="button" aria-label={mood.label} aria-pressed={index === at} onClick={() => setAt(index)}>
+                    <picture>
+                      <source type="image/avif" srcSet={`/images/landing/hero/mood-${mood.id}.avif`} />
+                      <img src={`/images/landing/hero/mood-${mood.id}.webp`} alt="" width={240} height={240} decoding="async" />
+                    </picture>
+                  </button>
+                ))}
+              </div>
+              <p className={styles.why} aria-live="polite">{why[0]}<b>{why[1]}</b></p>
+            </div>
+          </div>
+          <FeedPreview at={at} />
+          <Link href="/quest/start" className={styles.make}>Make my feed</Link>
+        </div>
       </div>
       <div className={styles.quests}>
-        <p>or fall down one with other people</p>
+        <p>Or learn alongside other people</p>
         <FeaturedCohortsStrip />
       </div>
     </div>

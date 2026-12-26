@@ -14,11 +14,9 @@
 /* ---------- where she is ---------- */
 .place { position: absolute; inset: 0; visibility: hidden; --text: var(--cream); --accent: #ffce63; }
 .place[data-on] { visibility: visible; }
-.place[data-place='bus'] { --bar: #f2dbae; }
 .place[data-place='ten'] { --bar: #f1c56c; }
 .place[data-place='curious'] { --bar: #113771; }
-.place[data-place='tired'] { --bar: #1a3832; }
-.place[data-place='bus'], .place[data-place='ten'] { --text: var(--ink); --accent: #1f2a8f; }
+.place[data-place='ten'] { --text: var(--ink); --accent: #1f2a8f; }
 .place .painting img { transform: scale(1.09); transform-origin: 60% 55%; transition: transform 0s; }
 .place[data-on] .painting img { transform: none; transition: transform 2.6s var(--out); }
 

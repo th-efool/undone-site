@@ -5,7 +5,7 @@ describe('the day story timeline', () => {
   it('keeps each piece as long as its part of the strip', () => {
     for (const { clip } of SCENES) expect(PARTS[clip.part - 1]).toBe(clip.minutes);
     expect(percentWatched(0)).toBe(3);
-    expect(percentWatched(4)).toBe(22);
+    expect(percentWatched(2)).toBe(11);
   });
 
   it('plays the parts out of order', () => {
@@ -18,7 +18,7 @@ describe('the day story timeline', () => {
     WISHES.forEach((wish, index) => expect(frameAt(wish)).toMatchObject({ day: index + 1, feed: index, moment: index + 1, fan: 0, wish: 1, hole: 0, lit: false, hand: { there: 1 } }));
     expect(frameAt(TURN)).toMatchObject({ day: 0, feed: 0, veil: 0, fan: 0, stretch: 1, made: 1, ended: 0 });
     expect(frameAt(PICK)).toMatchObject({ day: 0, feed: 0, fan: 1, lit: false });
-    expect(frameAt(END)).toMatchObject({ day: 4, feed: 4, made: 1, ended: 1 });
+    expect(frameAt(END)).toMatchObject({ day: 2, feed: 2, made: 1, ended: 1 });
     expect(READY).toEqual([...READY].sort((a, b) => a - b));
     let last = -1;
     for (let p = 0; p <= 1; p += 0.002) {
@@ -56,7 +56,7 @@ describe('the day story timeline', () => {
 
   it('lights a part once its moment has arrived', () => {
     expect(playedScenes(0.2)).toHaveLength(0);
-    expect(playedScenes(1).map((scene) => scene.id)).toEqual(['bus']);
-    expect(playedScenes(4)).toHaveLength(4);
+    expect(playedScenes(1).map((scene) => scene.id)).toEqual(['ten']);
+    expect(playedScenes(2)).toHaveLength(2);
   });
 });

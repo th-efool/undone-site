@@ -3,7 +3,7 @@
  * the clip that slides in and the part that lights up can never disagree.
  */
 
-export type MomentId = 'bus' | 'ten' | 'curious' | 'tired';
+export type MomentId = 'ten' | 'curious';
 export type ChannelId = 'default' | 'spark' | 'explore' | 'build' | 'listen' | 'deep_dive' | 'quick';
 
 /** The channel menu of the real player (`ChannelSelector`): same names, same order. Default is the button itself, the others fan out from it. */
@@ -70,24 +70,6 @@ export const SCENES: Scene[] = [
     clip: { kind: 'video', title: 'What is light, really?', image: art('clip-light'), part: 1, minutes: 7, captions: [] },
   },
   {
-    id: 'bus',
-    time: '8:12 am',
-    spot: 'on the bus',
-    lead: 'On the bus,',
-    accent: 'she’d rather look outside.',
-    wish: 'Read it to me.',
-    gets: 'Undone reads her book out loud.',
-    channel: 'listen',
-    clip: {
-      kind: 'book',
-      title: 'The woman who measured the sky',
-      image: art('page-book'),
-      part: 12,
-      minutes: 8,
-      captions: ['Henrietta Leavitt was paid thirty cents an hour to look at photographs of stars.', 'Some of them blinked. The brighter ones, she noticed, blinked more slowly.', 'With that, anyone could work out how far away a star is.'],
-    },
-  },
-  {
     id: 'ten',
     time: '1:05 pm',
     spot: 'in a queue',
@@ -112,26 +94,8 @@ export const SCENES: Scene[] = [
     lead: 'Walking home,',
     accent: 'she starts to wonder.',
     wish: 'Something new.',
-    gets: 'Undone digs up a video she forgot.',
+    gets: 'Undone digs up an article she forgot.',
     channel: 'explore',
-    clip: {
-      kind: 'video',
-      title: 'Standing beside a black hole',
-      image: art('clip-blackhole'),
-      part: 17,
-      minutes: 7,
-      captions: ['Light from behind it bends over the top,', 'so you would see the far side too,', 'wrapped around the dark like a halo.'],
-    },
-  },
-  {
-    id: 'tired',
-    time: '10:15 pm',
-    spot: 'on the sofa',
-    lead: 'On the sofa,',
-    accent: 'she’s done being serious.',
-    wish: 'Something fun.',
-    gets: 'Undone picks a short, odd article.',
-    channel: 'spark',
     clip: {
       kind: 'article',
       title: 'Why is the night dark?',
@@ -158,11 +122,13 @@ export function ramp(p: number, from: number, to: number): number {
  * without a cause you have just seen: the place changes, she wishes for something, she taps the round button, the menu
  * fans out from it, she taps the channel that says what she wished for, and the piece opens out of that channel.
  */
-export const BEATS = 13.2;
 export const SCENE_COUNT = SCENES.length - 1;
 const MENU = 2.2;
 const LENGTH = 2.3;
 const startOf = (scene: number) => 3.3 + (scene - 1) * LENGTH;
+/** The day is over once the last moment has had its time, and the parts come back together. */
+const OVER = startOf(SCENE_COUNT + 1);
+export const BEATS = OVER + 0.7;
 const at = (beat: number) => beat / BEATS;
 
 /** Where the pieces lie ready, where the menu is open for the first time, and the end. */
@@ -170,11 +136,11 @@ export const TURN = at(2.08);
 export const PICK = at(3.25);
 export const END = 1;
 /** Where each scene has its piece on, and where she stands wishing for it. */
-export const RESTS = [0, 1, 2, 3, 4].map((scene) => (scene === 0 ? 0 : at(startOf(scene) + 2.22)));
-export const WISHES = [1, 2, 3, 4].map((scene) => at(startOf(scene) + 0.98));
+export const RESTS = SCENES.map((_, scene) => (scene === 0 ? 0 : at(startOf(scene) + 2.22)));
+export const WISHES = SCENES.slice(1).map((_, index) => at(startOf(index + 1) + 0.98));
 /**
  * Where the page rests on a computer: each scene has settled and the next change is a hair away, so a push shows at once.
- * The pile, the long strip, the pieces, the open menu, then a wish and its answer four times, and the end.
+ * The pile, the long strip, the pieces, the open menu, then a wish and its answer for every moment, and the end.
  */
 export const READY = [at(0.18), at(0.96), TURN, PICK, ...WISHES.flatMap((wish, index) => [wish, RESTS[index + 1]]), END];
 
@@ -209,7 +175,7 @@ const TAPS = 1.68;
 const DIM = 0.87;
 
 export interface Frame {
-  /** Where the day is: 0 is the desk, 4 is the sofa. */
+  /** Where the day is: 0 is the desk, then one for every moment. */
   day: number;
   /** Which scene's clip is on. It changes behind the veil. */
   feed: number;
@@ -238,8 +204,8 @@ export interface Frame {
 
 export function frameAt(p: number): Frame {
   const beat = p * BEATS;
-  const day = [1, 2, 3, 4].reduce((total, scene) => total + ramp(beat, startOf(scene), startOf(scene) + 0.7), 0);
-  const long = { stretch: ramp(beat, 0.1, 0.75), made: ramp(beat, 0.85, 1.9), ended: ramp(beat, 12.55, 13) };
+  const day = SCENES.slice(1).reduce((total, _, index) => total + ramp(beat, startOf(index + 1), startOf(index + 1) + 0.7), 0);
+  const long = { stretch: ramp(beat, 0.1, 0.75), made: ramp(beat, 0.85, 1.9), ended: ramp(beat, OVER + 0.05, OVER + 0.5) };
 
   // At the desk she opens the menu once, only to show what is in it.
   if (beat < startOf(1)) {
