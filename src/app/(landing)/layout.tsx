@@ -71,13 +71,6 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
           price: '0',
           priceCurrency: 'USD',
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          reviewCount: '1280',
-          bestRating: '5',
-          worstRating: '1',
-        },
         featureList: [
           'Finish long videos, books and articles in a few minutes at a time',
           'Press play and get something that suits the moment',
