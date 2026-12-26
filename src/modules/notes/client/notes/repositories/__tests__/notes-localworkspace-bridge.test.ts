@@ -15,6 +15,30 @@ describe('NotesRepository -> LocalWorkspace Bridge', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('copies notes from before logging in, once, and leaves the originals', async () => {
+    const data = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const image = { id: 'p1', type: 'image', x: 0, y: 0, width: 9, height: 9, fileId: 'f1' };
+    const nobody = LocalWorkspace.getLocalWorkspace('local-user');
+    await nobody.open({ userId: 'local-user' });
+    await nobody.saveNotebook({ id: 'nb-before', title: 'Before', color: '#000000', favorite: false, archived: false, order: 0 });
+    const saved = await nobody.saveCanvasScene('n-before', { elements: [image], appState: {}, files: { f1: { id: 'f1', mimeType: 'image/gif', dataURL: `data:image/gif;base64,${data}` } } }, { title: 'Before', notebookId: 'nb-before' });
+    expect(saved.ok).toBe(true);
+    const original = await nobody.getRepository().getNote('n-before');
+
+    expect((await notesRepository.notesFromBefore('maya')).notes).toHaveLength(1);
+    expect(await LocalWorkspace.getLocalWorkspace('maya').getRepository().getAllNotes()).toHaveLength(0);
+    await notesRepository.bringOver('maya');
+
+    const mine = await LocalWorkspace.getLocalWorkspace('maya').getRepository().getSyncSnapshot();
+    expect(mine.notes).toEqual([original]);
+    expect(mine.notebooks.map(({ id }) => id)).toEqual(['nb-before']);
+    expect(mine.assets.map(({ base64Data }) => base64Data)).toEqual([data]);
+    expect(mine.outbox.map(({ entityType }) => entityType).sort()).toEqual(['asset', 'note', 'notebook']);
+    expect(await nobody.getRepository().getNote('n-before')).toEqual(original);
+    expect((await notesRepository.notesFromBefore('maya')).notes).toHaveLength(0);
+    expect((await notesRepository.notesFromBefore('sam')).notes).toHaveLength(0);
+  });
+
   it('inventories legacy canvas primary and backup snapshots without modifying them', () => {
     const primary = JSON.stringify({ elements: [], appState: { viewBackgroundColor: '#fff' } });
     const backup = JSON.stringify({ elements: [], appState: { viewBackgroundColor: '#000' } });

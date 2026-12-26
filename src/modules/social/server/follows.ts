@@ -1,6 +1,8 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { directKey } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
+import { rateLimiterService } from '@/src/modules/messaging/shared/rateLimits';
 import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import type { PeopleAction, Tie } from '@/src/modules/social/shared/people';
 import { checkBadgesLater } from './badges';
@@ -10,6 +12,8 @@ import { SocialError, firstName, lockProfile, pair, personSelect, settled, tell,
 const MAX_FRIENDS = 60;
 const MAX_WAITING = 50;
 const DAY_MS = 86_400_000;
+/** The same person can be asked this often in a month, whatever became of the times before. */
+const ASKS = 3;
 /** A friend link remembers who sent it when the account that opens it is this new. */
 const NEW_ACCOUNT_MS = 3 * DAY_MS;
 const BY_HAND = 'Sign in with your own account first. Everybody shares this one.';
@@ -74,9 +78,12 @@ async function between(userId: string, otherId: string, change: (tx: Tx, was: St
     const now = await read();
     let ended: { id: string }[] = [];
     if (now.tie === 'friends') {
+      if (was.tie !== 'friends') await roomForOneMore(tx, userId, otherId);
       await tx.friendship.upsert({ where: { lowId_highId: key }, create: { ...key, requesterId: was.tie === 'follower' || was.asksMe ? otherId : userId, acceptedAt: new Date() }, update: {} });
     } else {
       await tx.friendship.deleteMany({ where: key });
+      // Their chat was open because they were friends. Whoever writes next asks first.
+      if (was.tie === 'friends') await tx.conversation.updateMany({ where: { directKey: directKey(userId, otherId), askedId: null }, data: { declinedAt: new Date() } });
       ended = await tx.pledge.updateManyAndReturn({ where: { status: { in: ['PROPOSED', 'ACTIVE'] }, AND: [{ members: { some: { userId } } }, { members: { some: { userId: otherId } } }] }, data: { status: 'ENDED' }, select: { id: true } });
     }
     return { was, now, ended };
@@ -93,8 +100,18 @@ async function sayYes(tx: Tx, followerId: string, followeeId: string) {
 }
 const drop = (tx: Tx, followerId: string, followeeId: string) => tx.follow.deleteMany({ where: { followerId, followeeId } });
 
-async function roomForOneMore(tx: Tx, userId: string) {
-  if (await tx.friendship.count({ where: { OR: [{ lowId: userId }, { highId: userId }] } }) >= MAX_FRIENDS) throw new SocialError('You have as many friends here as fit. Remove somebody first.', 409);
+/** For both of them: whoever asked may have filled up since. */
+async function roomForOneMore(tx: Tx, userId: string, otherId: string) {
+  const full = async (id: string) => await tx.friendship.count({ where: { OR: [{ lowId: id }, { highId: id }] } }) >= MAX_FRIENDS;
+  if (await full(userId)) throw new SocialError('You have as many friends here as fit. Remove somebody first.', 409);
+  if (await full(otherId)) throw new SocialError('They have as many friends here as fit.', 409);
+}
+/** A no is quiet, so asking again has to end by itself. Counted before the question, not inside its transaction. */
+async function notAgain(userId: string, otherId: string, byLink = false) {
+  const { tie, followsMe, asksMe, shut } = await tieOf(userId, otherId);
+  if (shut || asksMe || (tie !== 'none' && tie !== 'follower')) return;
+  if (!byLink && !followsMe && (await prisma.socialProfile.findUnique({ where: { userId: otherId }, select: { open: true } }))?.open) return;
+  if (!(await rateLimiterService.checkRateLimit(`ratelimit:people:ask:${userId}:${otherId}`, ASKS, 30 * DAY_MS / 1000)).allowed) throw new SocialError('You asked them a few times already. Give them some time.', 429);
 }
 /** Blocked either way there is nothing to follow; only the one I blocked myself gets a reason. */
 function notBlocked({ tie, shut }: Standing) {
@@ -103,7 +120,6 @@ function notBlocked({ tie, shut }: Standing) {
 }
 /** Both follow each other from now on. */
 async function join(tx: Tx, userId: string, otherId: string) {
-  await roomForOneMore(tx, userId);
   await sayYes(tx, otherId, userId);
   await sayYes(tx, userId, otherId);
 }
@@ -136,6 +152,7 @@ async function tellOnce(userId: string, from: Row, note: { type: string; title: 
 export async function follow(userId: string, otherId: string): Promise<Change> {
   const { me, other } = await meet(userId, otherId);
   if (isSharedGuestAccount(other)) throw new SocialError('Everybody shares that account, so there is nobody to follow.', 409);
+  await notAgain(userId, otherId);
   const change = { me, other, ...await between(userId, otherId, async (tx, was) => {
     notBlocked(was);
     if (was.tie === 'friends' || was.tie === 'following') return;
@@ -218,6 +235,7 @@ export async function befriendByLink(userId: string, code: string): Promise<Chan
   const { me, other } = await meet(userId, owner.userId);
   // Many visitors share it: nobody could say yes for all of them.
   if (isSharedGuestAccount(other)) throw new SocialError('We couldn’t find them.', 404);
+  await notAgain(userId, other.id, true);
   const change = { me, other, ...await between(userId, other.id, async (tx, was) => {
     notBlocked(was);
     if (was.tie === 'friends') return;

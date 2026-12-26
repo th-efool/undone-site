@@ -56,10 +56,10 @@ export function messageItems(message: Shown, chat: ChatRow, mine: Mine, guest: b
 }
 
 export type MemberItem = 'message' | 'profile' | 'admin' | 'member' | 'owner' | 'remove' | 'line';
-/** The owner decides who is an admin; admins can take out plain members. A cohort's chat follows the cohort, so there only taking out is possible. */
+/** The owner decides who is an admin, and an admin may stop; admins can take out plain members. A cohort's chat follows the cohort, so there only taking out is possible. */
 export function memberItems(member: GroupMember, myRole: Role | undefined, me: string | undefined, guest: boolean, kind: ChatRow['kind'] = 'GROUP'): MemberItem[] {
-  if (member.person.id === me) return ['profile'];
   if (guest) return ['profile'];
+  if (member.person.id === me) return kind === 'GROUP' && member.role === 'ADMIN' ? ['profile', 'line', 'member'] : ['profile'];
   const over: MemberItem[] = myRole === 'OWNER' ? [member.role === 'ADMIN' ? 'member' : 'admin', 'owner', 'remove'] : myRole === 'ADMIN' && member.role === 'MEMBER' ? ['remove'] : [];
   const may = kind === 'COHORT' ? over.filter((item) => item === 'remove' && member.role !== 'OWNER') : over;
   return ['message', 'profile', ...(may.length ? ['line', ...may] as const : [])];

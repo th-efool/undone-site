@@ -23,8 +23,13 @@ export async function letIn(tx: Tx, chat: { id: string; conversationId: string }
   await tx.conversationParticipant.createMany({ data: userIds.map((userId) => ({ conversationId, userId, ...place })), skipDuplicates: true });
   await tx.conversationJoinRequest.deleteMany({ where: { conversationId, userId: { in: userIds } } });
   await settleInvites(tx, { conversationId, inviteeId: { in: userIds } }, 'ACCEPTED');
+  // Coming in after all takes back an earlier no.
+  await tx.conversationInvitation.deleteMany({ where: { conversationId, inviteeId: { in: userIds }, status: 'DECLINED' } });
   await reshape(tx, chat);
 }
+/** An offer to run the group is an invitation with the state `OWNER`. It ends when either of the two goes. */
+export const endOffers = (tx: Tx, conversationId: string, userId?: string) =>
+  tx.conversationInvitation.deleteMany({ where: { conversationId, status: 'OWNER', ...(userId && { OR: [{ inviterId: userId }, { inviteeId: userId }] }) } });
 /** Only one invitation of each state is kept per person, so the older one makes room. */
 export async function settleInvites(tx: Tx, where: Prisma.ConversationInvitationWhereInput, status: 'ACCEPTED' | 'DECLINED' | 'REVOKED') {
   const waiting = await tx.conversationInvitation.findMany({ where: { ...where, status: 'PENDING' }, select: { id: true, conversationId: true, inviteeId: true } });

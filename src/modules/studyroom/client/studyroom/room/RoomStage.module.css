@@ -112,6 +112,11 @@
   cursor: pointer;
 }
 
+.banner button + button {
+  background: rgba(245, 241, 234, 0.12);
+  color: inherit;
+}
+
 .clock {
   position: absolute;
   z-index: 2;

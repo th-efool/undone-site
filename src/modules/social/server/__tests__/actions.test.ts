@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
   parcel: { createManyAndReturn: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   activityDay: { update: vi.fn(), findUnique: vi.fn() },
   pledge: { findFirst: vi.fn() },
+  userRestriction: { count: vi.fn() },
   $transaction: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({ friendOf: vi.fn(), tell: vi.fn(), lock: vi.fn(), openDay: vi.fn(), restored: vi.fn(), page: vi.fn(), post: vi.fn(), change: vi.fn() }));
@@ -27,6 +28,7 @@ vi.mock('../today', () => ({ loadToday: mocks.page }));
 vi.mock('../cards', () => ({ OPENS_MS: 86_400_000, changeBetween: mocks.change, pledgeTitle: vi.fn(), postBetween: mocks.post, promiseCard: vi.fn(), refreshPromise: vi.fn() }));
 
 import { CLAIMS } from '../../shared/claims';
+import { LEFT_LINES } from '../../shared/nudges';
 import { winBackPrice } from '../../shared/rules';
 import { act } from '../actions';
 
@@ -131,6 +133,9 @@ describe('leaving something and opening it', () => {
     // The surprise is neither in the message nor in the card, which both can read.
     expect(mocks.post.mock.lastCall![4]).toEqual({ card: 'present', id: 'x', ready: false, opened: false, item: null, text: null });
     expect(JSON.stringify([mocks.tell.mock.calls, mocks.post.mock.calls.map((call) => call.slice(1))])).not.toMatch(/My own words|lemon/);
+    db.userRestriction.count.mockResolvedValue(1);
+    await expect(act('tom', left)).rejects.toMatchObject({ status: 403 });
+    await act('tom', { ...left, text: LEFT_LINES[0] });
     db.user.findUniqueOrThrow.mockResolvedValue({ id: 'guest', name: 'Guest', email: 'guest@undone.com' });
     await expect(act('guest', left)).rejects.toMatchObject({ status: 403 });
   });

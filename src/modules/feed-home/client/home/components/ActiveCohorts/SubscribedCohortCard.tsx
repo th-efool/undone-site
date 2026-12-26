@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { CalendarDays, MoreVertical, Pause, Pencil, Play, Trash2, X } from 'lucide-react';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 import type { ActiveCohort, Weekday } from '../../models';
+import { SaveRefused } from '../../hooks/useHome';
 import type { CohortLearningSettings } from './ActiveCohorts';
 import styles from './SubscribedCohortCard.module.css';
 
@@ -159,8 +160,8 @@ export const SubscribedCohortCard = React.memo(function SubscribedCohortCard({
     setPending(true);
     setError('');
     try { await operation(); close(); }
-    catch {
-      setError('Could not save this change. Please try again.');
+    catch (error) {
+      setError(error instanceof SaveRefused ? error.message : 'Could not save this change. Please try again.');
       if (!panel) setPanel('resume');
     }
     finally { setPending(false); }

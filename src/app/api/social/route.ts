@@ -24,7 +24,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('answer-pledge'), pledgeId: id, accept: z.boolean() }),
   z.object({ action: z.literal('rescue'), userId: id.optional() }),
   z.object({ action: z.literal('goal'), goal: z.number().int() }),
-  z.object({ action: z.literal('read') }),
+  z.object({ action: z.literal('read'), ids: z.array(id).min(1).max(20) }),
   z.object({ action: z.literal('dress'), look: z.object({ face: z.enum(FACES), outfit: z.enum(OUTFITS), company: z.enum(COMPANY).nullable(), place: z.enum(PLACES) }) }),
   z.object({ action: z.literal('treat'), pledgeId: id, outfit: z.enum(OUTFITS) }),
   z.object({ action: z.literal('leave'), userId: id, item: z.enum(COMPANY).nullable(), text: z.string().trim().min(1).max(140) }),

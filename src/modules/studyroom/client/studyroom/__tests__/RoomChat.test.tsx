@@ -112,6 +112,14 @@ describe('RoomChat component (Phase 7 Persistent Chat)', () => {
     });
   });
 
+  it('leaves out people hidden by a block', async () => {
+    const one = (id: string, authorId: string) => ({ id, content: `from ${authorId}`, channelId: 'chan-123', authorId, messageSequence: 1, revision: 1, createdAt: new Date().toISOString(), author: { id: authorId, name: authorId } });
+    vi.spyOn(studyRoomRepository, 'getChannelMessages').mockResolvedValue([one('1', 'arjun'), one('2', 'sam')] as never);
+    render(<RoomChat open onClose={vi.fn()} viewer={mockViewer} channelId="chan-123" hiddenUserIds={['arjun']} />);
+    await waitFor(() => expect(screen.getByText('from sam')).toBeTruthy());
+    expect(screen.queryByText('from arjun')).toBeNull();
+  });
+
   it('sends message optimistically and updates on success', async () => {
     vi.spyOn(studyRoomRepository, 'getChannelMessages').mockResolvedValue([]);
     const sendSpy = vi.spyOn(studyRoomRepository, 'sendChannelMessage').mockResolvedValue({

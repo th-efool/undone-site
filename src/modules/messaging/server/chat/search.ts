@@ -2,10 +2,11 @@ import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { SHARED_GUEST_EMAILS } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { readFindable } from '@/src/modules/social/shared/people';
 import type { ChatSearch } from '@/src/modules/messaging/shared/chat';
 import { rateLimiterService } from '../messaging/rate-limiter.service';
 import { asksMe, chatsOf, type Chat, type Me } from './access';
-import { ChatError, peopleById, personSelect, toPerson } from './people';
+import { ChatError, peopleById, personSelect, tiesWith, toPerson } from './people';
 import { listed, toRows } from './rows';
 
 const PAGE = 50;
@@ -22,14 +23,20 @@ const messagesWith = (me: Me, chats: Chat[], q: string, before?: number) => pris
   )
   SELECT *, (SELECT count(*)::int FROM hits) AS total FROM hits ${before ? Prisma.sql`WHERE seq < ${before}` : Prisma.empty} ORDER BY at DESC, seq DESC LIMIT ${PAGE}`);
 
-/** People by the start of a word in their name, or of their username. */
-const peopleNamed = (me: Me, q: string) => prisma.user.findMany({
-  where: {
-    id: { not: me.id }, NOT: { email: { in: [...SHARED_GUEST_EMAILS] } }, blockedUsers: { none: { blockedId: me.id } }, blockedByUsers: { none: { blockerId: me.id } },
-    OR: [{ username: { startsWith: q.replace(/^@/, ''), mode: 'insensitive' } }, { name: { startsWith: q, mode: 'insensitive' } }, { name: { contains: ` ${q}`, mode: 'insensitive' } }],
-  },
-  select: personSelect, orderBy: { name: 'asc' }, take: 8,
-});
+const FOUND = 8;
+/** People by the start of a word in their name, or of their username. Whoever switched that off is only there for friends, and by the exact username. */
+async function peopleNamed(me: Me, q: string) {
+  const handle = q.replace(/^@/, '');
+  const people = await prisma.user.findMany({
+    where: {
+      id: { not: me.id }, NOT: { email: { in: [...SHARED_GUEST_EMAILS] } }, blockedUsers: { none: { blockedId: me.id } }, blockedByUsers: { none: { blockerId: me.id } },
+      OR: [{ username: { startsWith: handle, mode: 'insensitive' } }, { name: { startsWith: q, mode: 'insensitive' } }, { name: { contains: ` ${q}`, mode: 'insensitive' } }],
+    },
+    select: { ...personSelect, socialProfile: { select: { privacy: true } } }, orderBy: { name: 'asc' }, take: FOUND * 3,
+  });
+  const ties = await tiesWith(me.id, people.map(({ id }) => id));
+  return people.filter(({ id, username, socialProfile }) => readFindable(socialProfile?.privacy) || ties.get(id)!.friend || username?.toLowerCase() === handle.toLowerCase()).slice(0, FOUND);
+}
 
 export async function search(me: Me, words: string, inside?: string, before?: number): Promise<ChatSearch> {
   const q = words.trim().slice(0, 100);

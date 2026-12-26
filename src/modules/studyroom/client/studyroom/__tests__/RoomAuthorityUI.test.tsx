@@ -27,7 +27,7 @@ const CAPS: Record<'OWNER' | 'MODERATOR' | 'HOST' | 'PARTICIPANT', RoomCapabilit
   PARTICIPANT: base,
 };
 
-const ITEMS = ['Make host', 'Take back host', 'Make moderator', 'Take back moderator', 'Hand over the room', 'Remove', 'Ban'];
+const ITEMS = ['Ask to be host', 'Make host', 'Take back host', 'Ask to be moderator', 'Make moderator', 'Take back moderator', 'Hand over the room', 'Remove', 'Ban'];
 
 function menuItems(viewer: keyof typeof CAPS, target: RoomRole): string[] {
   render(
@@ -52,17 +52,33 @@ describe('ParticipantActionsMenu role matrix (SR-12)', () => {
   afterEach(cleanup);
 
   it.each([
-    ['OWNER', 'PARTICIPANT', ['Make host', 'Make moderator', 'Hand over the room', 'Remove', 'Ban']],
+    ['OWNER', 'PARTICIPANT', ['Ask to be host', 'Ask to be moderator', 'Hand over the room', 'Remove', 'Ban']],
     ['OWNER', 'HOST', ['Take back host', 'Make moderator', 'Hand over the room', 'Remove', 'Ban']],
     ['OWNER', 'MODERATOR', ['Make host', 'Take back moderator', 'Hand over the room', 'Remove', 'Ban']],
     ['OWNER', 'OWNER', []],
-    ['MODERATOR', 'PARTICIPANT', ['Make host', 'Remove', 'Ban']],
+    ['MODERATOR', 'PARTICIPANT', ['Ask to be host', 'Remove', 'Ban']],
     ['MODERATOR', 'HOST', ['Take back host', 'Remove', 'Ban']],
     ['MODERATOR', 'MODERATOR', []],
     ['HOST', 'PARTICIPANT', []],
     ['PARTICIPANT', 'PARTICIPANT', []],
   ] as const)('%s viewing a %s sees %j', (viewer, target, expected) => {
     expect(menuItems(viewer, target)).toEqual(expected);
+  });
+
+  it('asks before a ban', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ success: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    menuItems('OWNER', 'PARTICIPANT');
+    fireEvent.click(screen.getByText('Ban'));
+    expect(screen.getByRole('dialog', { name: 'Ban Target?' })).toBeTruthy();
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Moderation actions for Target'));
+    fireEvent.click(screen.getByText('Ban'));
+    fireEvent.click(screen.getByText('Ban'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/studyroom/den/restrictions', expect.objectContaining({ method: 'POST' })));
+    vi.unstubAllGlobals();
   });
 
   it('offers ownership with the current revision', async () => {

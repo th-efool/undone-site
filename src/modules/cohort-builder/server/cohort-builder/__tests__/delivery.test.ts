@@ -110,7 +110,7 @@ describe('what the creator set is what gets published', () => {
     const update = vi.fn();
     const tx = { cohort: { update, findUnique: async () => ({
       id: 'cohort-test-1', creatorId: 'user-1', visibility: 'PRIVATE', creationSettings: { workspaceId: 'ws-123', contentHash: 'f'.repeat(64), totalLessons: 2 },
-    }) } } as unknown as Prisma.TransactionClient;
+    }) }, channel: { findFirst: async () => null } } as unknown as Prisma.TransactionClient;
     expect((await materializeLearnerCohort(tx, 'user-1', payload)).cohortId).toBe('cohort-test-1');
     expect(update.mock.calls[0][0].data).toMatchObject({ difficulty: 'INTERMEDIATE', learningOutcomes: [], creationSettings: { totalLessons: 2, levelSet: true } });
   });
@@ -321,6 +321,7 @@ describe('S5 Delivery Adapter (delivery.adapter.ts)', () => {
           return updated;
         },
       },
+      channel: { findFirst: async () => null },
     } as unknown as Prisma.TransactionClient;
 
     const ws = createSampleWorkspace();

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { findPieces, pieceKey } from '@/src/modules/cohort/server/progress/pieces';
-import { clampWatched, watchedFields } from '@/src/modules/cohort/server/progress/watched';
+import { clampWatched, watchedFields, withinTime } from '@/src/modules/cohort/server/progress/watched';
 import type { DayStep, Ended } from '@/src/modules/social/shared/contracts';
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { recordLearning } from '@/src/modules/social/server/activity';
 import { timeZoneOf } from '@/src/modules/social/server/session';
 import {
@@ -58,14 +59,15 @@ type Finished = { cohortId: string; chunkId: string; totalSeconds: number };
 type Today = { day: DayStep | null; ended: Ended | null };
 
 /** What the finished pieces did to today's light. Saving progress never depends on it. */
-async function countToday(userId: string, finished: Finished[]): Promise<Today> {
+async function countToday(userId: string, finished: Finished[], room: number): Promise<Today> {
   let today: Today = { day: null, ended: null };
   if (!finished.length) return today;
   try {
     const timeZone = await timeZoneOf();
     for (const cohortId of new Set(finished.map(piece => piece.cohortId))) {
       const pieces = finished.filter(piece => piece.cohortId === cohortId);
-      const seconds = pieces.reduce((sum, piece) => sum + Math.min(piece.totalSeconds, MAX_PIECE_SECONDS), 0);
+      const seconds = Math.min(room, pieces.reduce((sum, piece) => sum + Math.min(piece.totalSeconds, MAX_PIECE_SECONDS), 0));
+      room -= seconds;
       const learned = await recordLearning({
         userId, timeZone, cohortId, chunkIds: pieces.map(piece => piece.chunkId), pieces: pieces.length, seconds: Math.round(seconds),
       });
@@ -108,6 +110,8 @@ export async function POST(req: Request) {
     }
 
     const raw = body as Record<string, unknown>;
+    // The guest account is every visitor at once: what one of them finishes is answered, but not kept, so it never goes missing for the others.
+    const guest = isSharedGuestAccount(session.user);
 
     // 1. Single chunk update branch
     if ((raw.chunkId !== undefined || raw.id !== undefined) && raw.batch === undefined && raw.updates === undefined) {
@@ -125,9 +129,15 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Chunk not found' }, { status: 404 });
       }
 
-      const { progress, firstTime } = await ChunkProgressService.recordProgress({ userId, ...item });
+      if (guest) {
+        const status = ChunkProgressService.computeStatus(null, item.watchedSeconds, item.totalSeconds, item.forceStatus);
+        return NextResponse.json({ success: true, progress: { chunkId: item.chunkId, status }, day: null, ended: null });
+      }
 
-      const { day, ended } = await countToday(userId, firstTime ? [item] : []);
+      const room = await ChunkProgressService.timeLeft(userId, [item.chunkId]);
+      const { progress, firstTime } = await ChunkProgressService.recordProgress({ userId, ...withinTime([item], room.sec)[0] });
+
+      const { day, ended } = await countToday(userId, firstTime ? [item] : [], room.total);
       return NextResponse.json({ success: true, progress, day, ended });
     }
 
@@ -160,7 +170,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Chunk not found or inaccessible' }, { status: 404 });
       }
 
-      const validInputs: UpdateChunkProgressInput[] = items.map(item => ({ userId, ...item }));
+      if (guest) return NextResponse.json({ success: true, count: 0, completed: [], day: null });
+
+      const room = await ChunkProgressService.timeLeft(userId, items.map(item => item.chunkId));
+      const validInputs: UpdateChunkProgressInput[] = withinTime(items, room.sec).map(item => ({ userId, ...item }));
 
       const result = await ChunkProgressService.recordProgressBatch(validInputs);
       const firstTime = new Set(result.firstTimeIds);
@@ -170,7 +183,7 @@ export async function POST(req: Request) {
         success: true,
         count: result.count,
         completed: result.completedIds,
-        day: (await countToday(userId, finished)).day,
+        day: (await countToday(userId, finished, room.total)).day,
       });
     }
 

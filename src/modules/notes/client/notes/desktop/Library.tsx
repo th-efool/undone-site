@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, Plus, Star } from 'lucide-react';
 import { NotePreview } from '../components/NotePreview/NotePreview';
 import { filterLabels, matchesFilter, sortItems } from '../adapters/notes.adapter';
+import { NotesFromBefore } from '../components/NotesFromBefore/NotesFromBefore';
 import type { UseNotesResult } from '../hooks/useNotes';
 import { useCanvasPreview, type CreateKind, type NotesList } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
@@ -144,6 +145,7 @@ export function Library({
     return (
       <div className={styles.welcome}>
         <div>
+          <NotesFromBefore notes={notes} />
           <h1>A place for your notes</h1>
           <p>Write, sketch and plan in one quiet space.</p>
           <div className={styles.welcomeActions}>
@@ -189,6 +191,7 @@ export function Library({
           )}
         </header>
 
+        {!list && <NotesFromBefore notes={notes} />}
         {recent && <ul className={styles.recent}>{card(recent, true)}</ul>}
 
         {shownNotebooks.length > 0 && (

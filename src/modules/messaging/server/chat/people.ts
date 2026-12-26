@@ -1,6 +1,7 @@
 import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { directKey } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
 import type { ChatPerson } from '@/src/modules/messaging/shared/chat';
 import { maySee, readPrivacy, type Tie } from '@/src/modules/social/shared/people';
 
@@ -60,7 +61,7 @@ export function presence(ties: Ties | undefined, profile: { hereAt: Date | null;
 
 /** Ids of somebody's friends. */
 export const friendsSql = (id: string) => Prisma.sql`SELECT CASE WHEN "lowId" = ${id} THEN "highId" ELSE "lowId" END AS id FROM friendships WHERE "acceptedAt" IS NOT NULL AND ("lowId" = ${id} OR "highId" = ${id})`;
-/** Friends of mine who are friends of theirs too. */
+/** Friends of mine who are friends of theirs too. Nobody for whoever keeps their lists to themselves. */
 export async function mutualWith(me: string, them: string[]): Promise<Map<string, string[]>> {
   if (!them.length) return new Map();
   const rows = await prisma.$queryRaw<{ id: string; people: string[] }[]>(Prisma.sql`
@@ -68,6 +69,7 @@ export async function mutualWith(me: string, them: string[]): Promise<Map<string
     SELECT t.id, array_agg(m.id ORDER BY m.id) AS people FROM unnest(${them}::text[]) AS t(id)
     JOIN friendships f ON f."acceptedAt" IS NOT NULL AND (f."lowId" = t.id OR f."highId" = t.id)
     JOIN mine m ON m.id = CASE WHEN f."lowId" = t.id THEN f."highId" ELSE f."lowId" END
+    WHERE NOT EXISTS (SELECT 1 FROM social_profiles s WHERE s."userId" = t.id AND s.privacy->>'people' = 'me')
     GROUP BY t.id`);
   return new Map(rows.map(({ id, people }) => [id, people]));
 }
@@ -76,5 +78,6 @@ export async function mutualWith(me: string, them: string[]): Promise<Map<string
 export async function block(tx: Tx, me: string, them: string) {
   await tx.userBlock.createMany({ data: { blockerId: me, blockedId: them }, skipDuplicates: true });
   await tx.follow.deleteMany({ where: { OR: [{ followerId: me, followeeId: them }, { followerId: them, followeeId: me }] } });
-  await tx.friendship.deleteMany({ where: { OR: [{ lowId: me, highId: them }, { lowId: them, highId: me }] } });
+  const { count } = await tx.friendship.deleteMany({ where: { OR: [{ lowId: me, highId: them }, { lowId: them, highId: me }] } });
+  if (count) await tx.conversation.updateMany({ where: { directKey: directKey(me, them), askedId: null }, data: { declinedAt: new Date() } });
 }

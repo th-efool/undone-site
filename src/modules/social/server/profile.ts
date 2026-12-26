@@ -3,7 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { SHARED_GUEST_EMAILS, isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import {
-  LIMITS, PARTS, SEEN_AS, maySee, readPrivacy,
+  LIMITS, PARTS, SEEN_AS, maySee, readFindable, readPrivacy,
   type DayMark, type ListKind, type MyProfilePatch, type MyProfileSettings, type Part, type PeopleList, type PeoplePage, type PersonCard, type PersonProfile, type PersonRow, type SeenAs, type Tie,
 } from '@/src/modules/social/shared/people';
 import { readLook } from '@/src/modules/social/shared/look';
@@ -42,7 +42,7 @@ const meetable = (userId: string) => Prisma.sql`u.id <> ${userId}
   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b."blockerId" = ${userId} AND b."blockedId" = u.id) OR (b."blockedId" = ${userId} AND b."blockerId" = u.id))
   AND LOWER(COALESCE(u.email, '')) <> ALL(${[...SHARED_GUEST_EMAILS]}::text[])`;
 
-/** Friends of mine who are friends with each of them too: up to three, and how many in all. */
+/** Friends of mine who are friends with each of them too: up to three, and how many in all. Not for whoever keeps their lists to themselves. */
 async function mutualsWith(userId: string, ids: string[]): Promise<Map<string, Mutual>> {
   const others = ids.filter((id) => id !== userId);
   if (!others.length) return new Map();
@@ -51,7 +51,8 @@ async function mutualsWith(userId: string, ids: string[]): Promise<Map<string, M
     SELECT f.id, COUNT(*)::int AS total, (ARRAY_AGG(f.friend ORDER BY f.since DESC))[1:3] AS friends FROM (
       SELECT "lowId" AS id, "highId" AS friend, "acceptedAt" AS since FROM friendships WHERE "acceptedAt" IS NOT NULL AND "lowId" = ANY(${others}::text[])
       UNION ALL SELECT "highId", "lowId", "acceptedAt" FROM friendships WHERE "acceptedAt" IS NOT NULL AND "highId" = ANY(${others}::text[])
-    ) f JOIN pals ON pals.id = f.friend GROUP BY 1`);
+    ) f JOIN pals ON pals.id = f.friend
+    WHERE NOT EXISTS (SELECT 1 FROM social_profiles s WHERE s."userId" = f.id AND s.privacy->>'people' = 'me') GROUP BY 1`);
   const people = rows.length ? await prisma.user.findMany({ where: { id: { in: [...new Set(rows.flatMap(({ friends }) => friends))] } }, select: personSelect }) : [];
   return new Map(rows.map(({ id, total, friends }) => [id, { total, people: friends.flatMap((friend) => people.filter((row) => row.id === friend).map(toPerson)) }]));
 }
@@ -61,6 +62,9 @@ export function whoKnows({ people, total }: Mutual): string | null {
   const [first, second] = people.map(({ name }) => name);
   return total === 1 ? `${first} knows them` : total === 2 && second ? `${first} and ${second} know them` : `${first} and ${total - 1} more know them`;
 }
+
+/** Who can be found by name: everybody who did not switch it off. */
+const findable = Prisma.sql`NOT EXISTS (SELECT 1 FROM social_profiles s WHERE s."userId" = u.id AND s.privacy->>'findable' = 'false')`;
 
 /** People as lists show them. Whoever is blocked, either way, is not in any. */
 async function rowsFor(userId: string, people: Row[]): Promise<PersonRow[]> {
@@ -85,10 +89,10 @@ async function messageTo(userId: string, other: Someone, { tie, followsMe, asksM
   if (tie === 'me' || tie === 'blocked' || isSharedGuestAccount(other)) return 'none';
   const [me, chat] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, username: true } }),
-    prisma.conversation.findUnique({ where: { directKey: [userId, other.id].sort().join(':') }, select: { askedId: true } }),
+    prisma.conversation.findUnique({ where: { directKey: [userId, other.id].sort().join(':') }, select: { askedId: true, declinedAt: true } }),
   ]);
   if (isSharedGuestAccount(me)) return 'none';
-  return followsMe || asksMe || (chat && chat.askedId !== other.id) ? 'open' : 'ask';
+  return followsMe || asksMe || (chat && (chat.askedId ? chat.askedId !== other.id : !chat.declinedAt)) ? 'open' : 'ask';
 }
 
 /** What the hover card and the top of a profile say. */
@@ -127,7 +131,7 @@ export async function loadProfile(userId: string, username: string, as?: SeenAs)
       (SELECT COUNT(*) FROM friendships WHERE "acceptedAt" IS NOT NULL AND ("lowId" = ${owner.id} OR "highId" = ${owner.id}))::int AS friends`,
     sees('days') ? fourWeeks(owner) : null,
     sees('badges') ? badgesOf(owner, tie === 'me') : null,
-    real.tie === 'friends' ? together(userId, owner.id, sees('photos')) : null,
+    real.tie === 'friends' ? together(userId, owner.id, sees('photos') && sees('days')) : null,
   ]);
   return {
     ...card,
@@ -169,9 +173,10 @@ async function badgesOf({ id, socialProfile }: Someone, mine: boolean): Promise<
 }
 
 /** What two friends have done together, and the photos both are in, with whoever else of mine was there. */
+const withPrivacy = { ...personSelect, socialProfile: { select: { privacy: true } } } as const;
 async function together(userId: string, friendId: string, withPhotos: boolean): Promise<Pick<PersonProfile, 'us' | 'photos'> | null> {
   const links = await prisma.friendship.findMany({
-    where: { acceptedAt: { not: null }, OR: [{ lowId: userId }, { highId: userId }] }, include: { low: { select: personSelect }, high: { select: personSelect } },
+    where: { acceptedAt: { not: null }, OR: [{ lowId: userId }, { highId: userId }] }, include: { low: { select: withPrivacy }, high: { select: withPrivacy } },
   });
   const crowd = links.map((link) => ({ user: link.lowId === userId ? link.high : link.low, since: link.acceptedAt!.toISOString() }));
   const since = crowd.find(({ user }) => user.id === friendId)?.since;
@@ -188,8 +193,8 @@ async function together(userId: string, friendId: string, withPhotos: boolean): 
 
   const shown = days.slice(0, PHOTOS).map(({ day }) => day);
   const rows = await prisma.activityDay.findMany({ where: { userId: { in: [userId, ...crowd.map(({ user }) => user.id)] }, day: { in: shown }, done: true }, select: { userId: true, day: true, look: true } });
-  // Me first, then the friend this is about, then everybody else.
-  const others = [...crowd].sort((a, b) => Number(b.user.id === friendId) - Number(a.user.id === friendId)).map(({ user, since: from }) => ({ id: user.id, name: firstName(user), from: from.slice(0, 10) }));
+  // Me first, then the friend this is about, then everybody else who shows their days.
+  const others = crowd.filter(({ user }) => maySee('friends', readPrivacy(user.socialProfile?.privacy).days)).sort((a, b) => Number(b.user.id === friendId) - Number(a.user.id === friendId)).map(({ user, since: from }) => ({ id: user.id, name: firstName(user), from: from.slice(0, 10) }));
   return {
     us,
     photos: shown.map((day) => {
@@ -232,6 +237,7 @@ export async function searchPeople(userId: string, text: string): Promise<Person
     WITH ${friendsOf(userId)}, ${KNOWN}
     SELECT u.id, u.name, u.username, u.image FROM users u LEFT JOIN pals ON pals.id = u.id LEFT JOIN known ON known.id = u.id
     WHERE (u.username ILIKE ${start} OR u.name ILIKE ${start} OR u.name ILIKE ${`% ${start}`} OR u.name ILIKE ${`%-${start}`}) AND ${meetable(userId)}
+      AND (${findable} OR pals.id IS NOT NULL OR LOWER(u.username) = ${asked})
     ORDER BY COALESCE(LOWER(u.username) = ${asked}, false) DESC, (pals.id IS NOT NULL) DESC, COALESCE(known.total, 0) DESC, COALESCE(u.username ILIKE ${start}, false) DESC, LOWER(u.name), u.id
     LIMIT ${FOUND}`);
   return rowsFor(userId, rows);
@@ -247,7 +253,7 @@ async function suggestions(userId: string): Promise<PersonRow[]> {
       WHERE me."userId" = ${userId} AND me."leftAt" IS NULL GROUP BY 1)
     SELECT u.id, u.name, u.username, u.image, mates.title FROM (SELECT id FROM known UNION SELECT id FROM mates) c
     JOIN users u ON u.id = c.id LEFT JOIN known ON known.id = c.id LEFT JOIN mates ON mates.id = c.id
-    WHERE ${meetable(userId)} AND NOT EXISTS (SELECT 1 FROM follows f WHERE (f."followerId" = ${userId} AND f."followeeId" = u.id) OR (f."followeeId" = ${userId} AND f."followerId" = u.id))
+    WHERE ${meetable(userId)} AND ${findable} AND (mates.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM social_profiles s WHERE s."userId" = u.id AND s.privacy->>'people' = 'me')) AND NOT EXISTS (SELECT 1 FROM follows f WHERE (f."followerId" = ${userId} AND f."followeeId" = u.id) OR (f."followeeId" = ${userId} AND f."followerId" = u.id))
     ORDER BY COALESCE(known.total, 0) DESC, LOWER(u.name), u.id LIMIT ${SUGGESTED}`);
   const titles = new Map(rows.map(({ id, title }) => [id, title]));
   return (await rowsFor(userId, rows)).map((row) => ({ ...row, why: row.why ?? `In ${titles.get(row.person.id)} with you` }));
@@ -271,7 +277,7 @@ export async function loadPeoplePage(userId: string): Promise<PeoplePage> {
 }
 
 const settingsOf = (profile: { open: boolean; privacy: unknown; askMe: string[]; pinnedBadges: string[]; friendCode: string }): MyProfileSettings =>
-  ({ open: profile.open, privacy: readPrivacy(profile.privacy), askMe: profile.askMe, pinned: profile.pinnedBadges, friendCode: profile.friendCode });
+  ({ open: profile.open, findable: readFindable(profile.privacy), privacy: readPrivacy(profile.privacy), askMe: profile.askMe, pinned: profile.pinnedBadges, friendCode: profile.friendCode });
 
 export const loadMySettings = async (userId: string) => settingsOf(await lockProfile(prisma, userId));
 
@@ -279,7 +285,7 @@ export const loadMySettings = async (userId: string) => settingsOf(await lockPro
 const line = (text: string) => text.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Changes what was sent and leaves the rest. The username has rules of its own; the route claims it. */
-export async function saveMySettings(userId: string, { name, bio, open, privacy, askMe, pinned, newLink }: Omit<MyProfilePatch, 'username'>): Promise<MyProfileSettings> {
+export async function saveMySettings(userId: string, { name, bio, open, findable, privacy, askMe, pinned, newLink }: Omit<MyProfilePatch, 'username'>): Promise<MyProfileSettings> {
   if (name !== undefined && !line(name)) throw new SocialError('Everybody needs a name.');
   return prisma.$transaction(async (tx) => {
     const profile = await lockProfile(tx, userId);
@@ -288,7 +294,7 @@ export async function saveMySettings(userId: string, { name, bio, open, privacy,
     return settingsOf(await tx.socialProfile.update({
       where: { userId },
       data: {
-        open, ...(newLink && { friendCode: newFriendCode() }), ...(privacy && { privacy: { ...readPrivacy(profile.privacy), ...privacy } }), ...(pinned && { pinnedBadges: [...new Set(pinned)] }),
+        open, ...(newLink && { friendCode: newFriendCode() }), ...((privacy || findable !== undefined) && { privacy: { ...readPrivacy(profile.privacy), ...privacy, findable: findable ?? readFindable(profile.privacy) } }), ...(pinned && { pinnedBadges: [...new Set(pinned)] }),
         ...(askMe && { askMe: [...new Set(askMe.map(line).filter(Boolean))] }),
       },
     }));

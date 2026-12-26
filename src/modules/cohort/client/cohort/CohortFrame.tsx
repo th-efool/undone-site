@@ -52,7 +52,7 @@ export function CohortFrame({ cohort, children }: { cohort: CohortHead; children
           {visitor && <JoinCohortButton cohortId={cohort.id} isLoggedIn={isLoggedIn} className={styles.join} label="Join" />}
           {inside?.chat && <Link className={styles.button} href={cohortChatPath(cohort.id)}><MessageCircle aria-hidden="true" />Chat</Link>}
           {inside && <InviteButton cohortId={cohort.id} title={cohort.title} isLoggedIn={!inside.guest} className={styles.button}><UserPlus aria-hidden="true" />Invite</InviteButton>}
-          {viewer?.enrolled && inside && <More cohortId={cohort.id} viewer={viewer} />}
+          {viewer?.enrolled && inside && !inside.guest && <More cohortId={cohort.id} viewer={viewer} />}
         </div>
       </header>
       {/* Everything but the questline belongs to the people in it. */}

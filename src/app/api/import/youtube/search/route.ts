@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { tooMany } from '../../limit';
 
 export interface YouTubeSearchItem {
   id: string;
@@ -49,6 +50,9 @@ export async function GET(req: NextRequest) {
         { status: 503 }
       );
     }
+
+    const limited = await tooMany(req, 'search');
+    if (limited) return limited;
 
     const hasEducationalKeyword = /\b(tutorial|course|project|oneshot|one\s*shot|full|guide|bootcamp|playlist|lecture|practical|hands-on)\b/i.test(q);
     const enrichedQuery = hasEducationalKeyword

@@ -226,8 +226,8 @@ export function WorkspaceSyncControl({
       startCoordinator(facade);
     } catch (error) {
       if (shouldDisconnectOnError) {
-        await fetch('/api/personal-workspace/github/disconnect', { method: 'POST' }).catch(() => undefined);
-        setGithubStatus({ connected: false });
+        const undone = await fetch('/api/personal-workspace/github/disconnect', { method: 'POST' }).catch(() => null);
+        if (undone?.ok) setGithubStatus({ connected: false });
       }
       setOauthError(error instanceof Error ? error.message : String(error));
     } finally {

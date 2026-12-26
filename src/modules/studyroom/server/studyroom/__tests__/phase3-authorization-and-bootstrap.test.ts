@@ -29,6 +29,7 @@ vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
+    userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     user: {
       findUnique: vi.fn(),
     },

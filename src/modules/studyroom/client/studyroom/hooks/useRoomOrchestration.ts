@@ -141,14 +141,16 @@ export function useRoomOrchestration({
       }
     });
 
+    // The address of a room can change while its page is open, its id cannot.
+    const address = bootstrapRef.current?.room?.id ?? roomSlug;
     try {
       // 1. Fetch Room Bootstrap (private-room invite links carry ?invite=)
       const inviteCode = readInviteCode();
       let bootstrapData: RoomBootstrapResponse;
       try {
         bootstrapData = inviteCode
-          ? await studyRoomRepository.getBootstrap(roomSlug, inviteCode)
-          : await studyRoomRepository.getBootstrap(roomSlug);
+          ? await studyRoomRepository.getBootstrap(address, inviteCode)
+          : await studyRoomRepository.getBootstrap(address);
       } catch (bootErr: unknown) {
         if (currentRunId !== runIdRef.current) return;
         const err = bootErr as { status?: number; data?: { error?: string }; message?: string };
@@ -188,7 +190,7 @@ export function useRoomOrchestration({
       if (currentRunId !== runIdRef.current) return;
 
       generationRef.current = joinResult.generation;
-      const joinedBootstrap = await studyRoomRepository.getBootstrap(roomSlug);
+      const joinedBootstrap = await studyRoomRepository.getBootstrap(address);
       if (currentRunId !== runIdRef.current) return;
       if (!joinedBootstrap.viewer.isJoined || !joinedBootstrap.capabilities.canJoin) {
         setState('denied');
@@ -343,7 +345,7 @@ export function useRoomOrchestration({
     if (!roomSlug) return;
     const run = runIdRef.current;
     try {
-      const data = await studyRoomRepository.getBootstrap(roomSlug);
+      const data = await studyRoomRepository.getBootstrap(bootstrapRef.current?.room?.id ?? roomSlug);
       if (run !== runIdRef.current) return;
       if (!data.viewer.isJoined || !data.capabilities.canJoin) setState('denied');
       setBootstrap(data);
@@ -353,6 +355,13 @@ export function useRoomOrchestration({
       if (run === runIdRef.current && [401,403,404].includes((cause as {status:number}).status)) { setBootstrap(null); bootstrapRef.current=null; setState('denied'); }
     }
   }, [roomSlug]);
+
+  // After a new link the address bar shows it, so that a reload still finds the room.
+  const currentSlug = bootstrap?.room?.slug;
+  useEffect(() => {
+    const { pathname, search } = window.location;
+    if (currentSlug && currentSlug !== roomSlug && pathname === `/studyroom/${roomSlug}`) window.history.replaceState(window.history.state, '', `/studyroom/${currentSlug}${search}`);
+  }, [currentSlug, roomSlug]);
 
   // Realtime room events and cursor catchup
   const cursorRef = useRef<number>(0);

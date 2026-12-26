@@ -18,6 +18,7 @@ let mockDeliveries: any[] = [];
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
   return {
     prisma: {
+      userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
       studyRoom: {
               findUniqueOrThrow: vi.fn(async ({where}:any)=>mockRooms.find(r=>r.id===where.id)),
         findUnique: vi.fn(async ({ where }: any) => {

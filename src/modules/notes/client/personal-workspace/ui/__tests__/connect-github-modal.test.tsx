@@ -71,6 +71,18 @@ describe('ConnectGitHubModal', () => {
     });
   });
 
+  it('stays connected when the server could not disconnect', async () => {
+    const onDisconnected = vi.fn();
+    const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({ ok: false, error: 'GitHub is still connected.' }) });
+    render(<ConnectGitHubModal isOpen onClose={vi.fn()} isConnected initialRepo="octocat/connected-repo" onDisconnected={onDisconnected} fetchFn={mockFetch} />);
+    fireEvent.click(screen.getByTestId('btn-disconnect'));
+    fireEvent.click(screen.getByTestId('btn-disconnect-confirm'));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    await waitFor(() => expect((screen.getByTestId('btn-close') as HTMLButtonElement).disabled).toBe(false));
+    expect(onDisconnected).not.toHaveBeenCalled();
+    expect(screen.getByTestId('connected-banner')).toBeDefined();
+  });
+
   it('allows canceling disconnect confirmation', () => {
     const mockFetch = vi.fn();
 

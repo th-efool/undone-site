@@ -23,6 +23,17 @@ export function clampWatched({ sec, pos, back, backAt }: Watched, total: number)
   return Object.fromEntries(Object.entries(clamped).filter(([, value]) => value !== undefined));
 }
 
+/** Nobody learns more than an hour in an hour. A finish always counts; only the seconds that cannot have passed do not. */
+export const MOST_SECONDS = 3600;
+export function withinTime<T extends { sec?: number }>(pieces: T[], left: number): T[] {
+  return pieces.map((piece) => {
+    if (piece.sec === undefined) return piece;
+    const sec = Math.min(piece.sec, left);
+    left -= sec;
+    return { ...piece, sec };
+  });
+}
+
 const id = z.union([z.string(), z.number()]).transform((value) => String(value).trim()).refine((value) => value.length >= 1 && value.length <= 128);
 
 /** Pieces left before the end. They ride along with the player's sign of life, so anything wrong with them only drops them. */

@@ -13,6 +13,7 @@ import {
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import RoomInvitePanel from './RoomInvitePanel';
 import { parseTags } from '../utils/parseTags';
+import { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 import { Sheet } from './Sheet';
 import ui from './ui.module.css';
 import styles from './RoomSettingsModal.module.css';
@@ -57,6 +58,9 @@ const LIFECYCLE: Record<RoomStatus, readonly { action: LifecycleAction; label: s
   ],
   ARCHIVED: [{ action: 'RESTORE', label: 'Restore room' }],
 };
+
+/** How far a room is open. */
+const REACH: Record<RoomListing, number> = { PRIVATE: 0, UNLISTED: 1, LISTED: 2 };
 
 /** 'ROOM_SETTINGS_UPDATED' reads as 'Room settings updated'. */
 function readable(action: string): string {
@@ -152,18 +156,17 @@ export function RoomSettingsModal({
   const actionFailure = errorMessage && errorMessage !== 'Room title cannot be empty.' ? errorMessage : null;
   useFailureToast(actionFailure, 'Could not confirm the room change. Your form is kept; check the current room state.', 'RoomSettings');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [asking, setAsking] = useState<Omit<ConfirmDialogProps, 'onClose'> | null>(null);
 
   // Load controllers
   const loadControllers = useCallback(async () => {
     setLoadingControllers(true);
     try {
       const res = await fetch(`/api/studyroom/${room.slug}/controllers`);
-      if (res.ok) {
-        const data = await res.json();
-        setControllers(data.controllers || []);
-      }
+      if (!res.ok) throw new Error();
+      setControllers(await res.json());
     } catch {
-      // Ignored
+      setErrorMessage('The list of helpers could not be loaded.');
     } finally {
       setLoadingControllers(false);
     }
@@ -211,6 +214,19 @@ export function RoomSettingsModal({
     ...(isOwner ? [{ id: 'transfer' as const, label: 'Owner' }] : []),
     { id: 'audit', label: 'History' },
   ];
+
+  const requestSave = () => {
+    if (REACH[listing] <= REACH[room.listing]) return void handleSaveSettings();
+    setAsking({
+      title: 'Let more people in?', text: 'Everybody who comes in can read what was written in the chat so far.', action: 'Open it up',
+      onConfirm: () => void handleSaveSettings(),
+    });
+  };
+
+  const requestLifecycle = (action: LifecycleAction) => {
+    if (action !== 'CLOSE') return void handleLifecycleAction(action);
+    setAsking({ title: 'Close this room?', text: 'Everybody inside has to leave. You can open it again.', action: 'Close room', danger: true, onConfirm: () => void handleLifecycleAction(action) });
+  };
 
   const handleSaveSettings = async () => {
     setErrorMessage(null);
@@ -316,7 +332,8 @@ export function RoomSettingsModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to assign controller');
 
-      setSuccessMessage(`${nameOf(target)} is now a ${newControllerRole.toLowerCase()}.`);
+      const helps = controllers.some((c) => c.userId === target && !c.asked);
+      setSuccessMessage(helps ? `${nameOf(target)} is now a ${newControllerRole.toLowerCase()}.` : `Asked ${nameOf(target)}. They need to say yes.`);
       setNewControllerUserId('');
       void loadControllers();
     } catch (err: unknown) {
@@ -408,7 +425,7 @@ export function RoomSettingsModal({
           <button
             type="button"
             className={ui.primary}
-            onClick={() => void handleSaveSettings()}
+            onClick={requestSave}
             disabled={isSubmitting || isLifecycleLoading}
           >
             {isSubmitting ? 'Saving' : 'Save'}
@@ -471,7 +488,10 @@ export function RoomSettingsModal({
               <option value="PRIVATE">Invited people only</option>
             </select>
           </label>
-          {room.listing === 'PRIVATE' && listing === 'PRIVATE' && <RoomInvitePanel roomSlug={room.slug} />}
+          {room.listing === listing && listing !== 'LISTED' && (
+            <RoomInvitePanel key={listing} roomSlug={room.slug} onReset={() => onUpdated?.({ revision: currentRevision })} />
+          )}
+          {room.listing !== listing && listing === 'UNLISTED' && <p className={ui.note}>The room gets a new link. The old one stops working.</p>}
           <label className={ui.field}>
             What is it for?
             <textarea
@@ -527,7 +547,7 @@ export function RoomSettingsModal({
                   key={action}
                   type="button"
                   className={danger ? ui.danger : ui.secondary}
-                  onClick={() => void handleLifecycleAction(action)}
+                  onClick={() => requestLifecycle(action)}
                   disabled={isLifecycleLoading || isSubmitting}
                 >
                   {label}
@@ -552,11 +572,11 @@ export function RoomSettingsModal({
                   <li key={c.userId} className={ui.row}>
                     <span className={ui.rowMain}>
                       {c.name || c.username || c.userId}
-                      <small>{c.role === 'MODERATOR' ? 'Moderator' : 'Host'}</small>
+                      <small>{c.role === 'MODERATOR' ? 'Moderator' : 'Host'}{c.asked && ', has not said yes yet'}</small>
                     </span>
                     {isOwner && (
                       <button type="button" className={ui.text} onClick={() => void handleRevokeController(c.userId)}>
-                        Remove role
+                        {c.asked ? 'Take it back' : 'Remove role'}
                       </button>
                     )}
                   </li>
@@ -590,7 +610,7 @@ export function RoomSettingsModal({
                 onClick={() => void handleAssignController()}
                 disabled={!newControllerUserId.trim() || isSubmitting}
               >
-                Give role
+                Ask
               </button>
             </div>
           </div>
@@ -643,6 +663,7 @@ export function RoomSettingsModal({
             ))}
           </ul>
         ))}
+      {asking && <ConfirmDialog {...asking} onClose={() => setAsking(null)} />}
     </Sheet>
   );
 }

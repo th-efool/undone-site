@@ -30,7 +30,7 @@ const bite = { cohortId: 'rust', cohort: 'Real Rust Cohort', title: 'Owning thin
 describe('GET /api/explore', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    db.queryRaw.mockResolvedValueOnce([{ id: 'rust', lessons: 10, seconds: 5400, youtube: true, video: 'aircAruvnKk' }]).mockResolvedValueOnce([{ id: 'rust', faces: ['/a.png'] }]).mockResolvedValue([bite]);
+    db.queryRaw.mockResolvedValueOnce([{ id: 'rust', lessons: 10, seconds: 5400, youtube: true, video: 'aircAruvnKk' }]).mockResolvedValue([bite]);
   });
 
   it('returns only real public cohorts, newest first, with real lengths', async () => {
@@ -54,12 +54,11 @@ describe('GET /api/explore', () => {
       minutes: 90,
       youtube: true,
       video: 'aircAruvnKk',
-      faces: ['/a.png'],
       creator: { name: 'Ferris', image: null },
       publishedAt: '2026-12-15T10:00:00.000Z',
     });
     expect(cohorts[0].blurb).toHaveLength(180);
-    expect(cohorts[1]).toMatchObject({ creator: null, cover: null, lessons: 0, minutes: null, faces: [], youtube: false, video: null, publishedAt: '2026-12-01T10:00:00.000Z' });
+    expect(cohorts[1]).toMatchObject({ creator: null, cover: null, lessons: 0, minutes: null, youtube: false, video: null, publishedAt: '2026-12-01T10:00:00.000Z' });
   });
 
   it('returns an empty list, never invented cohorts, when nothing is public', async () => {

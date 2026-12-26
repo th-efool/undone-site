@@ -89,6 +89,13 @@ export function useNotes() {
     });
   }, [userId]);
 
+  const bringOver = useCallback(async () => {
+    if (!userId) return;
+    await pendingSaveRef.current?.();
+    await notesRepository.bringOver(userId);
+    await reload();
+  }, [userId, reload]);
+
   useEffect(() => {
     if (!sessionReady) return;
     let active = true;
@@ -479,6 +486,7 @@ export function useNotes() {
     toast,
     setToast,
     undo,
+    bringOver,
     syncStatus,
     actions,
   };

@@ -64,6 +64,7 @@ export interface RemotePullState {
 
 export interface RemotePullResponse {
   ok?: boolean;
+  repoFullName?: string;
   commitSha?: string | null;
   manifest?: WorkspaceManifest | null;
   remoteCommitSha?: string;
@@ -108,6 +109,7 @@ export interface IWorkspaceSyncRepository {
   applyRemoteSnapshot(
     snapshot: Required<RemotePullState>,
     remoteCommitSha: string | null,
+    repoFullName?: string,
   ): Promise<RecoverableRecordConflict[]>;
   getSyncSnapshot(): Promise<{
     notebooks: NotebookRecord[];
@@ -288,6 +290,7 @@ export class SyncCoordinator {
   private verifyRemotePullData(data: RemotePullResponse): {
     snapshot: Required<RemotePullState>;
     commitSha: string | null;
+    repoFullName?: string;
     hasManifest: boolean;
   } {
     const notebooks = data.notebooks;
@@ -373,6 +376,7 @@ export class SyncCoordinator {
     return {
       snapshot: { notebooks, notes, assets, schedules },
       commitSha: data.commitSha ?? null,
+      repoFullName: data.repoFullName,
       hasManifest: Boolean(manifest),
     };
   }
@@ -403,7 +407,7 @@ export class SyncCoordinator {
       return this.lastRemoteCommitSha;
     }
 
-    await this.repo.applyRemoteSnapshot(verified.snapshot, verified.commitSha);
+    await this.repo.applyRemoteSnapshot(verified.snapshot, verified.commitSha, verified.repoFullName);
     this.lastPulledSnapshot = verified.snapshot;
     this.lastRemoteCommitSha = verified.commitSha;
     this.appliedSnapshotSha = verified.commitSha;

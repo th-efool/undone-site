@@ -30,6 +30,6 @@ describe('StudyRoomPage Component', () => {
     const { container } = render(<QueryClientProvider client={new QueryClient()}><StudyRoomPage /></QueryClientProvider>);
     const main = container.querySelector('main');
     expect(main).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Study rooms' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Find your quiet corner.' })).toBeTruthy();
   });
 });

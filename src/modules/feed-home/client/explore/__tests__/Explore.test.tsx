@@ -8,7 +8,7 @@ import { Explore } from '../Explore';
 const DAY = 86_400_000;
 const cohort = (id: string, title: string, daysAgo: number, over: Partial<ExploreCohort> = {}): ExploreCohort => ({
   id, title, subtitle: `About ${title}`, blurb: null, cover: null, difficulty: 'BEGINNER', primaryTopic: null,
-  categories: [], tags: [], creator: { name: 'Ada', image: null }, learners: 3, faces: ['/ada.png'], youtube: true, video: null, lessons: 4, minutes: 44,
+  categories: [], tags: [], creator: { name: 'Ada', image: null }, learners: 3, youtube: true, video: null, lessons: 4, minutes: 44,
   publishedAt: new Date(Date.now() - daysAgo * DAY).toISOString(), ...over,
 });
 const cohorts = [
@@ -45,13 +45,12 @@ describe('Explore', () => {
     const cards = within(region(/just pulled in/i)).getAllByRole('link');
     expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/cohort/robots', '/cohort/piano', '/cohort/algebra']);
     expect(cards[0].textContent).toBe('yesterday44 minAI agentsImported from YouTube3 learners');
-    expect(cards[0].querySelector('img[src="/ada.png"]')).toBeTruthy();
   });
 
-  it('gives learners without a photo one of the app avatars', () => {
+  it('draws learners as app avatars, never with their own photos', () => {
     show({ initial: { cohorts, bites } });
     const faces = [...within(region(/just pulled in/i)).getAllByRole('link')[0].querySelectorAll('img[width="28"]')];
-    expect(faces.map((face) => face.getAttribute('src')!.replace(/\w\.webp$/, ''))).toEqual(['/ada.png', '/mock/avatars/', '/mock/avatars/']);
+    expect(faces.map((face) => face.getAttribute('src')!.replace(/\w\.webp$/, ''))).toEqual(['/mock/avatars/', '/mock/avatars/', '/mock/avatars/']);
   });
 
   it('opens the prompt bar with the side quest filled in', () => {

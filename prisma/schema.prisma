@@ -537,6 +537,8 @@ model Cohort {
 
   /// The reusable link of an INVITE_ONLY cohort (/invite/<code>). Null: no link, nobody new can join.
   inviteCode String? @unique
+  /// When that link stops working. Null: never.
+  inviteExpiresAt DateTime?
 
   sharedNotes SharedNoteCohort[]
 

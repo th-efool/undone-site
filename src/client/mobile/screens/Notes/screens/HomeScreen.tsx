@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CloudAlert, CloudCheck, CloudOff, CloudUpload, Plus, Star, Trash2 } from 'lucide-react';
 import type { NotesSyncStatus, UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { WorkspaceSyncControl } from '@/src/modules/notes/client/notes/components/WorkspaceSyncControl';
+import { NotesFromBefore } from '@/src/modules/notes/client/notes/components/NotesFromBefore/NotesFromBefore';
 import { sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
 import { CreateSheet, type CreateKind } from '../components/CreateSheet';
 import { NotePreview } from '@/src/modules/notes/client/notes/components/NotePreview/NotePreview';
@@ -133,6 +134,7 @@ export function HomeScreen({ notes, active, onOpenList, onOpenNote, onNoteOption
                 </button>
               ))}
             </div>
+            <NotesFromBefore notes={notes} />
             {recent && (
               <section className={styles.section}>
                 <h2>Continue writing</h2>

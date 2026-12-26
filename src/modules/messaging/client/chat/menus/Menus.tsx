@@ -133,8 +133,8 @@ function MemberMenu({ at, chat, member, onClose }: { at: MenuSpot; chat: ChatRow
     message: { label: 'Message', icon: MessageCircle, onPick: () => void tell(chatStore.openWith({ userId: person.id })) },
     profile: { label: 'Profile', icon: UserRound, onPick: () => router.push(pageOf(person)) },
     admin: { label: 'Make admin', icon: Shield, onPick: () => void tell(chatStore.group(chat.id, { action: 'role', userId: person.id, role: 'ADMIN' })) },
-    member: { label: 'Not an admin any more', icon: ShieldOff, onPick: () => void tell(chatStore.group(chat.id, { action: 'role', userId: person.id, role: 'MEMBER' })) },
-    owner: { label: 'Make owner…', icon: Crown, onPick: () => ui.show({ kind: 'owner', chat, member }) },
+    member: { label: person.id === me ? 'Stop being an admin' : 'Not an admin any more', icon: ShieldOff, onPick: () => void tell(chatStore.group(chat.id, { action: 'role', userId: person.id, role: 'MEMBER' })) },
+    owner: { label: 'Ask to be owner…', icon: Crown, onPick: () => ui.show({ kind: 'owner', chat, member }) },
     remove: { label: 'Remove…', icon: UserMinus, danger: true, onPick: () => ui.show({ kind: 'remove', chat, member }) },
   };
   const items = useItems(memberItems(member, role, me, guest, chat.kind), known);

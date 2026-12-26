@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import {
@@ -6,6 +7,7 @@ import {
   type ArchivePage, type MySharing, type NoteKind, type SentContent, type SharedBody, type SharedHead, type SharedNoteView, type SharedOwner, type SharedState, type contentSchema,
 } from '@/src/modules/notes/shared/sharing';
 import type { z } from 'zod';
+import { tell } from '@/src/modules/social/server/people';
 import { contents } from './contents';
 
 type Tx = Prisma.TransactionClient;
@@ -86,9 +88,9 @@ export async function mySharing(me: Reader): Promise<MySharing> {
   const notes = await prisma.sharedNote.findMany({ where: { ownerId: me.id }, include: stateInclude });
   // One I left still has my notes: it stays on the list so I can take them back.
   const still = notes.flatMap((note) => toState(note).cohorts);
-  const cohorts = await prisma.cohort.findMany({ where: { OR: [{ creatorId: me.id, isPublished: true }, { members: { some: { userId: me.id } } }, { id: { in: still } }] }, select: { id: true, title: true }, orderBy: { title: 'asc' } });
+  const cohorts = await prisma.cohort.findMany({ where: { OR: [{ creatorId: me.id, isPublished: true }, { members: { some: { userId: me.id } } }, { id: { in: still } }] }, select: { id: true, title: true, visibility: true }, orderBy: { title: 'asc' } });
   const about = await contents.about(notes.map(({ id }) => id));
-  return { notes: notes.map((note) => toState(note, about.get(note.id)?.editedAt)), cohorts };
+  return { notes: notes.map((note) => toState(note, about.get(note.id)?.editedAt)), cohorts: cohorts.map(({ id, title, visibility }) => ({ id, title, public: visibility === 'PUBLIC' })) };
 }
 
 /** Gives a note its address. Nobody else can read it before `setAudience`. */
@@ -123,6 +125,14 @@ async function settle(tx: Tx, id: string): Promise<SharedState | null> {
   // A note that was taken down somewhere keeps its row: its owner cannot put it back there.
   if (!state.hidden.length) await tx.sharedNote.delete({ where: { id } });
   return state.hidden.length ? state : null;
+}
+
+/** Gives the note another address. Its cohorts and saves follow it in the database. */
+async function readdress(tx: Tx, id: string): Promise<string> {
+  const next = randomUUID().replaceAll('-', '');
+  await tx.sharedNote.update({ where: { id }, data: { id: next } });
+  await contents.move(id, next);
+  return next;
 }
 
 /** The note as it is now. Only a copy made from the newest version is taken. */
@@ -176,9 +186,11 @@ export async function setAudience(me: Reader, id: string, { open, cohorts }: { o
       await tx.sharedNoteCohort.deleteMany({ where: { sharedNoteId: id, hiddenAt: null, cohortId: { notIn: cohorts } } });
       await tx.sharedNoteCohort.createMany({ data: added.map((cohortId) => ({ sharedNoteId: id, cohortId })) });
     }
-    const state = await settle(tx, id);
+    let state = await settle(tx, id);
+    // The old link stops for good: turned on again, the note gets a new one.
+    if (state && note.open && open === false) state = { ...state, id: await readdress(tx, id) };
     if (state && (state.open || state.cohorts.length)) {
-      const about = (await contents.about([id])).get(id);
+      const about = (await contents.about([state.id])).get(state.id);
       if (!about) throw new SharingError('That didn’t work. Try again.', 409);
       return { ...state, editedAt: about.editedAt.toISOString() };
     }
@@ -219,17 +231,22 @@ export async function listArchives(me: Reader, cohortId: string, { sort, q, mine
 
 /** Its owner takes it back; whoever runs the cohort takes it down for good. */
 export async function takeOut(me: Reader, id: string, cohortId: string): Promise<{ ok: true }> {
-  return prisma.$transaction(async (tx) => {
+  const down = await prisma.$transaction(async (tx) => {
     const note = await hold(tx, id);
     const mine = note?.ownerId === me.id;
     const runs = mine || (await tx.cohort.findFirst({ where: { id: cohortId, OR: [{ creatorId: me.id }, { members: { some: { userId: me.id, role: { in: ['CREATOR', 'MODERATOR'] } } } }] }, select: { id: true } }));
     if (!note || !runs) throw new SharingError(GONE, 404);
     const row = { sharedNoteId: id, cohortId, hiddenAt: null };
     if (mine) await tx.sharedNoteCohort.deleteMany({ where: row });
-    else await tx.sharedNoteCohort.updateMany({ where: row, data: { hiddenAt: new Date() } });
+    const { count } = mine ? { count: 0 } : await tx.sharedNoteCohort.updateMany({ where: row, data: { hiddenAt: new Date() } });
     await settle(tx, id);
-    return { ok: true };
+    return count ? { ownerId: note.ownerId, title: note.title } : null;
   }, HELD);
+  if (down) {
+    const cohort = await prisma.cohort.findUnique({ where: { id: cohortId }, select: { title: true } });
+    await tell(down.ownerId, { type: 'note_taken_down', title: `Your note was taken down${cohort ? ` from ${cohort.title}` : ''}`, body: `${down.title ? `“${down.title}”` : 'It'} is still in your Notes.`, ref: '/notes' });
+  }
+  return { ok: true };
 }
 
 /** Somebody took a copy. A person counts once, its owner never. */

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { encode } from 'next-auth/jwt';
-import { configureRequestOriginAuth } from '../auth.environment';
+import { authSecret, configureRequestOriginAuth } from '../auth.environment';
 import { getGuestAccount, isSharedGuestAccount } from '../guestAccount';
 
 const state = vi.hoisted(() => ({ headers: new Headers(), findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), count: vi.fn() }));
@@ -25,6 +25,12 @@ describe('request-origin auth and database-backed sessions', () => {
     configureRequestOriginAuth(env);
     expect(env).toEqual({ AUTH_SECRET: 'kept', AUTH_GITHUB_ID: 'kept' });
     expect(process.env.AUTH_URL).toBeUndefined(); expect(process.env.NEXTAUTH_URL).toBeUndefined();
+  });
+  it('refuses to run live without a secret, but still builds', () => {
+    expect(authSecret({ NODE_ENV: 'production', AUTH_SECRET: 'kept' })).toBe('kept');
+    expect(() => authSecret({ NODE_ENV: 'production' })).toThrow('AUTH_SECRET');
+    expect(authSecret({ NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' })).toBeTruthy();
+    expect(authSecret({ NODE_ENV: 'development' })).toBeTruthy();
   });
   it.each(['https://undone.one', 'https://www.undone.one', 'https://www.sidequesthq.in', 'http://localhost:3000'])('keeps actual provider callbacks on %s', async origin => {
     const response = await config.handlers.GET(new NextRequest(`${origin}/api/auth/providers`));

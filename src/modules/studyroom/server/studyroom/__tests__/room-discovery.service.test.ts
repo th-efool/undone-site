@@ -7,6 +7,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
+    userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     cohortMember: {
       findMany: vi.fn(),
     },
@@ -182,7 +183,7 @@ describe('roomDiscoveryService', () => {
               {
                 OR: [
                   { ownerId: 'user-me' },
-                  { controllers: { some: { userId: 'user-me' } } },
+                  { controllers: { some: { userId: 'user-me', role: { in: ['HOST', 'MODERATOR'] } } } },
                 ],
               },
             ]),

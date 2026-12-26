@@ -12,6 +12,10 @@ vi.mock('../contents', () => {
     put: async (id: string, content: Stored) => { notes.set(id, content); },
     about: async (ids: string[]) => new Map(ids.flatMap((id) => (notes.has(id) ? [[id, notes.get(id)!] as const] : []))),
     preview: async (id: string) => (notes.get(id)?.preview ? { bytes: notes.get(id)!.preview!, type: notes.get(id)!.previewType! } : null),
+    move: async (id: string, next: string) => {
+      if (notes.has(id)) { notes.set(next, notes.get(id)!); notes.delete(id); }
+      for (const [name, picture] of [...store.pictures]) if (name.startsWith(`${id}/`)) { store.pictures.delete(name); store.pictures.set(`${next}/${name.split('/')[1]}`, picture); }
+    },
     drop: async (id: string) => { notes.delete(id); await contents.keepPictures(id, []); },
     pictures: async (id: string) => [...store.pictures].filter(([name]) => name.startsWith(`${id}/`)).map(([name, { type, bytes }]) => ({ hash: name.split('/')[1], type, bytes: bytes.length })),
     putPicture: async (id: string, hash: string, type: string, bytes: Buffer) => { store.pictures.set(`${id}/${hash}`, { type, bytes }); },
@@ -90,8 +94,30 @@ it('keeps the link and the cohorts apart', async () => {
   const id = await shared({ open: true, cohorts: ['club'] });
   const { note } = await share.setAudience(people.maya, id, { open: false });
   expect(note).toMatchObject({ open: false, cohorts: ['club'] });
-  expect((await share.readShared(people.sam, id))).not.toBeNull();
+  expect((await share.readShared(people.sam, note!.id))).not.toBeNull();
   await expect(shared({ cohorts: ['club'] }, 'n9', 'Mine', people.lena)).rejects.toMatchObject({ status: 403 });
+});
+
+it('gets a new link when it is switched on again, and keeps its cohort, saves and pictures', async () => {
+  const id = await shared({ open: true, cohorts: ['club'] });
+  await share.addPicture(people.maya, id, HASH, PNG);
+  await share.countSave(people.sam, id);
+  const { note } = await share.setAudience(people.maya, id, { open: false });
+  expect(note!.id).not.toBe(id);
+  const again = await share.setAudience(people.maya, note!.id, { open: true });
+  expect(again.note!.id).toBe(note!.id);
+  expect(await share.readShared(null, id)).toBeNull();
+  expect(await share.readShared(null, note!.id)).toMatchObject({ title: 'Plan', pictures: { [HASH]: 'image/png' } });
+  expect((await list())!.notes).toMatchObject([{ id: note!.id, saves: 1 }]);
+});
+
+it('gets a new link after a take-down too', async () => {
+  const id = await shared({ open: true, cohorts: ['club'] });
+  await share.takeOut(people.nora, id, 'club');
+  const { note } = await share.setAudience(people.maya, id, { open: false });
+  expect(note!.id).not.toBe(id);
+  expect(await shared({ open: true })).toBe(note!.id);
+  expect(await share.readShared(null, id)).toBeNull();
 });
 
 it('never takes an older note over a newer one', async () => {
@@ -106,6 +132,9 @@ it('taken down stays down there, for its owner too', async () => {
   const id = await shared({ open: true, cohorts: ['club'] });
   await expect(share.takeOut(people.sam, id, 'club')).rejects.toMatchObject({ status: 404 });
   await share.takeOut(people.nora, id, 'club');
+  await share.takeOut(people.nora, id, 'club');
+  expect(await prisma.notification.findMany({ where: { userId: 'maya' }, select: { type: true, title: true, body: true, entityId: true, actorId: true } }))
+    .toEqual([{ type: 'note_taken_down', title: 'Your note was taken down from Paper club', body: '“Plan” is still in your Notes.', entityId: '/notes', actorId: null }]);
   expect((await list())!.total).toBe(0);
   await share.setAudience(people.maya, id, { cohorts: ['club'], open: false });
   expect(await share.readShared(people.sam, id)).toBeNull();
@@ -171,5 +200,7 @@ it('names an untitled note after its first words, and never keeps what was erase
 it('still lets somebody who left a cohort take their note back', async () => {
   await shared({ cohorts: ['club'] });
   await prisma.cohortMember.deleteMany({ where: { userId: 'maya' } });
-  expect((await share.mySharing(people.maya)).cohorts).toEqual([{ id: 'club', title: 'Paper club' }]);
+  expect((await share.mySharing(people.maya)).cohorts).toEqual([{ id: 'club', title: 'Paper club', public: true }]);
+  await prisma.cohort.update({ where: { id: 'club' }, data: { visibility: 'PRIVATE' } });
+  expect((await share.mySharing(people.maya)).cohorts[0].public).toBe(false);
 });

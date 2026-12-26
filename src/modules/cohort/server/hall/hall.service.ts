@@ -4,7 +4,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkProgress';
 import { SHARED_GUEST_EMAILS } from '@/src/server/infrastructure/auth/guestAccount';
-import { readPrivacy } from '@/src/modules/social/shared/people';
+import { maySee, readPrivacy } from '@/src/modules/social/shared/people';
 import { addDays, dayIn, streakNow } from '@/src/modules/social/shared/rules';
 import { FIELDS, type Champions, type Field, type Hall, type HallPerson } from '@/src/modules/cohort/shared/hall';
 import { heroes, learned, monthEnd, perDay, podium, rank, sum, type Got, type Hour, type Ranked } from './rank';
@@ -81,16 +81,21 @@ async function makeBoard(cohortId: string): Promise<Board> {
 /** One look at everybody's progress an hour, however many people open the page. */
 const boardOf = (cohortId: string) => unstable_cache(() => makeBoard(cohortId), ['cohort-hall', cohortId], { revalidate: 3600 })();
 
-/** Everybody of these who is still in the cohort and may be shown to this viewer. `time`: they do not keep the days they learn to themselves. */
+/** Everybody of these who is still in the cohort and may be shown to this viewer. `time`: this viewer may see the days they learn. */
 async function shown(userId: string, cohortId: string, ids: string[]): Promise<Map<string, HallPerson & { time: boolean }>> {
   if (!ids.length) return new Map();
-  const rows = await prisma.$queryRaw<(HallPerson & { privacy: unknown })[]>`
-    SELECT u.id, COALESCE(NULLIF(SPLIT_PART(TRIM(u.name), ' ', 1), ''), u.username, 'Somebody') AS name, u.username, u.image, p.privacy
+  const rows = await prisma.$queryRaw<(HallPerson & { privacy: unknown; following: boolean; followed: boolean })[]>`
+    SELECT u.id, COALESCE(NULLIF(SPLIT_PART(TRIM(u.name), ' ', 1), ''), u.username, 'Somebody') AS name, u.username, u.image, p.privacy,
+      EXISTS (SELECT 1 FROM follows f WHERE f."followerId" = ${userId} AND f."followeeId" = u.id AND f."acceptedAt" IS NOT NULL) AS following,
+      EXISTS (SELECT 1 FROM follows f WHERE f."followeeId" = ${userId} AND f."followerId" = u.id AND f."acceptedAt" IS NOT NULL) AS followed
     FROM users u LEFT JOIN social_profiles p ON p."userId" = u.id
     WHERE u.id = ANY(${ids}) AND COALESCE(u.email, '') <> ALL(${[...SHARED_GUEST_EMAILS]})
       AND (EXISTS (SELECT 1 FROM cohort_members m WHERE m."cohortId" = ${cohortId} AND m."userId" = u.id) OR EXISTS (SELECT 1 FROM cohorts c WHERE c.id = ${cohortId} AND c."creatorId" = u.id))
       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b."blockerId" = u.id AND b."blockedId" = ${userId}) OR (b."blockedId" = u.id AND b."blockerId" = ${userId}))`;
-  return new Map(rows.map(({ privacy, ...person }) => [person.id, { ...person, time: person.id === userId || ['everyone', 'followers'].includes(readPrivacy(privacy).days) }]));
+  return new Map(rows.map(({ privacy, following, followed, ...person }) => {
+    const tie = person.id === userId ? 'me' : !following ? 'none' : followed ? 'friends' : 'following';
+    return [person.id, { ...person, time: maySee(tie, readPrivacy(privacy).days) }];
+  }));
 }
 
 async function togetherIn(cohortId: string, month: string): Promise<NonNullable<Hall['together']>> {
@@ -133,7 +138,7 @@ export async function hallOf(userId: string, cohortId: string): Promise<Hall> {
   return {
     month, ever,
     hero: hero ? { person: named(hero.id), minutes: hero.count } : null,
-    legends: legends.filter((legend) => people.has(legend.userId)).map((legend) => ({ person: named(legend.userId), at: legend.createdAt.toISOString() })),
+    legends: legends.filter((legend) => people.get(legend.userId)?.time).map((legend) => ({ person: named(legend.userId), at: legend.createdAt.toISOString() })),
     together: month || ever.length ? null : await togetherIn(cohortId, now),
     you: { minutes, streak: profile ? streakNow(profile, dayIn(zone)) : 0, saves: sum(mySaves, mine).get(userId) ?? 0 },
   };

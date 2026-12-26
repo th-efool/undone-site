@@ -1,5 +1,6 @@
 ﻿import { NextRequest } from 'next/server';
 import { openWebSource, webSourceUrl } from '@/src/modules/cohort-builder/server/cohort-creation/materials/web-fetch';
+import { tooMany } from '../limit';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 export const runtime = 'nodejs';
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     return Response.json({ error: err.message || 'Invalid or restricted URL' }, { status: 400 });
   }
+
+  const limited = await tooMany(request, 'lookup');
+  if (limited) return limited;
 
   const host = targetUrl.hostname.toLowerCase();
   const isNotion = host.includes('notion.so') || host.includes('notion.site');

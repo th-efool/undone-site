@@ -54,6 +54,15 @@ async function syncWithRetry(
   throw lastError;
 }
 
+/** A change the server says no to, in its own words: trying again will not help. */
+export class SaveRefused extends Error {}
+
+async function assertSaved(response: Response) {
+  if (response.ok) return;
+  const said = response.status === 403 ? (await response.json().catch(() => null))?.error : null;
+  throw said ? new SaveRefused(said) : new Error(`Could not save: HTTP ${response.status}`);
+}
+
 export function useHome(props?: { 
   activeCohorts?: ActiveCohort[];
   continueLater?: PausedCohort[];
@@ -258,9 +267,7 @@ export function useHome(props?: {
               pausedReason,
             }),
           });
-          if (!response.ok) {
-            throw new Error(`Could not save cohort pause: HTTP ${response.status}`);
-          }
+          await assertSaved(response);
           if (userGenerationRef.current === currentGen && prevUserIdRef.current === currentUid) {
             setSyncError(null);
             router?.refresh();
@@ -302,9 +309,7 @@ export function useHome(props?: {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ operation: 'resume', cohortId: cleanId, isPaused: false, pausedUntil: null }),
           });
-          if (!response.ok) {
-            throw new Error(`Could not save cohort resume: HTTP ${response.status}`);
-          }
+          await assertSaved(response);
           if (userGenerationRef.current === currentGen && prevUserIdRef.current === currentUid) {
             setSyncError(null);
             router?.refresh();
@@ -355,7 +360,7 @@ export function useHome(props?: {
               orderStyle: settings.orderStyle,
             }),
           });
-          if (!response.ok) throw new Error(`Could not save learning settings: HTTP ${response.status}`);
+          await assertSaved(response);
           if (userGenerationRef.current === currentGen && prevUserIdRef.current === currentUid) {
             setSyncError(null);
             router?.refresh();
@@ -391,7 +396,7 @@ export function useHome(props?: {
         // 2. Background sync
         try {
           const response = await syncWithRetry('/api/cohort/' + encodeURIComponent(cohortId) + '/join', { method: 'DELETE' });
-          if (!response.ok) throw new Error(`Could not remove subscription: HTTP ${response.status}`);
+          await assertSaved(response);
           if (userGenerationRef.current === currentGen && prevUserIdRef.current === currentUid) {
             setSyncError(null);
             router?.refresh();

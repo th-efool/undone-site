@@ -5,10 +5,10 @@ import type { CohortStanding } from '@/src/modules/cohort/shared/standing';
 import { publishedPieces } from './pieces';
 
 /** The published lessons, with what this person finished in each. Rows of pieces that no longer exist fall out here. */
-async function finishedByLesson(userId: string, cohortId: string) {
+async function finishedByLesson(userId: string | null, cohortId: string) {
   const [lessons, rows] = await Promise.all([
     publishedPieces(cohortId),
-    connectToMongoDB().then(() => UserChunkProgress
+    userId === null ? [] : connectToMongoDB().then(() => UserChunkProgress
       .find({ userId, cohortId, status: 'COMPLETED' }, { _id: 0, chunkId: 1, lessonId: 1, completedAt: 1, lastWatchedAt: 1 })
       .lean().exec()),
   ]);
@@ -19,7 +19,8 @@ async function finishedByLesson(userId: string, cohortId: string) {
   });
 }
 
-export async function cohortStanding(userId: string, cohortId: string): Promise<CohortStanding> {
+/** Null for the shared guest account: what it saved is not one person's. */
+export async function cohortStanding(userId: string | null, cohortId: string): Promise<CohortStanding> {
   const lessons = await finishedByLesson(userId, cohortId);
   let last: { lessonId: string; chunkId: string; at: Date } | null = null;
   for (const { lessonId, pieces } of lessons) {

@@ -43,6 +43,24 @@ export const RESERVED_USERNAMES = new Set([
 /** Prisma compares without case through LIKE, where _ stands for any letter: ma_a would be "taken" by maya. */
 const exactly = (handle: string) => handle.replace(/[\\%_]/g, '\\$&');
 
+/** A name somebody gave up stays theirs this long, so that old links to them do not open a stranger's page. */
+const HELD_DAYS = 90;
+const heldKey = (handle: string, userId = '') => `old-name:${handle.toLowerCase()}:${userId}`;
+
+/** Kept in the table of expiring counters: a name and a date is all there is to remember. */
+async function holdName(handle: string, userId: string) {
+  const expiresAt = new Date(Date.now() + HELD_DAYS * 86_400_000);
+  await prisma.rateLimitBucket.upsert({ where: { key: heldKey(handle, userId) }, update: { expiresAt }, create: { key: heldKey(handle, userId), expiresAt } });
+}
+
+/** Given up by somebody else not long ago. */
+async function isHeld(handle: string, userId?: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<unknown[]>`
+    SELECT 1 FROM rate_limit_buckets
+    WHERE starts_with(key, ${heldKey(handle)}) AND key <> ${heldKey(handle, userId)} AND "expiresAt" > (now() AT TIME ZONE 'UTC') LIMIT 1`;
+  return rows.length > 0;
+}
+
 export class UsernameValidationError extends Error {
   readonly status = 400;
   constructor(message: string) {
@@ -154,7 +172,7 @@ export const usernameService = {
       select: { id: true, username: true },
     });
 
-    if (existing) {
+    if (existing || await isHeld(validation.normalized, excludeUserId)) {
       return {
         available: false,
         valid: true,
@@ -207,6 +225,7 @@ export const usernameService = {
 
     // Persist username
     try {
+      if (currentUser.username) await holdName(currentUser.username, userId);
       return await userRepo.updateUsername(userId, validation.cleanHandle);
     } catch (err: any) {
       if (err.code === 'P2002') {

@@ -3,7 +3,7 @@ export type Channel = 'whatsapp' | 'sms';
 export interface Signup { email: string; phone: string; channel: Channel | '' }
 
 /** The words people agree to under the button. Change the version with the words: it is stored with every sign-up. */
-export const CONSENT = { version: '2026-12-23', text: 'Add a number to hear first. Only early access news.' };
+export const CONSENT = { version: '2026-12-26', text: 'Add your own number to hear first. Only early access news.' };
 
 /** Country and calling code. A code that is not here can be typed into the number with a +. */
 export const DIAL: Record<string, string> = Object.fromEntries(

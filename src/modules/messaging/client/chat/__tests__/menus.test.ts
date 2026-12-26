@@ -96,4 +96,5 @@ describe('member menu', () => {
     expect(memberItems(member('MEMBER'), 'MEMBER', 'maya', false)).toEqual(['message', 'profile']);
   });
   it('has no "Message" for myself', () => { expect(memberItems(member('OWNER'), 'OWNER', 'kai', false)).toEqual(['profile']); });
+  it('lets an admin stop', () => { expect(memberItems(member('ADMIN'), 'ADMIN', 'kai', false)).toEqual(['profile', 'line', 'member']); });
 });

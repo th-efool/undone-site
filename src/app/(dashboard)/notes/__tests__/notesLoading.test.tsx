@@ -48,6 +48,7 @@ function createMockNotesModel(overrides?: Partial<UseNotesResult>): UseNotesResu
   return {
     userId: null,
     guest: false,
+    bringOver: vi.fn(async () => undefined),
     sessionReady: true,
     state: {
       notebooks: [notebook],

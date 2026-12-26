@@ -93,7 +93,7 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
         <>
           <h3 id="share-cohorts">Share with a cohort</h3>
           <ul aria-labelledby="share-cohorts">
-            {cohorts.map(({ id, title }) => {
+            {cohorts.map(({ id, title, public: anybody }) => {
               const down = state?.hidden.includes(id);
               return (
                 <li key={id}>
@@ -101,7 +101,7 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
                     <input type="checkbox" checked={shared.includes(id)} disabled={down || Boolean(asked)}
                       onChange={(event) => void share({ cohorts: event.target.checked ? [...shared, id] : shared.filter((one) => one !== id) })} />
                     <span>{title}</span>
-                    {down && <small>Taken down</small>}
+                    {down ? <small>Taken down</small> : anybody && <small>Anyone can join and read</small>}
                   </label>
                 </li>
               );
@@ -116,6 +116,7 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
         </label>
         {state?.open && !asked && <button type="button" className={styles.copy} onClick={() => void copy(state.id)}>Copy link</button>}
       </div>
+      {ready && <p className={styles.quiet}>They also see what you change later.</p>}
       {left.has(noteId) && <p className={styles.quiet}>Video and sound are left out.</p>}
       {problem && <p className={styles.problem} role="alert">{problem}</p>}
     </div>

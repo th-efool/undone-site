@@ -5,12 +5,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const isDev = process.env.NODE_ENV !== 'production';
-  const forceEnable = process.env.NEXT_PUBLIC_ENABLE_LOGS === '1' || process.env.NEXT_PUBLIC_ENABLE_LOGS === 'true';
-
-  if (!isDev && !forceEnable && url.searchParams.get('token') !== process.env.DEV_LOGS_TOKEN) {
-    return Response.json({ error: 'Dev logs not enabled in this environment' }, { status: 403 });
-  }
+  // No setting opens this on the live site.
+  if (process.env.NODE_ENV === 'production') return Response.json({ error: 'Not found' }, { status: 404 });
 
   if (url.searchParams.get('clear') === '1') {
     devLogger.clear();

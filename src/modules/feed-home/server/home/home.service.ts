@@ -95,7 +95,8 @@ export interface HomeServerPayload {
   progress: HomeProgress;
 }
 
-export async function loadHomeForUser(userId: string): Promise<HomeServerPayload> {
+/** `guest`: the account every visitor shares, whose saved progress and settings belong to nobody. */
+export async function loadHomeForUser(userId: string, guest = false): Promise<HomeServerPayload> {
   const cohortSummarySelect = {
     id: true,
     title: true,
@@ -162,7 +163,7 @@ export async function loadHomeForUser(userId: string): Promise<HomeServerPayload
     })),
   ];
 
-  const [userCohortConfigs, progressMap] = await Promise.all([
+  const [userCohortConfigs, progressMap] = guest ? [[], new Map<string, never>()] : await Promise.all([
     (async () => {
       const { connectToMongoDB } = await import('@/src/server/infrastructure/db/mongodb/client');
       const { UserCohortConfig } = await import('@/src/server/database/mongo/models/UserCohortConfig');

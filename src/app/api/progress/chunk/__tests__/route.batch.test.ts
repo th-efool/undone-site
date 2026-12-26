@@ -16,6 +16,7 @@ const f = vi.hoisted(() => {
     recordProgress: vi.fn(),
     recordProgressBatch: vi.fn(),
     ProgressStorageError,
+    timeLeft: vi.fn(),
     recordLearning: vi.fn(),
   };
 });
@@ -35,6 +36,8 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({
   ProgressStorageError: f.ProgressStorageError,
   ChunkProgressService: {
+    computeStatus: (_was: unknown, _at: number, _total: number, force?: string) => force ?? 'IN_PROGRESS',
+    timeLeft: (...args: unknown[]) => f.timeLeft(...args),
     recordProgress: (...args: unknown[]) => f.recordProgress(...args),
     recordProgressBatch: (...args: unknown[]) => f.recordProgressBatch(...args),
   },
@@ -58,6 +61,7 @@ describe('POST /api/progress/chunk', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     f.auth.mockResolvedValue({ user: { id: 'user-1' } });
+    f.timeLeft.mockResolvedValue({ sec: 3600, total: 3600 });
   });
 
   describe('unauthorized and invalid requests', () => {
@@ -154,11 +158,22 @@ describe('POST /api/progress/chunk', () => {
       expect(f.recordProgress.mock.lastCall![0]).not.toHaveProperty('sec');
     });
 
-    it('counts for the guest account too', async () => {
+    it('answers a guest without keeping it, so nobody else misses the piece', async () => {
       f.auth.mockResolvedValue({ user: { id: 'guest', email: 'guest@undone.com' } });
+      const response = await POST(makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 100, totalSeconds: 100, forceStatus: 'COMPLETED' }));
+      expect(await response.json()).toMatchObject({ success: true, progress: { chunkId: 'c1', status: 'COMPLETED' }, day: null });
+      await POST(makeRequest({ batch: [{ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 100, totalSeconds: 100 }] }));
+      expect(f.recordProgress).not.toHaveBeenCalled();
+      expect(f.recordProgressBatch).not.toHaveBeenCalled();
+      expect(f.recordLearning).not.toHaveBeenCalled();
+    });
+
+    it('counts no more time than has passed', async () => {
+      f.timeLeft.mockResolvedValue({ sec: 40, total: 70 });
       f.recordLearning.mockResolvedValue(null);
-      expect((await finish()).status).toBe(200);
-      expect(f.recordLearning).toHaveBeenCalledWith(expect.objectContaining({ userId: 'guest', pieces: 1 }));
+      await POST(makeRequest({ chunkId: 'c1', lessonId: 'l1', cohortId: 'co1', watchedSeconds: 100, totalSeconds: 100, forceStatus: 'COMPLETED', sec: 100 }));
+      expect(f.recordProgress).toHaveBeenLastCalledWith(expect.objectContaining({ sec: 40, forceStatus: 'COMPLETED' }));
+      expect(f.recordLearning).toHaveBeenCalledWith(expect.objectContaining({ pieces: 1, seconds: 70 }));
     });
   });
 

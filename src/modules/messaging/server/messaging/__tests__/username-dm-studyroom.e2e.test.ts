@@ -84,6 +84,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
       },
       userBlock: {
         findMany: vi.fn(async () => userBlocks),
+        count: vi.fn(async () => userBlocks.length),
         findFirst: vi.fn(async () => null),
       },
       studyRoom: {
@@ -402,6 +403,8 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
       roomOwnershipTransfer: {
         findFirst: vi.fn(async () => null),
       },
+      // Asks for names given up lately: there are none here.
+      $queryRaw: vi.fn(async () => []),
       $transaction: vi.fn(async (cb: any) => {
         if (typeof cb === 'function') {
           return cb((prisma as any));

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { LogOut, UserRound, UserSearch } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
-import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
+import { arrive, leave } from '@/src/client/repositories/deviceData';
 import { HomeSheet } from './HomeSheet';
 import styles from './AccountButton.module.css';
 
@@ -14,11 +14,11 @@ export function AccountButton() {
   const { data: session } = useSession();
   const [imageFailed, setImageFailed] = useState(false);
   const user = session?.user;
+  const userId = user?.id;
+  useEffect(() => { if (userId) arrive(userId); }, [userId]);
 
   const logOut = () => {
-    sessionStorage.removeItem('undone:cohort-intake');
-    homeStorageAdapter.clearUserChoices(user?.id);
-    void signOut({ callbackUrl: '/' });
+    void leave(userId).finally(() => signOut({ callbackUrl: '/' }));
   };
 
   return (

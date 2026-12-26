@@ -34,7 +34,7 @@ export function useMyPage(profile: PersonProfile, start: MyProfileSettings) {
   };
   const save = async (patch: MyProfilePatch) => {
     const before = settings;
-    setSettings({ ...settings, open: patch.open ?? settings.open, privacy: { ...settings.privacy, ...patch.privacy } });
+    setSettings({ ...settings, open: patch.open ?? settings.open, findable: patch.findable ?? settings.findable, privacy: { ...settings.privacy, ...patch.privacy } });
     const worked = await run(async () => {
       setSettings(await peopleApi.save(patch));
       if (patch.name || patch.username) await update({});

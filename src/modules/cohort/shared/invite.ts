@@ -2,6 +2,8 @@ export interface Audience {
   visibility: 'PUBLIC' | 'PRIVATE' | 'INVITE_ONLY';
   /** The end of the invite link, while it is open. */
   code: string | null;
+  /** When that link stops working. Null: never, as with links from before they ended. */
+  until: string | null;
   learners: number;
   /** Made or moderates it, so may open and close the link. */
   runs: boolean;

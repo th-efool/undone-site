@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { Home } from '@/src/modules/feed-home/client/home';
 import { HomeLoading } from '@/src/modules/feed-home/client/home/HomeLoading';
 import { redirect } from 'next/navigation';
@@ -25,8 +26,8 @@ export const metadata: Metadata = {
   },
 };
 
-async function HomeCohortsLoader({ userId, userName }: { userId: string; userName?: string }) {
-  const { activeCohorts, recentlyCompleted, continueLater, progress } = await loadHomeForUser(userId);
+async function HomeCohortsLoader({ userId, guest, userName }: { userId: string; guest: boolean; userName?: string }) {
+  const { activeCohorts, recentlyCompleted, continueLater, progress } = await loadHomeForUser(userId, guest);
   return (
     <Home
       activeCohorts={activeCohorts}
@@ -50,7 +51,7 @@ export default async function home() {
 
   return (
     <Suspense fallback={<HomeLoading />}>
-      <HomeCohortsLoader userId={userId} userName={userName} />
+      <HomeCohortsLoader userId={userId} guest={isSharedGuestAccount(user)} userName={userName} />
     </Suspense>
   );
 }

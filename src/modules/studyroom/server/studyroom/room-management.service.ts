@@ -3,8 +3,11 @@ import { lockRooms, lockUser } from './room-access';
 import { randomUUID } from 'crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { studyroomPolicy, type RoomEntity } from './studyroom.policy';
-import { generateInviteCode, normalizeListing } from './room-invite.service';
+import { inviteCodeMatches, studyroomPolicy, type RoomEntity } from './studyroom.policy';
+import { forgetRemovals, generateInviteCode, generateSecretSlug, normalizeListing } from './room-invite.service';
+import { emitRoomChange } from './room-change';
+import { askedRole } from '@/src/modules/studyroom/shared/studyroom/permissions';
+import { blockedWith } from '@/src/modules/social/server/people';
 import {
   type CreateRoomInput,
   type CreateRoomResponse,
@@ -173,7 +176,8 @@ export const roomManagementService = {
     }
 
     // 4. Generate Slug with Collision Handling
-    const baseSlug = sanitizeSlug(cleanTitle) || 'study-room';
+    const cleanListing = normalizeListing(listing);
+    const baseSlug = cleanListing === 'UNLISTED' ? generateSecretSlug() : sanitizeSlug(cleanTitle) || 'study-room';
     studyroomPolicy.validateRoomSlug(baseSlug);
 
     let targetSlug = baseSlug;
@@ -205,8 +209,8 @@ export const roomManagementService = {
           thumbnail: visualPresetId ? `/images/studyrooms/scenes/${visualPresetId}.webp` : '/images/studyrooms/scenes/lake-lodge.webp',
           ownerId: userId,
           cohortId: effectiveScopeKind === 'COHORT' ? cohortId : null,
-          listing: normalizeListing(listing),
-          inviteCode: normalizeListing(listing) === 'PRIVATE' ? generateInviteCode() : null,
+          listing: cleanListing,
+          inviteCode: cleanListing === 'PRIVATE' ? generateInviteCode() : null,
           capacity,
           rules: rules?.trim() || null,
           tags,
@@ -310,6 +314,11 @@ export const roomManagementService = {
       throw new RoomConflictError();
     }
 
+    const says = (next: string | null | undefined, now: string | null) => next !== undefined && (next?.trim() || null) !== (now || null);
+    if (says(title, room.title) || says(description, room.description) || says(rules, room.rules) || tags?.some((tag) => !room.tags.includes(tag))) {
+      await studyroomPolicy.assertMayWrite(userId);
+    }
+
     // Validation
     if (room.startsAt && listing !== undefined && normalizeListing(listing) !== room.listing) {
       throw new RoomValidationError('Everybody in the cohort can come to this one.');
@@ -332,12 +341,14 @@ export const roomManagementService = {
       const current = await tx.studyRoom.findUniqueOrThrow({ where: { id: room.id } });
       if (current.revision !== expectedRevision || current.ownerId !== room.ownerId) throw new RoomConflictError();
       const nextListing = listing !== undefined ? normalizeListing(listing) : undefined;
+      const turned = nextListing !== undefined && nextListing !== normalizeListing(current.listing) ? nextListing : null;
       const res = await tx.studyRoom.update({
         where: { id: room.id },
         data: {
           title: title !== undefined ? title.trim() : undefined,
           description: description !== undefined ? (description ? description.trim() : null) : undefined,
           listing: nextListing,
+          slug: turned === 'UNLISTED' ? generateSecretSlug() : undefined,
           inviteCode: nextListing === undefined ? undefined : nextListing === 'PRIVATE' ? current.inviteCode ?? generateInviteCode() : null,
           capacity: capacity !== undefined ? capacity : undefined,
           rules: rules !== undefined ? (rules ? rules.trim() : null) : undefined,
@@ -356,6 +367,15 @@ export const roomManagementService = {
           details: { previousRevision: room.revision, newRevision: res.revision },
         },
       });
+
+      if (turned === 'PRIVATE') {
+        // Whoever is inside when the door closes stays, and may come back.
+        const inside = await tx.roomLease.findMany({ where: { studyRoomId: room.id, expiresAt: { gt: new Date() } }, distinct: ['userId'], select: { userId: true } });
+        await tx.roomAdmission.createMany({ data: inside.map((one) => ({ studyRoomId: room.id, userId: one.userId })), skipDuplicates: true });
+        await forgetRemovals(tx, room.id);
+      }
+      // The page of everybody inside learns the new address.
+      if (turned) await emitRoomChange(tx, room.id, 'room.governance.changed', { roomId: room.id });
 
       return res;
     });
@@ -614,8 +634,10 @@ export const roomManagementService = {
     const managing = capabilities.canEditRoom;
     // A member who is too early or too late for an event is told when it is; everybody else learns nothing.
     const timed = capabilities.eligibilityReason === 'EVENT_NOT_OPEN' || capabilities.eligibilityReason === 'EVENT_OVER';
-    if (!managing && !capabilities.canJoin && !timed &&
-        (room.listing === 'UNLISTED' || room.listing === 'PRIVATE' || room.cohortId || room.status !== 'OPEN')) {
+    // Somebody removed from a private room is told why their old link does nothing.
+    const outdated = capabilities.eligibilityReason === 'INVITE_REQUIRED' && inviteCodeMatches(room, inviteCode);
+    if (!managing && !capabilities.canJoin && !timed && !outdated &&
+        (capabilities.eligibilityReason === 'NOT_FOUND' || room.listing === 'UNLISTED' || room.listing === 'PRIVATE' || room.cohortId || room.status !== 'OPEN')) {
       throw new RoomNotFoundError();
     }
 
@@ -647,6 +669,12 @@ export const roomManagementService = {
         };
       }
     }
+
+    const helper = admitted && userId
+      ? await prisma.roomController.findUnique({ where: { studyRoomId_userId: { studyRoomId: room.id, userId } }, select: { role: true } })
+      : null;
+    // Whoever may remove people has to see what everybody writes.
+    const hiddenUserIds = admitted && userId && !capabilities.canManageParticipants ? [...(await blockedWith(userId))] : [];
 
     interface BootstrapRelations {
       channel?: { id: string } | null;
@@ -707,6 +735,8 @@ export const roomManagementService = {
       },
       capabilities,
       pendingTransfer,
+      askedToHelp: askedRole(helper?.role),
+      hiddenUserIds,
       chatGeneration: room.channel?.realtimeStream?.generation ?? room.realtimeStream?.generation ?? 1,
       // The shared guest account sits here too, but cannot write.
       channelId: admitted && roleRes.role !== 'VIEWER' ? related.channel?.id ?? null : null,

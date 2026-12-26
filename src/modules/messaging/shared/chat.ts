@@ -136,8 +136,8 @@ export interface FreshFriend {
   since: string;
 }
 export interface ChatRequest {
-  /** Chat asks: one message from somebody I do not follow. Group asks: an invitation. Join: somebody wants into my group. */
-  kind: 'CHAT' | 'GROUP' | 'JOIN';
+  /** Chat asks: one message from somebody I do not follow. Group asks: an invitation. Join: somebody wants into my group. Owner: somebody wants me to run theirs. */
+  kind: 'CHAT' | 'GROUP' | 'JOIN' | 'OWNER';
   id: string;
   person: ChatPerson;
   /** The message, or the group's name. */
@@ -290,6 +290,7 @@ export type GroupAction =
   | { action: 'add'; people: string[] }
   | { action: 'remove'; userId: string }
   | { action: 'role'; userId: string; role: 'ADMIN' | 'MEMBER' }
+  /** Asks them to run it; it changes hands when they say yes. */
   | { action: 'owner'; userId: string }
   /** Making a new link ends the old one. */
   | { action: 'link'; hours: number | null; maxUses: number | null; approval: boolean }
@@ -298,4 +299,6 @@ export type GroupAction =
   | { action: 'leave' }
   | { action: 'delete' };
 /** POST /api/chat/requests/[id] */
+/** `waits`: I said yes, and the people who run the group have to let me in now. */
+export interface Answered { chat: ChatRow | null; waits?: boolean }
 export type RequestAnswer = { kind: ChatRequest['kind']; userId?: string; answer: 'accept' | 'delete' | 'block' };

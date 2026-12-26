@@ -61,7 +61,7 @@ export interface SharedState {
   version: number;
   editedAt: string | null;
 }
-export interface MySharing { /** The shared account: it reads, and shares nothing. */ guest?: boolean; notes: SharedState[]; cohorts: { id: string; title: string }[] }
+export interface MySharing { /** The shared account: it reads, and shares nothing. */ guest?: boolean; notes: SharedState[]; cohorts: { id: string; title: string; /** Anybody can join it, so anybody can read what is in it. */ public: boolean }[] }
 export type SentContent = { version: number } | { missing: string[] } | { stale: { version: number; editedAt: string | null } };
 
 export interface SharedOwner { id: string; name: string; username: string | null; image: string | null }

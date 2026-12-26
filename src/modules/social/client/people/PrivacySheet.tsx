@@ -7,11 +7,12 @@ import button from '@/src/modules/social/shared/people-ui/Button.module.css';
 import { EYES } from './eyes';
 import styles from './Sheets.module.css';
 
-/** One switch and six parts. Every change counts at once. */
-export function PrivacySheet({ settings, onChange, onLook, onClose }: { settings: MyProfileSettings; onChange: (patch: Pick<MyProfilePatch, 'open' | 'privacy'>) => void; onLook: (as: SeenAs) => void; onClose: () => void }) {
+/** Two switches and six parts. Every change counts at once. */
+export function PrivacySheet({ settings, onChange, onLook, onClose }: { settings: MyProfileSettings; onChange: (patch: Pick<MyProfilePatch, 'open' | 'findable' | 'privacy'>) => void; onLook: (as: SeenAs) => void; onClose: () => void }) {
   return (
     <PaperSheet title="Who sees what" onClose={onClose}>
       <PaperToggle label="Anyone can follow me" line={settings.open ? 'They follow you right away' : 'You say yes first'} on={settings.open} onChange={(open) => onChange({ open })} />
+      <PaperToggle label="People can find me by name" line={settings.findable ? 'In search, and under “You might know”' : 'Only friends, or with your exact username'} on={settings.findable} onChange={(findable) => onChange({ findable })} />
       <hr className={styles.rule} />
       <ul className={styles.parts}>
         {PARTS.map((part) => (

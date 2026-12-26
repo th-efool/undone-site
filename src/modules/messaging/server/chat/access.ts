@@ -81,8 +81,8 @@ export async function chatsOf(me: Me, ids?: string[]): Promise<Chat[]> {
 export const pending = (chat: Chat) => chat.kind === 'DIRECT' && chat.askedId !== null && !chat.friend && !(chat.askedId === chat.other ? chat.followsMe : chat.following);
 /** They wait for my answer. */
 export const asksMe = (chat: Chat) => pending(chat) && chat.askedId !== chat.other;
-/** Talking freely, both ways. */
-export const isOpen = (chat: Chat) => chat.kind !== 'DIRECT' || (!pending(chat) && (chat.counter > 0 || chat.friend || chat.followsMe));
+/** Talking freely, both ways. `declinedAt` with nobody asked: they were friends, and that ended. */
+export const isOpen = (chat: Chat) => chat.kind !== 'DIRECT' || (!pending(chat) && (chat.friend || chat.followsMe || (chat.counter > 0 && !(chat.declinedAt && !chat.askedId))));
 
 /** Everybody who is in it now. */
 export const insiders = (chat: Chat): Prisma.UserWhereInput => (chat.cohortId

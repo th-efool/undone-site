@@ -30,7 +30,7 @@ const NAMES: Record<string, string> = { maya: 'Maya Fernandes', sam: 'Sam Osei',
 const today = dayIn('UTC');
 beforeEach(async () => {
   mocks.later.mockReset();
-  await lite.exec('TRUNCATE users, social_profiles, follows, friendships, user_blocks, notifications, activity_days, badges, side_by_side, pledges, pledge_members, person_reports, conversations, conversation_participants, channels, messages, nudges, social_parcels, social_events CASCADE');
+  await lite.exec('TRUNCATE users, social_profiles, follows, friendships, user_blocks, notifications, activity_days, badges, side_by_side, pledges, pledge_members, person_reports, conversations, conversation_participants, channels, messages, nudges, social_parcels, social_events, rate_limit_buckets CASCADE');
   await prisma.user.createMany({ data: Object.entries(NAMES).map(([id, name]) => ({ id, name, username: id === 'guest' ? 'guest-undone' : id, email: id === 'guest' ? 'guest@undone.com' : `${id}@x.dev`, bio: `${name} says hi`, createdAt: new Date('2026-01-01') })) });
   await prisma.socialProfile.createMany({ data: Object.keys(NAMES).map((userId) => ({ userId, friendCode: `code-${userId}` })) });
 });
@@ -105,6 +105,26 @@ describe('following', () => {
     await inStep();
     expect(await friendships()).toBe(0);
     expect(await prisma.notification.count({ where: { userId: 'sam' } })).toBe(told - await prisma.notification.count({ where: { userId: 'maya', type: { not: 'follow_request' } } }));
+  });
+
+  it('cannot be asked for ever by somebody who gets a no', async () => {
+    for (let index = 0; index < 3; index += 1) {
+      await act('maya', { action: 'follow', userId: 'sam' });
+      await act('sam', { action: 'decline', userId: 'maya' });
+    }
+    await expect(act('maya', { action: 'follow', userId: 'sam' })).rejects.toMatchObject({ status: 429 });
+    await expect(follows.befriendByLink('maya', 'code-sam')).rejects.toMatchObject({ status: 429 });
+    // The other way round it is a different question.
+    expect(await act('sam', { action: 'follow', userId: 'maya' })).toMatchObject({ tie: 'asked' });
+  });
+
+  it('has room for sixty friends on both sides', async () => {
+    const crowd = Array.from({ length: 60 }, (_, index) => `p${index}`);
+    await prisma.user.createMany({ data: crowd.map((id) => ({ id, name: id })) });
+    await act('maya', { action: 'follow', userId: 'sam' });
+    await prisma.friendship.createMany({ data: crowd.map((id) => ({ lowId: 'maya' < id ? 'maya' : id, highId: 'maya' < id ? id : 'maya', requesterId: id, acceptedAt: new Date() })) });
+    await expect(act('sam', { action: 'accept', userId: 'maya', back: true })).rejects.toMatchObject({ status: 409 });
+    expect(await tie('maya', 'sam')).toBe('asked');
   });
 
   it('declining does not touch somebody who follows already', async () => {
@@ -306,6 +326,29 @@ describe('finding people', () => {
     expect(await found('sam', 'maya')).toEqual([]);
   });
 
+  it('leaves out whoever does not want to be found, except for friends and the exact username', async () => {
+    await befriend('maya', 'lena');
+    await befriend('maya', 'kai');
+    await profile.saveMySettings('lena', { findable: false });
+    // Another change keeps the switch.
+    expect(await profile.saveMySettings('lena', { privacy: { days: 'me' } })).toMatchObject({ findable: false, privacy: { days: 'me' } });
+    expect([await found('len'), await found('okafor'), await found('@lena'), await found('len', 'maya')]).toEqual([[], [], ['lena'], ['lena']]);
+    expect((await profile.loadPeoplePage('kai')).suggested).toEqual([]);
+    const { search } = await import('@/src/modules/messaging/server/chat/search');
+    const inChats = async (id: string, q: string) => (await search({ id, guest: false }, q)).people.map((one) => one.id);
+    expect([await inChats('sam', 'len'), await inChats('sam', 'lena'), await inChats('maya', 'len')]).toEqual([[], ['lena'], ['lena']]);
+  });
+
+  it('does not name shared friends of somebody who keeps the list to themselves', async () => {
+    await befriend('maya', 'lena');
+    await befriend('maya', 'sam');
+    expect((await profile.personCard('sam', 'lena'))!.mutual).toMatchObject({ total: 1 });
+    await profile.saveMySettings('lena', { privacy: { people: 'me' } });
+    expect((await profile.personCard('sam', 'lena'))!.mutual).toEqual({ people: [], total: 0 });
+    expect((await profile.loadPeoplePage('sam')).suggested).toEqual([]);
+    expect((await profile.searchPeople('sam', 'lena'))[0].why).toBeNull();
+  });
+
   it('suggests only with a true reason, and nobody I have a tie with', async () => {
     expect((await profile.loadPeoplePage('sam')).suggested).toEqual([]);
     await befriend('sam', 'maya');
@@ -406,6 +449,48 @@ it('writes a sign of life once a minute at most', async () => {
   expect((await people.wasHere('sam', new Date(now.getTime() + 61_000))).count).toBe(1);
 });
 
+
+describe('news', () => {
+  it('stays unread until the page has said it', async () => {
+    const { loadPulse, readNotes, takeNews } = await import('../load');
+    await befriend('maya', 'sam');
+    await people.tell('maya', { type: 'nudge', title: 'Sam nudged you', body: 'x', ref: '/social?chat=c' });
+    const [news, ...more] = await takeNews('maya');
+    expect([news.title, news.href, more]).toEqual(['You and Sam are friends now', '/social?to=sam', []]);
+    expect(await takeNews('maya')).toEqual([news]);
+    expect((await loadPulse('maya')).unread).toBe(1);
+    // Nobody marks what is somebody else’s.
+    await readNotes('sam', { in: [news.id] });
+    expect((await loadPulse('maya')).unread).toBe(1);
+    await readNotes('maya', { in: [news.id] });
+    expect([await takeNews('maya'), (await loadPulse('maya')).unread]).toEqual([[], 0]);
+  });
+});
+
+describe('friends who keep their days to themselves', () => {
+  it('are in no photo and cannot be nudged', async () => {
+    await befriend('maya', 'sam');
+    await prisma.activityDay.create({ data: { userId: 'sam', day: today, goal: 3, done: true, doneAt: new Date() } });
+    const { loadToday } = await import('../today');
+    expect((await loadToday('maya', 'UTC')).people.map(({ id }) => id)).toContain('sam');
+    await profile.saveMySettings('sam', { privacy: { days: 'me' } });
+    const page = await loadToday('maya', 'UTC');
+    expect([page.people.map(({ id }) => id), page.outside, page.prints]).toEqual([['maya'], [], []]);
+    const actions = await import('../actions');
+    await expect(actions.act('maya', { action: 'cheer', userId: 'sam' })).rejects.toMatchObject({ status: 403, message: 'Sam keeps their days to themselves.' });
+  });
+
+  it('are asked for a promise three times a day at most', async () => {
+    await befriend('maya', 'sam');
+    const actions = await import('../actions');
+    const ask = () => actions.act('maya', { action: 'pledge', userId: 'sam', time: 0 });
+    for (let index = 0; index < 3; index += 1) {
+      await ask();
+      await actions.act('maya', { action: 'answer-pledge', pledgeId: (await prisma.pledge.findFirstOrThrow({ where: { status: 'PROPOSED' } })).id, accept: false });
+    }
+    await expect(ask()).rejects.toMatchObject({ status: 429 });
+  });
+});
 
 describe('my own days on Today', () => {
   const mine = async () => (await (await import('../today')).loadToday('maya', 'UTC')).me;

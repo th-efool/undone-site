@@ -1,7 +1,7 @@
 import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkProgress';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { findPieces, pieceKey } from './pieces';
-import type { LeftPiece, Watched } from './watched';
+import { MOST_SECONDS, withinTime, type LeftPiece, type Watched } from './watched';
 
 export type ChunkStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
 
@@ -81,6 +81,21 @@ export class ChunkProgressService {
       return 'IN_PROGRESS';
     }
     return currentStatus || 'NOT_STARTED';
+  }
+
+  /** How much of the last hour is not taken up by other pieces yet: in seconds really seen, and in the length of finished pieces. */
+  static async timeLeft(userId: string, chunkIds: string[]): Promise<{ sec: number; total: number }> {
+    if (!process.env.MONGODB_URI) throw new ProgressStorageError('Missing MONGODB_URI configuration');
+    try {
+      await connectToMongoDB();
+      const [used] = await UserChunkProgress.aggregate<{ sec: number; total: number }>([
+        { $match: { userId, lastWatchedAt: { $gt: new Date(Date.now() - MOST_SECONDS * 1000) }, chunkId: { $nin: chunkIds } } },
+        { $group: { _id: null, sec: { $sum: '$sec' }, total: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$totalSeconds', 0] } } } },
+      ]).exec();
+      return { sec: Math.max(0, MOST_SECONDS - (used?.sec ?? 0)), total: Math.max(0, MOST_SECONDS - (used?.total ?? 0)) };
+    } catch (error) {
+      throw new ProgressStorageError('Failed to read progress', { cause: error });
+    }
   }
 
   /** `firstTime` is true only when this write completed a piece that was never completed before. */
@@ -296,9 +311,9 @@ export class ChunkProgressService {
 
   /** Pieces somebody left before the end. A finished piece stays finished, and one they watched for a while does not become skipped. */
   static async recordLeft(userId: string, pieces: LeftPiece[]) {
-    const [known] = await Promise.all([findPieces(userId, pieces), connectToMongoDB()]);
+    const [known, room] = await Promise.all([findPieces(userId, pieces), this.timeLeft(userId, pieces.map((piece) => piece.chunkId))]);
     const now = new Date();
-    const operations = pieces.filter((piece) => known.has(pieceKey(piece))).map(({ chunkId, lessonId, cohortId, total, ...seen }) => {
+    const operations = withinTime(pieces.filter((piece) => known.has(pieceKey(piece))), room.sec).map(({ chunkId, lessonId, cohortId, total, ...seen }) => {
       const skipped = (seen.sec ?? 0) < 10 && total > 30;
       const watched = watchedUpdate(seen);
       return {

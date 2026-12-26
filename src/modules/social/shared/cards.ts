@@ -40,6 +40,8 @@ export interface GroupToday {
   in: number;
   total: number;
 }
+/** Something that happened and that nothing on the page shows: said once, then read (`{ action: 'read' }`). */
+export interface News { id: string; title: string; body: string; href: string | null }
 /** GET /api/social/today: the front of /social. `/api/social/today/<chatId>` answers with the `GroupToday` of one chat. */
 export interface Today {
   /** Everybody in the frame, me included, in the order they stand. */
@@ -47,6 +49,7 @@ export interface Today {
   /** Friends who have been quiet for long. */
   outside: TodayPerson[];
   place: Place;
+  news?: News[];
   groups: GroupToday[];
   /** The newest of "you two" prints and the days that are over. */
   prints: { id: string; day: string; title: string; line: string; place: Place; people: { id: string; name: string; look: Look }[]; all: boolean }[];

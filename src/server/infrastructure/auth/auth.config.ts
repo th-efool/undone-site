@@ -6,7 +6,7 @@ import GitHub from 'next-auth/providers/github';
 import Slack from 'next-auth/providers/slack';
 import Credentials from 'next-auth/providers/credentials';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { configureRequestOriginAuth } from './auth.environment';
+import { authSecret, configureRequestOriginAuth } from './auth.environment';
 import { countTry, addressOf } from '@/src/server/infrastructure/rateLimit';
 import { getGuestAccount, isSharedGuestAccount } from './guestAccount';
 import { getCachedJwt, setCachedJwt } from './jwtCache';
@@ -29,10 +29,7 @@ configureRequestOriginAuth();
 export const { handlers, auth, signIn, signOut } = NextAuth({
   basePath: '/api/auth',
   trustHost: true,
-  secret:
-    process.env.AUTH_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    'sidequest-hq-dev-secret-key-32-chars-minimum-12345',
+  secret: authSecret(),
   adapter: PrismaAdapter(prisma),
   providers: [
     GitHub({

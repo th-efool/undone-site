@@ -32,6 +32,8 @@ const inside = async (name: Name, id: string) => (await chat.loadDetails(who[nam
 const lines = async (name: Name, id: string) => (await chat.page(who[name], id, {})).messages.map(({ text, service }) => (service ? `*${service.what}` : text));
 const no = (work: Promise<unknown>, status = 403, words = /./) => expect(work).rejects.toMatchObject({ status, message: expect.stringMatching(words) });
 
+const offered = async (name: Name) => (await chat.home(who[name])).requests.find(({ kind }) => kind === 'OWNER')!.id;
+
 describe('making a group', () => {
   it('asks everybody, friends too, and never says who blocked whom', async () => {
     const body = { clientId: 'one-group-1', title: '  Night   owls ', people: ['sam', 'tom', 'lena', 'arjun', 'nobody'] };
@@ -71,15 +73,39 @@ describe('making a group', () => {
     await no(chat.act(who.lena, { action: 'react', messageId: early.id, emoji: '👍', on: true }), 404);
   });
 
-  it('can be turned down again and again', async () => {
+  it('takes a no for a month, and the link still works', async () => {
     const id = await owls('sam', 'lena');
-    for (let i = 0; i < 2; i++) {
-      const [{ id: invitation }] = (await chat.home(who.lena)).requests;
-      await chat.answerRequest(who.lena, invitation, { kind: 'GROUP', answer: 'delete' });
-      expect((await chat.home(who.lena)).requests).toEqual([]);
-      await run('maya', id, { action: 'add', people: ['lena'] });
-    }
+    const [{ id: invitation }] = (await chat.home(who.lena)).requests;
+    await chat.answerRequest(who.lena, invitation, { kind: 'GROUP', answer: 'delete' });
+    await run('maya', id, { action: 'add', people: ['lena'] });
+    expect((await chat.home(who.lena)).requests).toEqual([]);
+    await chat.prisma.$executeRaw`UPDATE conversation_invitations SET "updatedAt" = now() - interval '31 days'`;
+    await run('maya', id, { action: 'add', people: ['lena'] });
+    const [{ id: again }] = (await chat.home(who.lena)).requests;
+    await chat.answerRequest(who.lena, again, { kind: 'GROUP', answer: 'delete' });
+    const { link } = await run('maya', id, { action: 'link', hours: null, maxUses: null, approval: false });
+    expect((await chat.join(who.lena, link!.code)).state).toBe('member');
+    // Being in once ends the no.
+    await run('lena', id, { action: 'leave' });
+    await run('maya', id, { action: 'add', people: ['lena'] });
     expect((await chat.home(who.lena)).requests).toHaveLength(1);
+  });
+
+  it('stops asking after enough people in one day', async () => {
+    const id = await owls('sam');
+    const crowd = Array.from({ length: 200 }, (_, i) => `crowd-${i}`);
+    await chat.prisma.user.createMany({ data: crowd.map((one) => ({ id: one, email: `${one}@test.dev` })) });
+    await no(run('maya', id, { action: 'add', people: crowd }), 429, /one day/);
+    expect(await chat.prisma.conversationInvitation.count({ where: { status: 'PENDING' } })).toBe(0);
+  });
+
+  it('forgets who a removed member asked in', async () => {
+    const id = await owls('sam');
+    await run('sam', id, { action: 'add', people: ['lena'] });
+    const [{ id: invitation }] = (await chat.home(who.lena)).requests;
+    await run('maya', id, { action: 'remove', userId: 'sam' });
+    expect((await chat.home(who.lena)).requests).toEqual([]);
+    await no(chat.answerRequest(who.lena, invitation, { kind: 'GROUP', answer: 'accept' }), 409);
   });
 });
 
@@ -142,8 +168,20 @@ describe('running a group', () => {
     expect(await run('maya', id, { action: 'leave' })).toBeNull();
     expect(await inside('sam', id)).toEqual(['kai OWNER', 'sam MEMBER']);
     await no(chat.enter(who.maya, id), 404);
+    // The other one is asked first, and may say no.
     await run('kai', id, { action: 'owner', userId: 'sam' });
+    expect(await inside('sam', id)).toEqual(['kai OWNER', 'sam MEMBER']);
+    await chat.answerRequest(who.sam, await offered('sam'), { kind: 'OWNER', answer: 'delete' });
+    expect((await chat.home(who.sam)).requests).toEqual([]);
+    await run('kai', id, { action: 'owner', userId: 'sam' });
+    const offer = await offered('sam');
+    await no(chat.answerRequest(who.maya, offer, { kind: 'OWNER', answer: 'accept' }), 409);
+    await chat.answerRequest(who.sam, offer, { kind: 'OWNER', answer: 'accept' });
     expect(await inside('sam', id)).toEqual(['kai ADMIN', 'sam OWNER']);
+    await no(chat.answerRequest(who.sam, offer, { kind: 'OWNER', answer: 'accept' }), 409);
+    // An admin may stop, but not start again.
+    await run('kai', id, { action: 'role', userId: 'kai', role: 'MEMBER' });
+    await no(run('kai', id, { action: 'role', userId: 'kai', role: 'ADMIN' }));
     await run('kai', id, { action: 'leave' });
     await run('sam', id, { action: 'leave' });
     expect(await chat.prisma.message.count({ where: { channelId: id } })).toBe(0);
@@ -195,6 +233,19 @@ describe('coming in by a link', () => {
     expect(await lines('lena', id)).toEqual(['*added']);
   });
 
+  it('also asks first for whoever a plain member brings', async () => {
+    const id = await owls('sam');
+    await link(id, { approval: true });
+    await run('sam', id, { action: 'add', people: ['lena'] });
+    const [{ id: invitation }] = (await chat.home(who.lena)).requests;
+    expect(await chat.answerRequest(who.lena, invitation, { kind: 'GROUP', answer: 'accept' })).toEqual({ chat: null, waits: true });
+    await no(chat.page(who.lena, id, {}), 404);
+    expect((await chat.home(who.maya)).requests).toMatchObject([{ kind: 'JOIN', id, person: { id: 'lena' } }]);
+    await run('maya', id, { action: 'add', people: ['kai'] });
+    await comeIn('kai');
+    expect(await inside('maya', id)).toEqual(['kai MEMBER', 'maya OWNER', 'sam MEMBER']);
+  });
+
   it('stays closed to somebody who was taken out, until the people who run it ask them back', async () => {
     const id = await owls('sam', 'kai');
     const code = await link(id);
@@ -221,6 +272,30 @@ describe('coming in by a link', () => {
     expect((await chat.join(who.kai, code)).state).toBe('full');
     await no(run('maya', id, { action: 'add', people: ['kai'] }), 409, /room for 200/);
   });
+});
+
+it('lights the dot for invitations, offers and people at the door', async () => {
+  const { loadPulse } = await import('@/src/modules/social/server/load');
+  const dot = async (name: Name) => (await loadPulse(name)).unread;
+  const id = await owls('sam', 'lena');
+  expect([await dot('lena'), await dot('maya')]).toEqual([1, 0]);
+  await chat.answerRequest(who.lena, (await chat.home(who.lena)).requests[0].id, { kind: 'GROUP', answer: 'delete' });
+  expect(await dot('lena')).toBe(0);
+  await run('maya', id, { action: 'owner', userId: 'sam' });
+  expect(await dot('sam')).toBe(1);
+  const { link } = await run('maya', id, { action: 'link', hours: null, maxUses: null, approval: true });
+  await chat.join(who.kai, link!.code);
+  expect([await dot('maya'), await dot('sam')]).toEqual([1, 1]);
+});
+
+it('does not call somebody for a person they blocked', async () => {
+  const id = await owls('sam', 'kai');
+  await vi.waitFor(async () => expect(await chat.prisma.notification.count()).toBe(2));
+  await chat.prisma.notification.deleteMany();
+  await chat.prisma.socialProfile.updateMany({ data: { hereAt: null } });
+  await chat.prisma.userBlock.create({ data: { blockerId: 'sam', blockedId: 'kai' } });
+  await say('kai', id, 'Hey @sam @maya');
+  await vi.waitFor(async () => expect((await chat.prisma.notification.findMany()).map(({ userId }) => userId)).toEqual(['maya']));
 });
 
 describe('sync', () => {

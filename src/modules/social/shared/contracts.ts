@@ -42,7 +42,8 @@ export type SocialAction =
   | { action: 'answer-pledge'; pledgeId: string; accept: boolean }
   | { action: 'rescue'; userId?: string }
   | { action: 'goal'; goal: number }
-  | { action: 'read' }
+  /** News the page has said out loud. */
+  | { action: 'read'; ids: string[] }
   | { action: 'dress'; look: Look }
   | { action: 'treat'; pledgeId: string; outfit: Outfit }
   | { action: 'leave'; userId: string; item: Company | null; text: string }

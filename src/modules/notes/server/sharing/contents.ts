@@ -35,6 +35,13 @@ export const contents = {
     const found = await SharedNoteContent.findOne({ sharedNoteId: id }).select({ preview: 1, previewType: 1 }).exec();
     return found?.preview && found.previewType ? { bytes: found.preview, type: found.previewType } : null;
   },
+  /** The same note under another id. */
+  async move(id: string, next: string) {
+    await connectToMongoDB();
+    await SharedNoteContent.updateOne({ sharedNoteId: id }, { sharedNoteId: next }).exec();
+    const { files, bucket } = await pictures();
+    for (const { _id, filename } of await files.find(ofNote(id)).toArray()) await bucket.rename(_id, `${next}/${filename.split('/')[1]}`);
+  },
   async drop(id: string) {
     await connectToMongoDB();
     await SharedNoteContent.deleteOne({ sharedNoteId: id }).exec();

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
 import {
@@ -25,6 +26,7 @@ export async function GET() {
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (isSharedGuestAccount(session.user)) return NextResponse.json([]);
 
     try {
       await connectToMongoDB();
@@ -66,6 +68,7 @@ export async function PUT(req: Request) {
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (isSharedGuestAccount(session.user)) return NextResponse.json({ error: 'Every guest shares this account. Make your own to change this.' }, { status: 403 });
 
     let body: Record<string, unknown>;
     try {

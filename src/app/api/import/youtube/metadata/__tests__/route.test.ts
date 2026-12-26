@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+
+const limited = vi.hoisted(() => ({ tooMany: vi.fn() }));
+vi.mock('../../../limit', () => limited);
+
 import {
   GET,
   CACHE_HEADERS,
@@ -26,6 +30,13 @@ describe('GET /api/import/youtube/metadata', () => {
     process.env = originalEnv;
     vi.unstubAllGlobals();
     clearYouTubeMetadataCacheForTests();
+  });
+
+  it('stops before spending our quota once somebody had their share', async () => {
+    limited.tooMany.mockResolvedValueOnce(Response.json({ error: 'x' }, { status: 429 }));
+    const response = await GET(new NextRequest('http://localhost/api/import/youtube/metadata?url=https://www.youtube.com/watch?v=aircAruvnKk'));
+    expect(response.status).toBe(429);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   describe('parameter and environment validation', () => {

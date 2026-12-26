@@ -12,6 +12,8 @@ import {
 } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { studyRoomMetricsService } from './studyroom-metrics.service';
 import { countPresence, tellFirstIsIn } from './events.service';
+import { blockedWith } from '@/src/modules/social/server/people';
+import { askedRole, roleCan } from '@/src/modules/studyroom/shared/studyroom/permissions';
 
 interface RoomFinderModel {
   findUnique: (args: { where: { id: string } }) => Promise<RoomEntity | null>;
@@ -210,11 +212,11 @@ export const studyRoomService = {
     const governors = room.cohortId ? await prisma.cohortMember.findMany({where:{cohortId:room.cohortId,userId:{in:userIds},role:{in:['CREATOR','MODERATOR']}},select:{userId:true}}) : [];
     const inherited = new Set([cohort?.creatorId,...governors.map(member=>member.userId)]);
     const controllerMap = new Map<string, RoomRole>(
-      controllers.map((c) => [c.userId, c.role as RoomRole])
+      controllers.filter((c) => !askedRole(c.role)).map((c) => [c.userId, c.role as RoomRole])
     );
 
     // Only return participants with active leases or recently joined
-    return participants
+    const roster = participants
       .filter((p) => (leaseCountMap.get(p.userId) ?? 0) > 0)
       .map((p) => {
         let role: RoomRole = 'PARTICIPANT';
@@ -240,6 +242,10 @@ export const studyRoomService = {
           publicGoal: p.publicGoal ?? null,
         };
       });
+    // Two people who blocked each other do not see each other here. Whoever may remove people sees everybody.
+    if (!_userId || roleCan(roster.find((one) => one.userId === _userId)?.role, 'participant.remove')) return roster;
+    const blocked = await blockedWith(_userId);
+    return roster.filter((one) => !blocked.has(one.userId));
   },
 
   /**
@@ -329,6 +335,9 @@ export const studyRoomService = {
         if (!eligibility.eligible) {
           if (eligibility.reason === 'ROOM_FULL') {
             throw new RoomQuotaExceededError('Room is at full capacity');
+          }
+          if (eligibility.reason === 'NOT_FOUND') {
+            throw new RoomNotFoundError('Study room not found');
           }
           if (eligibility.reason === 'ROOM_CLOSED') {
             throw new RoomForbiddenError('Room is closed');
@@ -1082,7 +1091,8 @@ export const studyRoomService = {
         currentSequence,
         generation: streamGeneration,
         roster,
-        room: room as unknown as RoomEntity,
+        // The code of a private room is only for whoever may invite (room-invite.service.ts).
+        room: { ...room, inviteCode: undefined },
         serverTime: new Date().toISOString(),
       };
     }

@@ -7,7 +7,7 @@ import { peopleById, personSelect, toPerson } from './people';
 
 /** What lies in `Message.data`. */
 export interface PollData { question: string; options: string[]; hidden: boolean; many: boolean; quiz: { right: number; why: string | null } | null; closed: boolean }
-export interface ServiceData { what: ServiceKind; whom?: string[]; text?: string | null }
+export interface ServiceData { what: ServiceKind; whom?: string[]; text?: string | null; /** `pinned`: which message. */ of?: string }
 
 /** Messages of a chat that exist for me. */
 export const visible = (me: Me, chat: Chat, seq: { gt?: number; gte?: number; lt?: number; lte?: number } = {}) => ({

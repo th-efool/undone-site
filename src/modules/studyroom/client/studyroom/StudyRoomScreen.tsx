@@ -5,10 +5,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Plus, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
-import { OpenRoomCard } from './components/OpenRoomCard';
+import { Island } from './components/Island';
 import { RoomCard } from './components/RoomCard';
 import { CreateRoomModal } from './components/CreateRoomModal';
 import { LANGUAGES } from './data/languages';
@@ -28,13 +28,23 @@ const TABS: readonly { id: DiscoveryTab; label: string; empty: string }[] = [
   { id: 'cohorts', label: 'My cohorts', empty: 'None of your cohorts has an open room.' },
   { id: 'recent', label: 'Recent', empty: 'Rooms you visit will be here, so you can find your way back.' },
 ];
-/** The first ones get the big doors. */
-const LARGE = 2;
+/** Torn paper over the night, drawn the same way on server and client. */
+const TORN = (() => {
+  let seed = 41;
+  let y = 22;
+  let d = 'M0 -8';
+  for (let x = 0; x <= 1440; x += 9) {
+    seed = (seed * 16807) % 2147483647;
+    y = Math.max(8, Math.min(38, y + (seed / 2147483647 - 0.5) * 9));
+    d += `L${x} ${y.toFixed(1)}`;
+  }
+  return `${d}L1440 -8Z`;
+})();
 
 export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   const router = useRouter();
   const { data: session } = useSession();
-  const now = useNow(1000);
+  const now = useNow(5000);
   const openRooms = useOpenRooms();
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('discover');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -170,25 +180,33 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   return (
     <div className={styles.container}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Study rooms</h1>
+        <h1 className={styles.title}>
+          Find your{' '}
+          <em>
+            quiet corner.
+            <svg viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 8C120 1 280 1 396 6M50 14C160 8 250 8 350 12" /></svg>
+          </em>
+        </h1>
         <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
-          <Plus size={18} strokeWidth={2} aria-hidden="true" />
-          {isStarting ? 'Opening your room' : 'Start your own'}
+          {isStarting ? 'Opening your room' : 'Start your own room'}
         </button>
+        {startError && (
+          <p className={styles.startError} role="alert">
+            {startError}{' '}
+            {/guest|account/i.test(startError) && <Link href="/auth">Create a free account</Link>}
+          </p>
+        )}
       </header>
 
-      {startError && (
-        <p className={ui.error} role="alert">
-          {startError}{' '}
-          {/guest|account/i.test(startError) && <Link href="/auth" className={styles.inlineLink}>Create a free account</Link>}
-        </p>
-      )}
-
       <section className={styles.open} aria-label="Always open">
-        {OPEN_ROOMS.map((room, index) => (
-          <OpenRoomCard key={room.slug} room={room} people={openRooms.find(({ slug }) => slug === room.slug)} now={now} large={index < LARGE} />
+        {OPEN_ROOMS.map((room) => (
+          <Island key={room.slug} room={room} people={openRooms.find(({ slug }) => slug === room.slug)} now={now} />
         ))}
       </section>
+
+      <section className={styles.night} aria-labelledby="other-rooms">
+      <svg className={styles.torn} viewBox="0 0 1440 46" preserveAspectRatio="none" aria-hidden="true"><path d={TORN} /></svg>
+      <h2 id="other-rooms">Whose <em>light is on?</em></h2>
 
       <div className={styles.browse}>
         <div className={styles.tabs} role="tablist" aria-label="Study room categories">
@@ -286,6 +304,8 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
           Open a room for a cohort
         </button>
       )}
+
+      </section>
 
       {isCreateModalOpen && (
         <CreateRoomModal

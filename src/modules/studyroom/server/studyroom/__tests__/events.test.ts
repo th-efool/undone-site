@@ -122,6 +122,15 @@ describe('coming, and calling it off', () => {
     await no(db.roomManagementService.transitionLifecycle(id, { action: 'REOPEN', expectedRevision: revision } as never, 'maya'), 400, /over/);
   });
 
+  it('tells whoever said they would come, and not whoever called it off', async () => {
+    const { id } = await plan('maya', 60);
+    await db.setGoing('sam', 'os', id, true);
+    await db.removeEvent('tom', 'os', id);
+    expect(await db.prisma.notification.findMany({ where: { type: 'event_off' }, orderBy: { userId: 'asc' } })).toMatchObject([
+      { userId: 'maya', title: '“Study with Maya” is off', body: 'It was called off before it started.', entityId: '/cohort/os/events' }, { userId: 'sam' },
+    ]);
+  });
+
   it('hides events and faces across a block, both ways, and the room with them', async () => {
     const hers = await plan('maya', 60);
     const his = await plan('arjun', 60);
@@ -131,7 +140,7 @@ describe('coming, and calling it off', () => {
     expect(await list('maya')).toMatchObject([{ id: hers.id }, { id: kais.id, going: { count: 2 } }]);
     await no(db.setGoing('arjun', 'os', hers.id, true), 404);
     clock(61);
-    await no(enter('arjun', hers.id), 403);
+    await no(enter('arjun', hers.id), 404);
     await no(db.roomManagementService.getRoomBootstrap(hers.id, 'arjun'), 404);
     await enter('maya', hers.id);
     expect((await db.roomDiscoveryService.discoverRooms({ tab: 'discover' }, 'arjun')).rooms.map(({ id }) => id)).toEqual([his.id]);

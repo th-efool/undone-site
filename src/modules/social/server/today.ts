@@ -69,6 +69,8 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
 
   const saved = new Map(profiles.map((row) => [row.userId, row]));
   const dayOf = new Map(days.map((row) => [`${row.userId}:${row.day}`, row]));
+  /** Being friends is not enough: some keep their days to themselves, and then they are in no photo of days. */
+  const shown = friendIds.filter((id) => maySee('friends', readPrivacy(saved.get(id)?.privacy).days));
   const doneDays = (id: string) => days.filter((row) => row.userId === id && row.done).map((row) => row.day);
   const standing = (id: string) => {
     const own = id === userId ? profile : saved.get(id) ?? FRESH;
@@ -86,7 +88,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
   };
   const since = new Map(friends.map(({ since: at, user }) => [user.id, dayIn(saved.get(user.id)?.timezone ?? 'UTC', at)]));
   const me = standing(userId);
-  const others = friendIds.map(standing).map((one) => ({ ...one, inFrame: one.now || belongs(one.theirs, doneDays(one.id), since.get(one.id)!) }));
+  const others = shown.map(standing).map((one) => ({ ...one, inFrame: one.now || belongs(one.theirs, doneDays(one.id), since.get(one.id)!) }));
   const crowd = lineUp(me, others, promises.find((row) => others.some(({ id, inFrame }) => inFrame && id === row.userId))?.userId ?? null);
   const missing = crowd.filter(({ done }) => !done);
   const people = new Map([self, ...friends.map(({ user }) => user)].map((user) => [user.id, toPerson(user)]));
@@ -116,7 +118,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
 
   const callMe = (id: string) => (id === userId ? 'You' : people.get(id)!.name);
   const dayPrints = Array.from({ length: ALBUM }, (_, index) => addDays(today, -1 - index)).flatMap((past): Today['prints'] => {
-    const around = [userId, ...friendIds.filter((id) => belongs(past, doneDays(id), since.get(id)!))];
+    const around = [userId, ...shown.filter((id) => belongs(past, doneDays(id), since.get(id)!))];
     const there = around.filter((id) => dayOf.get(`${id}:${past}`)?.done);
     if (!there.length) return [];
     const lookThen = (id: string) => readLook(dayOf.get(`${id}:${past}`)?.look ?? saved.get(id)?.look ?? (id === userId ? profile.look : null), id);
@@ -162,7 +164,7 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
   };
 }
 
-/** Today's photo of my chats: me, my friends, and whoever else shows me their days. Everybody else is only counted. */
+/** Today's photo of my chats: me, and whoever shows me their days. Everybody else is only counted. */
 async function groupPhotos(userId: string, where: Prisma.ConversationWhereInput, now = new Date()): Promise<GroupToday[]> {
   const chats = await prisma.conversation.findMany({
     where: { ...where, participants: { some: { userId, leftAt: null } } }, orderBy: { channel: { updatedAt: 'desc' } }, take: GROUPS,
@@ -181,7 +183,7 @@ async function groupPhotos(userId: string, where: Prisma.ConversationWhereInput,
   ]);
   const shows = (id: string) => {
     const { tie, shut } = ties.get(id)!;
-    return !shut && (tie === 'friends' || maySee(tie as Tie, readPrivacy(people.get(id)!.socialProfile?.privacy).days));
+    return !shut && maySee(tie as Tie, readPrivacy(people.get(id)!.socialProfile?.privacy).days);
   };
   const mine = readLook(people.get(userId)?.socialProfile?.look, userId).place;
   return chats.map(({ kind, title, channel }, index): GroupToday => {

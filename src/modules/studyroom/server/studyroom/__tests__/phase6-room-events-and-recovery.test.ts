@@ -89,6 +89,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
   };
 
   const mockRoomRestriction = {
+    findUnique: vi.fn(async () => null),
     findFirst: vi.fn(),
     findMany: vi.fn(),
     create: vi.fn(),
@@ -118,6 +119,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
       realtimeDelivery: mockRealtimeDelivery,
       roomAuditLog: mockRoomAuditLog,
       roomRestriction: mockRoomRestriction,
+      roomController: { deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
       channel: mockChannel,
       userRestriction: mockUserRestriction,
       user: mockUser,
@@ -126,6 +128,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
 
   return {
     prisma: {
+      userBlock: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
       studyRoom: mockStudyRoom,
       roomParticipant: mockRoomParticipant,
       roomLease: mockRoomLease,
@@ -134,6 +137,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
       realtimeDelivery: mockRealtimeDelivery,
       roomAuditLog: mockRoomAuditLog,
       roomRestriction: mockRoomRestriction,
+      roomController: { deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
       channel: mockChannel,
       userRestriction: mockUserRestriction,
       user: mockUser,

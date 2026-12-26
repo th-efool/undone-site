@@ -7,7 +7,7 @@ import { TOPICS, WILD, topicOf } from '@/src/modules/feed-home/shared/explore/to
 
 const cohort = (id: string, over: Partial<ExploreCohort> = {}): ExploreCohort => ({
   id, title: id, subtitle: null, blurb: null, cover: null, difficulty: 'BEGINNER', primaryTopic: null,
-  categories: [], tags: [], creator: null, learners: 1, faces: [], youtube: false, video: null, lessons: 1, minutes: 10,
+  categories: [], tags: [], creator: null, learners: 1, youtube: false, video: null, lessons: 1, minutes: 10,
   publishedAt: '2026-12-10T00:00:00.000Z', ...over,
 });
 

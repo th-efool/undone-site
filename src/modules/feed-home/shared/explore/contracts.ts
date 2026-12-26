@@ -15,8 +15,6 @@ export interface ExploreCohort {
   tags: string[];
   creator: { name: string; image: string | null } | null;
   learners: number;
-  /** Own photos of up to three learners, first to join first. No names. */
-  faces: string[];
   /** Every lesson comes from YouTube. */
   youtube: boolean;
   /** YouTube id of the first lesson that has one. */

@@ -2,7 +2,7 @@
  * Single source of truth for study room authority. Client-safe.
  * Server enforcement (studyroom.policy / room-governance.service) and UI gating both read this table.
  */
-import type { RoomRole } from './contracts';
+import type { DelegatedRoomRole, RoomRole } from './contracts';
 
 export type RoomAction =
   | 'room.join'
@@ -67,6 +67,12 @@ export function outranks(actor: RoomRole, target: RoomRole): boolean {
 /** Which delegated-role action governs granting or revoking `role`. */
 export function roleActionFor(role: 'HOST' | 'MODERATOR'): RoomAction {
   return role === 'HOST' ? 'role.assignHost' : 'role.assignModerator';
+}
+
+/** A helper row waits as HOST_ASKED or MODERATOR_ASKED until the person says yes, and gives no power before. */
+export const askedFor = (role: DelegatedRoomRole) => `${role}_ASKED`;
+export function askedRole(role: string | null | undefined): DelegatedRoomRole | null {
+  return role === 'HOST_ASKED' ? 'HOST' : role === 'MODERATOR_ASKED' ? 'MODERATOR' : null;
 }
 
 export interface RoleResolutionLike {

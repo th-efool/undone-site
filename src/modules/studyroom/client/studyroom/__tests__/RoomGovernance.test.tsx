@@ -129,7 +129,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       const trigger = screen.getByRole('button', { name: /moderation actions for alice/i });
       fireEvent.click(trigger);
 
-      const makeHostBtn = screen.getByRole('menuitem', { name: /make host/i });
+      const makeHostBtn = screen.getByRole('menuitem', { name: 'Ask to be host' });
       await act(async () => {
         fireEvent.click(makeHostBtn);
       });
@@ -141,7 +141,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
           body: JSON.stringify({ role: 'HOST' }),
         })
       );
-      expect(onSuccess).toHaveBeenCalledWith('Alice is a host now');
+      expect(onSuccess).toHaveBeenCalledWith('Asked Alice to be a host. They need to say yes.');
     });
 
     it('allows kicking a participant from the room', async () => {
@@ -200,7 +200,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
     it('switches between Room, Helpers, Owner and History tabs', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ controllers: [], logs: [] }),
+        json: async () => Object.assign([], { entries: [] }),
       });
       global.fetch = fetchMock;
 
@@ -220,7 +220,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('tab', { name: 'Helpers' }));
       });
-      expect(screen.getByRole('button', { name: 'Give role' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ask' })).toBeTruthy();
 
       // Switch to Transfer tab
       await act(async () => {
@@ -245,7 +245,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
         }
         return Promise.resolve({
           ok: true,
-          json: async () => ({ controllers: [] }),
+          json: async () => Object.assign([], { entries: [] }),
         });
       });
       global.fetch = fetchMock;
@@ -266,7 +266,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       const input = screen.getByLabelText('User ID');
       fireEvent.change(input, { target: { value: 'target-user-123' } });
 
-      const assignBtn = screen.getByRole('button', { name: 'Give role' });
+      const assignBtn = screen.getByRole('button', { name: 'Ask' });
       await act(async () => {
         fireEvent.click(assignBtn);
       });
@@ -281,6 +281,36 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
     });
   });
 
+  describe('RoomSettingsModal asks first', () => {
+    const room = { id: 'r', slug: 'r', title: 'Den', description: null, listing: 'PRIVATE' as const, status: 'OPEN' as const, capacity: 25, rules: null, tags: [], language: 'en', revision: 2 };
+    const answers = (url: string) => (url.endsWith('/controllers')
+      ? [{ userId: 'a', name: 'Ada', role: 'HOST' }, { userId: 'b', name: 'Bo', role: 'MODERATOR', asked: true }]
+      : { revision: 3, status: 'CLOSED', invite: { inviteCode: 'X', path: '/studyroom/r?invite=X' } });
+
+    it('before closing and before showing the old chat to more people, and lists the helpers', async () => {
+      const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => Response.json(answers(url)));
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const calls = (method: string) => fetchMock.mock.calls.filter(([, init]) => init?.method === method).length;
+      await act(async () => { render(<RoomSettingsModal isOpen onClose={vi.fn()} room={room} />); });
+
+      fireEvent.change(screen.getByLabelText('Who can join'), { target: { value: 'LISTED' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.getByText(/can read what was written in the chat/)).toBeTruthy();
+      expect(calls('PATCH')).toBe(0);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Open it up' })); });
+      expect(calls('PATCH')).toBe(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close room' }));
+      expect(calls('POST')).toBe(0);
+      await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Close room' })[1]); });
+      expect(calls('POST')).toBe(1);
+
+      await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Helpers' })); });
+      expect(screen.getByText('Ada')).toBeTruthy();
+      expect(screen.getByText('Moderator, has not said yes yet')).toBeTruthy();
+    });
+  });
+
   describe('Pending Ownership Transfer Banner', () => {
     it('renders invitation banner when viewer is the designated transfer recipient and accepts', async () => {
       const fetchMock = vi.fn().mockImplementation((url: string, opts?: any) => {
@@ -290,7 +320,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
             json: async () => ({ success: true }),
           });
         }
-        if (url.includes('/api/studyroom/fireplace')) {
+        if (/\/api\/studyroom\/(fireplace|room-fp)$/.test(url)) {
           return Promise.resolve({
             ok: true,
             json: async () => ({
@@ -327,7 +357,7 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        '/api/studyroom/fireplace/ownership-transfers/transfer-99/accept',
+        '/api/studyroom/room-fp/ownership-transfers/transfer-99/accept',
         expect.objectContaining({ method: 'POST' })
       );
     });

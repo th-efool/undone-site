@@ -14,7 +14,7 @@ type Around = Audience & { friends: FriendAround[] };
 const WHO = {
   PUBLIC: { Icon: Globe, says: 'Public. Anybody can find this and join.' },
   INVITE_ONLY: { Icon: Ticket, says: 'Invite only. People with the link can look around, then join.' },
-  PRIVATE: { Icon: Lock, says: 'Private. Only you can see this.' },
+  PRIVATE: { Icon: Lock, says: 'Private. Nobody new can come in.' },
 };
 
 interface InviteButtonProps { cohortId: string; title: string; isLoggedIn: boolean; className?: string; children: React.ReactNode }
@@ -82,13 +82,17 @@ function InviteSheet({ cohortId, publicPath, send, onClose }: { cohortId: string
   );
 
   const who = data && WHO[data.visibility];
+  const others = data ? data.learners - 1 : 0;
+  const says = !data || !who ? null : data.visibility === 'INVITE_ONLY' && data.runs && !data.code ? 'The invite link has ended. Nobody new can come in.'
+    : data.visibility === 'PRIVATE' && data.runs ? (others > 0 ? `Private. You and ${others === 1 ? 'one other person' : `${others} other people`} can see this.` : 'Private. Only you can see this.')
+    : who.says;
   const path = data?.visibility === 'PUBLIC' ? publicPath : data?.code ? invitePath(data.code) : null;
   return (
     <PaperSheet title="Bring somebody along" onClose={onClose}>
       {!data && <p className={paper.quiet} role="status">{isError ? <>This didn’t load. <button type="button" className={paper.plain} onClick={() => void refetch()}>Try again</button></> : 'One moment…'}</p>}
-      {data && who && <p className={styles.who}><who.Icon aria-hidden="true" />{who.says}</p>}
+      {data && who && <p className={styles.who}><who.Icon aria-hidden="true" />{says}{data.until && ` The link works until ${new Date(data.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`}</p>}
       {path && <button type="button" className={paper.main} onClick={() => void send(path)}><Link2 aria-hidden="true" />{data?.visibility === 'PUBLIC' ? 'Share the link' : 'Share the invite link'}</button>}
-      {data?.runs && data.visibility === 'PRIVATE' && <button type="button" className={paper.main} disabled={busy} onClick={() => void change('POST')}><Link2 aria-hidden="true" />Make an invite link</button>}
+      {data?.runs && data.visibility !== 'PUBLIC' && !path && <button type="button" className={paper.main} disabled={busy} onClick={() => void change('POST')}><Link2 aria-hidden="true" />{data.visibility === 'PRIVATE' ? 'Make an invite link' : 'Make a new link'}</button>}
       {data && !path && !data.runs && <p className={paper.quiet}>Whoever made this cohort hands out the invites.</p>}
       {data && path && data.friends.length > 0 && (
         <ul className={styles.friends}>
@@ -102,7 +106,7 @@ function InviteSheet({ cohortId, publicPath, send, onClose }: { cohortId: string
           ))}
         </ul>
       )}
-      {data?.runs && data.visibility === 'INVITE_ONLY' && <button type="button" className={paper.plain} disabled={busy} onClick={() => void change('DELETE')}>Turn the link off. Whoever is in stays in.</button>}
+      {data?.runs && data.visibility === 'INVITE_ONLY' && path && <button type="button" className={paper.plain} disabled={busy} onClick={() => void change('DELETE')}>Turn the link off. Whoever is in stays in.</button>}
     </PaperSheet>
   );
 }

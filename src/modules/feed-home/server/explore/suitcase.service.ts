@@ -1,5 +1,7 @@
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
+import { UserCohortConfig } from '@/src/server/database/mongo/models/UserCohortConfig';
+import { normalizeCohortId } from '../home/cohortOrder.service';
 import type { Trip } from '@/src/modules/feed-home/shared/explore/suitcase';
 import { isLessonCompleted } from '../home/home.service';
 
@@ -16,7 +18,7 @@ interface LessonRow {
   savedAt: Date | null;
 }
 
-/** How far the learner is in every cohort they started. "Finished" means what it means on Home. */
+/** How far the learner is in every cohort they started and did not leave. What they finished stays theirs, left or not. "Finished" means what it means on Home. */
 export async function loadTrips(userId: string): Promise<Trip[]> {
   const progress = await ChunkProgressService.getUserProgressMap(userId);
   const saved = [...progress.values()].filter((piece) => piece.status === 'COMPLETED');
@@ -38,6 +40,10 @@ export async function loadTrips(userId: string): Promise<Trip[]> {
       WHERE p2."userId" = ${userId} AND p2.status = 'COMPLETED' AND (l2.chunks IS NULL OR l2.chunks IN ('null'::jsonb, '[]'::jsonb))
     )`;
 
+  // Leaving marks a cohort as hidden.
+  const hidden = await UserCohortConfig.find({ userId, isHidden: true }, { _id: 0, cohortId: 1 }).lean().exec();
+  const left = new Set(hidden.map(({ cohortId }) => normalizeCohortId(cohortId, userId)));
+
   const last = new Map<string, number>();
   const touch = (cohortId: string, time: Date | null | undefined) => {
     if (time) last.set(cohortId, Math.max(last.get(cohortId) ?? 0, new Date(time).getTime()));
@@ -54,7 +60,7 @@ export async function loadTrips(userId: string): Promise<Trip[]> {
       if (!chunks) touch(cohortId, savedAt);
     }
   }
-  return [...trips.values()].map((trip) => ({
+  return [...trips.values()].filter((trip) => trip.done === trip.total || !left.has(trip.cohortId)).map((trip) => ({
     ...trip,
     finishedAt: trip.done === trip.total ? new Date(last.get(trip.cohortId) ?? Date.now()).toISOString() : null,
   }));

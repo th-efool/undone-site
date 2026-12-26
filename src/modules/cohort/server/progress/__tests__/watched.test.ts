@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 const f = vi.hoisted(() => ({ find: vi.fn(), update: vi.fn(), bulk: vi.fn(), known: vi.fn() }));
 const lean = (value: unknown) => ({ lean: () => ({ exec: async () => value }) });
 vi.mock('@/src/server/infrastructure/db/mongodb/client', () => ({ connectToMongoDB: async () => {} }));
-vi.mock('@/src/server/database/mongo/models/UserChunkProgress', () => ({ UserChunkProgress: { findOne: f.find, find: f.find, findOneAndUpdate: f.update, bulkWrite: f.bulk } }));
+vi.mock('@/src/server/database/mongo/models/UserChunkProgress', () => ({ UserChunkProgress: { findOne: f.find, find: f.find, findOneAndUpdate: f.update, bulkWrite: f.bulk, aggregate: () => ({ exec: async () => [] }) } }));
 vi.mock('../pieces', async (original) => ({ ...await original<typeof import('../pieces')>(), findPieces: f.known }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: {} }));
 

@@ -9,7 +9,7 @@ at.router = { push: at.push };
 vi.mock('next/navigation', () => ({ useRouter: () => at.router }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'maya' } } }) }));
 vi.mock('@/src/modules/notes/client/sharing/api', () => ({ shareApi: { archives: at.archives, takeOut: at.takeOut } }));
-vi.mock('@/src/modules/notes/client/sharing/noteSharing', () => ({ useNoteSharing: () => ({ ready: true, notes: new Map() }), sharingOf: () => ({ addCohort: at.addCohort }) }));
+vi.mock('@/src/modules/notes/client/sharing/noteSharing', () => ({ useNoteSharing: () => ({ ready: true, notes: new Map(), cohorts: [{ id: 'club', title: 'Paper club', public: true }] }), sharingOf: () => ({ addCohort: at.addCohort }) }));
 vi.mock('@/src/modules/notes/client/notes/repositories/notes.repository', () => ({ notesRepository: { load: at.load } }));
 vi.mock('@/src/modules/notes/client/personal-workspace/local/facade', () => ({ LocalWorkspace: { getLocalWorkspace: () => ({ getRepository: () => ({ getAllNotes: async () => [] }) }) } }));
 import { Archives } from '../Archives';
@@ -69,6 +69,7 @@ it('shares one of my own notes, and goes to Notes when there are none', async ()
   fireEvent.click(await screen.findByRole('button', { name: 'Share a note' }));
   fireEvent.click(await screen.findByRole('button', { name: /Mine/ }));
   expect(screen.queryByText('Trashed')).toBeNull();
+  expect(screen.getByText('Anyone can join this cohort and read it. They also see what you change later.')).toBeDefined();
   await waitFor(() => expect(at.addCohort).toHaveBeenCalledWith('n1', 'club'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   at.load.mockResolvedValue({ notes: [] });

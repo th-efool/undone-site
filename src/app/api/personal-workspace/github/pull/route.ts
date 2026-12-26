@@ -77,6 +77,7 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({
         ok: true,
         commitSha: null,
+        repoFullName: credentials.repoFullName,
         manifest: null,
         notebooks: [],
         notes: [],
@@ -89,6 +90,7 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({
         ok: true,
         commitSha: headCommitSha,
+        repoFullName: credentials.repoFullName,
         manifest: null,
         notebooks: [],
         notes: [],
@@ -101,6 +103,7 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({
         ok: true,
         commitSha: headCommitSha,
+        repoFullName: credentials.repoFullName,
         manifest: null,
         notebooks: [],
         notes: [],
@@ -213,6 +216,7 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({
       ok: true,
       commitSha: headCommitSha,
+      repoFullName: credentials.repoFullName,
       manifest,
       notebooks,
       notes,

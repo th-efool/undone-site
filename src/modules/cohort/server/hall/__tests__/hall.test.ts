@@ -47,6 +47,8 @@ describe('the hall', () => {
     await prisma.user.deleteMany();
     await prisma.user.createMany({ data: [...ids.map((id) => ({ id, name: `${id} Last`, username: id, email: `${id}@x.dev` })), { id: 'guest', name: 'Guest', username: 'guest-undone', email: 'guest@undone.com' }] });
     await prisma.cohort.create({ data: { id: 'co', title: 'C', creatorId: 'ann', members: { create: [...ids, 'guest'].map((userId) => ({ userId })) } } });
+    // Time is shown to people who follow them, unless they say otherwise.
+    await prisma.follow.createMany({ data: ids.flatMap((followerId) => ids.filter((id) => id !== followerId).map((followeeId) => ({ followerId, followeeId, acceptedAt: new Date() }))) });
     f.hours = [hours('ann', '2026-12-05', 100), hours('bo', '2026-12-05', 90), hours('cy', '2026-12-05', 80), hours('di', '2026-12-05', 70), hours('guest', '2026-12-05', 200), hours('gone', '2026-12-05', 220)];
   });
   const explorers = async (who = 'flo') => (await hallOf(who, 'co')).month?.champions.find(({ field }) => field === 'explorers')?.people.map(({ person }) => person.id);
@@ -62,6 +64,16 @@ describe('the hall', () => {
     await prisma.socialProfile.create({ data: { userId: 'ann', friendCode: 'x', streak: 4, longestStreak: 9, lastDoneDay: '2026-12-22', privacy: { days: 'me' } } });
     expect(await explorers()).toEqual(['bo', 'cy']);
     expect((await hallOf('ann', 'co')).you).toEqual({ minutes: 100, streak: 4, saves: 0 });
+  });
+
+  it('shows time and legends only to those the person lets see their days', async () => {
+    await prisma.socialEvent.create({ data: { userId: 'ann', kind: 'FINISHED', key: 'FINISHED:co' } });
+    await prisma.follow.deleteMany({ where: { followerId: 'flo', followeeId: 'ann' } });
+    expect(await explorers()).toEqual(['bo', 'cy']);
+    expect((await hallOf('flo', 'co')).legends).toEqual([]);
+    expect((await hallOf('bo', 'co')).legends).toHaveLength(1);
+    await prisma.socialProfile.create({ data: { userId: 'ann', friendCode: 'x', privacy: { days: 'everyone' } } });
+    expect(await explorers()).toEqual(['ann', 'bo', 'cy']);
   });
 
   it('counts saves of notes in this cohort and likes on answers, not for oneself', async () => {

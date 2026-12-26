@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
 import type { PersonProfile, PersonRow, Tie } from '@/src/modules/social/shared/people';
 import { FollowButton } from '@/src/modules/social/shared/people-ui/FollowButton';
+import { useNews } from '@/src/modules/social/shared/today/useNews';
 import { tieAfter } from '@/src/modules/social/shared/people-ui/ties';
 import { moved, turned, WHOLE } from '../crop';
 import { groupsOf } from '../PeoplePage';
@@ -23,6 +24,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 const render = (ui: React.ReactElement) => draw(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{ui}</ToastProvider></QueryClientProvider>);
+
+it('says news once, and calls it read only then', async () => {
+  answers.mockReturnValue({ body: {} });
+  const news = [{ id: 'n1', title: 'You and Sam are friends now', body: 'Say hello', href: '/social?to=sam' }];
+  function Page({ at }: { at: number }) { useNews(news, at); return null; }
+  const { rerender } = render(<Page at={1} />);
+  expect(await screen.findByText('You and Sam are friends now. Say hello')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Look' })).toBeTruthy();
+  expect(answers).toHaveBeenCalledWith('/api/social', { action: 'read', ids: ['n1'] });
+  // The same news with the next answer is only marked again.
+  rerender(<QueryClientProvider client={new QueryClient()}><ToastProvider><Page at={2} /></ToastProvider></QueryClientProvider>);
+  await waitFor(() => expect(answers.mock.calls.length).toBeGreaterThan(1));
+  expect(screen.getAllByText('You and Sam are friends now. Say hello')).toHaveLength(1);
+});
 
 const sam = { id: 'sam', name: 'Sam', username: 'sam', image: null, fullName: 'Sam Osei' };
 const state = (tie: Tie, followsMe = tie === 'friends' || tie === 'follower', asksMe = false) => ({ tie, followsMe, asksMe });

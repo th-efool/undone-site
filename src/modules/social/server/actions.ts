@@ -16,6 +16,8 @@ import { SocialError, called, firstName, friendOf, lockProfile, personSelect, se
 import { loadToday } from './today';
 
 const MAX_PLEDGES = 5;
+/** Asking one friend, taking it back and asking again is a doorbell. */
+const MAX_ASKED = 3;
 const OPEN = { in: ['PROPOSED', 'ACTIVE'] };
 type Of<A extends SocialAction['action']> = Extract<SocialAction, { action: A }>;
 
@@ -44,7 +46,7 @@ export async function act(userId: string, input: SocialAction): Promise<{ messag
     case 'guess': return guess(userId, input);
     case 'excuse': return excuse(userId, input);
     case 'read':
-      await readNotes(userId);
+      await readNotes(userId, { in: input.ids });
       return {};
   }
 }
@@ -73,8 +75,9 @@ async function answer(userId: string, { friendshipId: askerId, accept: yes }: Of
 async function friendToday(userId: string, friendId: string) {
   const { people, outside } = await loadToday(userId);
   const friend = friendId !== userId && [...people, ...outside].find(({ id }) => id === friendId);
-  if (!friend) throw new SocialError('You two are not friends yet.', 403);
-  return friend;
+  if (friend) return friend;
+  const { id } = await friendOf(userId, friendId);
+  throw new SocialError(`${await nameOf(id)} keeps their days to themselves.`, 403);
 }
 
 async function nudge(userId: string, { userId: friendId, line }: Of<'nudge'>) {
@@ -134,6 +137,7 @@ async function pledge(userId: string, { userId: friendId, time, cohortId }: Of<'
     throw new SocialError(`You and ${firstName(friend)} already have one like this open.`, 409);
   }
   if (open.length >= MAX_PLEDGES) throw new SocialError('Five shared goals is plenty. Finish one first.', 409);
+  if (await prisma.pledge.count({ where: { createdBy: userId, createdAt: { gt: new Date(Date.now() - 86_400_000) }, members: { some: { userId: friendId } } } }) >= MAX_ASKED) throw new SocialError(`That’s enough for ${firstName(friend)} today. Ask again tomorrow.`, 429);
 
   let terms: { minutes: number | null; days: number; target: number };
   let title: string | null = null;
@@ -281,7 +285,11 @@ async function leave(userId: string, { userId: friendId, item, text }: Of<'leave
   const self = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...personSelect, email: true } });
   if (item && !LEAVABLE.includes(item)) throw new SocialError('That one can’t be given away.');
   // Anybody can be on the guest account, so it only says what we wrote.
-  if (isSharedGuestAccount(self) && !(LEFT_LINES as readonly string[]).includes(text)) throw new SocialError('Pick one of the lines, or sign in to write your own.', 403);
+  if (!(LEFT_LINES as readonly string[]).includes(text)) {
+    if (isSharedGuestAccount(self)) throw new SocialError('Pick one of the lines, or sign in to write your own.', 403);
+    // The same people who can’t write in a chat.
+    if (await prisma.userRestriction.count({ where: { userId, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } })) throw new SocialError('You can’t write at the moment. Pick one of our lines.', 403);
+  }
   const { day } = await prisma.$transaction((tx) => openDay(tx, userId));
   if (!day.done) throw new SocialError('Get in the photo first. Then you can leave something.', 409);
   const { ref, ready } = await prisma.$transaction(async (tx) => {

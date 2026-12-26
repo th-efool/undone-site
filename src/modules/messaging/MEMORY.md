@@ -28,6 +28,10 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 ### The messages page (`src/modules/messaging/server/chat/`, `/api/chat/**`)
 - Contract: `shared/chat.ts`. Every route goes through `chatRoute` (`src/app/api/chat/handle.ts`): sign-in, origin, the guest only looks, errors in plain words.
 - Membership is decided in `access.ts` (`chatsOf`, `enter`) and nowhere else; what somebody can see of a chat in `view.ts` (`visible`: joined later, cleared, hidden).
+- `Conversation.askedId` says who still has to say yes. `declinedAt` with nobody asked means the two were friends and are not any more: the next message is a question again.
+- Invitations: 200 people a day each; a no holds 30 days for that group (the link still works); taking somebody out ends the invitations they sent. When the group's link asks first, so does an invitation from a plain member.
+- Handing over a group is an offer: a `ConversationInvitation` with status `OWNER`, 7 days, one at a time. Roles change when it is accepted (`requests.ts#answerOffer`). An owner who leaves still hands over by itself.
+- A planned message that cannot go out lands in its writer's own notes, with a note for the dot.
 - The page asks (`sync.ts`), nothing is pushed: no Centrifugo events are written here. Whatever changes a message bumps `Message.updatedAt`, a chat `Channel.updatedAt`, a group's shape `Conversation.updatedAt`, my own view `ChannelUserState.updatedAt`. Idle is one query. Typing leaves `updatedAt` alone.
 - Other modules write through `chatCards.repo.ts` (`postCard`, `changeCard`); the caller sends the note.
 - Files: GridFS bucket `chat_files`, parts of 4,000,000 bytes, one chunk each. The protocol is described at `receive` in `files.ts`. Forwarded copies share the bytes.

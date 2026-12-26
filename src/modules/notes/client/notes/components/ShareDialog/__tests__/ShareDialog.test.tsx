@@ -14,7 +14,7 @@ vi.mock('../../../../sharing/noteSharing', () => ({ useNoteSharing: () => at.sha
 const note = { id: 'n1', title: 'Paper plan', contentType: 'kanban' } as unknown as NoteDocument;
 const sharing = (state?: Partial<SharedState>, more: Partial<Sharing> = {}) => {
   at.sharing = {
-    ready: true, guest: false, problems: new Map(), left: new Set(), cohorts: [{ id: 'club', title: 'Paper club' }, { id: 'maths', title: 'Maths' }],
+    ready: true, guest: false, problems: new Map(), left: new Set(), cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: false }],
     notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), ...more,
   } satisfies Sharing;
 };
@@ -72,6 +72,14 @@ it('says why it did not work, and puts the tick back', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Paper club' }));
   expect((await screen.findByRole('alert')).textContent).toBe('You’re offline. Try again when you’re back.');
   expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Paper club' }).checked).toBe(false);
+});
+
+it('says that later changes are shared, and which cohort anybody can read', () => {
+  sharing(undefined, { cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: true }] });
+  open();
+  expect(screen.getByText('They also see what you change later.')).toBeDefined();
+  expect(screen.getAllByText('Anyone can join and read')).toHaveLength(1);
+  expect(screen.getByRole('checkbox', { name: /Maths.*Anyone can join/ })).toBeDefined();
 });
 
 it('does not offer a cohort that took it down', () => {

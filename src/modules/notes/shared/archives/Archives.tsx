@@ -157,6 +157,7 @@ function Picker({ cohortId, onClose, onShared }: { cohortId: string; onClose: ()
   return (
     <PaperSheet title="Share a note" onClose={onClose}>
       {problem && <p role="alert">{problem}</p>}
+      {Boolean(open?.length) && <p>{sharing.cohorts.find(({ id }) => id === cohortId)?.public ? 'Anyone can join this cohort and read it. ' : ''}They also see what you change later.</p>}
       {!own || !sharing.ready ? !failed && <p role="status">Opening…</p> : open?.length ? (
         <ul className={styles.own} aria-busy={share.isPending}>
           {open.slice(0, most).map(({ note, elements }) => (

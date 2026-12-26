@@ -47,11 +47,11 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
     const { container } = render(<StudyRoomLoading />);
 
     // Must render the real header and room titles
-    expect(screen.getByRole('heading', { level: 1, name: 'Study rooms' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Find your quiet corner.' })).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: 'Fireplace' })).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 2, name: 'Library' })).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 2, name: 'Developer Den' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 3, name: 'Fireplace' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 3, name: 'Library' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 3, name: 'Developer Den' })).toBeTruthy();
     });
 
     // Must NOT contain any fake skeleton cards or grid
@@ -64,9 +64,9 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
   it('contains zero skeleton or shimmer classes when rendering StudyRoomScreen directly', async () => {
     const { container } = render(<StudyRoomScreen />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Study rooms' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Find your quiet corner.' })).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: 'Fireplace' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 3, name: 'Fireplace' })).toBeTruthy();
     });
     expect(container.querySelector('[class*="skeletonGrid"]')).toBeNull();
     expect(container.querySelector('[class*="skeletonCard"]')).toBeNull();

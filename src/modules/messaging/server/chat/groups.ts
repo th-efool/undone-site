@@ -7,7 +7,7 @@ import { rateLimiterService } from '../messaging/rate-limiter.service';
 import { allows, enter, isAdmin, mayTouch, type Chat, type Me } from './access';
 import { dropLater } from './actions';
 import { loadDetails } from './details';
-import { FULL, active, answerJoin, letIn, only, reshape, settleInvites } from './members';
+import { FULL, active, answerJoin, endOffers, letIn, only, reshape, settleInvites } from './members';
 import { service } from './messages';
 import { leaveNote } from './notify';
 import { ChatError, peopleById, personSelect, tiesWith, toPerson, type Tx } from './people';
@@ -15,6 +15,9 @@ import { toRow } from './rows';
 
 const DAY = 86_400_000;
 const INVITED_FOR = 7 * DAY;
+/** People one person can ask into groups in a day, and how long a "No, thanks" holds for that group. */
+const INVITES_A_DAY = 200;
+const NO_FOR = 30 * DAY;
 /** Pictures come from our own upload, never from somewhere else. */
 const checkPhoto = (photo: string | null | undefined) => { if (photo && !photo.startsWith('/api/people/photo/')) throw new ChatError('Pick the picture again.'); };
 const checkTitle = (title: string) => {
@@ -22,12 +25,15 @@ const checkTitle = (title: string) => {
   if (!clean || clean.length > CHAT_LIMITS.title) throw new ChatError(clean ? 'That name is too long.' : 'The group needs a name.');
   return clean;
 };
-/** Everybody is asked, friends too. Somebody blocked, either way, or taken out of the group before, is left out without a word, and it looks like asking. */
-async function sortOut(me: Me, ids: string[], removed: Set<string> = new Set()) {
+const ENOUGH = 'That’s enough invitations for one day. Come back tomorrow.';
+/** Everybody is asked, friends too. Somebody blocked, either way, taken out of the group before, or who said no lately, is left out without a word, and it looks like asking. */
+async function sortOut(me: Me, ids: string[], out: Set<string> = new Set()) {
   const people = await prisma.user.findMany({ where: { id: { in: ids.filter((id) => id !== me.id) }, NOT: { email: { in: [...SHARED_GUEST_EMAILS] } } }, select: personSelect });
   const ties = await tiesWith(me.id, people.map(({ id }) => id));
-  const shut = ({ id }: { id: string }) => ties.get(id)!.blocked || ties.get(id)!.blockedMe || removed.has(id);
-  return { ask: people.filter((one) => !shut(one)).map(({ id }) => id), invited: people.map(toPerson) };
+  const shut = ({ id }: { id: string }) => ties.get(id)!.blocked || ties.get(id)!.blockedMe || out.has(id);
+  const ask = people.filter((one) => !shut(one)).map(({ id }) => id);
+  const asked = await prisma.conversationInvitation.count({ where: { inviterId: me.id, status: { not: 'OWNER' }, createdAt: { gt: new Date(Date.now() - DAY) } } });
+  return { ask, invited: people.map(toPerson), tooMany: asked + ask.length > INVITES_A_DAY };
 }
 
 const invite = async (tx: Tx, me: Me, conversationId: string, ids: string[]) => {
@@ -47,9 +53,10 @@ export async function newGroup(me: Me, { clientId, title: wanted, people, place,
   if (people.length >= CHAT_LIMITS.members) throw new ChatError(FULL);
   const once = { actorId: me.id, operation: 'new_group', scope: 'chat', requestId: clientId };
   const known = async () => (await prisma.messagingRequest.findUnique({ where: { actorId_operation_scope_requestId: once }, select: { response: true } }))?.response as { chatId: string } | undefined;
-  const { ask, invited } = await sortOut(me, people);
+  const { ask, invited, tooMany } = await sortOut(me, people);
   let chatId = (await known())?.chatId;
   if (!chatId) {
+    if (tooMany) throw new ChatError(ENOUGH, 429);
     await rateLimiterService.enforce(`chat:group:${me.id}`, 10, 3600);
     try {
       chatId = await prisma.$transaction(async (tx) => {
@@ -80,6 +87,7 @@ async function end(tx: Tx, chat: Chat): Promise<string[]> {
   await tx.scheduledMessage.deleteMany({ where: { channelId: chat.id } });
   await tx.conversationJoinRequest.deleteMany({ where: { conversationId } });
   await settleInvites(tx, { conversationId }, 'REVOKED');
+  await endOffers(tx, conversationId);
   await tx.conversationParticipant.updateMany({ where: { conversationId, ...active }, data: { leftAt: new Date() } });
   await reshape(tx, chat, { inviteCode: null, photo: null, about: null });
   return files.map(({ storageKey }) => storageKey);
@@ -119,8 +127,11 @@ export async function runGroup(me: Me, chatId: string, input: GroupAction): Prom
       if (await prisma.conversationParticipant.count({ where: { conversationId, ...active } }) >= CHAT_LIMITS.members) throw new ChatError(FULL, 409);
       const known = await prisma.conversationParticipant.findMany({ where: { conversationId, userId: { in: input.people } }, select: { userId: true, leftAt: true, removedAt: true } });
       const inside = new Set(known.filter(({ leftAt }) => !leftAt).map(({ userId }) => userId));
-      const removed = new Set(isAdmin(chat) ? [] : known.filter(({ removedAt }) => removedAt).map(({ userId }) => userId));
-      const { ask } = await sortOut(me, input.people.filter((id) => !inside.has(id)), removed);
+      const invites = await prisma.conversationInvitation.findMany({ where: { conversationId, inviteeId: { in: input.people }, OR: [{ status: 'DECLINED', updatedAt: { gt: new Date(Date.now() - NO_FOR) } }, { status: 'PENDING', expiresAt: { gt: new Date() } }] }, select: { inviteeId: true } });
+      // Whoever still has an invitation lying there is not told again.
+      const out = new Set([...(isAdmin(chat) ? [] : known.filter(({ removedAt }) => removedAt).map(({ userId }) => userId)), ...invites.map(({ inviteeId }) => inviteeId)]);
+      const { ask, tooMany } = await sortOut(me, input.people.filter((id) => !inside.has(id)), out);
+      if (tooMany) throw new ChatError(ENOUGH, 429);
       await prisma.$transaction((tx) => invite(tx, me, conversationId, ask));
       await tellInvited(me, chatId, chat.title!, ask);
       break;
@@ -132,22 +143,35 @@ export async function runGroup(me: Me, chatId: string, input: GroupAction): Prom
       only(role !== 'OWNER' && (role !== 'ADMIN' || chat.role === 'OWNER'), 'Only the owner can do that.');
       await prisma.$transaction(async (tx) => {
         await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: input.userId } }, data: { leftAt: new Date(), removedAt: new Date(), role: 'MEMBER' } });
+        // Whoever they asked in would come in their name.
+        await settleInvites(tx, { conversationId, inviterId: input.userId }, 'REVOKED');
+        await endOffers(tx, conversationId, input.userId);
         await reshape(tx, chat);
         await service(tx, chatId, me.id, { what: 'removed', whom: [input.userId] });
       });
       break;
     }
-    case 'role':
     case 'owner': {
       only(chat.role === 'OWNER', 'Only the owner can do that.');
       await member(input.userId);
       if (input.userId === me.id) throw new ChatError('That is you already.');
+      // One question at a time; I run it until they say yes.
       await prisma.$transaction(async (tx) => {
-        await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: input.userId } }, data: { role: input.action === 'owner' ? 'OWNER' : input.role } });
-        if (input.action === 'owner') {
-          await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: me.id } }, data: { role: 'ADMIN' } });
-          await service(tx, chatId, me.id, { what: 'owner', whom: [input.userId] });
-        }
+        await endOffers(tx, conversationId);
+        await tx.conversationInvitation.create({ data: { conversationId, inviterId: me.id, inviteeId: input.userId, status: 'OWNER', expiresAt: new Date(Date.now() + INVITED_FOR) } });
+      });
+      const { name } = (await peopleById([me.id])).get(me.id)!;
+      leaveNote(chatId, [input.userId], { type: 'group_invitation', title: `${name} asks you to run ${chat.title}`, body: 'It’s yours when you say yes.', actorId: me.id });
+      break;
+    }
+    case 'role': {
+      // Nobody is asked before they become an admin, so they can also stop by themselves.
+      const stop = input.userId === me.id && chat.role === 'ADMIN' && input.role === 'MEMBER';
+      only(chat.role === 'OWNER' || stop, 'Only the owner can do that.');
+      await member(input.userId);
+      if (input.userId === me.id && !stop) throw new ChatError('That is you already.');
+      await prisma.$transaction(async (tx) => {
+        await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: input.userId } }, data: { role: input.role } });
         await reshape(tx, chat);
         await tx.channel.update({ where: { id: chatId }, data: { updatedAt: new Date() } });
       });
@@ -169,6 +193,7 @@ export async function runGroup(me: Me, chatId: string, input: GroupAction): Prom
       dropLater(await prisma.$transaction(async (tx) => {
         if (!others.length) return end(tx, chat);
         await service(tx, chatId, me.id, { what: 'left' });
+        await endOffers(tx, conversationId, me.id);
         if (chat.role === 'OWNER') {
           const { userId } = others.find(({ role }) => role === 'ADMIN') ?? others[0];
           await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId } }, data: { role: 'OWNER' } });

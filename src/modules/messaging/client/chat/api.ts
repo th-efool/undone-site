@@ -1,6 +1,6 @@
 import { apiUrl } from '@/src/shared/api/apiUrl';
 import type {
-  ChatDetails, ChatHome, ChatMessage, ChatPerson, ChatRow, ChatSearch, ChatSync, FilePart, GroupAction, GroupPreview, MessageAction, MessagePage, MyChatPatch, NewGroup, OpenWho, RequestAnswer, SendBody, Shelf, ShelfPage,
+  Answered, ChatDetails, ChatHome, ChatMessage, ChatPerson, ChatRow, ChatSearch, ChatSync, FilePart, GroupAction, GroupPreview, MessageAction, MessagePage, MyChatPatch, NewGroup, OpenWho, RequestAnswer, SendBody, Shelf, ShelfPage,
 } from '../../shared/chat';
 
 /** What went wrong, in words the page may show. */
@@ -58,7 +58,7 @@ export const chatApi = {
   open: (who: OpenWho) => call<{ chat: ChatRow }>('/open', 'POST', who),
   newGroup: (group: NewGroup) => call<{ chat: ChatRow; invited: ChatPerson[] }>('/group', 'POST', group),
   group: (id: string, action: GroupAction) => call<{ details: ChatDetails | null }>(`/${id}/group`, 'POST', action),
-  answer: (id: string, answer: RequestAnswer) => call<{ chat: ChatRow | null }>(`/requests/${id}`, 'POST', answer),
+  answer: (id: string, answer: RequestAnswer) => call<Answered>(`/requests/${id}`, 'POST', answer),
   search: (q: string, inside?: string, signal?: AbortSignal) => call<ChatSearch>(`/search?${new URLSearchParams({ q, ...(inside && { in: inside }) })}`, 'GET', undefined, signal),
   shelf: (id: string, kind: Shelf, before?: number) => call<ShelfPage>(`/${id}/shelf?${new URLSearchParams({ kind, ...(before && { before: String(before) }) })}`),
   seen: (id: string, messageId: string) => call<{ people: { person: ChatPerson; at: string | null }[] }>(`/${id}/seen/${messageId}`),

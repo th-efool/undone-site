@@ -71,7 +71,7 @@ describe('Theme Propagation & Font Loading Consolidation (Phase 3)', () => {
     it('Tier 1: Forced dark routes resolve to "dark" even when localStorage is "light"', () => {
       window.localStorage.setItem('undone_theme', 'light');
 
-      const mappedDarkRoutes = ['/notes', '/play', '/studyroom'];
+      const mappedDarkRoutes = ['/notes', '/play', '/studyroom/harbour'];
       for (const route of mappedDarkRoutes) {
         expect(getRoutePolicy(route)).toBe('dark');
         expect(resolveEffectiveTheme(route)).toBe('dark');

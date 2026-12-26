@@ -6,7 +6,7 @@ import { firstSpot, monthLabel, toSpots } from '../suitcase';
 
 const cohort = (id: string, topic: string): ExploreCohort => ({
   id, title: id, subtitle: null, blurb: null, cover: null, difficulty: 'BEGINNER', primaryTopic: topic, categories: [topic], tags: [],
-  creator: null, learners: 1, faces: [], youtube: false, video: null, lessons: 1, minutes: 10, publishedAt: '2026-12-10T00:00:00.000Z',
+  creator: null, learners: 1, youtube: false, video: null, lessons: 1, minutes: 10, publishedAt: '2026-12-10T00:00:00.000Z',
 });
 const trip = (cohortId: string, topic: string, done: number, total: number, finishedAt: string | null = null): Trip =>
   ({ cohortId, title: cohortId, primaryTopic: topic, categories: [topic], tags: [], done, total, finishedAt });

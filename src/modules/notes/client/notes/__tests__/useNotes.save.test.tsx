@@ -80,7 +80,7 @@ describe('useNotes keeps drawings', () => {
     await act(async () => result.current.actions.duplicateNote('note'));
     const copy = result.current.state!.notes[1];
     expect(copy.title).toBe('Old copy');
-    expect(copyTo).toHaveBeenCalledWith(drawing, copy.id, { title: 'Old copy', notebookId: 'nb' });
+    await waitFor(() => expect(copyTo).toHaveBeenCalledWith(drawing, copy.id, { title: 'Old copy', notebookId: 'nb' }));
   });
 
   it('when a delete is undone', async () => {

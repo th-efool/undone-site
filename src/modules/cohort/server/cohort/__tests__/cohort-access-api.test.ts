@@ -18,7 +18,7 @@ vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
     updateOne: (...args: unknown[]) => f.updateOne(...args),
   },
 }));
-vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({ ProgressStorageError: class extends Error {}, ChunkProgressService: { recordProgress: f.progress } }));
+vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({ ProgressStorageError: class extends Error {}, ChunkProgressService: { recordProgress: f.progress, timeLeft: async () => ({ sec: 3600, total: 3600 }) } }));
 import { POST as join } from '@/src/app/api/cohort/[id]/join/route';
 import { POST as progress } from '@/src/app/api/progress/chunk/route';
 import { generateMetadata } from '@/src/app/(dashboard)/cohort/[cohortId]/page';

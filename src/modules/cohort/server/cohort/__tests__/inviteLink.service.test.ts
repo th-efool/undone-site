@@ -6,7 +6,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: { coh
 
 import { closeInviteLink, getAudience, openInviteLink } from '../inviteLink.service';
 
-const row = { visibility: 'PRIVATE', inviteCode: null, creatorId: 'maya', _count: { members: 2 }, members: [] as { role: string }[] };
+const row = { visibility: 'PRIVATE', inviteCode: null, inviteExpiresAt: null as Date | null, creatorId: 'maya', _count: { members: 2 }, members: [] as { role: string }[] };
 beforeEach(() => { vi.resetAllMocks(); cohort.findFirst.mockResolvedValue(row); });
 
 describe('invite links', () => {
@@ -23,7 +23,14 @@ describe('invite links', () => {
     await expect(closeInviteLink('tom', 'c1')).resolves.toBeNull();
     expect(cohort.updateMany).not.toHaveBeenCalled();
     await openInviteLink('maya', 'c1');
-    expect(cohort.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { visibility: 'INVITE_ONLY', inviteCode: expect.stringMatching(/^[\w-]{16}$/) } }));
+    expect(cohort.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { visibility: 'INVITE_ONLY', inviteCode: expect.stringMatching(/^[\w-]{16}$/), inviteExpiresAt: expect.any(Date) } }));
+  });
+
+  it('forgets a link that ended, and makes a new one', async () => {
+    cohort.findFirst.mockResolvedValue({ ...row, visibility: 'INVITE_ONLY', inviteCode: 'old', inviteExpiresAt: new Date(Date.now() - 1000) });
+    await expect(getAudience('maya', 'c1')).resolves.toMatchObject({ code: null, until: null });
+    await openInviteLink('maya', 'c1');
+    expect(cohort.updateMany).toHaveBeenCalledOnce();
   });
 
   it('never changes a public cohort', async () => {

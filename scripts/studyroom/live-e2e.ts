@@ -35,7 +35,7 @@ async function expectReject(step: string, fn: () => Promise<unknown>, match: Reg
   }
 }
 
-const join = (who: string, inviteCode?: string) =>
+const join = (who: string, inviteCode?: string | null) =>
   studyRoomService.joinRoom({ userId: ids[who], roomId, tabId: `tab-${who}-${run}`, inviteCode });
 const leave = (who: string) => studyRoomService.leaveRoom({ userId: ids[who], global: true });
 
@@ -85,8 +85,10 @@ async function main() {
   await join('mod', rotated.inviteCode);
   await join('host', rotated.inviteCode);
   await roomGovernanceService.setController(roomId, ids.mod, 'MODERATOR', ids.owner);
+  await roomGovernanceService.setController(roomId, ids.mod, 'MODERATOR', ids.mod); // their own yes
   check('owner makes moderator', true);
   await roomGovernanceService.setController(roomId, ids.host, 'HOST', ids.mod);
+  await roomGovernanceService.setController(roomId, ids.host, 'HOST', ids.host); // their own yes
   check('moderator makes host', true);
   await expectReject('moderator cannot make moderator', () => roomGovernanceService.setController(roomId, ids.friend, 'MODERATOR', ids.mod), /Forbidden|cannot/i);
   await expectReject('host cannot kick', () => roomGovernanceService.removeParticipant(roomId, ids.friend, undefined, ids.host), /Forbidden|authority/i);

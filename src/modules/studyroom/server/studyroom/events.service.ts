@@ -124,11 +124,15 @@ export async function setGoing(userId: string, cohortId: string, id: string, goi
 export async function removeEvent(userId: string, cohortId: string, id: string): Promise<void> {
   const { runs } = await realMember(userId, cohortId);
   const { ownerId } = await eventFor(userId, cohortId, id);
+  const [{ title, startsAt }, going] = await Promise.all([
+    prisma.studyRoom.findUniqueOrThrow({ where: { id }, select: { title: true, startsAt: true } }),
+    prisma.roomGoing.findMany({ where: { studyRoomId: id, user: { cohortMemberships: { some: { cohortId } } } }, select: { userId: true } }),
+  ]);
   if (!runs && ownerId !== userId) throw new RoomForbiddenError('Only whoever planned it can remove it.');
-  await prisma.$transaction(async (tx) => {
+  const removed = await prisma.$transaction(async (tx) => {
     await lockRooms(tx, [id]);
     const { count } = await tx.studyRoom.updateMany({ where: { id, status: 'OPEN' }, data: { status: 'CLOSED', closedAt: new Date(), onlineCount: 0, revision: { increment: 1 } } });
-    if (!count) return;
+    if (!count) return false;
     await tx.roomLease.deleteMany({ where: { studyRoomId: id } });
     await tx.roomParticipant.deleteMany({ where: { studyRoomId: id } });
     await tx.roomAuditLog.create({ data: { studyRoomId: id, actorId: userId, action: 'LIFECYCLE_CHANGED', details: { from: 'OPEN', to: 'CLOSED', lifecycleAction: 'CLOSE' } } });
@@ -137,7 +141,12 @@ export async function removeEvent(userId: string, cohortId: string, id: string):
       where: { channel: { community: { cohortId } }, kind: 'CARD', AND: [{ data: { path: ['card'], equals: 'event' } }, { data: { path: ['id'], equals: id } }] }, select: { id: true, data: true },
     });
     if (card) await changeCard(tx, card.id, { ...(card.data as object), off: true });
+    return true;
   });
+  if (!removed) return;
+  const tells = new Set([ownerId, ...going.map((one) => one.userId)]);
+  const body = startsAt! > new Date() ? 'It was called off before it started.' : 'It ended early.';
+  await Promise.all([...tells].filter((to) => to && to !== userId).map((to) => tell(to!, { type: 'event_off', title: `“${title}” is off`, body, ref: `/cohort/${cohortId}/events` })));
 }
 
 /** For Home: what I said I would come to in the next day, and what runs now in my cohorts. */

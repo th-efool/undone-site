@@ -16,7 +16,7 @@ vi.mock('@/src/server/infrastructure/db/postgres/client', () => {
     roomController: { findUnique: vi.fn() },
     roomAdmission: { findUnique: vi.fn() },
     roomLease: { findFirst: vi.fn(async () => null), groupBy: vi.fn(async () => []) },
-    roomRestriction: { findUnique: vi.fn(async () => null) },
+    roomRestriction: { findUnique: vi.fn(async () => null), deleteMany: vi.fn() },
     roomAuditLog: { create: vi.fn() },
     realtimeStream: { upsert: vi.fn(async () => ({ id: 's', generation: 1, eventCounter: 1 })) },
     realtimeEvent: { create: vi.fn() },
