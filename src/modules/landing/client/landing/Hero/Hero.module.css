@@ -57,7 +57,7 @@
 .moods button[aria-pressed='true'] { scale: 1; }
 .moods button:is([aria-pressed='true'], [data-done]) { box-shadow: 0 10px 22px rgb(0 0 0 / 35%); }
 /* The ring is the clock: it goes round while the piece plays, and stays when it is done. */
-.moods button:not(.pause) > svg { position: absolute; inset: calc(-7 * var(--u)); width: calc(100% + 14 * var(--u)); height: calc(100% + 14 * var(--u)); overflow: visible; rotate: -90deg; pointer-events: none; }
+.moods button:not(.pause) > svg { position: absolute; inset: calc(-7 * var(--u)); width: calc(100% + 14 * var(--u)); height: calc(100% + 14 * var(--u)); max-width: none; overflow: visible; rotate: -90deg; pointer-events: none; }
 .moods circle { fill: none; stroke: #f5b32f; stroke-width: 5; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
 .moods [data-done] circle { stroke-dashoffset: 0; }
 .moods [aria-pressed='true'] circle { stroke-dashoffset: 0; animation: ring var(--turn) linear; }
