@@ -123,26 +123,28 @@ export function ramp(p: number, from: number, to: number): number {
  * fans out from it, she taps the channel that says what she wished for, and the piece opens out of that channel.
  */
 export const SCENE_COUNT = SCENES.length - 1;
-const MENU = 2.2;
+/** Before anything else: what she saved, one thing at a time, so there is time to read each. */
+const OPENING = 1.6;
+const MENU = OPENING + 2.2;
 const LENGTH = 2.3;
-const startOf = (scene: number) => 3.3 + (scene - 1) * LENGTH;
+const startOf = (scene: number) => OPENING + 3.3 + (scene - 1) * LENGTH;
 /** The day is over once the last moment has had its time, and the parts come back together. */
 const OVER = startOf(SCENE_COUNT + 1);
 export const BEATS = OVER + 0.7;
 const at = (beat: number) => beat / BEATS;
 
 /** Where the pieces lie ready, where the menu is open for the first time, and the end. */
-export const TURN = at(2.08);
-export const PICK = at(3.25);
+export const TURN = at(OPENING + 2.08);
+export const PICK = at(OPENING + 3.25);
 export const END = 1;
 /** Where each scene has its piece on, and where she stands wishing for it. */
 export const RESTS = SCENES.map((_, scene) => (scene === 0 ? 0 : at(startOf(scene) + 2.22)));
 export const WISHES = SCENES.slice(1).map((_, index) => at(startOf(index + 1) + 0.98));
 /**
  * Where the page rests on a computer: each scene has settled and the next change is a hair away, so a push shows at once.
- * The pile, the long strip, the pieces, the open menu, then a wish and its answer for every moment, and the end.
+ * The book, the video, the tabs, all of it as one long strip, the pieces, the open menu, then a wish and its answer for every moment, and the end.
  */
-export const READY = [at(0.18), at(0.96), TURN, PICK, ...WISHES.flatMap((wish, index) => [wish, RESTS[index + 1]]), END];
+export const READY = [at(0.18), at(0.98), at(1.78), at(OPENING + 0.96), TURN, PICK, ...WISHES.flatMap((wish, index) => [wish, RESTS[index + 1]]), END];
 
 /** The round button in the corner of the player, and how far from it the channels stand, in the stage’s own pixels. */
 export const HUB = [28, 36];
@@ -194,7 +196,11 @@ export interface Frame {
   hand: { x: number; y: number; tilt: number; there: number; press: number };
   /** The ring that spreads from a tap, 0 to 1. */
   ring: number;
-  /** The paused video swelling into one long strip. */
+  /** The headline has been read and steps back. */
+  said: number;
+  /** What she saved, one after another: 0 is the book, 1 the video, 2 the tabs. */
+  saved: number;
+  /** All of it squeezed into one long strip. */
   stretch: number;
   /** The strip becoming parts in the player. */
   made: number;
@@ -205,7 +211,7 @@ export interface Frame {
 export function frameAt(p: number): Frame {
   const beat = p * BEATS;
   const day = SCENES.slice(1).reduce((total, _, index) => total + ramp(beat, startOf(index + 1), startOf(index + 1) + 0.7), 0);
-  const long = { stretch: ramp(beat, 0.1, 0.75), made: ramp(beat, 0.85, 1.9), ended: ramp(beat, OVER + 0.05, OVER + 0.5) };
+  const long = { said: ramp(beat, 0.2, 0.42), saved: ramp(beat, 0.45, 0.85) + ramp(beat, 1.15, 1.6), stretch: ramp(beat, OPENING + 0.2, OPENING + 0.78), made: ramp(beat, OPENING + 0.85, OPENING + 1.9), ended: ramp(beat, OVER + 0.05, OVER + 0.5) };
 
   // At the desk she opens the menu once, only to show what is in it.
   if (beat < startOf(1)) {

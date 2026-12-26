@@ -28,6 +28,15 @@ describe('the day story timeline', () => {
     }
   });
 
+  it('opens with one thing at a time, and gives each a rest of its own', () => {
+    const [book, video, tabs, strip] = READY.map(frameAt);
+    expect(book).toMatchObject({ said: 0, saved: 0, stretch: 0 });
+    expect(video).toMatchObject({ said: 1, saved: 1, stretch: 0 });
+    expect(tabs).toMatchObject({ saved: 2, stretch: 0 });
+    expect(strip).toMatchObject({ saved: 2, stretch: 1 });
+    expect(strip.made).toBeLessThan(0.02);
+  });
+
   it('never lets anything happen without the tap that causes it', () => {
     let before = frameAt(0);
     for (let p = 0; p <= 1; p += 0.0005) {

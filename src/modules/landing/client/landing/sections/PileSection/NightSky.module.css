@@ -1,0 +1,105 @@
+/* --u is one pixel of a 1440 by 900 design, as in the day story. Everything that is read sits on the line above her head. */
+.section { --night: #051f57; --bar: #0a1c52; --beat: 30vh; }
+.sky {
+  --u: min(100vw / 1440, 100svh / 900);
+  --wide: 340; --mid-y: 206; --shelf: 0.42; --rowed: 0.74; --name: 28; --note: 46; --say: 66;
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #051f57; color: #fbf3e2; font-family: var(--font-manrope-next), system-ui, sans-serif; text-align: center; isolation: isolate;
+}
+.sky em { color: #ffce63; }
+
+/* The point just above her head keeps its place on every screen shape. */
+.roof { position: absolute; z-index: -2; inset: 0; background: url('/images/landing/after/roof.webp') 50% 63% / cover no-repeat; }
+.gloom { position: absolute; z-index: -1; inset: 0; background: linear-gradient(#030c2a 30%, #030c2acc); opacity: calc(var(--gloom, 0) * 0.62); }
+.field { position: absolute; top: 0; left: 0; width: 100%; height: 64%; fill: #fff; opacity: calc(0.4 - var(--gloom, 0) * 0.25); }
+.her { position: absolute; top: 65%; left: 47.7%; opacity: var(--spark, 0); }
+.her::before { position: absolute; top: calc(-30 * var(--u)); left: calc(-30 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #fff3cf 9%, #ffd97899 17%, #ffd97833 42%, transparent 68%); animation: breathe 1.8s ease-in-out infinite; content: ''; }
+
+/* Each thing has a small place at the edge, a place in the row, and comes to the middle when it is told. */
+.things { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.things li[data-thing='talk'] { --sx: -560; --sy: 250; --rx: -480; --ry: 196; }
+.things li[data-thing='article'] { --sx: -350; --sy: 130; --rx: -160; --ry: 150; }
+.things li[data-thing='book'] { --sx: 350; --sy: 130; --rx: 160; --ry: 150; }
+.things li[data-thing='guitar'] { --sx: 560; --sy: 250; --rx: 480; --ry: 196; }
+.things svg {
+  --rest-x: calc(var(--sx) + (var(--rx) - var(--sx)) * var(--together, 1));
+  --rest-y: calc(var(--sy) + (var(--ry) - var(--sy)) * var(--together, 1));
+  --rest-s: calc(var(--shelf) + (var(--rowed) - var(--shelf)) * var(--together, 1));
+  --seen: calc(var(--dim, 0.3) + (1 - var(--dim, 0.3)) * max(var(--together, 1), var(--near, 0)));
+  position: absolute; top: calc(var(--wide) * -0.4 * var(--u)); left: calc(50% - var(--wide) * 0.5 * var(--u)); width: calc(var(--wide) * var(--u)); height: auto; overflow: visible;
+  opacity: calc(var(--seen) * (1 - var(--gloom, 0) * 0.45 * (1 - var(--near, 0))));
+  transform: translate(calc(var(--rest-x) * (1 - var(--near, 0)) * var(--u)), calc((var(--rest-y) + (var(--mid-y) - var(--rest-y)) * var(--near, 0)) * var(--u))) scale(calc(var(--rest-s) + (1 - var(--rest-s)) * var(--near, 0)));
+}
+.things li[data-done] { --dim: 0.8; }
+/* What it would be, had she finished it. */
+.whole { fill: none; stroke: #a9baf0; stroke-width: 1; stroke-dasharray: 2 5; stroke-linecap: round; opacity: calc(var(--near, 0) * 0.5); }
+.things li[data-done] .whole { opacity: 0; }
+.things line { stroke: #ffd978; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.things line[data-on] { stroke-dashoffset: 0; opacity: 0.8; transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
+.things g circle { fill: #a9baf0; opacity: calc(0.35 + var(--near, 0) * 0.5); }
+.things g path { fill: #ffd978; opacity: 0; transform: scale(0.1) rotate(-60deg); transition: opacity 0.25s, transform 0.7s cubic-bezier(0.16, 1.6, 0.4, 1); }
+.things g[data-on] circle { opacity: 0; }
+.things g[data-on] path { opacity: 1; transform: none; }
+/* The glow is two wide soft strokes. A blur filter here froze the first scroll on a cold browser. */
+.glow { fill: none; stroke: #ffce63; stroke-linecap: round; stroke-linejoin: round; stroke-width: 9; opacity: 0; transition: opacity 0.6s; }
+.glow + .glow { stroke-width: 4.5; }
+.things li[data-done] .glow { opacity: 0.14; }
+.things li[data-done] .glow + .glow { opacity: 0.22; }
+.things li[data-done] line { stroke-width: 2.3; opacity: 1; }
+.sky[data-home] .things g { animation: breathe 2.6s ease-in-out var(--late) infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+/* Its name, where she left it, and what became of it: one under the other, in that order. */
+.sky .things p { position: absolute; top: calc(356 * var(--u)); right: 0; left: 0; display: grid; justify-items: center; margin: 0; color: inherit; line-height: 1.2; }
+.things b, .things span, .things p em { opacity: 0; transform: translateY(calc(14 * var(--u))); transition: opacity 0.16s, transform 0.2s; }
+.things [data-on] { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.things b { font-weight: 700; font-size: calc(var(--name) * var(--u)); }
+.things span { margin-top: calc(6 * var(--u)); color: #c3d0fa; font: 700 calc(var(--note) * var(--u))/1.1 var(--font-caveat-next), cursive; }
+.things s { padding: 0 0.12em; background: linear-gradient(#ffce63, #ffce63) 0 58% / 0 calc(3 * var(--u)) no-repeat; text-decoration: none; transition: background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s; }
+.things li[data-done] s { background-size: 100% calc(3 * var(--u)); opacity: 0.62; }
+.sky .things p em { font: 700 calc((var(--note) + 12) * var(--u))/1.1 var(--font-caveat-next), cursive; }
+.things p em[data-on] { transition-delay: 0.3s; }
+
+/* The few minutes she has, said right above her; its spark leaves from here. */
+.middle { position: absolute; top: calc((var(--mid-y) - var(--wide) * 0.4) * var(--u)); left: calc(50% - var(--wide) * 0.5 * var(--u)); width: calc(var(--wide) * var(--u)); overflow: visible; }
+.middle circle { fill: #fff3cf; stroke: rgb(255 217 120 / 45%); stroke-width: 5; opacity: 0; }
+.minutes { position: absolute; top: calc(65% - 78 * var(--u)); left: 47.7%; }
+.sky .minutes p { position: absolute; margin: 0; color: #fff3cf; font: 700 calc(var(--note) * 0.86 * var(--u))/1 var(--font-caveat-next), cursive; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px); transition: opacity 0.15s, transform 0.2s; }
+.sky .minutes p[data-on] { opacity: 1; transform: translate(-50%, 0); transition: opacity 0.2s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* The lines of the story, each alone in the same place. */
+.words { position: absolute; top: calc(322 * var(--u)); right: 0; left: 0; }
+.sky .words > * { position: absolute; top: 0; right: 0; left: 0; margin: 0; color: inherit; font: 500 calc(var(--say) * var(--u))/1.1 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; opacity: 0; transform: translateY(calc(18 * var(--u))); transition: opacity 0.25s, transform 0.3s; }
+.sky .words > [data-on] { opacity: 1; transform: none; transition: opacity 0.45s, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.words em { display: block; }
+.words small { display: block; margin-bottom: calc(12 * var(--u)); color: #c3d0fa; font-size: 0.62em; letter-spacing: -0.01em; }
+.words span { display: block; opacity: 0; transform: translateY(calc(14 * var(--u))); transition: opacity 0.4s, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.words span[data-on] { opacity: 1; transform: none; }
+
+.shooting { position: absolute; top: 12%; left: 84%; width: calc(190 * var(--u)); height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); opacity: 0; rotate: -24deg; }
+.shooting + .shooting { top: 30%; left: 96%; }
+.sky[data-home] .shooting { animation: shoot 5s ease-in 0.5s infinite; }
+.sky[data-home] .shooting + .shooting { animation-delay: 2.7s; }
+@keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 16%, 100% { opacity: 0; transform: translateX(-46vw); } }
+
+/* In the hand: the same sky, tall. The small places are a row along the top, and together they stand two by two. */
+@media (max-aspect-ratio: 11/10) {
+  .section { --bar: #0a1436; }
+  .sky { --u: min(100vw / 390, 100svh / 720); --wide: 262; --mid-y: 222; --shelf: 0.25; --rowed: 0.5; --name: 21; --note: 33; --say: 39; background: linear-gradient(#0a1436, #051f57 45%, #0a2a68); }
+  .roof { top: auto; height: 74svh; background-position: 47.4% 100%; background-size: auto 100%; mask-image: linear-gradient(transparent 4%, #000 34%); }
+  .her, .minutes { left: 50%; }
+  .her { top: 73%; }
+  .minutes { top: calc(73% - 58 * var(--u)); }
+  .things li[data-thing='talk'] { --sx: -138; --sy: 64; --rx: -84; --ry: 118; }
+  .things li[data-thing='article'] { --sx: -46; --sy: 64; --rx: 84; --ry: 118; }
+  .things li[data-thing='book'] { --sx: 46; --sy: 64; --rx: -84; --ry: 226; }
+  .things li[data-thing='guitar'] { --sx: 138; --sy: 64; --rx: 84; --ry: 226; }
+  .sky .things p { top: calc(338 * var(--u)); }
+  .words { top: calc(304 * var(--u)); padding: 0; }
+  .sky .words > * { right: calc(18 * var(--u)); left: calc(18 * var(--u)); text-wrap: balance; }
+  .shooting + .shooting { top: 24%; }
+  @keyframes shoot-hand { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 18%, 100% { opacity: 0; transform: translateX(-110vw); } }
+  .sky[data-home] .shooting { animation-name: shoot-hand; }
+}
+@media (max-aspect-ratio: 11/10) and (min-width: 600px) { .sky { --u: min(100vw / 480, 100svh / 760); } }
+
+@media (prefers-reduced-motion: reduce) { .sky *, .sky *::before { transition: none !important; animation: none !important; } }

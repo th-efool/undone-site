@@ -6,11 +6,11 @@
   --serif: var(--font-playfair-display), Georgia, serif;
   --hand: var(--font-caveat-next), cursive;
   position: relative;
-  /* 13.2 beats of 64vh, and the screen itself. */
-  height: 616vh;
+  /* 10.2 beats of 60vh, and the screen itself. */
+  height: 712vh;
 }
 .section.section { padding: 0; background: var(--ink); }
-.anchor { position: absolute; top: 131vh; }
+.anchor { position: absolute; top: 227vh; }
 
 .stage {
   --u: min(100vw / 1440, 100vh / 900);
@@ -46,7 +46,9 @@
 .stage .why { margin-top: calc(14 * var(--u)); color: var(--text); font-weight: 500; font-size: max(12px, 20 * var(--u)); line-height: 1.35; }
 .stage .gets { font-weight: 700; opacity: 0; transform: translateY(calc(12 * var(--u))); transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 .stage .gets[data-on] { opacity: 1; transform: none; }
-.stage .promise { opacity: clamp(0, 1 - var(--stretch, 0) * 4, 1); }
+.stage .promise { opacity: clamp(0, 1 - var(--said, 0), 1); }
+/* Once said, the headline steps back and the eye goes to the cloud. */
+.stage .before { opacity: calc(1 - var(--said, 0) * 0.6); }
 .promise b { display: block; color: var(--accent); font-weight: 700; }
 .stage .line em { display: block; color: var(--accent); font-style: italic; }
 .scene { --text: var(--cream); --accent: var(--mustard); }
@@ -109,24 +111,27 @@
 .cream { fill: var(--cream); stroke: var(--ink); }
 .black { fill: #000; stroke: var(--cream); clip-path: circle(clamp(0%, (var(--made, 0) - 0.12) * 200%, 120%) at 50% 50%); }
 
-/* The whole idea in one picture: this long video, into these small moments. Then its bar swells into the two hours. */
+/* One thing at a time, always in the same spot: the newest in the middle, what came before steps aside. Then all of it is one long strip. */
 .long { position: absolute; inset: 0; opacity: clamp(0, 1 - var(--made, 0) * 7, 1); }
-.this, .fits, .sources, .gaps { opacity: clamp(0, 1 - var(--stretch, 0) * 3.4, 1); }
-.stage .this { position: absolute; top: calc(66 * var(--u)); right: 0; left: 0; font: 500 calc(36 * var(--u))/1.2 var(--serif); text-align: center; }
-.sources { position: absolute; top: calc(112 * var(--u)); right: calc(76 * var(--u)); left: calc(76 * var(--u)); }
-.sources img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
-.stage .sources p { display: grid; grid-template-columns: repeat(5, 1fr); margin: calc(2 * var(--u)) calc(-8 * var(--u)) 0; font-weight: 700; font-size: calc(17 * var(--u)); line-height: 1.2; text-align: center; }
-.sources i { position: absolute; top: calc(100% + 16 * var(--u)); right: calc(20 * var(--u)); left: calc(20 * var(--u)); height: calc(8 * var(--u)); }
-.sources small { position: absolute; top: calc(100% + 26 * var(--u)); left: calc(18 * var(--u)); color: #a43a22; font: 700 calc(24 * var(--u))/1 var(--hand); }
-.stage .fits { position: absolute; top: calc(413 * var(--u)); right: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)); color: #1f2a8f; font: 700 calc(34 * var(--u))/1.1 var(--hand); }
-.fits svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
-.gaps { position: absolute; top: calc(462 * var(--u)); right: calc(92 * var(--u)); left: calc(92 * var(--u)); display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(16 * var(--u)); margin: 0; padding: 0; list-style: none; }
-.gaps li { font-weight: 500; font-size: calc(16.5 * var(--u)); line-height: 1.25; text-align: center; white-space: nowrap; transform: translateY(calc(var(--stretch, 0) * 40 * var(--u))); }
-.gaps img { display: block; width: 100%; height: calc(92 * var(--u)); margin-bottom: calc(8 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(16 * var(--u)); object-fit: cover; }
-.gaps b { display: block; font-weight: 800; font-size: calc(22 * var(--u)); }
-.long strong { position: absolute; top: calc(82 * var(--u)); right: 0; left: 0; font: 500 calc(150 * var(--u))/1 var(--serif); letter-spacing: -0.03em; text-align: center; opacity: clamp(0, var(--stretch, 0) * 3 - 1.4, 1); }
-.name { opacity: clamp(0, var(--stretch, 0) * 3 - 1.4, 1); position: absolute; top: calc(490 * var(--u)); right: 0; left: 0; font: 500 calc(32 * var(--u))/1.2 var(--serif); text-align: center; }
-.long > i { position: absolute; top: calc(280 * var(--u)); left: calc(50% - 1300 * var(--u)); width: calc(2700 * var(--u)); height: calc(150 * var(--u)); }
+.saved { position: absolute; inset: 0; --gone: clamp(0, var(--stretch, 0) * 3, 1); }
+.saved img {
+  position: absolute;
+  top: calc(385 * var(--u));
+  left: 50%;
+  width: auto;
+  height: calc(var(--h) * var(--u));
+  max-width: none;
+  opacity: calc(var(--in) * clamp(0, 3 - var(--gone) * 3, 1));
+  transform: translate(-50%, -50%) translate(calc(var(--dx) * (1 - var(--gone)) * var(--u)), calc(var(--dy) * var(--u))) scale(calc(var(--size) * (1 + var(--gone) * 0.6)), calc(var(--size) * (1 - var(--gone) * 0.8)));
+}
+.stage .saved p { position: absolute; top: calc(88 * var(--u)); right: 0; left: 0; font: 500 calc(68 * var(--u))/1.1 var(--serif); letter-spacing: -0.02em; text-align: center; opacity: var(--shown); }
+.saved > [data-saved='book'] { --h: 400; --in: 1; --dx: calc(var(--video, 0) * -300); --dy: calc(var(--video, 0) * 30); --size: calc(1 - var(--video, 0) * 0.42); --shown: clamp(0, 1 - var(--video, 0) * 4, 1); }
+.saved > [data-saved='video'] { --h: 390; --in: clamp(0, var(--video, 0) * 6, 1); --dx: calc((1 - var(--video, 0)) * 200 + var(--tabs, 0) * 285); --dy: calc((1 - var(--video, 0)) * 40 + var(--tabs, 0) * 30); --size: calc(0.4 + var(--video, 0) * 0.6 - var(--tabs, 0) * 0.42); --shown: min(clamp(0, var(--video, 0) * 3 - 1.4, 1), clamp(0, 1 - var(--tabs, 0) * 4, 1)); }
+.saved > [data-saved='tabs'] { --h: 390; --in: clamp(0, var(--tabs, 0) * 6, 1); --dx: 0; --dy: calc((1 - var(--tabs, 0)) * 90); --size: calc(0.4 + var(--tabs, 0) * 0.6); --shown: min(clamp(0, var(--tabs, 0) * 3 - 1.4, 1), clamp(0, 1 - var(--stretch, 0) * 5, 1)); }
+.long strong { position: absolute; top: calc(98 * var(--u)); right: 0; left: 0; font: 500 calc(150 * var(--u))/1 var(--serif); letter-spacing: -0.03em; text-align: center; opacity: clamp(0, var(--stretch, 0) * 3 - 1.4, 1); }
+/* The strip begins in her thought and runs off the right of the screen, so it never crosses her or the words. */
+.long > i { position: absolute; top: calc(310 * var(--u)); left: calc(56 * var(--u)); width: calc(2700 * var(--u)); height: calc(180 * var(--u)); }
+.long > [data-slot='bar'] { top: calc(355 * var(--u)); left: calc(200 * var(--u)); width: calc(520 * var(--u)); height: calc(60 * var(--u)); }
 
 .total { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: calc(26 * var(--u)); color: #fff; text-align: center; opacity: clamp(0, (var(--ended, 0) - 0.6) * 2.5, 1); pointer-events: none; }
 .stage[data-ended] .total { pointer-events: auto; }
@@ -143,8 +148,8 @@
 .total a:hover { transform: translateY(-2px); }
 .total a:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
 
-.parts { position: absolute; z-index: 4; inset: 0; opacity: 0; pointer-events: none; }
-.stage[data-ready] .parts { opacity: 1; }
+.parts { position: absolute; z-index: 4; inset: 0; visibility: hidden; opacity: clamp(0, var(--stretch, 0) * 7 - 1, 1); pointer-events: none; }
+.stage[data-ready] .parts { visibility: visible; }
 .parts span {
   position: absolute;
   top: 0;
@@ -157,18 +162,26 @@
 }
 /* Frames of the video while it is one long strip, plain marks once it is a map. */
 .parts span::before { position: absolute; inset: 0; border-radius: inherit; background: #101a4a var(--frame, none) center / cover; content: ''; }
-.parts span::after { position: absolute; inset: 0; border-radius: inherit; background: #353b52; opacity: max(clamp(0, var(--made, 0) * 2 - 0.8, 1), clamp(0, 1 - var(--stretch, 0) * 2.5, 1)); transition: background 0.5s ease, box-shadow 0.5s ease; content: ''; }
-.stage:not([data-made]) .parts span::after { background: #aab0c2; }
+.parts span::after { position: absolute; inset: 0; border-radius: inherit; background: #353b52; opacity: clamp(0, var(--made, 0) * 2 - 0.8, 1); transition: background 0.5s ease, box-shadow 0.5s ease; content: ''; }
 .parts [data-lit]::after { background: #7c5cff; }
 .parts [data-now]::after { background: #fff; box-shadow: 0 0 calc(12 * var(--u)) rgb(150 125 255 / 90%); }
 .stage[data-ended] .parts [data-lit]::after { background: var(--mustard); }
-.parts u { position: absolute; z-index: 1; inset: 0 43% 0 0; border-radius: inherit; background: #7c5cff; opacity: max(clamp(0, var(--made, 0) * 2 - 0.8, 1), clamp(0, 1 - var(--stretch, 0) * 2.5, 1)); }
+.parts u { position: absolute; z-index: 1; inset: 0 43% 0 0; border-radius: inherit; background: #7c5cff; opacity: clamp(0, var(--made, 0) * 2 - 0.8, 1); }
 .stage[data-ended] .parts u { opacity: 0; }
-.stage:not([data-made]) .parts u { background: #ff2b2b; }
 .parts b { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--ink); opacity: clamp(0, var(--ended, 0) * 2 - 1, 1); }
 .parts b svg { width: calc(19 * var(--u)); height: calc(19 * var(--u)); }
 
 /* ---------- things that move by themselves ---------- */
+/* The first look goes to the words, then up the dots, into the cloud, and to the book. */
+.dots b, .puffs, .saved { transition: scale 0.7s cubic-bezier(0.2, 1.3, 0.4, 1), opacity 0.35s ease; }
+.puffs { transform-origin: 0 58%; transition-delay: 0.5s; }
+.saved { transition-delay: 0.7s; }
+.dots b { transition-property: scale; transition-delay: 0.2s; }
+.dots b:nth-child(2) { transition-delay: 0.3s; }
+.dots b:nth-child(3) { transition-delay: 0.4s; }
+.stage:not([data-met]) .dots b { scale: 0; }
+.stage:not([data-met]) .puffs { opacity: 0; scale: 0.2; }
+.stage:not([data-met]) .saved { opacity: 0; scale: 0.7; }
 @keyframes bob { from { translate: 0 -3px; } to { translate: 0 4px; } }
 
 

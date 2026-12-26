@@ -14,8 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-23: Landing loading screen redrawn as a night-blue rabbit hole: she falls inside the logo ring, which closes as section 1 really loads, then the page opens through the hole.
-- 2026-12-23: Landing on phones: picking a topic no longer opens the keyboard (also on /home); one narrator spot, words before pictures, spoken words light up on the video or page; an empty box sends its example.
 - 2026-12-23: Landing on phones: one swipe is one scene however hard it is, and missed story scenes play instead of being skipped; the loading ring closes at a steady speed; the browser bar takes the colour of the scene.
 - 2026-12-23: Landing on a computer follows the wheel, trackpad and keys at once, carries each scene on at its own pace and settles on a finished picture (`pace/ride.ts`). The loading screen now holds the page still at its top (`data-page-held`).
 - 2026-12-23: Landing day story: switching channel now shows its cause. She makes a wish, taps the button, the real `/play` menu fans out, she taps the matching channel and the piece opens out of it (computer and phone). Buttons play a scene at its own pace.
@@ -45,3 +43,5 @@
 - 2026-12-26: Landing hero rebuilt: playlists, videos, articles and PDFs cut into pieces, and three mood pictures that swap the piece in a wide player like `/play`; the type box and its four worlds are gone. The day story keeps the coffee queue and the walk home.
 - 2026-12-27: Removed the made-up 4.9/1280 aggregateRating from the landing structured data (page and layout). Add one back only from real reviews.
 - 2026-12-27: The landing hero tells its story by itself (`Hero/useStory.ts`): four pictures are cut, played piece by piece through a day and come back finished, in 28 s. Fourth mood (bored), a pause button, a still picture for reduced motion.
+- 2026-12-27: The day story opens one thing at a time (headline, book, video, tabs, then “Too much.”) with a capped scroll speed, so its first words can be read. The labelled pile and the `gap-*` pictures are gone.
+- 2026-12-27: The rooftop night sky tells one thing at a time (`skyAt` in `pile.ts`): the line, each thing as she left it, then each one finished, with time to read both. One `NightSky` for all screens; `HandPile` is gone.

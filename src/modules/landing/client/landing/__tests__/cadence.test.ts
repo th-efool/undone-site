@@ -27,6 +27,18 @@ describe('the ride through the page', () => {
     }
     return way;
   }
+  it('lets a scene be read at its own pace however hard the wheel is turned, where it asks for that', () => {
+    const arrives = (fast?: number) => {
+      const ride = createRide();
+      const slow = { ...road, stops: road.stops.map((stop) => ({ ...stop, fast })) };
+      let [y, time] = [0, 0];
+      while (y < 899 && time < 9000) { time += 16; if (time % 64 === 0) ride.push(y, 120, time, slow, false); y = ride.after(16, time); }
+      return time;
+    };
+    expect(arrives(1)).toBeGreaterThan(1500);
+    expect(arrives(1)).toBeGreaterThan(arrives() * 1.5);
+  });
+
   const goesBack = (way: number[]) => way.some((y, n) => n > 0 && y < way[n - 1] - 0.5);
 
   it('moves on the very next frame, and one notch carries on to the next picture', () => {
