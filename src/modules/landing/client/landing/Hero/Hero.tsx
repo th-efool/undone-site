@@ -1,32 +1,49 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { Pause, Play } from 'lucide-react';
 import { useTheme } from '@/src/client/hooks/useTheme';
-import { whenOpen } from '../pageOpen';
 import { HeaderNav } from './components/HeaderNav';
 import { FeaturedCohortsStrip } from './components/FeaturedCohortsStrip';
 import { Curtain } from './Curtain';
 import { FeedPreview } from './FeedPreview';
 import { MOODS } from './moods';
+import { TURN_MS, useStory, type Act } from './useStory';
 import styles from './Hero.module.css';
+
+/** What the line under the moods says when it is nobody's turn. */
+const TELLS: Partial<Record<Act, readonly [string, string]>> = {
+  pile: ['All the things you saved ', 'to learn someday.'],
+  cut: ['We cut them into pieces ', 'that fit into your day.'],
+  fold: ['We cut them into pieces ', 'that fit into your day.'],
+  open: ['A piece here, a piece there, ', 'and it adds up.'],
+  sum: ['A piece here, a piece there, ', 'and it adds up.'],
+  whole: ['You just lived your days. ', 'And you finished it all.'],
+  clear: ['You just lived your days. ', 'And you finished it all.'],
+};
+const NIGHT = 0;
+const MORNING = MOODS.findIndex(({ id }) => id === 'awake');
 
 export function Hero() {
   useTheme(); // Always light here, also when somebody arrives from a dark page.
-  const [at, setAt] = useState(0);
-  // The first picture is all the curtain waits for. The other two come once it is up.
-  const [open, setOpen] = useState(false);
-  useEffect(() => whenOpen(() => setOpen(true)), []);
-  const { id, tone, why } = MOODS[at];
+  const stage = useRef<HTMLDivElement>(null);
+  const { act, at, asked, open, calm, paused, running, go, toggle } = useStory(stage);
+  const finished = act === 'open' || act === 'sum' || act === 'whole';
+  // The pile lies there late in the evening, and is finished in the morning light.
+  const scene = at ?? (finished ? MORNING : NIGHT);
+  const { id, tone } = MOODS[scene];
+  const why = at === undefined ? TELLS[act]! : MOODS[at].why;
 
   return (
-    <div id="hero" className={styles.heroWrapper} data-tone={tone} data-at={id}>
+    <div id="hero" className={styles.heroWrapper} data-tone={tone} data-at={id} data-still={running || calm ? undefined : ''}>
       {/* First, or a slow phone shows a bare header before it. */}
       <Curtain />
       <div className={styles.first}>
         <div className={styles.scenes} aria-hidden="true">
           {MOODS.map((mood, index) => (
-            <div key={mood.id} className={styles.scene} data-mood={mood.id} data-on={index === at || undefined}>
+            <div key={mood.id} className={styles.scene} data-mood={mood.id} data-on={index === scene || undefined}>
+              {/* The first picture is all the curtain waits for. */}
               {(index === 0 || open) && <picture>
                 <source type="image/avif" srcSet={`/images/landing/hero/${mood.id}.avif`} />
                 <img src={`/images/landing/hero/${mood.id}.webp`} alt="" fetchPriority={index === 0 ? 'high' : 'low'} decoding="async" />
@@ -37,7 +54,7 @@ export function Hero() {
 
         <HeaderNav onDark={tone === 'dark'} />
 
-        <div className={styles.stage} id="explore">
+        <div className={styles.stage} id="explore" ref={stage}>
           <div className={styles.copy}>
             <h1 className={styles.headline}>Turn your playlists and PDFs into <em>a feed</em></h1>
             <p className={styles.line}>
@@ -46,20 +63,22 @@ export function Hero() {
             </p>
             <div className={styles.now}>
               <p className={styles.ask} id="hero-mood">Right now I’m</p>
-              <div className={styles.moods} role="group" aria-labelledby="hero-mood">
+              <div className={styles.moods} role="group" aria-labelledby="hero-mood" style={{ '--turn': `${TURN_MS}ms` } as CSSProperties}>
                 {MOODS.map((mood, index) => (
-                  <button key={mood.id} type="button" aria-label={mood.label} aria-pressed={index === at} onClick={() => setAt(index)}>
+                  <button key={mood.id} type="button" aria-label={mood.label} aria-pressed={index === at} data-done={finished || (at !== undefined && index < at) || undefined} onClick={() => go(index)}>
                     <picture>
                       <source type="image/avif" srcSet={`/images/landing/hero/mood-${mood.id}.avif`} />
                       <img src={`/images/landing/hero/mood-${mood.id}.webp`} alt="" width={240} height={240} decoding="async" />
                     </picture>
+                    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="1" /></svg>
                   </button>
                 ))}
+                {!calm && <button type="button" className={styles.pause} aria-label={paused ? 'Play the example' : 'Pause the example'} onClick={toggle}>{paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}</button>}
               </div>
-              <p className={styles.why} aria-live="polite">{why[0]}<b>{why[1]}</b></p>
+              <p className={styles.why} aria-live={at !== undefined && asked === at ? 'polite' : 'off'}><span key={why[1]}>{why[0]}<b>{why[1]}</b></span></p>
             </div>
           </div>
-          <FeedPreview at={at} />
+          <FeedPreview act={act} at={at} wait={!open} />
           <Link href="/quest/start" className={styles.make}>Make my feed</Link>
         </div>
       </div>

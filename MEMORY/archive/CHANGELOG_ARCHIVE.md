@@ -61,3 +61,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-23: Landing: NothingCut, HardPart and Finished replaced by Pile (first after the day story), GoodParts and Choosing, each opening on a shared problem and selling the experience; landing metadata and JSON-LD no longer describe the algorithm.
 - 2026-12-23: Landing: film section and its player removed; the day story follows the hero. The film files stay in `public/videos`, unused.
 - 2026-12-23: Landing hero rebuilt as "What’s your next rabbit hole?": four painted worlds (guitar, space, Egypt, sea), feed pieces falling out of the prompt box; collage hero, `LearningSearchBox` and `SuggestionPromptRow` removed.
+- 2026-12-23: Landing has its own phone and upright tablet version (`Screens`, `Hand*` sections, `HandBar`): full-screen paintings, pieces that take over the screen, controls at the thumb; menu also on tablets. Spinner holds until section 1 is complete; the rest loads after.
