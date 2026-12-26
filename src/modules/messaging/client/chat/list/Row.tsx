@@ -2,13 +2,12 @@
 
 import { memo } from 'react';
 import { AtSign, BellOff, Check, CheckCheck, Pin } from 'lucide-react';
-import { pageOf } from '@/src/modules/social/shared/people-ui/api';
 import { SOCIAL_PATH, type ChatRow, type FreshFriend } from '../../../shared/chat';
 import { ChatFace } from '../ChatFace';
 import { chatStore, useChats } from '../store';
 import { useLongPress } from '../useLongPress';
 import { useChatUi } from '../ui';
-import { useTell } from '../useTell';
+import { useOpenPerson } from '../useOpenPerson';
 import { and, inShort, isGroup, rowTime } from '../words';
 import styles from './List.module.css';
 
@@ -57,17 +56,17 @@ export const Row = memo(function Row({ id, stop }: { id: string; stop: boolean }
   );
 });
 
-/** A friend I never wrote to. The shared guest account cannot write, so there it leads to their page. */
+/** A friend I never wrote to. */
 export function FreshRow({ friend: { person, since }, stop }: { friend: FreshFriend; stop: boolean }) {
-  const tell = useTell();
+  const openPerson = useOpenPerson(useChatUi().show);
   const guest = useChats((state) => state.guest);
   return (
     <li>
-      <a href={guest ? pageOf(person) : `${SOCIAL_PATH}?to=${person.id}`} className={styles.row} data-row={person.id} data-new={!guest || undefined} tabIndex={stop ? 0 : -1} draggable={false} onClick={(event) => { if (guest || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void tell(chatStore.openWith({ userId: person.id })); }}>
+      <a href={`${SOCIAL_PATH}?to=${person.id}`} className={styles.row} data-row={person.id} data-new={!guest || undefined} tabIndex={stop ? 0 : -1} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); openPerson(person.id); }}>
         <ChatFace chat={{ id: person.id, kind: 'DIRECT', image: null, faces: [], person: { ...person, friend: true, blocked: false } }} />
         <span className={styles.words}>
           <span className={styles.top}><b>{person.fullName}</b><time dateTime={since}>{rowTime(since)}</time></span>
-          <span className={styles.under}><span>{guest ? `@${person.username}` : 'You’re friends now. Say hi first'}</span></span>
+          <span className={styles.under}><span>{guest ? 'Sign in to say hi' : 'You’re friends now. Say hi first'}</span></span>
         </span>
       </a>
     </li>
