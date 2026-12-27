@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { whenOpen } from '../pageOpen';
+import { unfinished, type Told } from './hold';
 
 /** What the whole page does when it is held upright, whichever section is on screen. */
 export function useHandPage() {
@@ -35,34 +36,49 @@ export function useHandPage() {
 
   // One swipe is one stop (see page.module.css). Chrome lets a very hard swipe through a stop now and then, and it plans the
   // whole throw as the finger leaves. So while a finger is down only the stops next to it exist: there is no further to go.
+  // While a story is still playing its scene there is nothing further down at all: that swipe finishes the scene.
   useEffect(() => {
     let away: HTMLElement[] = [];
     let held = false;
     let timer = 0;
+    let story: Told | undefined;
+    let start: Touch | null = null;
     const restore = () => { away.forEach((stop) => { stop.style.scrollSnapAlign = ''; }); away = []; };
     const settle = () => {
       window.clearTimeout(timer);
       if (!held && away.length) timer = window.setTimeout(restore, 180);
     };
-    const grab = () => {
+    const grab = (event: TouchEvent) => {
       window.clearTimeout(timer);
       restore();
       held = true;
+      start = event.touches.length === 1 ? event.touches[0] : null;
+      story = unfinished();
       const from = window.scrollY;
       // Close to a stop, as when the last swipe is still settling, counts as being there.
       const near = window.innerHeight * 0.25;
       const stops = [...document.querySelectorAll<HTMLElement>('#hero, #faq, #main-content [data-stop]')]
         .filter((stop) => stop.getClientRects().length && getComputedStyle(stop).scrollSnapAlign !== 'none')
         .map((stop) => ({ stop, at: stop.getBoundingClientRect().top + from }));
-      const next = Math.min(...stops.filter(({ at }) => at > from + near).map(({ at }) => at));
+      const next = story
+        ? stops.reduce((best, { at }) => (Math.abs(at - from) < Math.abs(best - from) ? at : best), Infinity)
+        : Math.min(...stops.filter(({ at }) => at > from + near).map(({ at }) => at));
       const last = Math.max(...stops.filter(({ at }) => at < from - near).map(({ at }) => at));
       away = stops.filter(({ at }) => at > next + 2 || at < last - 2).map(({ stop }) => stop);
       away.forEach((stop) => { stop.style.scrollSnapAlign = 'none'; });
+    };
+    const move = (event: TouchEvent) => {
+      if (!story || !start || event.touches.length !== 1) return;
+      const [x, y] = [event.touches[0].clientX - start.clientX, event.touches[0].clientY - start.clientY];
+      if (y >= 0 || Math.abs(x) > -y) { start = null; return; }
+      if (event.cancelable) event.preventDefault();
+      story.finish();
     };
     const release = (event: TouchEvent) => { if (!event.touches.length) { held = false; settle(); } };
     // A tap may be on a link to somewhere far away.
     const tap = () => { window.clearTimeout(timer); restore(); };
     window.addEventListener('touchstart', grab, { passive: true });
+    window.addEventListener('touchmove', move, { passive: false });
     window.addEventListener('touchend', release, { passive: true });
     window.addEventListener('touchcancel', release, { passive: true });
     window.addEventListener('scroll', settle, { passive: true });
@@ -70,6 +86,7 @@ export function useHandPage() {
     return () => {
       tap();
       window.removeEventListener('touchstart', grab);
+      window.removeEventListener('touchmove', move);
       window.removeEventListener('touchend', release);
       window.removeEventListener('touchcancel', release);
       window.removeEventListener('scroll', settle);
