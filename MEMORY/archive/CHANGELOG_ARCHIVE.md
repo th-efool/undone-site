@@ -65,3 +65,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-23: Landing loading screen redrawn as a night-blue rabbit hole: she falls inside the logo ring, which closes as section 1 really loads, then the page opens through the hole.
 - 2026-12-23: Landing on phones: picking a topic no longer opens the keyboard (also on /home); one narrator spot, words before pictures, spoken words light up on the video or page; an empty box sends its example.
 - 2026-12-23: Landing on phones: one swipe is one scene however hard it is, and missed story scenes play instead of being skipped; the loading ring closes at a steady speed; the browser bar takes the colour of the scene.
+- 2026-12-23: Landing on a computer follows the wheel, trackpad and keys at once, carries each scene on at its own pace and settles on a finished picture (`pace/ride.ts`). The loading screen now holds the page still at its top (`data-page-held`).

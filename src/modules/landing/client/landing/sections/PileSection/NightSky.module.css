@@ -14,12 +14,14 @@
 .her { position: absolute; top: 65%; left: 47.7%; opacity: var(--spark, 0); }
 .her::before { position: absolute; top: calc(-30 * var(--u)); left: calc(-30 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #fff3cf 9%, #ffd97899 17%, #ffd97833 42%, transparent 68%); animation: breathe 1.8s ease-in-out infinite; content: ''; }
 
-/* Each thing has a small place at the edge, a place in the row, and comes to the middle when it is told. */
+/* Each thing has a small place out of the way (s), a place in the row (r), and a place where it is told (m): the talk in
+   the middle, the other three side by side under it. */
 .things { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.things li[data-thing='talk'] { --sx: -560; --sy: 250; --rx: -480; --ry: 196; }
-.things li[data-thing='article'] { --sx: -350; --sy: 130; --rx: -160; --ry: 150; }
-.things li[data-thing='book'] { --sx: 350; --sy: 130; --rx: 160; --ry: 150; }
-.things li[data-thing='guitar'] { --sx: 560; --sy: 250; --rx: 480; --ry: 196; }
+.things li { --my: 238; --ms: 0.8; }
+.things li[data-thing='talk'] { --sx: 0; --sy: 72; --rx: -480; --ry: 196; --mx: 0; --my: 206; --ms: 1; }
+.things li[data-thing='article'] { --sx: -350; --sy: 130; --rx: -160; --ry: 150; --mx: -400; }
+.things li[data-thing='book'] { --sx: 350; --sy: 130; --rx: 160; --ry: 150; --mx: 0; }
+.things li[data-thing='guitar'] { --sx: 560; --sy: 250; --rx: 480; --ry: 196; --mx: 400; }
 .things svg {
   --rest-x: calc(var(--sx) + (var(--rx) - var(--sx)) * var(--together, 1));
   --rest-y: calc(var(--sy) + (var(--ry) - var(--sy)) * var(--together, 1));
@@ -27,7 +29,7 @@
   --seen: calc(var(--dim, 0.3) + (1 - var(--dim, 0.3)) * max(var(--together, 1), var(--near, 0)));
   position: absolute; top: calc(var(--wide) * -0.4 * var(--u)); left: calc(50% - var(--wide) * 0.5 * var(--u)); width: calc(var(--wide) * var(--u)); height: auto; overflow: visible;
   opacity: calc(var(--seen) * (1 - var(--gloom, 0) * 0.45 * (1 - var(--near, 0))));
-  transform: translate(calc(var(--rest-x) * (1 - var(--near, 0)) * var(--u)), calc((var(--rest-y) + (var(--mid-y) - var(--rest-y)) * var(--near, 0)) * var(--u))) scale(calc(var(--rest-s) + (1 - var(--rest-s)) * var(--near, 0)));
+  transform: translate(calc((var(--rest-x) + (var(--mx) - var(--rest-x)) * var(--near, 0)) * var(--u)), calc((var(--rest-y) + (var(--my) - var(--rest-y)) * var(--near, 0)) * var(--u))) scale(calc(var(--rest-s) + (var(--ms) - var(--rest-s)) * var(--near, 0)));
 }
 .things li[data-done] { --dim: 0.8; }
 /* What it would be, had she finished it. */
@@ -50,6 +52,8 @@
 
 /* Its name, where she left it, and what became of it: one under the other, in that order. */
 .sky .things p { position: absolute; top: calc(356 * var(--u)); right: 0; left: 0; display: grid; justify-items: center; margin: 0; color: inherit; line-height: 1.2; }
+.things li:not([data-thing='talk']) { --name: 24; --note: 40; }
+.sky .things li:not([data-thing='talk']) p { top: calc(366 * var(--u)); right: auto; left: calc(50% + (var(--mx) - 195) * var(--u)); width: calc(390 * var(--u)); }
 .things b, .things span, .things p em { opacity: 0; transform: translateY(calc(14 * var(--u))); transition: opacity 0.16s, transform 0.2s; }
 .things [data-on] { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 .things b { font-weight: 700; font-size: calc(var(--name) * var(--u)); }
@@ -81,7 +85,8 @@
 .sky[data-home] .shooting + .shooting { animation-delay: 2.7s; }
 @keyframes shoot { 0% { opacity: 0; transform: none; } 3% { opacity: 1; } 16%, 100% { opacity: 0; transform: translateX(-46vw); } }
 
-/* In the hand: the same sky, tall. The small places are a row along the top, and together they stand two by two. */
+/* In the hand: the same sky, tall. The small places are a row along the top, together they stand two by two, and the
+   three that are told at once are a list: the drawing, then its words. */
 @media (max-aspect-ratio: 11/10) {
   .section { --bar: #0a1436; }
   .sky { --u: min(100vw / 390, 100svh / 720); --wide: 262; --mid-y: 222; --shelf: 0.25; --rowed: 0.5; --name: 21; --note: 33; --say: 39; background: linear-gradient(#0a1436, #051f57 45%, #0a2a68); }
@@ -89,11 +94,15 @@
   .her, .minutes { left: 50%; }
   .her { top: 73%; }
   .minutes { top: calc(73% - 58 * var(--u)); }
-  .things li[data-thing='talk'] { --sx: -138; --sy: 64; --rx: -84; --ry: 118; }
-  .things li[data-thing='article'] { --sx: -46; --sy: 64; --rx: 84; --ry: 118; }
-  .things li[data-thing='book'] { --sx: 46; --sy: 64; --rx: -84; --ry: 226; }
-  .things li[data-thing='guitar'] { --sx: 138; --sy: 64; --rx: 84; --ry: 226; }
+  .things li { --ms: 0.4; }
+  .things li[data-thing='talk'] { --sx: 0; --sy: 62; --rx: -84; --ry: 118; --my: 222; }
+  .things li[data-thing='article'] { --sx: -46; --sy: 64; --rx: 84; --ry: 118; --mx: -122; --my: 156; }
+  .things li[data-thing='book'] { --sx: 46; --sy: 64; --rx: -84; --ry: 226; --mx: -122; --my: 274; }
+  .things li[data-thing='guitar'] { --sx: 138; --sy: 64; --rx: 84; --ry: 226; --mx: -122; --my: 392; }
   .sky .things p { top: calc(338 * var(--u)); }
+  .things li:not([data-thing='talk']) { --name: 16; --note: 28; }
+  .sky .things li:not([data-thing='talk']) p { top: calc((var(--my) - 46) * var(--u)); left: calc(50% - 56 * var(--u)); justify-items: start; width: calc(246 * var(--u)); text-align: left; }
+  .sky .things li:not([data-thing='talk']) p em { font-size: calc(33 * var(--u)); }
   .words { top: calc(304 * var(--u)); padding: 0; }
   .sky .words > * { right: calc(18 * var(--u)); left: calc(18 * var(--u)); text-wrap: balance; }
   .shooting + .shooting { top: 24%; }

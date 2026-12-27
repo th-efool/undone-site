@@ -1,6 +1,6 @@
 /* What Undone does, in one picture: long things, cut into pieces, and the piece that suits you now playing in the feed.
    Computer: one 1440 by 800 composition scaled by --u. Upright screens have their own below. */
-.heroWrapper { --u: min(100vw / 1440, 100svh / 800); --ink: #fbf3e2; --em: #f2bb48; --paper: #12302d; --bar: var(--paper); position: relative; display: flex; flex-direction: column; width: 100%; min-height: max(100svh, 720px); overflow: hidden; background: var(--paper); color: var(--ink); isolation: isolate; transition: background-color 0.9s, color 0.6s; }
+.heroWrapper { --u: min(100vw / 1440, 100svh / 800); --ink: #fbf3e2; --em: #f2bb48; --paper: #13234a; --bar: var(--paper); position: relative; display: flex; flex-direction: column; width: 100%; min-height: max(100svh, 720px); overflow: hidden; background: var(--paper); color: var(--ink); isolation: isolate; transition: background-color 0.9s, color 0.6s; }
 .heroWrapper[data-at='bus'] { --paper: #141c40; }
 .heroWrapper[data-at='awake'] { --ink: #1b2140; --em: #a83f17; --paper: #fbf3e2; }
 
@@ -15,7 +15,7 @@
 .scene[data-on] { opacity: 1; }
 .scene picture { display: block; height: 100%; }
 .scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
-.scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(6 26 25 / 45%), transparent 60%); }
+.scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 16 38 / 45%), transparent 60%); }
 .scene[data-mood='bus']::after { background: linear-gradient(90deg, rgb(8 12 40 / 45%), transparent 60%); }
 .scene[data-mood='bored']::after { background: linear-gradient(90deg, rgb(33 12 30 / 55%), transparent 60%); }
 .scene[data-mood='awake']::after { display: none; }

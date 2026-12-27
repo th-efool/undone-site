@@ -54,20 +54,22 @@ export const THINGS: Thing[] = [
 export const STARTED = 3;
 
 /**
- * The whole story, in seconds at its own pace. First every thing is met as she left it, one at a time; then a spare few
- * minutes at a time finishes them, one at a time. Only one thing can be read at any moment, always in the same place.
+ * The whole story, in seconds at its own pace. Things are met as she left them, then finished a spare few minutes at a
+ * time. Both rounds have two turns: the talk alone, then the other three side by side.
  */
-const BEFORE = [1.5, 3.5, 5, 6.5, 8.1];
-const AFTER = [12.1, 16.7, 18.9, 21.1, 23.3];
+const BEFORE = [1.5, 3.5, 6.3];
+const AFTER = [10.5, 15.1, 18.7];
+/** Whose turn a thing is told in. */
+export const turnOf = (thing: number) => Math.min(thing, 1);
 const GATHER = 0.6;
 export type Line = 'pile' | 'waiting' | 'but' | 'end';
-const SAID: [Line, number, number][] = [['pile', -1, BEFORE[0]], ['waiting', 8.5, 10.6], ['but', 10.8, AFTER[0]], ['end', 23.9, Infinity]];
+const SAID: [Line, number, number][] = [['pile', -1, BEFORE[0]], ['waiting', 6.7, 8.8], ['but', 9, AFTER[0]], ['end', 19.3, Infinity]];
 
 /** When she has a few minutes: said just above her, before its spark leaves. Each one is a part of the talk. */
 export const MINUTES = [
-  { when: 'On the bus', at: 12.9, stars: [3, 4, 5] },
-  { when: 'In a queue', at: 13.8, stars: [6, 7, 8] },
-  { when: 'Before bed', at: 14.7, stars: [9, 10] },
+  { when: 'On the bus', at: 11.3, stars: [3, 4, 5] },
+  { when: 'In a queue', at: 12.2, stars: [6, 7, 8] },
+  { when: 'Before bed', at: 13.1, stars: [9, 10] },
 ];
 /** How long a spark is on its way up. */
 export const FLIGHT = 0.5;
@@ -77,17 +79,17 @@ export const COMING = THINGS.flatMap(({ stars }, thing) => stars.slice(STARTED).
   const star = n + STARTED;
   const part = MINUTES.find((minutes) => minutes.stars.includes(star))!;
   const at = thing
-    ? AFTER[thing] + 0.65 + ((n + 1) / (stars.length - STARTED)) * 0.45
+    ? AFTER[1] + 0.65 + (thing - 1) * 0.3 + ((n + 1) / (stars.length - STARTED)) * 0.7
     : part.at + 0.25 + FLIGHT + part.stars.indexOf(star) * 0.07;
   return { thing, star, at };
 }));
 
 /** The places it comes to rest, how long it takes to get to each, and how much faster it may be pushed. */
-export const READY = [0, 3, 10.2, 11.8, 16.2, 23.1, 25.5];
+export const READY = [0, 3, 5.9, 8.4, 14.6, 18.3, 20.9];
 export const TIMES = READY.map((beat, index) => (index ? Math.round((beat - READY[index - 1]) * 1000) : 950));
-export const FAST = [undefined, 1, 1.15, 1, 1.15, 1, 1];
-/** With motion off, every single thing gets a step of its own, before and after. */
-export const STEPS = [0, 3, 4.7, 6.2, 7.8, 10.2, 11.8, 16.2, 18.7, 20.9, 23.1, 25.5];
+export const FAST = [undefined, 1, 1, 1, 1.15, 1, 1];
+/** With motion off, every line gets a step of its own. */
+export const STEPS = [0, 3, 5.9, 8.4, 9.8, 14.6, 18.3, 20.9];
 
 const ramp = (from: number, to: number, beat: number) => {
   const x = Math.min(1, Math.max(0, (beat - from) / (to - from)));
@@ -95,12 +97,12 @@ const ramp = (from: number, to: number, beat: number) => {
 };
 /** Up over `GATHER` from `from`, down again from `to`. */
 const during = (from: number, to: number, beat: number) => ramp(from, from + GATHER, beat) * (1 - ramp(to, to + GATHER, beat));
-const turnOf = (round: number[], beat: number) => (beat < round[0] || beat >= round[THINGS.length] ? -1 : round.filter((at) => at <= beat).length - 1);
+const turnAt = (round: number[], beat: number) => (beat >= round[2] ? -1 : round.filter((at) => at <= beat).length - 1);
 
 /** The whole picture at a beat. */
 export function skyAt(beat: number) {
-  const before = turnOf(BEFORE, beat);
-  const after = turnOf(AFTER, beat);
+  const before = turnAt(BEFORE, beat);
+  const after = turnAt(AFTER, beat);
   const told = Math.max(before, after);
   const since = beat - (after >= 0 ? AFTER[after] : BEFORE[Math.max(0, before)]);
   const lit = THINGS.map((_, index) => Math.min(STARTED, Math.max(0, Math.floor((beat - 0.1 - index * 0.2) / 0.08))));
@@ -109,22 +111,23 @@ export function skyAt(beat: number) {
   return {
     line: SAID.find(([, from, to]) => beat >= from && beat < to)?.[0] ?? null,
     /** The second half of the waiting line, once the first has been read. */
-    never: beat >= 9.1,
+    never: beat >= 7.3,
+    /** The turn being told, or -1. */
     told,
-    /** What can be read of the thing being told: its name, then where it was left, then what became of it. */
+    /** What can be read of the things being told: the name, then where it was left, then what became of it. */
     named: told >= 0 && since > 0.3,
     left: told >= 0 && since > (after > 0 ? 0.3 : 0.6),
     lit,
     done,
     minutes: MINUTES.findLast(({ at }) => beat >= at && beat < MINUTES[MINUTES.length - 1].at + 0.95)?.when ?? null,
-    home: beat >= 23.9,
-    /** How far each thing has come to the middle. */
-    near: THINGS.map((_, index) => Math.max(during(BEFORE[index], BEFORE[index + 1], beat), during(AFTER[index], AFTER[index + 1], beat))),
-    /** How far they have all come together, with nothing in the middle. */
-    together: Math.max(1 - ramp(BEFORE[0], BEFORE[0] + GATHER, beat), during(BEFORE[4], AFTER[0], beat), ramp(AFTER[4], AFTER[4] + GATHER, beat)),
+    home: beat >= 19.3,
+    /** How far each thing has come to the place where it is told. */
+    near: THINGS.map((_, index) => Math.max(...[BEFORE, AFTER].map((round) => during(round[turnOf(index)], round[turnOf(index) + 1], beat)))),
+    /** How far they have all come together, with nothing being told. */
+    together: Math.max(1 - ramp(BEFORE[0], BEFORE[0] + GATHER, beat), during(BEFORE[2], AFTER[0], beat), ramp(AFTER[2], AFTER[2] + GATHER, beat)),
     /** The afternoon that never comes takes the light out of them. */
-    gloom: ramp(9.2, 10.2, beat) * (1 - ramp(AFTER[4], AFTER[4] + 1, beat)) * (1 - 0.6 * ramp(10.8, 11.6, beat)),
+    gloom: ramp(7.4, 8.4, beat) * (1 - ramp(AFTER[2], AFTER[2] + 1, beat)) * (1 - 0.6 * ramp(9, 9.8, beat)),
     /** The first spare minutes, lit in her hands. */
-    spark: ramp(11, 11.6, beat) * (1 - ramp(AFTER[4], AFTER[4] + GATHER, beat)),
+    spark: ramp(9.2, 9.8, beat) * (1 - ramp(AFTER[2], AFTER[2] + GATHER, beat)),
   };
 }
