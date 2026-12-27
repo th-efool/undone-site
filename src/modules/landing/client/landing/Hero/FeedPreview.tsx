@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Pause, Volume2 } from 'lucide-react';
-import { Lesson, Rails, WatchDock } from './FeedPlayer';
+import { Check } from 'lucide-react';
+import { Lesson, Rails, ReadDock, WatchDock } from './FeedPlayer';
 import { MOODS, SOURCES, type ClipId } from './moods';
 import { PLAY_MS, type Act } from './useStory';
 import styles from './FeedPreview.module.css';
@@ -124,14 +124,7 @@ function Playing({ source, lesson, watch, read }: (typeof MOODS)[number]) {
     <>
       <div className={styles.lesson}>
         <Lesson on={2} title={lesson.title} from={lesson.from} piece={lesson.piece} minutes={lesson.minutes} watched={lesson.watched} code={lesson.code} source={SOURCES[source].title} read={!watch} />
-        {watch ? <WatchDock /> : (
-          <div className={styles.readDock}>
-            <i className={styles.progress} />
-            <span><ArrowLeft /></span>
-            <span data-on={read?.aloud}>{read?.aloud ? <><Pause fill="currentColor" />Listening 1×</> : <><Volume2 />Listen</>}</span>
-            <span>Aa</span><span><Bookmark /></span><span data-next><ArrowRight /></span>
-          </div>
-        )}
+        {watch ? <WatchDock /> : <ReadDock aloud={read?.aloud} />}
       </div>
       <div className={styles.film} data-film={watch ? 'watch' : 'read'}>
         <div className={styles.art} data-clip={clip}>{watch && <Acting clip={clip} />}</div>

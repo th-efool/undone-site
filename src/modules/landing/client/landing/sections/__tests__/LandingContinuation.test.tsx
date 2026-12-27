@@ -56,7 +56,7 @@ describe('Landing sections after the film', () => {
     for (const name of [
       'Everyone has a pile of things they meant to finish.',
       'You know your best friend’s whole life.',
-      'Here, she just presses play. And it’s just what she needed.',
+      'Ten minutes, all to yourself.',
       'Learning on your own, it’s easy to stop.',
       'Good to know',
     ]) {
@@ -96,13 +96,21 @@ describe('Landing sections after the film', () => {
     ]);
   });
 
-  it('chooses for the moment that is picked', () => {
-    vi.useFakeTimers();
-    render(<ChoosingSection />);
-    fireEvent.click(screen.getByRole('button', { name: 'Awake at two in the morning' }));
-    act(() => { vi.advanceTimersByTime(3000); });
-    expect(screen.getByText(/who else is out there/).hasAttribute('data-on')).toBe(true);
-    vi.useRealTimers();
+  it('tells the ten minutes in words, in order', () => {
+    const { container } = render(<ChoosingSection />);
+    expect([...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent)).toEqual([
+      'Ten minutes, all to yourself.',
+      'And nine of them go on choosing.',
+      'Here, you just press play.',
+      'Rotten day? Here’s something far, far away.',
+      'Hands full of dishes?',
+      'Here’s one you just listen to.',
+      'Wide awake at two?',
+      'Here’s something to wonder about.',
+      'A slow Sunday?',
+      'Here’s the big one you kept putting off.',
+      'Ten minutes free. Not one spent choosing.',
+    ]);
   });
 
   it('tells what friends change in words, in order', () => {

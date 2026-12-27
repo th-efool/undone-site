@@ -1,5 +1,5 @@
 /**
- * The pieces around her and the moments she is in. The orders are not made up: they are what
+ * What she saved, cut into pieces, and the moments she is in. The orders are not made up: they are what
  * `generateFeed`, the engine behind `/play`, answers when it is told one more thing at a time.
  * `__tests__/pieces.test.ts` runs the engine again and fails if this table and the engine ever part ways.
  */
@@ -46,8 +46,6 @@ export const PIECES: Piece[] = [
 export interface Moment {
   id: 'dishes' | 'rotten' | 'sleep' | 'sunday';
   name: string;
-  /** How it feels. Never how it works: the visitor is shown the right thing arriving, not the reasons. */
-  feels: string;
   /** What the engine is told. */
   hour: number;
   channel: 'listen' | 'spark' | 'explore' | 'deep_dive';
@@ -60,7 +58,6 @@ export const MOMENTS: Moment[] = [
   {
     id: 'dishes',
     name: 'Hands full of dishes',
-    feels: 'A quiet voice, a good story, and somehow the pans are clean.',
     hour: 19,
     channel: 'listen',
     done: [1],
@@ -73,7 +70,6 @@ export const MOMENTS: Moment[] = [
   {
     id: 'rotten',
     name: 'Home from a rotten day',
-    feels: 'Something enormous, far away, and nothing to do with work.',
     hour: 18,
     channel: 'spark',
     done: [1, 14],
@@ -86,7 +82,6 @@ export const MOMENTS: Moment[] = [
   {
     id: 'sleep',
     name: 'Awake at two in the morning',
-    feels: 'Too tired to study. Just right for wondering who else is out there.',
     hour: 2,
     channel: 'explore',
     done: [1, 14, 10, 11, 8],
@@ -99,7 +94,6 @@ export const MOMENTS: Moment[] = [
   {
     id: 'sunday',
     name: 'A slow Sunday',
-    feels: 'The one she kept putting off. It was the best part of her week.',
     hour: 9,
     channel: 'deep_dive',
     done: [1, 14, 10, 11, 8, 9],
@@ -111,30 +105,5 @@ export const MOMENTS: Moment[] = [
   },
 ];
 
-/** The last step: the best piece has come to her. */
-export const OPEN = 4;
-
-/** Three rings around her. A better match sits closer. */
-const RINGS = [{ seats: 6, turn: 30 }, { seats: 6, turn: 0 }, { seats: 8, turn: 22 }];
-
-/** Where every piece stands at a step: 0 is the untouched pile, 1 to 3 follow `orders`, 4 brings the winner to her. */
-export function places(moment: Moment, step: number): { ring: number; angle: number; done: boolean }[] {
-  const order = step === 0 ? PIECES.map((_, index) => (index * 7) % PIECES.length) : moment.orders[Math.min(step, 3) - 1];
-  const gone = step >= 3 ? moment.done : [];
-  const line = [...order, ...gone];
-  const out: { ring: number; angle: number; done: boolean }[] = [];
-  let from = 0;
-  RINGS.forEach(({ seats, turn }, ring) => {
-    // Inside a ring everyone keeps to their own side, so nobody has to cross to the far side.
-    line.slice(from, from + seats).sort((a, b) => home(a) - home(b)).forEach((piece, seat) => {
-      out[piece] = { ring: ring + 1, angle: turn + (seat * 360) / seats, done: gone.includes(piece) };
-    });
-    from += seats;
-  });
-  if (step >= OPEN) out[line[0]].ring = 0;
-  return out;
-}
-
-function home(piece: number): number {
-  return (piece * 137.5) % 360;
-}
+/** What comes on when she presses play. */
+export const pieceFor = (id: Moment['id']) => PIECES[MOMENTS.find((moment) => moment.id === id)!.orders[2][0]];

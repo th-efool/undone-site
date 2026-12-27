@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFeed, type FeedEngineInput } from '@/src/modules/feed-home/shared/feed';
-import { MOMENTS, OPEN, PIECES, places, type Moment, type Piece } from '../pieces';
+import { MOMENTS, PIECES, type Moment, type Piece } from '../pieces';
 
 /** The twelve qualities, in the engine's own order. */
 const qualities = (p: Piece) => [p.hard, 0.3, p.eyes, 0.45, p.leans, p.odd, (p.hard + p.odd) / 2, p.minutes <= 5 ? 0.75 : 0.45, p.hard * 0.9, 0.35, p.odd * 0.9, p.lively];
@@ -18,18 +18,8 @@ function ask(moment: Moment, channel: string, done: number[]): number[] {
   return generateFeed(input).items.map((item) => Number(item.chunkId));
 }
 
-describe('the pieces around her', () => {
-  it.each(MOMENTS)('stand where the real feed engine puts them: $name', (moment) => {
+describe('the piece that comes on', () => {
+  it.each(MOMENTS)('is the one the real feed engine picks: $name', (moment) => {
     expect([ask(moment, 'default', []), ask(moment, moment.channel, []), ask(moment, moment.channel, moment.done)]).toEqual(moment.orders);
-  });
-
-  it('gives every piece its own seat at every step, and opens one', () => {
-    for (const moment of MOMENTS) {
-      for (let step = 0; step <= OPEN; step++) {
-        const seats = places(moment, step);
-        expect(new Set(PIECES.map((_, index) => `${seats[index].ring}:${seats[index].angle}`)).size).toBe(PIECES.length);
-        expect(seats.filter(({ ring }) => ring === 0)).toHaveLength(step === OPEN ? 1 : 0);
-      }
-    }
   });
 });
