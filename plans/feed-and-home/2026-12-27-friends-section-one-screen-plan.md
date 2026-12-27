@@ -1,6 +1,6 @@
 # Friends section on the landing page: one screen instead of seven
 
-Section: `NeighboursSection` (`#community`). Status: built 2026-12-27.
+Section: `NeighboursSection` (`#community`). Status: built 2026-12-27. The one screen stays; its content (link, group chat, study room) was turned down the same day and replaced, see `NeighboursSection` in `src/modules/landing/MEMORY.md`.
 
 ## Problem
 

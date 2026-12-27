@@ -11,17 +11,19 @@
 .window { position: absolute; top: calc((var(--r) - var(--floor) - 0.5) * var(--tall)); left: calc((var(--c) - var(--mid) - 0.5) * var(--cell)); width: calc(var(--cell) + 1px); height: calc(var(--tall) + 1px); background: url('/images/landing/after/windows.webp') calc(var(--x, 1) * 33.3333%) calc(var(--y, 1) * 50%) / 400% 300%; }
 .window i, .window u, .window::after { position: absolute; inset: 15.7% 18.9% 14.6% 19.7%; background: center / cover; }
 /* Only the glass goes dark. */
-.window u { background: linear-gradient(160deg, #101d44, #0a1230 60%, #14224f); opacity: 0.93; transition: opacity 0.45s calc(var(--rank, 0) * 0.8s); }
-.window::after { background: none; box-shadow: 0 0 calc(var(--cell) * 0.2) calc(var(--cell) * 0.03) rgb(255 205 110 / 50%); opacity: 0; transition: opacity 0.6s calc(var(--rank, 0) * 0.8s); content: ''; }
+.window u { background: linear-gradient(160deg, #101d44, #0a1230 60%, #14224f); opacity: 0.93; transition: opacity 0.45s; }
+.window::after { background: none; box-shadow: 0 0 calc(var(--cell) * 0.2) calc(var(--cell) * 0.03) rgb(255 205 110 / 50%); opacity: 0; transition: opacity 0.6s; content: ''; }
 .window[data-lit] u { opacity: 0; }
 .window[data-lit]::after { opacity: 1; }
-/* While the friends talk, the neighbours step back. */
-.street:is([data-open='link'], [data-open='chat']) .window:not([data-who]) u { opacity: 0.66; transition-delay: 0s; }
-.street:is([data-open='link'], [data-open='chat']) .window:not([data-who])::after { opacity: 0; transition-delay: 0s; }
+/* Whoever is not in it steps back. */
+.street:is([data-open='goal'], [data-open='notes']) .window:not([data-who]) u, .street[data-open='people'] .window:not([data-space]) u { opacity: 0.8; }
+.street:is([data-open='goal'], [data-open='notes']) .window:not([data-who])::after, .street[data-open='people'] .window:not([data-space])::after { opacity: 0; }
+.street[data-open='people'] .window[data-space]::after { box-shadow: 0 0 0 calc(4 * var(--u)) var(--gold), 0 0 calc(var(--cell) * 0.24) calc(var(--cell) * 0.05) rgb(255 205 110 / 70%); }
 /* The three who know each other. */
 .window[data-who]::after { box-shadow: 0 0 0 calc(4 * var(--u)) var(--gold), 0 0 calc(var(--cell) * 0.24) calc(var(--cell) * 0.05) rgb(255 205 110 / 70%); }
 /* What a neighbour is at, for whoever looks in. */
-.window b { position: absolute; z-index: 1; bottom: 1%; left: 50%; padding: 0.4em 0.9em; border-radius: 99px; background: var(--cream); color: var(--ink); font-weight: 700; font-size: calc(15 * var(--u)); line-height: 1.1; white-space: nowrap; opacity: 0; transform: translate(-50%, 40%) scale(0.7); transition: opacity 0.2s, transform 0.3s; pointer-events: none; }
+.window b { position: absolute; z-index: 1; bottom: 1%; left: 50%; padding: 0.4em 0.9em; border-radius: 99px; background: var(--cream); color: var(--ink); font-weight: 700; font-size: calc(var(--label, 15) * var(--u)); line-height: 1.1; white-space: nowrap; opacity: 0; transform: translate(-50%, 40%) scale(0.7); transition: opacity 0.2s, transform 0.3s; pointer-events: none; }
+.street[data-open='people'] .window[data-space] b { background: var(--gold); opacity: 1; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); }
 @media (hover: hover) { .window[data-lit]:hover b { opacity: 1; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); } }
 .roof { position: absolute; bottom: calc((var(--floor) + 0.5) * var(--tall) - 1px); left: calc((var(--mid) + 0.5) * -1.02 * var(--cell)); width: calc(var(--cols) * 1.02 * var(--cell)); aspect-ratio: 1800 / 378; background: url('/images/landing/after/house-roof.webp') bottom / 100% auto no-repeat; }
 /* The wall goes on below the last floor, whatever the window's shape. */
@@ -35,34 +37,39 @@
 .street .line { position: absolute; z-index: 5; top: calc(34 * var(--u) + var(--spare) * 0.16); right: 0; left: 0; margin: 0; color: inherit; font: 500 calc(var(--size) * var(--u))/1.12 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
 .line em { display: block; color: #ffc64f; }
 
-/* ---------- the study room's timer: the moon over everybody turns into it ---------- */
-.dial { position: absolute; z-index: 4; top: var(--moon-y); left: 50%; display: grid; place-content: center; justify-items: center; gap: calc(3 * var(--u)); box-sizing: border-box; width: calc(var(--moon) * var(--u)); aspect-ratio: 1; border: calc(5 * var(--u)) solid var(--gold); border-radius: 50%; background: #f9eecf; color: var(--ink); box-shadow: 0 0 calc(90 * var(--u)) rgb(255 214 130 / 60%); opacity: 0; transform: translate(-50%, -50%) scale(0.94); transition: opacity 0.5s, transform 0.6s var(--pop), box-shadow 0.5s; }
-.street[data-all] .dial { opacity: 1; transform: translate(-50%, -50%); }
-.street[data-open='room'] .dial { box-shadow: 0 0 0 calc(9 * var(--u)) rgb(255 206 99 / 34%), 0 0 calc(130 * var(--u)) calc(20 * var(--u)) rgb(255 214 130 / 85%); transform: translate(-50%, -50%) scale(1.1); }
-.dial small { font-weight: 700; font-size: calc(var(--moon) * 0.108 * var(--u)); line-height: 1; }
-.dial b { font: 500 calc(var(--moon) * 0.3 * var(--u))/1 var(--font-playfair-display), Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; }
-
 /* ---------- what they say: over their window on a computer ---------- */
 .street [data-who='cook'] { --at: -1; }
 .street [data-who='bed'] { --at: 1; }
-.street :is(.says, .link, .room) { position: absolute; z-index: 6; bottom: calc(100% - var(--y0) + 86 * var(--u)); left: calc(50% + var(--at, 0) * var(--cell)); box-sizing: border-box; width: max-content; max-width: calc(214 * var(--u)); margin: 0; padding: calc(11 * var(--u)) calc(18 * var(--u)) calc(12 * var(--u)); border-radius: calc(20 * var(--u)); background: var(--cream); color: var(--ink); font: 700 calc(19 * var(--u))/1.24 var(--font-manrope-next), sans-serif; text-align: center; text-wrap: balance; box-shadow: 0 calc(12 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 42%); opacity: 0; visibility: hidden; transform: translate(-50%, calc(20 * var(--u))) scale(0.6); transform-origin: 50% 100%; transition: opacity 0.18s, transform 0.25s, visibility 0s 0.25s; pointer-events: none; }
-.street :is(.says, .link, .room)::before { position: absolute; top: calc(100% - 1px); left: 50%; width: calc(20 * var(--u)); height: calc(14 * var(--u)); background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); transform: translateX(-50%); content: ''; }
-.street :is(.says, .link, .room)[data-on] { opacity: 1; visibility: visible; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); }
-.street .says[data-who='her'] { background: #2b3bd0; color: #fff; }
-/* The answer comes after the question. */
-.street[data-open='chat'] .says[data-who='bed'][data-on] { transition-delay: 0.7s; }
-.street .room { top: calc(var(--moon-y) + 86 * var(--u)); bottom: auto; max-width: none; background: var(--gold); transform-origin: 50% 0; }
-.street .room::before { top: auto; bottom: calc(100% - 1px); clip-path: polygon(0 100%, 100% 100%, 50% 0); }
-.street .link { display: flex; align-items: center; gap: calc(14 * var(--u)); max-width: none; padding: calc(12 * var(--u)); text-align: left; }
-.link i { flex: none; width: calc(108 * var(--u)); height: calc(74 * var(--u)); border-radius: calc(10 * var(--u)); background: url('/images/landing/day/clip-blackhole.webp') center / cover; }
-.link b { padding-right: calc(10 * var(--u)); font: 600 calc(21 * var(--u))/1.15 var(--font-playfair-display), Georgia, serif; }
-.link small { display: flex; align-items: center; gap: calc(6 * var(--u)); margin-top: calc(7 * var(--u)); color: #2b3bd0; font: 700 calc(15.5 * var(--u))/1 var(--font-manrope-next), sans-serif; }
-.link svg { width: 1.1em; height: 1.1em; }
+.street :is(.says, .goal, .same, .note) { position: absolute; z-index: 6; bottom: calc(100% - var(--y0) + 86 * var(--u)); left: calc(50% + var(--at, 0) * var(--cell)); box-sizing: border-box; width: max-content; max-width: calc(214 * var(--u)); margin: 0; padding: calc(11 * var(--u)) calc(18 * var(--u)) calc(12 * var(--u)); border-radius: calc(20 * var(--u)); background: var(--cream); color: var(--ink); font: 700 calc(19 * var(--u))/1.24 var(--font-manrope-next), sans-serif; text-align: center; text-wrap: balance; box-shadow: 0 calc(12 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 42%); opacity: 0; visibility: hidden; transform: translate(-50%, calc(20 * var(--u))) scale(0.6); transform-origin: 50% 100%; transition: opacity 0.18s, transform 0.25s, visibility 0s 0.25s; pointer-events: none; }
+.street :is(.says, .goal, .same, .note)::before { position: absolute; top: calc(100% - 1px); left: 50%; width: calc(20 * var(--u)); height: calc(14 * var(--u)); background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); transform: translateX(-50%); content: ''; }
+.street :is(.says, .goal, .same, .note)[data-on] { opacity: 1; visibility: visible; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); }
+.street .says[data-from] { background: #2b3bd0; color: #fff; }
 
-/* ---------- how it works, for whoever wants to know ---------- */
+/* A goal two people share: it is only kept if both get there. */
+.street .goal { left: calc(50% - 0.5 * var(--cell)); display: grid; gap: calc(9 * var(--u)); max-width: none; padding: calc(16 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u)); transition: opacity 0.18s, transform 0.25s, visibility 0s 0.25s, background 0.4s; }
+.street .goal[data-kept] { background: var(--gold); }
+.goal small, .note small { font: 700 calc(15 * var(--u))/1 var(--font-manrope-next), sans-serif; opacity: 0.72; }
+.goal b { margin-bottom: calc(3 * var(--u)); font: 600 calc(25 * var(--u))/1.1 var(--font-playfair-display), Georgia, serif; white-space: nowrap; }
+.goal span { display: flex; align-items: center; justify-content: center; gap: calc(11 * var(--u)); }
+.goal span i { width: calc(42 * var(--u)); height: calc(42 * var(--u)); border-radius: 50%; background: 50% 16% / 270%; }
+.goal span:last-of-type i { background-position: 50% 12%; }
+.goal u { box-sizing: border-box; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border: calc(2.5 * var(--u)) solid #2b3bd0; border-radius: 50%; }
+.goal u[data-full] { background: #2b3bd0; animation: fill 0.5s var(--pop); }
+@keyframes fill { from { transform: scale(0.3); } }
+
+.street .same { top: calc(var(--moon-y) + 82 * var(--u)); bottom: auto; max-width: none; background: var(--gold); transform-origin: 50% 0; }
+.street .same::before { display: none; }
+
+/* What somebody left behind for whoever comes next. */
+.street .note { width: calc(400 * var(--u)); max-width: none; padding: calc(20 * var(--u)) calc(26 * var(--u)) calc(16 * var(--u)); border-radius: calc(6 * var(--u)); background: repeating-linear-gradient(#fffaf0 0 calc(31 * var(--u)), #d9dff2 0 calc(32.5 * var(--u))); text-align: left; text-wrap: wrap; }
+.street .note::before { background: #fffaf0; }
+.street .note[data-on] { transform: translateX(-50%) rotate(-2deg); }
+.note b { display: block; margin: calc(7 * var(--u)) 0 calc(5 * var(--u)); font: 600 calc(23 * var(--u))/1.15 var(--font-playfair-display), Georgia, serif; }
+.street .note p { margin: 0; color: #2b3bd0; font: 700 calc(25 * var(--u))/1.28 var(--font-caveat-next), cursive; }
+
+/* ---------- what they do together, for whoever wants to know ---------- */
 .how { position: absolute; z-index: 7; right: 0; bottom: calc(100lvh - 100svh + 30 * var(--u)); left: 0; display: flex; justify-content: center; gap: calc(14 * var(--u)); }
-.how button { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: 44px; padding: calc(12 * var(--u)) calc(24 * var(--u)); border: 2px solid rgb(251 243 226 / 75%); border-radius: 99px; background: #0f2148; color: var(--cream); font: 700 max(14px, calc(18 * var(--u)))/1.15 var(--font-manrope-next), sans-serif; cursor: pointer; opacity: 0; transition: opacity 0.4s, background 0.2s, color 0.2s, border-color 0.2s; -webkit-tap-highlight-color: transparent; }
-.street[data-all] .how button, .how button:focus-visible { opacity: 1; }
+.how button { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: 44px; padding: calc(12 * var(--u)) calc(24 * var(--u)); border: 2px solid rgb(251 243 226 / 75%); border-radius: 99px; background: #0f2148; color: var(--cream); font: 700 max(14px, calc(18 * var(--u)))/1.15 var(--font-manrope-next), sans-serif; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; -webkit-tap-highlight-color: transparent; }
 .how button svg { flex: none; width: 1.25em; height: 1.25em; }
 @media (hover: hover) { .how button:hover { border-color: var(--gold); color: var(--gold); } }
 .how button[aria-expanded='true'] { border-color: var(--gold); background: var(--gold); color: var(--ink); }
@@ -70,23 +77,25 @@
 
 /* ---------- held upright: the three friends live above each other ---------- */
 @media (max-aspect-ratio: 11/10) {
-  .street { --u: min(100vw / 390, 100svh / 720); --spare: calc(100svh - 720 * var(--u)); --cell: calc(130 * var(--u)); --cols: 3; --floors: 5; --mid: 1; --size: 27.5;
+  .street { --u: min(100vw / 390, 100svh / 720); --spare: calc(100svh - 720 * var(--u)); --cell: calc(130 * var(--u)); --cols: 3; --floors: 5; --mid: 1; --size: 27.5; --label: 11.5;
     --y0: calc(425 * var(--u) + var(--spare) * 0.3); --moon-y: calc(150 * var(--u) + var(--spare) * 0.17); --moon: 88; background-position: 50% 0; }
   .street .line { top: calc(28 * var(--u) + env(safe-area-inset-top, 0px) + var(--spare) * 0.06); }
   .window { --c: var(--hc) !important; --r: var(--hr) !important; }
   .window[data-who]::after { box-shadow: 0 0 0 calc(3 * var(--u)) var(--gold), 0 0 calc(24 * var(--u)) calc(5 * var(--u)) rgb(255 205 110 / 70%); }
   /* Over the lower half of their window, so the face stays in sight. */
-  .street :is(.says, .link) { top: calc(var(--y0) + var(--at, 0) * var(--tall) + 24 * var(--u)); bottom: auto; left: 50%; max-width: calc(276 * var(--u)); padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)); font-size: calc(17 * var(--u)); transform-origin: 50% 0; }
-  .street :is(.says, .link)::before { top: auto; bottom: calc(100% - 1px); height: calc(11 * var(--u)); clip-path: polygon(0 100%, 100% 100%, 50% 0); }
-  /* Clear of the buttons on a short screen. */
-  .street[data-open='chat'] .says[data-who='bed'] { top: calc(var(--y0) + var(--tall) + 8 * var(--u)); }
-  .street .room { top: calc(var(--moon-y) + 62 * var(--u)); font-size: calc(17 * var(--u)); }
-  .street .link { max-width: none; padding: calc(10 * var(--u)); white-space: nowrap; }
-  .link i { width: calc(88 * var(--u)); height: calc(64 * var(--u)); }
-  .link b { font-size: calc(18 * var(--u)); }
+  .street :is(.says, .goal, .note) { top: calc(var(--y0) + var(--at, 0) * var(--tall) + 24 * var(--u)); bottom: auto; left: 50%; max-width: calc(276 * var(--u)); padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)); font-size: calc(17 * var(--u)); transform-origin: 50% 0; }
+  .street :is(.says, .goal, .note)::before { top: auto; bottom: calc(100% - 1px); height: calc(11 * var(--u)); clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+  .street .same { top: calc(var(--moon-y) + 52 * var(--u)); font-size: calc(16 * var(--u)); }
+  .street .goal { gap: calc(7 * var(--u)); max-width: none; padding: calc(12 * var(--u)) calc(20 * var(--u)); }
+  .goal span i { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+  .goal u { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+  .goal b { font-size: calc(21 * var(--u)); }
+  .street .note { width: calc(312 * var(--u)); max-width: none; padding: calc(16 * var(--u)) calc(20 * var(--u)) calc(12 * var(--u)); }
+  .note b { font-size: calc(20 * var(--u)); }
+  .street .note p { font-size: calc(22 * var(--u)); }
   .shade { height: calc(100lvh - 100svh + 150 * var(--u)); }
-  .how { right: calc(12 * var(--u)); bottom: calc(100lvh - 100svh + 14 * var(--u) + env(safe-area-inset-bottom, 0px)); left: calc(12 * var(--u)); gap: calc(8 * var(--u)); max-width: calc(420 * var(--u)); margin: 0 auto; }
-  .how button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: calc(6 * var(--u)); min-height: calc(76 * var(--u)); padding: calc(8 * var(--u)); border-radius: calc(20 * var(--u)); font-size: max(13px, calc(14.5 * var(--u))); text-wrap: balance; }
+  .how { right: calc(12 * var(--u)); bottom: calc(100lvh - 100svh + 14 * var(--u) + env(safe-area-inset-bottom, 0px)); left: calc(12 * var(--u)); gap: calc(7 * var(--u)); max-width: calc(420 * var(--u)); margin: 0 auto; }
+  .how button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: calc(6 * var(--u)); min-height: calc(76 * var(--u)); padding: calc(8 * var(--u)) calc(4 * var(--u)); border-radius: calc(18 * var(--u)); font-size: max(12.5px, calc(13.5 * var(--u))); text-wrap: balance; }
 }
 
 @media (prefers-reduced-motion: reduce) { .street *, .street *::before, .street *::after { transition: none !important; animation: none !important; } }
