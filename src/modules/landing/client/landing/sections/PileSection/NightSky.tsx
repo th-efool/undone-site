@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { StageProps } from '../Played';
-import { COMING, FLIGHT, MINUTES, THINGS, skyAt } from './pile';
+import { COMING, FLIGHT, MINUTES, THINGS, skyAt, turnOf } from './pile';
 import styles from './NightSky.module.css';
 
 /** The quiet stars behind it all. Fixed positions, so server and browser agree. */
@@ -20,7 +20,7 @@ const stepsOf = (beat: number) => {
   return { line, never, told, named, left, minutes, home, lit: lit.join(), done: done.map(Number).join('') };
 };
 
-/** Her night on the roof: the things she left unfinished come to the middle of the sky one at a time. */
+/** Her night on the roof: the things she left unfinished come to the middle of the sky, the talk first and then the other three. */
 export function NightSky({ ref, id }: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const middle = useRef<SVGSVGElement>(null);
@@ -29,6 +29,8 @@ export function NightSky({ ref, id }: StageProps) {
   const sparks = useRef<(SVGCircleElement | null)[]>([]);
   /** Where her sparks leave from and how wide they swing around the words, in the units of the drawing in the middle. */
   const seat = useRef({ x: 100, y: 300, swing: 0 });
+  /** Where each thing stands while it is told, in the same units. */
+  const places = useRef(THINGS.map(() => ({ x: 0, y: 0, scale: 1 })));
   const beat = useRef(0);
   const [now, setNow] = useState(() => stepsOf(0));
 
@@ -44,7 +46,10 @@ export function NightSky({ ref, id }: StageProps) {
       const flying = x > 0 && x < 1;
       node.style.opacity = flying ? '1' : '0';
       if (!flying) return;
-      const [toX, toY] = THINGS[thing].stars[star];
+      const [starX, starY] = THINGS[thing].stars[star];
+      const place = places.current[thing];
+      const toX = 100 + place.x + (starX - 100) * place.scale;
+      const toY = 80 + place.y + (starY - 80) * place.scale;
       const from = seat.current;
       const side = toX < 100 ? -1 : 1;
       const eased = 1 - (1 - x) ** 2;
@@ -66,6 +71,12 @@ export function NightSky({ ref, id }: StageProps) {
       const from = her.current!.getBoundingClientRect();
       const unit = 200 / box.width;
       seat.current = { x: (from.left - box.left) * unit, y: (from.top - box.top) * unit, swing: Math.min(300, root.current!.offsetWidth * 0.42 * unit) };
+      places.current = things.current.map((node) => {
+        const style = getComputedStyle(node!);
+        const read = (name: string) => Number(style.getPropertyValue(name));
+        const size = 200 / read('--wide');
+        return { x: read('--mx') * size, y: (read('--my') - read('--mid-y')) * size, scale: read('--ms') };
+      });
       paint(beat.current);
     };
     measure();
@@ -88,7 +99,7 @@ export function NightSky({ ref, id }: StageProps) {
 
       <ul className={styles.things}>
         {THINGS.map(({ id: name, stars, lines, ...thing }, index) => {
-          const told = now.told === index;
+          const told = now.told === turnOf(index);
           const done = now.done[index] === '1';
           const path = lines.map(([a, b]) => `M${stars[a]}L${stars[b]}`).join('');
           return (
