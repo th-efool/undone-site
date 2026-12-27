@@ -57,7 +57,7 @@ describe('Landing sections after the film', () => {
       'Everyone has a pile of things they meant to finish.',
       'You know your best friend’s whole life.',
       'Undone chooses for her. And it has its reasons.',
-      'Learning on your own, it’s easy to stop.',
+      'It’s easy to stop on your own. So bring your friends.',
       'Good to know',
     ]) {
       expect(screen.getByRole('heading', { name })).toBeTruthy();
@@ -111,17 +111,19 @@ describe('Landing sections after the film', () => {
     vi.useRealTimers();
   });
 
-  it('tells what friends change in words, in order', () => {
-    const { container } = render(<NeighboursSection />);
-    expect([...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent)).toEqual([
-      'Learning on your own, it’s easy to stop.',
-      'By Thursday, her light is off.',
-      'So this time she sends her friends the link.',
-      'Same rabbit hole. Everyone in their own minutes.',
-      'Stuck on something? Somebody’s just been there.',
-      'The night she’d have skipped, somebody’s waiting.',
-      'Thursday again, and every light is on.',
-    ]);
+  it('shows how it works with friends only when asked, one thing at a time', () => {
+    render(<NeighboursSection />);
+    const link = screen.getByRole('button', { name: 'Send the link' });
+    const room = screen.getByRole('button', { name: 'Sit down together' });
+    const shown = () => ['Join on Undone', 'One timer, and everyone’s on it.'].map((text) => Boolean(screen.getByText(text).closest('[data-on]')));
+    expect(shown()).toEqual([false, false]);
+    fireEvent.click(link);
+    expect(shown()).toEqual([true, false]);
+    fireEvent.click(room);
+    expect(shown()).toEqual([false, true]);
+    expect(room.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(room);
+    expect(shown()).toEqual([false, false]);
   });
 
   it('toggles FAQ accordion items accessibly', () => {

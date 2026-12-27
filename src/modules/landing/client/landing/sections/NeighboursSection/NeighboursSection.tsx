@@ -1,7 +1,8 @@
-import { Played } from '../Played';
+import { Screens } from '../Screens';
 import { House } from './House';
-import { READY, TIMES } from './week';
 
+/** One screen, with nothing to finish. It is the same picture on both kinds of screen; the stylesheet arranges it. */
 export function NeighboursSection({ id = 'community', className }: { id?: string; className?: string }) {
-  return <Played id={id} className={className} Stage={House} ready={READY} times={TIMES} what="the week" />;
+  const house = <House id={id} className={className} />;
+  return <Screens wide={house} hand={house} />;
 }
