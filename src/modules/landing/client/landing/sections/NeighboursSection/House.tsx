@@ -1,19 +1,19 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { BookOpen, FileText, Link2, Play } from 'lucide-react';
-import type { StageProps } from '../Played';
-import { FRIENDS, LINES, NEIGHBOURS, PIECES, SAID, houseAt, rankOf } from './week';
+import clsx from 'clsx';
+import { Link2, MessageCircle, Timer } from 'lucide-react';
+import { triggerHaptic } from '@/src/client/utils/haptics';
+import { ALL_IN, FRIENDS, FRIENDS_IN, NEIGHBOURS, REST, SAID, STEPS, rankOf, says } from './night';
+import type { How } from './night';
 import styles from './House.module.css';
 
-/** What changes in steps. Everything that glides is a custom property. */
-const stepsOf = (beat: number) => {
-  const { line, day, asleep, link, friends, pieces, chat, said, wave, goals, dial } = houseAt(beat);
-  const bits = (list: boolean[]) => list.map(Number).join('');
-  return { line, day, asleep, link, friends, goals, chat, pieces: bits(pieces), said: bits(said), lit: bits(NEIGHBOURS.map((_, index) => rankOf(index) < wave)), dial: dial > 0 };
-};
-const ICON = { article: FileText, video: Play, book: BookOpen };
+const HOW: { how: How; name: string; Icon: typeof Link2 }[] = [
+  { how: 'link', name: 'Send the link', Icon: Link2 },
+  { how: 'chat', name: 'Ask the group chat', Icon: MessageCircle },
+  { how: 'room', name: 'Sit down together', Icon: Timer },
+];
 const place = ([c, r]: number[], [hc, hr]: number[]) => ({ '--c': c, '--r': r, '--hc': hc, '--hr': hr });
 
 function Clock({ on }: { on: boolean }) {
@@ -26,77 +26,73 @@ function Clock({ on }: { on: boolean }) {
   return <>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</>;
 }
 
-export function House({ ref, id, onStep }: StageProps) {
-  const root = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => stepsOf(0));
+export function House({ id, className }: { id: string; className?: string }) {
+  const root = useRef<HTMLElement>(null);
+  /** At rest unless there is somebody to watch it begin, so it is whole without script and without motion. */
+  const [step, setStep] = useState(REST);
+  const [open, setOpen] = useState<How | null>(null);
+  const [here, setHere] = useState(false);
 
-  useImperativeHandle(ref, () => ({
-    paint(beat) {
-      const { zoom, lamp, thread, dial, rise } = houseAt(beat);
-      for (const [name, value] of Object.entries({ zoom, lamp, thread, dial, rise })) root.current?.style.setProperty(`--${name}`, value.toFixed(4));
-      setNow((old) => {
-        const next = stepsOf(beat);
-        return (Object.keys(next) as (keyof typeof next)[]).every((key) => next[key] === old[key]) ? old : next;
-      });
-    },
-  }), []);
+  useEffect(() => {
+    let timers: number[] = [];
+    let waiting = false;
+    let done = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const stop = () => { timers.forEach((timer) => window.clearTimeout(timer)); timers = []; };
+    const seen = new IntersectionObserver(([entry]) => {
+      setHere(entry.isIntersecting);
+      if (done) return;
+      if (!entry.isIntersecting) {
+        if (!waiting) { waiting = true; setStep(0); return; }
+        // Whoever has gone on is not played to.
+        if (timers.length) { stop(); done = true; setStep(REST); }
+      } else if (waiting) {
+        timers = STEPS.map((time, index) => window.setTimeout(() => { setStep(index + 1); done = index + 1 === REST; }, time));
+      } else done = true;
+    }, { threshold: 0.4 });
+    seen.observe(root.current!);
+    return () => { stop(); seen.disconnect(); };
+  }, []);
+
+  const press = (how: How) => {
+    triggerHaptic('light');
+    setOpen((old) => (old === how ? null : how));
+  };
 
   return (
-    <div ref={root} className={styles.street} data-goals={now.goals || undefined}>
+    <section ref={root} id={id} aria-labelledby={`${id}-heading`} className={clsx(styles.street, className)} data-all={step >= ALL_IN || undefined} data-open={open ?? undefined}>
+      <span data-stop="" className={styles.stop} aria-hidden="true" />
       <i className={styles.moon} />
       <div className={styles.house} aria-hidden="true">
         <i className={styles.roof} /><i className={styles.base} />
-        {FRIENDS.map((who, index) => (
-          <span key={who} className={styles.window} data-who={who} data-lit={who === 'her' || now.friends || undefined} style={place([index + 1, 1], [1, index]) as CSSProperties}>
-            <i style={{ backgroundImage: `url(/images/landing/after/house-${who}.webp)` }} />
-            {who === 'her' && <i data-asleep={now.asleep || undefined} style={{ backgroundImage: 'url(/images/landing/after/house-asleep.webp)' }} />}
-            <u /><b>Space</b>
-          </span>
-        ))}
         {NEIGHBOURS.map(({ cell, goal, wide, hand }, index) => (
-          <span key={cell} className={styles.window} data-lit={now.lit[index] === '1' || undefined} style={{ ...place(wide, hand), '--x': cell % 4, '--y': Math.floor(cell / 4) } as CSSProperties}><u /><b>{goal}</b></span>
+          <span key={cell} className={styles.window} data-lit={step >= ALL_IN || undefined} style={{ ...place(wide, hand), '--x': cell % 4, '--y': Math.floor(cell / 4), '--rank': rankOf(index) } as CSSProperties}><u /><b>{goal}</b></span>
+        ))}
+        {FRIENDS.map((who, index) => (
+          <span key={who} className={styles.window} data-who={who} data-lit={who === 'her' || step >= FRIENDS_IN || undefined} style={place([index + 1, 1], [1, index]) as CSSProperties}>
+            <i style={{ backgroundImage: `url(/images/landing/after/house-${who}.webp)` }} /><u />
+          </span>
         ))}
       </div>
       <i className={styles.shade} />
 
-      <div className={styles.copy}>
-        <p key={now.day + now.line} className={styles.day}>{now.day}</p>
-        {LINES.map(([lead, accent], line) => {
-          const Line = line ? 'p' : 'h2';
-          return <Line key={lead} id={line ? undefined : `${id}-heading`} data-on={now.line === line || undefined}>{lead} <em>{accent}</em></Line>;
-        })}
+      <h2 id={`${id}-heading`} className={styles.line}>It’s easy to stop on your own. <em>So bring your friends.</em></h2>
+
+      <div className={styles.dial}><small>Study room</small><b><Clock on={here && step >= ALL_IN} /></b></div>
+      <p id={`${id}-room`} className={styles.room} data-on={open === 'room' || undefined} aria-hidden={open !== 'room'}>One timer, and everyone’s on it.</p>
+
+      {SAID.map(({ who, text, on }) => {
+        const said = says(on, step, open);
+        return <p key={text} className={styles.says} data-who={who} data-on={said || undefined} aria-hidden={!said}>{text}</p>;
+      })}
+      <div className={styles.link} data-who="her" data-on={open === 'link' || undefined} aria-hidden={open !== 'link'}>
+        <i /><b>Everything about space<small><Link2 aria-hidden="true" />Join on Undone</small></b>
       </div>
 
-      <i className={styles.thread} /><i className={styles.thread} />
-
-      <button type="button" className={styles.link} data-who="her" data-on={now.link || undefined} tabIndex={now.link ? 0 : -1} aria-hidden={!now.link} onClick={() => onStep(1)}>
-        Come down this one with me?
-        <span><i /><b>Everything about space<small><Link2 aria-hidden="true" />Join on Undone</small></b></span>
-      </button>
-
-      {FRIENDS.map((who, index) => {
-        const { kind, title, text, when } = PIECES[who];
-        const Icon = ICON[kind];
-        const on = now.pieces[index] === '1';
-        return (
-          <div key={who} className={styles.piece} data-who={who} data-kind={kind} data-on={on || undefined} aria-hidden={!on}>
-            <article><i /><small><Icon aria-hidden="true" />{kind}</small><b>{title}</b><p>{text}</p></article>
-            <p className={styles.when}>{when}</p>
-          </div>
-        );
-      })}
-
-      {SAID.map(({ who, text, next, wide }, index) => {
-        const on = now.said[index] === '1';
-        const bubble = { className: styles.says, 'data-who': who, 'data-far': index < 2 || undefined, 'data-wide': wide, 'data-on': on || undefined, 'aria-hidden': !on };
-        return next
-          ? <button key={text} type="button" {...bubble} tabIndex={on ? 0 : -1} onClick={() => onStep(1)}>{text}</button>
-          : <p key={text} {...bubble}>{text}</p>;
-      })}
-
-      <div className={styles.dial} aria-hidden={!now.dial}><small>Study room</small><b><Clock on={now.dial} /></b></div>
-      <p className={styles.chat} data-on={now.chat || undefined}>One group chat, all of you in it.</p>
-      <p className={styles.room}>One timer, and everyone’s on it.</p>
-    </div>
+      <div className={styles.how} role="group" aria-label="How it works with friends">
+        {HOW.map(({ how, name, Icon }) => (
+          <button key={how} type="button" aria-expanded={open === how} onClick={() => press(how)}><Icon aria-hidden="true" />{name}</button>
+        ))}
+      </div>
+    </section>
   );
 }
