@@ -26,6 +26,8 @@
 .pictures > .wheat { opacity: var(--wheat, 0); }
 
 .feed { position: absolute; inset: 0; opacity: calc(var(--open, 0) * 2 - 0.6); }
+/* The feed is a lot to work out on every frame, and nobody sees it before and after its own scene. */
+.feed[data-waiting] { content-visibility: hidden; }
 .lesson { position: absolute; inset: 0; animation: show 0.4s ease backwards; }
 @keyframes show { from { opacity: 0; } }
 .bits > div { position: absolute; inset: var(--in-t) var(--in-x) var(--in-b); overflow: hidden; border-radius: calc(var(--round) * var(--unit)); opacity: calc(1 - var(--left) * 1000); transform: translateX(calc((var(--at) - var(--bitReel, 0)) * var(--step))); }

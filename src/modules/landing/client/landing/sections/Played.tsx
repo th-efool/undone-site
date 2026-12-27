@@ -85,12 +85,17 @@ const FINISH = 700;
 function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, what }: PlayedProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<StageHandle>(null);
-  const play = useRef({ beat: ready[0], to: 0, frame: 0, last: 0, rush: 0 });
+  const play = useRef({ beat: ready[0], to: 0, frame: 0, last: 0, rush: 0, here: false });
   const end = ready.length - 1;
 
   const run = useCallback(() => {
     const at = play.current;
     if (at.frame) return;
+    // Passed by a link or a jump: nobody would see it play.
+    if (!at.here) {
+      if (at.beat !== ready[at.to]) stage.current?.paint(at.beat = ready[at.to]);
+      return;
+    }
     at.last = performance.now();
     at.frame = requestAnimationFrame(function tick(time) {
       const goal = ready[at.to];
@@ -115,7 +120,8 @@ function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, w
     });
     // Nobody is looking any more: it is where the page is, and does not play on.
     const seen = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting || still()) return;
+      at.here = entry.isIntersecting;
+      if (at.here || still()) return;
       at.beat = ready[at.to];
       stage.current?.paint(at.beat);
     });

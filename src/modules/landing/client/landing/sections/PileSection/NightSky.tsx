@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { StageProps } from '../Played';
+import { glide } from '../glide';
 import { COMING, FLIGHT, MINUTES, THINGS, skyAt, turnOf } from './pile';
 import styles from './NightSky.module.css';
 
 /** The quiet stars behind it all. Fixed positions, so server and browser agree. */
+/** One shape, not 130: whatever moves here is worked out again for every element, on every frame. */
 const FIELD = Array.from({ length: 130 }, (_, index) => ({
   x: Math.round(((index * 0.7548777) % 1) * 1440),
   y: Math.round(((index * 0.5698403) % 1) ** 1.35 * 620),
   r: 0.6 + ((index * 31) % 10) / 9,
-}));
+})).map(({ x, y, r }) => `M${(x - r).toFixed(2)} ${y}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`).join('');
 const TWINKLE = 'M0-7.5 L1.6-1.6 7.5 0 1.6 1.6 0 7.5-1.6 1.6-7.5 0-1.6-1.6Z';
 
 /** What changes in steps. Everything that glides is a custom property. */
@@ -37,8 +39,7 @@ export function NightSky({ ref, id }: StageProps) {
   const paint = useCallback((at: number) => {
     beat.current = at;
     const { near, together, gloom, spark } = skyAt(at);
-    for (const [name, value] of Object.entries({ together, gloom, spark })) root.current?.style.setProperty(`--${name}`, value.toFixed(4));
-    near.forEach((value, index) => things.current[index]?.style.setProperty('--near', value.toFixed(4)));
+    glide(root.current, { together, gloom, spark, ...Object.fromEntries(near.map((value, index) => [`near-${index}`, value])) });
     COMING.forEach(({ thing, star, at: lands }, index) => {
       const node = sparks.current[index];
       if (!node) return;
@@ -89,13 +90,13 @@ export function NightSky({ ref, id }: StageProps) {
 
   return (
     <div ref={root} className={styles.sky} data-home={show(now.home)}>
-      <svg className={styles.field} viewBox="0 0 1440 640" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-        {FIELD.map(({ x, y, r }, index) => <circle key={index} cx={x} cy={y} r={r} />)}
+      <svg className={styles.field} data-glides="gloom" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        <path d={FIELD} />
       </svg>
       <i className={styles.shooting} /><i className={styles.shooting} />
       <i className={styles.roof} />
-      <i className={styles.gloom} />
-      <i ref={her} className={styles.her} />
+      <i className={styles.gloom} data-glides="gloom" />
+      <i ref={her} className={styles.her} data-glides="spark" />
 
       <ul className={styles.things}>
         {THINGS.map(({ id: name, stars, lines, ...thing }, index) => {
@@ -103,8 +104,8 @@ export function NightSky({ ref, id }: StageProps) {
           const done = now.done[index] === '1';
           const path = lines.map(([a, b]) => `M${stars[a]}L${stars[b]}`).join('');
           return (
-            <li key={name} ref={(node) => { things.current[index] = node; }} data-thing={name} data-done={show(done)}>
-              <svg viewBox="0 0 200 160" aria-hidden="true">
+            <li key={name} ref={(node) => { things.current[index] = node; }} data-thing={name} data-glides={`near-${index}`} style={{ '--near': `var(--near-${index}, 0)` } as CSSProperties} data-done={show(done)}>
+              <svg viewBox="0 0 200 160" data-glides="together gloom" aria-hidden="true">
                 <path className={styles.whole} d={path} />
                 <path className={styles.glow} d={path} /><path className={styles.glow} d={path} />
                 {lines.map(([a, b]) => <line key={`${a}-${b}`} x1={stars[a][0]} y1={stars[a][1]} x2={stars[b][0]} y2={stars[b][1]} pathLength={1} data-on={show(lit[index] > a && lit[index] > b)} />)}

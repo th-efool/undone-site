@@ -3,6 +3,7 @@
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { StageProps } from '../Played';
+import { glide } from '../glide';
 import { Lesson, Rails, WatchDock } from '../../Hero/FeedPlayer';
 import feed from '../../Hero/FeedPreview.module.css';
 import { BITS, FILLED, LINES, TALK, TIMES_TOGETHER, VIDEO_MINUTES, friendAt } from './story';
@@ -11,7 +12,7 @@ import styles from './Friend.module.css';
 /** What changes in steps. Everything that glides is a custom property, so React only works when there is something new. */
 const stepsOf = (beat: number) => {
   const { line, talk, bit, open, finished } = friendAt(beat);
-  return { line, talk, bit, feed: open > 0.5 && finished < 0.5 };
+  return { line, talk, bit, feed: open > 0.5 && finished < 0.5, waiting: beat < 4.1 || finished === 1 };
 };
 const art = (image: string, focus = 50) => ({ backgroundImage: `url(/images/landing/friend/${image}.webp)`, '--focus': `${focus}%` }) as CSSProperties;
 const vars = (values: Record<string, string | number>) => values as CSSProperties;
@@ -26,7 +27,8 @@ export function Friend({ ref, id }: StageProps) {
       const values: Record<string, number> = { ...glides };
       photos.forEach((value, index) => { values[`photo-${index}`] = value; });
       bits.forEach((value, index) => { values[`bit-${index}`] = value; });
-      for (const [name, value] of Object.entries(values)) root.current?.style.setProperty(`--${name}`, value.toFixed(4));
+      root.current?.style.setProperty('--low', values.low.toFixed(4));
+      glide(root.current, values);
       setNow((old) => {
         const next = stepsOf(beat);
         return (Object.keys(next) as (keyof typeof next)[]).every((key) => next[key] === old[key]) ? old : next;
@@ -47,9 +49,9 @@ export function Friend({ ref, id }: StageProps) {
       </div>
 
       <div className={styles.scene} aria-hidden="true">
-        <div className={`${feed.preview} ${styles.player}`}>
-          <div className={styles.feed}>
-            <div className={styles.bits}>
+        <div className={`${feed.preview} ${styles.player}`} data-glides="frame">
+          <div className={styles.feed} data-glides="open" data-waiting={now.waiting || undefined}>
+            <div className={styles.bits} data-glides="bitReel bit-0 bit-1 bit-2 bit-3">
               {BITS.map(({ image }, index) => <div key={image} data-now={(now.feed && now.bit === index) || undefined} style={vars({ '--at': index, '--left': `var(--bit-${index}, 0)` })}><i style={art(image)} /><b /></div>)}
             </div>
             <Rails />
@@ -58,21 +60,21 @@ export function Friend({ ref, id }: StageProps) {
             </div>
             <WatchDock />
           </div>
-          <div className={styles.pictures}>
+          <div className={styles.pictures} data-glides="open birth asleep look wheat photo-0 photo-1 photo-2 photo-3">
             {TIMES_TOGETHER.map(({ image, focus }, index) => <i key={image} className={styles.time} style={{ ...art(image, focus), ...vars({ '--left': `var(--photo-${index}, 0)` }), zIndex: TIMES_TOGETHER.length - index }} />)}
             <i className={styles.birth} style={art('birth', 100)} />
             <i className={styles.asleep} style={art('asleep', 100)} />
             <i className={styles.wheat} style={art('wheat', 100)} />
           </div>
-          <i className={styles.finished} style={art('finished', 55)} />
+          <i className={styles.finished} data-glides="finished" style={art('finished', 55)} />
         </div>
 
-        {TIMES_TOGETHER.map(({ image, focus }, index) => <div key={image} className={styles.photo} data-slot={index} style={vars({ '--s': `var(--photo-${index}, 0)` })}><i style={art(image, focus)} /></div>)}
-        {BITS.map(({ image }, index) => <div key={image} className={styles.photo} data-slot={index} data-bit="" style={vars({ '--s': `var(--bit-${index}, 0)` })}><i style={art(image)} /></div>)}
+        {TIMES_TOGETHER.map(({ image, focus }, index) => <div key={image} className={styles.photo} data-slot={index} data-glides={`gather gone photo-${index}`} style={vars({ '--s': `var(--photo-${index}, 0)` })}><i style={art(image, focus)} /></div>)}
+        {BITS.map(({ image }, index) => <div key={image} className={styles.photo} data-slot={index} data-bit="" data-glides={`bar bit-${index}`} style={vars({ '--s': `var(--bit-${index}, 0)` })}><i style={art(image)} /></div>)}
 
         {said && <div key={now.talk} className={styles.says} style={vars({ '--x': `${said.x}%`, '--hand-x': `${said.handX}%`, '--right': `${Math.max(1, 82 - said.x)}%` })}><span>{said.text}</span></div>}
 
-        <div className={styles.bar}>
+        <div className={styles.bar} data-glides="bar cut fill">
           <div>{FILLED.map((turn) => <i key={turn} style={vars({ '--turn': turn })} />)}</div>
           <b />
           <span>0:04:00</span><span>3:00:00</span>

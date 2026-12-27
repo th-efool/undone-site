@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import {
-  HandBar,
+  TopBar,
   Pace,
   Hero,
   DayStorySection,
@@ -210,7 +210,7 @@ export default function LandingPage() {
       />
       <main id="main-content" className={styles.page}>
         <Pace />
-        <HandBar />
+        <TopBar />
         <Hero />
         <DayStorySection />
         <PileSection />

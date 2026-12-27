@@ -57,6 +57,7 @@ export const InfiniteScroller = React.forwardRef<
   const [showRight, setShowRight] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [onScreen, setOnScreen] = useState(false);
 
   const startX = useRef(0);
   const scrollLeftRef = useRef(0);
@@ -161,8 +162,16 @@ export const InfiniteScroller = React.forwardRef<
     };
   }, [loop, showArrows]);
 
+  // Moving a row nobody sees costs a phone every frame of whatever it is showing instead.
   useEffect(() => {
-    if (!autoScroll || isHovered || isDragging) {
+    if (!autoScroll || !viewportRef.current) return;
+    const watch = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    watch.observe(viewportRef.current);
+    return () => watch.disconnect();
+  }, [autoScroll]);
+
+  useEffect(() => {
+    if (!autoScroll || !onScreen || isHovered || isDragging) {
       if (autoScrollFrameRef.current) cancelAnimationFrame(autoScrollFrameRef.current);
       scrollPosRef.current = null;
       return;
@@ -200,7 +209,7 @@ export const InfiniteScroller = React.forwardRef<
       if (autoScrollFrameRef.current) cancelAnimationFrame(autoScrollFrameRef.current);
       scrollPosRef.current = null;
     };
-  }, [autoScroll, autoScrollSpeed, isHovered, isDragging, loop]);
+  }, [autoScroll, autoScrollSpeed, onScreen, isHovered, isDragging, loop]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!panable) return;

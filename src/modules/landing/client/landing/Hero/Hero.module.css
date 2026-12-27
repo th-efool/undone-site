@@ -38,7 +38,6 @@
 .themeIconSun, .themeIconMoon { color: currentColor; }
 .getStartedBtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1.5px solid currentColor; padding: 0 22px; border-radius: 99px; background: transparent; color: inherit; font: 700 15px/1 var(--font-manrope-next), sans-serif; text-decoration: none; transition: transform 0.2s, background 0.2s; }
 .getStartedBtn:hover { background: var(--ink); color: var(--paper); }
-.mobileSignIn { display: none; }
 .heroWrapper :is(a, button):focus-visible { outline: 3px solid var(--em); outline-offset: 3px; }
 
 /* ---------- the words ---------- */
@@ -113,9 +112,9 @@
   .brandGroup { gap: 9px; min-height: 44px; }
   .brandLogo { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
   .brandName { font-size: calc(22 * var(--u)); }
-  .brandTagline, .headerActions > .getStartedBtn { display: none; }
+  .brandTagline, .headerActions > .signInLink { display: none; }
   .headerActions { gap: 10px; }
-  .mobileSignIn, .signInLink { display: flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: calc(16 * var(--u)); }
+  .getStartedBtn, .getStartedBtn:hover { padding: 0 calc(16 * var(--u)); border-color: #0b1640; background: #eeb33b; color: #0b1640; font-size: max(14px, calc(15 * var(--u))); white-space: nowrap; }
 }
 
 /* Upright tablets: the same screen with more air. */
