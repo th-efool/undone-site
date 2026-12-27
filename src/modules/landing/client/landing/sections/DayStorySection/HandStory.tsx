@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
+import { holdPage } from '../../pace/hold';
 import { CHANNEL_ICONS, KIND_ICONS } from './FeedPlayer';
 import { BEATS, PHONE, beatAt, pieceBeat, restOf } from './beats';
 import { CHANNELS, FAN, PARTS, SCENES } from './story';
@@ -34,6 +35,8 @@ const LOOK = 1000;
 const OPENING_LOOK = 1800;
 /** The very first is only a headline. */
 const FIRST_LOOK = 1200;
+/** A swipe before that is over leaves it this much longer. */
+const FINISH = 500;
 /** A piece needs longer: first she taps. */
 const TAPS = 1250;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,7 +86,17 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
     }, { threshold: 0.001 });
     seen.observe(track.current!);
     const at = pace.current;
-    return () => { seen.disconnect(); window.clearTimeout(at.timer); };
+    const letGo = holdPage(track.current!, {
+      busy: () => !still() && at.goal < 0 && at.on <= at.to && (at.on < at.to || performance.now() < at.since + at.look),
+      finish: () => {
+        const look = performance.now() - at.since + FINISH;
+        if (look >= at.look) return;
+        at.look = look;
+        setBrief(true);
+        follow();
+      },
+    });
+    return () => { letGo(); seen.disconnect(); window.clearTimeout(at.timer); };
   }, [follow]);
 
   const goTo = useCallback((beat: number) => {

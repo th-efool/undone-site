@@ -14,7 +14,6 @@
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
-- 2026-12-23: Landing friends section (`#community`) rebuilt as a scroll story: alone her light is off by Thursday; with friends (link, group chat, study room) every window is lit. It and the cinema now share `sections/Played.tsx`.
 - 2026-12-23: New `/waitlist` page (email plus optional WhatsApp or text number) with a painted bedroom scene, `POST /api/waitlist` and table `waitlist_signups`. Run `prisma/sql/landing/waitlist-signups.sql` before deploying.
 
 - 2026-12-23: Site address is `https://www.undone.one` everywhere (`undone.in` is not registered; support@undone.in mail links still need a real address). New link previews in `public/images/share/`, set through `SHARE_IMAGE` on every page.
@@ -45,3 +44,4 @@
 - 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
 - 2026-12-27: Landing: the start of the day story, up to "Too much.", scrolls faster on a computer and the headline gives way sooner on a phone. Everything after it keeps its pace.
 - 2026-12-27: The choosing section on the landing page keeps its circling windows: the feed rules them out reason by reason until one is left, which opens into the player as it is on /play. A scroll-told version lasted a day.
+- 2026-12-27: On a phone the landing page waits for its stories: a swipe during a scene finishes it, the next one moves on, and a section that is off the screen stops playing.

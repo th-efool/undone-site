@@ -7,6 +7,7 @@ import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import { glideTo, restsOf } from '../pace/cadence';
+import { holdPage } from '../pace/hold';
 import { Screens } from './Screens';
 import styles from './Played.module.css';
 
@@ -77,11 +78,14 @@ function PlayedWide({ id, className, Stage, ready, times, fast, steps = ready, w
   );
 }
 
-/** In the hand one swipe is one scene, which plays by itself; whoever swipes ahead sees it hurry, never skip. */
+/** A swipe during a scene brings it to its end in about this long. */
+const FINISH = 700;
+
+/** In the hand one swipe is one scene, which plays by itself. The page waits for it (`pace/hold.ts`), and a swipe meanwhile makes it hurry. */
 function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, what }: PlayedProps) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<StageHandle>(null);
-  const play = useRef({ beat: ready[0], to: 0, frame: 0, last: 0 });
+  const play = useRef({ beat: ready[0], to: 0, frame: 0, last: 0, rush: 0 });
   const end = ready.length - 1;
 
   const run = useCallback(() => {
@@ -94,7 +98,7 @@ function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, w
       const next = Math.max(1, ready.findIndex((beat) => beat > at.beat + (way > 0 ? 1e-6 : -1e-6)));
       const pace = (ready[next] - ready[next - 1]) / times[next];
       const hurry = way < 0 ? 2.6 : at.to > next ? Math.min(2.6, fast?.[next] ?? 2.6) : 1;
-      const move = Math.min(Math.abs(goal - at.beat), pace * hurry * Math.min(64, Math.max(0, time - at.last)));
+      const move = Math.min(Math.abs(goal - at.beat), Math.max(pace * hurry, at.rush) * Math.min(64, Math.max(0, time - at.last)));
       at.last = time;
       at.beat += way * move;
       stage.current?.paint(at.beat);
@@ -104,13 +108,27 @@ function PlayedHand({ id, className, Stage, ready, times, fast, steps = ready, w
   useEffect(() => {
     const at = play.current;
     stage.current?.paint(at.beat);
-    return () => { cancelAnimationFrame(at.frame); at.frame = 0; };
-  }, []);
+    const section = track.current!;
+    const letGo = holdPage(section, {
+      busy: () => !still() && at.beat < ready[at.to],
+      finish: () => { at.rush ||= (ready[at.to] - at.beat) / FINISH; },
+    });
+    // Nobody is looking any more: it is where the page is, and does not play on.
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting || still()) return;
+      at.beat = ready[at.to];
+      stage.current?.paint(at.beat);
+    });
+    seen.observe(section);
+    return () => { letGo(); seen.disconnect(); cancelAnimationFrame(at.frame); at.frame = 0; };
+  }, [ready]);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
   useMotionValueEvent(scrollYProgress, 'change', (p) => {
     if (still()) return;
-    play.current.to = Math.min(end, Math.max(0, Math.round(p * end)));
+    const to = Math.min(end, Math.max(0, Math.round(p * end)));
+    if (to !== play.current.to) play.current.rush = 0;
+    play.current.to = to;
     run();
   });
 
