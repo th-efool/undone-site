@@ -17,14 +17,11 @@
   padding: 26px 32px 64px;
 }
 
-.leftCol { display: flex; flex-direction: column; align-self: stretch; min-width: 0; }
-/* With nothing below it, the hill grows to the end of the right-hand column. */
-.leftCol > :last-child { flex: 1; }
+.leftCol { display: flex; flex-direction: column; min-width: 0; }
 .leftCol > * + * { margin-top: 22px; }
 .leftCol > :first-child + * { margin-top: 18px; }
 .leftCol > section { margin-top: 28px; }
 .rightRail { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.fullRow { grid-column: 1 / -1; min-width: 0; }
 
 @media (max-width: 1120px) {
   .pageGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 24px 48px; }
@@ -39,7 +36,6 @@
   .leftCol > * + * { margin-top: 14px; }
   .leftCol > section { margin-top: 26px; }
   .rightRail { display: flex; align-items: stretch; gap: 14px; margin-top: 12px; }
-  .fullRow { margin-top: 16px; }
 }
 
 /* Loading: quiet blocks where the real ones will appear. */

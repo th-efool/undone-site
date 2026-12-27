@@ -38,13 +38,6 @@ export function Home(props: {
               <CohortJourneys journeys={home.progress.journeys.filter((journey) => activeIds.has(journey.id))} />
             </>
           )}
-        </main>
-        <aside className={styles.rightRail}>
-          <UpcomingEvents variant="light" />
-          <ChannelHub />
-          <HomeStudyRooms />
-        </aside>
-        <div className={styles.fullRow}>
           <ActiveCohorts
             items={cohorts}
             finished={home.recentlyCompleted}
@@ -54,7 +47,12 @@ export function Home(props: {
             onSave={home.actions.saveLearningSettings}
             onDelete={home.actions.removeSubscribedCohort}
           />
-        </div>
+        </main>
+        <aside className={styles.rightRail}>
+          <UpcomingEvents variant="light" />
+          <ChannelHub />
+          <HomeStudyRooms />
+        </aside>
       </div>
     </div>
   );

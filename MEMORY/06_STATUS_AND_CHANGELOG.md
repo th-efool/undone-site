@@ -15,7 +15,6 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
 
-- 2026-12-24: Landing on phones: the friends building (`House`) and cinema (`Cinema`) fill the screen when the browser bar folds away. They were `100svh` tall, which left a dark strip below.
 - 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
 - 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.
 - 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".
@@ -45,3 +44,4 @@
 - 2026-12-27: The friends section on the landing page is one screen instead of a seven-stop story, about what friends do here: nudge each other, keep a goal together, find people on the same thing, read the notes of who finished. Never about sharing pieces.
 - 2026-12-27: On the landing page a bar with "Join Waitlist", "Top" and the menu comes back with any small scroll up, on phones and computers, and stays until you scroll down. Phones no longer show "Sign in" there.
 - 2026-12-27: Landing page stutters less on slow phones: nothing animates off screen any more, the cohort row stops when it is out of sight, and the night sky and best friend scenes only update the parts that move. They look the same.
+- 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.

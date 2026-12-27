@@ -72,3 +72,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-23: New `/waitlist` page (email plus optional WhatsApp or text number) with a painted bedroom scene, `POST /api/waitlist` and table `waitlist_signups`. Run `prisma/sql/landing/waitlist-signups.sql` before deploying.
 - 2026-12-23: Site address is `https://www.undone.one` everywhere (`undone.in` is not registered; support@undone.in mail links still need a real address). New link previews in `public/images/share/`, set through `SHARE_IMAGE` on every page.
 - 2026-12-23: The waitlist has its own phone design (`WaitlistPhone`): notifications drop onto a bed floating on a painted sea, and signing up pulls the view back to show all of it. Form logic moved to `useSignup`, shared with `WaitlistWide`.
+- 2026-12-24: Landing on phones: the friends building (`House`) and cinema (`Cinema`) fill the screen when the browser bar folds away. They were `100svh` tall, which left a dark strip below.
