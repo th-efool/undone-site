@@ -31,8 +31,8 @@ const FRAMES = ['page-pdf', 'clip-gold', 'page-book', 'clip-light', 'page-articl
 const TODAY = [{ kind: 'video', text: 'a short video' }, { kind: 'article', text: 'an article' }] as const;
 /** What she saved, in the order she thinks of it. */
 const SAVED = [['book', 287, 458, 'A 300-page book.'], ['video', 390, 339, 'A 13-hour video.'], ['tabs', 307, 356, 'Nine open tabs.']] as const;
-/** One push of the wheel plays from one of these to the next. The opening cannot be rushed as much, because it has to be read. The first time she uses the menu it takes its time, after that you know it. */
-const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 2500, 2300, 2000, 2000, 2100, 1500, 3000, 1500, 2600, 1100][index], index < 4 ? 1 : undefined]));
+/** One push of the wheel plays from one of these to the next. What comes before “Too much.” is quick, but can be hurried less than the rest, because it has to be read. The first time she uses the menu it takes its time, after that you know it. */
+const CADENCE = restsOf(READY.map((at, index): Rest => [at, [950, 2000, 1300, 1200, 2000, 2100, 1500, 3000, 1500, 2600, 1100][index], [1, 1.2, 1.6, 1.6][index]]));
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

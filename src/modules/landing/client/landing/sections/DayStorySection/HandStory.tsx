@@ -32,6 +32,8 @@ const spotOf = (channel: ChannelId) => {
 const LOOK = 1000;
 /** The first pictures say what this is about, so they stay long enough to be read. */
 const OPENING_LOOK = 1800;
+/** The very first is only a headline. */
+const FIRST_LOOK = 1200;
 /** A piece needs longer: first she taps. */
 const TAPS = 1250;
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,7 +45,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   const [brief, setBrief] = useState(false);
   const [awake, setAwake] = useState(false);
   /** `on` is the beat shown, `to` the one the scroll is at, `goal` one that was asked for by name. */
-  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: OPENING_LOOK });
+  const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: FIRST_LOOK });
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
@@ -53,7 +55,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
     const show = (beat: number) => {
       const hurry = beat < at.on || (at.goal < 0 && at.to > beat);
       setBrief(hurry);
-      at.look = (beat <= PIECES ? OPENING_LOOK : LOOK) + (BEATS[beat].kind === 'piece' && !hurry ? TAPS : 0);
+      at.look = (beat === 0 ? FIRST_LOOK : beat <= PIECES ? OPENING_LOOK : LOOK) + (BEATS[beat].kind === 'piece' && !hurry ? TAPS : 0);
       at.on = beat;
       at.since = performance.now();
       setNow(beat);
