@@ -55,7 +55,7 @@ describe('Landing sections after the film', () => {
     expect(screen.getByRole('heading', { name: 'Finish anything long, a little at a time.' })).toBeTruthy();
     for (const name of [
       'Everyone has a pile of things they meant to finish.',
-      'Two hours on black holes. Everyone’s here for it.',
+      'You know your best friend’s whole life.',
       'Here, she just presses play. And it’s just what she needed.',
       'Learning on your own, it’s easy to stop.',
       'Good to know',
@@ -80,18 +80,20 @@ describe('Landing sections after the film', () => {
     expect(container.querySelector('#player-showcase')).not.toBeNull();
   });
 
-  it('tells the lecture and what Undone makes of it in words, in order', () => {
+  it('tells how you got to know a friend, and then a video, in words, in order', () => {
     const { container } = render(<GoodPartsSection />);
     const lines = [...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent);
     expect(lines).toEqual([
-      'Two hours on black holes. Everyone’s here for it.',
-      'It starts with slide one. So people start to leave.',
-      'The good part is an hour in. Nobody’s left to see it.',
-      'Undone opens with the good part.',
-      'Now you want to know more. So you keep going.',
-      'And that’s the whole lecture. Everyone stayed.',
+      'You know your best friend’s whole life.',
+      'They never told it in order.',
+      'Nobody kept track. It never felt like work.',
+      'What if they’d started at birth?',
+      'You’d never have made it through.',
+      'That’s how long videos talk to you.',
+      'Undone tells it like a friend.',
+      'A bit here, a bit there. Undone keeps track.',
+      'And before you know it, you’ve finished it.',
     ]);
-    expect(screen.getByText(/a little about me|from the beginning/)).toBeTruthy();
   });
 
   it('chooses for the moment that is picked', () => {

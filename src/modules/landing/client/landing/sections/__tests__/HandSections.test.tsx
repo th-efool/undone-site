@@ -63,12 +63,12 @@ describe('landing sections held upright', () => {
     expect(first.hasAttribute('data-played')).toBe(true);
   });
 
-  it('goes through the lecture with arrows when motion is off', () => {
+  it('goes through the story of a friend with arrows when motion is off', () => {
     hold(true);
     const { container } = render(<GoodPartsSection />);
     const said = () => container.querySelector('h2[data-on], h2 ~ p[data-on]')!.textContent;
-    expect(said()).toMatch(/Everyone’s here/);
-    for (let n = 0; n < 3; n += 1) fireEvent.click(screen.getByRole('button', { name: 'On in the lecture' }));
-    expect(said()).toMatch(/Undone opens/);
+    expect(said()).toMatch(/whole life/);
+    for (let n = 0; n < 6; n += 1) fireEvent.click(screen.getByRole('button', { name: 'On in the story' }));
+    expect(said()).toMatch(/Undone tells it/);
   });
 });
