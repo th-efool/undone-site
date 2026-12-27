@@ -1,5 +1,5 @@
 /**
- * What she saved, cut into pieces, and the moments she is in. The orders are not made up: they are what
+ * The pieces around her and the moments she is in. The orders are not made up: they are what
  * `generateFeed`, the engine behind `/play`, answers when it is told one more thing at a time.
  * `__tests__/pieces.test.ts` runs the engine again and fails if this table and the engine ever part ways.
  */
@@ -43,9 +43,14 @@ export const PIECES: Piece[] = [
   { title: 'Point it here first', kind: 'Video', minutes: 7, from: 'stars', hard: 0.4, eyes: 0.8, odd: 0.3, leans: 0.35, lively: 0.55 },
 ];
 
+/** Something about her moment that rules pieces out. `tick` is the same said of the piece that is left. */
+export interface Reason { says: string; tick: string; fits: (piece: Piece, done: boolean) => boolean }
+
 export interface Moment {
   id: 'dishes' | 'rotten' | 'sleep' | 'sunday';
   name: string;
+  /** Why this one: each reason leaves fewer pieces standing, until one is left. */
+  why: Reason[];
   /** What the engine is told. */
   hour: number;
   channel: 'listen' | 'spark' | 'explore' | 'deep_dive';
@@ -58,6 +63,11 @@ export const MOMENTS: Moment[] = [
   {
     id: 'dishes',
     name: 'Hands full of dishes',
+    why: [
+      { says: 'Her hands are wet.', tick: 'Hands free', fits: ({ eyes }) => eyes <= 0.3 },
+      { says: 'Nothing she’s already heard.', tick: 'New to her', fits: (_, done) => !done },
+      { says: 'She’s halfway through this book.', tick: 'Next in her book', fits: ({ kind }) => kind === 'Book' },
+    ],
     hour: 19,
     channel: 'listen',
     done: [1],
@@ -70,6 +80,11 @@ export const MOMENTS: Moment[] = [
   {
     id: 'rotten',
     name: 'Home from a rotten day',
+    why: [
+      { says: 'Rotten day. Nothing hard.', tick: 'Easy', fits: ({ hard }, done) => hard <= 0.4 && !done },
+      { says: 'She’s tired. Nothing slow.', tick: 'Lively', fits: ({ lively }) => lively >= 0.6 },
+      { says: 'It has to take her mind off things.', tick: 'Far from work', fits: ({ lively }) => lively > 0.8 },
+    ],
     hour: 18,
     channel: 'spark',
     done: [1, 14],
@@ -82,6 +97,11 @@ export const MOMENTS: Moment[] = [
   {
     id: 'sleep',
     name: 'Awake at two in the morning',
+    why: [
+      { says: 'Two in the morning. Nothing loud.', tick: 'Quiet', fits: ({ lively }, done) => lively <= 0.5 && !done },
+      { says: 'Too tired for anything hard.', tick: 'Not hard', fits: ({ hard }) => hard <= 0.5 },
+      { says: 'But her mind is wandering.', tick: 'Something to wonder about', fits: ({ odd }) => odd >= 0.7 },
+    ],
     hour: 2,
     channel: 'explore',
     done: [1, 14, 10, 11, 8],
@@ -94,6 +114,11 @@ export const MOMENTS: Moment[] = [
   {
     id: 'sunday',
     name: 'A slow Sunday',
+    why: [
+      { says: 'No rush today. It can take its time.', tick: 'Takes its time', fits: ({ minutes }, done) => minutes >= 8 && !done },
+      { says: 'She’s wide awake. It can be hard.', tick: 'A real challenge', fits: ({ hard }) => hard >= 0.8 },
+      { says: 'And she’s seen what leads up to it.', tick: 'She’s ready for it', fits: ({ leans }) => leans >= 0.85 },
+    ],
     hour: 9,
     channel: 'deep_dive',
     done: [1, 14, 10, 11, 8, 9],
@@ -105,5 +130,43 @@ export const MOMENTS: Moment[] = [
   },
 ];
 
-/** What comes on when she presses play. */
-export const pieceFor = (id: Moment['id']) => PIECES[MOMENTS.find((moment) => moment.id === id)!.orders[2][0]];
+/** Which pieces still fit once the first `reasons` of them are known. */
+export const fitting = ({ why, done }: Moment, reasons: number) =>
+  PIECES.map((piece, index) => why.slice(0, reasons).every(({ fits }) => fits(piece, done.includes(index))));
+
+/** What comes on for a moment. */
+export const pieceFor = (moment: Moment) => PIECES[moment.orders[2][0]];
+
+/** The page that is read to her over the dishes. */
+export const PAGE = {
+  title: 'What Saturn’s rings are made of',
+  text: ['Mostly water ice. Some pieces are as small as a grain of sand, and a few are as large as a house.', 'From far away they look solid. Up close there are countless pieces, each on its own way around.', 'They are wider than twenty Earths side by side, and thinner than most streets are long.'],
+};
+
+/** Three rings around her. A better match sits closer. */
+const RINGS = [{ seats: 6, turn: 30 }, { seats: 6, turn: 0 }, { seats: 8, turn: 22 }];
+const home = (piece: number) => (piece * 137.5) % 360;
+
+/** Where every piece circles her in a moment, in degrees. */
+export function places(moment: Moment): { ring: number; angle: number; done: boolean }[] {
+  const line = [...moment.orders[2], ...moment.done];
+  const out: { ring: number; angle: number; done: boolean }[] = [];
+  let from = 0;
+  RINGS.forEach(({ seats, turn }, ring) => {
+    // Inside a ring everyone keeps to their own side, so nobody has to cross to the far side.
+    line.slice(from, from + seats).sort((a, b) => home(a) - home(b)).forEach((piece, seat) => {
+      out[piece] = { ring: ring + 1, angle: turn + (seat * 360) / seats, done: moment.done.includes(piece) };
+    });
+    from += seats;
+  });
+  return out;
+}
+
+/** Where the picked one stops: in front of her, a little to the right. */
+export const FRONT = 62;
+
+/** How far the windows still turn, from `angle`, until `piece` is in front. Never less than a third of a round, so it reads as a search. */
+export function turnTo(moment: Moment, piece: number, angle: number): number {
+  const by = (((FRONT - places(moment)[piece].angle - angle) % 360) + 360) % 360;
+  return by < 120 ? by + 360 : by;
+}

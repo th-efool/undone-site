@@ -1,0 +1,31 @@
+/* The player as it is on /play. */
+.player.player { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: calc(26 * var(--p)); background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 16%), 0 calc(20 * var(--p)) calc(80 * var(--p)) rgb(5 10 40 / 50%); color: #fff; }
+.player :is(p, h4) { margin: 0; }
+.film, .page { position: absolute; inset: calc(112 * var(--p)) calc(110 * var(--p)) calc(72 * var(--p)); overflow: hidden; }
+.film { border-radius: calc(24 * var(--p)); }
+.film i { position: absolute; inset: 0; background-position: center; background-size: cover; animation: drift 16s linear both; }
+.film b { position: absolute; right: 0; bottom: 0; left: 0; height: calc(5 * var(--p)); background: #5430ff; transform: scaleX(0.04); transform-origin: 0 50%; }
+.player[data-on] .film b { animation: run 16s linear both; }
+@keyframes run { to { transform: none; } }
+@keyframes drift { to { transform: scale(1.12); } }
+.next { position: absolute; top: calc(150 * var(--p)); right: calc(100% - 82 * var(--p)); width: calc(780 * var(--p)); height: calc(400 * var(--p)); border-radius: calc(24 * var(--p)); background: url('/images/landing/day/clip-leavitt.webp') center / cover; filter: blur(calc(7 * var(--p))) brightness(0.42); }
+.next + .next { right: auto; left: calc(100% - 82 * var(--p)); background-image: url('/images/landing/day/clip-blackhole.webp'); }
+.player .page { padding: calc(26 * var(--p)) calc(60 * var(--p)) 0; color: #d2d2da; font: 400 calc(27 * var(--p))/1.6 var(--font-lora), serif; }
+.player .page h4 { margin: 0 0 calc(22 * var(--p)); color: #fff; font: 600 calc(36 * var(--p))/1.18 var(--font-lora), serif; }
+.player .page p { margin-bottom: calc(18 * var(--p)); }
+.page mark { padding: 0.12em 0; border-radius: 5px; background: linear-gradient(rgb(167 139 250 / 38%), rgb(167 139 250 / 38%)) no-repeat 0 0 / 0 100%; color: inherit; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
+/* It is read to her, line by line. */
+.player[data-on] mark { animation: aloud 5s linear calc(var(--i) * 5s) both; }
+@keyframes aloud { to { background-size: 100% 100%; color: #fff; } }
+
+@media (max-aspect-ratio: 11/10) {
+  .film, .player .page { inset: calc(70 * var(--p)) calc(10 * var(--p)) calc(54 * var(--p)); }
+  .film { border-radius: calc(14 * var(--p)); }
+  .next, .player .page h4 { display: none; }
+  .player .page { padding: calc(4 * var(--p)) calc(6 * var(--p)) 0; font-size: calc(16.5 * var(--p)); line-height: 1.45; mask-image: linear-gradient(#000 82%, transparent); }
+  .player .page p { margin-bottom: calc(8 * var(--p)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player * { animation: none !important; }
+  .film b { transform: scaleX(0.3); }
+}

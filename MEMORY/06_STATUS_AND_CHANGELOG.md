@@ -44,4 +44,4 @@
 - 2026-12-27: The long-video section on the landing page now tells how you know your best friend: in bits, out of order, nobody keeping track (`friendAt` in `story.ts`), then the same in the real feed, until the video is finished. The lecture hall and its pictures are gone.
 - 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
 - 2026-12-27: Landing: the start of the day story, up to "Too much.", scrolls faster on a computer and the headline gives way sooner on a phone. Everything after it keeps its pace.
-- 2026-12-27: The choosing section on the landing page is a told story now: nine of ten free minutes go on flicking, then one press on her phone opens the real player, in four rooms.
+- 2026-12-27: The choosing section on the landing page keeps its circling windows: the feed rules them out reason by reason until one is left, which opens into the player as it is on /play. A scroll-told version lasted a day.
