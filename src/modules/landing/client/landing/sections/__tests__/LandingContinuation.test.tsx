@@ -57,7 +57,7 @@ describe('Landing sections after the film', () => {
       'Everyone has a pile of things they meant to finish.',
       'You know your best friend’s whole life.',
       'Undone chooses for her. And it has its reasons.',
-      'It’s easy to stop on your own. So bring your friends.',
+      'Everyone gets their own feed. Nobody has to do it alone.',
       'Good to know',
     ]) {
       expect(screen.getByRole('heading', { name })).toBeTruthy();
@@ -111,19 +111,24 @@ describe('Landing sections after the film', () => {
     vi.useRealTimers();
   });
 
-  it('shows how it works with friends only when asked, one thing at a time', () => {
+  it('shows one thing friends do at a time, and always has another nudge', () => {
+    vi.useFakeTimers();
     render(<NeighboursSection />);
-    const link = screen.getByRole('button', { name: 'Send the link' });
-    const room = screen.getByRole('button', { name: 'Sit down together' });
-    const shown = () => ['Join on Undone', 'One timer, and everyone’s on it.'].map((text) => Boolean(screen.getByText(text).closest('[data-on]')));
-    expect(shown()).toEqual([false, false]);
-    fireEvent.click(link);
+    const press = (name: string) => { fireEvent.click(screen.getByRole('button', { name })); act(() => { vi.advanceTimersByTime(3000); }); };
+    const shown = () => ['30 minutes a day, this week', 'Black holes, the short version'].map((text) => Boolean(screen.getByText(text).closest('[data-on]')));
+    press('Set a goal together');
     expect(shown()).toEqual([true, false]);
-    fireEvent.click(room);
+    expect(screen.getByText('They both kept it')).toBeTruthy();
+    press('Read their notes');
     expect(shown()).toEqual([false, true]);
-    expect(room.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(room);
+    press('Read their notes');
     expect(shown()).toEqual([false, false]);
+    const said = () => document.querySelector('#community [data-from][data-on]')!.textContent;
+    press('Nudge a friend');
+    const first = said();
+    press('Nudge a friend');
+    expect(said()).not.toBe(first);
+    vi.useRealTimers();
   });
 
   it('toggles FAQ accordion items accessibly', () => {

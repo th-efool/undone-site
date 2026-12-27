@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { NEIGHBOURS, REST, SAID, STEPS, says } from '../night';
-import type { How } from '../night';
+import { PLEDGE_TIMES } from '@/src/modules/social/shared/contracts';
+import { nudgeLines } from '@/src/modules/social/shared/nudges';
+import { FRIENDS, GOAL, NEIGHBOURS, NUDGES, STAY, STEPS } from '../night';
 
-const heard = (step: number, open: How | null = null) => SAID.filter(({ on }) => says(on, step, open)).map(({ who }) => who);
-
-describe('one night at one building', () => {
-  it('is over in under four seconds and then says nothing', () => {
-    expect(STEPS).toHaveLength(REST);
-    expect(STEPS.at(-1)).toBeLessThan(4000);
-    expect([0, 1, 2, 3, 4].map((step) => heard(step))).toEqual([[], ['her'], ['her', 'cook', 'bed'], ['cook', 'bed'], []]);
+describe('one building at night', () => {
+  it('only shows what the app really does', () => {
+    const lines = nudgeLines({ streak: 5, away: 3, left: 1, hour: 21, senderDone: true, last: true, pledge: true }, 'Maya', 0);
+    for (const { text } of NUDGES) expect(lines).toContain(text);
+    expect(PLEDGE_TIMES.some(({ label, target }) => label === GOAL.title && target === GOAL.days)).toBe(true);
   });
 
-  it('lets a button speak over the evening', () => {
-    expect(heard(2, 'chat')).toEqual(['her', 'bed']);
-    expect(heard(2, 'link')).toEqual([]);
+  it('nudges each friend once, and is over in five seconds', () => {
+    expect(new Set(NUDGES.map(({ to }) => to)).size).toBe(FRIENDS.length);
+    expect(NUDGES.every(({ from, to }) => from !== to)).toBe(true);
+    expect(STEPS[1] + STAY).toBeLessThan(5000);
   });
 
   it('gives every neighbour a window of their own on both walls', () => {
