@@ -159,7 +159,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           </div>
           <div className={styles.words} data-on={beat.kind === 'long' || undefined}>
             <p className={clsx(styles.line, styles.huge)}>Too much.</p>
-            <p className={styles.why}>A 300-page book, a two-hour video, nine open tabs.</p>
+            <p className={styles.why}>A 300-page book, a 13-hour video, nine open tabs.</p>
           </div>
           <div className={styles.words} data-on={beat.kind === 'bits' || undefined}>
             <p className={styles.line}>Undone breaks it up. <em>Now each bit takes minutes.</em></p>
