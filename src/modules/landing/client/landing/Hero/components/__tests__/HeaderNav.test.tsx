@@ -22,11 +22,10 @@ describe('HeaderNav authentication behavior', () => {
     cleanup();
   });
 
-  it('invites to the waitlist and shows the phone sign-in link when unauthenticated', () => {
+  it('has one invitation for visitors, the waitlist', () => {
     render(<HeaderNav />);
 
-    // Hidden by CSS above 768px.
-    expect(screen.getByRole('link', { name: /sign in/i }).getAttribute('href')).toBe('/auth');
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
     expect(screen.queryByRole('link', { name: /get started/i })).toBeNull();
 
     expect(screen.getByRole('link', { name: /join waitlist/i }).getAttribute('href')).toBe('/waitlist');

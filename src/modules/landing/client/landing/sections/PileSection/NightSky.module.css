@@ -1,4 +1,13 @@
 /* --u is one pixel of a 1440 by 900 design, as in the day story. Everything that is read sits on the line above her head. */
+/* These belong to the element they are set on (`data-glides`). Passed on, every star in it would be worked out again each frame. */
+@property --together { syntax: '*'; inherits: false; }
+@property --gloom { syntax: '*'; inherits: false; }
+@property --spark { syntax: '*'; inherits: false; }
+@property --rest-x { syntax: '*'; inherits: false; }
+@property --rest-y { syntax: '*'; inherits: false; }
+@property --rest-s { syntax: '*'; inherits: false; }
+@property --seen { syntax: '*'; inherits: false; }
+
 .section { --night: #051f57; --bar: #0a1c52; --beat: 30vh; }
 .sky {
   --u: min(100vw / 1440, 100svh / 900);

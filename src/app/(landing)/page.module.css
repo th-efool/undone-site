@@ -40,6 +40,9 @@
   }
 }
 
+/* Nobody sees it, so it rests (`pace/useAway.ts`): left running, the animations of one section make all others stutter on a phone. */
+.page [data-away] *, .page [data-away] *::before, .page [data-away] *::after { animation-play-state: paused !important; }
+
 /* In the hand one swipe is one step: the page stops at every `data-stop`, however hard it is thrown. Off while typing,
    when the browser has to be free to bring the box above the keyboard. */
 @media (max-aspect-ratio: 11/10) and (pointer: coarse) {

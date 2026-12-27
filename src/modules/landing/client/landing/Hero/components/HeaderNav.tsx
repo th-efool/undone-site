@@ -63,14 +63,9 @@ export function HeaderNav({ onDark }: { onDark?: boolean }) {
             </Link>
           </>
         ) : (
-          <>
-            <Link href="/auth" className={styles.mobileSignIn}>
-              Sign in
-            </Link>
-            <Link href="/waitlist" className={styles.getStartedBtn}>
-              Join Waitlist
-            </Link>
-          </>
+          <Link href="/waitlist" className={styles.getStartedBtn}>
+            Join Waitlist
+          </Link>
         )}
         <MobileMenu signedIn={Boolean(session)} />
       </div>
