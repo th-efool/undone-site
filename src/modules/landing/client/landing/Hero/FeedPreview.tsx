@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Camera, Check, Compass, Home, Maximize, MessageCircle, Mic, Pause, Pen, Play, SkipForward, StickyNote, Tv, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, Pause, Volume2 } from 'lucide-react';
+import { Lesson, Rails, WatchDock } from './FeedPlayer';
 import { MOODS, SOURCES, type ClipId } from './moods';
 import { PLAY_MS, type Act } from './useStory';
 import styles from './FeedPreview.module.css';
@@ -104,8 +105,7 @@ export function FeedPreview({ act, at, wait }: { act: Act; at?: number; wait: bo
 
       <div className={styles.player}>
         <div className={styles.sides}><span className={styles.neighbour} data-clip="bridge" /><span className={styles.neighbour} data-clip="coffee" /></div>
-        <div className={styles.rail}><Play fill="#8f78ff" color="#8f78ff" /><Home /><Compass /><MessageCircle /><StickyNote /></div>
-        <div className={styles.rail}><Camera /><Pen /><Mic /><Bookmark /></div>
+        <Rails />
         {mood && <Playing key={mood.id} {...mood} />}
       </div>
       {mood && (
@@ -123,28 +123,8 @@ function Playing({ source, lesson, watch, read }: (typeof MOODS)[number]) {
   return (
     <>
       <div className={styles.lesson}>
-        <div className={styles.caps}>{Array.from({ length: 8 }, (_, i) => <i key={i} data-state={i < 2 ? 'done' : i === 2 ? 'now' : undefined} />)}</div>
-        <div className={styles.head}>
-          <div className={styles.what}>
-            <h3>{lesson.title}</h3>
-            <p>{watch ? <em><Play fill="currentColor" /></em> : <BookOpen />}{lesson.from}<s />{lesson.piece}<s />{lesson.minutes} min</p>
-          </div>
-          <hr />
-          <div className={styles.show}>
-            <span>
-              <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" /><circle cx="22" cy="22" r="20" strokeDasharray={`${1.257 * lesson.watched} 126`} /></svg>
-              {watch ? <Tv /> : <BookOpen />}
-            </span>
-            <p><b>{lesson.code}</b>{SOURCES[source].title}</p>
-          </div>
-        </div>
-        {watch ? (
-          <div className={styles.dock}>
-            <span><Maximize /></span>
-            <span><Volume2 /><svg className={styles.wedge} viewBox="0 0 66 16"><path d="M0 9 66 0v16L0 11z" /><path d="M0 9 44 3v11.3L0 11z" /></svg></span>
-            <span><Check /></span><span><SkipForward /></span><span>1x</span>
-          </div>
-        ) : (
+        <Lesson on={2} title={lesson.title} from={lesson.from} piece={lesson.piece} minutes={lesson.minutes} watched={lesson.watched} code={lesson.code} source={SOURCES[source].title} read={!watch} />
+        {watch ? <WatchDock /> : (
           <div className={styles.readDock}>
             <i className={styles.progress} />
             <span><ArrowLeft /></span>

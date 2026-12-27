@@ -1,0 +1,96 @@
+/* One frame in the middle of the window. Sizes are in --u: one pixel of a 1440 by 900 window, or of a 390 by 720 phone. */
+.room {
+  --u: min(100vw / 1440, 100svh / 900); --spare: calc(100svh - 900 * var(--u)); --drop: calc(var(--spare) * 0.2); --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --size: 58; --box-y: 134; --wide: calc(920 * var(--u)); --box-h: calc(622 * var(--u)); --unit: calc(0.92 * var(--u)); --shift: 0px;
+  --in-x: calc(110 * var(--unit)); --in-t: calc(112 * var(--unit)); --in-b: calc(72 * var(--unit)); --round: 24; --step: calc(800 * var(--unit)); --talk: 40;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 46%, #4a2036, #241026 58%, #12091a); color: #fbf3e2; font-family: var(--font-manrope-next), sans-serif;
+}
+.room :is(h2, p) { margin: 0; }
+
+.copy { position: absolute; z-index: 9; top: calc(26 * var(--u) + var(--drop)); right: 0; left: 0; transform: translateY(var(--shift)); }
+.room .copy :is(h2, p) { position: absolute; inset: 0 0 auto; color: #fbf3e2; font: 500 calc(var(--size) * var(--u))/1.13 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; white-space: nowrap; opacity: 0; transform: translateY(calc(14 * var(--u))); transition: opacity 0.25s, transform 0.4s; }
+.room .copy [data-on] { opacity: 1; transform: none; transition: opacity 0.4s 0.18s, transform 0.7s var(--out) 0.18s; }
+.copy em { color: #ffc64f; font-style: italic; }
+
+/* ---------- the frame: pictures of the two of you, then the video, then the feed ---------- */
+.scene { position: absolute; top: calc(var(--box-y) * var(--u) + var(--drop)); left: 50%; width: var(--wide); height: var(--box-h); margin-left: calc(var(--wide) / -2); transform: translateY(var(--shift)); }
+.room .player { --p: var(--unit); position: absolute; inset: 0; display: block; width: auto; height: auto; overflow: hidden; border-radius: calc(26 * var(--u)); background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 calc(20 * var(--u)) calc(90 * var(--u)) rgb(0 0 0 / 50%), 0 0 calc(130 * var(--u)) rgb(255 214 150 / 18%); color: #fff; opacity: var(--frame, 1); transform: scale(calc(0.94 + 0.06 * var(--frame, 1))); }
+.room .scene :is(.pictures > i, .finished, .bits i, .photo i) { position: absolute; inset: 0; background-position: var(--focus, 50%) 50%; background-size: cover; }
+
+.pictures, .finished { --o: var(--open, 0); position: absolute; inset: calc(var(--in-t) * var(--o)) calc(var(--in-x) * var(--o)) calc(var(--in-b) * var(--o)); overflow: hidden; border-radius: calc(var(--round) * var(--unit)); opacity: calc((1 - var(--o)) * 12); }
+.room .player > .finished { --o: calc(1 - var(--finished, 0)); inset: calc(var(--in-t) * var(--o)) calc(var(--in-x) * var(--o)) calc(var(--in-b) * var(--o)); opacity: calc(var(--finished, 0) * 4); }
+.room .pictures > .time { opacity: calc(1 - var(--left) * 1000); }
+.room .pictures > :is(.birth, .asleep, .wheat) { z-index: 5; }
+.pictures > .birth { opacity: var(--birth, 0); }
+.pictures > .asleep { opacity: var(--asleep, 0); }
+.pictures > .wheat { opacity: var(--wheat, 0); }
+
+.feed { position: absolute; inset: 0; opacity: calc(var(--open, 0) * 2 - 0.6); }
+.lesson { position: absolute; inset: 0; animation: show 0.4s ease backwards; }
+@keyframes show { from { opacity: 0; } }
+.bits > div { position: absolute; inset: var(--in-t) var(--in-x) var(--in-b); overflow: hidden; border-radius: calc(var(--round) * var(--unit)); opacity: calc(1 - var(--left) * 1000); transform: translateX(calc((var(--at) - var(--bitReel, 0)) * var(--step))); }
+.bits > div:not([data-now]) i { filter: blur(calc(7 * var(--unit))) brightness(0.42); }
+.bits i { transition: filter 0.4s; }
+.bits b { position: absolute; bottom: 0; left: 0; width: 100%; height: calc(5 * var(--unit)); background: #5430ff; opacity: 0; transform: scaleX(0.04); transform-origin: 0 50%; }
+.bits [data-now] b { opacity: 1; transition: opacity 0.3s 0.3s; animation: run 14s linear both; }
+@keyframes run { to { transform: none; } }
+
+/* ---------- the photos: each lifts out of the frame as it was, and shrinks to its place ---------- */
+.photo {
+  --s: 0; --g: var(--gather, 0); --k: calc(1 - var(--s) * (1 - var(--small))); --small: 0.23;
+  position: absolute; z-index: 3; inset: 0; overflow: hidden; border-radius: calc((26 - 6 * var(--s)) * var(--u)); background: #fbf3e2; box-shadow: 0 calc(30 * var(--u)) calc(70 * var(--u)) rgb(0 0 0 / 45%);
+  opacity: calc(var(--s) * 1000 * (1 - var(--gone, 0)));
+  transform: translate(calc(var(--s) * (1 - var(--g)) * var(--sx) + var(--g) * var(--gx)), calc(var(--s) * (1 - var(--g)) * var(--sy) + var(--g) * var(--gy) + var(--gone, 0) * 90 * var(--u))) scale(calc(var(--k) * (1 - var(--g)) + 0.485 * var(--g))) rotate(calc(var(--tilt) * var(--s) * (1 - 0.5 * var(--g))));
+}
+.room .scene .photo > i { inset: calc(var(--s) * 30 * var(--u)); }
+.photo[data-bit] { --g: 0; --gone: 0; --small: 0.295; inset: var(--in-t) var(--in-x) var(--in-b); opacity: calc(var(--s) * 1000); }
+.photo[data-slot='0'] { --sx: calc(-588 * var(--u)); --sy: calc(-120 * var(--u)); --gx: calc(-236 * var(--u)); --gy: calc(-150 * var(--u)); --tilt: -5deg; }
+.photo[data-slot='1'] { --sx: calc(588 * var(--u)); --sy: calc(-60 * var(--u)); --gx: calc(236 * var(--u)); --gy: calc(-164 * var(--u)); --tilt: 4deg; }
+.photo[data-slot='2'] { --sx: calc(-582 * var(--u)); --sy: calc(120 * var(--u)); --gx: calc(-228 * var(--u)); --gy: calc(166 * var(--u)); --tilt: 4deg; }
+.photo[data-slot='3'] { --sx: calc(582 * var(--u)); --sy: calc(180 * var(--u)); --gx: calc(232 * var(--u)); --gy: calc(152 * var(--u)); --tilt: -4deg; }
+
+/* ---------- what is being said ---------- */
+.says { position: absolute; z-index: 7; inset: 0; animation: say 0.45s var(--out) both; transform-origin: var(--x) 10%; pointer-events: none; }
+@keyframes say { from { opacity: 0; transform: scale(0.8); } }
+.says span { position: absolute; z-index: 1; top: calc(-22 * var(--u)); right: var(--right); padding: calc(10 * var(--u)) calc(26 * var(--u)) calc(14 * var(--u)); border-radius: calc(30 * var(--u)); background: #fffaf0; color: #24122a; font: 700 calc(var(--talk) * var(--u))/1.05 var(--font-caveat-next), cursive; white-space: nowrap; box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgb(0 0 0 / 30%); }
+.says::after { position: absolute; top: calc(36 * var(--u)); left: var(--x); width: calc(30 * var(--u)); height: calc(42 * var(--u)); background: #fffaf0; clip-path: polygon(0 0, 100% 0, 40% 100%); content: ''; }
+
+/* ---------- three hours: all still to go, then cut into bits, then seen to the end ---------- */
+.bar { position: absolute; top: calc(100% + 34 * var(--u)); right: 0; left: 0; height: calc(12 * var(--u)); opacity: var(--bar, 0); font-weight: 700; font-size: calc(17 * var(--u)); font-variant-numeric: tabular-nums; }
+.bar > div { position: absolute; inset: 0; display: flex; gap: calc(var(--cut, 0) * 26 * var(--u)); transform: translateY(calc(var(--cut, 0) * 14 * var(--u))); }
+.bar i { position: relative; flex: 1; overflow: hidden; background: rgb(255 255 255 / 32%); border-radius: calc(var(--cut, 0) * 6 * var(--u)); }
+.bar i:nth-child(odd) { transform: rotate(calc(var(--cut, 0) * 9deg)); }
+.bar i:nth-child(even) { transform: rotate(calc(var(--cut, 0) * -11deg)); }
+.bar i::after { position: absolute; inset: 0; background: #ffc64f; opacity: clamp(0, var(--fill, 0) * 12 - var(--turn), 1); content: ''; }
+.bar b { position: absolute; top: 50%; left: calc(2.2% + 97.8% * var(--fill, 0)); width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: 50%; background: #e5352b; opacity: calc(1 - var(--cut, 0) * 2); transform: translate(-50%, -50%); }
+.bar span { position: absolute; top: calc(100% + 12 * var(--u)); left: 0; line-height: 1; opacity: calc(1 - var(--cut, 0) * 2); }
+.bar b + span { opacity: calc(1 - (var(--cut, 0) + var(--fill, 0)) * 2); }
+.bar span:last-child { right: 0; left: auto; }
+
+/* ---------- upright: the photos lie under the frame, which sits lower while there are none ---------- */
+@media (max-aspect-ratio: 11/10) {
+  .room { --u: min(100vw / 390, 100svh / 720); --unit: var(--u); --spare: calc(100svh - 720 * var(--u)); --drop: 0px; --size: 30; --box-y: 124; --wide: calc(362 * var(--u)); --box-h: calc(326 * var(--u) + var(--spare) * 0.45); --under: calc(270 * var(--u) + var(--spare) * 0.55); --shift: calc(var(--low, 1) * var(--under) * 0.3); --in-x: calc(10 * var(--u)); --in-t: calc(70 * var(--u)); --in-b: calc(52 * var(--u)); --round: 14; --step: var(--wide); --talk: 25; }
+  .copy { top: calc(30 * var(--u) + env(safe-area-inset-top, 0px)); }
+  .copy em { display: block; }
+  .room .player { border-radius: calc(20 * var(--u)); }
+  .photo { --small: 0.36; --half: calc(var(--box-h) / 2 + var(--under) * 0.25); }
+  /* They move down to make room when the three hours come back. */
+  .photo[data-bit] { --small: 0.42; --room: calc(var(--bar, 0) * 35 * var(--u)); --half: calc(var(--box-h) / 2 + var(--under) * 0.25 - 9 * var(--u) + var(--room)); }
+  .room .scene .photo > i { inset: calc(var(--s) * 14 * var(--u)); }
+  .photo[data-slot='0'] { --sx: calc(-84 * var(--u)); --sy: var(--half); --gx: calc(-88 * var(--u)); --gy: calc(var(--box-h) * -0.2); }
+  .photo[data-slot='1'] { --sx: calc(84 * var(--u)); --sy: calc(var(--half) + 6 * var(--u)); --gx: calc(88 * var(--u)); --gy: calc(var(--box-h) * -0.23); }
+  .photo[data-slot='2'] { --sx: calc(-80 * var(--u)); --sy: calc(var(--half) + var(--under) * 0.47 - var(--room, 0px)); --gx: calc(-86 * var(--u)); --gy: calc(var(--box-h) * 0.31); }
+  .photo[data-slot='3'] { --sx: calc(82 * var(--u)); --sy: calc(var(--half) + var(--under) * 0.48 - var(--room, 0px)); --gx: calc(88 * var(--u)); --gy: calc(var(--box-h) * 0.28); }
+  .room .scene .pictures > .asleep { background-position-x: calc(100% - 100% * var(--look, 0)); }
+  .says { transform-origin: var(--hand-x) 5%; }
+  .says span { top: calc(-10 * var(--u)); right: calc(4 * var(--u)); padding: calc(6 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); border-radius: calc(20 * var(--u)); }
+  .says::after { top: calc(22 * var(--u)); left: var(--hand-x); width: calc(20 * var(--u)); height: calc(28 * var(--u)); }
+  .bar { top: calc(100% + 24 * var(--u)); height: calc(8 * var(--u)); font-size: calc(14 * var(--u)); }
+  .bar > div { gap: calc(var(--cut, 0) * 10 * var(--u)); }
+  .bar b { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room, .room * { transition: none !important; animation: none !important; }
+  .bits [data-now] b { transform: scaleX(0.3); }
+}
