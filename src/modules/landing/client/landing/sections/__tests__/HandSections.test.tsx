@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { ChoosingSection, DayStorySection, GoodPartsSection, NeighboursSection, PileSection } from '..';
 import { BEATS, beatAt, pieceBeat, restOf } from '../DayStorySection/beats';
@@ -55,12 +55,12 @@ describe('landing sections held upright', () => {
     expect(beat()).toBe('pile');
   });
 
-  it('brings the right piece with arrows when motion is off', () => {
-    hold(true);
+  it('brings the right piece when play is pressed', () => {
     const { container } = render(<ChoosingSection />);
-    for (let n = 0; n < 3; n += 1) fireEvent.click(screen.getByRole('button', { name: 'On in the ten minutes' }));
-    expect(container.querySelector('h2 ~ p[data-on]')!.textContent).toBe('Here’s one you just listen to.');
-    expect(container.querySelector('h3')!.textContent).toBe('What Saturn’s rings are made of');
+    const first = container.querySelector('article')!;
+    expect(first.hasAttribute('data-played')).toBe(false);
+    fireEvent.click(within(first).getByRole('button', { name: /press play/i }));
+    expect(first.hasAttribute('data-played')).toBe(true);
   });
 
   it('goes through the story of a friend with arrows when motion is off', () => {

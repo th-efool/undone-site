@@ -56,7 +56,7 @@ describe('Landing sections after the film', () => {
     for (const name of [
       'Everyone has a pile of things they meant to finish.',
       'You know your best friend’s whole life.',
-      'Ten minutes, all to yourself.',
+      'Undone chooses for her. And it has its reasons.',
       'Learning on your own, it’s easy to stop.',
       'Good to know',
     ]) {
@@ -96,21 +96,19 @@ describe('Landing sections after the film', () => {
     ]);
   });
 
-  it('tells the ten minutes in words, in order', () => {
+  it('plays what fits the moment that is picked', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('IntersectionObserver', class { constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {} observe() { this.seen([{ isIntersecting: true }]); } disconnect() {} });
+    Object.assign(Element.prototype, { animate: vi.fn(), getAnimations: () => [] });
     const { container } = render(<ChoosingSection />);
-    expect([...container.querySelectorAll('h2, h2 ~ p')].map((line) => line.textContent)).toEqual([
-      'Ten minutes, all to yourself.',
-      'And nine of them go on choosing.',
-      'Here, you just press play.',
-      'Rotten day? Here’s something far, far away.',
-      'Hands full of dishes?',
-      'Here’s one you just listen to.',
-      'Wide awake at two?',
-      'Here’s something to wonder about.',
-      'A slow Sunday?',
-      'Here’s the big one you kept putting off.',
-      'Ten minutes free. Not one spent choosing.',
-    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Awake at two in the morning' }));
+    expect(container.querySelector('[data-phase]')!.getAttribute('data-phase')).toBe('spin');
+    expect(screen.getByText('20 things she saved')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(8000); });
+    expect(container.querySelector('[data-phase]')!.getAttribute('data-phase')).toBe('open');
+    expect(screen.getByText('Something to wonder about')).toBeTruthy();
+    expect(container.querySelector('h3')!.textContent).toBe('Listening for someone else');
+    vi.useRealTimers();
   });
 
   it('tells what friends change in words, in order', () => {
