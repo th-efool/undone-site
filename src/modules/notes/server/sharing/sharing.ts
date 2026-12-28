@@ -8,7 +8,7 @@ import {
 } from '@/src/modules/notes/shared/sharing';
 import type { z } from 'zod';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
-import { tell } from '@/src/modules/social/server/people';
+import { tell } from '@/src/modules/social/shared/tell';
 import { contents } from './contents';
 
 type Tx = Prisma.TransactionClient;

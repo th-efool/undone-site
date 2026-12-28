@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createStore, zOnTop } from '@undone/canvas/core';
+import { createCollabSession, type CollabSession, type CollabTransport, type PeerPresence } from '@undone/canvas/collab';
 import { CanvasView, type CanvasHandle } from '@undone/canvas/react';
 import { MAX_IMAGE_FILE_BYTES, type CanvasSceneData, type CanvasState } from '../types';
 import { applyIncomingScene, canvasDocToScene, sceneToCanvasDoc, toCompatElements } from './sceneBridge';
@@ -14,6 +15,12 @@ interface NotesCanvasProps {
   onSceneChange: (scene: CanvasSceneData) => void;
   isReadOnly?: boolean;
   canvasStatus?: CanvasState;
+  collab?: {
+    transport: CollabTransport;
+    peerId: string;
+    name: string;
+    color?: string;
+  };
   /** A change made outside this editor. `merge` turns what is on screen into what should be. */
   incoming?: {
     merge: (shown: readonly unknown[]) => unknown[];
@@ -31,16 +38,19 @@ function readDataUrl(file: File): Promise<string> {
   });
 }
 
-export function NotesCanvas({
+export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
   noteId,
   initialScene,
   onSceneChange,
   isReadOnly = false,
+  collab,
   incoming,
-}: NotesCanvasProps) {
+}) {
   const canvasRef = useRef<CanvasHandle>(null);
   const onSceneChangeRef = useRef(onSceneChange);
   onSceneChangeRef.current = onSceneChange;
+  const sessionRef = useRef<CollabSession | null>(null);
+  const [peers, setPeers] = useState<PeerPresence[]>([]);
 
   const store = useMemo(() => {
     return createStore(sceneToCanvasDoc(initialScene));
@@ -139,8 +149,65 @@ export function NotesCanvas({
     [store],
   );
 
+  useEffect(() => {
+    if (!collab) {
+      sessionRef.current = null;
+      setPeers([]);
+      return;
+    }
+
+    const session = createCollabSession(store, collab.transport, {
+      peerId: collab.peerId,
+      name: collab.name,
+      color: collab.color || '#38bdf8',
+    });
+    sessionRef.current = session;
+    const unsubPresence = session.subscribePresence(setPeers);
+    session.requestSync();
+
+    const ctrl = canvasRef.current?.getController();
+    let lastSelectionKey = ctrl ? ctrl.getState().selection.join(',') : '';
+    const unsubCtrl = ctrl?.subscribe((viewState) => {
+      const nextKey = viewState.selection.join(',');
+      if (nextKey !== lastSelectionKey) {
+        lastSelectionKey = nextKey;
+        session.updatePresence({ selection: viewState.selection });
+      }
+    });
+
+    const pruneTimer = setInterval(() => {
+      session.prunePresence();
+    }, 5_000);
+
+    return () => {
+      clearInterval(pruneTimer);
+      unsubPresence();
+      unsubCtrl?.();
+      session.destroy();
+      sessionRef.current = null;
+      setPeers([]);
+    };
+  }, [collab, store]);
+
+  const handleContainerPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const session = sessionRef.current;
+    const cam = canvasRef.current?.getCamera();
+    if (!session || !cam) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    session.updatePresence({
+      cursor: {
+        x: (e.clientX - rect.left - cam.x) / cam.zoom,
+        y: (e.clientY - rect.top - cam.y) / cam.zoom,
+      },
+    });
+  }, []);
+
   return (
-    <div className={styles.container} data-notes-canvas="undone-v2">
+    <div
+      className={styles.container}
+      data-notes-canvas="undone-v2"
+      onPointerMove={handleContainerPointerMove}
+    >
       {!isReadOnly && (
         <div className={styles.blockBar} onPointerDown={(e) => e.stopPropagation()}>
           <button
@@ -185,6 +252,7 @@ export function NotesCanvas({
         canvasRef={canvasRef}
         readOnly={isReadOnly}
         fitOnMount={isReadOnly}
+        peers={peers}
         renderBlock={undoneBlockRenderer}
         onAssetUpload={handleAssetUpload}
         onError={(msg) => {

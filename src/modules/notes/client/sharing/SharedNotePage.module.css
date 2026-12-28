@@ -4,6 +4,8 @@
 .owner { --face: 26px; display: flex; flex: none; align-items: center; gap: 8px; min-height: 40px; max-width: 200px; color: #c9c5bc; font-size: 14px; text-decoration: none; }
 .owner:hover { color: #f5f1ea; }
 .main { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 40px; margin-left: auto; padding: 0 18px; border: 0; border-radius: 999px; background: #f5f1ea; color: #08090c; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.collab { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid rgb(245 241 234 / 20%); border-radius: 999px; background: transparent; color: #f5f1ea; font-size: 13px; font-weight: 600; cursor: pointer; }
+.collab[aria-pressed='true'] { border-color: #38bdf8; background: rgb(56 189 248 / 16%); color: #7dd3fc; }
 .main:disabled { cursor: default; opacity: 0.6; }
 .owner:focus-visible, .main:focus-visible { outline: 2px solid #f5f1ea; outline-offset: 2px; }
 .note { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }

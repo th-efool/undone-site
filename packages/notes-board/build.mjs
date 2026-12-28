@@ -43,6 +43,7 @@ const commonOptions = {
     '@undone/canvas/import-excalidraw': path.resolve('../canvas/dist/import-excalidraw/index.js'),
     '@undone/canvas/react': path.resolve('../canvas/dist/react/index.js'),
     '@undone/canvas/blocks': path.resolve('../canvas/dist/blocks/index.js'),
+    '@undone/canvas/collab': path.resolve('../canvas/dist/collab/index.js'),
     '@undone/canvas': path.resolve('../canvas/dist/index.js'),
   },
   loader: {

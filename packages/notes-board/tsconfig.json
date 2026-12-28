@@ -17,7 +17,8 @@
       "@undone/canvas/core": ["../canvas/dist/core/index.js"],
       "@undone/canvas/import-excalidraw": ["../canvas/dist/import-excalidraw/index.js"],
       "@undone/canvas/react": ["../canvas/dist/react/index.js"],
-      "@undone/canvas/blocks": ["../canvas/dist/blocks/index.js"]
+      "@undone/canvas/blocks": ["../canvas/dist/blocks/index.js"],
+      "@undone/canvas/collab": ["../canvas/dist/collab/index.js"]
     }
   },
   "include": ["src/**/*"]
