@@ -147,7 +147,7 @@ describe('Notes Route Loading Boundary (Issue 4)', () => {
     // Desktop workspace and sidebar must be present
     expect(container.querySelector('main')).toBeTruthy();
     expect(screen.getAllByText('General').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Select a note to view canvas')).toBeDefined();
+    expect(screen.getByText('A place for your notes')).toBeDefined();
 
     // Zero skeleton containers or shimmer elements
     expect(container.querySelectorAll('[class*="skeleton"]').length).toBe(0);

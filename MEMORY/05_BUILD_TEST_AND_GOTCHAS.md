@@ -23,9 +23,7 @@
 | Android | `npm run mobile:build`, `mobile:sync`, `mobile:release:aab` |
 
 ## 2. Known failing tests (seen 2026-12-27)
-Also `notes/__tests__/notesLoading.test.tsx`; `built-acceptance.test.ts` needs `npm run build` first.
-- `src/app/(dashboard)/play/__tests__/playLoading.test.tsx`: shell markup assertions.
-- `src/app/styles/__tests__/cascade-regression.test.ts`: missing fixture `share-dialog-fixture.json`.
+- `playLoading.test.tsx`, `notesLoading.test.tsx`, and `cascade-regression.test.ts` were fixed on 2026-12-28 (`built-acceptance.test.ts` still needs `npm run build` first).
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## Gotchas

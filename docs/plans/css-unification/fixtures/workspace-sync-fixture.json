@@ -1,0 +1,18 @@
+{
+  "id": "workspace-sync-fixture",
+  "selectors": {
+    "control": "[data-testid=\"workspace-sync-control\"]",
+    "popover": "[data-testid=\"workspace-sync-popover\"]",
+    "statusPill": ".statusPill"
+  },
+  "mockData": {
+    "isolationGuarantee": "No network calls, no OAuth, no IndexedDB mutations.",
+    "route": "/notes",
+    "theme": "dark"
+  },
+  "reproducedDefects": [
+    "Defect 3.1: popover portal escaping nested data-theme=\"dark\" DashboardShell",
+    "Defect 3.2: phantom tailwindcss-animate classes on WorkspaceSyncControl",
+    "Defect 3.3: undefined --radius-full token in NotesSaveStatus.module.css"
+  ]
+}

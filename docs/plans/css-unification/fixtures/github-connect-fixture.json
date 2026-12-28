@@ -1,0 +1,18 @@
+{
+  "id": "github-connect-fixture",
+  "selectors": {
+    "form": "form.p-6.space-y-4",
+    "submitButton": "button.bg-zinc-900",
+    "checkbox": "input[type=\"checkbox\"]"
+  },
+  "mockData": {
+    "isolationGuarantee": "No network calls, no OAuth, no IndexedDB mutations.",
+    "owner": "local-test-user",
+    "repo": "local-test-notes"
+  },
+  "reproducedDefects": [
+    "Defect 2.1: unlayered * reset padding overriding .p-6 in @layer utilities",
+    "Defect 2.2: unlayered button background reset overriding .bg-zinc-900 in @layer utilities",
+    "Defect 2.3: text-input padding leaking into checkbox geometry"
+  ]
+}

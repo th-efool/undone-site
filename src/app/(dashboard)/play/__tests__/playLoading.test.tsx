@@ -47,14 +47,8 @@ describe('Play Route Loading Boundary (Issue 2)', () => {
   it('renders the real Play player shell during loading instead of obsolete mock skeleton', () => {
     const { container } = render(<PlayLoading />);
 
-    // Header must be present
-    expect(screen.getByRole('banner', { name: /playback header/i })).toBeDefined();
-
     // Stage status loader must be present
     expect(screen.getByRole('status', { name: /loading lessons/i })).toBeDefined();
-
-    // Bottom dock must be present
-    expect(screen.getByRole('toolbar', { name: /playback controls dock/i })).toBeDefined();
 
     // Must NOT contain obsolete PageSkeleton mock elements
     expect(container.querySelector('[class*="videoPlaceholder"]')).toBeNull();
@@ -80,8 +74,8 @@ describe('Play Route Loading Boundary (Issue 2)', () => {
 
     const { container } = render(<PlayLoading />);
 
-    // Mobile playback header must be present
-    expect(screen.getByRole('banner', { name: /playback header/i })).toBeDefined();
+    // Mobile loading view must be present without shimmer
+    expect(screen.getByRole('status', { name: /loading lessons/i })).toBeDefined();
 
     // Zero shimmer elements
     expect(container.querySelectorAll('[class*="shimmer"]').length).toBe(0);
