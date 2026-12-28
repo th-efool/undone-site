@@ -48,7 +48,7 @@ function Note({ note }: { note: SharedNoteView }) {
     const { columns, cards } = toBoard(drawn as Parameters<typeof toBoard>[0]);
     return { state: { notes: [{ id: note.id, kanbanColumns: columns, kanbanCards: cards }] } };
   }, [drawn, note.id]);
-  return board ? <NotesKanban noteId={note.id} notes={board} isReadOnly /> : <NotesCanvas noteId={note.id} initialScene={drawn as never} onSceneChange={nothing} isReadOnly />;
+  return board ? <NotesKanban noteId={note.id} notes={board} isReadOnly /> : <NotesCanvas noteId={note.id} incoming={null} initialScene={drawn as never} onSceneChange={nothing} isReadOnly />;
 }
 
 const openPath = (noteId: string) => `/notes?note=${encodeURIComponent(noteId)}`;

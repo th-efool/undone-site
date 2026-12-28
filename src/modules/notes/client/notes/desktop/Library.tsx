@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, Plus, Star } from 'lucide-react';
 import { NotePreview } from '../components/NotePreview/NotePreview';
-import { filterLabels, matchesFilter, sortItems } from '../adapters/notes.adapter';
+import { filterLabels, matchesFilter, sortForList } from '../adapters/notes.adapter';
 import { NotesFromBefore } from '../components/NotesFromBefore/NotesFromBefore';
 import type { UseNotesResult } from '../hooks/useNotes';
 import { useCanvasPreview, type CreateKind, type NotesList } from '../hooks/useNotesView';
@@ -121,7 +121,7 @@ export function Library({
       ? 'notebookId' in item && item.notebookId === list?.notebookId && !item.archived
       : matchesFilter({ ...state, filter }, item);
 
-  const shown = sortItems(state.notes.filter(belongs), 'recentlyEdited');
+  const shown = sortForList(state.notes.filter(belongs), notebook);
   const shownNotebooks = list ? state.notebooks.filter(belongs) : [];
   const total = shown.length + shownNotebooks.length;
   const title = notebook ? notebook.title : filter === 'archived' ? 'Trash' : filterLabels[filter as 'all'];

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
-import type { PlayerTool, TimelineMarker } from '../types/play';
+import type { TimelineMarker } from '../types/play';
 import { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 import { resolveMediaSource } from '../utils/mediaSource';
 import { leavePiece } from '@/src/modules/social/shared/today/left';
@@ -363,8 +363,6 @@ export function usePlayback() {
   const pendingSeekRef = useRef<{ target: number; until: number } | null>(null);
   const [chunkDurationSeconds, setChunkDurationSeconds] = useState(180);
   const [bookmarked, setBookmarkedState] = useState(false);
-  const [activeTool, setActiveTool] = useState<PlayerTool | null>('scribe');
-  const [notesText, setNotesText] = useState('');
   const [ytApiReady, setYtApiReady] = useState(false);
   const [ytApiError, setYtApiError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -383,6 +381,8 @@ export function usePlayback() {
   const seenRef = useRef(new Map<string, Seen>());
   /** The piece on screen and the second it starts at; `used` remembers which starts were spent, so coming back begins at the top. */
   const startRef = useRef<{ chunkId: string; at: number } | null>(null);
+  /** Where `goToMoment` is heading. */
+  const goingToRef = useRef<{ chunkId: string; at: number } | null>(null);
   const usedStartsRef = useRef(new Set<string>());
   /** The address the player already went to. After that the learner is free to swipe on. */
   const followedUrlRef = useRef<string | null>(null);
@@ -413,6 +413,10 @@ export function usePlayback() {
 
   /** Seconds into the piece at which it begins this time: `?t=` for the requested one, or where it was left half-watched. Counts once. */
   const startOf = (item: FeedItem) => {
+    if (goingToRef.current?.chunkId === item.chunkId) {
+      startRef.current = { chunkId: item.chunkId, at: Math.max(0, Math.min(goingToRef.current.at, lengthOf(item) - 1)) };
+      goingToRef.current = null;
+    }
     if (startRef.current?.chunkId !== item.chunkId) {
       const asked = item.chunkId === requestedChunkId && requestedSecond !== null ? Number(requestedSecond) : NaN;
       const wanted = Number.isFinite(asked) ? asked : item.resumeAt ?? 0;
@@ -907,7 +911,6 @@ export function usePlayback() {
   useEffect(() => {
     const curItem = activeItemRef.current;
     if (!curItem) {
-      setNotesText(prev => (prev === '' ? prev : ''));
       setBookmarkedState(prev => (prev === false ? prev : false));
       setMediaError(prev => (prev === null ? prev : null));
       setCompletionError(null);
@@ -927,14 +930,9 @@ export function usePlayback() {
     }
 
     if (typeof window !== 'undefined' && activeChunkId) {
-      const savedNote = localStorage.getItem(`sidequest_note_${activeChunkId}`);
-      const nextNote = savedNote !== null ? savedNote : '';
-      setNotesText(prev => (prev === nextNote ? prev : nextNote));
-
       const savedBookmark = localStorage.getItem(`sidequest_bookmark_${activeChunkId}`) === 'true';
       setBookmarkedState(prev => (prev === savedBookmark ? prev : savedBookmark));
     } else {
-      setNotesText(prev => (prev === '' ? prev : ''));
       setBookmarkedState(prev => (prev === false ? prev : false));
     }
   }, [activeChunkId, activeMediaSource.isDirectVideo]);
@@ -1071,6 +1069,7 @@ export function usePlayback() {
     };
   }, []);
 
+  const startedVideoRef = useRef<{ node: HTMLVideoElement; chunkId: string } | null>(null);
   const registerVideoElement = useCallback((node: HTMLVideoElement | null) => {
     if (videoCleanupRef.current) {
       videoCleanupRef.current();
@@ -1088,9 +1087,12 @@ export function usePlayback() {
       node.muted = mutedRef.current;
       node.playbackRate = playbackSpeedRef.current;
       const startSecs = (curItem.startSeconds || 0) + startOfRef.current(curItem);
-      if (startSecs > 0) {
+      // The same element is handed over again on every render; only the first time may move it.
+      const started = startedVideoRef.current;
+      if (startSecs > 0 && (started?.node !== node || started.chunkId !== curItem.chunkId)) {
         try { node.currentTime = startSecs; } catch {}
       }
+      startedVideoRef.current = { node, chunkId: curItem.chunkId };
       const handlePlay = () => setIsPlaying(true);
       const handlePause = () => setIsPlaying(false);
       const handleError = () => {
@@ -1278,6 +1280,19 @@ export function usePlayback() {
     }
   }, [activeItem, chunkDurationSeconds, activeMediaSource.isDirectVideo, isPlayerReady, noteSeek]);
 
+  /** Goes to a second of a piece in the queue. False when the piece is not in it. */
+  const goToMoment = useCallback((chunkId: string, second = 0) => {
+    if (chunkId === activeItem?.chunkId) {
+      seekToPercent((second / Math.max(1, chunkDurationSeconds)) * 100);
+      return true;
+    }
+    const index = feedItems.findIndex((item) => item.chunkId === chunkId);
+    if (index === -1) return false;
+    goingToRef.current = { chunkId, at: second };
+    goToIndex(index);
+    return true;
+  }, [activeItem, chunkDurationSeconds, feedItems, goToIndex, seekToPercent]);
+
   const skipSeconds = useCallback((deltaSecs: number) => {
     if (!activeItem) return;
     const newRel = Math.max(0, Math.min(chunkDurationSeconds, currentTimeSeconds + deltaSecs));
@@ -1348,17 +1363,6 @@ export function usePlayback() {
     });
   }, [activeChunkId]);
 
-  const saveNotes = useCallback(async (notes: string) => {
-    if (!activeChunkId) return;
-    setNotesText(notes);
-    // Lesson notes are stored per chunk in this browser. They are deliberately not sent to
-    // /api/workspace/notes: that endpoint stores the whole /notes workspace snapshot, and
-    // a lesson-note body there overwrote the user's notebooks.
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(`sidequest_note_${activeChunkId}`, notes);
-    }
-  }, [activeChunkId]);
-
   const timelineProgress = Math.min(100, Math.max(0, (currentTimeSeconds / Math.max(1, chunkDurationSeconds)) * 100));
   const hasNext = currentIndex < feedItems.length - 1;
   const hasPrevious = currentIndex > 0;
@@ -1416,8 +1420,7 @@ export function usePlayback() {
     muted,
     playbackSpeed,
     bookmarked,
-    activeTool,
-    notesText,
+    currentTimeSeconds,
     dailyGoalPercent,
     stats,
     playerContainerRef,
@@ -1427,6 +1430,7 @@ export function usePlayback() {
     previousChunk,
     togglePlayback,
     seekToPercent,
+    goToMoment,
     skipSeconds,
     setVolume,
     toggleMute,
@@ -1435,8 +1439,6 @@ export function usePlayback() {
     completeActiveChunk,
     completionPending,
     completionError,
-    saveNotes,
-    setActiveTool,
     ytApiReady,
     ytApiError,
     mediaError,
@@ -1497,8 +1499,7 @@ export const INITIAL_PLAYBACK_STATE: UsePlaybackResult = {
   muted: false,
   playbackSpeed: 1.0,
   bookmarked: false,
-  activeTool: null,
-  notesText: '',
+  currentTimeSeconds: 0,
   dailyGoalPercent: 0,
   stats: {
     cohortsCovered: 0,
@@ -1512,6 +1513,7 @@ export const INITIAL_PLAYBACK_STATE: UsePlaybackResult = {
   previousChunk: () => {},
   togglePlayback: () => {},
   seekToPercent: () => {},
+  goToMoment: () => false,
   skipSeconds: () => {},
   setVolume: () => {},
   toggleMute: () => {},
@@ -1520,8 +1522,6 @@ export const INITIAL_PLAYBACK_STATE: UsePlaybackResult = {
   completeActiveChunk: async () => false,
   completionPending: false,
   completionError: null,
-  saveNotes: async () => {},
-  setActiveTool: () => {},
   ytApiReady: false,
   ytApiError: null,
   mediaError: null,

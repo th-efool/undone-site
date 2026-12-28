@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, Bookmark, BookOpen, Check, ChevronLeft, Headphones, TextCursor, Loader2, Pause, PlayCircle, RotateCcw, Type,
+  ArrowRight, Bookmark, BookOpen, Check, ChevronLeft, Headphones, TextCursor, Loader2, Mic, NotebookText, Pause, Pencil, PlayCircle, RotateCcw, Type,
 } from 'lucide-react';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
 import type { UsePlaybackResult } from '../../hooks/usePlayback';
 import { useReadAloud } from '../../hooks/useReadAloud';
 import { READING_SCALES, useReadingPrefs, type ReadingTheme } from '../../hooks/useReadingPrefs';
+import type { CaptureTools } from '@/src/modules/notes/shared/capture/useLessonCapture';
 import { PlayHeader } from '../PlayHeader/PlayHeader';
 import { ReadingArticle, articleBlocks, readingTitle, themeClass } from '../ReadingSurface';
 import styles from './ReadingMode.module.css';
@@ -21,7 +22,7 @@ const THEMES: Array<{ id: ReadingTheme; label: string }> = [
 ];
 
 /** Desktop reading experience: lesson outline, a full-height article, and what comes next in the feed. */
-export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
+export function ReadingMode({ playback, tools }: { playback: UsePlaybackResult; tools: CaptureTools }) {
   const item = playback.activeItem!;
   const { prefs, update } = useReadingPrefs();
   const title = readingTitle(item);
@@ -217,9 +218,21 @@ export function ReadingMode({ playback }: { playback: UsePlaybackResult }) {
           title={prefs.select ? 'Selecting text (drag selects)' : 'Swiping (drag moves the feed)'}>
           <TextCursor size={17} />
         </button>
-        <button type="button" className={`${styles.iconBtn} ${playback.bookmarked ? styles.iconOn : ''}`} onClick={playback.toggleBookmark}
-          aria-pressed={playback.bookmarked} aria-label={playback.bookmarked ? 'Remove bookmark' : 'Bookmark'} title="Bookmark">
+        <button type="button" className={`${styles.iconBtn} ${playback.bookmarked ? styles.iconOn : ''}`} onClick={tools.bookmark}
+          aria-pressed={playback.bookmarked} aria-label={playback.bookmarked ? 'Remove bookmark' : 'Bookmark'} title="Bookmark (B)">
           <Bookmark size={17} fill={playback.bookmarked ? 'currentColor' : 'none'} />
+        </button>
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'write' ? styles.iconOn : ''}`} onClick={tools.write}
+          aria-pressed={tools.open === 'write'} aria-label="Write a note" title="Write a note (N)">
+          <Pencil size={17} />
+        </button>
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'record' ? styles.iconOn : ''}`} onClick={() => { speech.stop(); tools.record(); }}
+          aria-pressed={tools.open === 'record'} aria-label={tools.open === 'record' ? 'Stop and save the voice note' : 'Record a voice note'} title="Record a voice note (V)">
+          <Mic size={17} />
+        </button>
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'list' ? styles.iconOn : ''}`} onClick={tools.toggleList}
+          aria-pressed={tools.open === 'list'} aria-label="Notes from this lesson" title="Notes from this lesson">
+          <NotebookText size={17} />
         </button>
         <button type="button" className={`${styles.primary} ${completed ? styles.primaryDone : ''}`} onClick={primary.run} disabled={primary.disabled}
           title={playback.completionError ?? primary.label} aria-label={primary.label}>

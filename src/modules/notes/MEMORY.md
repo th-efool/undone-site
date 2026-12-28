@@ -136,3 +136,15 @@
 - Not done: worker hashing (S14), component splits (U18). See `plans/notes-sync/continue-here.md`.
 - Phones: `src/client/mobile/screens/Notes/` (home, list, editor). `HomeScreen` mounts `WorkspaceSyncControl` for the whole visit, so phones sync to GitHub too. `CanvasRepository.rescueAnonymousDrawing` copies drawings older phone builds saved under `local-user` into the user's still-blank note, once.
 - Boards: the editor uses `{id, column, label}`, storage uses `{id: string, columnId, title, order}`. Convert only through `client/notes/adapters/kanban.adapter.ts`.
+
+## Keeping things from lessons (capture)
+- Plan and reasons: `plans/notes-sync/2026-12-28-feed-capture-plan.md` (§10 is how things organise themselves).
+- `shared/capture/` is what other modules may use. `useLessonCapture(player, lessonId, chunkId)` returns `tools` and a `layer` to render inside the fullscreen element. It loads `client/capture/store.ts` only at the first use. The player side is `cohort/client/play/hooks/usePlayCapture.ts`.
+- `arrange.ts` is pure: `insert`, `remove`, `lift`, `tidy`, `mergeCaptures`. A block is every element with `customData.capture` and one group id. Whatever a person drew or moved stays; only blocks after the new one make room.
+- Notebook `capture` = { cohorts, settings, forNew? }; note `capture` = { keys, settings, lessons?, removed? }. Notes are found by `capture`, never by title, and new ids are worked out from the place so two devices make the same record.
+- Every write goes through `LocalWorkspace.exclusively` (Web Lock `notes-write:<user>`, plus a queue within the tab). It is not re-entrant: inside it use `writeCanvasScene`, not `saveCanvasScene`. End with `announce()`.
+- An open editor saves with the capture ids it has shown (`knownCaptures`), so an old editor can neither drop a new block nor bring back a removed one. Open editors take in outside changes through the `incoming` prop of NotesCanvas.
+- Two devices that only added or removed captures merge by themselves (`mergeNotes`); anything else is still a conflict for the person.
+- Pictures (`frame.ts`): a readable `<video>` is drawn; otherwise this tab is captured (`getDisplayMedia` + `restrictTo`, else `cropTo`); if neither works, the cover and the time are kept. Phones cannot capture a tab. The first tab picture asks the person, and the stream stays open until they leave the player.
+- Sync from the player: `client/personal-workspace/sync/run.ts`, also used by `WorkspaceSyncControl`.
+- Settings: `CaptureSettingsDialog`, opened from the notebook menu (desktop and phone) and from the lesson list in the player. Its example is drawn with the real rules.

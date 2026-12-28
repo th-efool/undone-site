@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 
 export interface MediaOverlayElement {
   id: string;
@@ -14,7 +14,70 @@ export interface MediaOverlayElement {
   fileId?: string;
   assetHash?: string;
   assetMimeType?: string;
+  customData?: { capture?: { length?: number } };
   isDeleted?: boolean;
+}
+
+/**
+ * Whether a WebP moves or lets something through. Any other one stays on the drawing itself, where lines
+ * drawn over it can be seen: this layer lies on top of them.
+ */
+export function needsOverlay(webp: string): boolean {
+  let head = '';
+  try {
+    head = atob(webp.slice(webp.indexOf(',') + 1, webp.indexOf(',') + 45));
+  } catch {
+    return true;
+  }
+  const kind = head.slice(12, 16);
+  if (kind === 'VP8 ') return false;
+  return kind !== 'VP8X' || (head.charCodeAt(20) & 0x12) !== 0;
+}
+
+const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/** A sound on the drawing. Its button works without selecting it first; the rest still belongs to the drawing. */
+function Sound({ src, length }: { src: string; length?: number }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const [total, setTotal] = useState(length ?? 0);
+  const toggle = () => {
+    if (!audio.current) return;
+    if (playing) audio.current.pause();
+    else void audio.current.play().catch(() => setPlaying(false));
+  };
+  return (
+    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px 0 8px', background: '#1b1b1e', color: '#f5f1ea', borderRadius: 28, font: '500 14px/1 Helvetica, Arial, sans-serif' }}>
+      <audio
+        ref={audio}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setAt(0)}
+        onTimeUpdate={(event) => setAt(event.currentTarget.currentTime)}
+        onLoadedMetadata={(event) => {
+          // A fresh recording does not know its own length.
+          if (!length && Number.isFinite(event.currentTarget.duration)) setTotal(event.currentTarget.duration);
+        }}
+      />
+      <button
+        type="button"
+        aria-label={playing ? 'Pause voice note' : 'Play voice note'}
+        onClick={toggle}
+        style={{ pointerEvents: 'auto', flex: 'none', display: 'grid', placeItems: 'center', width: 40, height: 40, border: 0, borderRadius: '50%', background: '#f5f1ea', color: '#08090c', cursor: 'pointer' }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          {playing ? <path d="M3 2h4v12H3zM9 2h4v12H9z" /> : <path d="M4 1.5v13l10-6.5z" />}
+        </svg>
+      </button>
+      <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'rgba(245,241,234,0.2)', overflow: 'hidden' }}>
+        <div style={{ width: `${total ? Math.min(100, (at / total) * 100) : 0}%`, height: '100%', background: '#f5f1ea' }} />
+      </div>
+      <span style={{ fontVariantNumeric: 'tabular-nums' }}>{minutes(playing || at ? at : total)}</span>
+    </div>
+  );
 }
 
 export interface MediaOverlayProps {
@@ -69,7 +132,7 @@ export const MediaOverlay = React.memo(function MediaOverlay({
           const isGif = mime.includes('gif') || dataUrl.startsWith('data:image/gif');
           const isApng = mime.includes('apng') || dataUrl.startsWith('data:image/apng');
           const isSvg = mime.includes('svg') || dataUrl.startsWith('data:image/svg');
-          const isWebp = mime.includes('webp') || dataUrl.startsWith('data:image/webp');
+          const isWebp = (mime.includes('webp') || dataUrl.startsWith('data:image/webp')) && needsOverlay(fileObj.dataURL || '');
           const isVideoOrAudio = mime.startsWith('video/') || mime.startsWith('audio/');
           if (isGif || isApng || isSvg || isWebp || isVideoOrAudio) {
             return true;
@@ -78,7 +141,7 @@ export const MediaOverlay = React.memo(function MediaOverlay({
       }
 
       // 3. Custom tagged media overlay elements
-      if (el.assetHash || el.assetMimeType) {
+      if (el.assetHash || (el.assetMimeType && el.assetMimeType !== 'image/webp')) {
         return true;
       }
 
@@ -103,7 +166,6 @@ export const MediaOverlay = React.memo(function MediaOverlay({
         pointerEvents: 'none',
         zIndex: 2,
       }}
-      aria-hidden="true"
     >
       <div
         className="excalidraw-media-overlay-transform-layer"
@@ -172,25 +234,7 @@ export const MediaOverlay = React.memo(function MediaOverlay({
                   }}
                 />
               ) : isAudio ? (
-                <div
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'rgba(15, 23, 42, 0.75)',
-                    backdropFilter: 'blur(8px)',
-                    borderRadius: '8px',
-                    padding: '8px',
-                  }}
-                >
-                  <audio
-                    src={mediaUrl}
-                    controls
-                    style={{ width: '100%', height: '36px' }}
-                  />
-                </div>
+                <Sound src={mediaUrl} length={el.customData?.capture?.length} />
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img

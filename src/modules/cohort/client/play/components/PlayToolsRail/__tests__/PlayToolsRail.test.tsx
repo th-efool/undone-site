@@ -1,53 +1,29 @@
 /** @vitest-environment jsdom */
-import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { CaptureTools } from '@/src/modules/notes/shared/capture/useLessonCapture';
 import { PlayToolsRail } from '../PlayToolsRail';
 
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
+afterEach(cleanup);
+const tools = (more: Partial<CaptureTools> = {}): CaptureTools => ({
+  picture: vi.fn(), write: vi.fn(), record: vi.fn(), bookmark: vi.fn(), toggleList: vi.fn(), open: null, busy: false, ...more,
 });
 
-describe('PlayToolsRail component', () => {
-  it('renders Camera, Pen, and Mic tools as strictly disabled placeholders with tooltips', () => {
-    render(<PlayToolsRail bookmarked={false} onToggleBookmark={vi.fn()} />);
+it('runs each tool', () => {
+  const given = tools();
+  render(<PlayToolsRail bookmarked={false} tools={given} />);
+  for (const [name, run] of [
+    ['Save a picture', given.picture], ['Write a note', given.write], ['Record a voice note', given.record],
+    ['Bookmark', given.bookmark], ['Notes from this lesson', given.toggleList],
+  ] as const) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(run).toHaveBeenCalledTimes(1);
+  }
+});
 
-    // Camera tool
-    const cameraBtn = screen.getByRole('button', { name: /capture screen or visual snapshot/i });
-    expect(cameraBtn.hasAttribute('disabled')).toBe(true);
-    expect(cameraBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(cameraBtn.getAttribute('title')).toBe('Capture coming later');
-
-    // Pen / Annotation tool
-    const penBtn = screen.getByRole('button', { name: /annotate lesson/i });
-    expect(penBtn.hasAttribute('disabled')).toBe(true);
-    expect(penBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(penBtn.getAttribute('title')).toBe('Notes coming later');
-
-    // Mic tool
-    const micBtn = screen.getByRole('button', { name: /record voice note/i });
-    expect(micBtn.hasAttribute('disabled')).toBe(true);
-    expect(micBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(micBtn.getAttribute('title')).toBe('Voice notes coming later');
-  });
-
-  it('renders bookmark button as an interactive toggle and fires onToggleBookmark on click', () => {
-    const onToggleBookmark = vi.fn();
-    const { rerender } = render(
-      <PlayToolsRail bookmarked={false} onToggleBookmark={onToggleBookmark} />
-    );
-
-    const bookmarkBtn = screen.getByRole('button', { name: /bookmark this chunk/i });
-    expect(bookmarkBtn.hasAttribute('disabled')).toBe(false);
-    expect(bookmarkBtn.getAttribute('title')).toBe('Bookmark this chunk');
-
-    fireEvent.click(bookmarkBtn);
-    expect(onToggleBookmark).toHaveBeenCalledTimes(1);
-
-    // Re-render as bookmarked
-    rerender(<PlayToolsRail bookmarked={true} onToggleBookmark={onToggleBookmark} />);
-    const activeBookmarkBtn = screen.getByRole('button', { name: /remove bookmark/i });
-    expect(activeBookmarkBtn.getAttribute('title')).toBe('Remove bookmark');
-  });
+it('shows what is on', () => {
+  render(<PlayToolsRail bookmarked tools={tools({ open: 'record', busy: true })} />);
+  expect(screen.getByRole('button', { name: 'Remove bookmark' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Stop and save the voice note' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save a picture' }).disabled).toBe(true);
 });

@@ -12,6 +12,7 @@ import {
   ShortcutsDialog,
 } from './components';
 import type { UsePlaybackResult } from './hooks/usePlayback';
+import { usePlayCapture } from './hooks/usePlayCapture';
 import { use1DGesture } from './hooks/use1DGesture';
 import { resolveMediaSource } from './utils/mediaSource';
 import { ReadingMode } from './components/ReadingMode/ReadingMode';
@@ -75,6 +76,8 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
     onLongPressEnd: handleLongPressEnd,
   });
 
+  const { tools, layer } = usePlayCapture(playback, shortcutsOpen || channelSelectorOpen);
+
   const mediaSource = resolveMediaSource(playback.activeItem);
   const hasActiveContent = Boolean(playback.activeItem && !playback.feedError);
   // Readings get their own full-screen reading mode instead of the video stage and dock.
@@ -132,7 +135,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
           retryLabel="Refresh Channel"
         />
       ) : isReadingItem ? (
-        <ReadingMode playback={playback} />
+        <ReadingMode playback={playback} tools={tools} />
       ) : (
         <>
           <PlayStage
@@ -206,13 +209,14 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
         />
       )}
 
-      {/* 4. Floating Right Rail: Learning tools (Capture, Annotate, Mic placeholders, Bookmark toggle) */}
+      {/* 4. Floating right rail: what the learner can keep from the lesson */}
       {showMediaChrome && (
         <PlayToolsRail
           bookmarked={playback.bookmarked}
-          onToggleBookmark={playback.toggleBookmark}
+          tools={tools}
         />
       )}
+      {layer}
 
       {/* 5. Shortcuts Help Modal */}
       <ShortcutsDialog

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { UseNotesResult } from './useNotes';
 import { canvasRepository } from '../repositories/canvas.repository';
+import { notesRepository } from '../repositories/notes.repository';
 import type { NoteDocument } from '../models/notes.models';
 import type { SceneElement } from '../components/NotePreview/NotePreview';
 
@@ -19,10 +20,16 @@ export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navig
 
 const NO_PREVIEW = { savedAt: '', elements: [] as SceneElement[] };
 
-/** Reads the saved drawing of a canvas note for its thumbnail. Re-reads each time `active` turns on. */
+/** Reads the saved drawing of a canvas note for its thumbnail. Re-reads each time `active` turns on, and when something else wrote to the notes. */
 export function useCanvasPreview(note: NoteDocument | undefined, active: boolean, userId: string | null) {
   const id = note?.contentType === 'canvas' ? note.id : null;
   const [loaded, setLoaded] = useState<{ id: string; savedAt: string; elements: SceneElement[] } | null>(null);
+
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (!id || !active) return;
+    return notesRepository.onExternalChange(userId, () => setChanges((n) => n + 1));
+  }, [id, active, userId]);
 
   useEffect(() => {
     if (!id || !active) return;
@@ -39,7 +46,7 @@ export function useCanvasPreview(note: NoteDocument | undefined, active: boolean
     return () => {
       current = false;
     };
-  }, [id, active, userId]);
+  }, [id, active, userId, changes]);
 
   return loaded?.id === id ? loaded : NO_PREVIEW;
 }

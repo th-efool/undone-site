@@ -15,6 +15,8 @@ import { Library } from './desktop/Library';
 import { menuAt, type MenuAt } from './desktop/Menu';
 import { Sidebar } from './desktop/Sidebar';
 import { TasksPanel } from './desktop/TasksPanel';
+import { CaptureSettingsDialog } from '../../shared/capture/CaptureSettingsDialog';
+import { tidyUp, useArranged } from './hooks/useArranged';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
 import { useCanvasScene } from './hooks/useCanvasScene';
 import type { UseNotesResult } from './hooks/useNotes';
@@ -57,6 +59,8 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  const [organising, setOrganising] = useState<string | null>(null);
+  const arranged = useArranged();
   const [trashed, setTrashed] = useState<NoteDocument | null>(null);
 
   const findNote = (id: string | null | undefined) => state?.notes.find((note) => note.id === id);
@@ -152,15 +156,17 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const dialogItem = dialogNote ?? dialogNotebook;
   const sharedNote = findNote(sharing);
   const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
-  const toast = trashed ? 'Moved to trash.' : notes.toast;
+  const toast = trashed ? 'Moved to trash.' : arranged.text || notes.toast;
   const undo = trashed
     ? () => {
         actions.patchNote(trashed.id, { archived: false });
         setTrashed(null);
       }
-    : toast.includes('Undo')
-      ? notes.undo
-      : null;
+    : arranged.text
+      ? arranged.undo
+      : toast.includes('Undo')
+        ? notes.undo
+        : null;
 
   return (
     <main className={styles.notes}>
@@ -300,6 +306,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               noteId={note.id}
               initialScene={canvas.initialScene}
               onSceneChange={canvas.handleSceneChange}
+              incoming={canvas.incoming}
             />
           )}
         </div>
@@ -317,6 +324,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           onClose={closeMenu}
           onRename={() => setDialog({ kind: 'rename', item: 'note', id: menuNote.id })}
           onShare={() => setSharing(menuNote.id)}
+          onTidy={menuNote.capture && notes.userId ? () => void tidyUp(notes.userId!, menuNote.id, arranged.show) : undefined}
           onTrash={() => trash(menuNote)}
           onDelete={() => setDialog({ kind: 'delete', item: 'note', id: menuNote.id })}
         />
@@ -329,6 +337,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           onClose={closeMenu}
           onCreate={(kind) => create(kind, menuNotebook.id)}
           onRename={() => setDialog({ kind: 'rename', item: 'notebook', id: menuNotebook.id })}
+          onSettings={menuNotebook.capture && notes.userId ? () => setOrganising(menuNotebook.id) : undefined}
           onTrash={() => {
             actions.archiveNotebook(menuNotebook.id, true);
             if (note?.notebookId === menuNotebook.id) open({ list: null, noteId: null });
@@ -362,6 +371,16 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
             else actions.deleteNotebook(dialogItem.id, true);
           }}
           onClose={() => setDialog(null)}
+        />
+      )}
+
+      {organising && notes.userId && (
+        <CaptureSettingsDialog
+          userId={notes.userId}
+          notebookId={organising}
+          onSaved={(undo) => arranged.show('Settings saved.', undo)}
+          onFailed={arranged.show}
+          onClose={() => setOrganising(null)}
         />
       )}
 

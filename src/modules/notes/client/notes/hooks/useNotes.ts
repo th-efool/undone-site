@@ -161,7 +161,8 @@ export function useNotes() {
       const hasUnsavedEdits = Boolean(
         current && base && (current.notes !== base.notes || current.notebooks !== base.notebooks),
       );
-      if (!hasUnsavedEdits) void reload().catch(() => undefined);
+      const saved = hasUnsavedEdits ? pendingSaveRef.current?.() : null;
+      void Promise.resolve(saved).then(reload).catch(() => undefined);
     });
   }, [userId, sessionReady, hasLoadedRemote, reload]);
 

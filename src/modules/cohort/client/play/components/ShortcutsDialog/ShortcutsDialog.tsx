@@ -28,6 +28,13 @@ const TIMELINE_SHORTCUTS: ShortcutItem[] = [
   { action: 'Seek to start / end', keys: ['Home', 'End'] },
 ];
 
+const NOTE_SHORTCUTS: ShortcutItem[] = [
+  { action: 'Save a picture', keys: ['S'] },
+  { action: 'Write a note', keys: ['N'] },
+  { action: 'Record a voice note, or stop', keys: ['V'] },
+  { action: 'Bookmark', keys: ['B'] },
+];
+
 const GENERAL_SHORTCUTS: ShortcutItem[] = [
   { action: 'Keyboard shortcuts help', keys: ['?'] },
   { action: 'Toggle channel selector', keys: ['C'] },
@@ -132,6 +139,24 @@ export function ShortcutsDialog({ isOpen, onClose }: ShortcutsDialogProps) {
           <div className={styles.sectionTitle}>Timeline Scrubber (When focused)</div>
           <div className={styles.shortcutsList}>
             {TIMELINE_SHORTCUTS.map((item) => (
+              <div key={item.action} className={styles.shortcutRow}>
+                <span className={styles.actionLabel}>{item.action}</span>
+                <div className={styles.keyBadges}>
+                  {item.keys.map((k) => (
+                    <kbd key={k} className={styles.keyBadge}>
+                      {k}
+                    </kbd>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-label="Note shortcuts">
+          <div className={styles.sectionTitle}>Notes</div>
+          <div className={styles.shortcutsList}>
+            {NOTE_SHORTCUTS.map((item) => (
               <div key={item.action} className={styles.shortcutRow}>
                 <span className={styles.actionLabel}>{item.action}</span>
                 <div className={styles.keyBadges}>

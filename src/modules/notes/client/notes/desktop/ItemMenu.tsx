@@ -8,9 +8,11 @@ import {
   FolderInput,
   Kanban,
   NotebookPen,
+  LayoutGrid,
   Pencil,
   PenLine,
   RotateCcw,
+  Settings2,
   Share2,
   Star,
   Trash2,
@@ -56,6 +58,7 @@ export function NoteMenu({
   actions,
   onRename,
   onShare,
+  onTidy,
   onTrash,
   onDelete,
   onClose,
@@ -65,6 +68,8 @@ export function NoteMenu({
   actions: UseNotesResult['actions'];
   onRename: () => void;
   onShare: () => void;
+  /** For a note that collects a lesson. */
+  onTidy?: () => void;
   onTrash: () => void;
   onDelete: () => void;
 }) {
@@ -125,6 +130,11 @@ export function NoteMenu({
       <MenuItem icon={<Copy size={17} />} onClick={run(() => actions.duplicateNote(note.id))}>
         Duplicate
       </MenuItem>
+      {onTidy && (
+        <MenuItem icon={<LayoutGrid size={17} />} onClick={run(onTidy)}>
+          Tidy up
+        </MenuItem>
+      )}
       {others.length > 0 && (
         <MenuItem
           icon={<FolderInput size={17} />}
@@ -151,6 +161,7 @@ export function NotebookMenu({
   actions,
   onCreate,
   onRename,
+  onSettings,
   onTrash,
   onDelete,
   onClose,
@@ -159,6 +170,8 @@ export function NotebookMenu({
   actions: UseNotesResult['actions'];
   onCreate: (kind: CreateKind) => void;
   onRename: () => void;
+  /** For a notebook that collects lessons. */
+  onSettings?: () => void;
   onTrash: () => void;
   onDelete: () => void;
 }) {
@@ -190,6 +203,11 @@ export function NotebookMenu({
       <MenuItem icon={<Pencil size={17} />} onClick={run(onRename)}>
         Name and color
       </MenuItem>
+      {onSettings && (
+        <MenuItem icon={<Settings2 size={17} />} onClick={run(onSettings)}>
+          How lessons are organised
+        </MenuItem>
+      )}
       <MenuItem
         icon={star(notebook.favorite)}
         onClick={run(() => actions.patchNotebook(notebook.id, { favorite: !notebook.favorite }))}

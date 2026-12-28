@@ -47,6 +47,8 @@ import {
   validateWorkspaceAssetDependencies,
 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 
+import { mergeNotes } from '@/src/modules/notes/shared/capture/mergeNotes';
+
 export interface MigrationInventory {
   schemaVersion: 1;
   counts: { notebooks: number; notes: number; assets: number; schedules: number; pendingOutbox: number };
@@ -1199,6 +1201,16 @@ export class PersonalWorkspaceRepository {
             const localHash = localVersion ? hashRecord(localVersion) : null;
             const remoteHash = remoteVersion ? hashRecord(remoteVersion) : null;
             if (localHash === remoteHash || localHash === baseHash || remoteHash === baseHash) continue;
+            // Both devices only kept things from lessons: put them together instead of asking.
+            const merged = entityType === 'note' ? mergeNotes(localVersion as NoteRecord | null, remoteVersion as NoteRecord | null) : null;
+            if (merged) {
+              ctx.put('notes', entityId, merged);
+              for (const entry of ctx.getAll<OutboxEntry>('outbox')) {
+                if (entry.entityType === 'note' && entry.entityId === entityId && entry.status === 'pending') ctx.delete('outbox', entry.id);
+              }
+              this.queueStored(ctx, 'note', merged);
+              continue;
+            }
 
             const conflictId = `race-${computeSha256(`${entityType}:${entityId}:${baseHash}:${localHash}:${remoteHash}`)}`;
             const conflict: RecoverableRecordConflict = {

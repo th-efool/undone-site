@@ -26,8 +26,6 @@ export interface TimelineMarker {
   active?: boolean;
 }
 
-export type PlayerTool = 'scribe' | 'capture' | 'bookmark' | 'speed' | 'menu';
-
 export interface PlaybackState {
   activeItem: FeedItem | null;
   feedItems: FeedItem[];
@@ -41,8 +39,6 @@ export interface PlaybackState {
   chunkDurationSeconds: number;
   timelineProgress: number;
   timelineMarkers: TimelineMarker[];
-  activeTool: PlayerTool | null;
-  notesText: string;
   stats: {
     cohortsCovered: number;
     chunksRemaining: number;

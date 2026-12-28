@@ -518,47 +518,28 @@ describe('persisted player notes and bookmarks (ISSUE-4)', () => {
     endSeconds: 240,
   };
 
-  it('persists notes across chunk navigation and syncs to workspace notes API', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
-      if (typeof url === 'string' && url.includes('/api/workspace/notes')) {
-        return { ok: true, json: async () => ({ success: true }) };
-      }
-      if (typeof url === 'string' && (url.includes('pageIndex=0') || url.includes('/api/feed'))) {
-        return { ok: true, json: async () => ({ items: [chunkA, chunkB] }) };
-      }
-      return { ok: true, json: async () => ({ items: [] }) };
-    });
-
+  it('does not send a video back to its start when the same element is registered again', async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ items: [{ ...chunkA, startSeconds: 40, endSeconds: 100 }] }) }));
     const { result } = renderHook(() => usePlayback());
     await waitFor(() => expect(result.current.activeItem?.chunkId).toBe('chunk-A'));
+    const video = document.createElement('video');
+    act(() => result.current.registerVideoElement(video));
+    expect(video.currentTime).toBe(40);
+    video.currentTime = 55;
+    act(() => { result.current.registerVideoElement(null); result.current.registerVideoElement(video); });
+    expect(video.currentTime).toBe(55);
+  });
 
-    // Save note on chunk A
-    await act(async () => {
-      await result.current.saveNotes('Notes on chunk A');
-    });
-
-    expect(result.current.notesText).toBe('Notes on chunk A');
-    expect(localStorage.getItem('sidequest_note_chunk-A')).toBe('Notes on chunk A');
-
-    // Lesson notes never overwrite the /notes workspace snapshot.
-    const notesPatchCalls = fetchMock.mock.calls.filter((c: any[]) => typeof c[0] === 'string' && c[0].includes('/api/workspace/notes'));
-    expect(notesPatchCalls).toHaveLength(0);
-
-    // Navigate to chunk B
-    await act(async () => {
-      result.current.goToIndex(1);
-    });
-
-    await waitFor(() => expect(result.current.activeItem?.chunkId).toBe('chunk-B'));
-    expect(result.current.notesText).toBe('');
-
-    // Navigate back to chunk A
-    await act(async () => {
-      result.current.goToIndex(0);
-    });
-
+  it('goes to a second of another piece in the queue', async () => {
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true, json: async () => ({ items: url.includes('pageIndex=0') || url.includes('/api/feed') ? [chunkA, chunkB] : [] }),
+    }));
+    const { result } = renderHook(() => usePlayback());
     await waitFor(() => expect(result.current.activeItem?.chunkId).toBe('chunk-A'));
-    expect(result.current.notesText).toBe('Notes on chunk A');
+    act(() => { expect(result.current.goToMoment('chunk-B', 7)).toBe(true); });
+    await waitFor(() => expect(result.current.activeItem?.chunkId).toBe('chunk-B'));
+    await waitFor(() => expect(result.current.currentTimeSeconds).toBe(7));
+    act(() => { expect(result.current.goToMoment('nowhere', 7)).toBe(false); });
   });
 
   it('persists bookmarks across chunk navigation', async () => {

@@ -40,7 +40,7 @@ function Shape({ element: e }: { element: SceneElement }) {
       </text>
     );
   }
-  return <rect x={e.x} y={e.y} width={e.width} height={e.height} rx={4} />;
+  return <rect x={e.x} y={e.y} width={e.width} height={e.height} rx={4} className={e.type === 'image' ? styles.picture : undefined} />;
 }
 
 function CanvasDrawing({ elements }: { elements: SceneElement[] }) {

@@ -8,9 +8,11 @@ import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/p
 import { PlaySkeleton } from '@/src/modules/cohort/client/play/components/PlaySkeleton/PlaySkeleton';
 import { themeClass } from '@/src/modules/cohort/client/play/components/ReadingSurface';
 import { use1DGesture } from '@/src/modules/cohort/client/play/hooks/use1DGesture';
+import { usePlayCapture } from '@/src/modules/cohort/client/play/hooks/usePlayCapture';
 import { useReadingPrefs } from '@/src/modules/cohort/client/play/hooks/useReadingPrefs';
 import { extractFitScores } from '@/src/modules/cohort/client/play/utils/fitScore';
 import { resolveMediaSource } from '@/src/modules/cohort/client/play/utils/mediaSource';
+import { canTakeTab } from '@/src/modules/notes/shared/capture/frame';
 import { AppearanceSheet } from './components/AppearanceSheet';
 import { LoadingView } from './components/LoadingView';
 import { PlayMobileHeader } from './components/PlayMobileHeader';
@@ -76,11 +78,11 @@ export function PlayMobile({ playback }: PlayMobileProps) {
   }, [router]);
 
   const selectChannel = useCallback((channel: ChannelId) => latest.current.setActiveChannel(channel), []);
-  const toggleBookmark = useCallback(() => latest.current.toggleBookmark(), []);
   const reload = useCallback(() => void latest.current.fetchChannelFeed(latest.current.activeChannel, 0), []);
   const openTools = useCallback(() => setSheet('tools'), []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
+  const { tools, layer, directVideo } = usePlayCapture(playback, sheet !== null);
   const { activeItem, hasNext } = playback;
   const mediaSource = useMemo(() => resolveMediaSource(activeItem), [activeItem]);
   const fitScores = useMemo(() => extractFitScores(activeItem), [activeItem]);
@@ -180,12 +182,13 @@ export function PlayMobile({ playback }: PlayMobileProps) {
           onChannelSelect={selectChannel}
           onBack={goBack}
           bookmarked={playback.bookmarked}
-          onToggleBookmark={activeItem ? toggleBookmark : undefined}
+          onToggleBookmark={activeItem ? tools.bookmark : undefined}
           hidden={chromeHidden}
         />
       </div>
 
       {view}
+      {layer}
 
       {sheet === 'appearance' && isReading && (
         <AppearanceSheet prefs={prefs} onUpdate={updatePrefs} onClose={closeSheet} />
@@ -198,8 +201,8 @@ export function PlayMobile({ playback }: PlayMobileProps) {
           onSetPlaybackSpeed={playback.setPlaybackSpeed}
           muted={playback.muted}
           onToggleMute={playback.toggleMute}
-          bookmarked={playback.bookmarked}
-          onToggleBookmark={toggleBookmark}
+          tools={tools}
+          canTakePicture={!isReading && (directVideo || canTakeTab())}
           fullscreenSupported={fullscreenSupported}
           isFullscreen={isFullscreen}
           onToggleFullscreen={toggleFullscreen}

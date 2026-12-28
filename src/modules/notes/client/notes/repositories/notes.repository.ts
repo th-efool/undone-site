@@ -2,6 +2,7 @@ import type { NotesStateEntity } from '../models/notes.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import { toKanbanNoteData } from '../adapters/kanban.adapter';
 import { canvasRepository } from './canvas.repository';
+import type { NotebookRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import { canonicalJsonStringify, collectReferencedAssetIds, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 
 const EMPTY_NOTES_STATE: NotesStateEntity = {
@@ -299,6 +300,8 @@ export class NotesRepository {
         order: nb.order ?? 0,
         createdAt: nb.createdAt,
         updatedAt: resolveMonotonicUpdatedAt(existingNb?.updatedAt as string | undefined, nb.updatedAt),
+        // The stored one is the newer: only `client/capture/store` changes it. A notebook brought back has none stored.
+        capture: (existingNb as unknown as NotebookRecord | null)?.capture ?? nb.capture,
       }));
     }
 
@@ -310,18 +313,21 @@ export class NotesRepository {
           if (isNoteMetadataUnchanged(existingNote as unknown as Record<string, unknown>, note)) {
             continue;
           }
-          requireSaved(await workspace.apply({
+          requireSaved(await workspace.exclusively(async () => {
+            const stored = (await repo.getNote(note.id)) ?? existingNote;
+            return workspace.apply({
             type: 'save_canvas_note',
             note: {
-              ...existingNote,
+              ...(stored.contentType === 'canvas' ? stored : existingNote),
               title: note.title,
               notebookId: note.notebookId,
               order: note.order ?? 0,
-              updatedAt: resolveMonotonicUpdatedAt(existingNote.updatedAt, note.updatedAt),
+              updatedAt: resolveMonotonicUpdatedAt(stored.updatedAt, note.updatedAt),
               tags: note.tags || [],
               favorite: note.favorite ?? false,
               archived: note.archived ?? false,
             },
+            });
           }));
         } else {
           const legacyDoc = await canvasRepository.load(note.id);

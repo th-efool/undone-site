@@ -71,6 +71,14 @@ export function useCanvasPersistence(
   }, [isDirtyRef, setCanvasState]);
 
   useEffect(() => {
+    if (!noteId) return;
+    return canvasRepository.registerEditor(noteId, async () => {
+      const scene = sceneRef.current;
+      if (scene && isDirtyRef.current) await persist(noteId, scene, latest.current.saveTrigger, true);
+    });
+  }, [noteId, sceneRef, isDirtyRef, persist]);
+
+  useEffect(() => {
     const switchedNote = previousNoteId.current !== noteId;
     previousNoteId.current = noteId;
     if (!noteId || !isDirtyRef.current || switchedNote) return;

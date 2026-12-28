@@ -1,6 +1,6 @@
+'use client';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHAT_LIMITS } from '../../../shared/chat';
-import { player } from '../room/player';
 
 export interface Recorded { file: File; url: string; seconds: number; wave: number[] }
 const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
@@ -15,8 +15,8 @@ export function squeeze(levels: number[], most = BARS): number[] {
   return Array.from({ length: count }, (_, bar) => Math.round((Math.max(...levels.slice(at(bar), at(bar + 1))) / loud) * 100));
 }
 
-/** Records one voice message. `levels` grows while it runs; `recorded` is there after `stop`. */
-export function useRecorder(onError: (message: string) => void) {
+/** Records one voice message, at most `maxSeconds` long. `levels` grows while it runs; `recorded` is there after `stop`. */
+export function useRecorder(onError: (message: string) => void, { maxSeconds, before }: { maxSeconds: number; before?: () => void }) {
   const [state, setState] = useState<'off' | 'asking' | 'on' | 'done'>('off');
   const [levels, setLevels] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(0);
@@ -44,12 +44,12 @@ export function useRecorder(onError: (message: string) => void) {
   }, [cancel]);
 
   const start = useCallback(async () => {
-    player.stop();
+    before?.();
     wanted.current = true;
     setState('asking');
     const type = typeof MediaRecorder === 'undefined' ? undefined : TYPES.find((one) => MediaRecorder.isTypeSupported(one));
     const stream = type && await navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch((error: DOMException) => {
-      onError(error.name === 'NotAllowedError' ? 'Undone may not use your microphone. Allow it in your browser to send your voice.' : 'No microphone found.');
+      onError(error.name === 'NotAllowedError' ? 'Undone may not use your microphone. Allow it in your browser to record your voice.' : 'No microphone found.');
       return null;
     });
     if (!type || stream === undefined) onError('This browser can’t record your voice.');
@@ -73,7 +73,7 @@ export function useRecorder(onError: (message: string) => void) {
       const past = (performance.now() - began) / 1000;
       setLevels(heard.slice(-90));
       setSeconds(past);
-      if (past >= CHAT_LIMITS.voiceSeconds) void stop();
+      if (past >= maxSeconds) void stop();
     }, STEP_MS);
     now.current = {
       stop: (keep) => new Promise((done) => {
@@ -91,7 +91,7 @@ export function useRecorder(onError: (message: string) => void) {
       }),
     };
     setState('on');
-  }, [onError, stop]);
+  }, [onError, stop, maxSeconds, before]);
 
   useEffect(() => cancel, [cancel]);
   return { state, levels, seconds, recorded, start, stop, cancel };

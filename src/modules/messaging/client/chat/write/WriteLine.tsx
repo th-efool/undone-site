@@ -17,7 +17,8 @@ import { useTell } from '../useTell';
 import { isGroup, mayStillChange, messageInShort } from '../words';
 import { mark, split, unfinished, type Change } from './marks';
 import { suggest, Suggestions, type Suggestion } from './Suggestions';
-import { useRecorder } from './useRecorder';
+import { player } from '../room/player';
+import { useRecorder } from '@/src/client/hooks/useRecorder';
 import { VoiceLine } from './VoiceLine';
 import styles from './WriteLine.module.css';
 
@@ -43,6 +44,8 @@ function Closed({ chat, guest }: { chat: ChatRow; guest: boolean }) {
 }
 
 /** The line everything is written in. Its words live in the store, as the draft of this chat. */
+const RECORDING = { maxSeconds: CHAT_LIMITS.voiceSeconds, before: () => player.stop() };
+
 export function WriteLine({ chat, insert }: { chat: ChatRow; insert: RefObject<((text: string) => void) | null> }) {
   const guest = useChats((state) => state.guest);
   return guest || !chat.canWrite ? <Closed chat={chat} guest={guest} /> : <Open chat={chat} insert={insert} />;
@@ -65,7 +68,7 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
   const [caret, setCaret] = useState<{ from: number; to: number } | null>(null);
   const [picked, setPicked] = useState(0);
   const [dismissed, setDismissed] = useState('');
-  const recorder = useRecorder(useCallback((message: string) => error(message, 6000), [error]));
+  const recorder = useRecorder(useCallback((message: string) => error(message, 6000), [error]), RECORDING);
   const [held, setHeld] = useState(false);
   const [slide, setSlide] = useState(0);
   const hold = useRef<{ x: number; at: number } | null>(null);

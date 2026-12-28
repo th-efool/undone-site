@@ -51,35 +51,28 @@
   transform: scale(0.95);
 }
 
-.toolButtonDisabled {
+.toolButton[data-on] {
+  background: #f5f1ea;
+  color: #08090c;
+}
+
+.toolButton[data-on]:hover:not(:disabled) {
+  background: #ffffff;
+  color: #08090c;
+}
+
+.toolButton[aria-busy] {
   opacity: 0.45;
-  cursor: not-allowed;
-  color: #64748B;
+  cursor: progress;
 }
 
-.toolButtonDisabled:hover {
-  background: transparent;
-  transform: none;
+.toolButton:focus-visible {
+  outline: 2px solid #f5f1ea;
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
-.toolButtonBookmarked {
-  color: #5430FF !important;
-}
-
-.toolButtonBookmarked svg {
-  fill: #5430FF;
-  stroke: #5430FF;
-}
-
-.tooltipAnchor {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  outline: none;
-}
-
-.tooltipAnchor[data-tooltip]::after {
+.toolButton[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   right: calc(100% + 12px);
@@ -99,8 +92,8 @@
   z-index: 100;
 }
 
-.tooltipAnchor[data-tooltip]:hover::after,
-.tooltipAnchor[data-tooltip]:focus-visible::after {
+.toolButton[data-tooltip]:hover::after,
+.toolButton[data-tooltip]:focus-visible::after {
   opacity: 1;
 }
 
