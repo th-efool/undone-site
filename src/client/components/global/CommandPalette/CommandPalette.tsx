@@ -90,6 +90,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         action: () => navigate('/notes'),
       },
       {
+        id: 'go-settings',
+        title: 'Plans, Family & Notes MCP',
+        subtitle: 'Manage subscription, family seats, and MCP keys',
+        icon: <FileText size={16} />,
+        category: 'action',
+        action: () => navigate('/settings/plans'),
+      },
+      {
         id: 'create-cohort',
         title: 'Create New Cohort',
         subtitle: 'Start a new learning journey',

@@ -173,6 +173,7 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
             <span className={styles.acts}>
               <button type="button" className={button.button} onClick={() => setOpen({ kind: 'outfit' })}><Shirt aria-hidden="true" />Change outfit</button>
               <button type="button" className={button.button} data-kind="soft" onClick={() => setOpen({ kind: 'privacy' })}><Eye aria-hidden="true" />Who sees what</button>
+              <button type="button" className={button.button} data-kind="soft" onClick={() => router.push('/settings/plans')}>Plan &amp; MCP</button>
               <button type="button" className={button.button} data-kind="soft" data-round aria-label="Share my page" onClick={() => void link()}><Share aria-hidden="true" /></button>
             </span>
           )}

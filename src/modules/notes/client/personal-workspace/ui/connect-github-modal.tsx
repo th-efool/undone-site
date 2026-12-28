@@ -3,6 +3,7 @@
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import { describeConnectError, openGitHubConnectPopup } from '../github/connect-popup';
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   Lock,
   Loader2,
@@ -403,6 +404,12 @@ export function ConnectGitHubModal({
                   </button>
                 ) : null}
 
+                <Link
+                  href="/settings/plans?tab=mcp"
+                  className="px-3 py-2 text-[13px] font-medium text-[#38bdf8] hover:underline"
+                >
+                  Connect AI (MCP)
+                </Link>
                 <button
                   type="button"
                   onClick={onClose}

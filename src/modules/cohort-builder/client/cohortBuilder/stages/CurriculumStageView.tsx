@@ -46,12 +46,14 @@ export interface EvidenceDrawerProps {
   sourceChunkIds: string[];
   chunkMap: Map<string, CohortChunk>;
   sourceMap: Map<string, CohortSource>;
+  chunkMetrics?: CohortWorkspace['chunkMetrics'];
 }
 
 export const EvidenceDrawer = memo(function EvidenceDrawer({
   sourceChunkIds,
   chunkMap,
   sourceMap,
+  chunkMetrics,
 }: EvidenceDrawerProps) {
   const [isOpen, setIsOpen] = useState(() => typeof process !== 'undefined' && process.env.NODE_ENV === 'test');
 
@@ -91,16 +93,20 @@ export const EvidenceDrawer = memo(function EvidenceDrawer({
             ? ` · ${Array.from(new Set(fileLoc.map((l) => (l.startLine && l.endLine ? `${l.filePath} lines ${l.startLine}–${l.endLine}` : l.filePath)).filter(Boolean))).join(', ')}`
             : '';
           const sourceLink = source?.provenance?.finalUrl ?? source?.provenance?.repoUrl;
+          const cm = chunkMetrics?.[chunkId];
 
           return (
             <blockquote key={chunkId} className={styles.evidenceBlockquote}>
               {chunk ? (
                 <>
                   <cite className={styles.evidenceCite}>
-                    From: {source?.label ?? 'your sources'}
+                    From: {cm?.customTitle || source?.label || 'your sources'}
                     {pages?.length ? ` · page ${pages.join(', ')}` : ''}
                     {timestamps}
                     {fileCitations}
+                    {cm?.rating !== undefined ? ` · ★ ${cm.rating.toFixed(1)}/5` : ''}
+                    {cm?.isKeyConcept ? ' · Key concept' : ''}
+                    {cm?.dimensions && Object.keys(cm.dimensions).length > 0 ? ` · ${Object.keys(cm.dimensions).length}D tuned` : ''}
                     {sourceLink && (
                       <>
                         {' · '}
@@ -128,6 +134,7 @@ export interface LessonItemProps {
   lessonNumber: number;
   chunkMap: Map<string, CohortChunk>;
   sourceMap: Map<string, CohortSource>;
+  chunkMetrics?: CohortWorkspace['chunkMetrics'];
   onEdit: (lesson: CohortLesson) => void;
   onSelectLessonForChat?: (attached: { entity: EntityRef; label: string }) => void;
 }
@@ -137,6 +144,7 @@ export const LessonItem = memo(function LessonItem({
   lessonNumber,
   chunkMap,
   sourceMap,
+  chunkMetrics,
   onEdit,
   onSelectLessonForChat,
 }: LessonItemProps) {
@@ -162,6 +170,15 @@ export const LessonItem = memo(function LessonItem({
       <span>{lessonNumber}</span>
       <div>
         <strong>{lesson.title}</strong>
+        {lesson.metrics && (
+          <p className={styles.intentText}>
+            {lesson.metrics.rating !== undefined ? `★ ${lesson.metrics.rating.toFixed(1)}/5` : ''}
+            {lesson.metrics.estimatedMinutes !== undefined ? `${lesson.metrics.rating !== undefined ? ' · ' : ''}~${lesson.metrics.estimatedMinutes} min` : ''}
+            {lesson.metrics.dimensions && Object.keys(lesson.metrics.dimensions).length > 0
+              ? `${lesson.metrics.rating !== undefined || lesson.metrics.estimatedMinutes !== undefined ? ' · ' : ''}${Object.keys(lesson.metrics.dimensions).length}D metrics tuned`
+              : ''}
+          </p>
+        )}
         <p>{lesson.objective}</p>
         {lesson.evidenceStatus === 'orphaned' && (
           <p role="alert" className={styles.alertBox}>
@@ -184,6 +201,7 @@ export const LessonItem = memo(function LessonItem({
             sourceChunkIds={lesson.sourceChunkIds}
             chunkMap={chunkMap}
             sourceMap={sourceMap}
+            chunkMetrics={chunkMetrics}
           />
         )}
       </div>
@@ -665,6 +683,7 @@ export function CurriculumStageView({
                     lessonNumber={seasonOffsets[seasonIndex] + lessonIndex + 1}
                     chunkMap={chunkMap}
                     sourceMap={sourceMap}
+                    chunkMetrics={workspace.chunkMetrics}
                     onEdit={handleEditLesson}
                     onSelectLessonForChat={onSelectLessonForChat}
                   />

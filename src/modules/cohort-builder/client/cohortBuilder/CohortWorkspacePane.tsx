@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, AlertCircle, Loader2 } from 'lucide-react';
+import { Check, AlertCircle, Cpu, Loader2 } from 'lucide-react';
+import { CohortMcpDialog } from './components/CohortMcpDialog';
 import {
   useWorkspaceView,
   useDispatchAction,
@@ -111,6 +112,7 @@ function InnerCohortWorkspacePane({
   const dispatchAction = useDispatchAction<CohortAction>();
 
   const [inspectedStage, setInspectedStage] = useState<Stage | null>(null);
+  const [mcpDialogOpen, setMcpDialogOpen] = useState(false);
 
   const viewModel = workspace ? deriveCreationViewModel(workspace, inspectedStage, drafts) : null;
   const violations = viewModel && !viewModel.invariants.valid ? viewModel.invariants.violations.join(', ') : '';
@@ -233,8 +235,22 @@ function InnerCohortWorkspacePane({
               );
             })}
           </ol>
+          <button
+            type="button"
+            className={styles.resetStageBtn}
+            onClick={() => setMcpDialogOpen(true)}
+            title="Edit cohort metrics, descriptions, and settings with your local AI (MCP)"
+          >
+            <Cpu size={13} aria-hidden="true" /> AI / MCP
+          </button>
         </div>
       )}
+      <CohortMcpDialog
+        open={mcpDialogOpen}
+        workspaceId={workspaceId}
+        revision={interactionState?.revision}
+        onClose={() => setMcpDialogOpen(false)}
+      />
 
       {!hideStepper && inspectedStage && (
         <div

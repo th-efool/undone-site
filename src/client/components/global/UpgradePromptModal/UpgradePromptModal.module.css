@@ -1,0 +1,47 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 9, 12, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  background: #17171a;
+  color: #f5f1ea;
+  border: 1px solid rgba(245, 241, 234, 0.12);
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.primary {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #f5f1ea;
+  color: #08090c;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.secondary {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 241, 234, 0.22);
+  background: transparent;
+  color: #f5f1ea;
+  cursor: pointer;
+}
