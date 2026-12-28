@@ -15,7 +15,6 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
 
-- 2026-12-25: New server side of messages (`/api/chat/**`): requests, groups with links, polls, voice, files, search, scheduled messages, polling sync. Dev chats in `prisma/seedChat.ts`. Run `messaging-chat.sql` before a deploy.
 - 2026-12-25: Body doubling lives in `/social` (`social/shared/today`, `cards-ui`): today’s photo, a clock with friends, cards in chats, and a pill with my clock on every other page. `/body-doubling` leads there; one menu entry, Social. The friend in the player corner is gone.
 - 2026-12-25: Old message pages and their routes are gone (`/api/{conversations,messages,attachments,community,blocks,reports}`). `/api/channels/[id]/messages` serves study rooms only, and only study rooms open the live connection. Changing my name or photo updates the menu at once.
 - 2026-12-26: Home: cohorts have Active, Paused and Finished tabs with lesson progress; idea suggestions are gone. "Balanced" saves. A sign-in whose account is missing from the database moves to today's guest or is signed out (`auth/liveAccount.ts`).
@@ -45,3 +44,4 @@
 - 2026-12-28: `packages/canvas` (`@undone/canvas`, MIT): framework-free canvas engine (typed objects, invertible ops, undo, spatial index, validation, Excalidraw import) to replace Excalidraw. Not used by the app yet; plan `plans/notes-sync/2026-12-28-undone-canvas-handoff.md`.
 - 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
+- 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
