@@ -17,5 +17,11 @@ export {
   type ExtractedFlashcard,
   type ExtractedBacklink,
 } from './NotesCanvas/learningBlocks';
+export {
+  extractSelectionContext,
+  buildSynthesisOps,
+  type SelectionContext,
+  type AiSynthesisPayload,
+} from './NotesCanvas/aiSynthesis';
 export { sceneToCanvasDoc, canvasDocToScene } from './NotesCanvas/sceneBridge';
 export type { CanvasSceneData, CanvasState, CanvasDocument, CanvasStatus, GridSettingsConfig } from './types';
