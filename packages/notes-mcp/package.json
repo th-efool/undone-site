@@ -19,6 +19,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "dependencies": {
     "@undone/canvas": "file:../canvas",
     "zod": "^4.4.3"
@@ -26,5 +31,8 @@
   "devDependencies": {
     "@types/node": "^20",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

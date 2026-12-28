@@ -7,6 +7,7 @@ import {
   resolveEntitlementsForUserId,
 } from '@/src/server/infrastructure/entitlements/resolver';
 import { isFamilyPlanTier } from '@/src/shared/entitlements';
+import { sendTransactionalEmail } from '@/src/server/infrastructure/email/mailer';
 
 export class FamilyError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -138,11 +139,20 @@ export async function createFamilyInvite(ownerId: string, email: string, originU
     });
   });
 
+  const inviteUrl = `${originUrl}/settings/family/accept?token=${encodeURIComponent(rawToken)}`;
+  const emailResult = await sendTransactionalEmail({
+    to: cleanEmail,
+    subject: "You're invited to an Undone Family Plan",
+    text: `You've been invited to join an Undone Family Plan. Accept your invite here: ${inviteUrl}`,
+    html: `<p>You've been invited to join an Undone Family Plan.</p><p><a href="${inviteUrl}">Accept your invite</a></p>`,
+  });
+
   return {
     id: invite.id,
     email: invite.email,
     expiresAt: invite.expiresAt.toISOString(),
-    inviteUrl: `${originUrl}/settings/family/accept?token=${encodeURIComponent(rawToken)}`,
+    inviteUrl,
+    emailSent: emailResult.sent,
   };
 }
 

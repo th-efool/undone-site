@@ -10,6 +10,7 @@ import type { BackgroundId } from '../types';
 import { createRoom } from '../utils/createRoom';
 import { parseTags } from '../utils/parseTags';
 import { STUDY_ROOM_LIMITS, type RoomListing } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { openUpgradePrompt } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
 import { Sheet } from './Sheet';
 import ui from './ui.module.css';
 import styles from './CreateRoomModal.module.css';
@@ -92,6 +93,13 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
       onRoomCreated?.(room);
       if (publishImmediately && room.slug) router.push(`/studyroom/${room.slug}`);
     } catch (err: unknown) {
+      const e = err as { code?: string; status?: number; message?: string };
+      if (e?.status === 403 || e?.status === 429) {
+        openUpgradePrompt({
+          code: e.code,
+          message: e.message || 'Upgrade your Undone plan to create more study rooms.',
+        });
+      }
       setErrorMessage(err instanceof Error ? err.message : 'Could not create the room.');
       setIsSubmitting(false);
     }

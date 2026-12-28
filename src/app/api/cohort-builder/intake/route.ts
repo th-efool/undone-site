@@ -47,14 +47,21 @@ export async function POST(request: Request) {
   const ent = await resolveEntitlementsForUserId(ownerId);
   const intakeLimit = ent.limits.cohortIntakesPer30Days;
   if (intakeLimit <= 0) {
-    return reply({ code: 'UPGRADE_REQUIRED', error: 'Sign in with a personal account to create cohorts.', upgradeUrl: '/settings?tab=billing' }, 403);
+    return reply(
+      {
+        code: ent.guest ? 'GUEST_RESTRICTED' : 'UPGRADE_REQUIRED',
+        error: 'Sign in with a personal account to create cohorts.',
+        upgradeUrl: '/settings/plans?tab=billing',
+      },
+      403,
+    );
   }
   if (!(await countTry('tier-cohort-intake-30d', ownerId, intakeLimit, 30 * 24 * 60))) {
     return reply(
       {
         code: 'TIER_QUOTA_EXCEEDED',
         error: `Your ${ent.limits.label} plan includes ${intakeLimit} cohort builds per 30 days. Upgrade for more.`,
-        upgradeUrl: '/settings?tab=billing',
+        upgradeUrl: '/settings/plans?tab=billing',
       },
       429,
     );
@@ -99,14 +106,14 @@ export async function POST(request: Request) {
       logger.error('Dispatch failed after intake commit', dispatchError));
     return reply(accepted, 202);
   }
-  catch (error: any) {
+  catch (error: unknown) {
     const code = error instanceof Error ? error.message : '';
     logger.error('Failed to process cohort intake:', error);
     devLogger.recordIssue({
       severity: 'FATAL',
       component: 'CohortIntakeRoute',
       title: `Cohort intake error: ${code || 'Unknown error'}`,
-      details: error?.stack || String(error),
+      details: error instanceof Error ? error.stack || error.message : String(error),
       error: String(error),
     });
     if (code === 'IDEMPOTENCY_MISMATCH') return reply({ code }, 409);

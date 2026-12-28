@@ -4,6 +4,7 @@ import type { MySharing, SharedState } from '@/src/modules/notes/shared/sharing'
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import { ShareError, shareApi } from './api';
 import { drawPreview, prepare, shrink } from './content';
+import { openUpgradePrompt } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
 
 /** How long after the last change the shared note follows. */
 const AFTER = 10_000;
@@ -188,7 +189,17 @@ export class NoteSharing {
         if (!who.open && !who.cohorts?.length) return;
         const note = await this.workspace.getRepository().getNote<NoteRecord>(noteId);
         if (!state) {
-          state = await shareApi.start(noteId, note?.contentType === 'kanban' ? 'kanban' : 'canvas');
+          try {
+            state = await shareApi.start(noteId, note?.contentType === 'kanban' ? 'kanban' : 'canvas');
+          } catch (err) {
+            if (err instanceof ShareError && (err.status === 403 || err.status === 409)) {
+              openUpgradePrompt({
+                code: err.status === 403 ? 'UPGRADE_REQUIRED' : 'TIER_QUOTA_EXCEEDED',
+                message: err.message,
+              });
+            }
+            throw err;
+          }
           this.setNote(noteId, state);
         }
         await this.send(noteId, true);

@@ -1,13 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import styles from './UpgradePromptModal.module.css';
+
+export interface UpgradePromptDetail {
+  title?: string;
+  message: string;
+  code?: string;
+  upgradeHref?: string;
+}
+
+const UPGRADE_PROMPT_EVENT = 'undone:upgrade-prompt';
+
+export function openUpgradePrompt(detail: UpgradePromptDetail) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<UpgradePromptDetail>(UPGRADE_PROMPT_EVENT, { detail }));
+}
 
 interface UpgradePromptModalProps {
   open: boolean;
   title?: string;
   message: string;
+  ctaHref?: string;
+  ctaLabel?: string;
   onClose: () => void;
 }
 
@@ -15,6 +31,8 @@ export function UpgradePromptModal({
   open,
   title = 'Upgrade your Undone plan',
   message,
+  ctaHref = '/settings/plans?tab=billing',
+  ctaLabel = 'See Plans',
   onClose,
 }: UpgradePromptModalProps) {
   if (!open) return null;
@@ -35,11 +53,41 @@ export function UpgradePromptModal({
           <button type="button" className={styles.secondary} onClick={onClose}>
             Not now
           </button>
-          <Link href="/settings/plans?tab=billing" className={styles.primary} onClick={onClose}>
-            See Plans
+          <Link href={ctaHref} className={styles.primary} onClick={onClose}>
+            {ctaLabel}
           </Link>
         </div>
       </div>
     </div>
+  );
+}
+
+export function GlobalUpgradePromptHost() {
+  const [detail, setDetail] = useState<UpgradePromptDetail | null>(null);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const custom = event as CustomEvent<UpgradePromptDetail>;
+      if (custom.detail?.message) {
+        setDetail(custom.detail);
+      }
+    };
+    window.addEventListener(UPGRADE_PROMPT_EVENT, handler);
+    return () => window.removeEventListener(UPGRADE_PROMPT_EVENT, handler);
+  }, []);
+
+  const isGuest = detail?.code === 'GUEST_RESTRICTED';
+  const ctaHref = isGuest ? '/auth' : detail?.upgradeHref ?? '/settings/plans?tab=billing';
+  const ctaLabel = isGuest ? 'Sign in / Create account' : 'See Plans';
+
+  return (
+    <UpgradePromptModal
+      open={Boolean(detail)}
+      title={detail?.title}
+      message={detail?.message ?? ''}
+      ctaHref={ctaHref}
+      ctaLabel={ctaLabel}
+      onClose={() => setDetail(null)}
+    />
   );
 }

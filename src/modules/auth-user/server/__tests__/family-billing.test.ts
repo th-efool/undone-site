@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 
 import { FamilyError, acceptFamilyInvite, createFamilyInvite, removeFamilyMember } from '../family/family.service';
 
-const { mockTx, mockPrisma, mockResolve } = vi.hoisted(() => {
+const { mockTx, mockPrisma, mockResolve, mockSendEmail } = vi.hoisted(() => {
   const mockTx = {
     $queryRaw: vi.fn().mockResolvedValue([]),
     familyGroup: { findUnique: vi.fn(), create: vi.fn() },
@@ -18,10 +18,14 @@ const { mockTx, mockPrisma, mockResolve } = vi.hoisted(() => {
     familyMember: { deleteMany: vi.fn() },
   };
 
-  return { mockTx, mockPrisma, mockResolve: vi.fn() };
+  return { mockTx, mockPrisma, mockResolve: vi.fn(), mockSendEmail: vi.fn() };
 });
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: mockPrisma }));
+
+vi.mock('@/src/server/infrastructure/email/mailer', () => ({
+  sendTransactionalEmail: (...args: unknown[]) => mockSendEmail(...args),
+}));
 
 vi.mock('@/src/server/infrastructure/entitlements/resolver', () => ({
   resolveEntitlementsForUserId: (...args: unknown[]) => mockResolve(...args),
@@ -57,5 +61,26 @@ describe('family plan service', () => {
   it('prevents removing another member unless actor is family owner', async () => {
     mockPrisma.familyGroup.findFirst.mockResolvedValueOnce({ id: 'fam_1', ownerId: 'u_owner' });
     await expect(removeFamilyMember('u_member1', 'u_member2')).rejects.toThrow('Only the family owner');
+  });
+
+  it('returns emailSent: false when email is not configured and emailSent: true when sent', async () => {
+    mockResolve.mockResolvedValue({ ownTier: 'PRO_PLUS', effectiveTier: 'PRO_PLUS' });
+    mockTx.familyGroup.findUnique.mockResolvedValue({ id: 'fam_1', ownerId: 'u_owner', maxSeats: 6 });
+    mockTx.familyMember.count.mockResolvedValue(1);
+    mockTx.familyInvite.create.mockResolvedValue({
+      id: 'inv_1',
+      email: 'member@undone.dev',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+
+    mockSendEmail.mockResolvedValueOnce({ sent: false, provider: 'none' });
+    const unsent = await createFamilyInvite('u_owner', 'member@undone.dev', 'https://undone.one');
+    expect(unsent.emailSent).toBe(false);
+    expect(unsent.inviteUrl).toContain('/settings/family/accept?token=');
+
+    mockSendEmail.mockResolvedValueOnce({ sent: true, provider: 'resend' });
+    const sent = await createFamilyInvite('u_owner', 'member@undone.dev', 'https://undone.one');
+    expect(sent.emailSent).toBe(true);
+    expect(mockSendEmail).toHaveBeenCalledTimes(2);
   });
 });

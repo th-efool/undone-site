@@ -16,7 +16,15 @@ export async function createRoom(
     }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Could not create the room.');
+  if (!res.ok) {
+    const err = new Error(data.error || 'Could not create the room.') as Error & {
+      code?: string;
+      status?: number;
+    };
+    err.code = typeof data.code === 'string' ? data.code : undefined;
+    err.status = res.status;
+    throw err;
+  }
   return data as CreateRoomResponse;
 }
 

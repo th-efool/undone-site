@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   PLAN_CATALOG_ORDER,
@@ -68,10 +69,11 @@ export function SettingsScreen() {
 
   const [inviteEmail, setInviteEmail] = useState('');
   const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
+  const [lastInviteEmailSent, setLastInviteEmailSent] = useState<boolean | null>(null);
   const [familyNameDraft, setFamilyNameDraft] = useState('');
   const [mcpKeyName, setMcpKeyName] = useState('Antigravity / Claude Desktop');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [mcpClientPreset, setMcpClientPreset] = useState<'claude' | 'antigravity' | 'offline' | 'http'>('claude');
+  const [mcpClientPreset, setMcpClientPreset] = useState<'claude' | 'antigravity' | 'offline' | 'local_node' | 'http'>('claude');
 
   const loadAll = useCallback(async () => {
     const bRes = await fetch('/api/billing/status');
@@ -162,15 +164,17 @@ export function SettingsScreen() {
     setBusy(true);
     setError(null);
     setLastInviteUrl(null);
+    setLastInviteEmailSent(null);
     try {
       const res = await fetch('/api/family/invites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: inviteEmail }),
       });
-      const data = (await res.json()) as { inviteUrl?: string; error?: string };
+      const data = (await res.json()) as { inviteUrl?: string; emailSent?: boolean; error?: string };
       if (!res.ok) throw new Error(data.error || 'Invite failed.');
       setLastInviteUrl(data.inviteUrl ?? null);
+      setLastInviteEmailSent(Boolean(data.emailSent));
       setInviteEmail('');
       await loadAll();
     } catch (e) {
@@ -218,7 +222,20 @@ export function SettingsScreen() {
           null,
           2,
         )
-      : mcpClientPreset === 'http'
+      : mcpClientPreset === 'local_node'
+        ? JSON.stringify(
+            {
+              mcpServers: {
+                'undone-local-cli': {
+                  command: 'node',
+                  args: ['./packages/notes-mcp/dist/cli.js', '--key', sampleKey],
+                },
+              },
+            },
+            null,
+            2,
+          )
+        : mcpClientPreset === 'http'
         ? JSON.stringify(
             {
               mcpServers: {
@@ -246,6 +263,15 @@ export function SettingsScreen() {
 
   return (
     <main className={styles.page}>
+      <nav className={styles.topNav} aria-label="Settings navigation">
+        <Link href="/settings" className={styles.topNavLink}>
+          ← Back to Preferences
+        </Link>
+        <Link href="/home" className={styles.topNavLink}>
+          Home
+        </Link>
+      </nav>
+
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Account, Plans & Notes MCP</h1>
@@ -413,7 +439,11 @@ export function SettingsScreen() {
                   </form>
                   {lastInviteUrl && (
                     <div style={{ marginTop: 12 }}>
-                      <p>Share this one-time invite link:</p>
+                      <p>
+                        {lastInviteEmailSent
+                          ? 'Invite email sent! You can also share this one-time invite link:'
+                          : 'Share this one-time invite link:'}
+                      </p>
                       <pre className={styles.codeBlock}>{lastInviteUrl}</pre>
                     </div>
                   )}
@@ -521,11 +551,18 @@ export function SettingsScreen() {
               <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('offline')}>
                 Offline Local Folder (--dir, Free)
               </button>
+              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('local_node')}>
+                Local Repo CLI (Node, no npm needed)
+              </button>
               <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('http')}>
                 Hosted HTTP (Elite)
               </button>
             </div>
             <pre className={styles.codeBlock}>{configSnippet}</pre>
+            <p className={styles.subtitle} style={{ marginTop: 10 }}>
+              Tip: Combine local folder access and cloud sync with hybrid flags:{' '}
+              <code>--dir &lt;folder&gt; --key &lt;key&gt;</code>.
+            </p>
           </div>
         </section>
       )}

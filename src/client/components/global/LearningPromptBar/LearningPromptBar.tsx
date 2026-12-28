@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useId, useCallback, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -31,6 +32,7 @@ import {
   LinkRows,
   useComposerAttachments,
 } from '@/src/client/components/global/Composer';
+import { UpgradePromptModal } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
 import styles from './LearningPromptBar.module.css';
 
 function useSafeRouter() {
@@ -171,6 +173,7 @@ export const LearningPromptBar = React.memo(
     /** Text from an older draft format (`draft.source`); shown so it is never silently lost. */
     const [sourceText, setSourceText] = useState('');
     const [intakeError, setIntakeError] = useState<IntakeAlert | null>(null);
+    const [upgradePrompt, setUpgradePrompt] = useState<{ title?: string; message: string; code?: string } | null>(null);
     const [droppedLabels, setDroppedLabels] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [showTemplates, setShowTemplates] = useState(false);
@@ -413,6 +416,16 @@ export const LearningPromptBar = React.memo(
           return;
         }
         if (result.code === 'SESSION_CHANGED' || result.code === 'UNAUTHORIZED') statusRequest.current = null;
+        if (
+          result.code === 'GUEST_RESTRICTED' ||
+          result.code === 'UPGRADE_REQUIRED' ||
+          result.code === 'TIER_QUOTA_EXCEEDED'
+        ) {
+          setUpgradePrompt({
+            code: result.code,
+            message: result.message || describeIntakeError(result.code).message,
+          });
+        }
         fail({ message: result.message, retryable: result.retryable });
       } catch {
         fail(describeIntakeError('INTAKE_UNAVAILABLE'));
@@ -733,7 +746,7 @@ export const LearningPromptBar = React.memo(
           <div className={styles.intakeNotice} role="status">
             <span>
               Creating new cohorts is paused right now. Your words are saved here.{' '}
-              <a href="/explore" className={styles.intakeNoticeLink}>Browse cohorts</a>
+              <Link href="/explore" className={styles.intakeNoticeLink}>Browse cohorts</Link>
             </span>
           </div>
         )}
@@ -786,6 +799,15 @@ export const LearningPromptBar = React.memo(
             </button>
           </p>
         )}
+
+        <UpgradePromptModal
+          open={Boolean(upgradePrompt)}
+          title={upgradePrompt?.title}
+          message={upgradePrompt?.message ?? ''}
+          ctaHref={upgradePrompt?.code === 'GUEST_RESTRICTED' ? '/auth' : '/settings/plans?tab=billing'}
+          ctaLabel={upgradePrompt?.code === 'GUEST_RESTRICTED' ? 'Sign in / Create account' : 'See Plans'}
+          onClose={() => setUpgradePrompt(null)}
+        />
       </div>
     );
   },

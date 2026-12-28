@@ -5,6 +5,7 @@ import { useDispatchAction, useInteractionState } from '@/src/client/interaction
 import type { CohortAction, CohortSource, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { formatYoutubeTimestamp } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
 import { INTAKE_LIMITS, describeIntakeError, formatBytes, intakeCodeForStatus } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
+import { openUpgradePrompt } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
 import styles from './CohortBuilder.module.css';
 import { CohortDraftProvider, useCohortDrafts } from './draft-context';
 
@@ -53,7 +54,14 @@ export const PdfConnectorCard = memo(function PdfConnectorCard({
       });
       if (!response.ok) {
         const result = await response.json().catch(() => null);
-        throw new Error(typeof result?.code === 'string' ? result.code : intakeCodeForStatus(response.status));
+        const code = typeof result?.code === 'string' ? result.code : intakeCodeForStatus(response.status);
+        if (code === 'GUEST_RESTRICTED' || code === 'UPGRADE_REQUIRED' || code === 'TIER_QUOTA_EXCEEDED') {
+          openUpgradePrompt({
+            code,
+            message: typeof result?.error === 'string' && result.error ? result.error : describeIntakeError(code).message,
+          });
+        }
+        throw new Error(code);
       }
       ticket.current = null;
       setFile(null);

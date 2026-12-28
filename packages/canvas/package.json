@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "description": "A local-first infinite canvas engine: typed objects, invertible ops, undo/redo, spatial index. Framework-free core.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",

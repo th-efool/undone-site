@@ -6,6 +6,27 @@
   color: var(--foreground, #17171a);
 }
 
+.topNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.topNavLink {
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.78;
+  text-decoration: none;
+}
+
+.topNavLink:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
