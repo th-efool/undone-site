@@ -7,6 +7,7 @@ import {
   type ArchivePage, type MySharing, type NoteKind, type SentContent, type SharedBody, type SharedHead, type SharedNoteView, type SharedOwner, type SharedState, type contentSchema,
 } from '@/src/modules/notes/shared/sharing';
 import type { z } from 'zod';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { tell } from '@/src/modules/social/server/people';
 import { contents } from './contents';
 
@@ -96,9 +97,11 @@ export async function mySharing(me: Reader): Promise<MySharing> {
 /** Gives a note its address. Nobody else can read it before `setAudience`. */
 export async function startSharing(me: Reader, { noteId, kind }: { noteId: string; kind: NoteKind }): Promise<SharedState> {
   await sweep(me);
+  const ent = await resolveEntitlementsForUserId(me.id);
+  const maxShared = Math.min(SHARE_LIMITS.notes, ent.limits.maxSharedNotes);
   const mine = { ownerId_noteId: { ownerId: me.id, noteId } };
-  if (!(await prisma.sharedNote.findUnique({ where: mine, select: { id: true } })) && (await prisma.sharedNote.count({ where: { ownerId: me.id } })) >= SHARE_LIMITS.notes) {
-    throw new SharingError(`You can share up to ${SHARE_LIMITS.notes} notes.`, 409);
+  if (!(await prisma.sharedNote.findUnique({ where: mine, select: { id: true } })) && (await prisma.sharedNote.count({ where: { ownerId: me.id } })) >= maxShared) {
+    throw new SharingError(`Your ${ent.limits.label} plan lets you share up to ${maxShared} notes. Upgrade for more.`, 409);
   }
   return toState(await prisma.sharedNote.upsert({ where: mine, create: { ownerId: me.id, noteId, kind, title: '' }, update: {}, include: stateInclude }));
 }

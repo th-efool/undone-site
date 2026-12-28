@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
 const fake = vi.hoisted(() => ({ owner: 'owner', accept: vi.fn().mockResolvedValue({ workspaceId: 'saved' }), dispatch: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/src/server/infrastructure/auth/getCreationOwner', () => ({
   getCreationOwner: async () => fake.owner,

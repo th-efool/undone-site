@@ -2,6 +2,8 @@ import { getCreationOwner } from '@/src/server/infrastructure/auth/getCreationOw
 import { acceptPdfUpload } from '@/src/server/infrastructure/db/postgres/cohort-pdf-upload';
 import { PDF_SOURCE_BYTES } from '@/src/modules/cohort-builder/server/cohort-builder/source-policy';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 import { z } from 'zod';
 import { after } from 'next/server';
 export const dynamic = 'force-dynamic';
@@ -14,6 +16,11 @@ export async function POST(request:Request,{ params }:{ params:Promise<{workspac
   const { workspaceId } = await params;
   if (!z.uuid().safeParse(workspaceId).success) return reply({ code:'NOT_FOUND' },404);
   const ownerId = await getCreationOwner(); if (!ownerId) return reply({ code:'UNAUTHORIZED' },401);
+  const ent = await resolveEntitlementsForUserId(ownerId);
+  const maxPdfBytes = Math.min(PDF_SOURCE_BYTES, ent.limits.maxPdfBytes);
+  if (maxPdfBytes <= 0 || !(await countTry('tier-pdf-daily', ownerId, ent.limits.pdfUploadsPerDay, 24 * 60))) {
+    return reply({ code:'TIER_QUOTA_EXCEEDED', upgradeUrl:'/settings?tab=billing' }, 429);
+  }
   if (request.headers.get('x-owner-id') !== ownerId) return reply({ code:'SESSION_CHANGED' },409);
   if (request.headers.get('content-type') !== 'application/pdf') return reply({ code:'INVALID_PDF_UPLOAD' },415);
   if (!/^\d+$/.test(request.headers.get('x-workspace-revision')??'')) return reply({code:'INVALID_PDF_UPLOAD'},400);
@@ -23,7 +30,7 @@ export async function POST(request:Request,{ params }:{ params:Promise<{workspac
   const chunks:Uint8Array[] = []; let count = 0;
   try {
     while (true) { const next = await reader.read(); if (next.done) break;
-      count += next.value.length; if (count > PDF_SOURCE_BYTES) { await reader.cancel(); return reply({ code:'PDF_SIZE_LIMIT' },413); } chunks.push(next.value); }
+      count += next.value.length; if (count > maxPdfBytes) { await reader.cancel(); return reply({ code:'PDF_SIZE_LIMIT' },413); } chunks.push(next.value); }
     const result = await acceptPdfUpload(ownerId,{ workspaceId,
       requestId:request.headers.get('idempotency-key'), expectedRevision:Number(request.headers.get('x-workspace-revision')),
       label },Buffer.concat(chunks));

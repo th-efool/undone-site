@@ -3,6 +3,7 @@ import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import {
   type RoomRole,
   type RoomCapabilities,
@@ -504,9 +505,11 @@ export const studyroomPolicy = {
       },
     });
 
-    if (opening && openStandaloneCount >= STUDY_ROOM_LIMITS.MAX_OPEN_STANDALONE_PER_USER) {
+    const ent = await resolveEntitlementsForUserId(userId);
+    const maxOpenRooms = Math.min(STUDY_ROOM_LIMITS.MAX_OPEN_STANDALONE_PER_USER, ent.limits.studyRoomMaxOpenStandalone);
+    if (opening && openStandaloneCount >= maxOpenRooms) {
       throw new RoomQuotaExceededError(
-        `You have reached the limit of ${STUDY_ROOM_LIMITS.MAX_OPEN_STANDALONE_PER_USER} open standalone study rooms`
+        `Your ${ent.limits.label} plan allows up to ${maxOpenRooms} open standalone study rooms`
       );
     }
 
@@ -519,9 +522,10 @@ export const studyroomPolicy = {
       },
     });
 
-    if (recentCreationsCount >= STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER) {
+    const maxDailyRooms = Math.min(STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER, ent.limits.studyRoomCreationsPerDay);
+    if (recentCreationsCount >= maxDailyRooms) {
       throw new RoomQuotaExceededError(
-        `You have reached the daily creation quota of ${STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER} rooms per 24 hours`
+        `Your ${ent.limits.label} plan allows up to ${maxDailyRooms} study room creations per 24 hours`
       );
     }
   },

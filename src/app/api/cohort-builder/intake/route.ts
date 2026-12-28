@@ -2,6 +2,8 @@ import { getCreationOwner, resolveCreationOwner } from '@/src/server/infrastruct
 import { acceptCohortIntake } from '@/src/server/infrastructure/db/postgres/cohort-intake';
 import { cohortIntakeEnabled } from '@/src/modules/cohort-builder/shared/cohort-builder/intake';
 import { dispatchInteractionExecution } from '@/src/server/interaction-dispatch.runtime';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 import { devLogger } from '@/src/shared/lib/dev-logger';
 
 export const runtime = 'nodejs';
@@ -41,6 +43,21 @@ export async function POST(request: Request) {
   if (!cohortIntakeEnabled(ownerId, process.env)) {
     logger.warn(`Rejected intake POST: INTAKE_DISABLED for ownerId=${ownerId}`);
     return reply({ code: 'INTAKE_DISABLED' }, 403);
+  }
+  const ent = await resolveEntitlementsForUserId(ownerId);
+  const intakeLimit = ent.limits.cohortIntakesPer30Days;
+  if (intakeLimit <= 0) {
+    return reply({ code: 'UPGRADE_REQUIRED', error: 'Sign in with a personal account to create cohorts.', upgradeUrl: '/settings?tab=billing' }, 403);
+  }
+  if (!(await countTry('tier-cohort-intake-30d', ownerId, intakeLimit, 30 * 24 * 60))) {
+    return reply(
+      {
+        code: 'TIER_QUOTA_EXCEEDED',
+        error: `Your ${ent.limits.label} plan includes ${intakeLimit} cohort builds per 30 days. Upgrade for more.`,
+        upgradeUrl: '/settings?tab=billing',
+      },
+      429,
+    );
   }
   // Per-owner creation budget (idempotent retries count too). Fails open if the limiter store is down.
   try {

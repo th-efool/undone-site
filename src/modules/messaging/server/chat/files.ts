@@ -2,6 +2,7 @@ import 'server-only';
 import { Readable } from 'node:stream';
 import { after } from 'next/server';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { CHAT_LIMITS, type FilePart } from '@/src/modules/messaging/shared/chat';
 import { rateLimiterService } from '../messaging/rate-limiter.service';
 import { allows, chatsOf, enter, isOpen, mayWrite, type Me } from './access';
@@ -46,8 +47,11 @@ export async function receive(me: Me, chatId: string, { bytes, name, type, size,
   mayWrite(me, chat);
   if (!isOpen(chat)) throw new ChatError('Your first message can only be words.', 403);
   if (!allows(chat, 'media')) throw new ChatError('Only the people who run this group send files here.', 403);
+  const ent = await resolveEntitlementsForUserId(me.id);
+  const maxFileBytes = Math.min(CHAT_LIMITS.fileBytes, ent.limits.chatMaxFileBytes);
+  const maxDayBytes = Math.min(CHAT_LIMITS.dayBytes, ent.limits.chatDailyFileBytes);
   if (!size) throw new ChatError('That file is empty.');
-  if (size > CHAT_LIMITS.fileBytes) throw new ChatError(`Files can be up to ${CHAT_LIMITS.fileBytes / 1_000_000} MB.`, 413);
+  if (maxFileBytes <= 0 || size > maxFileBytes) throw new ChatError(`Your ${ent.limits.label} plan allows files up to ${Math.round(maxFileBytes / 1_000_000)} MB.`, 413);
   if (parts !== Math.ceil(size / PART_BYTES) || part >= parts || bytes.length !== (part < parts - 1 ? PART_BYTES : size - part * PART_BYTES)) throw new ChatError(FAILED);
 
   let id = upload;
@@ -55,7 +59,7 @@ export async function receive(me: Me, chatId: string, { bytes, name, type, size,
   if (part === 0) {
     await rateLimiterService.enforce(`chat:file:${me.id}`, 60, 60);
     const today = await prisma.chatAttachment.aggregate({ where: { uploaderId: me.id, createdAt: { gt: new Date(Date.now() - DAY) }, NOT: { storageKey: { contains: ':' } } }, _sum: { byteLength: true } });
-    if ((today._sum.byteLength ?? 0) + size > CHAT_LIMITS.dayBytes) throw new ChatError('That’s a lot of files for one day. Try again tomorrow.', 429);
+    if ((today._sum.byteLength ?? 0) + size > maxDayBytes) throw new ChatError(`Daily upload limit (${Math.round(maxDayBytes / 1_000_000)} MB) reached on your ${ent.limits.label} plan.`, 429);
     const known = kindOf(bytes, type);
     if (seconds !== undefined && !known?.startsWith('audio/')) throw new ChatError('That recording didn’t arrive. Try again.');
     key = newBlob();

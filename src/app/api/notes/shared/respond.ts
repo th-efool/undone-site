@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { notTooOften } from '@/src/app/api/people/respond';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { SharingError, type Reader } from '@/src/modules/notes/server/sharing/sharing';
 import { SocialError } from '@/src/modules/social/server/people';
 import { socialUser } from '@/src/modules/social/server/session';
@@ -36,7 +37,15 @@ export async function change(request: Request, limit: keyof typeof LIMITS, work:
   const me = await socialUser();
   if (!me) return fail('Sign in first.', 401);
   if (me.guest) return fail('Sign in with your own account first. Everybody shares this one.', 403);
-  return run(async () => { await notTooOften(me.id, LIMITS[limit]); return work(me); });
+  return run(async () => {
+    const ent = await resolveEntitlementsForUserId(me.id);
+    const tierLimit: readonly [string, number, number] =
+      limit === 'content'
+        ? ['notes-content', ent.limits.shareContentUpdatesPerHour, 3600]
+        : LIMITS[limit];
+    await notTooOften(me.id, tierLimit);
+    return work(me);
+  });
 }
 
 /** The bytes sent, never more than allowed, whatever the header says. */

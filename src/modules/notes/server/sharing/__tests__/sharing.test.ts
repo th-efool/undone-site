@@ -3,8 +3,31 @@ import type { PGlite } from '@electric-sql/pglite';
 import { openDatabase, somePeople, type People } from '@/src/modules/messaging/server/chat/__tests__/database';
 
 type Stored = { version: number; editedAt: Date; body: string; preview: Buffer | null; previewType: string | null };
-const store = vi.hoisted(() => ({ notes: new Map<string, unknown>(), pictures: new Map<string, { type: string; bytes: Buffer }>() }));
+import type { EffectiveTier } from '@/src/shared/entitlements';
+const store = vi.hoisted(() => ({
+  tier: 'PRO' as EffectiveTier,
+  notes: new Map<string, unknown>(),
+  pictures: new Map<string, { type: string; bytes: Buffer }>(),
+}));
 vi.mock('server-only', () => ({}));
+vi.mock('@/src/server/infrastructure/entitlements/resolver', async () => {
+  const { getTierLimits } = await import('@/src/shared/entitlements');
+  return {
+    resolveEntitlementsForUserId: async (userId: string | null) => ({
+      userId,
+      guest: store.tier === 'GUEST',
+      ownTier: store.tier,
+      inheritedFromFamilyTier: null,
+      effectiveTier: store.tier,
+      limits: getTierLimits(store.tier),
+      familyId: null,
+      isFamilyOwner: false,
+      subscriptionStatus: 'ACTIVE',
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    }),
+  };
+});
 vi.mock('../contents', () => {
   const notes = store.notes as Map<string, Stored>;
   const contents = {
@@ -39,6 +62,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => lite.close());
 beforeEach(async () => {
+  store.tier = 'PRO';
   await prisma.cohort.deleteMany();
   store.notes.clear();
   store.pictures.clear();
@@ -203,4 +227,12 @@ it('still lets somebody who left a cohort take their note back', async () => {
   expect((await share.mySharing(people.maya)).cohorts).toEqual([{ id: 'club', title: 'Paper club', public: true }]);
   await prisma.cohort.update({ where: { id: 'club' }, data: { visibility: 'PRIVATE' } });
   expect((await share.mySharing(people.maya)).cohorts[0].public).toBe(false);
+});
+
+it('enforces the Free plan 3-shared-note cap for distinct notes', async () => {
+  store.tier = 'FREE';
+  await shared({ open: true }, 'free-1');
+  await shared({ open: true }, 'free-2');
+  await shared({ open: true }, 'free-3');
+  await expect(share.startSharing(people.maya, { noteId: 'free-4', kind: 'canvas' })).rejects.toMatchObject({ status: 409 });
 });

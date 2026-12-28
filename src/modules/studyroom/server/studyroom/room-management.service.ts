@@ -3,6 +3,7 @@ import { lockRooms, lockUser } from './room-access';
 import { randomUUID } from 'crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { inviteCodeMatches, studyroomPolicy, type RoomEntity } from './studyroom.policy';
 import { forgetRemovals, generateInviteCode, generateSecretSlug, normalizeListing } from './room-invite.service';
 import { emitRoomChange } from './room-change';
@@ -134,9 +135,11 @@ export const roomManagementService = {
       }
     }
 
-    if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
+    const ent = await resolveEntitlementsForUserId(userId);
+    const maxCap = Math.min(STUDY_ROOM_LIMITS.CAPACITY_MAX, Math.max(STUDY_ROOM_LIMITS.CAPACITY_MIN, ent.limits.studyRoomMaxCapacity));
+    if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > maxCap) {
       throw new RoomValidationError(
-        `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}`
+        `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${maxCap} on your ${ent.limits.label} plan`
       );
     }
 

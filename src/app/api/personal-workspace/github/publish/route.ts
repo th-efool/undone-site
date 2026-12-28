@@ -26,6 +26,8 @@ import {
   validateWorkspaceAssetDependencies,
 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import { getExtensionForMimeType } from '@/src/modules/notes/shared/personal-workspace/media';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 import {
   GitHubCredentialsUnavailableError,
   githubUnavailableResponse,
@@ -63,6 +65,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const user = await resolveAuthUser(req);
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const ent = await resolveEntitlementsForUserId(user.id);
+  if (!ent.limits.githubSyncAllowed) {
+    return NextResponse.json(
+      { ok: false, error: 'Sign in with a personal account to sync notes to GitHub.', code: 'GUEST_RESTRICTED' },
+      { status: 403 },
+    );
+  }
+  if (!(await countTry('tier-github-publish', user.id, ent.limits.githubPublishesPerHour, 60))) {
+    return NextResponse.json(
+      { ok: false, error: `GitHub publish rate limit (${ent.limits.githubPublishesPerHour}/hr) reached.`, code: 'TIER_QUOTA_EXCEEDED' },
+      { status: 429 },
+    );
   }
 
   let credentials: Awaited<ReturnType<typeof resolveCredentials>>;
@@ -117,8 +133,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       validateAssetRecord(asset, { isChunked: true });
       assetBytes += asset.byteLength;
     }
-    if (assetBytes > MAX_PUBLICATION_GROUP_BYTES) {
-      return NextResponse.json({ ok: false, error: 'Workspace assets exceed the supported publication size; local edits remain available.' }, { status: 413 });
+    const maxPublishBytes = Math.min(MAX_PUBLICATION_GROUP_BYTES, ent.limits.maxGithubPublishBytes);
+    if (assetBytes > maxPublishBytes) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Workspace assets exceed your ${ent.limits.label} plan limit (${Math.round(maxPublishBytes / 1024)} KB); local edits remain saved.`,
+          code: 'TIER_QUOTA_EXCEEDED',
+          upgradeUrl: '/settings?tab=billing',
+        },
+        { status: 413 },
+      );
     }
     // With no previous commit every referenced asset must be in this request.
     if (!body.expectedRemoteCommitSha) {

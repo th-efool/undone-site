@@ -38,9 +38,9 @@ export async function POST(req: NextRequest) {
     const { valid, error: badName, cleanHandle: cleanUsername } = validateUsername(wanted || `explorer_${randomBytes(4).toString('hex')}`);
     if (!valid) return NextResponse.json({ error: badName }, { status: 400 });
 
-    // A whole campus can share one address, so this is wide.
+    // Protect sign-up DB & abuse budget from anonymous burst traffic.
     const address = addressOf(req);
-    if (address && !(await countTry('register', address, 60))) {
+    if (address && !(await countTry('register', address, 10))) {
       return NextResponse.json({ error: 'Too many tries from here. Give it an hour.' }, { status: 429 });
     }
 
