@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { paintOrder } from '../core/order.js';
 import type { SpatialIndex } from '../core/spatial.js';
 import type { CanvasStore } from '../core/store.js';
@@ -62,6 +62,15 @@ function objectWrapperStyle(obj: CanvasObject): React.CSSProperties {
     pointerEvents: 'none',
     userSelect: 'none',
   };
+}
+
+function AutoFocusTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => ref.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <textarea ref={ref} {...props} />;
 }
 
 export const ObjectLayer: React.FC<ObjectLayerProps> = React.memo(function ObjectLayer({
@@ -380,10 +389,11 @@ export const ObjectLayer: React.FC<ObjectLayerProps> = React.memo(function Objec
           return (
             <div key={obj.id} data-object-id={obj.id} data-object-type="text" style={objectWrapperStyle(obj)}>
               {isEditing ? (
-                <textarea
+                <AutoFocusTextarea
                   autoFocus
                   defaultValue={obj.text}
                   onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
                   onBlur={(e) => {
                     store.apply([{ op: 'patch', id: obj.id, set: { text: e.currentTarget.value } }]);
                     onExitEdit();

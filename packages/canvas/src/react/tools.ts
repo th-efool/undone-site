@@ -102,6 +102,7 @@ export interface CanvasController {
   getState(): ViewState;
   getIndex(): SpatialIndex;
   subscribe(listener: (state: ViewState) => void): () => void;
+  reconnect(): void;
   destroy(): void;
   setCamera(cam: Camera): void;
   setTool(tool: ToolId): void;
@@ -220,19 +221,25 @@ export function createCanvasController(
     emit();
   };
 
-  const unsubStore = store.subscribe((change) => {
-    if (change.origin === 'load') {
-      indexDoc(change.doc, index);
-      setState({ selection: new Set(), editingId: null, hoveredId: null, marquee: null, snapGuides: [] });
-      return;
-    }
-    updateIndex(index, change.doc, change.ops);
-    const nextSel = new Set([...state.selection].filter((id) => Boolean(change.doc.objects[id])));
-    const editingId = state.editingId && change.doc.objects[state.editingId] ? state.editingId : null;
-    if (nextSel.size !== state.selection.size || editingId !== state.editingId) {
-      setState({ selection: nextSel, editingId });
-    }
-  });
+  let unsubStore: (() => void) | null = null;
+  const attachStore = () => {
+    if (unsubStore) return;
+    indexDoc(store.getDoc(), index);
+    unsubStore = store.subscribe((change) => {
+      if (change.origin === 'load') {
+        indexDoc(change.doc, index);
+        setState({ selection: new Set(), editingId: null, hoveredId: null, marquee: null, snapGuides: [] });
+        return;
+      }
+      updateIndex(index, change.doc, change.ops);
+      const nextSel = new Set([...state.selection].filter((id) => Boolean(change.doc.objects[id])));
+      const editingId = state.editingId && change.doc.objects[state.editingId] ? state.editingId : null;
+      if (nextSel.size !== state.selection.size || editingId !== state.editingId) {
+        setState({ selection: nextSel, editingId });
+      }
+    });
+  };
+  attachStore();
 
   const findFrameContaining = (doc: CanvasDoc, box: Box, excludeIds: ReadonlySet<Id>): Id | null => {
     const frames = paintOrder(doc).filter(
@@ -314,8 +321,12 @@ export function createCanvasController(
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    reconnect() {
+      attachStore();
+    },
     destroy() {
-      unsubStore();
+      unsubStore?.();
+      unsubStore = null;
       listeners.clear();
     },
 

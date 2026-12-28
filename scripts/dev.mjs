@@ -10,6 +10,10 @@ const projectRoot = path.resolve(__dirname, "..");
 const isWin = process.platform === "win32";
 
 // Ensure local packages are built before dev server starts
+if (!fs.existsSync(path.resolve(projectRoot, "packages/canvas/dist/index.js"))) {
+  console.log("[dev] Building @undone/canvas distribution...");
+  execSync("npm --prefix packages/canvas run build", { cwd: projectRoot, stdio: "inherit" });
+}
 if (!fs.existsSync(path.resolve(projectRoot, "packages/notes-board/dist/index.js"))) {
   console.log("[dev] Building @undone/notes-board distribution...");
   execSync("npm --prefix packages/notes-board run build", { cwd: projectRoot, stdio: "inherit" });

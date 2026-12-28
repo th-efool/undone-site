@@ -85,6 +85,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
   const rightDragMovedRef = useRef(false);
   const activeTouchesRef = useRef<Map<number, Vec>>(new Map());
   const lastMouseRef = useRef<Vec>({ x: 400, y: 300 });
+  const justEnteredEditRef = useRef(false);
 
   const controller = useMemo(
     () => createCanvasController(store, { readOnly }),
@@ -95,7 +96,10 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
     controller.setReadOnly(readOnly);
   }, [controller, readOnly]);
 
-  useEffect(() => () => controller.destroy(), [controller]);
+  useEffect(() => {
+    controller.reconnect();
+    return () => controller.destroy();
+  }, [controller]);
 
   const [view, setView] = useState<ViewState>(() => controller.getState());
   useEffect(() => {
@@ -269,7 +273,11 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = containerRef.current;
     if (!el) return;
-    el.focus({ preventScroll: true });
+    const prevTool = controller.getState().tool;
+    const prevEditing = controller.getState().editingId;
+    if (prevTool !== 'text' && !prevEditing) {
+      el.focus({ preventScroll: true });
+    }
     const rect = el.getBoundingClientRect();
     const screenPt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     lastMouseRef.current = screenPt;
@@ -293,6 +301,9 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
         button: e.button,
       }),
     );
+    if (prevTool === 'text' && controller.getState().editingId) {
+      justEnteredEditRef.current = true;
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -463,6 +474,12 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
       data-canvas-root="true"
       className={className}
       onPointerDown={handlePointerDown}
+      onMouseDown={(e) => {
+        if (justEnteredEditRef.current) {
+          justEnteredEditRef.current = false;
+          e.preventDefault();
+        }
+      }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onDoubleClick={handleDoubleClick}
