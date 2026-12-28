@@ -597,6 +597,7 @@ export class LocalWorkspace {
   async saveCanvasScene(
     noteId: string,
     scene: {
+      doc?: Record<string, unknown>;
       elements: unknown[];
       appState: unknown;
       files?: Record<string, unknown>;

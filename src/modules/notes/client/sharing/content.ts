@@ -142,7 +142,7 @@ async function drawDrawing(body: Extract<Body, { kind: 'canvas' }>, pictures: Ma
     appState: { viewBackgroundColor: '#ffffff', gridModeEnabled: false },
     files,
   });
-  const svg = exportToSvgString(doc, { padding: 16, background: false });
+  const svg = exportToSvgString(doc as Parameters<typeof exportToSvgString>[0], { padding: 16, background: false });
   const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
   try {

@@ -74,7 +74,7 @@ describe('Canvas v2 persistence & export integration', () => {
     expect(stored?.contentType).toBe('canvas');
     if (stored?.contentType === 'canvas') {
       expect(stored.canvasData.schemaVersion).toBe(2);
-      const storedDoc = stored.canvasData.doc as typeof doc;
+      const storedDoc = stored.canvasData.doc as unknown as typeof doc;
       expect(storedDoc.assets['a1']?.dataUrl).toBeUndefined();
       expect(storedDoc.assets['a1']?.hash).toBeTruthy();
     }
@@ -83,7 +83,7 @@ describe('Canvas v2 persistence & export integration', () => {
     const loaded = await canvasRepository.load('note-v2');
     expect(loaded).not.toBeNull();
     const deserialized = canvasAdapter.deserialize(loaded!.scene);
-    expect((deserialized?.doc as typeof doc).assets['a1']?.dataUrl).toBe(GIF);
+    expect(((deserialized?.doc as unknown as typeof doc).assets['a1'])?.dataUrl).toBe(GIF);
 
     const md = await noteToMarkdown(
       {
@@ -94,7 +94,11 @@ describe('Canvas v2 persistence & export integration', () => {
         order: 0,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      },
+        ownerId: null,
+        tags: [],
+        favorite: false,
+        archived: false,
+      } as never,
       userId,
     );
     expect(md).toContain('# V2 Title');
