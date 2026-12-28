@@ -18,16 +18,35 @@ export type SaveResult =
   | { ok: true; trimmed: true; droppedFileIds: string[]; reason: string }
   | { ok: false; error: string };
 
-type StoredDrawing = { elements?: Array<Record<string, unknown>>; assetHashes?: Record<string, string>; files?: Record<string, unknown> };
+type StoredDrawing = {
+  doc?: { objects?: Record<string, Record<string, unknown>>; assets?: Record<string, Record<string, unknown>> };
+  elements?: Array<Record<string, unknown>>;
+  assetHashes?: Record<string, string>;
+  files?: Record<string, unknown>;
+};
 
 /** The pictures of a stored drawing, by the file id its images use. The bytes lie under that id, or under their hash. */
 export async function storedPictures(repository: PersonalWorkspaceRepository, drawing: StoredDrawing): Promise<Map<string, AssetRecord>> {
   const found = new Map<string, AssetRecord>();
-  for (const { fileId, isDeleted } of drawing.elements ?? []) {
-    if (typeof fileId !== 'string' || isDeleted || found.has(fileId)) continue;
-    const hash = drawing.assetHashes?.[fileId] ?? (drawing.files?.[fileId] as { assetHash?: string } | undefined)?.assetHash;
+  const resolveAsset = async (fileId: string) => {
+    if (found.has(fileId)) return;
+    const docAsset = drawing.doc?.assets?.[fileId];
+    const hash =
+      drawing.assetHashes?.[fileId] ??
+      (typeof docAsset?.hash === 'string' ? docAsset.hash : undefined) ??
+      (drawing.files?.[fileId] as { assetHash?: string } | undefined)?.assetHash;
     const asset = (await repository.getAsset(fileId)) ?? (hash ? await repository.getAsset(hash) : null);
     if (asset) found.set(fileId, asset);
+  };
+
+  for (const { fileId, isDeleted } of drawing.elements ?? []) {
+    if (typeof fileId !== 'string' || isDeleted) continue;
+    await resolveAsset(fileId);
+  }
+  for (const obj of Object.values(drawing.doc?.objects ?? {})) {
+    if (obj?.type === 'media' && typeof obj.assetId === 'string' && obj.assetId) {
+      await resolveAsset(obj.assetId);
+    }
   }
   return found;
 }
@@ -151,10 +170,24 @@ export class CanvasRepository {
           if (rawCanvasData) {
             const repository = workspace.getRepository();
             const files: Record<string, unknown> = { ...(rawCanvasData.files || {}) };
-            for (const [fileId, asset] of await storedPictures(repository, rawCanvasData)) {
+            const pictures = await storedPictures(repository, rawCanvasData);
+            for (const [fileId, asset] of pictures) {
               files[fileId] = { id: fileId, mimeType: asset.mimeType, dataURL: dataUrl(asset), created: Date.parse(note.createdAt) || 0 };
             }
+
+            let rehydratedDoc = rawCanvasData.doc as { assets?: Record<string, Record<string, unknown>> } | undefined;
+            if (rehydratedDoc && typeof rehydratedDoc === 'object' && rehydratedDoc.assets) {
+              const nextAssets: Record<string, Record<string, unknown>> = { ...rehydratedDoc.assets };
+              for (const [assetId, asset] of pictures) {
+                if (nextAssets[assetId]) {
+                  nextAssets[assetId] = { ...nextAssets[assetId], dataUrl: dataUrl(asset), hash: asset.hash };
+                }
+              }
+              rehydratedDoc = { ...rehydratedDoc, assets: nextAssets };
+            }
+
             let rehydratedScene: CanvasSceneData = {
+              ...(rehydratedDoc && { doc: rehydratedDoc }),
               elements: rawCanvasData.elements || [],
               appState: rawCanvasData.appState || {},
               files,
@@ -169,6 +202,7 @@ export class CanvasRepository {
               (!note.updatedAt || buffer.lastKeystrokeAt > note.updatedAt)
             ) {
               rehydratedScene = {
+                ...(buffered.doc ? { doc: buffered.doc } : rehydratedDoc ? { doc: rehydratedDoc } : {}),
                 elements: buffered.elements,
                 appState: buffered.appState || rehydratedScene.appState,
                 files: { ...files, ...(buffered.files || {}) },

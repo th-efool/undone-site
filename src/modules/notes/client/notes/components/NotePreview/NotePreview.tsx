@@ -1,6 +1,8 @@
 'use client';
 
 import clsx from 'clsx';
+import { parseCanvasDoc } from '@undone/canvas/core';
+import { docToThumbnailSvg } from '@undone/canvas/blocks';
 import type { NoteDocument } from '../../models/notes.models';
 import styles from './NotePreview.module.css';
 
@@ -90,16 +92,23 @@ function BoardColumns({ note }: { note: NoteDocument }) {
 export function NotePreview({
   note,
   elements,
+  doc,
   className,
 }: {
   note: NoteDocument;
   elements: SceneElement[];
+  doc?: unknown;
   className?: string;
 }) {
+  const parsedV2 = doc ? parseCanvasDoc(doc) : null;
+  const v2Svg = parsedV2?.ok ? docToThumbnailSvg(parsedV2.doc) : '';
+
   return (
     <div className={clsx(styles.paper, className)} aria-hidden="true">
       {note.contentType === 'kanban' ? (
         <BoardColumns note={note} />
+      ) : v2Svg ? (
+        <div dangerouslySetInnerHTML={{ __html: v2Svg }} />
       ) : (
         elements.length > 0 && <CanvasDrawing elements={elements} />
       )}

@@ -114,20 +114,20 @@ export async function drawPreview({ body, pictures }: Prepared): Promise<string 
 
 async function drawDrawing(body: Extract<Body, { kind: 'canvas' }>, pictures: Map<string, AssetRecord>): Promise<HTMLCanvasElement | null> {
   if (!body.elements.length) return null;
-  const { exportToCanvas } = await import('@excalidraw/excalidraw');
+  const { fromExcalidraw } = await import('@undone/canvas/import-excalidraw');
+  const { exportToSvgString } = await import('@undone/canvas/react');
+
   const files: Record<string, unknown> = {};
   const add = (id: string, hash: string) => {
     const asset = pictures.get(hash);
     if (asset) files[id] = { id, mimeType: asset.mimeType, dataURL: `data:${asset.mimeType};base64,${asset.base64Data}`, created: 0 };
   };
   Object.entries(body.files).forEach(([id, hash]) => add(id, hash));
-  // Excalidraw does not draw a picture that is an element's link: hand it over as an image.
   const elements = await Promise.all(body.elements.map(async (element) => {
     const hash = element.type === 'embeddable' && pictureIn(element.link);
     const asset = hash && pictures.get(hash);
     if (!asset) return element;
     add(hash, hash);
-    // On the page it keeps its own shape inside its frame.
     const [wide, high] = await sizeOf(asset);
     const scale = Math.min(element.width / wide, element.height / high);
     const [width, height] = [wide * scale, high * scale];
@@ -136,10 +136,33 @@ async function drawDrawing(body: Extract<Body, { kind: 'canvas' }>, pictures: Ma
       type: 'image', fileId: hash, link: null, status: 'saved', scale: [1, 1], crop: null,
     };
   }));
-  return exportToCanvas({
-    elements: elements as never, files: files as never, maxWidthOrHeight: PREVIEW_SIDE, exportPadding: 16,
-    appState: { exportBackground: false, exportWithDarkMode: false, viewBackgroundColor: '#ffffff' },
+
+  const { doc } = fromExcalidraw({
+    elements,
+    appState: { viewBackgroundColor: '#ffffff', gridModeEnabled: false },
+    files,
   });
+  const svg = exportToSvgString(doc, { padding: 16, background: false });
+  const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const [wide, high] = natural(image);
+    const scale = Math.min(1, PREVIEW_SIDE / Math.max(wide, high));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(wide * scale));
+    canvas.height = Math.max(1, Math.round(high * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function drawBoard({ columns, cards }: Extract<Body, { kind: 'kanban' }>): HTMLCanvasElement | null {

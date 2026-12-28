@@ -83,6 +83,7 @@ export type NoteContentType = 'canvas' | 'kanban' | 'markdown';
 export type NotePermission = 'viewer' | 'editor' | 'owner';
 
 export interface CanvasNoteData {
+  doc?: Record<string, unknown>;
   elements: Array<Record<string, unknown>>;
   appState: Record<string, unknown>;
   assetFileIds?: string[];
@@ -91,6 +92,7 @@ export interface CanvasNoteData {
 }
 
 export const canvasNoteDataSchema = z.object({
+  doc: z.record(z.string(), z.unknown()).optional(),
   elements: z.array(z.record(z.string(), z.unknown())),
   appState: z.record(z.string(), z.unknown()),
   assetFileIds: z.array(z.string()).optional(),

@@ -8,6 +8,7 @@ export type CanvasDocument = {
 };
 
 export type CanvasSceneData = {
+  doc?: Record<string, unknown>;
   elements: readonly unknown[];
   appState: {
     viewBackgroundColor: string;

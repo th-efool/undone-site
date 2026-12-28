@@ -36,6 +36,7 @@ import {
   validateNotebookRecord,
   validateNoteRecord,
 } from '@/src/modules/notes/shared/personal-workspace/serialization';
+import { createAssetRecord, parseDataUrl } from '@/src/modules/notes/shared/personal-workspace/media';
 import type {
   NotesStateEntity,
   NotebookEntity,
@@ -608,7 +609,7 @@ export class LocalWorkspace {
   /** `saveCanvasScene` for callers that are inside `exclusively` already. */
   async writeCanvasScene(
     noteId: string,
-    scene: { elements: unknown[]; appState: unknown; files?: Record<string, unknown> },
+    scene: { doc?: Record<string, unknown>; elements: unknown[]; appState: unknown; files?: Record<string, unknown> },
     meta?: SceneMeta,
   ): Promise<LocalReceipt> {
     if (!noteId || noteId.trim() === '') {
@@ -660,6 +661,40 @@ export class LocalWorkspace {
       assetHashes[asset.id] = asset.hash;
       assetFileIds.push(asset.id);
     }
+
+    // Extract any inline dataUrl from v2 doc.assets and strip inline bytes before storing JSON
+    let cleanedDoc: Record<string, unknown> | undefined;
+    if (scene.doc && typeof scene.doc === 'object') {
+      const rawDoc = scene.doc as { assets?: Record<string, Record<string, unknown>>; objects?: Record<string, Record<string, unknown>> };
+      const rawDocAssets = rawDoc.assets && typeof rawDoc.assets === 'object' ? rawDoc.assets : {};
+      const nextDocAssets: Record<string, Record<string, unknown>> = {};
+      for (const [assetId, assetObj] of Object.entries(rawDocAssets)) {
+        if (!assetObj || typeof assetObj !== 'object') continue;
+        const inlineUrl = typeof assetObj.dataUrl === 'string' && assetObj.dataUrl.startsWith('data:') ? assetObj.dataUrl : null;
+        let hash = typeof assetObj.hash === 'string' ? assetObj.hash : assetHashes[assetId];
+        if (inlineUrl && !assetHashes[assetId]) {
+          const parsed = parseDataUrl(inlineUrl);
+          if (parsed) {
+            const rec = createAssetRecord(inlineUrl, parsed.mimeType);
+            assets.push({ ...rec, id: assetId });
+            hash = rec.hash;
+            assetHashes[assetId] = rec.hash;
+            assetFileIds.push(assetId);
+          }
+        }
+        const { dataUrl: _stripped, ...restAsset } = assetObj;
+        nextDocAssets[assetId] = hash ? { ...restAsset, hash } : restAsset;
+      }
+      if (rawDoc.objects && typeof rawDoc.objects === 'object') {
+        for (const obj of Object.values(rawDoc.objects)) {
+          if (obj?.type === 'media' && typeof obj.assetId === 'string' && obj.assetId) {
+            activeFileIds.add(obj.assetId);
+          }
+        }
+      }
+      cleanedDoc = { ...rawDoc, assets: nextDocAssets };
+    }
+
     // An image whose bytes did not come along keeps pointing at the ones already stored.
     for (const fileId of activeFileIds) {
       const stored = assetHashes[fileId] ? null : await this.repo.getAsset<AssetRecord>(fileId);
@@ -672,11 +707,12 @@ export class LocalWorkspace {
     const now = new Date().toISOString();
 
     const canvasData: CanvasNoteData = {
+      ...(cleanedDoc && { doc: cleanedDoc }),
       elements: rawElements,
       appState: sanitizeCanvasAppStateForStorage(scene.appState),
       assetFileIds,
       assetHashes,
-      schemaVersion: 1,
+      schemaVersion: cleanedDoc ? 2 : 1,
     };
 
     const targetNotebookId =

@@ -6,7 +6,6 @@ import type { SharedState } from '@/src/modules/notes/shared/sharing';
 
 const api = vi.hoisted(() => ({ mine: vi.fn(), start: vi.fn(), send: vi.fn(), sendPicture: vi.fn(), audience: vi.fn(), stop: vi.fn() }));
 vi.mock('../api', async (original) => ({ ...(await original<object>()), shareApi: api }));
-vi.mock('@excalidraw/excalidraw', () => ({ exportToCanvas: async () => null }));
 import { ShareError } from '../api';
 import { prepare } from '../content';
 import { NoteSharing } from '../noteSharing';

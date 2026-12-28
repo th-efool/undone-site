@@ -97,6 +97,7 @@ export function getCanvasSceneFingerprint(scene: CanvasSceneData | null | undefi
   const durableAppState = sanitizeCanvasAppState(scene.appState);
   const files = scene.files && typeof scene.files === 'object' ? scene.files : {};
   return JSON.stringify({
+    ...(scene.doc ? { doc: scene.doc } : {}),
     elements: activeElements,
     appState: durableAppState,
     files,
@@ -132,6 +133,7 @@ export const canvasAdapter = {
         const rawBg = appState.viewBackgroundColor;
         const viewBackgroundColor = (!rawBg || rawBg === '#ffffff') ? '#000000' : rawBg;
         return {
+          ...(parsed.doc && typeof parsed.doc === 'object' ? { doc: parsed.doc } : {}),
           elements: Array.isArray(parsed.elements) ? parsed.elements : [],
           appState: {
             ...appState,

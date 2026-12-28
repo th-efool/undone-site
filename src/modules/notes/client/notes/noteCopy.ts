@@ -1,3 +1,5 @@
+import { parseCanvasDoc } from '@undone/canvas/core';
+import { docToMarkdown } from '@undone/canvas/blocks';
 import { toKanbanNoteData } from './adapters/kanban.adapter';
 import type { NoteDocument } from './models/notes.models';
 import { canvasRepository } from './repositories/canvas.repository';
@@ -9,7 +11,15 @@ async function drawingToMarkdown(noteId: string, userId: string | null): Promise
   canvasRepository.setActiveUserId(userId ?? 'local-user');
   const doc = await canvasRepository.load(noteId);
   if (!doc) return [];
-  const items = ((JSON.parse(doc.scene).elements ?? []) as SceneItem[]).filter((item) => !item.isDeleted);
+  const parsed = JSON.parse(doc.scene) as { doc?: unknown; elements?: SceneItem[] };
+  if (parsed.doc) {
+    const v2 = parseCanvasDoc(parsed.doc);
+    if (v2.ok) {
+      const md = docToMarkdown(v2.doc, { includeMissingMediaNote: true });
+      return md ? [md] : [];
+    }
+  }
+  const items = ((parsed.elements ?? []) as SceneItem[]).filter((item) => !item.isDeleted);
   const words = [...items]
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .flatMap((item) => [item.originalText ?? item.text, item.link?.startsWith('http') ? item.link : null])
