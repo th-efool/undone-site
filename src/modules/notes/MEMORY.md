@@ -147,4 +147,4 @@
 - Two devices that only added or removed captures merge by themselves (`mergeNotes`); anything else is still a conflict for the person.
 - Pictures (`frame.ts`): a readable `<video>` is drawn; otherwise this tab is captured (`getDisplayMedia` + `restrictTo`, else `cropTo`); if neither works, the cover and the time are kept. Phones cannot capture a tab. The first tab picture asks the person, and the stream stays open until they leave the player.
 - Sync from the player: `client/personal-workspace/sync/run.ts`, also used by `WorkspaceSyncControl`.
-- Settings: `CaptureSettingsDialog`, opened from the notebook menu (desktop and phone) and from the lesson list in the player. Its example is drawn with the real rules.
+- Settings: `CaptureSettingsDialog`, opened from the notebook menu (desktop and phone) and from the lesson list in the player. Uses named presets (`shared/capture/looks.ts#lookOf`) and a live flat-layer sliding preview drawn with the real rules.

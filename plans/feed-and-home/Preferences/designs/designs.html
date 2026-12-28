@@ -1,0 +1,1600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undone — Soul Pass Preference &amp; Management Designs</title>
+<link rel="stylesheet" href="design.css">
+<style>
+  .canvas { display: grid; gap: 44px; padding: 36px; justify-items: start; }
+  .board { display: grid; gap: 12px; }
+  .tag { color: #8c887e; font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+  .stack { display: grid; gap: 22px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+<!-- 1. WARM PAPER SETTINGS HUB -->
+<section class="board" id="hub">
+  <span class="tag">1. Settings Hub — Warm storybook paper (/settings)</span>
+  <div class="hub paper" data-hub>
+    <nav class="hub-nav" aria-label="Settings sections">
+      <div class="hub-me">
+        <div class="hub-me-art"><img src="art/o-balloon.webp" alt=""></div>
+</div>
+
+</div>
+        <div><b>Maya Lin</b><small>12 pieces · Spark channel</small></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+      <button type="button" aria-selected="true" data-tab="feed">
+        <i class="dot" style="background:#ffb31a"></i>
+        <span>Feed &amp; channels<small>Steady · 25 min/day</small></span>
+      </button>
+      <button type="button" aria-selected="false" data-tab="home">
+        <i class="dot" style="background:#1f2a8f"></i>
+        <span>Home<small>Balloon hill · 3 cohorts</small></span>
+      </button>
+      <button type="button" aria-selected="false" data-tab="social">
+        <i class="dot" style="background:#2a5a41"></i>
+        <span>Social &amp; privacy<small>Followers · Gentle nudges</small></span>
+      </button>
+      <button type="button" aria-selected="false" data-tab="notifs">
+        <i class="dot" style="background:#b93822"></i>
+        <span>Notifications<small>Quiet after 22:00</small></span>
+      </button>
+      <button type="button" aria-selected="false" data-tab="notes">
+        <i class="dot" style="background:#6d5a38"></i>
+        <span>Notes<small>A note for each lesson</small></span>
+      </button>
+      <button type="button" aria-selected="false" data-tab="account">
+        <i class="dot" style="background:#4f5a78"></i>
+        <span>Study rooms &amp; Account<small>25/5 · Export &amp; delete</small></span>
+      </button>
+    </nav>
+
+    <div class="hub-body">
+      <header class="hub-head">
+        <div>
+          <h2 class="serif">Your space, <em>tuned.</em></h2>
+          <p>How your daily learning feed picks, paces, and orders pieces.</p>
+        </div>
+</div>
+
+</div>
+        <button type="button" class="round" aria-label="Close"><svg class="i" width="18" height="18" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </header>
+
+      <div class="hub-banner">
+        <div class="hub-banner-thumb"><img src="pictures/blackhole.jpg" alt=""></div>
+</div>
+
+</div>
+        <div>
+          <b>Up next in Spark · ~25 min lined up</b>
+          <small class="whisper" style="color:#ffd477;opacity:1">"What makes a neural net learn" + 2 more</small>
+        </div>
+</div>
+
+</div>
+        <button type="button" class="pill amber small">Tune visually</button>
+      </div>
+</div>
+
+</div>
+
+      <div class="hub-scroll">
+        <div class="hub-row">
+          <div class="label"><b>Active channel</b><small>Shapes curiosity vs depth across your feed</small></div>
+</div>
+
+</div>
+          <select class="paper-select"><option>Spark</option><option>Explore</option><option>Build</option><option>Deep Dive</option></select>
+        </div>
+</div>
+
+</div>
+        <div class="hub-row">
+          <div class="label"><b>Flow preset</b><small>How fast topics change inside a session</small></div>
+</div>
+
+</div>
+          <select class="paper-select"><option>Steady</option><option>Deep dive</option><option>Quick sampler</option><option>My own way</option></select>
+        </div>
+</div>
+
+</div>
+        <div class="hub-row">
+          <div class="label"><b>Daily goal</b><small>Gentle target for your hill climb</small></div>
+</div>
+
+</div>
+          <select class="paper-select"><option>25 min / day</option><option>10 min / day</option><option>45 min / day</option></select>
+        </div>
+</div>
+
+</div>
+        <label class="hub-row switch">
+          <span class="label"><b>Mix in readings &amp; audio</b><small>Pair essays and audio reflections with video</small></span>
+          <input type="checkbox" checked><i></i>
+        </label>
+        <label class="hub-row switch">
+          <span class="label"><b>Show “Why this?” whispers</b><small>One-line reason on every queued piece</small></span>
+          <input type="checkbox" checked><i></i>
+        </label>
+        <label class="hub-row switch">
+          <span class="label"><b>Quiet hours</b><small>Pause nudges and reminders from 22:00 to 07:00</small></span>
+          <input type="checkbox" checked><i></i>
+        </label>
+      </div>
+</div>
+
+</div>
+
+      <div class="stage-foot" style="border-top-color:var(--paper-line);color:var(--paper-quiet);padding-top:10px">
+        <span>Saves gently as you change things</span>
+        <span>Synced across your devices</span>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 2. CINEMA-DARK FEED & CHANNELS MANAGER -->
+<section class="board" id="feed">
+  <span class="tag">2. Feed &amp; Channels Manager — Cinema Session Deck + live rhythm (/play)</span>
+  <div class="feed-dialog" data-feed-demo>
+    <div class="feed-stage">
+      <div class="stage-top">
+        <span class="stage-badge"><i></i> <span data-feed-title>Up next in Spark · ~25 min</span></span>
+        <div class="rhythm-bar" aria-label="Session format mix">
+          <span class="rhythm-seg vid" data-seg-vid style="width:55%">Video</span>
+          <span class="rhythm-seg read" data-seg-read style="width:27%">Read</span>
+          <span class="rhythm-seg aud" data-seg-aud style="width:18%">Listen</span>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="deck">
+        <article class="hero-piece">
+          <img src="pictures/blackhole.jpg" alt="" data-hero-img>
+          <div class="hero-piece-body">
+            <span class="hero-meta" data-hero-meta>#1 · 4m video · Neural Networks</span>
+            <h3 data-hero-title>What makes a neural net learn</h3>
+            <p class="whisper" data-hero-why>“Because you lingered on Astronomy last night — a visual bridge.”</p>
+          </div>
+</div>
+
+</div>
+        </article>
+
+        <div class="deck-pair">
+          <article class="parchment-card">
+            <span class="parchment-kicker">Reading · 6 min</span>
+            <p class="parchment-quote">“Every gradient points uphill, yet small patient steps find the valley…”</p>
+            <div class="parchment-foot">
+              <b>Backpropagation in plain geometry</b>
+              <small>Linear Algebra · Next in your cohort</small>
+            </div>
+</div>
+
+</div>
+          </article>
+
+          <article class="audio-card">
+            <div class="audio-card-top">
+              <div class="audio-card-thumb"><img src="pictures/clip-dark.webp" alt=""></div>
+</div>
+
+</div>
+              <div>
+                <b style="font-size:13px">Why attention replaced recurrence</b>
+                <small style="display:block;font-size:11.5px;color:var(--quiet)">Transformers · 5m listen</small>
+              </div>
+</div>
+
+</div>
+            </div>
+</div>
+
+</div>
+            <div class="wave" aria-hidden="true">
+              <i style="height:8px"></i><i style="height:16px" class="hi"></i><i style="height:20px" class="hi"></i><i style="height:11px"></i><i style="height:18px"></i><i style="height:9px"></i><i style="height:15px" class="hi"></i><i style="height:21px" class="hi"></i><i style="height:12px"></i><i style="height:7px"></i><i style="height:14px"></i><i style="height:17px" class="hi"></i><i style="height:10px"></i><i style="height:6px"></i>
+            </div>
+</div>
+
+</div>
+            <small class="whisper" style="color:var(--soft)">“Spark curiosity pick · audio mode ready”</small>
+          </article>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="stage-foot">
+        <span>3 pieces lined up · ~15 min total</span>
+        <span>Adapts gently as you finish</span>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="feed-controls">
+      <h2 class="serif">How your feed <em>flows.</em></h2>
+      <div class="choices" role="radiogroup">
+        <button type="button" class="choice" aria-checked="true" data-preset="steady">
+          <span class="radio"></span>
+          <span><b>Steady</b><small>Balanced pace, sequential cohorts first</small></span>
+        </button>
+        <button type="button" class="choice" aria-checked="false" data-preset="deep">
+          <span class="radio"></span>
+          <span><b>Deep dive</b><small>Longer pieces, fewer topic switches</small></span>
+        </button>
+        <button type="button" class="choice" aria-checked="false" data-preset="quick">
+          <span class="radio"></span>
+          <span><b>Quick sampler</b><small>Short 2–4 min sparks across ideas</small></span>
+        </button>
+        <button type="button" class="choice" aria-checked="false" data-preset="custom">
+          <span class="radio"></span>
+          <span><b>My own way</b><small>Tune channels, topic weights &amp; formats</small></span>
+        </button>
+      </div>
+</div>
+
+</div>
+
+      <div class="feed-foot">
+        <label class="switch">
+          <span><b>Mix in readings &amp; audio</b><small>Not just video — weave in essays</small></span>
+          <input type="checkbox" checked><i></i>
+        </label>
+        <label class="switch">
+          <span><b>Show “Why this?” whispers</b><small>See why Undone picked each piece</small></span>
+          <input type="checkbox" checked><i></i>
+        </label>
+        <div class="actions">
+          <button type="button" class="pill bare">Cancel</button>
+          <button type="button" class="pill amber">Save</button>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 2b. FEED MANAGER EXPANDED (MY OWN WAY) -->
+<section class="board" id="feed-more">
+  <span class="tag">2b. Feed Manager — “My own way” expanded with channels &amp; topic chips</span>
+  <div class="feed-dialog">
+    <div class="feed-stage">
+      <div class="stage-top">
+        <span class="stage-badge"><i></i> <span>Up next in Deep Dive · ~45 min</span></span>
+        <div class="rhythm-bar">
+          <span class="rhythm-seg vid" style="width:45%">Video</span>
+          <span class="rhythm-seg read" style="width:38%">Read</span>
+          <span class="rhythm-seg aud" style="width:17%">Listen</span>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+      <div class="deck">
+        <article class="hero-piece">
+          <img src="pictures/distance.jpg" alt="">
+          <div class="hero-piece-body">
+            <span class="hero-meta">#1 · 6m reading · Linear Algebra</span>
+            <h3>Backpropagation in plain geometry</h3>
+            <p class="whisper">“Boosted because you weighted Linear Algebra &amp; Deep Dive.”</p>
+          </div>
+</div>
+
+</div>
+        </article>
+        <div class="deck-pair">
+          <article class="parchment-card">
+            <span class="parchment-kicker">Astronomy · 4m</span>
+            <p class="parchment-quote">“Standard candles let us measure across voids too wide for parallax…”</p>
+            <div class="parchment-foot"><b>How Cepheids measure distance</b><small>Cosmos · Visual essay</small></div>
+</div>
+
+</div>
+          </article>
+          <article class="audio-card">
+            <div class="audio-card-top">
+              <div class="audio-card-thumb"><img src="pictures/gold.jpg" alt=""></div>
+</div>
+
+</div>
+              <div><b style="font-size:13px">What makes a neural net learn</b><small style="display:block;font-size:11.5px;color:var(--quiet)">Neural Networks · 4m video</small></div>
+</div>
+
+</div>
+            </div>
+</div>
+
+</div>
+            <div class="wave"><i style="height:9px"></i><i style="height:18px" class="hi"></i><i style="height:14px"></i><i style="height:20px" class="hi"></i><i style="height:11px"></i><i style="height:16px"></i><i style="height:8px"></i><i style="height:15px" class="hi"></i></div>
+</div>
+
+</div>
+            <small class="whisper" style="color:var(--soft)">“Gentle difficulty · matches your pace”</small>
+          </article>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+      <div class="stage-foot"><span>3 pieces lined up · ~14 min</span><span>History muted</span></div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="feed-controls">
+      <h2 class="serif">How your feed <em>flows.</em></h2>
+      <div class="choices">
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>Steady</b><small>Balanced pace, sequential cohorts first</small></span></button>
+        <button type="button" class="choice" aria-checked="true"><span class="radio"></span><span><b>My own way</b><small>Tune channels, topic weights &amp; formats</small></span></button>
+        <div class="custom-panel">
+          <div class="chip-row">
+            <span class="chip on">Spark</span><span class="chip">Explore</span><span class="chip">Build</span><span class="chip">Listen</span><span class="chip">Deep Dive</span>
+          </div>
+</div>
+
+</div>
+          <div class="chip-row">
+            <span class="chip on">Neural nets +</span><span class="chip on">Astronomy +</span><span class="chip">Design</span><span class="chip muted">History ×</span>
+          </div>
+</div>
+
+</div>
+          <div class="custom-row"><span>Daily goal</span><select class="dark-select"><option>45 min / day</option><option>25 min / day</option></select></div>
+</div>
+
+</div>
+          <div class="custom-row"><span>Format mix</span><select class="dark-select"><option>Video + Reading</option><option>Video only</option></select></div>
+</div>
+
+</div>
+          <div class="custom-row"><span>Difficulty</span><select class="dark-select"><option>Balanced</option><option>Rigorous</option></select></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+      <div class="feed-foot">
+        <div class="actions"><button type="button" class="pill bare">Cancel</button><button type="button" class="pill amber">Save</button></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 3. FLOATING QUEUE MANAGER BESIDE /PLAY -->
+<section class="board" id="queue">
+  <span class="tag">3. Queue Manager — Floating 384px panel beside /play rail (zero truncated titles)</span>
+  <div class="play-stage">
+    <div class="play-video"><img src="pictures/clip-dark.webp" alt=""></div>
+</div>
+
+</div>
+
+    <aside class="queue-panel">
+      <div class="q-head">
+        <div>
+          <h3 class="serif">Up <em>next.</em></h3>
+          <small>5 pieces · finishes around 9:22</small>
+        </div>
+</div>
+
+</div>
+        <button type="button" class="round" aria-label="Close"><svg class="i" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+</div>
+
+</div>
+
+      <div class="q-list">
+        <div class="q-item now">
+          <div class="q-thumb"><img src="pictures/clip-dark.webp" alt=""></div>
+</div>
+
+</div>
+          <div class="q-info">
+            <b>Gradient descent visually</b>
+            <small><span class="eq"><i style="height:6px"></i><i style="height:10px"></i><i style="height:7px"></i></span>Neural Networks · 3m · Playing</small>
+          </div>
+</div>
+
+</div>
+          <div class="q-acts">
+            <button type="button" class="q-btn on" title="Pinned">★</button>
+            <button type="button" class="q-btn" title="Snooze">⏱</button>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="q-item">
+          <div class="q-thumb read">Aa</div>
+</div>
+
+</div>
+          <div class="q-info">
+            <b>Matrix multiplication as space</b>
+            <small>Linear Algebra · 5m read</small>
+          </div>
+</div>
+
+</div>
+          <div class="q-acts"><button type="button" class="q-btn">☆</button><button type="button" class="q-btn">⏱</button><button type="button" class="q-btn">×</button></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="q-item">
+          <div class="q-thumb"><img src="pictures/blackhole.jpg" alt=""></div>
+</div>
+
+</div>
+          <div class="q-info">
+            <b>Why the night sky is dark</b>
+            <small>Astronomy · 4m video</small>
+          </div>
+</div>
+
+</div>
+          <div class="q-acts"><button type="button" class="q-btn">☆</button><button type="button" class="q-btn">⏱</button><button type="button" class="q-btn">×</button></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="q-item">
+          <div class="q-thumb"><img src="pictures/distance.jpg" alt=""></div>
+</div>
+
+</div>
+          <div class="q-info">
+            <b>Measuring Cepheid stars</b>
+            <small>Astronomy · 6m video</small>
+          </div>
+</div>
+
+</div>
+          <div class="q-acts"><button type="button" class="q-btn">☆</button><button type="button" class="q-btn">⏱</button><button type="button" class="q-btn">×</button></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="q-item">
+          <div class="q-thumb"><img src="pictures/gold.jpg" alt=""></div>
+</div>
+
+</div>
+          <div class="q-info">
+            <b>How transformers scale</b>
+            <small>Transformers · 7m video</small>
+          </div>
+</div>
+
+</div>
+          <div class="q-acts"><button type="button" class="q-btn">☆</button><button type="button" class="q-btn">⏱</button><button type="button" class="q-btn">×</button></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="q-why">
+        <b>Why this is next</b>
+        <p>“Spark bridged your Linear Algebra note into Astronomy — a 4m breather before going deeper.”</p>
+      </div>
+</div>
+
+</div>
+      <button type="button" class="pill amber" style="width:100%">Tune feed</button>
+    </aside>
+
+    <div class="rail" aria-label="/play rail">
+      <button type="button" aria-label="Capture"><svg class="i" width="18" height="18" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" aria-label="Write"><svg class="i" width="18" height="18" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+      <button type="button" aria-label="Voice"><svg class="i" width="18" height="18" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
+      <button type="button" class="on" aria-label="Queue"><svg class="i" width="18" height="18" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 4. WARM PAPER: MAKE HOME YOURS -->
+<section class="board" id="home">
+  <span class="tag">4. Make Home Yours — Real miniature ProgressHero + illustrated companion picker (/home)</span>
+  <div class="paper-sheet paper" data-home-demo>
+    <div class="paper-stage">
+      <div class="home-mini-top">
+        <h3>Good morning, <em>Maya.</em></h3>
+        <span class="quiet" data-home-goal-label>3 pieces / day</span>
+      </div>
+</div>
+
+</div>
+
+      <div class="mini-hero" data-mini-hero>
+        <img class="mini-cloud-1" src="art/o-cloud1.webp" alt="">
+        <img class="mini-cloud-2" src="art/o-cloud2.webp" alt="">
+        <svg class="hill-svg" viewBox="0 0 400 176" preserveAspectRatio="none">
+          <path d="M0,158 C80,148 160,126 240,118 C295,112 330,96 365,98 L400,104 L400,176 L0,176 Z" fill="#1f2a8f" data-hill-fill/>
+          <circle cx="312" cy="103" r="6" fill="#fff" stroke="#ffb31a" stroke-width="3.5"/>
+        </svg>
+        <img class="mini-character" src="art/o-balloon.webp" alt="" data-hero-char>
+        <div class="mini-hero-text">
+          <h4>It’s quietly <em>adding up.</em></h4>
+          <strong>12</strong>
+          <small>pieces finished · 9 day climb</small>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="mini-cohorts" data-mini-cohorts>
+        <div class="mini-cohort">
+          <img src="art/neuroscience.webp" alt="">
+          <div style="min-width:0;flex:1">
+            <b>Neural Networks</b>
+            <small>4 of 12 lessons</small>
+            <div class="mini-bar"><i style="width:36%"></i></div>
+</div>
+
+</div>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+        <div class="mini-cohort">
+          <img src="art/ai-creators.webp" alt="">
+          <div style="min-width:0;flex:1">
+            <b>AI &amp; Makers</b>
+            <small>2 of 8 lessons</small>
+            <div class="mini-bar"><i style="width:25%"></i></div>
+</div>
+
+</div>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="mini-rooms" data-mini-rooms>
+        <img src="art/rainy-window.webp" alt="">
+        <b>Night Owls study room</b>
+        <small>4 studying quietly</small>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="paper-controls">
+      <h2 class="serif">Make Home <em>yours.</em></h2>
+      <span class="ctrl-label">Scene companion</span>
+      <div class="scene-picks">
+        <button type="button" class="scene-pick on" data-scene="balloon"><img src="art/o-balloon.webp" alt=""><span>Seasonal</span></button>
+        <button type="button" class="scene-pick" data-scene="fox"><img src="art/o-fox.webp" alt=""><span>Fox</span></button>
+        <button type="button" class="scene-pick" data-scene="lighthouse"><img src="art/l-lighthouse.webp" alt=""><span>Night</span></button>
+        <button type="button" class="scene-pick" data-scene="rocket"><img src="art/l-rocket.webp" alt=""><span>Rocket</span></button>
+        <button type="button" class="scene-pick" data-scene="minimal"><img src="art/o-telescope.webp" alt=""><span>Minimal</span></button>
+      </div>
+</div>
+
+</div>
+
+      <label class="switch">
+        <span><b>Progress hill &amp; scene</b><small>Animated hill and milestone board</small></span>
+        <input type="checkbox" checked data-toggle="hero"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Your cohorts</b><small>Active, paused &amp; finished cards</small></span>
+        <input type="checkbox" checked data-toggle="cohorts"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Study rooms rail</b><small>Quiet rooms on the right</small></span>
+        <input type="checkbox" checked data-toggle="rooms"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Compact card density</b><small>Fit more cohorts above the fold</small></span>
+        <input type="checkbox"><i></i>
+      </label>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Default cohorts tab</span>
+        <div class="seg"><button type="button" aria-pressed="true">Active</button><button type="button" aria-pressed="false">Paused</button><button type="button" aria-pressed="false">Finished</button></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Daily goal</span>
+        <div class="seg" data-goal-seg><button type="button" aria-pressed="false">1 piece</button><button type="button" aria-pressed="true">3 pieces</button><button type="button" aria-pressed="false">5 pieces</button></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="actions" style="margin-top:auto">
+        <button type="button" class="pill bare">Cancel</button>
+        <button type="button" class="pill main">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 5. WARM PAPER: SOCIAL & PRIVACY -->
+<section class="board" id="social">
+  <span class="tag">5. Social &amp; Privacy — Live Maya profile card + real badges &amp; Polaroid (/social)</span>
+  <div class="paper-sheet paper" data-social-demo>
+    <div class="paper-stage">
+      <div class="seg" data-seen-seg>
+        <button type="button" aria-pressed="false" data-as="stranger">Stranger</button>
+        <button type="button" aria-pressed="true" data-as="follower">Follower</button>
+        <button type="button" aria-pressed="false" data-as="friend">Friend</button>
+      </div>
+</div>
+
+</div>
+
+      <div class="profile-preview">
+        <div class="pp-top">
+          <div class="pp-avatar">M</div>
+</div>
+
+</div>
+          <div><b style="font-size:15px">Maya Lin</b><small style="display:block;color:var(--paper-quiet);font-size:12px">@maya · Viewing as <span data-as-label>Follower</span></small></div>
+</div>
+
+</div>
+          <span class="pp-here" data-here-pill>Here now · Astronomy</span>
+        </div>
+</div>
+
+</div>
+
+        <div class="pp-tags">
+          <span class="pp-tag">Ask me about: Neural nets</span>
+          <span class="pp-tag">Stargazing</span>
+          <span class="pp-tag">Sourdough</span>
+        </div>
+</div>
+
+</div>
+
+        <p class="whisper" style="color:var(--paper-soft);padding:2px 2px">“Asking better questions about minds, stars, and slow-fermented bread.”</p>
+
+        <div class="pp-dots-wrap">
+          <div class="pp-dots-head"><span>My last four weeks</span><span data-dots-note>Visible · 18 days</span></div>
+</div>
+
+</div>
+          <div class="pp-dots" data-dots>
+            <i class="on"></i><i class="on"></i><i></i><i class="gold"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="gold"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="gold"></i>
+            <i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="gold"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="gold"></i><i class="on"></i><i></i><i class="on"></i><i class="gold"></i>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="pp-bottom">
+          <div class="pp-badges">
+            <div class="pp-badge"><img src="art/still-here.webp" alt=""><small>Still here</small></div>
+</div>
+
+</div>
+            <div class="pp-badge"><img src="art/should-be-asleep.webp" alt=""><small>Night owl</small></div>
+</div>
+
+</div>
+            <div class="pp-badge"><img src="art/pull-up-a-chair.webp" alt=""><small>Pull up a chair</small></div>
+</div>
+
+</div>
+          </div>
+</div>
+
+</div>
+
+          <div class="polaroid veiled" data-polaroid>
+            <img class="tape" src="art/g-tape-mustard.webp" alt="">
+            <img class="pic" src="art/cozy-fireplace.webp" alt="">
+            <span data-polaroid-label>Friends only</span>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="paper-controls">
+      <h2 class="serif">Who sees <em>what.</em></h2>
+      <label class="switch">
+        <span><b>Anyone can follow me</b><small>They follow right away without approval</small></span>
+        <input type="checkbox" checked><i></i>
+      </label>
+      <label class="switch">
+        <span><b>People can find me by name</b><small>In search and “You might know”</small></span>
+        <input type="checkbox" checked><i></i>
+      </label>
+
+      <div class="hub-row"><div class="label"><b>My last four weeks</b><small>Your daily dots &amp; climb</small></div>
+</div>
+
+</div><select class="paper-select"><option>Followers</option><option>Friends</option><option>Everyone</option></select></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Group photos</b><small>Daily Polaroids with friends</small></div>
+</div>
+
+</div><select class="paper-select"><option>Friends</option><option>Nobody</option></select></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Who can message me</b></div>
+</div>
+
+</div><select class="paper-select"><option>Followers</option><option>Friends</option><option>Nobody</option></select></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Nudge frequency</b></div>
+</div>
+
+</div><select class="paper-select"><option>Gentle (1/day)</option><option>Normal</option><option>Off</option></select></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Blocked &amp; muted</b><small>2 people hidden</small></div>
+</div>
+
+</div><button type="button" class="pill soft small">Manage (2)</button></div>
+</div>
+
+</div>
+
+      <div class="actions" style="margin-top:auto">
+        <button type="button" class="pill bare">Cancel</button>
+        <button type="button" class="pill main">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 6. WARM PAPER: NOTIFICATIONS & QUIET HOURS -->
+<section class="board" id="notifications">
+  <span class="tag">6. Notifications — 24h Day/Night Horizon + live notification cards (/settings/notifications)</span>
+  <div class="paper-sheet paper">
+    <div class="paper-stage">
+      <div class="horizon-card">
+        <div class="horizon-bar">
+          <div class="horizon-day">
+            <i class="horizon-sun"></i>
+            <span style="font-size:12px;font-weight:700;color:var(--paper-ink)">07:00 – 22:00 · Gentle nudges</span>
+          </div>
+</div>
+
+</div>
+          <div class="horizon-night">
+            <span style="font-size:11.5px;font-weight:700;color:var(--butter)">22:00 – 07:00</span>
+            <span class="whisper" style="font-size:11.5px;color:#dbe2ff">Quiet after ten</span>
+            <img class="horizon-owl" src="art/should-be-asleep.webp" alt="">
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+        <div class="horizon-cap"><span>Nothing wakes you during quiet hours</span><span>Local time</span></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+
+      <div class="notif-preview-list">
+        <div class="notif-card">
+          <img src="art/worth-a-nudge.webp" alt="">
+          <div>
+            <b>Arjun cheered your Astronomy piece</b>
+            <small>14m ago · Arrives via Push &amp; In-app</small>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="notif-card postcard">
+          <img src="art/pen-pals.webp" alt="">
+          <div>
+            <b>One quiet piece before midnight</b>
+            <small>Evening rescue · Keeps your 12-day climb warm</small>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+
+        <div class="notif-card">
+          <img src="art/same-frame.webp" alt="">
+          <div>
+            <b>Sunday postcard: 5 pieces this week</b>
+            <small>Weekly email digest · Sent Sunday 19:00</small>
+          </div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="paper-controls">
+      <h2 class="serif">When Undone <em>reaches you.</em></h2>
+
+      <span class="ch-group-title">People</span>
+      <div class="n-row"><div class="label"><b>Friend nudges &amp; cheers</b><small>When someone nudges you to start</small></div>
+</div>
+
+</div><div class="n-pills"><button type="button" class="n-pill on">App</button><button type="button" class="n-pill on">Push</button><button type="button" class="n-pill">Email</button></div>
+</div>
+
+</div></div>
+</div>
+
+</div>
+      <div class="n-row"><div class="label"><b>Direct messages &amp; requests</b></div>
+</div>
+
+</div><div class="n-pills"><button type="button" class="n-pill on">App</button><button type="button" class="n-pill on">Push</button><button type="button" class="n-pill">Email</button></div>
+</div>
+
+</div></div>
+</div>
+
+</div>
+      <div class="n-row"><div class="label"><b>Study room invites</b></div>
+</div>
+
+</div><div class="n-pills"><button type="button" class="n-pill on">App</button><button type="button" class="n-pill on">Push</button><button type="button" class="n-pill">Email</button></div>
+</div>
+
+</div></div>
+</div>
+
+</div>
+
+      <span class="ch-group-title">Your rhythm</span>
+      <div class="n-row"><div class="label"><b>Streak rescue reminder</b></div>
+</div>
+
+</div><div class="n-pills"><button type="button" class="n-pill on">App</button><button type="button" class="n-pill on">Push</button><button type="button" class="n-pill on">Email</button></div>
+</div>
+
+</div></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Quiet hours</b></div>
+</div>
+
+</div><select class="paper-select"><option>22:00 – 07:00</option><option>23:00 – 08:00</option><option>Off</option></select></div>
+</div>
+
+</div>
+      <div class="hub-row"><div class="label"><b>Email digest</b></div>
+</div>
+
+</div><select class="paper-select"><option>Weekly postcard</option><option>Daily</option><option>Off</option></select></div>
+</div>
+
+</div>
+
+      <div class="actions" style="margin-top:auto">
+        <button type="button" class="pill bare">Cancel</button>
+        <button type="button" class="pill main">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 7. PHONE SHOWCASE (6 x 390x844) -->
+<section class="board" id="phone">
+  <span class="tag">7. Phone — 390×844 atmospheric sheets (Warm Paper + Cinema Dark)</span>
+  <div class="phone-grid">
+    <!-- Phone 1: Warm Paper Hub -->
+    <div class="phone">
+      <div class="phone-bg warm"></div>
+</div>
+
+</div>
+      <div class="sheet paper">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">Your space, <em>tuned.</em></h3><button type="button" class="round">×</button></div>
+</div>
+
+</div>
+        <div class="hub-me" style="padding:4px 0 10px">
+          <div class="hub-me-art"><img src="art/o-balloon.webp" alt=""></div>
+</div>
+
+</div>
+          <div><b>Maya Lin</b><small>12 pieces · Spark channel</small></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Feed &amp; channels</b><small>Steady · 25 min/day</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Home</b><small>Balloon hill · 3 cohorts</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Social &amp; privacy</b><small>Followers · Gentle nudges</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Notifications</b><small>Quiet after 22:00</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Notes</b><small>A note for each lesson</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Study rooms &amp; Account</b><small>25/5 · Export &amp; delete</small></div>
+</div>
+
+</div><span>›</span></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <!-- Phone 2: Cinema Feed -->
+    <div class="phone">
+      <img class="phone-bg" src="pictures/blackhole.jpg" alt="">
+      <div class="phone-scrim"></div>
+</div>
+
+</div>
+      <div class="sheet">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">How your feed <em>flows.</em></h3><button type="button" class="round">×</button></div>
+</div>
+
+</div>
+        <div class="rhythm-bar" style="width:100%;margin-bottom:10px">
+          <span class="rhythm-seg vid" style="width:55%">Video</span><span class="rhythm-seg read" style="width:27%">Read</span><span class="rhythm-seg aud" style="width:18%">Listen</span>
+        </div>
+</div>
+
+</div>
+        <article class="hero-piece" style="height:126px;margin-bottom:10px">
+          <img src="pictures/blackhole.jpg" alt="">
+          <div class="hero-piece-body">
+            <span class="hero-meta">#1 · 4m video</span>
+            <h3 style="font-size:16px">What makes a neural net learn</h3>
+          </div>
+</div>
+
+</div>
+        </article>
+        <button type="button" class="choice" aria-checked="true"><span class="radio"></span><span><b>Steady</b><small>Balanced pace, cohorts first</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>Deep dive</b><small>Longer pieces, fewer switches</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>Quick sampler</b><small>Short 2–4 min sparks</small></span></button>
+        <div class="actions" style="margin-top:10px"><button type="button" class="pill bare">Cancel</button><button type="button" class="pill amber" style="flex:1">Save</button></div>
+</div>
+
+</div>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <!-- Phone 3: Cinema Queue -->
+    <div class="phone">
+      <img class="phone-bg" src="pictures/clip-dark.webp" alt="">
+      <div class="phone-scrim"></div>
+</div>
+
+</div>
+      <div class="sheet">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">Up <em>next.</em></h3><small class="quiet">Finishes ~9:22</small></div>
+</div>
+
+</div>
+        <div class="q-item now"><div class="q-thumb"><img src="pictures/clip-dark.webp" alt=""></div>
+</div>
+
+</div><div class="q-info"><b>Gradient descent visually</b><small>Neural Networks · 3m</small></div>
+</div>
+
+</div><button type="button" class="q-btn on">★</button></div>
+</div>
+
+</div>
+        <div class="q-item"><div class="q-thumb read">Aa</div>
+</div>
+
+</div><div class="q-info"><b>Matrix multiplication as space</b><small>Linear Algebra · 5m</small></div>
+</div>
+
+</div><button type="button" class="q-btn">☆</button></div>
+</div>
+
+</div>
+        <div class="q-item"><div class="q-thumb"><img src="pictures/blackhole.jpg" alt=""></div>
+</div>
+
+</div><div class="q-info"><b>Why the night sky is dark</b><small>Astronomy · 4m</small></div>
+</div>
+
+</div><button type="button" class="q-btn">☆</button></div>
+</div>
+
+</div>
+        <div class="q-why" style="margin-top:10px"><b>Why this is next</b><p>“Spark bridged Linear Algebra into Astronomy.”</p></div>
+</div>
+
+</div>
+        <button type="button" class="pill amber" style="width:100%">Tune feed</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <!-- Phone 4: Warm Paper Make Home Yours -->
+    <div class="phone">
+      <div class="phone-bg warm"></div>
+</div>
+
+</div>
+      <div class="sheet paper">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">Make Home <em>yours.</em></h3><button type="button" class="round">×</button></div>
+</div>
+
+</div>
+        <div class="mini-hero" style="height:132px;margin-bottom:10px">
+          <img class="mini-cloud-1" src="art/o-cloud1.webp" alt="">
+          <svg class="hill-svg" viewBox="0 0 400 132" preserveAspectRatio="none"><path d="M0,120 C90,108 180,88 265,78 C315,72 345,60 400,66 L400,132 L0,132 Z" fill="#1f2a8f"/></svg>
+          <img class="mini-character" src="art/o-balloon.webp" alt="" style="width:44px;bottom:34px;right:24px">
+          <div class="mini-hero-text" style="padding:10px 14px"><h4>It’s quietly <em>adding up.</em></h4><strong style="font-size:30px">12</strong></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+        <label class="switch"><span><b>Progress hill &amp; scene</b></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Your cohorts</b></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Study rooms rail</b></span><input type="checkbox" checked><i></i></label>
+        <div class="ctrl-group"><span class="ctrl-label">Default tab</span><div class="seg"><button type="button" aria-pressed="true">Active</button><button type="button" aria-pressed="false">Paused</button><button type="button" aria-pressed="false">Finished</button></div>
+</div>
+
+</div></div>
+</div>
+
+</div>
+        <button type="button" class="pill main" style="width:100%;margin-top:12px">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <!-- Phone 5: Warm Paper Social -->
+    <div class="phone">
+      <div class="phone-bg warm"></div>
+</div>
+
+</div>
+      <div class="sheet paper">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">Who sees <em>what.</em></h3><button type="button" class="round">×</button></div>
+</div>
+
+</div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:#fff;margin-bottom:8px">
+          <div class="pp-avatar" style="width:36px;height:36px;font-size:15px">M</div>
+</div>
+
+</div>
+          <div><b style="font-size:13.5px">Maya Lin</b><small style="display:block;font-size:11.5px;color:var(--paper-quiet)">3 badges · 18 active days</small></div>
+</div>
+
+</div>
+          <img src="art/still-here.webp" alt="" style="width:30px;height:30px;margin-left:auto;border-radius:50%">
+          <img src="art/should-be-asleep.webp" alt="" style="width:30px;height:30px;border-radius:50%">
+        </div>
+</div>
+
+</div>
+        <label class="switch"><span><b>Anyone can follow me</b></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Findable by name</b></span><input type="checkbox" checked><i></i></label>
+        <div class="hub-row"><div class="label"><b>My last four weeks</b></div>
+</div>
+
+</div><select class="paper-select"><option>Followers</option></select></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Who can message me</b></div>
+</div>
+
+</div><select class="paper-select"><option>Followers</option></select></div>
+</div>
+
+</div>
+        <div class="hub-row"><div class="label"><b>Nudge frequency</b></div>
+</div>
+
+</div><select class="paper-select"><option>Gentle</option></select></div>
+</div>
+
+</div>
+        <button type="button" class="pill main" style="width:100%;margin-top:10px">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <!-- Phone 6: Warm Paper Notifications -->
+    <div class="phone">
+      <div class="phone-bg warm"></div>
+</div>
+
+</div>
+      <div class="sheet paper">
+        <div class="handle"></div>
+</div>
+
+</div>
+        <div class="sheet-head"><h3 class="serif">When Undone <em>reaches you.</em></h3><button type="button" class="round">×</button></div>
+</div>
+
+</div>
+        <div class="horizon-bar" style="height:64px;margin-bottom:10px">
+          <div class="horizon-day" style="padding:8px 10px"><i class="horizon-sun" style="width:16px;height:16px"></i><span style="font-size:11px;font-weight:700">07:00 – 22:00</span></div>
+</div>
+
+</div>
+          <div class="horizon-night" style="padding:8px 10px"><span style="font-size:10.5px;color:var(--butter);font-weight:700">Quiet 22–07</span><img class="horizon-owl" src="art/should-be-asleep.webp" alt="" style="width:38px;height:38px;right:6px;bottom:6px"></div>
+</div>
+
+</div>
+        </div>
+</div>
+
+</div>
+        <label class="switch"><span><b>Friend nudges &amp; cheers</b><small>App + Push</small></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Direct messages</b><small>App + Push</small></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Streak rescue reminder</b><small>App + Push + Email</small></span><input type="checkbox" checked><i></i></label>
+        <div class="hub-row"><div class="label"><b>Quiet hours</b></div>
+</div>
+
+</div><select class="paper-select"><option>22:00 – 07:00</option></select></div>
+</div>
+
+</div>
+        <button type="button" class="pill main" style="width:100%;margin-top:10px">Save</button>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- 8. COMPONENTS BOARD -->
+<section class="board" id="components">
+  <span class="tag">8. Undone Two-Surface Token &amp; Component Sheet</span>
+  <div class="comp-board">
+    <div class="comp-card paper">
+      <h3 class="serif">Warm Storybook <em>Paper.</em></h3>
+      <p class="quiet">Used on /settings, /home, /social, /notifications, /u</p>
+      <div class="swatches">
+        <span class="swatch"><i style="background:#fbf7f0"></i>#fbf7f0</span>
+        <span class="swatch"><i style="background:#f3ece0"></i>#f3ece0</span>
+        <span class="swatch"><i style="background:#08143d"></i>#08143d</span>
+        <span class="swatch"><i style="background:#1f2a8f"></i>#1f2a8f</span>
+        <span class="swatch"><i style="background:#ffd477"></i>#ffd477</span>
+        <span class="swatch"><i style="background:#ffe7b0"></i>#ffe7b0</span>
+        <span class="swatch"><i style="background:#2a5a41"></i>#2a5a41</span>
+      </div>
+</div>
+
+</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="pill main">Save</button>
+        <button type="button" class="pill soft">Manage (2)</button>
+        <select class="paper-select"><option>Followers</option></select>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+
+    <div class="comp-card">
+      <h3 class="serif">Cinema <em>Dark.</em></h3>
+      <p class="quiet">Used on /play Feed Manager, Queue Panel &amp; /notes</p>
+      <div class="swatches">
+        <span class="swatch"><i style="background:#08090c"></i>#08090c</span>
+        <span class="swatch"><i style="background:#141418"></i>#141418</span>
+        <span class="swatch"><i style="background:#221d17"></i>#221d17</span>
+        <span class="swatch"><i style="background:#f5f1ea"></i>#f5f1ea</span>
+        <span class="swatch"><i style="background:#ffd477"></i>#ffd477</span>
+        <span class="swatch"><i style="background:#9cc2e6"></i>#9cc2e6</span>
+      </div>
+</div>
+
+</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="pill amber">Save</button>
+        <button type="button" class="pill soft">Tune feed</button>
+        <span class="chip on">Neural nets +</span>
+        <span class="chip muted">History ×</span>
+      </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+</div>
+  </div>
+</div>
+
+</div>
+</section>
+
+</div>
+</div>
+
+</div>
+
+<script>
+  // Interactive Home scene switcher
+  const SCENES = {
+    balloon: { cls: 'mini-hero', fill: '#1f2a8f', img: 'art/o-balloon.webp' },
+    fox: { cls: 'mini-hero fox', fill: '#2a5a41', img: 'art/o-fox.webp' },
+    lighthouse: { cls: 'mini-hero night', fill: '#0f1c52', img: 'art/l-lighthouse.webp' },
+    rocket: { cls: 'mini-hero night', fill: '#b93822', img: 'art/l-rocket.webp' },
+    minimal: { cls: 'mini-hero minimal', fill: '#e9e3d7', img: 'art/o-telescope.webp' },
+  };
+  document.querySelectorAll('[data-scene]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-scene]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const s = SCENES[btn.dataset.scene];
+      const hero = document.querySelector('[data-mini-hero]');
+      hero.className = s.cls;
+      hero.querySelector('[data-hill-fill]').setAttribute('fill', s.fill);
+      hero.querySelector('[data-hero-char]').src = s.img;
+    });
+  });
+
+  // Interactive Social "See it as" switcher
+  const AS_MAP = {
+    stranger: { label: 'Stranger', here: false, dots: false, polaroid: false },
+    follower: { label: 'Follower', here: true, dots: true, polaroid: false },
+    friend: { label: 'Friend', here: true, dots: true, polaroid: true },
+  };
+  document.querySelectorAll('[data-as]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-as]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      btn.setAttribute('aria-pressed', 'true');
+      const m = AS_MAP[btn.dataset.as];
+      document.querySelector('[data-as-label]').textContent = m.label;
+      const here = document.querySelector('[data-here-pill]');
+      here.classList.toggle('hidden', !m.here);
+      here.textContent = m.here ? 'Here now · Astronomy' : 'Hidden from strangers';
+      document.querySelector('[data-dots]').classList.toggle('veiled', !m.dots);
+      document.querySelector('[data-dots-note]').textContent = m.dots ? 'Visible · 18 days' : 'Hidden';
+      const pol = document.querySelector('[data-polaroid]');
+      pol.classList.toggle('veiled', !m.polaroid);
+      document.querySelector('[data-polaroid-label]').textContent = m.polaroid ? 'Late-night room' : 'Friends only';
+    });
+  });
+</script>
+
+<!-- 9. NOTES CAPTURE & SORTING (SOUL PASS) -->
+</div>
+
+<section class="board" id="notes">
+  <span class="tag">9. Notes Menu — Soul Pass (/notes &amp; CaptureSettingsDialog)</span>
+  <div class="feed-dialog">
+    <div class="feed-stage">
+      <div class="stage-top">
+        <span class="stage-badge"><i style="background:#f59e0b;box-shadow:0 0 10px rgba(245,158,11,.6)"></i> <span>Astronomy · Live notebook layout</span></span>
+        <span class="quiet">2 notes · 6 captures</span>
+      </div>
+      <div class="deck-pair" style="flex:1;min-height:0">
+        <article class="audio-card" style="justify-content:flex-start;gap:10px;background:#141418">
+          <div><b style="font-size:15px">Black holes</b><small style="display:block;color:var(--amber);font-size:12px">What they are</small></div>
+          <div style="height:108px;border-radius:12px;overflow:hidden"><img src="pictures/blackhole.jpg" alt="" style="height:100%"></div>
+          <div class="parchment-card" style="padding:10px 12px">
+            <p class="parchment-quote" style="margin:0;font-size:13px">“Heavy things bend light around the horizon.”</p>
+          </div>
+          <div class="wave"><i style="height:8px"></i><i style="height:18px" class="hi"></i><i style="height:12px"></i><i style="height:20px" class="hi"></i><i style="height:9px"></i><i style="height:15px"></i><i style="height:19px" class="hi"></i><i style="height:10px"></i></div>
+        </article>
+        <article class="audio-card" style="justify-content:flex-start;gap:10px;background:#141418">
+          <div><b style="font-size:15px">The dark sky</b><small style="display:block;color:var(--amber);font-size:12px">Why it is dark</small></div>
+          <div style="height:108px;border-radius:12px;overflow:hidden"><img src="pictures/clip-dark.webp" alt="" style="height:100%"></div>
+          <div class="parchment-card" style="padding:10px 12px">
+            <p class="parchment-quote" style="margin:0;font-size:13px">“A darker sky is a laboratory for distance.”</p>
+          </div>
+          <div class="wave"><i style="height:12px" class="hi"></i><i style="height:7px"></i><i style="height:19px" class="hi"></i><i style="height:14px"></i><i style="height:9px"></i><i style="height:17px" class="hi"></i><i style="height:11px"></i><i style="height:6px"></i></div>
+        </article>
+      </div>
+      <div class="stage-foot"><span>Grouped by parts of a lesson</span><span>Side by side</span></div>
+    </div>
+
+    <div class="feed-controls">
+      <h2 class="serif">How notes are <em>sorted.</em></h2>
+      <div class="choices" role="radiogroup">
+        <button type="button" class="choice" aria-checked="true"><span class="radio"></span><span><b>A note for each lesson</b><small>A heading for every part of it</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>One note for the whole cohort</b><small>A heading for every lesson</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>Like a diary</b><small>A note for each day, in the order you watched</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>Pictures, writing and voice apart</b><small>One note, the same kind together</small></span></button>
+        <button type="button" class="choice" aria-checked="false"><span class="radio"></span><span><b>My own way</b><small>Choose every detail</small></span></button>
+      </div>
+      <div class="feed-foot">
+        <label class="switch"><span><b>Sort the notes I already have too</b></span><input type="checkbox" checked><i></i></label>
+        <label class="switch"><span><b>Do the same for new cohorts</b></span><input type="checkbox"><i></i></label>
+        <div class="actions"><button type="button" class="pill bare">Cancel</button><button type="button" class="pill amber">Save</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

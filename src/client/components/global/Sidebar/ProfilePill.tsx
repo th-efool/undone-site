@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { LogOut, UserRound, UserSearch } from 'lucide-react';
+import { LogOut, Settings, UserRound, UserSearch } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import { arrive, leave } from '@/src/client/repositories/deviceData';
 import styles from './ProfilePill.module.css';
@@ -49,6 +49,7 @@ export function ProfilePill() {
               <div className={styles.divider} />
               <Link href="/u" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserRound size={16} />Your profile</Link>
               <Link href="/people" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserSearch size={16} />Find people</Link>
+              <Link href="/settings" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><Settings size={16} />Settings</Link>
               <div className={styles.divider} />
               <button
                 type="button"

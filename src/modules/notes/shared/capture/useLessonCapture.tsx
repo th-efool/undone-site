@@ -7,7 +7,7 @@ import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAcco
 import type { KeptItem, KeptPlace, Undo } from '../../client/capture/store';
 import { CaptureTray, type Receipt } from './CaptureTray';
 import type { CaptureInput, LessonPlace } from './contracts';
-import { letGoOfTab, readCover, readFile, takePicture } from './frame';
+import { canTakeTab, letGoOfTab, readCover, readFile, takePicture } from './frame';
 
 /** What the tools need from whatever plays the lesson. Read at the moment of use. */
 export interface LessonPlayer {
@@ -32,6 +32,8 @@ export interface CaptureTools {
   /** Which of them is open. */
   open: 'write' | 'record' | 'list' | null;
   busy: boolean;
+  /** Number of items saved from this lesson (populated after first save or opening the list). */
+  count: number;
 }
 
 /** Loaded at the first use: until then a lesson costs nothing extra. */
@@ -66,7 +68,7 @@ function useSafeSession() {
   }
 }
 
-export function useLessonCapture(player: LessonPlayer, lessonId: string | null, chunkId: string | null, { reading = false, disabled = false } = {}): { tools: CaptureTools; layer: ReactNode } {
+export function useLessonCapture(player: LessonPlayer, lessonId: string | null, chunkId: string | null, { reading = false, disabled = false, directVideo = false } = {}): { tools: CaptureTools; layer: ReactNode } {
   const user = useSafeSession().data?.user;
   const userId = user?.id && !isSharedGuestAccount(user) ? user.id : null;
   const latest = useRef(player);
@@ -242,6 +244,7 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   const toggleList = useCallback(() => {
     if (open === 'list') { setOpen(null); return; }
     if (!allowed()) return;
+    setReceipt(null);
     setOpen('list');
     void startSync();
   }, [open, allowed, startSync]);
@@ -284,7 +287,7 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   }
   useEffect(() => { resume.current = false; }, [chunkId]);
   const listOpen = open === 'list';
-  useEffect(() => { if (listOpen) void refresh(); }, [listOpen, refresh]);
+  useEffect(() => { if (listOpen || starting.current) void refresh(); }, [listOpen, refresh]);
 
   // Words selected in a reading.
   const [selected, setSelected] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -311,8 +314,8 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   }, [selected, allowed, save]);
 
   const tools: CaptureTools = useMemo(() => ({
-    picture: () => void picture(), write, record, bookmark: () => void bookmark(), toggleList, open, busy,
-  }), [picture, write, record, bookmark, toggleList, open, busy]);
+    picture: () => void picture(), write, record, bookmark: () => void bookmark(), toggleList, open, busy, count: items.length,
+  }), [picture, write, record, bookmark, toggleList, open, busy, items.length]);
 
   useEffect(() => {
     if (disabled) return;
@@ -335,10 +338,13 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
     return () => window.removeEventListener('keydown', onKey);
   }, [disabled, reading, tools, open, cancelRecording, carryOn]);
 
+  const canTakePicture = !reading && (directVideo || canTakeTab());
   const layer = (
     <CaptureTray
       userId={userId}
       open={open}
+      tools={tools}
+      canTakePicture={canTakePicture}
       onClose={() => { setOpen(null); carryOn(); }}
       writing={writing}
       onKeepWords={(text) => void keepWords(text)}

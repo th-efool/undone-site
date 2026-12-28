@@ -53,6 +53,7 @@ model User {
   attachments       ChatAttachment[]
   notifications     Notification[] @relation("UserNotifications")
   actedNotifications Notification[] @relation("ActorNotifications")
+  preferences       UserPreference?
   notificationPreference NotificationPreference?
   pushSubscriptions PushSubscription[]
   sprintsCreated    RoomSprint[]   @relation("SprintCreator")
@@ -1333,11 +1334,29 @@ model NotificationPreference {
   pushNotifications  Boolean  @default(true)
   mentionOnly        Boolean  @default(false)
   mutedScopes        Json     @default("[]")
+  channels           Json     @default("{}")
+  quietHours         Json     @default("{}")
+  digest             String   @default("weekly")
   updatedAt          DateTime @updatedAt
 
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+}
+
+model UserPreference {
+  userId         String   @id
+  feed           Json     @default("{}")
+  home           Json     @default("{}")
+  social         Json     @default("{}")
+  studyroom      Json     @default("{}")
+  a11y           Json     @default("{}")
+  queueOverrides Json     @default("{}")
+  updatedAt      DateTime @updatedAt
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
 }
 
 model PushSubscription {

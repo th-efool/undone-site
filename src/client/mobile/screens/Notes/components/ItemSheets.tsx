@@ -6,6 +6,7 @@ import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/no
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { tidyUp, type Arranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
 import { CaptureSettingsDialog } from '@/src/modules/notes/shared/capture/CaptureSettingsDialog';
+import { lookOf } from '@/src/modules/notes/shared/capture/looks';
 import { ShareDialog } from '@/src/modules/notes/client/notes/components/ShareDialog';
 import { NOTEBOOK_TONES } from '@/src/modules/notes/client/notes/notes.utils';
 import { Sheet, SheetAction } from './Sheet';
@@ -130,6 +131,7 @@ export function NoteSheet({ note, userId, actions, onMessage, onArranged, onTras
             <SheetAction
               icon={<LayoutGrid size={20} />}
               label="Tidy up"
+              hint="Line everything up again"
               onClick={run(() => void tidyUp(userId, note.id, onArranged))}
             />
           )}
@@ -197,14 +199,19 @@ export function NotebookSheet({ notebook, userId, onArranged, actions, startEdit
       ) : (
         <>
           <SheetAction icon={<Pencil size={20} />} label="Name and color" onClick={() => setEditing(true)} />
-          {notebook.capture && userId && (
-            <SheetAction icon={<Settings2 size={20} />} label="How lessons are organised" onClick={() => setOrganising(true)} />
-          )}
           <SheetAction
             icon={<Star size={20} fill={starFill(notebook.favorite)} />}
             label={notebook.favorite ? 'Remove from favorites' : 'Add to favorites'}
             onClick={run(() => actions.patchNotebook(notebook.id, { favorite: !notebook.favorite }))}
           />
+          {notebook.capture && userId && (
+            <SheetAction
+              icon={<Settings2 size={20} />}
+              label="How notes are sorted"
+              hint={lookOf(notebook.capture.settings)}
+              onClick={() => setOrganising(true)}
+            />
+          )}
         </>
       )}
       <SheetAction

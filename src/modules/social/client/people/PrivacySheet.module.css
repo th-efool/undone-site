@@ -1,0 +1,246 @@
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #f3ece0;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 20, 61, 0.08);
+}
+
+.seg button {
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: rgba(8, 20, 61, 0.72);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed='true'] {
+  background: #1f2a8f;
+  color: #fff;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(8, 20, 61, 0.06);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #1f2a8f;
+  color: #fff;
+  font: 600 17px/1 var(--font-playfair-display), serif;
+}
+
+.here {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e3f0e8;
+  color: #2a5a41;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.here[data-hidden='true'] {
+  background: rgba(8, 20, 61, 0.07);
+  color: rgba(8, 20, 61, 0.56);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  transition: opacity 160ms;
+}
+
+.tags[data-hidden='true'] {
+  opacity: 0.35;
+}
+
+.tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffe7b0;
+  color: #08143d;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.whisper {
+  color: rgba(8, 20, 61, 0.72);
+  font: italic 500 12.5px/1.35 var(--font-playfair-display), serif;
+}
+
+.dotsWrap {
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: #fbf7f0;
+}
+
+.dotsHead {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: rgba(8, 20, 61, 0.72);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.dots {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+}
+
+.dots i {
+  height: 9px;
+  border-radius: 3px;
+  background: #e6dfd2;
+}
+
+.dots i[data-on='blue'] {
+  background: #1f2a8f;
+}
+
+.dots i[data-on='gold'] {
+  background: #ffd477;
+}
+
+.dots[data-veiled='true'] i {
+  background: #ece7dc;
+}
+
+.bottom {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+  transition: opacity 160ms;
+}
+
+.badges[data-hidden='true'] {
+  opacity: 0.32;
+}
+
+.badge {
+  flex: 1;
+  text-align: center;
+}
+
+.badge img {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 3px;
+  border-radius: 50%;
+}
+
+.badge small {
+  display: block;
+  color: rgba(8, 20, 61, 0.62);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.polaroid {
+  position: relative;
+  padding: 6px 6px 14px;
+  border: 1px solid rgba(8, 20, 61, 0.09);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(8, 20, 61, 0.14);
+  transform: rotate(-1.5deg);
+}
+
+.polaroid img.pic {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: 3px;
+  object-fit: cover;
+  transition: filter 180ms, opacity 180ms;
+}
+
+.polaroid[data-veiled='true'] img.pic {
+  filter: blur(6px) grayscale(0.4);
+  opacity: 0.45;
+}
+
+.polaroid img.tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 42px;
+  height: 15px;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+
+.polaroid span {
+  display: block;
+  margin-top: 4px;
+  color: rgba(8, 20, 61, 0.72);
+  font: italic 500 11px/1 var(--font-playfair-display), serif;
+  text-align: center;
+}
+
+.controls {
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .split {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .card {
+    padding: 12px;
+  }
+  .whisper,
+  .dotsWrap,
+  .bottom {
+    display: none;
+  }
+}

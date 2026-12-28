@@ -32,6 +32,9 @@ export interface NotificationPreferenceDTO {
   pushNotifications: boolean;
   mentionOnly: boolean;
   mutedScopes: string[];
+  channels?: Record<string, { app: boolean; push: boolean; email: boolean }>;
+  quietHours?: { enabled: boolean; start: string; end: string };
+  digest?: 'off' | 'daily' | 'weekly';
 }
 
 export interface PushSubscriptionInput {

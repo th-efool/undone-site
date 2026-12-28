@@ -17,6 +17,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { lookOf } from '../../../shared/capture/looks';
 import type { UseNotesResult } from '../hooks/useNotes';
 import type { CreateKind } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
@@ -38,13 +39,13 @@ export function CreateMenu({ at, onClose, onCreate }: MenuBase & { onCreate: (ki
   };
   return (
     <Menu at={at} label="Create" onClose={onClose}>
-      <MenuItem icon={<PenLine size={17} />} onClick={pick('canvas')}>
+      <MenuItem icon={<PenLine size={17} />} hint="Write, draw and add pictures" onClick={pick('canvas')}>
         Note
       </MenuItem>
-      <MenuItem icon={<Kanban size={17} />} onClick={pick('kanban')}>
+      <MenuItem icon={<Kanban size={17} />} hint="Cards in columns" onClick={pick('kanban')}>
         Board
       </MenuItem>
-      <MenuItem icon={<NotebookPen size={17} />} onClick={pick('notebook')}>
+      <MenuItem icon={<NotebookPen size={17} />} hint="Keeps notes together" onClick={pick('notebook')}>
         Notebook
       </MenuItem>
     </Menu>
@@ -130,11 +131,6 @@ export function NoteMenu({
       <MenuItem icon={<Copy size={17} />} onClick={run(() => actions.duplicateNote(note.id))}>
         Duplicate
       </MenuItem>
-      {onTidy && (
-        <MenuItem icon={<LayoutGrid size={17} />} onClick={run(onTidy)}>
-          Tidy up
-        </MenuItem>
-      )}
       {others.length > 0 && (
         <MenuItem
           icon={<FolderInput size={17} />}
@@ -147,6 +143,14 @@ export function NoteMenu({
       <MenuItem icon={<Share2 size={17} />} onClick={run(onShare)}>
         Share
       </MenuItem>
+      {onTidy && (
+        <>
+          <hr />
+          <MenuItem icon={<LayoutGrid size={17} />} hint="Line everything up again" onClick={run(onTidy)}>
+            Tidy up
+          </MenuItem>
+        </>
+      )}
       <hr />
       <MenuItem danger icon={<Trash2 size={17} />} onClick={run(onTrash)}>
         Move to trash
@@ -203,17 +207,17 @@ export function NotebookMenu({
       <MenuItem icon={<Pencil size={17} />} onClick={run(onRename)}>
         Name and color
       </MenuItem>
-      {onSettings && (
-        <MenuItem icon={<Settings2 size={17} />} onClick={run(onSettings)}>
-          How lessons are organised
-        </MenuItem>
-      )}
       <MenuItem
         icon={star(notebook.favorite)}
         onClick={run(() => actions.patchNotebook(notebook.id, { favorite: !notebook.favorite }))}
       >
         {notebook.favorite ? 'Remove from favorites' : 'Add to favorites'}
       </MenuItem>
+      {onSettings && (
+        <MenuItem icon={<Settings2 size={17} />} hint={lookOf(notebook.capture?.settings)} onClick={run(onSettings)}>
+          How notes are sorted
+        </MenuItem>
+      )}
       <hr />
       <MenuItem danger icon={<Trash2 size={17} />} onClick={run(onTrash)}>
         Move to trash
