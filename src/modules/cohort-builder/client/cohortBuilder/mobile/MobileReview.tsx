@@ -1,10 +1,10 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import { AlertCircle, Check, ChevronRight, Clock, Image as ImageIcon, MessageCircle, Pencil } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Clock, Cpu, Image as ImageIcon, MessageCircle, Pencil } from 'lucide-react';
 import type { CohortChunk, CohortLesson, CohortSource, CohortWorkspace } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
 import { validateCohortReadiness } from '@/src/modules/cohort-builder/shared/cohort-builder/readiness';
 import { PacingChips } from '../components/FeedShape';
 import { momentSeconds, thumbFor, totalMinutes } from '../components/SeasonShelves';
-import { EvidenceDrawer } from '../stages/CurriculumStageView';
+import { EvidenceDrawer, type EvidenceDrawerProps } from '../stages/CurriculumStageView';
 import styles from './MobileReview.module.css';
 
 export type ReviewTab = 'path' | 'overview' | 'lessons';
@@ -40,6 +40,8 @@ export interface MobileReviewProps {
   onEditLesson: (lesson: CohortLesson) => void;
   onDiscuss: (lesson: CohortLesson) => void;
   onGoLive: () => void;
+  onOpenMcp?: () => void;
+  onSaveChunkMetrics?: EvidenceDrawerProps['onSaveChunkMetrics'];
 }
 
 const lessonElementId = (id: string) => (id.startsWith('lesson-') ? id : `lesson-${id}`);
@@ -76,11 +78,13 @@ function Edit({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-const Moment = memo(function Moment({ lesson, number, chunkMap, sourceMap, onEditLesson, onDiscuss }: {
+const Moment = memo(function Moment({ lesson, number, chunkMap, sourceMap, chunkMetrics, onSaveChunkMetrics, onEditLesson, onDiscuss }: {
   lesson: CohortLesson;
   number: number;
-} & Pick<MobileReviewProps, 'chunkMap' | 'sourceMap' | 'onEditLesson' | 'onDiscuss'>) {
+  chunkMetrics?: CohortWorkspace['chunkMetrics'];
+} & Pick<MobileReviewProps, 'chunkMap' | 'sourceMap' | 'onSaveChunkMetrics' | 'onEditLesson' | 'onDiscuss'>) {
   const [open, setOpen] = useState(false);
+  const dimCount = lesson.metrics?.dimensions ? Object.keys(lesson.metrics.dimensions).length : 0;
   return (
     <li
       id={lessonElementId(lesson.id)}
@@ -92,12 +96,27 @@ const Moment = memo(function Moment({ lesson, number, chunkMap, sourceMap, onEdi
       <details open={open} onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}>
         <summary>
           <span className={styles.number}>{number}</span>
-          <strong>{lesson.title}</strong>
+          <div>
+            <strong>{lesson.title}</strong>
+            {lesson.metrics && (lesson.metrics.rating !== undefined || lesson.metrics.estimatedMinutes !== undefined || dimCount > 0) && (
+              <p className={styles.metricsBadges}>
+                {lesson.metrics.rating !== undefined && <span>★ {lesson.metrics.rating.toFixed(1)}/5</span>}
+                {lesson.metrics.estimatedMinutes !== undefined && <span>~{lesson.metrics.estimatedMinutes}m</span>}
+                {dimCount > 0 && <span>{dimCount}D tuned</span>}
+              </p>
+            )}
+          </div>
         </summary>
         {open && (
           <div className={styles.momentBody}>
             <p>{lesson.objective}</p>
-            <EvidenceDrawer sourceChunkIds={lesson.sourceChunkIds} chunkMap={chunkMap} sourceMap={sourceMap} />
+            <EvidenceDrawer
+              sourceChunkIds={lesson.sourceChunkIds}
+              chunkMap={chunkMap}
+              sourceMap={sourceMap}
+              chunkMetrics={chunkMetrics}
+              onSaveChunkMetrics={onSaveChunkMetrics}
+            />
             <div className={styles.momentActions}>
               <button type="button" aria-label={`Edit lesson ${number}`} onClick={() => onEditLesson(lesson)}>
                 <Pencil size={16} aria-hidden="true" /> Edit
@@ -131,7 +150,7 @@ function Panel({ title, items, edit }: { title: string; items: string[]; edit: R
 
 export function MobileReview({
   workspace, tab, onTab, title, description, coverImage, level, outcomes, requirements, seasons, chunkMap, sourceMap,
-  blockedReason, fixAction, onEditField, onEditSeason, onEditLesson, onDiscuss, onGoLive,
+  blockedReason, fixAction, onEditField, onEditSeason, onEditLesson, onDiscuss, onGoLive, onOpenMcp, onSaveChunkMetrics,
 }: MobileReviewProps) {
   const lessonCount = workspace.lessons.length;
   const minutes = totalMinutes(workspace.lessons as { durationSeconds?: number }[]);
@@ -141,10 +160,22 @@ export function MobileReview({
 
   return (
     <section className={styles.view} aria-label="Editable cohort preview">
-      <h1 className={styles.title}>
-        {title}
-        <Edit label="cohort title" onClick={() => onEditField('title')} />
-      </h1>
+      <div className={styles.headerRow}>
+        <h1 className={styles.title}>
+          {title}
+          <Edit label="cohort title" onClick={() => onEditField('title')} />
+        </h1>
+        {onOpenMcp && (
+          <button
+            type="button"
+            className={styles.mcpBtn}
+            onClick={onOpenMcp}
+            title="Edit cohort metrics, descriptions, and settings with your local AI (MCP)"
+          >
+            <Cpu size={15} aria-hidden="true" /> AI / MCP
+          </button>
+        )}
+      </div>
       <p className={styles.meta}>
         {seasons.length} {seasons.length === 1 ? 'season' : 'seasons'} · {lessonCount} {lessonCount === 1 ? 'moment' : 'moments'}{lessonCount > 0 && ` · about ${length}`}
       </p>
@@ -232,6 +263,8 @@ export function MobileReview({
                 number={season.offset + i + 1}
                 chunkMap={chunkMap}
                 sourceMap={sourceMap}
+                chunkMetrics={workspace.chunkMetrics}
+                onSaveChunkMetrics={onSaveChunkMetrics}
                 onEditLesson={onEditLesson}
                 onDiscuss={onDiscuss}
               />

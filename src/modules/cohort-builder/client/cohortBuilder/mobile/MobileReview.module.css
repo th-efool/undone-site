@@ -3,6 +3,9 @@
 .view :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; color: inherit; list-style: none; }
 
 .title { font: italic 500 clamp(29px, 8.2vw, 34px)/1.16 var(--font-playfair-display), Georgia, serif !important; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.headerRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.mcpBtn { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--creation-muted) 38%, transparent); border-radius: 999px; background: var(--creation-surface); color: var(--creation-ink); font: 600 13px/1 var(--font-manrope-next), sans-serif; cursor: pointer; }
+.metricsBadges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--creation-muted); }
 .edit { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--creation-ink); }
 .title .edit { margin: -8px 0 -8px 4px; vertical-align: baseline; transform: translateY(5px); }
 .view .meta { margin-top: 10px; font-size: 15px; font-weight: 500; color: var(--creation-muted); }

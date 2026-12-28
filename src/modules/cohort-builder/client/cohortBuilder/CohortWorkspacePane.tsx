@@ -347,6 +347,7 @@ function InnerCohortWorkspacePane({
           onNavigateToDestination={onNavigateToDestination}
           onReturnToChat={onReturnToChat}
           onReleased={onReleased}
+          onOpenMcp={() => setMcpDialogOpen(true)}
         />
       )}
       {effectiveStage === 'published' && (

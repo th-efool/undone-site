@@ -190,6 +190,117 @@
 .save:hover:not(:disabled) { background: #08143d; }
 .save:disabled { opacity: 0.55; cursor: progress; }
 
+.metricsSection {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid #d9d2c4;
+  border-radius: 14px;
+  background: #fffefb;
+}
+.metricsSection summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: #08143d;
+}
+.metricsBody {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.metricsRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.metricsRow label,
+.sliderRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3d455c;
+}
+.metricsRow input[type="number"] {
+  padding: 6px 10px;
+  border: 1px solid #d9d2c4;
+  border-radius: 8px;
+  font: inherit;
+  color: #08143d;
+  background: #fff;
+}
+.slidersGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px 12px;
+}
+.sliderHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.resetMetricsBtn {
+  justify-self: start;
+  padding: 5px 12px;
+  border: 1px solid #d9d2c4;
+  border-radius: 999px;
+  background: #f7f3ea;
+  color: #08143d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chunkMetricsDetails {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2ddd1;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+}
+.chunkMetricsDetails summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2a8f;
+}
+.chunkMetricsBody {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.chunkCheckRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.chunkCheckRow label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chunkActionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chunkSaveBtn {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #1f2a8f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 
 @media (prefers-reduced-motion: reduce) {
   .field textarea { transition: none; }

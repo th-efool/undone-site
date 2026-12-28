@@ -2,16 +2,43 @@
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FeedShape, PacingChips } from '../components/FeedShape';
-import { ArrowLeft, Check, Edit3, Globe2, Image as ImageIcon, MessageCircle, X } from 'lucide-react';
+import { ArrowLeft, Check, Cpu, Edit3, Globe2, Image as ImageIcon, MessageCircle, X } from 'lucide-react';
 import type { EntityRef } from 'interaction-builder/core';
 import type {
   CohortAction,
   CohortChunk,
+  CohortChunkMetricsOverride,
   CohortLesson,
+  CohortLessonMetrics,
   CohortReleaseReceipt,
   CohortSource,
   CohortWorkspace,
+  PedagogicalPartialVector,
 } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
+
+export type PedagogicalDimension = keyof PedagogicalPartialVector;
+
+export const PEDAGOGICAL_DIMENSIONS: readonly { key: PedagogicalDimension; label: string }[] = [
+  { key: 'cognitive_load', label: 'Cognitive load' },
+  { key: 'practicality_actionability', label: 'Practicality & actionability' },
+  { key: 'visual_dependence', label: 'Visual dependence' },
+  { key: 'scaffolding_guidance', label: 'Scaffolding & guidance' },
+  { key: 'linearity_dependency', label: 'Linearity dependency' },
+  { key: 'novelty_divergence', label: 'Novelty & divergence' },
+  { key: 'abstraction_depth', label: 'Abstraction depth' },
+  { key: 'pacing_density', label: 'Pacing density' },
+  { key: 'rigor_formality', label: 'Rigor & formality' },
+  { key: 'interactivity_agency', label: 'Interactivity & agency' },
+  { key: 'breadth_scope', label: 'Breadth & scope' },
+  { key: 'emotional_energy', label: 'Emotional energy' },
+] as const;
+
+const KEY_CHUNK_DIMENSION_KEYS: readonly PedagogicalDimension[] = [
+  'cognitive_load',
+  'practicality_actionability',
+  'visual_dependence',
+  'scaffolding_guidance',
+];
 import { deriveCohortDescription, deriveCohortTitle } from '@/src/modules/cohort-builder/shared/cohort-builder/cohort-metadata';
 import { getCohortSeasonGroups } from '@/src/modules/cohort-builder/shared/cohort-builder/delivery';
 import { formatYoutubeTimestamp } from '@/src/modules/cohort-builder/shared/cohort-builder/youtube-transcript';
@@ -38,6 +65,7 @@ export interface CurriculumStageViewProps {
   onReturnToChat?: () => void;
   /** Lets the host refresh the canonical snapshot after the server accepted a release. */
   onReleased?: (receipt: CohortReleaseReceipt) => void;
+  onOpenMcp?: () => void;
 }
 
 type EditField = 'title' | 'description' | 'cover' | 'outcomes' | 'requirements' | 'season' | 'lesson';
@@ -47,13 +75,149 @@ export interface EvidenceDrawerProps {
   chunkMap: Map<string, CohortChunk>;
   sourceMap: Map<string, CohortSource>;
   chunkMetrics?: CohortWorkspace['chunkMetrics'];
+  onSaveChunkMetrics?: (
+    chunkId: string,
+    update: {
+      rating?: number | null;
+      isKeyConcept?: boolean | null;
+      isStrictlyLinear?: boolean | null;
+      dimensions?: Partial<Record<PedagogicalDimension, number>>;
+      reset?: boolean;
+    }
+  ) => Promise<boolean>;
 }
+
+const ChunkMetricsEditor = memo(function ChunkMetricsEditor({
+  chunkId,
+  initialMetrics,
+  onSave,
+}: {
+  chunkId: string;
+  initialMetrics?: CohortChunkMetricsOverride;
+  onSave: NonNullable<EvidenceDrawerProps['onSaveChunkMetrics']>;
+}) {
+  const [rating, setRating] = useState(
+    initialMetrics?.rating !== undefined ? String(initialMetrics.rating) : ''
+  );
+  const [isKeyConcept, setIsKeyConcept] = useState(Boolean(initialMetrics?.isKeyConcept));
+  const [isStrictlyLinear, setIsStrictlyLinear] = useState(Boolean(initialMetrics?.isStrictlyLinear));
+  const [dimensions, setDimensions] = useState<Partial<Record<PedagogicalDimension, number>>>(
+    () => ({ ...(initialMetrics?.dimensions ?? {}) })
+  );
+  const [saving, setSaving] = useState(false);
+
+  const keyDims = PEDAGOGICAL_DIMENSIONS.filter((d) => KEY_CHUNK_DIMENSION_KEYS.includes(d.key));
+  const extraDims = PEDAGOGICAL_DIMENSIONS.filter((d) => !KEY_CHUNK_DIMENSION_KEYS.includes(d.key));
+
+  const handleSave = async () => {
+    setSaving(true);
+    const trimmed = rating.trim();
+    const parsed = trimmed === '' ? null : Number(trimmed);
+    const validRating =
+      parsed === null ? null : Number.isFinite(parsed) ? Math.min(5, Math.max(0, parsed)) : undefined;
+    await onSave(chunkId, {
+      rating: validRating,
+      isKeyConcept,
+      isStrictlyLinear,
+      dimensions: Object.keys(dimensions).length > 0 ? dimensions : undefined,
+    });
+    setSaving(false);
+  };
+
+  const handleReset = async () => {
+    setSaving(true);
+    const ok = await onSave(chunkId, { reset: true });
+    if (ok) {
+      setRating('');
+      setIsKeyConcept(false);
+      setIsStrictlyLinear(false);
+      setDimensions({});
+    }
+    setSaving(false);
+  };
+
+  const renderSlider = (dim: { key: PedagogicalDimension; label: string }) => {
+    const val = dimensions[dim.key];
+    return (
+      <label key={dim.key} className={edit.sliderRow}>
+        <span className={edit.sliderHeader}>
+          <span>{dim.label}</span>
+          <span>{val !== undefined ? val.toFixed(2) : 'auto'}</span>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          aria-label={`Chunk ${dim.label}`}
+          value={val ?? 0.5}
+          onChange={(e) => {
+            const nextVal = Number(e.target.value);
+            setDimensions((prev) => ({ ...prev, [dim.key]: nextVal }));
+          }}
+        />
+      </label>
+    );
+  };
+
+  return (
+    <details className={edit.chunkMetricsDetails}>
+      <summary>Tune chunk metrics</summary>
+      <div className={edit.chunkMetricsBody}>
+        <div className={edit.chunkCheckRow}>
+          <label>
+            Rating (0–5)
+            <input
+              type="number"
+              min={0}
+              max={5}
+              step={0.1}
+              value={rating}
+              onChange={(e) => setRating(e.target.value)}
+              placeholder="e.g. 4.5"
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={isKeyConcept}
+              onChange={(e) => setIsKeyConcept(e.target.checked)}
+            />
+            Key concept
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={isStrictlyLinear}
+              onChange={(e) => setIsStrictlyLinear(e.target.checked)}
+            />
+            Strictly linear
+          </label>
+        </div>
+        <div className={edit.slidersGrid}>{keyDims.map(renderSlider)}</div>
+        <details>
+          <summary>All 12D dimensions</summary>
+          <div className={edit.slidersGrid}>{extraDims.map(renderSlider)}</div>
+        </details>
+        <div className={edit.chunkActionsRow}>
+          <button type="button" className={edit.chunkSaveBtn} disabled={saving} onClick={() => void handleSave()}>
+            {saving ? 'Saving…' : 'Save chunk metrics'}
+          </button>
+          <button type="button" className={edit.resetMetricsBtn} disabled={saving} onClick={() => void handleReset()}>
+            Reset
+          </button>
+        </div>
+      </div>
+    </details>
+  );
+});
 
 export const EvidenceDrawer = memo(function EvidenceDrawer({
   sourceChunkIds,
   chunkMap,
   sourceMap,
   chunkMetrics,
+  onSaveChunkMetrics,
 }: EvidenceDrawerProps) {
   const [isOpen, setIsOpen] = useState(() => typeof process !== 'undefined' && process.env.NODE_ENV === 'test');
 
@@ -117,6 +281,14 @@ export const EvidenceDrawer = memo(function EvidenceDrawer({
                     )}
                   </cite>
                   <p>{chunk.text}</p>
+                  {onSaveChunkMetrics && (
+                    <ChunkMetricsEditor
+                      key={`${chunkId}:${JSON.stringify(cm ?? null)}`}
+                      chunkId={chunkId}
+                      initialMetrics={cm}
+                      onSave={onSaveChunkMetrics}
+                    />
+                  )}
                 </>
               ) : (
                 'This passage is no longer in your sources.'
@@ -135,6 +307,7 @@ export interface LessonItemProps {
   chunkMap: Map<string, CohortChunk>;
   sourceMap: Map<string, CohortSource>;
   chunkMetrics?: CohortWorkspace['chunkMetrics'];
+  onSaveChunkMetrics?: EvidenceDrawerProps['onSaveChunkMetrics'];
   onEdit: (lesson: CohortLesson) => void;
   onSelectLessonForChat?: (attached: { entity: EntityRef; label: string }) => void;
 }
@@ -145,6 +318,7 @@ export const LessonItem = memo(function LessonItem({
   chunkMap,
   sourceMap,
   chunkMetrics,
+  onSaveChunkMetrics,
   onEdit,
   onSelectLessonForChat,
 }: LessonItemProps) {
@@ -202,6 +376,7 @@ export const LessonItem = memo(function LessonItem({
             chunkMap={chunkMap}
             sourceMap={sourceMap}
             chunkMetrics={chunkMetrics}
+            onSaveChunkMetrics={onSaveChunkMetrics}
           />
         )}
       </div>
@@ -262,12 +437,18 @@ export function CurriculumStageView({
   onNavigateToDestination,
   onReturnToChat,
   onReleased,
+  onOpenMcp,
 }: CurriculumStageViewProps) {
   const phone = usePhone();
   const [tab, setTab] = useState<ReviewTab>('path'); // desktop shows the path above its tabs
   const [editing, setEditing] = useState<EditField | null>(null);
   const [value, setValue] = useState('');
   const [objectiveValue, setObjectiveValue] = useState('');
+  const [lessonRating, setLessonRating] = useState('');
+  const [lessonMinutes, setLessonMinutes] = useState('');
+  const [lessonDimensions, setLessonDimensions] = useState<Partial<Record<PedagogicalDimension, number>>>({});
+  const [lessonMetricsTouched, setLessonMetricsTouched] = useState(false);
+  const [lessonMetricsReset, setLessonMetricsReset] = useState(false);
   const [seasonKey, setSeasonKey] = useState<string | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -320,14 +501,14 @@ export function CurriculumStageView({
   const requirements = workspace.presentation?.requirements ?? NO_ITEMS;
   const seasons = useMemo(() => getCohortSeasonGroups(workspace), [workspace]);
   // Lesson numbers continue across seasons (season 2 starts after the last lesson of season 1).
-  const seasonOffsets = useMemo(() => {
-    let running = 0;
-    return seasons.map((season) => {
-      const offset = running;
-      running += season.lessons.length;
-      return offset;
-    });
-  }, [seasons]);
+  const seasonOffsets = useMemo(
+    () =>
+      seasons.reduce<number[]>(
+        (acc, _season, i) => [...acc, i === 0 ? 0 : acc[i - 1] + seasons[i - 1].lessons.length],
+        []
+      ),
+    [seasons]
+  );
 
   const processingStatus = workspace.processing.status as string;
   const isBuilding = processingStatus === 'queued' || processingStatus === 'processing' || processingStatus === 'running';
@@ -354,15 +535,37 @@ export function CurriculumStageView({
     setError(null);
     setValue('');
     setObjectiveValue('');
+    setLessonRating('');
+    setLessonMinutes('');
+    setLessonDimensions({});
+    setLessonMetricsTouched(false);
+    setLessonMetricsReset(false);
     setSeasonKey(null);
     setLessonId(null);
   }, []);
 
   const handleEditLesson = useCallback(
     (targetLesson: CohortLesson) => {
+      setLessonRating(targetLesson.metrics?.rating !== undefined ? String(targetLesson.metrics.rating) : '');
+      setLessonMinutes(
+        targetLesson.metrics?.estimatedMinutes !== undefined ? String(targetLesson.metrics.estimatedMinutes) : ''
+      );
+      setLessonDimensions(targetLesson.metrics?.dimensions ? { ...targetLesson.metrics.dimensions } : {});
+      setLessonMetricsTouched(false);
+      setLessonMetricsReset(false);
       open('lesson', targetLesson.title, { lessonId: targetLesson.id, objective: targetLesson.objective });
     },
     [open]
+  );
+
+  const handleSaveChunkMetrics = useCallback<NonNullable<EvidenceDrawerProps['onSaveChunkMetrics']>>(
+    async (chunkId, update) => {
+      return dispatchAction({
+        type: 'edit_chunk_metrics',
+        updates: [{ chunkId, ...update }],
+      });
+    },
+    [dispatchAction]
   );
 
   const save = async () => {
@@ -400,8 +603,44 @@ export function CurriculumStageView({
       };
     if (editing === 'season' && seasonKey) action = { type: 'set_season_title', seasonKey, title: next };
     const lesson = lessonId ? workspace.lessons.find((item) => item.id === lessonId) : undefined;
-    if (editing === 'lesson' && lesson)
-      action = { type: 'edit_lesson', lessonId: lesson.id, title: next, objective: nextObjective };
+    if (editing === 'lesson' && lesson) {
+      let metricsPayload: CohortLessonMetrics | null | undefined;
+      if (lessonMetricsTouched) {
+        const trimmedRating = lessonRating.trim();
+        const trimmedMinutes = lessonMinutes.trim();
+        const hasDims = Object.keys(lessonDimensions).length > 0;
+        if (lessonMetricsReset && trimmedRating === '' && trimmedMinutes === '' && !hasDims) {
+          metricsPayload = null;
+        } else {
+          const built: CohortLessonMetrics = {};
+          if (trimmedRating !== '') {
+            const parsedRating = Number(trimmedRating);
+            if (Number.isFinite(parsedRating)) built.rating = Math.min(5, Math.max(0, parsedRating));
+          }
+          if (trimmedMinutes !== '') {
+            const parsedMinutes = Math.round(Number(trimmedMinutes));
+            if (Number.isFinite(parsedMinutes) && parsedMinutes >= 1) {
+              built.estimatedMinutes = Math.min(240, Math.max(1, parsedMinutes));
+            }
+          }
+          if (hasDims) {
+            built.dimensions = lessonDimensions;
+          }
+          if (Object.keys(built).length > 0) {
+            metricsPayload = built;
+          } else if (lesson.metrics) {
+            metricsPayload = null;
+          }
+        }
+      }
+      action = {
+        type: 'edit_lesson',
+        lessonId: lesson.id,
+        title: next,
+        objective: nextObjective,
+        ...(metricsPayload !== undefined ? { metrics: metricsPayload } : {}),
+      };
+    }
     const expected = lesson ? [{ kind: 'lesson' as const, id: lesson.id, version: lesson.version }] : undefined;
     const saved = action && (await dispatchAction(action, expected));
     setSaving(false);
@@ -463,15 +702,96 @@ export function CurriculumStageView({
             )}
           </div>
           {editing === 'lesson' && (
-            <div className={edit.field}>
-              <label htmlFor="curriculum-edit-objective" className={edit.label}>What learners will be able to do</label>
-              <textarea
-                id="curriculum-edit-objective"
-                value={objectiveValue}
-                rows={3}
-                onChange={(event) => setObjectiveValue(event.target.value)}
-              />
-            </div>
+            <>
+              <div className={edit.field}>
+                <label htmlFor="curriculum-edit-objective" className={edit.label}>What learners will be able to do</label>
+                <textarea
+                  id="curriculum-edit-objective"
+                  value={objectiveValue}
+                  rows={3}
+                  onChange={(event) => setObjectiveValue(event.target.value)}
+                />
+              </div>
+              <details className={edit.metricsSection}>
+                <summary>Quality rating, duration &amp; 12D feed metrics</summary>
+                <div className={edit.metricsBody}>
+                  <div className={edit.metricsRow}>
+                    <label>
+                      Quality rating (0–5)
+                      <input
+                        type="number"
+                        min={0}
+                        max={5}
+                        step={0.1}
+                        value={lessonRating}
+                        placeholder="e.g. 4.8"
+                        onChange={(e) => {
+                          setLessonRating(e.target.value);
+                          setLessonMetricsTouched(true);
+                          setLessonMetricsReset(false);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Estimated minutes (1–240)
+                      <input
+                        type="number"
+                        min={1}
+                        max={240}
+                        step={1}
+                        value={lessonMinutes}
+                        placeholder="e.g. 12"
+                        onChange={(e) => {
+                          setLessonMinutes(e.target.value);
+                          setLessonMetricsTouched(true);
+                          setLessonMetricsReset(false);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className={edit.slidersGrid}>
+                    {PEDAGOGICAL_DIMENSIONS.map((dim) => {
+                      const dimVal = lessonDimensions[dim.key];
+                      return (
+                        <label key={dim.key} className={edit.sliderRow}>
+                          <span className={edit.sliderHeader}>
+                            <span>{dim.label}</span>
+                            <span>{dimVal !== undefined ? dimVal.toFixed(2) : 'auto'}</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            aria-label={dim.label}
+                            value={dimVal ?? 0.5}
+                            onChange={(e) => {
+                              const nextVal = Number(e.target.value);
+                              setLessonDimensions((prev) => ({ ...prev, [dim.key]: nextVal }));
+                              setLessonMetricsTouched(true);
+                              setLessonMetricsReset(false);
+                            }}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className={edit.resetMetricsBtn}
+                    onClick={() => {
+                      setLessonRating('');
+                      setLessonMinutes('');
+                      setLessonDimensions({});
+                      setLessonMetricsReset(true);
+                      setLessonMetricsTouched(true);
+                    }}
+                  >
+                    Reset overrides
+                  </button>
+                </div>
+              </details>
+            </>
           )}
           {error && (
             <p className={edit.alert} role="alert">
@@ -535,6 +855,8 @@ export function CurriculumStageView({
           onEditLesson={handleEditLesson}
           onDiscuss={discussLesson}
           onGoLive={() => setPublishOpen(true)}
+          onOpenMcp={onOpenMcp}
+          onSaveChunkMetrics={handleSaveChunkMetrics}
         />
         {dialogs}
       </>
@@ -558,6 +880,16 @@ export function CurriculumStageView({
           <h2>Review your cohort</h2>
           <p>This is exactly what learners will see. Edits save as soon as you confirm them.</p>
         </div>
+        {onOpenMcp && (
+          <button
+            type="button"
+            className={styles.editActionBtn}
+            onClick={onOpenMcp}
+            title="Edit cohort metrics, descriptions, and settings with your local AI (MCP)"
+          >
+            <Cpu size={14} aria-hidden="true" /> AI / MCP
+          </button>
+        )}
       </header>
 
       <FeedShape
@@ -684,6 +1016,7 @@ export function CurriculumStageView({
                     chunkMap={chunkMap}
                     sourceMap={sourceMap}
                     chunkMetrics={workspace.chunkMetrics}
+                    onSaveChunkMetrics={handleSaveChunkMetrics}
                     onEdit={handleEditLesson}
                     onSelectLessonForChat={onSelectLessonForChat}
                   />
