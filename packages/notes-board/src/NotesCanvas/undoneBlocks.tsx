@@ -8,6 +8,7 @@ import {
   safeHttpUrl,
   type BlockDefinition,
 } from '@undone/canvas/blocks';
+import { LEARNING_BLOCKS } from './learningBlocks';
 
 function xmlEsc(value: string): string {
   return value
@@ -210,6 +211,7 @@ export const UNDONE_BLOCK_REGISTRY = createBlockRegistry<React.ReactNode>([
   ...BUILTIN_BLOCKS,
   markdownBlock,
   captureBlock,
+  ...LEARNING_BLOCKS,
 ]);
 
 export const undoneBlockRenderer = createReactBlockRenderer(UNDONE_BLOCK_REGISTRY);

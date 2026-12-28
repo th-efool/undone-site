@@ -1,4 +1,21 @@
 export { NotesCanvas } from './NotesCanvas/NotesCanvas';
 export { UNDONE_BLOCK_REGISTRY, undoneBlockRenderer } from './NotesCanvas/undoneBlocks';
+export {
+  LEARNING_BLOCKS,
+  flashcardBlock,
+  chunkBlock,
+  miniKanbanBlock,
+  backlinkBlock,
+  extractFlashcards,
+  extractBacklinks,
+  chunkDeepLink,
+  type FlashcardBlockProps,
+  type FlashcardMastery,
+  type ChunkBlockProps,
+  type MiniKanbanBlockProps,
+  type BacklinkBlockProps,
+  type ExtractedFlashcard,
+  type ExtractedBacklink,
+} from './NotesCanvas/learningBlocks';
 export { sceneToCanvasDoc, canvasDocToScene } from './NotesCanvas/sceneBridge';
 export type { CanvasSceneData, CanvasState, CanvasDocument, CanvasStatus, GridSettingsConfig } from './types';

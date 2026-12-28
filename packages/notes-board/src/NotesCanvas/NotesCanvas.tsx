@@ -107,7 +107,14 @@ export function NotesCanvas({
   }, []);
 
   const insertBlock = useCallback(
-    (blockType: 'note-card' | 'undone:markdown') => {
+    (
+      blockType:
+        | 'note-card'
+        | 'undone:markdown'
+        | 'undone:flashcard'
+        | 'undone:mini-kanban'
+        | 'undone:backlink',
+    ) => {
       const cam = canvasRef.current?.getCamera() ?? { x: 0, y: 0, zoom: 1 };
       const x = Math.round((-cam.x + 240) / cam.zoom);
       const y = Math.round((-cam.y + 160) / cam.zoom);
@@ -149,6 +156,27 @@ export function NotesCanvas({
             onClick={() => insertBlock('undone:markdown')}
           >
             + Markdown
+          </button>
+          <button
+            type="button"
+            className={styles.blockBtn}
+            onClick={() => insertBlock('undone:flashcard')}
+          >
+            + Flashcard
+          </button>
+          <button
+            type="button"
+            className={styles.blockBtn}
+            onClick={() => insertBlock('undone:mini-kanban')}
+          >
+            + Tasks
+          </button>
+          <button
+            type="button"
+            className={styles.blockBtn}
+            onClick={() => insertBlock('undone:backlink')}
+          >
+            + Link
           </button>
         </div>
       )}
