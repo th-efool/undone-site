@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import path from 'node:path';
 import { execSync } from 'node:child_process';
 
 fs.mkdirSync('dist', { recursive: true });
@@ -34,10 +35,16 @@ const commonOptions = {
     'react',
     'react-dom',
     'react/jsx-runtime',
-    '@excalidraw/excalidraw',
     'clsx',
     'lucide-react',
   ],
+  alias: {
+    '@undone/canvas/core': path.resolve('../canvas/dist/core/index.js'),
+    '@undone/canvas/import-excalidraw': path.resolve('../canvas/dist/import-excalidraw/index.js'),
+    '@undone/canvas/react': path.resolve('../canvas/dist/react/index.js'),
+    '@undone/canvas/blocks': path.resolve('../canvas/dist/blocks/index.js'),
+    '@undone/canvas': path.resolve('../canvas/dist/index.js'),
+  },
   loader: {
     '.css': 'css',
     '.woff2': 'file',

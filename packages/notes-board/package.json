@@ -28,7 +28,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "^0.18.1",
+    "@undone/canvas": "file:../canvas",
     "clsx": "^2.1.1",
     "lucide-react": "^1.27.0"
   },

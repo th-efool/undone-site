@@ -7,7 +7,10 @@ export type CanvasDocument = {
   savedAt: string;
 };
 
+export type GridSettingsConfig = Record<string, unknown>;
+
 export type CanvasSceneData = {
+  doc?: Record<string, unknown>;
   elements: readonly unknown[];
   appState: {
     viewBackgroundColor: string;

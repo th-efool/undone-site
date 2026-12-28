@@ -11,7 +11,14 @@
     "outDir": "./dist",
     "strict": false,
     "skipLibCheck": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "paths": {
+      "@undone/canvas": ["../canvas/dist/index.js"],
+      "@undone/canvas/core": ["../canvas/dist/core/index.js"],
+      "@undone/canvas/import-excalidraw": ["../canvas/dist/import-excalidraw/index.js"],
+      "@undone/canvas/react": ["../canvas/dist/react/index.js"],
+      "@undone/canvas/blocks": ["../canvas/dist/blocks/index.js"]
+    }
   },
   "include": ["src/**/*"]
 }
