@@ -15,7 +15,6 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
 
-- 2026-12-25: Old message pages and their routes are gone (`/api/{conversations,messages,attachments,community,blocks,reports}`). `/api/channels/[id]/messages` serves study rooms only, and only study rooms open the live connection. Changing my name or photo updates the menu at once.
 - 2026-12-26: Home: cohorts have Active, Paused and Finished tabs with lesson progress; idea suggestions are gone. "Balanced" saves. A sign-in whose account is missing from the database moves to today's guest or is signed out (`auth/liveAccount.ts`).
 - 2026-12-26: Cohort pages rebuilt: Questline, Events (study rooms with a time), Archives (real notes shared from `/notes`), Hall of Fame (champions, streaks, legends). Notes can be shared (`/notes/s/<id>`). Finale and clips removed. Run `prisma/sql/cohort/cohort-pages.sql` first.
 - 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
@@ -45,3 +44,4 @@
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
+- 2026-12-28: Added @undone/notes-mcp (Local --dir, 50m GitHub lease --key, Elite Hosted HTTP), Free/Pro/Pro+/Elite/Elite+ tiers, 6-seat Family Plans, site-wide guest/tier quotas, and /settings UI.

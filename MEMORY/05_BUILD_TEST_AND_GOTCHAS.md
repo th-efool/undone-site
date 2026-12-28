@@ -7,7 +7,7 @@
 - Typecheck: `npx tsc --noEmit --incremental false` (~3–5 min, clean as of 2026-12-08).
 - Tests: `npx vitest run <paths>`; prefer a module path, e.g. `npx vitest run src/modules/studyroom`. The full suite takes ~4–5 min with ~3,300 tests.
 - After changing workspace packages: `npm run prebuild`. After changing the Prisma schema: `npx prisma generate`.
-- Build: `npm run build` = `prisma generate` + Next build (4 GB heap). `prebuild` builds `packages/canvas`, `packages/notes-board`, and `packages/interaction-builder`.
+- Build: `npm run build` = `prisma generate` + Next build (4 GB heap). `prebuild` builds `packages/canvas`, `packages/notes-mcp`, `packages/notes-board`, and `packages/interaction-builder`.
 - Vercel: `scripts/postinstall.mjs` skips package builds and Prisma generate when `VERCEL=1` because `build` runs them. `npm run verify:vercel` checks deploy config.
 
 ## 1. Commands

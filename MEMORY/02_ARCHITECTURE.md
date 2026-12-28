@@ -9,7 +9,7 @@
 - Routes must stay in `src/app/` (Next.js rule) and should be thin wrappers over module code.
 - Import alias: `@/` = repo root (so `@/src/modules/...`).
 - Postgres via Prisma 7 (`prisma/schema.prisma`, raw SQL migrations in `prisma/sql/`), MongoDB via Mongoose (`src/server/database/mongo`, `src/server/infrastructure/db`).
-- Workspace packages: `packages/canvas` (`@undone/canvas`, MIT local-first canvas engine: `core`, `import-excalidraw`, `react`, `blocks`, `collab`), `packages/interaction-builder` (git submodule, durable runtime/store), `packages/notes-board` (canvas/kanban UI powered by `@undone/canvas`; Excalidraw removed), `packages/mobile` (Capacitor).
+- Workspace packages: `packages/canvas` (`@undone/canvas`, MIT), `packages/notes-mcp` (`@undone/notes-mcp`, MIT MCP server for local/cloud notes), `packages/interaction-builder` (git submodule, durable runtime/store), `packages/notes-board`, `packages/mobile` (Capacitor).
 
 ## 1. Modules
 | Module | Owns | Notes |
