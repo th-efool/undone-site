@@ -21,6 +21,11 @@
     ],
     "paths": {
       "@/*": ["./*"],
+      "@undone/canvas": ["./packages/canvas/dist/index.js"],
+      "@undone/canvas/core": ["./packages/canvas/dist/core/index.js"],
+      "@undone/canvas/import-excalidraw": ["./packages/canvas/dist/import-excalidraw/index.js"],
+      "@undone/canvas/react": ["./packages/canvas/dist/react/index.js"],
+      "@undone/canvas/blocks": ["./packages/canvas/dist/blocks/index.js"],
       "@undone/notes-board": ["./packages/notes-board/dist/index.js"],
       "@undone/notes-board/canvas": ["./packages/notes-board/dist/canvas.js"],
       "@undone/notes-board/kanban": ["./packages/notes-board/dist/kanban.js"],
