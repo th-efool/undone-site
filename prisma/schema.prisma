@@ -97,6 +97,10 @@ model User {
   roomsGoing       RoomGoing[]
   sharedNotes      SharedNote[]
   savedNotes       SharedNoteSave[]
+  subscription     Subscription?
+  ownedFamily      FamilyGroup?      @relation("FamilyOwner")
+  familyMembership FamilyMember?
+  mcpApiKeys       McpApiKey[]
 
   @@map("users")
 }
@@ -1903,4 +1907,106 @@ model TogetherSeat {
   @@id([togetherId, userId])
   @@index([userId, joinedAt])
   @@map("together_seats")
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  SUBSCRIPTION TIERS, FAMILY PLANS & NOTES MCP KEYS
+// ─────────────────────────────────────────────────────────────────
+enum SubscriptionTier {
+  FREE
+  PRO
+  PRO_PLUS
+  ELITE
+  ELITE_PLUS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INACTIVE
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  tier                 SubscriptionTier   @default(FREE)
+  status               SubscriptionStatus @default(INACTIVE)
+  billingCycle         String             @default("monthly")
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model FamilyGroup {
+  id        String         @id @default(cuid())
+  ownerId   String         @unique
+  name      String         @default("Family Plan")
+  maxSeats  Int            @default(6)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  owner     User           @relation("FamilyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members   FamilyMember[]
+  invites   FamilyInvite[]
+
+  @@map("family_groups")
+}
+
+model FamilyMember {
+  id        String      @id @default(cuid())
+  familyId  String
+  userId    String      @unique
+  role      String      @default("MEMBER")
+  joinedAt  DateTime    @default(now())
+
+  family    FamilyGroup @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("family_members")
+}
+
+model FamilyInvite {
+  id        String      @id @default(cuid())
+  familyId  String
+  email     String
+  tokenHash String      @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  usedAt    DateTime?
+  usedById  String?
+  createdAt DateTime    @default(now())
+
+  family    FamilyGroup @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, email])
+  @@index([expiresAt])
+  @@map("family_invites")
+}
+
+model McpApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  scopes     String[]  @default(["notes:read", "notes:write", "cohorts:read", "cohorts:write"])
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("mcp_api_keys")
 }
