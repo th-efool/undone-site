@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { type CohortWorkspace, cohortWorkspaceSchema, cohortSourceProvenanceSchema } from './contracts';
-import { computeDeterministicChunkVector } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.engine';
+import {
+  type CohortWorkspace,
+  cohortLessonMetricsSchema,
+  cohortWorkspaceSchema,
+  cohortSourceProvenanceSchema,
+} from './contracts';
+import { computeDeterministicChunkVector, vectorToArray } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.engine';
 import { deriveChunkVideoInterval, deriveChunkTitleAndSummary, deriveCohortTitle, deriveCohortDescription } from './cohort-metadata';
 import { buildCohortSeo, cohortSeoSchema } from './seo';
 import { readingChunkTitle } from './reading-format';
@@ -24,6 +29,9 @@ export const deliveryChunkSchema = z.strictObject({
   vector: z.array(z.number().min(0).max(1)).length(12).optional(),
   isStrictlyLinear: z.boolean().optional(),
   isKeyConcept: z.boolean().optional(),
+  rating: z.number().min(0).max(5).optional(),
+  importanceWeight: z.number().min(0).max(1).optional(),
+  note: z.string().max(500).optional(),
 });
 export type DeliveryChunk = z.infer<typeof deliveryChunkSchema>;
 
@@ -43,6 +51,7 @@ export const deliveryLessonSchema = z.strictObject({
   pinned: z.boolean(),
   manualOverride: z.boolean().optional(),
   evidenceStatus: z.enum(['valid', 'orphaned']),
+  metrics: cohortLessonMetricsSchema.optional(),
   chunks: z.array(deliveryChunkSchema),
 });
 export type DeliveryLesson = z.infer<typeof deliveryLessonSchema>;
@@ -318,6 +327,12 @@ export function projectCohortToLearnerDelivery(
           chunkIndex: sourceChunkIndex,
           totalChunks: sourceChunks.length,
         });
+        const chunkOverride = workspace.chunkMetrics?.[chunk.id];
+        const mergedVectorMap = {
+          ...scored.vectorMap,
+          ...(lesson.metrics?.dimensions ?? {}),
+          ...(chunkOverride?.dimensions ?? {}),
+        };
 
         deliveryChunks.push({
           chunkId: chunk.id,
@@ -332,12 +347,15 @@ export function projectCohortToLearnerDelivery(
           endSeconds,
           timeRangeLabel,
           timestampUrl,
-          title: (!videoId && readingChunkTitle(chunk.text, source?.text, chunk.start)) || `Part ${chunkOrder + 1}`,
+          title: chunkOverride?.customTitle || (!videoId && readingChunkTitle(chunk.text, source?.text, chunk.start)) || `Part ${chunkOrder + 1}`,
           duration: formatTs(interval.durationSeconds),
           checksum: chunk.checksum,
-          vector: scored.vector,
-          isStrictlyLinear: scored.isStrictlyLinear,
-          isKeyConcept: scored.isKeyConcept,
+          vector: vectorToArray(mergedVectorMap),
+          isStrictlyLinear: chunkOverride?.isStrictlyLinear ?? scored.isStrictlyLinear,
+          isKeyConcept: chunkOverride?.isKeyConcept ?? scored.isKeyConcept,
+          ...(chunkOverride?.rating !== undefined ? { rating: chunkOverride.rating } : {}),
+          ...(chunkOverride?.importanceWeight !== undefined ? { importanceWeight: chunkOverride.importanceWeight } : {}),
+          ...(chunkOverride?.note !== undefined ? { note: chunkOverride.note } : {}),
         });
       }
     }
@@ -360,7 +378,7 @@ export function projectCohortToLearnerDelivery(
       // A video moment lasts its own segment, not the video up to its end.
       durationSeconds: isVideo
         ? Math.max(1, Math.max(0, ...deliveryChunks.map(chunk => chunk.endSeconds ?? 0)) - Math.min(...deliveryChunks.map(chunk => chunk.startSeconds ?? 0)))
-        : estimatedLessonSeconds,
+        : (lesson.metrics?.estimatedMinutes ? lesson.metrics.estimatedMinutes * 60 : estimatedLessonSeconds),
       lessonType: isVideo ? 'VIDEO' : 'ARTICLE',
       videoId: detectedVideoId,
       videoUrl,
@@ -369,6 +387,7 @@ export function projectCohortToLearnerDelivery(
       pinned: lesson.pinned,
       manualOverride: lesson.manualOverride,
       evidenceStatus: isOrphaned ? 'orphaned' : 'valid',
+      ...(lesson.metrics ? { metrics: lesson.metrics } : {}),
       chunks: deliveryChunks,
     });
   });
@@ -398,12 +417,13 @@ export function projectCohortToLearnerDelivery(
     hasOrphanedEvidence: projectedLessons.some(l => l.evidenceStatus === 'orphaned'),
   };
 
-  const primaryTopic = workspace.title || 'General Knowledge';
+  const primaryTopic = workspace.presentation?.primaryTopic || workspace.title || 'General Knowledge';
   const firstVideoThumbnail = projectedLessons.find(l => l.thumbnailUrl)?.thumbnailUrl;
   // Recommendations are other people's cohorts, so their covers are never used here.
   const coverImage = workspace.presentation?.coverImage || firstVideoThumbnail;
 
-  const seo = buildCohortSeo({ ...workspace, lessons: workspace.lessons });
+  const builtSeo = buildCohortSeo({ ...workspace, lessons: workspace.lessons });
+  const seo = workspace.seo ? { ...builtSeo, ...workspace.seo } : builtSeo;
 
   const cohort: DeliveryCohort = {
     id: options.cohortId,
@@ -416,7 +436,7 @@ export function projectCohortToLearnerDelivery(
     levelSet: workspace.presentation?.difficulty !== undefined,
     learningOutcomes: workspace.presentation?.learningOutcomes ?? [],
     primaryTopic,
-    language: options.language ?? 'en',
+    language: workspace.presentation?.language ?? options.language ?? 'en',
     subtitle: workspace.presentation?.subtitle,
     categories: workspace.presentation?.categories ?? [],
     requirements: workspace.presentation?.requirements ?? [],

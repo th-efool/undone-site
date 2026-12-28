@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { entityRefSchema, type DomainActionPlan } from 'interaction-builder/core';
 import { youtubeVideoUrlSchema, youtubeTrackSchema, youtubeTimeScopeSchema } from './youtube-transcript';
 import { githubRepoUrlSchema, githubRefSchema, githubPathsSchema } from './github-source';
-import { cohortSeoSchema } from './seo';
+import { buildCohortSeo, cohortSeoSchema } from './seo';
 import { sha256 } from './hash';
 import { canRunDeterministicPipeline, runDeterministicPipeline } from './client-pipeline';
-import { isBuildComplete } from './creation-state';
+import { computeBuildInputFingerprint, isBuildComplete } from './creation-state';
 import { settleBuildLifecycle, upgradeBuildInputRecord } from './build-lifecycle';
 import {
   canSwitchStartingPointBranch,
@@ -119,6 +119,42 @@ export const cohortChunkSchema = z.strictObject({
 });
 export type CohortChunk = z.infer<typeof cohortChunkSchema>;
 
+const dimScore = z.number().min(0).max(1);
+export const pedagogicalPartialVectorSchema = z.strictObject({
+  cognitive_load: dimScore.optional(),
+  practicality_actionability: dimScore.optional(),
+  visual_dependence: dimScore.optional(),
+  scaffolding_guidance: dimScore.optional(),
+  linearity_dependency: dimScore.optional(),
+  novelty_divergence: dimScore.optional(),
+  abstraction_depth: dimScore.optional(),
+  pacing_density: dimScore.optional(),
+  rigor_formality: dimScore.optional(),
+  interactivity_agency: dimScore.optional(),
+  breadth_scope: dimScore.optional(),
+  emotional_energy: dimScore.optional(),
+});
+export type PedagogicalPartialVector = z.infer<typeof pedagogicalPartialVectorSchema>;
+
+export const cohortChunkMetricsOverrideSchema = z.strictObject({
+  dimensions: pedagogicalPartialVectorSchema.optional(),
+  rating: z.number().min(0).max(5).optional(),
+  importanceWeight: z.number().min(0).max(1).optional(),
+  isStrictlyLinear: z.boolean().optional(),
+  isKeyConcept: z.boolean().optional(),
+  customTitle: z.string().trim().min(1).max(200).optional(),
+  note: z.string().trim().max(500).optional(),
+});
+export type CohortChunkMetricsOverride = z.infer<typeof cohortChunkMetricsOverrideSchema>;
+
+export const cohortLessonMetricsSchema = z.strictObject({
+  dimensions: pedagogicalPartialVectorSchema.optional(),
+  rating: z.number().min(0).max(5).optional(),
+  difficultyScore: z.number().min(0).max(1).optional(),
+  estimatedMinutes: z.number().int().min(1).max(240).optional(),
+});
+export type CohortLessonMetrics = z.infer<typeof cohortLessonMetricsSchema>;
+
 export const cohortLessonSchema = z.strictObject({
   id,
   version: z.number().int().nonnegative(),
@@ -128,6 +164,7 @@ export const cohortLessonSchema = z.strictObject({
   pinned: z.boolean(),
   manualOverride: z.boolean().optional(),
   evidenceStatus: z.enum(['valid', 'orphaned']).optional(),
+  metrics: cohortLessonMetricsSchema.optional(),
 });
 export type CohortLesson = z.infer<typeof cohortLessonSchema>;
 
@@ -208,6 +245,8 @@ export const cohortWorkspaceSchema = z.strictObject({
     categories: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
     learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
     requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
+    primaryTopic: z.string().trim().min(1).max(200).optional(),
+    language: z.string().trim().min(2).max(16).optional(),
     seasonTitles: z.record(z.string().min(1).max(200), z.string().trim().min(1).max(300)).optional(),
   }).optional(),
   intent: text,
@@ -216,6 +255,7 @@ export const cohortWorkspaceSchema = z.strictObject({
   lessons: z.array(cohortLessonSchema).max(1_000),
   sources: z.array(cohortSourceSchema).max(MAX_COHORT_SOURCES).default([]),
   chunks: z.array(cohortChunkSchema).max(2_000).default([]),
+  chunkMetrics: z.record(id, cohortChunkMetricsOverrideSchema).optional(),
   understanding: z.array(z.strictObject({ sourceId: id, sourceVersion: z.number().int().nonnegative(), topics: z.array(z.string().max(120)).max(40) })).default([]),
   analyses: z.array(z.strictObject({ chunkId: id, summary: z.string().max(500), question: z.string().max(500) })).default([]),
   processing: z.strictObject({
@@ -298,9 +338,55 @@ export const cohortActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('set_intent'), intent: text }),
   z.strictObject({ type: z.literal('set_audience'), audience: z.string().trim().max(500) }),
   z.strictObject({ type: z.literal('set_daily_minutes'), dailyMinutes: z.number().int().min(1).max(1_440) }),
-  z.strictObject({ type: z.literal('edit_presentation'), title: text.optional(), description: z.string().trim().max(4_000).optional(), coverImage: publicSourceUrlSchema.nullable().optional(), subtitle: z.string().trim().max(500).optional(), difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).nullable().optional(), categories: z.array(z.string().trim().min(1).max(80)).max(12).optional(), learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(), requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional() }).refine(value => Object.keys(value).length > 1, 'Presentation edit needs a field'),
+  z.strictObject({ type: z.literal('edit_presentation'), title: text.optional(), description: z.string().trim().max(4_000).optional(), coverImage: publicSourceUrlSchema.nullable().optional(), subtitle: z.string().trim().max(500).optional(), difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).nullable().optional(), categories: z.array(z.string().trim().min(1).max(80)).max(12).optional(), learningOutcomes: z.array(z.string().trim().min(1).max(500)).max(20).optional(), requirements: z.array(z.string().trim().min(1).max(500)).max(20).optional(), primaryTopic: z.string().trim().min(1).max(200).nullable().optional(), language: z.string().trim().min(2).max(16).nullable().optional() }).refine(value => Object.keys(value).length > 1, 'Presentation edit needs a field'),
   z.strictObject({ type: z.literal('set_season_title'), seasonKey: z.string().min(1).max(200), title: z.string().trim().min(1).max(300) }),
-  z.strictObject({ type: z.literal('edit_lesson'), lessonId: id, title: text.optional(), objective: text.optional() }).refine(value => value.title !== undefined || value.objective !== undefined, 'Lesson edit needs title or objective'),
+  z.strictObject({ type: z.literal('edit_lesson'), lessonId: id, title: text.optional(), objective: text.optional(), sourceChunkIds: z.array(id).max(200).optional(), metrics: cohortLessonMetricsSchema.nullable().optional() }).refine(value => value.title !== undefined || value.objective !== undefined || value.sourceChunkIds !== undefined || value.metrics !== undefined, 'Lesson edit needs a field'),
+  z.strictObject({
+    type: z.literal('batch_edit_lessons'),
+    updates: z.array(z.strictObject({
+      lessonId: id,
+      title: text.optional(),
+      objective: text.optional(),
+      pinned: z.boolean().optional(),
+      sourceChunkIds: z.array(id).max(200).optional(),
+      metrics: cohortLessonMetricsSchema.nullable().optional(),
+    })).min(1).max(50),
+  }),
+  z.strictObject({
+    type: z.literal('edit_chunk_metrics'),
+    updates: z.array(z.strictObject({
+      chunkId: id,
+      dimensions: pedagogicalPartialVectorSchema.optional(),
+      rating: z.number().min(0).max(5).nullable().optional(),
+      importanceWeight: z.number().min(0).max(1).nullable().optional(),
+      isStrictlyLinear: z.boolean().nullable().optional(),
+      isKeyConcept: z.boolean().nullable().optional(),
+      customTitle: z.string().trim().min(1).max(200).nullable().optional(),
+      note: z.string().trim().max(500).nullable().optional(),
+      summary: z.string().trim().max(500).optional(),
+      question: z.string().trim().max(500).optional(),
+      reset: z.boolean().optional(),
+    })).min(1).max(100),
+  }),
+  z.strictObject({
+    type: z.literal('edit_seo'),
+    metaTitle: z.string().trim().min(1).max(70).optional(),
+    metaDescription: z.string().trim().min(1).max(170).optional(),
+    primaryKeyword: z.string().trim().min(1).max(80).optional(),
+    keywords: z.array(z.string().trim().min(1).max(60)).max(16).optional(),
+    concepts: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
+    teaches: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
+    faq: z.array(z.strictObject({ q: z.string().trim().min(1).max(200), a: z.string().trim().min(1).max(500) })).max(6).optional(),
+    ogAlt: z.string().trim().min(1).max(200).optional(),
+    reset: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal('update_cohort_metadata'),
+    intent: text.optional(),
+    audience: z.string().trim().max(500).optional(),
+    dailyMinutes: z.number().int().min(1).max(1_440).optional(),
+    rebuildCurriculum: z.boolean().optional(),
+  }).refine(v => v.intent !== undefined || v.audience !== undefined || v.dailyMinutes !== undefined, 'Metadata update needs intent, audience, or dailyMinutes'),
   z.strictObject({ type: z.literal('add_lesson'), lessonId: id.optional(), title: text, objective: text }),
   z.strictObject({ type: z.literal('remove_lesson'), lessonId: id }),
   z.strictObject({ type: z.literal('reorder_lessons'), lessonIds: z.array(id).min(1).max(200) }),
@@ -562,13 +648,142 @@ function planCohortActionTransition(state: CohortWorkspace, actionInput: unknown
   if (action.type === 'set_daily_minutes') { invalidateRelease(); next.dailyMinutes = action.dailyMinutes; invalidated.push('curriculum'); queueAfterPreferenceChange('assembly'); return { nextState: next, changed: [], invalidated, summary: 'Daily learning time updated.', undoable: true }; }
   if (action.type === 'edit_presentation') {
     invalidateRelease();
-    const { type: actionType, title, description, coverImage, difficulty, ...presentation } = action;
+    const { type: actionType, title, description, coverImage, difficulty, primaryTopic, language, ...presentation } = action;
     void actionType;
     if (title !== undefined) next.title = title;
     if (description !== undefined) next.description = description;
     const current = next.presentation ?? {};
-    next.presentation = { ...current, ...presentation, ...(coverImage === null ? { coverImage: undefined } : coverImage !== undefined ? { coverImage } : {}), ...(difficulty === undefined ? {} : { difficulty: difficulty ?? undefined }) };
+    next.presentation = {
+      ...current,
+      ...presentation,
+      ...(coverImage === null ? { coverImage: undefined } : coverImage !== undefined ? { coverImage } : {}),
+      ...(difficulty === undefined ? {} : { difficulty: difficulty ?? undefined }),
+      ...(primaryTopic === undefined ? {} : { primaryTopic: primaryTopic ?? undefined }),
+      ...(language === undefined ? {} : { language: language ?? undefined }),
+    };
     return { nextState: next, changed: [], invalidated: ['release'], summary: 'Cohort presentation updated.', undoable: true };
+  }
+  if (action.type === 'update_cohort_metadata') {
+    invalidateRelease();
+    const wasComplete = isBuildComplete(next);
+    if (action.intent !== undefined) {
+      if (next.intent !== action.intent && next.journey) {
+        next.journey.intentVersion++;
+        delete next.recommendations;
+        delete next.discovery;
+      }
+      next.intent = action.intent;
+    }
+    if (action.audience !== undefined) next.audience = action.audience;
+    if (action.dailyMinutes !== undefined) next.dailyMinutes = action.dailyMinutes;
+    invalidated.push('curriculum');
+    if (wasComplete && !action.rebuildCurriculum) {
+      next.processing = {
+        ...next.processing,
+        buildInputFingerprint: computeBuildInputFingerprint(next),
+      };
+    } else if (action.rebuildCurriculum) {
+      if (canRunDeterministicPipeline(next)) {
+        const processed = runDeterministicPipeline(next);
+        Object.assign(next, processed);
+      } else {
+        queueAfterPreferenceChange('analysis');
+      }
+    }
+    return { nextState: next, changed: [], invalidated, summary: 'Cohort metadata settings updated.', undoable: true };
+  }
+  if (action.type === 'edit_seo') {
+    invalidateRelease();
+    const { type: _t, reset, ...fields } = action;
+    void _t;
+    if (reset) {
+      delete next.seo;
+    } else {
+      const base = next.seo ?? buildCohortSeo(next);
+      next.seo = cohortSeoSchema.parse({ ...base, ...fields });
+    }
+    return { nextState: next, changed: [], invalidated: ['release'], summary: 'Cohort SEO updated.', undoable: true };
+  }
+  if (action.type === 'edit_chunk_metrics') {
+    invalidateRelease();
+    const validChunkIds = new Set(next.chunks.map(c => c.id));
+    const currentMetrics = { ...(next.chunkMetrics ?? {}) };
+    for (const u of action.updates) {
+      if (!validChunkIds.has(u.chunkId)) throw new Error('UNKNOWN_CHUNK');
+      if (u.reset) {
+        delete currentMetrics[u.chunkId];
+      } else {
+        const prev = currentMetrics[u.chunkId] ?? {};
+        const mergedDims = u.dimensions ? { ...(prev.dimensions ?? {}), ...u.dimensions } : prev.dimensions;
+        const entry: CohortChunkMetricsOverride = {
+          ...prev,
+          ...(mergedDims && Object.keys(mergedDims).length > 0 ? { dimensions: mergedDims } : {}),
+        };
+        if (u.rating === null) delete entry.rating;
+        else if (u.rating !== undefined) entry.rating = u.rating;
+        if (u.importanceWeight === null) delete entry.importanceWeight;
+        else if (u.importanceWeight !== undefined) entry.importanceWeight = u.importanceWeight;
+        if (u.isStrictlyLinear === null) delete entry.isStrictlyLinear;
+        else if (u.isStrictlyLinear !== undefined) entry.isStrictlyLinear = u.isStrictlyLinear;
+        if (u.isKeyConcept === null) delete entry.isKeyConcept;
+        else if (u.isKeyConcept !== undefined) entry.isKeyConcept = u.isKeyConcept;
+        if (u.customTitle === null) delete entry.customTitle;
+        else if (u.customTitle !== undefined) entry.customTitle = u.customTitle;
+        if (u.note === null) delete entry.note;
+        else if (u.note !== undefined) entry.note = u.note;
+        currentMetrics[u.chunkId] = cohortChunkMetricsOverrideSchema.parse(entry);
+      }
+      if (u.summary !== undefined || u.question !== undefined) {
+        const idx = next.analyses.findIndex(a => a.chunkId === u.chunkId);
+        const prevA = idx >= 0 ? next.analyses[idx] : { chunkId: u.chunkId, summary: '', question: '' };
+        const updatedA = {
+          chunkId: u.chunkId,
+          summary: u.summary ?? prevA.summary,
+          question: u.question ?? prevA.question,
+        };
+        if (idx >= 0) next.analyses[idx] = updatedA;
+        else next.analyses.push(updatedA);
+      }
+    }
+    next.chunkMetrics = currentMetrics;
+    invalidated.push('analysis', 'release');
+    return { nextState: next, changed: [], invalidated, summary: `Updated metrics on ${action.updates.length} chunk(s).`, undoable: true };
+  }
+  if (action.type === 'batch_edit_lessons') {
+    invalidateRelease();
+    const validChunkIds = new Set(next.chunks.map(c => c.id));
+    for (const u of action.updates) {
+      const target = next.lessons.find(item => item.id === u.lessonId);
+      if (!target) throw new Error('UNKNOWN_LESSON');
+      const expected = context.entityVersions.get(target.id);
+      if (expected !== undefined && expected !== target.version) throw new Error('STALE_ENTITY');
+      if (u.title !== undefined) { target.title = u.title; target.manualOverride = true; }
+      if (u.objective !== undefined) { target.objective = u.objective; target.manualOverride = true; }
+      if (u.pinned !== undefined) target.pinned = u.pinned;
+      if (u.sourceChunkIds !== undefined) {
+        if (u.sourceChunkIds.some(cid => !validChunkIds.has(cid))) throw new Error('UNKNOWN_CHUNK');
+        target.sourceChunkIds = [...u.sourceChunkIds];
+        target.evidenceStatus = 'valid';
+        target.manualOverride = true;
+      }
+      if (u.metrics === null) {
+        delete target.metrics;
+        target.manualOverride = true;
+      } else if (u.metrics !== undefined) {
+        const mergedDims = u.metrics.dimensions
+          ? { ...(target.metrics?.dimensions ?? {}), ...u.metrics.dimensions }
+          : target.metrics?.dimensions;
+        target.metrics = cohortLessonMetricsSchema.parse({
+          ...(target.metrics ?? {}),
+          ...u.metrics,
+          ...(mergedDims && Object.keys(mergedDims).length > 0 ? { dimensions: mergedDims } : {}),
+        });
+        target.manualOverride = true;
+      }
+      touch(target);
+    }
+    invalidated.push('curriculum');
+    return { nextState: next, changed, invalidated, summary: `Updated ${action.updates.length} lesson(s).`, undoable: true };
   }
   if (action.type === 'set_season_title') {
     invalidateRelease();
@@ -892,6 +1107,24 @@ function planCohortActionTransition(state: CohortWorkspace, actionInput: unknown
     invalidateRelease();
     if (action.title !== undefined) lesson.title = action.title;
     if (action.objective !== undefined) lesson.objective = action.objective;
+    if (action.sourceChunkIds !== undefined) {
+      const validChunkIds = new Set(next.chunks.map(c => c.id));
+      if (action.sourceChunkIds.some(cid => !validChunkIds.has(cid))) throw new Error('UNKNOWN_CHUNK');
+      lesson.sourceChunkIds = [...action.sourceChunkIds];
+      lesson.evidenceStatus = 'valid';
+    }
+    if (action.metrics === null) {
+      delete lesson.metrics;
+    } else if (action.metrics !== undefined) {
+      const mergedDims = action.metrics.dimensions
+        ? { ...(lesson.metrics?.dimensions ?? {}), ...action.metrics.dimensions }
+        : lesson.metrics?.dimensions;
+      lesson.metrics = cohortLessonMetricsSchema.parse({
+        ...(lesson.metrics ?? {}),
+        ...action.metrics,
+        ...(mergedDims && Object.keys(mergedDims).length > 0 ? { dimensions: mergedDims } : {}),
+      });
+    }
     lesson.manualOverride = true;
     touch(lesson); return { nextState: next, changed, invalidated, summary: `Lesson ${lesson.id} updated.`, undoable: true };
   }

@@ -89,7 +89,10 @@ export function deriveCandidateSnapshotHash(
       pinned: l.pinned,
       manualOverride: l.manualOverride ?? false,
       evidenceStatus: l.evidenceStatus ?? 'valid',
+      ...(l.metrics ? { metrics: l.metrics } : {}),
     })),
+    ...(workspace.chunkMetrics && Object.keys(workspace.chunkMetrics).length > 0 ? { chunkMetrics: workspace.chunkMetrics } : {}),
+    ...(workspace.seo ? { seo: workspace.seo } : {}),
     sources: workspace.sources.map(s => ({
       id: s.id,
       version: s.version,
