@@ -1,18 +1,18 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'SideQuestHQ - Level Up Your Life',
-  description: 'Gamify your habits, achieve your goals, and level up your real life with SideQuestHQ. Start your journey today.',
+  title: 'Undone - Level Up Your Life',
+  description: 'Gamify your habits, achieve your goals, and level up your real life with Undone. Start your journey today.',
   openGraph: {
-    title: 'SideQuestHQ - Level Up Your Life',
-    description: 'Gamify your habits, achieve your goals, and level up your real life with SideQuestHQ.',
-    url: 'https://sidequesthq.com',
+    title: 'Undone - Level Up Your Life',
+    description: 'Gamify your habits, achieve your goals, and level up your real life with Undone.',
+    url: 'https://undone.one',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SideQuestHQ - Level Up Your Life',
-    description: 'Gamify your habits, achieve your goals, and level up your real life with SideQuestHQ.',
+    title: 'Undone - Level Up Your Life',
+    description: 'Gamify your habits, achieve your goals, and level up your real life with Undone.',
   }
 };
 
@@ -20,9 +20,9 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'SideQuestHQ',
-    url: 'https://sidequesthq.com',
-    description: 'Gamify your habits, achieve your goals, and level up your real life with SideQuestHQ.',
+    name: 'Undone',
+    url: 'https://undone.one',
+    description: 'Gamify your habits, achieve your goals, and level up your real life with Undone.',
   };
 
   return (

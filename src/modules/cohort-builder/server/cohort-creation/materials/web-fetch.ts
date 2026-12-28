@@ -49,7 +49,7 @@ export const nodeWebTransport: WebTransport = {
       } });
       const outgoing = request(url, { agent, signal, family: address.family,
         maxHeaderSize: 16 * 1024, headers: { Accept: 'text/html, text/plain, text/markdown',
-          'Accept-Encoding': 'identity', 'User-Agent': 'SideQuestHQ-Material/1.0' } }, incoming => {
+          'Accept-Encoding': 'identity', 'User-Agent': 'Undone-Material/1.0' } }, incoming => {
         const pin = new BlockList(); pin.addAddress(address.address, address.family === 4 ? 'ipv4' : 'ipv6');
         const remote = incoming.socket.remoteAddress;
         if (!remote || !pin.check(remote, isIP(remote) === 4 ? 'ipv4' : 'ipv6')) {

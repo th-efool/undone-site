@@ -16,7 +16,7 @@ export class GithubApiTransport implements PublicGithubProvider {
     let response: Response;
     try {
       response = await this.request(url, { headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'SideQuestHQ-Material/1.0', ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}) }, credentials: 'omit', redirect: 'error', cache: 'no-store', signal });
+        'User-Agent': 'Undone-Material/1.0', ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}) }, credentials: 'omit', redirect: 'error', cache: 'no-store', signal });
     } catch { signal.throwIfAborted(); throw new CreationStorageError('UNAVAILABLE', 'GitHub could not be reached. Retry the selected paths.'); }
     try {
       if (!response.ok) {

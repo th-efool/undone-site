@@ -55,7 +55,7 @@ it('github source tools use canonical commits and deterministic replay identitie
     onToolStep:async(_name,_input,commit)=>commit({ordinal:1,requestId:'gh-step'})});
   await tools.add_github_source.execute!({
     label:'GitHub Repo',
-    repoUrl:'https://github.com/sidequesthq/undone',
+    repoUrl:'https://github.com/undone/undone',
     ref:'main',
     paths:['README.md','src/index.ts'],
   },{} as any);
@@ -63,7 +63,7 @@ it('github source tools use canonical commits and deterministic replay identitie
   expect(addCmd.envelope.action).toEqual({
     type:'add_github_source',
     label:'GitHub Repo',
-    repoUrl:'https://github.com/sidequesthq/undone',
+    repoUrl:'https://github.com/undone/undone',
     ref:'main',
     paths:['README.md','src/index.ts'],
   });

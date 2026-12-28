@@ -36,7 +36,7 @@ Excalidraw is a pure Canvas 2D sketching app. Undone's learning workspace is **~
 ## A. Execution contract
 
 - **Requested outcome:** Land Phase 1 (`@undone/canvas` foundation package in `packages/canvas`, monorepo wiring in `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.mts`, and `MEMORY/` updates) without modifying live Excalidraw or `src/modules/notes`.
-- **Repository root:** `d:\ThisPC\Documents\SideQuestHQ\undone-site`
+- **Repository root:** `d:\ThisPC\Documents\Undone\undone-site`
 - **OS & Shell:** Windows, **Windows PowerShell 5.1** (`powershell`). Do **not** use `&&` or `||` in PowerShell commands; run commands separately or use `;` and check `$LASTEXITCODE`.
 - **Observed baseline:**
   - Branch: `master`
@@ -1957,7 +1957,7 @@ describe('package boundaries', () => {
 ```
 
 #### S24.4 — Update `package-lock.json`
-- **Working directory:** `d:\ThisPC\Documents\SideQuestHQ\undone-site`
+- **Working directory:** `d:\ThisPC\Documents\Undone\undone-site`
 - **Shell:** PowerShell 5.1
 - **Command:**
 ```powershell
@@ -2043,7 +2043,7 @@ Remove-Item .tmp/canvas-changelog.mjs
 
 ## E. Verification and failure handling
 
-Run all checks from `d:\ThisPC\Documents\SideQuestHQ\undone-site` in **Windows PowerShell 5.1**.
+Run all checks from `d:\ThisPC\Documents\Undone\undone-site` in **Windows PowerShell 5.1**.
 
 | Check | Command | Expected outcome | Proves |
 | :--- | :--- | :--- | :--- |

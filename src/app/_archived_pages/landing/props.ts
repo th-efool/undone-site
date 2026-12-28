@@ -39,15 +39,15 @@ export interface LandingJsonLdProps {
 }
 
 export const DEFAULT_LANDING_METADATA: Metadata = {
-  title: 'SideQuestHQ - The Easiest Way to Stay Consistent',
-  description: 'Master any skill with microlearning and AI. SideQuestHQ helps you learn consistently, everyday.',
+  title: 'Undone - The Easiest Way to Stay Consistent',
+  description: 'Master any skill with microlearning and AI. Undone helps you learn consistently, everyday.',
   alternates: {
-    canonical: 'https://sidequesthq.com',
+    canonical: 'https://undone.one',
   },
   openGraph: {
-    title: 'SideQuestHQ - The Easiest Way to Stay Consistent',
-    description: 'Master any skill with microlearning and AI. SideQuestHQ helps you learn consistently, everyday.',
-    url: 'https://sidequesthq.com',
+    title: 'Undone - The Easiest Way to Stay Consistent',
+    description: 'Master any skill with microlearning and AI. Undone helps you learn consistently, everyday.',
+    url: 'https://undone.one',
     type: 'website',
   },
 };
@@ -55,11 +55,11 @@ export const DEFAULT_LANDING_METADATA: Metadata = {
 export const DEFAULT_LANDING_JSON_LD: LandingJsonLdProps = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'SideQuestHQ',
+  name: 'Undone',
   applicationCategory: 'EducationalApplication',
   operatingSystem: 'Any',
-  url: 'https://sidequesthq.com',
-  description: 'Master any skill with microlearning and AI. SideQuestHQ helps you learn consistently, everyday.',
+  url: 'https://undone.one',
+  description: 'Master any skill with microlearning and AI. Undone helps you learn consistently, everyday.',
   offers: {
     '@type': 'Offer',
     price: '0.00',

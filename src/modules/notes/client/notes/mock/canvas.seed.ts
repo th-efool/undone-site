@@ -7,7 +7,7 @@ export const seedCanvasData: CanvasDocument = {
   scene: JSON.stringify({
     type: 'excalidraw',
     version: 2,
-    source: 'sidequesthq',
+    source: 'undone',
     elements: [],
     appState: {
       viewBackgroundColor: '#000000',

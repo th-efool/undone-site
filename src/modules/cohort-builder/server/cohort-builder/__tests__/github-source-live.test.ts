@@ -29,7 +29,7 @@ describe('LiveGithubSourceProvider', () => {
         expect.objectContaining({
           headers: expect.objectContaining({
             Accept: 'application/vnd.github+json',
-            'User-Agent': 'SideQuestHQ-CohortBuilder/1.0',
+            'User-Agent': 'Undone-CohortBuilder/1.0',
           }),
         })
       );

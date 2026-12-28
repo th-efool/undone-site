@@ -154,7 +154,7 @@ function createMockPrisma(db: PGlite) {
 describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
   describe('Axis 2: CSRF & Origin Verification on Mutating Endpoints', () => {
     it('rejects cross-origin POST on interaction runtime handler', async () => {
-      const request = new Request('https://sidequesthq.com/api/interaction/v1/workspaces', {
+      const request = new Request('https://undone.one/api/interaction/v1/workspaces', {
         method: 'POST',
         headers: {
           origin: 'https://attacker-evil.com',
@@ -170,7 +170,7 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
     });
 
     it('rejects cross-origin POST on release endpoint', async () => {
-      const request = new Request('https://sidequesthq.com/api/cohort-builder/workspaces/ws-1/release', {
+      const request = new Request('https://undone.one/api/cohort-builder/workspaces/ws-1/release', {
         method: 'POST',
         headers: {
           origin: 'https://cross-site-forgery.org',
@@ -193,10 +193,10 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
         junk: 'x'.repeat(70 * 1024),
       });
 
-      const request = new Request('https://sidequesthq.com/api/cohort-builder/workspaces/ws-1/release', {
+      const request = new Request('https://undone.one/api/cohort-builder/workspaces/ws-1/release', {
         method: 'POST',
         headers: {
-          origin: 'https://sidequesthq.com',
+          origin: 'https://undone.one',
           'content-type': 'application/json',
         },
         body: oversizedPayload,
@@ -221,10 +221,10 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
       });
       const WS = '00000000-0000-0000-0000-000000000001';
 
-      const request = new Request(`https://sidequesthq.com/api/interaction/v1/workspaces/${WS}/actions`, {
+      const request = new Request(`https://undone.one/api/interaction/v1/workspaces/${WS}/actions`, {
         method: 'POST',
         headers: {
-          origin: 'https://sidequesthq.com',
+          origin: 'https://undone.one',
           'content-type': 'application/json',
         },
         body: 'a'.repeat(300 * 1024),
@@ -289,7 +289,7 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
       const boot = createSampleWorkspace();
 
       // User 1 creates workspace
-      const createReq = new Request('https://sidequesthq.com/api/interaction/v1/workspaces', {
+      const createReq = new Request('https://undone.one/api/interaction/v1/workspaces', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ workspaceId: WS, domainId: 'cohort', bootstrap: boot }),
@@ -298,12 +298,12 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
       expect(createRes.status).toBe(201);
 
       // User 2 attempts to read User 1 workspace -> 404 (tenant isolation, no leak)
-      const readReq = new Request(`https://sidequesthq.com/api/interaction/v1/workspaces/${WS}`, { method: 'GET' });
+      const readReq = new Request(`https://undone.one/api/interaction/v1/workspaces/${WS}`, { method: 'GET' });
       const readRes = await dispatchInteraction(readReq, ['workspaces', WS], async () => 'user-attacker-2', handlers);
       expect(readRes.status).toBe(404);
 
       // User 2 attempts to read events -> 404
-      const eventReq = new Request(`https://sidequesthq.com/api/interaction/v1/workspaces/${WS}/events`, { method: 'GET' });
+      const eventReq = new Request(`https://undone.one/api/interaction/v1/workspaces/${WS}/events`, { method: 'GET' });
       const eventRes = await dispatchInteraction(eventReq, ['workspaces', WS, 'events'], async () => 'user-attacker-2', handlers);
       expect(eventRes.status).toBe(404);
     });
@@ -396,8 +396,8 @@ describe('S6 Checkpoint 1: Security & Authority Enforcement', () => {
     it('preserves clean relative paths and safe https URLs', () => {
       expect(sanitizeHref('/play?cohort=123')).toBe('/play?cohort=123');
       expect(sanitizeHref('/cohort/xyz-abc')).toBe('/cohort/xyz-abc');
-      expect(sanitizeHref('https://sidequesthq.com/course')).toBe('https://sidequesthq.com/course');
-      expect(sanitizeHref('http://sidequesthq.com/docs')).toBe('http://sidequesthq.com/docs');
+      expect(sanitizeHref('https://undone.one/course')).toBe('https://undone.one/course');
+      expect(sanitizeHref('http://undone.one/docs')).toBe('http://undone.one/docs');
     });
   });
 

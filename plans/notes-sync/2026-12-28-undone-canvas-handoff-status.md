@@ -7,7 +7,7 @@
 - **Guide ID:** `G1`
 - **Guide Path:** `plans/notes-sync/2026-12-28-undone-canvas-handoff.md`
 - **Guide SHA-256:** `523E74B406862F5479CE3B13A912045722A9CAF4F4C23BDC638C947431AA34F8`
-- **Repository Root:** `d:\ThisPC\Documents\SideQuestHQ\undone-site`
+- **Repository Root:** `d:\ThisPC\Documents\Undone\undone-site`
 - **Branch / Revision:** `master` @ `9329160dbe73353cf145bda562990b6dfc2503ec`
 - **Runtime / Shell:** Node `v24.14.1`, npm `11.11.0`, Windows PowerShell 5.1
 - **Preserved Pre-existing Untracked Files:**

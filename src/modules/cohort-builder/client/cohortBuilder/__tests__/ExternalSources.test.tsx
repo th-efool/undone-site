@@ -111,14 +111,14 @@ it('renders GitHub form and dispatches add_github_source when enabled',async()=>
   const fetch=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({pdf:true,web:true,youtube:false,github:true})});vi.stubGlobal('fetch',fetch);
   await act(async()=>{render(<ExternalSources/>);});
   fireEvent.change(screen.getByLabelText('Repository title'),{target:{value:'Core Protocols'}});
-  fireEvent.change(screen.getByLabelText('Public GitHub repository URL'),{target:{value:'https://github.com/sidequesthq/undone'}});
+  fireEvent.change(screen.getByLabelText('Public GitHub repository URL'),{target:{value:'https://github.com/undone/undone'}});
   fireEvent.change(screen.getByLabelText('Branch, tag, or commit'),{target:{value:'v1.0.0'}});
   fireEvent.change(screen.getByLabelText('Selected files (optional, comma or newline separated, up to 25 files)'),{target:{value:'README.md, src/index.ts'}});
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Add GitHub source'}));});
   expect(fake.dispatch).toHaveBeenCalledWith({
     type:'add_github_source',
     label:'Core Protocols',
-    repoUrl:'https://github.com/sidequesthq/undone',
+    repoUrl:'https://github.com/undone/undone',
     ref:'v1.0.0',
     paths:['README.md','src/index.ts'],
   });
@@ -128,7 +128,7 @@ it('validates GitHub file scope and submits scoped canonical entity versions',as
   fake.view=cohortWorkspaceSchema.parse({schemaVersion:1,title:'Test',intent:'Learn',audience:'',dailyMinutes:20,lessons:[]});
   const source=cohortSourceSchema.parse({
     id:'gh-1',version:2,label:'GitHub Repo',text:'',checksum:null,state:'queued',
-    input:{kind:'github',repoUrl:'https://github.com/sidequesthq/undone',ref:'main',paths:['README.md']},
+    input:{kind:'github',repoUrl:'https://github.com/undone/undone',ref:'main',paths:['README.md']},
   });
   render(<ExternalSourceScope source={source}/>);
   expect(screen.getByText(/Files: README.md/)).toBeDefined();
@@ -152,7 +152,7 @@ it('does not silently rebase a GitHub file scope across a concurrent source edit
   fake.view=cohortWorkspaceSchema.parse({schemaVersion:1,title:'Test',intent:'Learn',audience:'',dailyMinutes:20,lessons:[]});
   const source=cohortSourceSchema.parse({
     id:'gh-1',version:2,label:'GitHub Repo',text:'',checksum:null,state:'queued',
-    input:{kind:'github',repoUrl:'https://github.com/sidequesthq/undone',ref:'main',paths:['README.md']},
+    input:{kind:'github',repoUrl:'https://github.com/undone/undone',ref:'main',paths:['README.md']},
   });
   const mounted=render(<ExternalSourceScope source={source}/>);
   fireEvent.change(screen.getByLabelText('Selected files (comma-separated)'),{target:{value:'docs/spec.md'}});

@@ -52,20 +52,20 @@ No secret values from environment files were needed.
 
 ## Stack and deployment
 
-Versions below are resolved from [package-lock.json](D:/ThisPC/Documents/SideQuestHQ/undone-site/package-lock.json), rather than inferred from dependency ranges.
+Versions below are resolved from [package-lock.json](D:/ThisPC/Documents/Undone/undone-site/package-lock.json), rather than inferred from dependency ranges.
 
 | Area | Verified state | Consequence |
 |---|---|---|
 | Application | Next.js **16.2.11**, React **19.2.4**, TypeScript **5.9.3** | Use App Router handlers and a client-only real-time provider. |
-| Runtime | [package.json](D:/ThisPC/Documents/SideQuestHQ/undone-site/package.json) requires Node **>=24 <25** | Worker must use the same supported major. Actual production runtime remains unverified. |
+| Runtime | [package.json](D:/ThisPC/Documents/Undone/undone-site/package.json) requires Node **>=24 <25** | Worker must use the same supported major. Actual production runtime remains unverified. |
 | Authentication | `next-auth` **5.0.0-beta.32**, Prisma adapter | Preserve current auth integration; explicitly test beta-version behavior. |
 | PostgreSQL | Prisma/client/adapter-pg **7.9.1**, `pg` **8.23.0** | Prisma 7 configuration and driver adapter are already present. |
 | MongoDB | Driver **7.5.0**, Mongoose **9.9.3** | Existing learning/configuration storage remains separate from messaging transactions. |
 | Client state | React Query **5.101.4**, Redux Toolkit **2.12.0** installed | Messaging currently primarily uses local React state; use existing React Query infrastructure for server state. |
 | Tests | Vitest **4.1.11**, Testing Library, PGlite dependency | Real PostgreSQL and Centrifugo integration tests still need a dedicated messaging harness. |
-| Hosting | [vercel.json](D:/ThisPC/Documents/SideQuestHQ/undone-site/vercel.json), Vercel verification scripts, serverless-aware pools | Vercel is an intended target; actual active hosting is unverified. |
-| Mobile | [mobile package](D:/ThisPC/Documents/SideQuestHQ/undone-site/packages/mobile/package.json), Capacitor 8 dependencies, static export | Test Android WebView authentication and reconnection separately. |
-| Build safety | [next.config.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/next.config.ts) sets `typescript.ignoreBuildErrors: true` | A successful Next build is insufficient; separate type checking is mandatory. |
+| Hosting | [vercel.json](D:/ThisPC/Documents/Undone/undone-site/vercel.json), Vercel verification scripts, serverless-aware pools | Vercel is an intended target; actual active hosting is unverified. |
+| Mobile | [mobile package](D:/ThisPC/Documents/Undone/undone-site/packages/mobile/package.json), Capacitor 8 dependencies, static export | Test Android WebView authentication and reconnection separately. |
+| Build safety | [next.config.ts](D:/ThisPC/Documents/Undone/undone-site/next.config.ts) sets `typescript.ignoreBuildErrors: true` | A successful Next build is insufficient; separate type checking is mandatory. |
 
 Vercel Functions cannot serve as the persistent WebSocket server. Centrifugo therefore belongs on separate persistent infrastructure, while browser clients connect directly to it. [Vercel WebSocket guidance](https://vercel.com/kb/guide/do-vercel-serverless-functions-support-websocket-connections)
 
@@ -73,27 +73,27 @@ Vercel Functions cannot serve as the persistent WebSocket server. Centrifugo the
 
 | Finding | Evidence | Classification and required action |
 |---|---|---|
-| JWT-based application sessions | [auth.config.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/auth.config.ts): `session.strategy = 'jwt'`; JWT callback assigns user ID to `sub`; session callback exposes `session.user.id` | Implemented in source. Derive real-time identity exclusively from this verified server session. |
+| JWT-based application sessions | [auth.config.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/auth.config.ts): `session.strategy = 'jwt'`; JWT callback assigns user ID to `sub`; session callback exposes `session.user.id` | Implemented in source. Derive real-time identity exclusively from this verified server session. |
 | OAuth providers | Same file configures GitHub and Slack | Implemented; provider configuration and production callbacks unverified. |
-| Shared guest accounts | [guestAccount.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/guestAccount.ts) accepts two predefined guest email identities | Unsuitable for private production messaging: unrelated visitors can share an identity. Disable production guest messaging and preferably production shared guest sign-in. |
-| Auth signing fallback | Both server and [edge auth configuration](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/auth.edge.ts) contain a literal fallback secret | Production blocker unless deployment reliably overrides it. Make missing production secrets fail closed. |
-| Server identity helpers | [getUser.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/getUser.ts), [requireUser.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/requireUser.ts) | Reusable; add current account-status checks for messaging. |
-| Page protection | [middleware.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/middleware.ts) protects dashboard routes | API authorization remains mandatory; page middleware does not protect arbitrary API calls. |
-| Cohort visibility policy | [cohortAccessPolicy.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/domain/cohort/cohortAccessPolicy.ts): public published cohorts, creator access, private published member access | Appropriate starting point for content discovery, not sufficient chat authorization. |
+| Shared guest accounts | [guestAccount.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/guestAccount.ts) accepts two predefined guest email identities | Unsuitable for private production messaging: unrelated visitors can share an identity. Disable production guest messaging and preferably production shared guest sign-in. |
+| Auth signing fallback | Both server and [edge auth configuration](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/auth.edge.ts) contain a literal fallback secret | Production blocker unless deployment reliably overrides it. Make missing production secrets fail closed. |
+| Server identity helpers | [getUser.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/getUser.ts), [requireUser.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/requireUser.ts) | Reusable; add current account-status checks for messaging. |
+| Page protection | [middleware.ts](D:/ThisPC/Documents/Undone/undone-site/src/middleware.ts) protects dashboard routes | API authorization remains mandatory; page middleware does not protect arbitrary API calls. |
+| Cohort visibility policy | [cohortAccessPolicy.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/domain/cohort/cohortAccessPolicy.ts): public published cohorts, creator access, private published member access | Appropriate starting point for content discovery, not sufficient chat authorization. |
 | `INVITE_ONLY` mismatch | Prisma enum contains `INVITE_ONLY`; SQL access helper only explicitly handles `PRIVATE` membership; `canReadCohort` type excludes `INVITE_ONLY` | Inconsistent policy requiring explicit enrollment/invitation semantics. |
-| Authorization caches | Channel-message GET caches verification for 60 seconds; [permissionsCache.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/permissionsCache.ts) is process-local | Cannot provide prompt cross-instance revocation. Remove these caches from sensitive chat decisions or replace with versioned, correctly invalidated authorization. |
-| Host-based auth | [auth.environment.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/auth/auth.environment.ts) removes configured auth URLs; auth trusts host | Verify trusted proxy headers and allowed deployment hostnames. Do not derive token issuer or allowed origins from arbitrary request headers. |
+| Authorization caches | Channel-message GET caches verification for 60 seconds; [permissionsCache.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/permissionsCache.ts) is process-local | Cannot provide prompt cross-instance revocation. Remove these caches from sensitive chat decisions or replace with versioned, correctly invalidated authorization. |
+| Host-based auth | [auth.environment.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/auth/auth.environment.ts) removes configured auth URLs; auth trusts host | Verify trusted proxy headers and allowed deployment hostnames. Do not derive token issuer or allowed origins from arbitrary request headers. |
 
 ## Enrollment and community creation
 
 Existing enrollment is real but disconnected from the mock-derived chat list.
 
-- [JoinCohortButton.tsx](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/cohort/components/JoinCohortButton.tsx) calls the cohort join endpoint.
-- [cohort join route](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/api/cohort/[id]/join/route.ts) authenticates, checks accessibility, updates MongoDB preferences, and upserts `CohortMember`.
+- [JoinCohortButton.tsx](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/cohort/components/JoinCohortButton.tsx) calls the cohort join endpoint.
+- [cohort join route](D:/ThisPC/Documents/Undone/undone-site/src/app/api/cohort/[id]/join/route.ts) authenticates, checks accessibility, updates MongoDB preferences, and upserts `CohortMember`.
 - Its DELETE removes membership and updates MongoDB visibility preferences.
 - The current MongoDB and PostgreSQL operations are not one atomic transaction.
-- [cohort.repo.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/postgres/repositories/cohort.repo.ts) creates a community, `general` and `resources` channels, and creator membership.
-- [creationPublication.repo.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/postgres/repositories/creationPublication.repo.ts) creates creator membership and a community, with `general` conditional on `chatEnabled`.
+- [cohort.repo.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/postgres/repositories/cohort.repo.ts) creates a community, `general` and `resources` channels, and creator membership.
+- [creationPublication.repo.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/postgres/repositories/creationPublication.repo.ts) creates creator membership and a community, with `general` conditional on `chatEnabled`.
 
 **Plan:** preserve these real records. Centralize enrollment so a committed `CohortMember` is immediately sufficient for all enabled community channels. MongoDB learning preferences become retryable secondary effects, not prerequisites for chat access.
 
@@ -101,22 +101,22 @@ Existing enrollment is real but disconnected from the mock-derived chat list.
 
 | Finding | Evidence | Assessment |
 |---|---|---|
-| Persistent core models | [schema.prisma](D:/ThisPC/Documents/SideQuestHQ/undone-site/prisma/schema.prisma): `Community`, `Channel`, `Message` | Implemented backend foundation. Community is one-to-one with cohort. |
-| Channel listing embeds messages | [channels route](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/api/community/[cohortId]/channels/route.ts), `communityRepo.getCommunityChannels` | Returns up to 25 messages per channel; public cohort responses are publicly cacheable. Anonymous visitors can currently receive public-cohort chat through this endpoint. |
-| Message GET/POST | [messages route](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/api/community/channels/[channelId]/messages/route.ts) | Authenticated, database-backed, but authorizes through cohort visibility instead of actual enrollment. |
+| Persistent core models | [schema.prisma](D:/ThisPC/Documents/Undone/undone-site/prisma/schema.prisma): `Community`, `Channel`, `Message` | Implemented backend foundation. Community is one-to-one with cohort. |
+| Channel listing embeds messages | [channels route](D:/ThisPC/Documents/Undone/undone-site/src/app/api/community/[cohortId]/channels/route.ts), `communityRepo.getCommunityChannels` | Returns up to 25 messages per channel; public cohort responses are publicly cacheable. Anonymous visitors can currently receive public-cohort chat through this endpoint. |
+| Message GET/POST | [messages route](D:/ThisPC/Documents/Undone/undone-site/src/app/api/community/channels/[channelId]/messages/route.ts) | Authenticated, database-backed, but authorizes through cohort visibility instead of actual enrollment. |
 | Validation | POST checks truthiness of `content` | Missing strict string, length, whitespace, body-size, and rate-limit enforcement. |
-| Pagination | [community.repo.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/postgres/repositories/community.repo.ts) uses ID cursor and `createdAt` ordering | Needs stable tie-breaking and validated, channel-scoped cursors. |
+| Pagination | [community.repo.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/postgres/repositories/community.repo.ts) uses ID cursor and `createdAt` ordering | Needs stable tie-breaking and validated, channel-scoped cursors. |
 | ETag | Based on newest message ID/time and result count | Will not correctly represent future edits, reactions, or some deletions. |
-| Frontend integration | [useMessage.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/message/hooks/useMessage.ts) fetches first channel and posts content | Partial. No real-time client; no regular message refresh found in this hook. |
+| Frontend integration | [useMessage.ts](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/message/hooks/useMessage.ts) fetches first channel and posts content | Partial. No real-time client; no regular message refresh found in this hook. |
 | Optimistic identity | Same hook creates timestamp IDs and does not replace them with the server response | Retry duplicates and future event duplication are likely without reconciliation. |
 | False success | Same hook marks a message sent when no `activeChannelId` exists | Must be removed. |
 | Channel routing | One mutable `activeChannelId`, while message state is keyed by community | Race risk when switching communities; multiple channels are not represented correctly. |
 | Replies/reactions/uploads | Local state, mock attachments, reply context not persisted by POST | Frontend-only. |
-| Sidebar/participants/events | [communityMapping.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/message/utils/communityMapping.ts) invents people, counts, messages, pins, media, and events | Mocked; replace production imports and projections. |
+| Sidebar/participants/events | [communityMapping.ts](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/message/utils/communityMapping.ts) invents people, counts, messages, pins, media, and events | Mocked; replace production imports and projections. |
 
 ## Direct messages and groups
 
-[message repository](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/repositories/messagesRepository.ts) returns mock conversations. Its enrolled-cohort source is [homeRepository.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/repositories/homeRepository.ts), which contains fallback cohorts and fabricated metrics.
+[message repository](D:/ThisPC/Documents/Undone/undone-site/src/client/repositories/messagesRepository.ts) returns mock conversations. Its enrolled-cohort source is [homeRepository.ts](D:/ThisPC/Documents/Undone/undone-site/src/client/repositories/homeRepository.ts), which contains fallback cohorts and fabricated metrics.
 
 `useMessage.ts` supplies:
 
@@ -128,42 +128,42 @@ Existing enrollment is real but disconnected from the mock-derived chat list.
 - Mock uploads.
 - “Group DM” presentation derived from mock conversation attributes.
 
-[ComposeModal.tsx](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/message/components/LeftSidebar/ComposeModal/ComposeModal.tsx) searches supplied conversation previews; it does not create persistent conversations.
+[ComposeModal.tsx](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/message/components/LeftSidebar/ComposeModal/ComposeModal.tsx) searches supplied conversation previews; it does not create persistent conversations.
 
 **No human DM conversation, participant, or group-message model was found in the Prisma schema. No corresponding human DM API was found.** `InteractionMessage` and related “conversation” code belong to the AI/cohort-builder subsystem and must not be repurposed as social chat.
 
-Both desktop and mobile use the same model through [Message.tsx](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/message/Message.tsx).
+Both desktop and mobile use the same model through [Message.tsx](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/message/Message.tsx).
 
 ## Study rooms
 
 | Finding | Evidence | Assessment |
 |---|---|---|
 | Persistent rooms and membership | Prisma `StudyRoom`, `RoomParticipant`; `userId @unique` | Database enforces at most one participant row per user. |
-| Join/switch/leave | [studyroom route](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/app/api/studyroom/route.ts) | Transactions exist; competing joins are not explicitly serialized or retried. |
+| Join/switch/leave | [studyroom route](D:/ThisPC/Documents/Undone/undone-site/src/app/api/studyroom/route.ts) | Transactions exist; competing joins are not explicitly serialized or retried. |
 | Counts | Increment/decrement `onlineCount` | Tracks explicit operations, not actual connectivity. Crashes can leave stale participants. |
 | Room reads | Same route returns participant profiles without authentication, using public cache headers | Must separate public aggregate catalog from authenticated participant detail. |
 | ETag | Base64 prefix truncated to 24 characters | Later rooms/participants may change without changing the ETag. Replace with revision or complete-content digest. |
 | Seeding | GET checks and seeds rooms; process-local `roomsSeeded` | Request-time writes and cross-instance seeding race. Move to explicit idempotent operational setup. |
-| Refresh | [StudyRoomScreen.tsx](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/studyroom/StudyRoomScreen.tsx) polls every 10 seconds while visible | Partial synchronization only. |
+| Refresh | [StudyRoomScreen.tsx](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/studyroom/StudyRoomScreen.tsx) polls every 10 seconds while visible | Partial synchronization only. |
 | Activity | Same component generates random activity every 24 seconds | Entirely simulated. |
-| Focus timer | [FocusTimerCard.tsx](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/client/screens/dashboard/studyroom/components/FocusTimerCard.tsx) uses a local countdown | Functional local timer; no durable session or shared timing. |
+| Focus timer | [FocusTimerCard.tsx](D:/ThisPC/Documents/Undone/undone-site/src/client/screens/dashboard/studyroom/components/FocusTimerCard.tsx) uses a local countdown | Functional local timer; no durable session or shared timing. |
 | New hooks | Existing untracked `hooks/`, `utils/`, `data/mockRosters.ts` | Local work, not integrated backend functionality. |
 | Voice/video | No relevant media integration found in inspected source/dependencies | Missing. “Voice Spaces” schema comment does not establish media support. |
 
 ## Infrastructure, storage, and tests
 
-- [docker-compose.yml](D:/ThisPC/Documents/SideQuestHQ/undone-site/docker-compose.yml) contains only a floating Centrifugo v5 image, host port 8000, and literal example secrets. No secure origins, TLS, health checks, shared engine, or application integration is declared.
-- [PostgreSQL client](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/postgres/client.ts) uses a global Prisma/`pg` pool; production defaults to two connections per process. This does not bound total connections across serverless instances.
-- [MongoDB client](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/mongodb/client.ts) similarly caps each production process at two connections.
-- [root-environment.mjs](D:/ThisPC/Documents/SideQuestHQ/undone-site/scripts/root-environment.mjs) treats root `.env` as the local source and exposes `NEXT_PUBLIC_*` values. Real-time secrets must never use that prefix.
-- Existing [interaction worker](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/interaction-worker.ts), creation worker, and SQL outbox structures provide useful patterns.
-- `claimOutbox` in [interaction.repo.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/db/postgres/repositories/interaction.repo.ts) selects candidates and updates them without an evident exclusive claim predicate. Do not copy this into a multi-worker chat dispatcher without atomic claiming and fencing.
-- [creation.runtime.ts](D:/ThisPC/Documents/SideQuestHQ/undone-site/src/server/infrastructure/storage/creation.runtime.ts) uses private creation metadata plus GridFS. This is not a general chat-attachment service.
+- [docker-compose.yml](D:/ThisPC/Documents/Undone/undone-site/docker-compose.yml) contains only a floating Centrifugo v5 image, host port 8000, and literal example secrets. No secure origins, TLS, health checks, shared engine, or application integration is declared.
+- [PostgreSQL client](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/postgres/client.ts) uses a global Prisma/`pg` pool; production defaults to two connections per process. This does not bound total connections across serverless instances.
+- [MongoDB client](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/mongodb/client.ts) similarly caps each production process at two connections.
+- [root-environment.mjs](D:/ThisPC/Documents/Undone/undone-site/scripts/root-environment.mjs) treats root `.env` as the local source and exposes `NEXT_PUBLIC_*` values. Real-time secrets must never use that prefix.
+- Existing [interaction worker](D:/ThisPC/Documents/Undone/undone-site/src/server/interaction-worker.ts), creation worker, and SQL outbox structures provide useful patterns.
+- `claimOutbox` in [interaction.repo.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/db/postgres/repositories/interaction.repo.ts) selects candidates and updates them without an evident exclusive claim predicate. Do not copy this into a multi-worker chat dispatcher without atomic claiming and fencing.
+- [creation.runtime.ts](D:/ThisPC/Documents/Undone/undone-site/src/server/infrastructure/storage/creation.runtime.ts) uses private creation metadata plus GridFS. This is not a general chat-attachment service.
 - MongoDB `UserChannelConfig` refers to learning modes such as `spark` and `quick`, not chat channels.
 - `prisma.config.ts` names `prisma/migrations`, but that directory is absent. Numerous additive SQL files exist instead. Migration baselining is required before choosing commands.
 - The inspected GitHub workflow synchronizes planning branches; it is not a comprehensive test/deployment gate.
 - Existing community authorization tests and study-room tests mostly mock auth/database calls. They do not prove concurrent database correctness or real multi-user delivery.
-- [S6 operator handoff](D:/ThisPC/Documents/SideQuestHQ/undone-site/docs/s6-operator-release-package.md) explicitly leaves shared production deployment gates open. Its cohort-builder verification is not chat verification.
+- [S6 operator handoff](D:/ThisPC/Documents/Undone/undone-site/docs/s6-operator-release-package.md) explicitly leaves shared production deployment gates open. Its cohort-builder verification is not chat verification.
 
 # 3. Current functionality versus missing functionality matrix
 

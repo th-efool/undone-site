@@ -222,7 +222,7 @@ export class LiveYoutubeTranscriptProvider implements YoutubeTranscriptProvider 
 
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'User-Agent': 'SideQuestHQ-Transcript/1.0',
+      'User-Agent': 'Undone-Transcript/1.0',
     };
     if (this.token) {
       headers.Authorization = `Bearer ${this.token}`;

@@ -2,13 +2,13 @@
 
 ## 1. Verdict and Assessed Scope
 
-- **Scope:** Implementation of [2026-12-20-neon-100dau-handoff.md](file:///D:/ThisPC/Documents/SideQuestHQ/undone-site/.tmp/wt-bean/plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md) (steps S1–S6 plus the three feed route test mock updates) and its connected callers, dependencies, and tests inside worktree `D:\ThisPC\Documents\SideQuestHQ\undone-site\.tmp\wt-bean`.
+- **Scope:** Implementation of [2026-12-20-neon-100dau-handoff.md](file:///D:/ThisPC/Documents/Undone/undone-site/.tmp/wt-bean/plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md) (steps S1–S6 plus the three feed route test mock updates) and its connected callers, dependencies, and tests inside worktree `D:\ThisPC\Documents\Undone\undone-site\.tmp\wt-bean`.
 - **Revision / Baseline:** Branch `feat/creation-bean-redesign` at commit `76e1301e` (`Node v24.14.1`, `Vitest v4.1.11`).
 - **Working-tree state:**
   - In-scope modified files (10): `src/modules/feed-home/server/feed/feedCatalog.ts`, `src/modules/feed-home/server/feed/__tests__/feedCatalog.test.ts`, `src/app/api/feed/__tests__/route.test.ts`, `src/app/api/feed/__tests__/route.integration.test.ts`, `src/app/api/feed/__tests__/route.pagination.test.ts`, `scripts/dev.mjs`, `src/modules/messaging/client/message/hooks/useMessage.ts`, `src/modules/studyroom/client/studyroom/hooks/useRoomRoster.ts`, `MEMORY/04_API_CACHING_AND_PERF.md`, `MEMORY/06_STATUS_AND_CHANGELOG.md`.
   - In-scope untracked files: `plans/architecture-and-refactor/2026-12-20-neon-100dau-handoff.md` (handoff guide) and this assessment.
   - Excluded unrelated uncommitted edit: `packages/interaction-builder`.
-- **Standards used:** Handoff requirements R1–R5, repository rules in [AGENTS.md](file:///D:/ThisPC/Documents/SideQuestHQ/undone-site/.tmp/wt-bean/AGENTS.md) and [00_INDEX_AND_RULES.md](file:///D:/ThisPC/Documents/SideQuestHQ/undone-site/.tmp/wt-bean/MEMORY/00_INDEX_AND_RULES.md), and correctness, memory-safety, and browser-visibility standards.
+- **Standards used:** Handoff requirements R1–R5, repository rules in [AGENTS.md](file:///D:/ThisPC/Documents/Undone/undone-site/.tmp/wt-bean/AGENTS.md) and [00_INDEX_AND_RULES.md](file:///D:/ThisPC/Documents/Undone/undone-site/.tmp/wt-bean/MEMORY/00_INDEX_AND_RULES.md), and correctness, memory-safety, and browser-visibility standards.
 - **Verdict:** **Acceptance: Undetermined (partially verified).**
   - **R1, R2, R5:** Verified by mocked unit/integration tests and TypeScript typechecking (`tsc --noEmit --incremental false` exit 0).
   - **R3, R4:** Verified statically only; live `npm run dev` (V4) and manual browser verification on `/messages` (V5) were not executed.

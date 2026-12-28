@@ -18,7 +18,7 @@ async function main() {
 
   console.log('Finding guest user...');
   const user = await prisma.user.findUnique({
-    where: { email: 'guest@sidequesthq.com' }
+    where: { email: 'guest@undone.com' }
   });
 
   if (!user) {

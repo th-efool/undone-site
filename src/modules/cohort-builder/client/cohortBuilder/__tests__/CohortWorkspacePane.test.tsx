@@ -126,13 +126,13 @@ describe('grounded cohort workspace UI', () => {
       sources: [{
         id: 'gh-source', version: 0, label: 'Consensus Repo', text: 'Quorums overlap and provide consensus.',
         checksum: 'a'.repeat(64), state: 'ready',
-        input: { kind: 'github', repoUrl: 'https://github.com/sidequesthq/undone', ref: 'main', paths: ['src/consensus.ts'] },
+        input: { kind: 'github', repoUrl: 'https://github.com/undone/undone', ref: 'main', paths: ['src/consensus.ts'] },
         locations: [{ start: 0, end: 38, filePath: 'src/consensus.ts', startLine: 10, endLine: 25 }],
         provenance: {
           parserVersion: 'github-source-v1',
           rawChecksum: 'b'.repeat(64),
           scope: 'selected_files',
-          repoUrl: 'https://github.com/sidequesthq/undone',
+          repoUrl: 'https://github.com/undone/undone',
           ref: 'main',
           commitSha: 'c'.repeat(40),
           fileCount: 1,
@@ -146,7 +146,7 @@ describe('grounded cohort workspace UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Moments' }));
     expect(screen.getByText('Show source passages')).toBeDefined();
     expect(screen.getByText(/src\/consensus\.ts lines 10–25/)).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Open source' }).getAttribute('href')).toBe('https://github.com/sidequesthq/undone');
+    expect(screen.getByRole('link', { name: 'Open source' }).getAttribute('href')).toBe('https://github.com/undone/undone');
     expect(screen.queryByText(/github-source-v1|selected_files|ccccccc/)).toBeNull();
   });
 

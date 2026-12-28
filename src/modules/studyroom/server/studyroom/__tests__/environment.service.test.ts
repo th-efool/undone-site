@@ -83,8 +83,8 @@ describe('environmentService', () => {
       ).toBe('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
 
       expect(
-        validateExternalStreamUrl('https://cdn.sidequesthq.com/audio/focus-lofi.mp3')
-      ).toBe('https://cdn.sidequesthq.com/audio/focus-lofi.mp3');
+        validateExternalStreamUrl('https://cdn.undone.one/audio/focus-lofi.mp3')
+      ).toBe('https://cdn.undone.one/audio/focus-lofi.mp3');
     });
 
     it('rejects non-HTTPS URLs', () => {

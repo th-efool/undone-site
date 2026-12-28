@@ -1,7 +1,7 @@
 # Archived Landing Page
 
 ## Overview
-This folder contains the archived version of the original SideQuestHQ landing page and its associated components, props, and schemas.
+This folder contains the archived version of the original Undone landing page and its associated components, props, and schemas.
 
 ## Why Non-Public Facing?
 In Next.js App Router, directories prefixed with an underscore (`_`) are designated as **Private Folders**. 

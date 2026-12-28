@@ -3,7 +3,7 @@
 ## A. Execution contract
 
 - **Goal:** cut Postgres egress and keep-awake traffic so about 100 daily active users fit in Neon's 5 GB/month transfer allowance and the compute can scale to zero.
-- **Root:** repository root of `undone-site` (for example `D:\ThisPC\Documents\SideQuestHQ\undone-site`). All paths below are relative to it.
+- **Root:** repository root of `undone-site` (for example `D:\ThisPC\Documents\Undone\undone-site`). All paths below are relative to it.
 - **Shell:** Git Bash or PowerShell; the commands below work in both.
 - **Baseline observed by the author:** branch `feat/creation-bean-redesign` at `76e1301e` (same content as master merge `e4f140a1`). The only uncommitted change is `packages/interaction-builder`, which belongs to someone else: do not touch, stage or commit it.
 - **Readiness: READY.** No secrets or extra inputs are needed.

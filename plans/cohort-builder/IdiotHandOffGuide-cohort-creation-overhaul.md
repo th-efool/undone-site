@@ -10,7 +10,7 @@
 
 | Item | Value |
 |---|---|
-| Root | `D:\ThisPC\Documents\SideQuestHQ\undone-site` (paths below are relative to it) |
+| Root | `D:\ThisPC\Documents\Undone\undone-site` (paths below are relative to it) |
 | Baseline branch | `fix/cohort-deterministic-build-ready` |
 | Baseline commit | `86bdb6368ec1f7302a017090ed0d65b743496c03` |
 | Uncommitted work at authoring time | none |

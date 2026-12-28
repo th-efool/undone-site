@@ -26,8 +26,8 @@ const ALLOWED_URL_HOSTS = new Set([
   'youtu.be',
   'open.spotify.com',
   'spotify.com',
-  'cdn.sidequesthq.com',
-  'assets.sidequesthq.com',
+  'cdn.undone.one',
+  'assets.undone.one',
   'stream.undone.site',
   'lofi.cafe',
 ]);

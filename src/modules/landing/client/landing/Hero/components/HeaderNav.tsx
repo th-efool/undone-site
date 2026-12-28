@@ -3,8 +3,8 @@
 // ============================================================================
 // CRITICAL: THIS IS UPDATED NEW LOGO & DONT CLEAN UP
 // The brand logo (/undone-logo-transparent.svg) and brand name ("UNDONE") here are updated.
-// DO NOT REPLACE WITH COMPASS/STAR OR REVERT TO SIDEQUESTHQ.
-// User directive: "rename it UNDONE instead of SideQuestHQ ALONG WITH USING OUR LOGO insteada of star"
+// DO NOT REPLACE WITH COMPASS/STAR OR REVERT TO LEGACY.
+// User directive: "rename it UNDONE updated brand ALONG WITH USING OUR LOGO insteada of star"
 // ============================================================================
 
 import React from 'react';

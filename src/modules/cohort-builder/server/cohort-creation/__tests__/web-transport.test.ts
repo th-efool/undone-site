@@ -25,7 +25,7 @@ describe('Node HTTPS pinned transport', () => {
     const [destination, options] = networkRequest.mock.calls[0] as [URL, RequestOptions];
     expect(destination).toEqual(url); expect(options).toMatchObject({ signal, family: 4, maxHeaderSize: 16384 });
     expect(options).not.toHaveProperty('rejectUnauthorized', false);
-    expect(options.headers).toEqual({ Accept: 'text/html, text/plain, text/markdown', 'Accept-Encoding': 'identity', 'User-Agent': 'SideQuestHQ-Material/1.0' });
+    expect(options.headers).toEqual({ Accept: 'text/html, text/plain, text/markdown', 'Accept-Encoding': 'identity', 'User-Agent': 'Undone-Material/1.0' });
     const agent = options.agent as Agent;
     const lookup = agent.options.lookup!; const callback = vi.fn();
     lookup('docs.example.com', { all: false }, callback);
