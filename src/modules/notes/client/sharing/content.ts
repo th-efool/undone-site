@@ -35,7 +35,8 @@ export async function prepare(repository: PersonalWorkspaceRepository, note: Not
   let left = false;
   const files: Record<string, string> = {};
   for (const [fileId, asset] of await storedPictures(repository, note.canvasData)) {
-    if (!isPicture(asset) || skip.has(asset.hash)) continue;
+    if (!isPicture(asset)) { left = true; continue; }
+    if (skip.has(asset.hash)) continue;
     files[fileId] = asset.hash;
     pictures.set(asset.hash, asset);
   }

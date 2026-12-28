@@ -1,10 +1,10 @@
 import type { CanvasDocument, CanvasSceneData } from '../models/canvas.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
-import { pictureIn } from '@/src/modules/notes/shared/sharing';
 import { computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import type { AssetRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import type { PersonalWorkspaceRepository } from '@/src/modules/notes/client/personal-workspace/local/repository';
 import { notesRepository } from './notes.repository';
+import { dataUrl, restorePastedMedia } from './canvasMedia';
 
 /** Max size for a single image file added to the canvas (checked at upload time). */
 export const MAX_IMAGE_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per media file
@@ -30,8 +30,6 @@ export async function storedPictures(repository: PersonalWorkspaceRepository, dr
   }
   return found;
 }
-
-const dataUrl = (asset: AssetRecord) => `data:${asset.mimeType};base64,${asset.base64Data}`;
 
 /** Minimum interval between crash-buffer writes for one note. */
 const EDITOR_BUFFER_THROTTLE_MS = 1000;
@@ -131,17 +129,8 @@ export class CanvasRepository {
             for (const [fileId, asset] of await storedPictures(repository, rawCanvasData)) {
               files[fileId] = { id: fileId, mimeType: asset.mimeType, dataURL: dataUrl(asset), created: Date.parse(note.createdAt) || 0 };
             }
-            // Pasted and dropped pictures are their own element, with the picture as its link.
-            const elements = await Promise.all(
-              ((rawCanvasData.elements || []) as Array<Record<string, unknown>>).map(async (element) => {
-                const hash = pictureIn(element.link);
-                const asset = hash && !element.isDeleted ? await repository.getAsset(hash) : null;
-                return asset ? { ...element, link: dataUrl(asset) } : element;
-              }),
-            );
-
             let rehydratedScene: CanvasSceneData = {
-              elements,
+              elements: rawCanvasData.elements || [],
               appState: rawCanvasData.appState || {},
               files,
             };
@@ -160,6 +149,8 @@ export class CanvasRepository {
                 files: { ...files, ...(buffered.files || {}) },
               };
             }
+
+            rehydratedScene = await restorePastedMedia(rehydratedScene, (hash) => repository.getAsset(hash));
 
             return {
               noteId,
