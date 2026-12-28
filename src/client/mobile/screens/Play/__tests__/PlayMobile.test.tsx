@@ -18,8 +18,8 @@ if (typeof window.PointerEvent === 'undefined') {
       this.pointerType = params.pointerType ?? 'mouse';
     }
   }
-  window.PointerEvent = PointerEvent as any;
-  globalThis.PointerEvent = PointerEvent as any;
+  window.PointerEvent = PointerEvent as unknown as typeof window.PointerEvent;
+  globalThis.PointerEvent = PointerEvent as unknown as typeof window.PointerEvent;
 }
 
 const router = { back: vi.fn(), push: vi.fn() };
@@ -388,7 +388,7 @@ describe('PlayMobile', () => {
       open({ setPlaybackSpeed, toggleMute, goToIndex });
       fireEvent.click(screen.getByRole('button', { name: '1.5 times speed' }));
       fireEvent.click(screen.getByRole('button', { name: 'Mute volume' }));
-      for (const name of ['Write', 'Voice', 'Saved']) expect(screen.getByRole('button', { name })).toBeDefined();
+      for (const name of ['Write', 'Voice', 'Saved from this lesson']) expect(screen.getByRole('button', { name })).toBeDefined();
       expect(setPlaybackSpeed).toHaveBeenCalledWith(1.5);
       expect(toggleMute).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole('button', { name: 'Go to moment 2: Hardware Acceleration' }));

@@ -15,8 +15,7 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
 
-- 2026-12-26: Home: cohorts have Active, Paused and Finished tabs with lesson progress; idea suggestions are gone. "Balanced" saves. A sign-in whose account is missing from the database moves to today's guest or is signed out (`auth/liveAccount.ts`).
-- 2026-12-26: Cohort pages rebuilt: Questline, Events (study rooms with a time), Archives (real notes shared from `/notes`), Hall of Fame (champions, streaks, legends). Notes can be shared (`/notes/s/<id>`). Finale and clips removed. Run `prisma/sql/cohort/cohort-pages.sql` first.
+- 2026-12-28: Preferences & management overhaul: added `UserPreference` + extended `NotificationPreference` (`/api/preferences`, `/api/feed/queue`, `/api/user/export`), warm-paper `/settings` Hub, `HomeCustomiseSheet`, cinema-dark `FeedSettingsDialog` + desktop `QueuePanel`, `PrivacySheet` audience/nudge controls, and Soul Pass polish on `CaptureSettingsDialog`.
 - 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
 - 2026-12-26: Asking first, everywhere: rooms, groups, cohorts, notes and accounts ask before they add, share or remove; run `prisma/sql/consent/account-followups.sql` before deploying.
@@ -39,9 +38,10 @@
 - 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
 - 2026-12-28: The player's camera, pen, mic and bookmark save into Notes, one notebook per cohort, and organise themselves by the notebook's settings (`src/modules/notes/shared/capture`). Videos opened at a given second no longer jump back to it.
+- 2026-12-28: Capture menus redesigned: named sort presets (`looks.ts`) with live sliding preview in `CaptureSettingsDialog`, timeline `CaptureTray` + phone sheet, 44px rail with count badge & keycap hints, Notes menu hints, reordered phone `ToolsSheet`, and 2-col `ShortcutsDialog`.
 - 2026-12-28: `packages/canvas` (`@undone/canvas`, MIT): framework-free canvas engine (typed objects, invertible ops, undo, spatial index, validation, Excalidraw import) to replace Excalidraw. Not used by the app yet; plan `plans/notes-sync/2026-12-28-undone-canvas-handoff.md`.
 - 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
-- 2026-12-28: Added @undone/notes-mcp (Local --dir, 50m GitHub lease --key, Elite Hosted HTTP), Free/Pro/Pro+/Elite/Elite+ tiers, 6-seat Family Plans, site-wide guest/tier quotas, and /settings UI.
+- 2026-12-28: Added @undone/notes-mcp (Local --dir, 50m GitHub lease --key, Elite Hosted HTTP; plus 9 Cohort Creation 12D metric/settings tools), Free/Pro/Pro+/Elite/Elite+ tiers, 6-seat Family Plans, site-wide quotas, and /settings/plans UI.

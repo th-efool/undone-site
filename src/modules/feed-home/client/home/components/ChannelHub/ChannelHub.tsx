@@ -20,6 +20,9 @@ import {
   type ChannelId,
   type SaveStatus,
 } from '@/src/client/repositories/homeStorageAdapter';
+import { SlidersHorizontal } from 'lucide-react';
+import { useUserPreferences } from '@/src/shared/preferences/useUserPreferences';
+import { FeedSettingsDialog } from '@/src/modules/feed-home/shared/feed/FeedSettingsDialog';
 import styles from './ChannelHub.module.css';
 
 function useSafeSession() {
@@ -585,6 +588,8 @@ export function ChannelHub() {
   const isBalanced = selectedChannel === 'default';
   const activeChannelConfig =
     CHANNELS.find((c) => c.id === selectedChannel) || CHANNELS[0];
+  const [tuneModalOpen, setTuneModalOpen] = useState(false);
+  const { prefs, update } = useUserPreferences();
 
   return (
     <section className={styles.card} aria-label="Tune your feed">
@@ -594,6 +599,14 @@ export function ChannelHub() {
           {saveStatus === 'saving' && 'Saving…'}
           {saveStatus === 'saved' && <><Check size={13} strokeWidth={3} aria-hidden="true" /> Saved</>}
         </span>
+        <button
+          type="button"
+          onClick={() => setTuneModalOpen(true)}
+          aria-label="Open visual feed manager"
+          title="Tune feed visually"
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+        </button>
         {!isBalanced && (
           <button type="button" onClick={handleReset} aria-label="Reset tuning parameters to defaults" title="Reset">
             <RotateCcw size={17} aria-hidden="true" />
@@ -636,6 +649,16 @@ export function ChannelHub() {
             );
           })}
         </>
+      )}
+      {tuneModalOpen && (
+        <FeedSettingsDialog
+          initial={{ ...prefs.feed, activeChannel: selectedChannel }}
+          onSave={(nextFeed) => {
+            void update({ feed: nextFeed });
+            handleChannelSelect(nextFeed.activeChannel);
+          }}
+          onClose={() => setTuneModalOpen(false)}
+        />
       )}
     </section>
   );

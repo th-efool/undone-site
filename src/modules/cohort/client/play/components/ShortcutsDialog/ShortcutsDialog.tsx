@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { Keyboard, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import styles from './ShortcutsDialog.module.css';
 
 interface ShortcutsDialogProps {
@@ -14,31 +14,38 @@ interface ShortcutItem {
   keys: string[];
 }
 
-const PLAYBACK_SHORTCUTS: ShortcutItem[] = [
-  { action: 'Play / Pause', keys: ['Space', 'K'] },
-  { action: 'Next lesson / chunk', keys: ['→', 'L'] },
-  { action: 'Previous lesson / chunk', keys: ['←', 'J'] },
-  { action: 'Toggle Fullscreen', keys: ['F'] },
-  { action: 'Toggle Mute', keys: ['M'] },
+const PLAYING_SHORTCUTS: ShortcutItem[] = [
+  { action: 'Play or pause', keys: ['Space', 'K'] },
+  { action: 'Next', keys: ['→', 'L'] },
+  { action: 'Previous', keys: ['←', 'J'] },
+  { action: 'Full screen', keys: ['F'] },
+  { action: 'Sound on or off', keys: ['M'] },
 ];
 
-const TIMELINE_SHORTCUTS: ShortcutItem[] = [
-  { action: 'Seek backward / forward (10s)', keys: ['←', '→'] },
-  { action: 'Seek backward / forward (30s)', keys: ['PgUp', 'PgDn'] },
-  { action: 'Seek to start / end', keys: ['Home', 'End'] },
-];
-
-const NOTE_SHORTCUTS: ShortcutItem[] = [
+const SAVING_SHORTCUTS: ShortcutItem[] = [
   { action: 'Save a picture', keys: ['S'] },
   { action: 'Write a note', keys: ['N'] },
   { action: 'Record a voice note, or stop', keys: ['V'] },
   { action: 'Bookmark', keys: ['B'] },
 ];
 
-const GENERAL_SHORTCUTS: ShortcutItem[] = [
-  { action: 'Keyboard shortcuts help', keys: ['?'] },
-  { action: 'Toggle channel selector', keys: ['C'] },
-  { action: 'Close dialogs & menus', keys: ['Esc'] },
+const TIMELINE_SHORTCUTS: ShortcutItem[] = [
+  { action: '10 seconds back or ahead', keys: ['←', '→'] },
+  { action: '30 seconds back or ahead', keys: ['PgUp', 'PgDn'] },
+  { action: 'Start or end', keys: ['Home', 'End'] },
+];
+
+const ANYWHERE_SHORTCUTS: ShortcutItem[] = [
+  { action: 'Choose a channel', keys: ['C'] },
+  { action: 'Close what is open', keys: ['Esc'] },
+  { action: 'This list', keys: ['?'] },
+];
+
+const SECTIONS = [
+  { title: 'Playing', items: PLAYING_SHORTCUTS },
+  { title: 'Saving to notes', items: SAVING_SHORTCUTS },
+  { title: 'On the timeline', items: TIMELINE_SHORTCUTS },
+  { title: 'Anywhere', items: ANYWHERE_SHORTCUTS },
 ];
 
 export function ShortcutsDialog({ isOpen, onClose }: ShortcutsDialogProps) {
@@ -102,102 +109,35 @@ export function ShortcutsDialog({ isOpen, onClose }: ShortcutsDialogProps) {
       aria-labelledby="shortcuts-dialog-title"
     >
       <div ref={dialogRef} className={styles.dialog}>
-        <div className={styles.header}>
+        <header className={styles.header}>
           <h2 id="shortcuts-dialog-title" className={styles.title}>
-            <Keyboard size={20} color="#818CF8" />
-            <span>Keyboard Shortcuts</span>
+            Keyboard shortcuts
           </h2>
-          <button
-            type="button"
-            className={styles.closeIconBtn}
-            onClick={onClose}
-            aria-label="Close shortcuts dialog"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <section className={styles.section} aria-label="Playback shortcuts">
-          <div className={styles.sectionTitle}>Playback</div>
-          <div className={styles.shortcutsList}>
-            {PLAYBACK_SHORTCUTS.map((item) => (
-              <div key={item.action} className={styles.shortcutRow}>
-                <span className={styles.actionLabel}>{item.action}</span>
-                <div className={styles.keyBadges}>
-                  {item.keys.map((k) => (
-                    <kbd key={k} className={styles.keyBadge}>
-                      {k}
-                    </kbd>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.section} aria-label="Timeline seek shortcuts">
-          <div className={styles.sectionTitle}>Timeline Scrubber (When focused)</div>
-          <div className={styles.shortcutsList}>
-            {TIMELINE_SHORTCUTS.map((item) => (
-              <div key={item.action} className={styles.shortcutRow}>
-                <span className={styles.actionLabel}>{item.action}</span>
-                <div className={styles.keyBadges}>
-                  {item.keys.map((k) => (
-                    <kbd key={k} className={styles.keyBadge}>
-                      {k}
-                    </kbd>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.section} aria-label="Note shortcuts">
-          <div className={styles.sectionTitle}>Notes</div>
-          <div className={styles.shortcutsList}>
-            {NOTE_SHORTCUTS.map((item) => (
-              <div key={item.action} className={styles.shortcutRow}>
-                <span className={styles.actionLabel}>{item.action}</span>
-                <div className={styles.keyBadges}>
-                  {item.keys.map((k) => (
-                    <kbd key={k} className={styles.keyBadge}>
-                      {k}
-                    </kbd>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.section} aria-label="General shortcuts">
-          <div className={styles.sectionTitle}>General</div>
-          <div className={styles.shortcutsList}>
-            {GENERAL_SHORTCUTS.map((item) => (
-              <div key={item.action} className={styles.shortcutRow}>
-                <span className={styles.actionLabel}>{item.action}</span>
-                <div className={styles.keyBadges}>
-                  {item.keys.map((k) => (
-                    <kbd key={k} className={styles.keyBadge}>
-                      {k}
-                    </kbd>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <div className={styles.footer}>
           <button
             ref={closeButtonRef}
             type="button"
-            className={styles.closeButton}
+            className={styles.closeIconBtn}
             onClick={onClose}
+            aria-label="Close"
           >
-            Close
+            <X size={18} />
           </button>
+        </header>
+
+        <div className={styles.cols}>
+          {SECTIONS.map((section) => (
+            <section key={section.title} className={styles.section} aria-label={section.title}>
+              <h3>{section.title}</h3>
+              {section.items.map((item) => (
+                <div key={item.action} className={styles.shortcutRow}>
+                  <span>{item.action}</span>
+                  {item.keys.map((k) => (
+                    <kbd key={k}>{k}</kbd>
+                  ))}
+                </div>
+              ))}
+            </section>
+          ))}
         </div>
       </div>
     </div>

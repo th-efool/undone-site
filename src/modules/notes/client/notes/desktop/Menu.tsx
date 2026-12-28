@@ -83,12 +83,14 @@ export function Menu({
 
 export function MenuItem({
   icon,
+  hint,
   danger = false,
   trailing,
   onClick,
   children,
 }: {
   icon?: ReactNode;
+  hint?: string;
   danger?: boolean;
   trailing?: ReactNode;
   onClick: () => void;
@@ -97,7 +99,10 @@ export function MenuItem({
   return (
     <button type="button" role="menuitem" className={clsx(danger && styles.dangerItem)} onClick={onClick}>
       {icon}
-      <span>{children}</span>
+      <span>
+        {children}
+        {hint && <small>{hint}</small>}
+      </span>
       {trailing}
     </button>
   );

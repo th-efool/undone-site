@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, Bookmark, BookOpen, Check, ChevronLeft, Headphones, TextCursor, Loader2, Mic, NotebookText, Pause, Pencil, PlayCircle, RotateCcw, Type,
+  ArrowRight, Bookmark, Check, ChevronLeft, Headphones, TextCursor, Loader2, Mic, NotebookText, Pause, Pencil, RotateCcw, Type,
 } from 'lucide-react';
-import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
-import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
 import type { UsePlaybackResult } from '../../hooks/usePlayback';
 import { useReadAloud } from '../../hooks/useReadAloud';
 import { READING_SCALES, useReadingPrefs, type ReadingTheme } from '../../hooks/useReadingPrefs';
@@ -13,9 +11,6 @@ import type { CaptureTools } from '@/src/modules/notes/shared/capture/useLessonC
 import { PlayHeader } from '../PlayHeader/PlayHeader';
 import { ReadingArticle, articleBlocks, readingTitle, themeClass } from '../ReadingSurface';
 import styles from './ReadingMode.module.css';
-
-const isReading = (item: FeedItem) => Boolean(item.content) && item.lessonType !== 'video' && !item.lessonVideoId;
-
 
 const THEMES: Array<{ id: ReadingTheme; label: string }> = [
   { id: 'dark', label: 'Dark' }, { id: 'paper', label: 'Paper' }, { id: 'light', label: 'Light' },
@@ -27,13 +22,18 @@ export function ReadingMode({ playback, tools }: { playback: UsePlaybackResult; 
   const { prefs, update } = useReadingPrefs();
   const title = readingTitle(item);
   const blocks = useMemo(() => articleBlocks(item, title), [item, title]);
-  const minutes = readingMinutes(item.content?.text ?? '');
   const speech = useReadAloud(blocks, item.chunkId);
   const scrollRef = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const completed = playback.isChunkCompleted?.(item.chunkId) ?? false;
+  const [prevCount, setPrevCount] = useState(tools.count);
+  const [bumpSeq, setBumpSeq] = useState(0);
+  if (tools.count !== prevCount) {
+    setPrevCount(tools.count);
+    if (tools.count > prevCount) setBumpSeq((n) => n + 1);
+  }
 
   useEffect(() => {
     document.body.dataset.readingMode = 'true';
@@ -70,19 +70,6 @@ export function ReadingMode({ playback, tools }: { playback: UsePlaybackResult; 
     const max = el.scrollHeight - el.clientHeight;
     setProgress(max <= 0 ? 1 : Math.min(1, el.scrollTop / max));
   }, []);
-
-  // Sections of this lesson seen in this session. Completed sections leave the feed queue,
-  // so remember them to keep the outline whole.
-  const seen = useRef(new Map<string, FeedItem>());
-  const outline = useMemo(() => {
-    for (const feedItem of playback.feedItems) {
-      if (feedItem.lessonId === item.lessonId && feedItem.cohortId === item.cohortId) seen.current.set(feedItem.chunkId, feedItem);
-    }
-    seen.current.set(item.chunkId, item);
-    return [...seen.current.values()]
-      .filter(section => section.lessonId === item.lessonId && section.cohortId === item.cohortId)
-      .sort((a, b) => a.chunkOrder - b.chunkOrder);
-  }, [playback.feedItems, item]);
 
   // Swipe: touch/pen drags and trackpad horizontal swipes move through the feed.
   // Mouse drags are left alone so text can be selected.
@@ -126,13 +113,6 @@ export function ReadingMode({ playback, tools }: { playback: UsePlaybackResult; 
     if (w.locked) return;
     w.sum += e.deltaX;
     if (Math.abs(w.sum) > 120) { w.locked = true; go(w.sum > 0 ? 1 : -1); }
-  };
-  const minutesLeft = Math.max(1, Math.ceil(minutes * (1 - progress)));
-  const totalSections = item.totalChunksInLesson ?? outline.length;
-
-  const jumpTo = (chunkId: string) => {
-    const index = playback.feedItems.findIndex(feedItem => feedItem.chunkId === chunkId);
-    if (index >= 0) playback.goToIndex(index);
   };
 
   const primary = completed
@@ -218,21 +198,30 @@ export function ReadingMode({ playback, tools }: { playback: UsePlaybackResult; 
           title={prefs.select ? 'Selecting text (drag selects)' : 'Swiping (drag moves the feed)'}>
           <TextCursor size={17} />
         </button>
-        <button type="button" className={`${styles.iconBtn} ${playback.bookmarked ? styles.iconOn : ''}`} onClick={tools.bookmark}
-          aria-pressed={playback.bookmarked} aria-label={playback.bookmarked ? 'Remove bookmark' : 'Bookmark'} title="Bookmark (B)">
+        <button type="button" className={`${styles.iconBtn} ${playback.bookmarked ? styles.captureOn : ''}`} onClick={tools.bookmark}
+          aria-pressed={playback.bookmarked} aria-label={playback.bookmarked ? 'Remove bookmark' : 'Bookmark'}>
           <Bookmark size={17} fill={playback.bookmarked ? 'currentColor' : 'none'} />
+          <span className={styles.tip} aria-hidden="true">{playback.bookmarked ? 'Remove bookmark' : 'Bookmark'}<kbd>B</kbd></span>
         </button>
-        <button type="button" className={`${styles.iconBtn} ${tools.open === 'write' ? styles.iconOn : ''}`} onClick={tools.write}
-          aria-pressed={tools.open === 'write'} aria-label="Write a note" title="Write a note (N)">
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'write' ? styles.captureOn : ''}`} onClick={tools.write}
+          aria-pressed={tools.open === 'write'} aria-label="Write a note">
           <Pencil size={17} />
+          <span className={styles.tip} aria-hidden="true">Write a note<kbd>N</kbd></span>
         </button>
-        <button type="button" className={`${styles.iconBtn} ${tools.open === 'record' ? styles.iconOn : ''}`} onClick={() => { speech.stop(); tools.record(); }}
-          aria-pressed={tools.open === 'record'} aria-label={tools.open === 'record' ? 'Stop and save the voice note' : 'Record a voice note'} title="Record a voice note (V)">
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'record' ? styles.captureOn : ''}`} onClick={() => { speech.stop(); tools.record(); }}
+          aria-pressed={tools.open === 'record'} aria-label={tools.open === 'record' ? 'Stop and save the voice note' : 'Record a voice note'}>
           <Mic size={17} />
+          <span className={styles.tip} aria-hidden="true">{tools.open === 'record' ? 'Stop and save' : 'Record a voice note'}<kbd>V</kbd></span>
         </button>
-        <button type="button" className={`${styles.iconBtn} ${tools.open === 'list' ? styles.iconOn : ''}`} onClick={tools.toggleList}
-          aria-pressed={tools.open === 'list'} aria-label="Notes from this lesson" title="Notes from this lesson">
+        <button type="button" className={`${styles.iconBtn} ${tools.open === 'list' ? styles.captureOn : ''}`} onClick={tools.toggleList}
+          aria-pressed={tools.open === 'list'} aria-label={tools.count > 0 ? `${tools.count} saved from this lesson` : 'Saved from this lesson'}>
           <NotebookText size={17} />
+          {tools.count > 0 && (
+            <span key={bumpSeq} className={styles.count} data-bump={bumpSeq > 0 || undefined} aria-hidden="true">
+              {tools.count}
+            </span>
+          )}
+          <span className={styles.tip} aria-hidden="true">Saved from this lesson</span>
         </button>
         <button type="button" className={`${styles.primary} ${completed ? styles.primaryDone : ''}`} onClick={primary.run} disabled={primary.disabled}
           title={playback.completionError ?? primary.label} aria-label={primary.label}>

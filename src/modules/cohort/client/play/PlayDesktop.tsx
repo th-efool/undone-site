@@ -1,6 +1,8 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
+import { useUserPreferences } from '@/src/shared/preferences/useUserPreferences';
+import { FeedSettingsDialog } from '@/src/modules/feed-home/shared/feed/FeedSettingsDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PlayHeader,
@@ -11,6 +13,7 @@ import {
   ChannelSelector,
   ShortcutsDialog,
 } from './components';
+import { QueuePanel } from './components/QueuePanel/QueuePanel';
 import type { UsePlaybackResult } from './hooks/usePlayback';
 import { usePlayCapture } from './hooks/usePlayCapture';
 import { use1DGesture } from './hooks/use1DGesture';
@@ -30,6 +33,9 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
   useFailureToast(fullscreenFeedback, 'Fullscreen was blocked by your browser. Playback remains available here.', 'Fullscreen');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [channelSelectorOpen, setChannelSelectorOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [feedDialogOpen, setFeedDialogOpen] = useState(false);
+  const { prefs, update } = useUserPreferences();
   const preLongPressSpeedRef = useRef<number>(playback.playbackSpeed);
 
   useEffect(() => {
@@ -137,7 +143,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
       ) : isReadingItem ? (
         <ReadingMode playback={playback} tools={tools} />
       ) : (
-        <>
+        <div className={styles.stageShift} data-shifted={tools.open === 'list' || undefined}>
           <PlayStage
             playback={playback}
             dragDeltaX={dragDeltaX}
@@ -160,7 +166,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
               }}
             />
           )}
-        </>
+        </div>
       )}
 
       {/* Feedback toast for fullscreen rejection or completion error */}
@@ -214,6 +220,42 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
         <PlayToolsRail
           bookmarked={playback.bookmarked}
           tools={tools}
+          queueOpen={queueOpen}
+          onToggleQueue={() => setQueueOpen((prev) => !prev)}
+        />
+      )}
+      {queueOpen && (
+        <QueuePanel
+          items={playback.feedItems}
+          currentIndex={playback.currentIndex}
+          overrides={prefs.queueOverrides}
+          showWhy={prefs.feed.showWhy}
+          onSelect={(idx) => playback.goToIndex(idx)}
+          onTogglePin={(id) => {
+            const set = new Set(prefs.queueOverrides.pinnedIds);
+            if (set.has(id)) set.delete(id);
+            else set.add(id);
+            void update({ queueOverrides: { pinnedIds: [...set] } });
+          }}
+          onSnooze={(id) => {
+            const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+            void update({ queueOverrides: { snoozedUntil: { ...prefs.queueOverrides.snoozedUntil, [id]: tomorrow } } });
+          }}
+          onSkip={(id) => {
+            void update({ queueOverrides: { skippedIds: [...prefs.queueOverrides.skippedIds, id] } });
+          }}
+          onOpenTune={() => setFeedDialogOpen(true)}
+          onClose={() => setQueueOpen(false)}
+        />
+      )}
+      {feedDialogOpen && (
+        <FeedSettingsDialog
+          initial={prefs.feed}
+          onSave={(nextFeed) => {
+            void update({ feed: nextFeed });
+            playback.setActiveChannel(nextFeed.activeChannel);
+          }}
+          onClose={() => setFeedDialogOpen(false)}
         />
       )}
       {layer}
