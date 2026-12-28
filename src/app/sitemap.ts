@@ -4,43 +4,35 @@ import { listPublicCohortsForSitemap } from '@/src/modules/cohort/server/cohort/
 const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one').replace(/\/$/, '');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const currentDate = new Date();
-
   // Core static marketing and informational pages
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}`,
-      lastModified: currentDate,
       changeFrequency: 'daily',
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/waitlist`,
-      lastModified: currentDate,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/features/microlearning`,
-      lastModified: currentDate,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/features/ai-study-planner`,
-      lastModified: currentDate,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/policy`,
-      lastModified: currentDate,
       changeFrequency: 'monthly',
       priority: 0.3,
     },
     {
       url: `${BASE_URL}/terms`,
-      lastModified: currentDate,
       changeFrequency: 'monthly',
       priority: 0.3,
     },
@@ -54,7 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const cohortRoutes: MetadataRoute.Sitemap = publicCohorts.flatMap((cohort) => {
-    const lastModified = cohort.updatedAt || cohort.publishedAt || currentDate;
+    const lastModified = cohort.updatedAt || cohort.publishedAt || undefined;
     return [
       {
         url: `${BASE_URL}/cohort/${cohort.id}/overview`,

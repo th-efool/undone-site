@@ -10,6 +10,7 @@ import {
   NeighboursSection,
   FaqClosingSection,
 } from '@/src/modules/landing/client/landing';
+import { FAQ_ITEMS } from '@/src/modules/landing/shared/faq';
 import styles from './page.module.css';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
@@ -51,8 +52,6 @@ export const metadata: Metadata = {
     description:
       'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: [SHARE_IMAGE],
-    creator: '@Undone',
-    site: '@Undone',
   },
   robots: {
     index: true,
@@ -78,14 +77,6 @@ export default function LandingPage() {
         name: 'Undone',
         description:
           'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
-        potentialAction: {
-          '@type': 'SearchAction',
-          target: {
-            '@type': 'EntryPoint',
-            urlTemplate: `${siteUrl}/quest/new?q={search_term_string}`,
-          },
-          'query-input': 'required name=search_term_string',
-        },
       },
       {
         '@type': 'Organization',
@@ -99,7 +90,6 @@ export default function LandingPage() {
           height: 512,
         },
         sameAs: [
-          'https://x.com/undone',
           'https://github.com/th-efool/undone-site',
         ],
       },
@@ -108,7 +98,7 @@ export default function LandingPage() {
         '@id': `${siteUrl}/#app`,
         name: 'Undone',
         applicationCategory: 'EducationalApplication',
-        operatingSystem: 'Web, iOS, Android',
+        operatingSystem: 'Web',
         url: siteUrl,
         description:
           'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
@@ -128,76 +118,11 @@ export default function LandingPage() {
       {
         '@type': 'FAQPage',
         '@id': `${siteUrl}/#faq`,
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'What do I have to do?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Add a link, a file or some text. Undone breaks it into pieces that take a few minutes and lines them up. You just start.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'What can I bring?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Videos and playlists from YouTube, PDFs, books saved as a PDF, articles, web pages and your own notes. Nothing in mind? Type what you want to learn.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Can my friends join?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes. Share the link and they get the same pieces and a group chat with you. You can also meet in a study room.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Do I have to go in order?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'No. Follow the order Undone suggests or jump to what you feel like. It remembers what you’ve done.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Is it free?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes, you can start for free. No credit card needed.',
-            },
-          },
-        ],
-      },
-      {
-        '@type': 'HowTo',
-        '@id': `${siteUrl}/#howto`,
-        name: 'How to Finally Finish Something Long',
-        description:
-          'Bring the thing you never finished, and enjoy it a few minutes at a time.',
-        totalTime: 'PT5M',
-        step: [
-          {
-            '@type': 'HowToStep',
-            position: 1,
-            name: 'Bring what you never finished',
-            text: 'A long video, a book as a PDF, an article, or just something you have always wondered about.',
-          },
-          {
-            '@type': 'HowToStep',
-            position: 2,
-            name: 'Press play when you have a minute',
-            text: 'On the bus, over the dishes, before bed. There is always something that suits the moment.',
-          },
-          {
-            '@type': 'HowToStep',
-            position: 3,
-            name: 'Watch the pile disappear',
-            text: 'A few minutes most days, on your own or with friends, until nothing is left undone.',
-          },
-        ],
+        mainEntity: FAQ_ITEMS.map(({ question, answer }) => ({
+          '@type': 'Question',
+          name: question,
+          acceptedAnswer: { '@type': 'Answer', text: answer },
+        })),
       },
     ],
   };

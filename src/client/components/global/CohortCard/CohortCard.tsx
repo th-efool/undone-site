@@ -21,7 +21,7 @@ export interface CohortCardItem {
   dailyGoal?: string;
   thumbnail: string;
   featuredParticipants: CohortParticipantPreview[];
-  participantCount: string;
+  participantCount?: string;
   href?: string;
 }
 
@@ -144,7 +144,7 @@ export function CohortCard({
             ))}
           </div>
 
-          <span className={styles.count}>{item.participantCount}</span>
+          {item.participantCount && <span className={styles.count}>{item.participantCount}</span>}
         </div>
       </div>
     </Link>

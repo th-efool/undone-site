@@ -102,7 +102,8 @@ describe('Cohort SEO builder and schema', () => {
     expect(run1.keywords).toContain('Raft Consensus');
     expect(run1.keywords).toContain('Leader Election');
     expect(run1.concepts).toEqual(['Raft Consensus', 'Leader Election', 'Fault Tolerance', 'Quorum Intersections']);
-    expect(run1.teaches).toContain('Understand Raft Consensus');
+    expect(run1.teaches).toEqual(run1.concepts);
+    expect(run1.keywords).toEqual(run1.concepts);
     expect(run1.keyMoments).toHaveLength(1);
     expect(run1.keyMoments[0]).toMatchObject({
       startSeconds: 0,

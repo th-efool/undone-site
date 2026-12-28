@@ -1,37 +1,37 @@
 import 'server-only';
 import type { Metadata } from 'next';
-import type { CohortSeo } from '@/src/modules/cohort-builder/shared/cohort-builder/seo';
+import { toIsoDuration } from '@/src/modules/cohort-builder/shared/cohort-builder/seo';
+import type { CohortPage } from '@/src/modules/cohort/shared/page';
+import { describeCohort } from './cohort-seo-text';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 const BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one').replace(/\/$/, '');
 export const cohortUrl = (id: string) => `${BASE}/cohort/${id}/overview`;
 
-const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '\u2026');
+// Covers can be site paths; search data and link previews need full addresses.
+const absolute = (url: string) => new URL(url, BASE).toString();
 
-export function resolveSeo(row: any, seo: CohortSeo | null) {
-  return {
-    title: seo?.metaTitle || clip(row.title || 'Cohort', 60),
-    description: seo?.metaDescription || clip((row.description || row.subtitle || `Learn ${row.title} on Undone.`).replace(/\s+/g, ' '), 160),
-    keywords: seo?.keywords ?? [...new Set([row.primaryTopic, ...(row.tags ?? []), ...(row.categories ?? [])].filter(Boolean))].slice(0, 16),
-    ogAlt: seo?.ogAlt || `${row.title} cover image`,
-  };
+export interface SeoCohort {
+  row: any;
+  page: CohortPage;
+  /** The cohort's own picture, already checked; null shares Undone's. */
+  picture?: string | null;
 }
 
-export function buildCohortMetadata(row: any, seo: CohortSeo | null): Metadata {
-  const r = resolveSeo(row, seo);
+export function buildCohortMetadata({ row, page, picture }: SeoCohort): Metadata {
+  const words = describeCohort(page, row);
   const url = cohortUrl(row.id);
-  const pageTitle = r.title.replace(/^Undone\s*[-—–]\s*/i, '').replace(/\s*\|\s*Undone$/i, '');
-  const image = [row.coverImage ? { url: row.coverImage, width: 1200, height: 630, alt: r.ogAlt } : SHARE_IMAGE];
+  const image = picture ? { url: absolute(picture), alt: words.ogAlt } : SHARE_IMAGE;
   return {
-    title: pageTitle,
-    description: r.description,
-    keywords: r.keywords,
+    title: words.title,
+    description: words.description,
+    keywords: words.keywords,
     alternates: { canonical: url },
     robots: {
-      index: true,
+      index: words.indexable,
       follow: true,
       googleBot: {
-        index: true,
+        index: words.indexable,
         follow: true,
         'max-image-preview': 'large',
         'max-snippet': -1,
@@ -42,16 +42,16 @@ export function buildCohortMetadata(row: any, seo: CohortSeo | null): Metadata {
       type: 'website',
       url,
       siteName: 'Undone',
-      title: `Undone > ${pageTitle}`,
-      description: r.description,
-      images: image,
+      title: `Undone > ${words.title}`,
+      description: words.description,
+      images: [image],
       locale: 'en_US',
     },
     twitter: {
       card: 'summary_large_image',
-      title: `Undone > ${pageTitle}`,
-      description: r.description,
-      images: [row.coverImage || SHARE_IMAGE],
+      title: `Undone > ${words.title}`,
+      description: words.description,
+      images: [image],
     },
   };
 }
@@ -63,28 +63,26 @@ export const NOINDEX_METADATA: Metadata = {
   },
 };
 
-/** Course + BreadcrumbList + FAQPage. NEVER include aggregateRating/review (nobody rates cohorts). */
-export function buildCohortJsonLd(row: any, seo: CohortSeo | null) {
-  const r = resolveSeo(row, seo);
-  const lessons = (row.seasons ?? []).flatMap((s: any) => s.lessons ?? []);
+/** Course + BreadcrumbList. Only what the page shows: no FAQ (it has none) and never ratings (nobody rates cohorts). */
+export function buildCohortJsonLd({ row, page, picture }: SeoCohort) {
+  const words = describeCohort(page, row);
   const course: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Course',
     '@id': `${cohortUrl(row.id)}#course`,
-    name: row.title,
-    description: r.description,
+    name: words.name,
+    description: words.description,
     url: cohortUrl(row.id),
-    image: row.coverImage || undefined,
+    image: picture ? absolute(picture) : undefined,
     inLanguage: row.language || 'en',
-    keywords: r.keywords.join(', '),
-    teaches: seo?.teaches?.length ? seo.teaches : undefined,
+    keywords: words.keywords.join(', ') || undefined,
+    teaches: words.teaches.length ? words.teaches : undefined,
     educationalLevel: row.creationSettings?.levelSet && row.difficulty ? String(row.difficulty).toLowerCase() : undefined,
     isAccessibleForFree: true,
     provider: { '@type': 'Organization', name: 'Undone', url: BASE },
-    author: row.creator?.name ? { '@type': 'Person', name: row.creator.name } : undefined,
+    author: page.by ? { '@type': 'Person', name: page.by.name } : undefined,
     datePublished: row.publishedAt || undefined,
     dateModified: row.updatedAt || undefined,
-    numberOfCredits: undefined,
     offers: {
       '@type': 'Offer',
       category: 'Free',
@@ -95,14 +93,9 @@ export function buildCohortJsonLd(row: any, seo: CohortSeo | null) {
     hasCourseInstance: {
       '@type': 'CourseInstance',
       courseMode: 'online',
-      courseWorkload: seo?.timeRequired,
+      courseWorkload: words.minutes ? toIsoDuration(words.minutes) : undefined,
     },
-    hasPart: lessons.slice(0, 100).map((l: any, i: number) => ({
-      '@type': 'LearningResource',
-      position: i + 1,
-      name: l.title,
-      learningResourceType: l.lessonType === 'VIDEO' ? 'video' : 'article',
-    })),
+    hasPart: words.lessonNames.slice(0, 100).map((name, i) => ({ '@type': 'LearningResource', position: i + 1, name })),
   };
 
   const breadcrumbs = {
@@ -110,24 +103,11 @@ export function buildCohortJsonLd(row: any, seo: CohortSeo | null) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Undone', item: BASE },
-      { '@type': 'ListItem', position: 2, name: 'Cohorts', item: `${BASE}/explore` },
-      { '@type': 'ListItem', position: 3, name: row.title, item: cohortUrl(row.id) },
+      { '@type': 'ListItem', position: 2, name: words.name, item: cohortUrl(row.id) },
     ],
   };
 
-  const graph: unknown[] = [course, breadcrumbs];
-  if (seo?.faq?.length) {
-    graph.push({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: seo.faq.map(f => ({
-        '@type': 'Question',
-        name: f.q,
-        acceptedAnswer: { '@type': 'Answer', text: f.a },
-      })),
-    });
-  }
-  return graph;
+  return [course, breadcrumbs];
 }
 
 /** Safe for <script type="application/ld+json">. Prevents XSS / script closing injection. */

@@ -21,7 +21,7 @@ vi.mock('@/src/server/database/mongo/models/UserCohortConfig', () => ({
 vi.mock('@/src/modules/cohort/server/progress/chunkProgress.service', () => ({ ProgressStorageError: class extends Error {}, ChunkProgressService: { recordProgress: f.progress, timeLeft: async () => ({ sec: 3600, total: 3600 }) } }));
 import { POST as join } from '@/src/app/api/cohort/[id]/join/route';
 import { POST as progress } from '@/src/app/api/progress/chunk/route';
-import { generateMetadata } from '@/src/app/(dashboard)/cohort/[cohortId]/page';
+import { generateMetadata } from '@/src/app/(dashboard)/cohort/[cohortId]/overview/page';
 const request = (body: unknown = {}) => new Request('http://localhost/api', { method: 'POST', body: JSON.stringify(body) });
 beforeEach(() => {
   vi.resetAllMocks();
@@ -34,7 +34,8 @@ describe('cohort API access boundaries', () => {
   it('asks only for public cohorts when it describes a page, whoever is looking', async () => {
     f.cohort.mockResolvedValue(null);
     const hidden = await generateMetadata({ params: Promise.resolve({ cohortId: 'private' }) });
-    expect(hidden.title).toBe('Cohort private');
+    expect(hidden.robots).toEqual({ index: false, follow: true });
+    expect(hidden.title).toBeUndefined();
     expect(f.cohort).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'private', isPublished: true, visibility: 'PUBLIC' } }));
     expect(f.auth).not.toHaveBeenCalled();
   });

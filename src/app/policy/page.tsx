@@ -4,7 +4,7 @@ import styles from './legal.module.css';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Privacy Policy for Undone',
+  description: 'What Undone collects when you use it, how it is used and kept safe, and how to reach us about your data.',
   alternates: {
     canonical: 'https://www.undone.one/policy',
   },
@@ -19,7 +19,7 @@ export default function PolicyPage() {
       </nav>
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl md:text-5xl font-bold font-serif mb-4">Privacy Policy</h1>
-        <p className="text-sm text-text/60">Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p className="text-sm text-text/60">Last updated: October 5, 2026</p>
 
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold">1. Introduction</h2>

@@ -44,6 +44,8 @@
 - 2026-12-27: The friends section on the landing page is one screen instead of a seven-stop story, about what friends do here: nudge each other, keep a goal together, find people on the same thing, read the notes of who finished. Never about sharing pieces.
 - 2026-12-27: On the landing page a bar with "Join Waitlist", "Top" and the menu comes back with any small scroll up, on phones and computers, and stays until you scroll down. Phones no longer show "Sign in" there.
 - 2026-12-27: Landing page stutters less on slow phones: nothing animates off screen any more, the cohort row stops when it is out of sight, and the night sky and best friend scenes only update the parts that move. They look the same.
+- 2026-12-27: SEO pass: false ratings and search data removed from the landing page; public cohorts now get title, description, keywords and share picture from their real lessons (`cohort/server/cohort/cohort-seo-text.ts`); empty cohorts noindex.
+- 2026-12-27: Hero: the tired scene is new art, a moonlit window over a sleeping town, its button picture blue instead of teal; the invented participant counts are gone from the cohort cards under it.
 - 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
 - 2026-12-28: The player's camera, pen, mic and bookmark save into Notes, one notebook per cohort, and organise themselves by the notebook's settings (`src/modules/notes/shared/capture`). Videos opened at a given second no longer jump back to it.
