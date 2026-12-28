@@ -1,0 +1,127 @@
+import type { CanvasDoc } from '@undone/canvas/core';
+export interface McpNotebookRecord {
+    id: string;
+    title: string;
+    description?: string;
+    color: string;
+    icon?: string;
+    favorite: boolean;
+    archived: boolean;
+    order: number;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface McpKanbanColumn {
+    id: string;
+    title: string;
+    order: number;
+    color?: string;
+}
+export interface McpKanbanCard {
+    id: string;
+    columnId: string;
+    title: string;
+    description?: string;
+    order: number;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    dueDate?: string;
+    tags?: string[];
+    createdAt?: string;
+    updatedAt?: string;
+}
+export interface McpCanvasNoteData {
+    elements?: unknown[];
+    appState?: Record<string, unknown>;
+    files?: Record<string, unknown>;
+    doc?: CanvasDoc | Record<string, unknown>;
+    schemaVersion?: 1 | 2;
+    assetFileIds?: string[];
+    assetHashes?: Record<string, string>;
+}
+export interface McpNoteRecord {
+    id: string;
+    notebookId: string;
+    title: string;
+    order: number;
+    createdAt: string;
+    updatedAt: string;
+    tags?: string[];
+    favorite?: boolean;
+    archived?: boolean;
+    contentType: 'canvas' | 'kanban' | 'markdown';
+    canvasData?: McpCanvasNoteData;
+    kanbanData?: {
+        columns: McpKanbanColumn[];
+        cards: McpKanbanCard[];
+    };
+    markdownData?: {
+        markdown: string;
+    };
+}
+export interface McpScheduleTask {
+    id: string;
+    title: string;
+    date: string;
+    status: 'completed' | 'pending';
+    noteId?: string;
+    notebookId?: string;
+    category?: string;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    reminderAt?: string;
+    order?: number;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface McpManifest {
+    manifestVersion: 1;
+    workspaceId: string;
+    notebooks: Array<{
+        id: string;
+        path: string;
+        hash: string;
+    }>;
+    notes: Array<{
+        id: string;
+        path: string;
+        hash: string;
+        contentType: 'canvas' | 'kanban' | 'markdown';
+    }>;
+    assets: Array<{
+        id: string;
+        path: string;
+        sha256: string;
+        gitSha: string;
+        mimeType?: string;
+    }>;
+    schedules?: Array<{
+        id: string;
+        path: string;
+        hash: string;
+    }>;
+}
+export interface WorkspaceSnapshot {
+    workspaceId: string;
+    commitSha?: string | null;
+    manifest: McpManifest;
+    notebooks: McpNotebookRecord[];
+    notes: McpNoteRecord[];
+    schedules: McpScheduleTask[];
+}
+export interface WorkspaceMutationBatch {
+    commitMessage: string;
+    upsertNotebooks?: McpNotebookRecord[];
+    deleteNotebookIds?: string[];
+    upsertNotes?: McpNoteRecord[];
+    deleteNoteIds?: string[];
+    upsertSchedules?: McpScheduleTask[];
+    deleteScheduleIds?: string[];
+}
+export interface NotesStorageAdapter {
+    loadSnapshot(): Promise<WorkspaceSnapshot>;
+    commitBatch(batch: WorkspaceMutationBatch): Promise<{
+        commitSha: string;
+        snapshot: WorkspaceSnapshot;
+    }>;
+}
+export declare function canonicalStringify(value: unknown): string;
+export declare function sha256Hex(value: string): string;

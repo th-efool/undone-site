@@ -14,6 +14,10 @@ if (!fs.existsSync(path.resolve(projectRoot, "packages/canvas/dist/index.js"))) 
   console.log("[dev] Building @undone/canvas distribution...");
   execSync("npm --prefix packages/canvas run build", { cwd: projectRoot, stdio: "inherit" });
 }
+if (!fs.existsSync(path.resolve(projectRoot, "packages/notes-mcp/dist/index.js"))) {
+  console.log("[dev] Building @undone/notes-mcp distribution...");
+  execSync("npm --prefix packages/notes-mcp run build", { cwd: projectRoot, stdio: "inherit" });
+}
 if (!fs.existsSync(path.resolve(projectRoot, "packages/notes-board/dist/index.js"))) {
   console.log("[dev] Building @undone/notes-board distribution...");
   execSync("npm --prefix packages/notes-board run build", { cwd: projectRoot, stdio: "inherit" });

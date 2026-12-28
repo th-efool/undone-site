@@ -1,0 +1,30 @@
+{
+  "name": "@undone/notes-mcp",
+  "version": "0.1.0",
+  "description": "Zero-cost open-source MCP server for Undone Notes: organize notebooks, write Markdown, compose spatial @undone/canvas boards, manage Kanban & study tasks.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "undone-notes-mcp": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@undone/canvas": "file:../canvas",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

@@ -23,6 +23,7 @@ export default defineConfig({
       '@undone/canvas/blocks': path.resolve(__dirname, './packages/canvas/src/blocks/index.ts'),
       '@undone/canvas/collab': path.resolve(__dirname, './packages/canvas/src/collab/index.ts'),
       '@undone/canvas': path.resolve(__dirname, './packages/canvas/src/index.ts'),
+      '@undone/notes-mcp': path.resolve(__dirname, './packages/notes-mcp/src/index.ts'),
       '@': path.resolve(__dirname, './'),
     },
   },
