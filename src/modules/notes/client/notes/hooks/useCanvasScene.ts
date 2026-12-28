@@ -2,12 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { canvasAdapter, CANVAS_SCHEMA_VERSION } from '../adapters/canvas.adapter';
 import { canvasRepository } from '../repositories/canvas.repository';
 import type { CanvasSceneData, CanvasState } from '../models/canvas.models';
+import { LocalWorkspace } from '../../personal-workspace/local/facade';
+import { mergeCaptures, type El } from '../../../shared/capture/arrange';
+import { DEFAULT_SETTINGS } from '../../../shared/capture/contracts';
+
+/** A drawing that changed outside its open editor. `merge` gets what is on screen at that moment. */
+export interface IncomingScene {
+  merge: (shown: readonly unknown[]) => unknown[];
+  files: Record<string, unknown>;
+  done: (applied: readonly unknown[]) => void;
+}
+
+const versions = (elements: readonly unknown[]) =>
+  JSON.stringify((elements as El[]).filter((el) => !el.isDeleted).map((el) => [el.id, el.version]));
 
 export function useCanvasScene(noteId: string | null, userId?: string | null) {
   useEffect(() => {
     const activeId = userId || 'local-user';
     canvasRepository.setActiveUserId(activeId);
   }, [userId]);
+  const [incoming, setIncoming] = useState<IncomingScene | null>(null);
+  /** What the editor will report back once the incoming drawing is in; that is no edit of the person's. */
+  const appliedRef = useRef<string | null>(null);
   const [initialScene, setInitialScene] = useState<CanvasSceneData | null>(null);
   const [loading, setLoading] = useState(true);
   const [canvasState, setCanvasState] = useState<CanvasState>({
@@ -64,6 +80,8 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
 
     let isMounted = true;
     setLoading(true);
+    setIncoming(null);
+    appliedRef.current = null;
     setCanvasState(s => ({ ...s, status: 'loading' }));
 
     canvasRepository.load(noteId).then((doc) => {
@@ -82,6 +100,7 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
       sceneRef.current = data;
       lastSavedFingerprintRef.current = canvasAdapter.getSceneFingerprint(data);
       isDirtyRef.current = false;
+      canvasRepository.showCaptures(noteId, data.elements);
       setInitialScene(data);
       setLoading(false);
     }).catch((err: unknown) => {
@@ -114,6 +133,14 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     if (nextFingerprint === lastSavedFingerprintRef.current) {
       return;
     }
+    if (appliedRef.current !== null) {
+      const own = appliedRef.current !== versions(scene.elements);
+      appliedRef.current = null;
+      if (!own) {
+        lastSavedFingerprintRef.current = nextFingerprint;
+        return;
+      }
+    }
     lastSavedFingerprintRef.current = nextFingerprint;
 
     triggerRef.current += 1;
@@ -135,7 +162,42 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     setSaveTrigger(triggerRef.current);
   }, [noteId]);
 
+  // Something was kept from a lesson, or tidied, while this drawing is open: show it here too.
+  useEffect(() => {
+    if (!noteId || loading) return;
+    let active = true;
+    let seen: string | null = null;
+    const workspace = LocalWorkspace.getLocalWorkspace(userId || 'local-user');
+    const stop = workspace.onExternalChange(() => {
+      void (async () => {
+        const stored = await workspace.getRepository().getNote(noteId);
+        if (!stored || stored.contentType !== 'canvas' || stored.updatedAt === seen) return;
+        seen = stored.updatedAt;
+        const doc = await canvasRepository.load(noteId);
+        const scene = doc && canvasAdapter.deserialize(doc.scene);
+        if (!active || !scene) return;
+        const elements = scene.elements as El[];
+        if (!isDirtyRef.current && versions(elements) === versions(sceneRef.current?.elements ?? [])) return;
+        setIncoming({
+          files: scene.files as Record<string, unknown>,
+          merge: (shown) => isDirtyRef.current
+            ? mergeCaptures([...shown] as El[], elements, canvasRepository.capturesShown(noteId), stored.capture?.settings ?? DEFAULT_SETTINGS)
+            : elements,
+          done: (applied) => {
+            canvasRepository.showCaptures(noteId, elements);
+            if (!isDirtyRef.current) appliedRef.current = versions(applied);
+          },
+        });
+      })().catch((error) => console.warn('[canvas] Could not take over a change from outside:', error));
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [noteId, loading, userId]);
+
   return {
+    incoming,
     initialScene,
     setInitialScene,
     loading,

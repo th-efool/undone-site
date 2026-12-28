@@ -5,8 +5,8 @@ import { Loader2, Settings } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
 import { ConnectGitHubModal, Github } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
-import { SyncCoordinator } from '@/src/modules/notes/client/personal-workspace/sync/coordinator';
-import { acquireSyncLeadership } from '@/src/modules/notes/client/personal-workspace/sync/leader';
+import type { SyncCoordinator } from '@/src/modules/notes/client/personal-workspace/sync/coordinator';
+import { runWorkspaceSync } from '@/src/modules/notes/client/personal-workspace/sync/run';
 import { describeConnectError, openGitHubConnectPopup } from '@/src/modules/notes/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import { ConflictPanel, type ConflictChoice } from '@/src/modules/notes/client/personal-workspace/ui/conflict-panel';
@@ -50,11 +50,8 @@ export function WorkspaceSyncControl({
   const [isOAuthLoading, setIsOAuthLoading] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
   const coordinatorRef = useRef<SyncCoordinator | null>(null);
-  const coordinatorUnsubscribeRef = useRef<(() => void) | null>(null);
-  const localCommitUnsubscribeRef = useRef<(() => void) | null>(null);
-  const commitSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncRef = useRef<ReturnType<typeof runWorkspaceSync> | null>(null);
   const bootstrapPromiseRef = useRef<Promise<void> | null>(null);
-  const leadershipReleaseRef = useRef<(() => void) | null>(null);
   const [conflicts, setConflicts] = useState<RecoverableRecordConflict[]>([]);
 
   const handleResolveConflict = useCallback(
@@ -101,42 +98,14 @@ export function WorkspaceSyncControl({
   }, [activeUserId]);
 
   const startCoordinator = useCallback((facade: ReturnType<typeof getLocalWorkspace>) => {
-    if (coordinatorRef.current) return coordinatorRef.current;
-    const coordinator = new SyncCoordinator(facade.getRepository(), { autoSyncIntervalMs: 60000 });
-    coordinatorRef.current = coordinator;
-    coordinatorUnsubscribeRef.current = coordinator.subscribe((summary) => setSyncSummary(summary));
-    // Only the leader tab syncs automatically (S9). Follower commits reach it through the
-    // workspace channel as external changes.
-    leadershipReleaseRef.current = acquireSyncLeadership(activeUserId, () => {
-      const requestSync = () => {
-        if (commitSyncTimerRef.current) clearTimeout(commitSyncTimerRef.current);
-        commitSyncTimerRef.current = setTimeout(() => {
-          commitSyncTimerRef.current = null;
-          void coordinator.syncNow();
-        }, 1500);
-      };
-      const unsubscribeSave = facade.getRepository().onSaveSuccess(requestSync);
-      const unsubscribeExternal = facade.onExternalChange(requestSync);
-      localCommitUnsubscribeRef.current = () => {
-        unsubscribeSave();
-        unsubscribeExternal();
-      };
-      coordinator.startAutoSync();
-      void coordinator.syncNow();
-    });
-    return coordinator;
-  }, [activeUserId]);
+    syncRef.current ??= runWorkspaceSync(facade, setSyncSummary);
+    coordinatorRef.current = syncRef.current.coordinator;
+    return coordinatorRef.current;
+  }, []);
 
   const stopCoordinator = useCallback(() => {
-    leadershipReleaseRef.current?.();
-    leadershipReleaseRef.current = null;
-    coordinatorUnsubscribeRef.current?.();
-    coordinatorUnsubscribeRef.current = null;
-    localCommitUnsubscribeRef.current?.();
-    localCommitUnsubscribeRef.current = null;
-    if (commitSyncTimerRef.current) clearTimeout(commitSyncTimerRef.current);
-    commitSyncTimerRef.current = null;
-    coordinatorRef.current?.dispose();
+    syncRef.current?.stop();
+    syncRef.current = null;
     coordinatorRef.current = null;
   }, []);
 

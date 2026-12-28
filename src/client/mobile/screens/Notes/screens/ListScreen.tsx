@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { ChevronLeft, Circle, CircleCheck, MoreHorizontal, Plus } from 'lucide-react';
 import { Calendar } from '@/src/client/components/ui/Calendar';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
-import { filterLabels, matchesFilter, sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
+import { filterLabels, matchesFilter, sortForList } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import { CreateSheet, type CreateKind } from '../components/CreateSheet';
+import type { Arranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
 import { NotebookSheet } from '../components/ItemSheets';
 import { NotebookCover, NotebookRow, NoteRow } from '../components/Rows';
 import { SearchField } from '../components/SearchField';
@@ -62,6 +63,7 @@ interface ListScreenProps {
   onOpenNote: (noteId: string) => void;
   onNoteOptions: (noteId: string) => void;
   onCreate: (kind: CreateKind, notebookId?: string) => void;
+  onArranged: Arranged;
 }
 
 export function ListScreen({
@@ -73,6 +75,7 @@ export function ListScreen({
   onOpenNote,
   onNoteOptions,
   onCreate,
+  onArranged,
 }: ListScreenProps) {
   const { state, actions } = notes;
   const [tab, setTab] = useState<(typeof TABS)[number]>('notes');
@@ -93,7 +96,7 @@ export function ListScreen({
     filter === 'notebook'
       ? 'notebookId' in item && item.notebookId === list.notebookId && !item.archived
       : matchesFilter({ ...state, filter }, item);
-  const allNotes = sortItems(state.notes.filter(belongs), 'recentlyEdited');
+  const allNotes = sortForList(state.notes.filter(belongs), notebook);
   const allNotebooks = state.notebooks.filter(belongs);
   const shownNotes = allNotes.filter((note) => matchesQuery(note, query));
   const shownNotebooks = allNotebooks.filter((item) => matchesQuery(item, query));
@@ -210,6 +213,8 @@ export function ListScreen({
           notebook={optionsNotebook}
           actions={actions}
           startEditing={naming}
+          userId={notes.userId}
+          onArranged={onArranged}
           onClose={() => {
             setOptionsFor(null);
             setNaming(false);

@@ -43,6 +43,8 @@ import type {
   NotesSort,
   NotesFilter,
 } from '@/src/modules/notes/client/notes/models/notes.models';
+import { capturesIn, mergeCaptures, type El } from '@/src/modules/notes/shared/capture/arrange';
+import { DEFAULT_SETTINGS, type NoteCapture } from '@/src/modules/notes/shared/capture/contracts';
 import { toBoard } from '@/src/modules/notes/client/notes/adapters/kanban.adapter';
 import {
   PersonalWorkspaceRepository,
@@ -120,6 +122,16 @@ export type WorkspaceCommand =
       type: 'delete_schedule_task';
       taskId: string;
     };
+
+export interface SceneMeta {
+  title?: string;
+  notebookId?: string;
+  order?: number;
+  archived?: boolean;
+  capture?: NoteCapture;
+  /** The captures the editor has been shown, so that ones kept elsewhere meanwhile are told from ones deleted here. */
+  knownCaptures?: ReadonlySet<string>;
+}
 
 export interface LocalWorkspaceOptions extends PersonalWorkspaceRepoOptions {
   initialSort?: NotesSort;
@@ -276,6 +288,10 @@ export class LocalWorkspace {
 
   getRepository(): PersonalWorkspaceRepository {
     return this.repo;
+  }
+
+  isReady(): boolean {
+    return this.isOpen;
   }
 
   getGeneration(): number {
@@ -584,15 +600,37 @@ export class LocalWorkspace {
       appState: unknown;
       files?: Record<string, unknown>;
     },
-    meta?: { title?: string; notebookId?: string }
+    meta?: SceneMeta,
+  ): Promise<LocalReceipt> {
+    return this.exclusively(() => this.writeCanvasScene(noteId, scene, meta));
+  }
+
+  /** `saveCanvasScene` for callers that are inside `exclusively` already. */
+  async writeCanvasScene(
+    noteId: string,
+    scene: { elements: unknown[]; appState: unknown; files?: Record<string, unknown> },
+    meta?: SceneMeta,
   ): Promise<LocalReceipt> {
     if (!noteId || noteId.trim() === '') {
       throw new Error('noteId is required to save canvas scene');
     }
 
-    const rawElements = Array.isArray(scene.elements)
+    const existingNote = await this.repo.getNote<NoteRecord>(noteId);
+    let rawElements = Array.isArray(scene.elements)
       ? (scene.elements as Array<Record<string, unknown>>)
       : [];
+    const storedElements = existingNote?.contentType === 'canvas' ? (existingNote.canvasData.elements as El[]) : [];
+    // Kept or taken out somewhere else while this drawing was open.
+    if (meta?.knownCaptures) {
+      rawElements = mergeCaptures(rawElements as El[], storedElements, meta.knownCaptures, existingNote?.capture?.settings ?? DEFAULT_SETTINGS);
+    }
+    let capture = meta?.capture ?? existingNote?.capture;
+    if (capture) {
+      const here = new Set(capturesIn(rawElements as El[]).map(({ id }) => id));
+      const removed = [...(capture.removed ?? []), ...capturesIn(storedElements).map(({ id }) => id)].filter((id) => !here.has(id));
+      const { removed: _before, ...rest } = capture;
+      capture = { ...rest, ...(removed.length && { removed: [...new Set(removed)].slice(-500) }) };
+    }
     const deletedFileIds = new Set<string>();
     const activeFileIds = new Set<string>();
     for (const el of rawElements) {
@@ -630,7 +668,6 @@ export class LocalWorkspace {
       assetFileIds.push(fileId);
     }
 
-    const existingNote = await this.repo.getNote<NoteRecord>(noteId);
     const mutationType: MutationType = existingNote ? 'update' : 'create';
     const now = new Date().toISOString();
 
@@ -653,7 +690,7 @@ export class LocalWorkspace {
       id: noteId,
       notebookId: targetNotebookId,
       title: meta?.title || existingNote?.title || 'Untitled Note',
-      order: existingNote?.order ?? 0,
+      order: meta?.order ?? existingNote?.order ?? 0,
       createdAt: existingNote?.createdAt || now,
       updatedAt: now,
       ownerId: existingNote?.ownerId ?? null,
@@ -661,7 +698,8 @@ export class LocalWorkspace {
       tags: existingNote?.tags || [],
       favorite: existingNote?.favorite ?? false,
       shared: existingNote?.shared ?? false,
-      archived: existingNote?.archived ?? false,
+      archived: meta?.archived ?? existingNote?.archived ?? false,
+      ...(capture && { capture }),
       contentType: 'canvas',
       canvasData,
     }) as CanvasNoteRecord;
@@ -928,6 +966,33 @@ export class LocalWorkspace {
   // Internal State Refresh
   // ==========================================================================
 
+  /**
+   * Runs one read-and-write at a time across every tab of this browser, on what is really stored. Each tab
+   * keeps the workspace in memory, so without this two tabs saving the same note would undo each other.
+   * Does not nest: nothing inside `work` may call it again.
+   */
+  async exclusively<T>(work: () => Promise<T>): Promise<T> {
+    await this.repo.initialize();
+    const run = async () => {
+      await this.repo.getDatabase().rehydrate();
+      return work();
+    };
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    // In line within this tab first: a browser without locks still never mixes two writes of one tab.
+    const mine = this.writing.then(() => (locks?.request ? locks.request(`notes-write:${this.userId}`, run) as Promise<T> : run()));
+    this.writing = mine.catch(() => undefined);
+    return mine;
+  }
+
+  private writing: Promise<unknown> = Promise.resolve();
+
+  /** Tells the pages of this tab too that records changed under them. */
+  async announce(): Promise<void> {
+    await this.refreshStateFromRepo();
+    this.notifySubscribers();
+    for (const listener of this.externalChangeListeners) listener();
+  }
+
   private async refreshStateFromRepo(): Promise<void> {
     const [notebooks, notes] = await Promise.all([
       this.repo.getAllNotebooks<NotebookRecord>(),
@@ -946,6 +1011,7 @@ export class LocalWorkspace {
       createdAt: nb.createdAt ?? new Date().toISOString(),
       updatedAt: nb.updatedAt ?? nb.createdAt ?? new Date().toISOString(),
       order: nb.order ?? 0,
+      ...(nb.capture && { capture: nb.capture }),
     }));
 
     const noteDocuments: NoteDocument[] = notes.map((note) => {
@@ -966,6 +1032,7 @@ export class LocalWorkspace {
         linkedResourceIds: Array.isArray(rawNote.linkedResourceIds) ? (rawNote.linkedResourceIds as string[]) : [],
         learningPathId: typeof rawNote.learningPathId === 'string' ? rawNote.learningPathId : null,
         revision: typeof rawNote.revision === 'number' ? rawNote.revision : null,
+        ...(note.capture && { capture: note.capture }),
       };
 
       if (note.contentType === 'kanban' && note.kanbanData) {

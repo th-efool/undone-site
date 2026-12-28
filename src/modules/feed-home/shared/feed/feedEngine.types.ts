@@ -117,6 +117,8 @@ export interface FeedItem {
   // Lesson/season position metadata for UI display (S{seasonOrder} V{lessonOrder}/{totalLessonsInSeason})
   lessonOrder?: number;
   seasonOrder?: number;
+  seasonId?: string;
+  seasonTitle?: string;
   totalLessonsInSeason?: number;
   totalVideos?: number;
   cohortProvider?: string;

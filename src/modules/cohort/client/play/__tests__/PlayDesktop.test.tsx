@@ -6,6 +6,8 @@ import { PlayDesktop } from '../PlayDesktop';
 import type { UsePlaybackResult } from '../hooks/usePlayback';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => '/play' }));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -74,8 +76,7 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     muted: false,
     playbackSpeed: 1.0,
     bookmarked: false,
-    activeTool: null,
-    notesText: '',
+    currentTimeSeconds: 0,
     dailyGoalPercent: 50,
     stats: { cohortsCovered: 1, chunksRemaining: 9, estimatedMinutes: 30 },
     playerContainerRef: { current: null },
@@ -85,6 +86,7 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     previousChunk: vi.fn(),
     togglePlayback: vi.fn(),
     seekToPercent: vi.fn(),
+    goToMoment: vi.fn(),
     skipSeconds: vi.fn(),
     setVolume: vi.fn(),
     toggleMute: vi.fn(),
@@ -93,8 +95,6 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     completeActiveChunk: vi.fn().mockResolvedValue(undefined),
     completionPending: false,
     completionError: null,
-    saveNotes: vi.fn(),
-    setActiveTool: vi.fn(),
     ytApiReady: true,
     ytApiError: null,
     mediaError: null,
@@ -162,36 +162,15 @@ describe('PlayDesktop visual redesign composition', () => {
     expect(screen.queryByText(/Episode 1 of 5/i)).toBeNull();
   });
 
-  it('renders the floating learning tools rail with deferred placeholders and working bookmark', () => {
+  it('has the tools rail, and a bookmark works without an account', () => {
     const toggleBookmark = vi.fn();
-    const playback = createMockPlayback({
-      bookmarked: false,
-      toggleBookmark,
-    });
-    render(<PlayDesktop playback={playback} />);
-
-    const toolsRail = screen.getByRole('complementary', { name: /learning tools rail/i });
-    expect(toolsRail).toBeDefined();
-
-    // Verify Camera placeholder is disabled with accessible explanation
-    const cameraBtn = screen.getByRole('button', { name: /capture screen or visual snapshot/i });
-    expect(cameraBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(cameraBtn.hasAttribute('disabled')).toBe(true);
-
-    // Verify Annotate placeholder is disabled
-    const annotateBtn = screen.getByRole('button', { name: /annotate lesson/i });
-    expect(annotateBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(annotateBtn.hasAttribute('disabled')).toBe(true);
-
-    // Verify Mic placeholder is disabled
-    const micBtn = screen.getByRole('button', { name: /record voice note/i });
-    expect(micBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(micBtn.hasAttribute('disabled')).toBe(true);
-
-    // Verify Bookmark button is active and functional
-    const bookmarkBtn = screen.getByRole('button', { name: /bookmark this chunk/i });
-    fireEvent.click(bookmarkBtn);
+    render(<PlayDesktop playback={createMockPlayback({ bookmarked: false, toggleBookmark })} />);
+    expect(screen.getByRole('complementary', { name: 'Learning tools' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmark' }));
     expect(toggleBookmark).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Write a note' }));
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: 'Write a note' })).toBeNull();
   });
 
   it('renders detached bottom controls dock with functioning playback controls', () => {

@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Pencil, RotateCcw, Share2, Star, Trash2 } from 'lucide-react';
+import { Copy, LayoutGrid, Pencil, RotateCcw, Settings2, Share2, Star, Trash2 } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
+import { tidyUp, type Arranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
+import { CaptureSettingsDialog } from '@/src/modules/notes/shared/capture/CaptureSettingsDialog';
 import { ShareDialog } from '@/src/modules/notes/client/notes/components/ShareDialog';
 import { NOTEBOOK_TONES } from '@/src/modules/notes/client/notes/notes.utils';
 import { Sheet, SheetAction } from './Sheet';
@@ -68,11 +70,12 @@ interface NoteSheetProps {
   userId: string | null;
   actions: UseNotesResult['actions'];
   onMessage: (message: string) => void;
+  onArranged: Arranged;
   onTrash: (note: NoteDocument) => void;
   onClose: () => void;
 }
 
-export function NoteSheet({ note, userId, actions, onMessage, onTrash, onClose }: NoteSheetProps) {
+export function NoteSheet({ note, userId, actions, onMessage, onArranged, onTrash, onClose }: NoteSheetProps) {
   const [mode, setMode] = useState<'menu' | 'rename' | 'share'>('menu');
   const run = (action: () => void) => () => {
     action();
@@ -123,6 +126,13 @@ export function NoteSheet({ note, userId, actions, onMessage, onTrash, onClose }
             label="Duplicate"
             onClick={run(() => actions.duplicateNote(note.id))}
           />
+          {note.capture && userId && (
+            <SheetAction
+              icon={<LayoutGrid size={20} />}
+              label="Tidy up"
+              onClick={run(() => void tidyUp(userId, note.id, onArranged))}
+            />
+          )}
           <SheetAction
             danger
             icon={<Trash2 size={20} />}
@@ -137,19 +147,33 @@ export function NoteSheet({ note, userId, actions, onMessage, onTrash, onClose }
 
 interface NotebookSheetProps {
   notebook: NotebookEntity;
+  userId: string | null;
+  onArranged: Arranged;
   actions: UseNotesResult['actions'];
   /** Opens straight on the name and color form, used right after creating a notebook. */
   startEditing?: boolean;
   onClose: () => void;
 }
 
-export function NotebookSheet({ notebook, actions, startEditing = false, onClose }: NotebookSheetProps) {
+export function NotebookSheet({ notebook, userId, onArranged, actions, startEditing = false, onClose }: NotebookSheetProps) {
   const [editing, setEditing] = useState(startEditing);
+  const [organising, setOrganising] = useState(false);
   const run = (action: () => void) => () => {
     action();
     onClose();
   };
 
+  if (organising && userId) {
+    return (
+      <CaptureSettingsDialog
+        userId={userId}
+        notebookId={notebook.id}
+        onSaved={(undo) => onArranged('Settings saved.', undo)}
+        onFailed={onArranged}
+        onClose={onClose}
+      />
+    );
+  }
   if (editing) {
     return (
       <Sheet title={startEditing ? 'Name your notebook' : 'Edit notebook'} onClose={onClose}>
@@ -173,6 +197,9 @@ export function NotebookSheet({ notebook, actions, startEditing = false, onClose
       ) : (
         <>
           <SheetAction icon={<Pencil size={20} />} label="Name and color" onClick={() => setEditing(true)} />
+          {notebook.capture && userId && (
+            <SheetAction icon={<Settings2 size={20} />} label="How lessons are organised" onClick={() => setOrganising(true)} />
+          )}
           <SheetAction
             icon={<Star size={20} fill={starFill(notebook.favorite)} />}
             label={notebook.favorite ? 'Remove from favorites' : 'Add to favorites'}

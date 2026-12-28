@@ -5,6 +5,7 @@ import styles from './NotesCanvas.module.css';
 import { useMemo, useCallback, useState, useEffect, useRef } from 'react';
 import { GridSettingsConfig } from './HamburgerGridControls';
 import { MAX_IMAGE_FILE_BYTES } from '../types';
+import { CaptureUpdateAction, restoreElements } from '@excalidraw/excalidraw';
 import ExcalidrawWrapper from './ExcalidrawWrapper';
 import { MediaOverlay } from './MediaOverlay';
 
@@ -27,6 +28,12 @@ interface NotesCanvasProps {
   onSceneChange: (scene: any) => void;
   isReadOnly?: boolean;
   canvasStatus?: CanvasState;
+  /** A change made outside this editor. `merge` turns what is on screen into what should be. */
+  incoming?: {
+    merge: (shown: readonly unknown[]) => unknown[];
+    files: Record<string, unknown>;
+    done: (applied: readonly unknown[]) => void;
+  } | null;
 }
 
 export function NotesCanvas({
@@ -34,6 +41,7 @@ export function NotesCanvas({
   initialScene,
   onSceneChange,
   isReadOnly = false,
+  incoming,
 }: NotesCanvasProps) {
   const [excalidrawAPI, setExcalidrawAPI] = useState<any>(null);
 
@@ -131,10 +139,16 @@ export function NotesCanvas({
     }
 
     const { collaborators: _collaborators, ...restAppState } = (initialScene.appState as any) || {};
+    // A note that lays itself out opens at its first heading, clear of the toolbar.
+    const laidOut = (initialScene.elements as any[]).filter((el) => !el.isDeleted && (el.customData?.capture || el.customData?.captureHead));
     return {
       elements: initialScene.elements as any,
       appState: {
         ...restAppState,
+        ...(laidOut.length && {
+          scrollX: 40 - Math.min(...laidOut.map((el) => el.x)),
+          scrollY: 130 - Math.min(...laidOut.map((el) => el.y)),
+        }),
         viewBackgroundColor: "transparent",
         gridSize: gridConfig.layout === 'grid' ? gridConfig.size : null,
         gridModeEnabled: gridConfig.layout === 'grid',
@@ -462,6 +476,25 @@ export function NotesCanvas({
       container.removeEventListener('drop', handleDrop as any, { capture: true });
     };
   }, [excalidrawAPI, isReadOnly]);
+
+  useEffect(() => {
+    if (!incoming || !excalidrawAPI) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const apply = () => {
+      const app = excalidrawAPI.getAppState();
+      // Not under somebody's pen.
+      if (app.editingTextElement || app.newElement || app.multiElement || app.selectedElementsAreBeingDragged || app.isResizing || app.isRotating) {
+        timer = setTimeout(apply, 400);
+        return;
+      }
+      excalidrawAPI.addFiles(Object.values(incoming.files));
+      const elements = restoreElements(incoming.merge(excalidrawAPI.getSceneElements()) as any, null);
+      incoming.done(elements);
+      excalidrawAPI.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER });
+    };
+    apply();
+    return () => clearTimeout(timer);
+  }, [incoming, excalidrawAPI]);
 
   // Fired when the user draws on the canvas or changes state inside Excalidraw
   const handleChange = useCallback((elements: any, appState: any, files: any) => {

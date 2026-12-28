@@ -30,6 +30,11 @@
   stroke: none;
 }
 
+.paper .picture {
+  fill: #cfc7b6;
+  stroke: none;
+}
+
 .board {
   display: flex;
   gap: 5px;

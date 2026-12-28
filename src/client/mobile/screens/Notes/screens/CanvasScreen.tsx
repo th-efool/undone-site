@@ -69,6 +69,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenPro
   const canvasId = isCanvas ? note.id : null;
 
   const {
+    incoming,
     initialScene,
     loading,
     loadFailed,
@@ -149,7 +150,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions }: CanvasScreenPro
             </button>
           </div>
         ) : (
-          <NotesCanvas noteId={note.id} initialScene={initialScene} onSceneChange={handleSceneChange} />
+          <NotesCanvas noteId={note.id} initialScene={initialScene} onSceneChange={handleSceneChange} incoming={incoming} />
         )}
       </div>
     </div>

@@ -3,6 +3,7 @@ import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/lo
 import { computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import type { AssetRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import type { PersonalWorkspaceRepository } from '@/src/modules/notes/client/personal-workspace/local/repository';
+import { capturesIn, type El } from '@/src/modules/notes/shared/capture/arrange';
 import { notesRepository } from './notes.repository';
 import { dataUrl, restorePastedMedia } from './canvasMedia';
 
@@ -38,6 +39,30 @@ export class CanvasRepository {
   private activeUserId: string | null = null;
   private pendingBuffers = new Map<string, { userId: string; scene: CanvasSceneData }>();
   private bufferTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** The captures the open editor of a note has been shown. */
+  private shownCaptures = new Map<string, Set<string>>();
+  private openEditors = new Map<string, () => Promise<void>>();
+
+  showCaptures(noteId: string, elements: readonly unknown[]): void {
+    this.shownCaptures.set(noteId, new Set(capturesIn([...elements] as El[]).map(({ id }) => id)));
+  }
+
+  capturesShown(noteId: string): ReadonlySet<string> {
+    return this.shownCaptures.get(noteId) ?? new Set();
+  }
+
+  /** An open editor says how to save it at once, for work that rewrites the stored drawing. */
+  registerEditor(noteId: string, save: () => Promise<void>): () => void {
+    this.openEditors.set(noteId, save);
+    return () => {
+      if (this.openEditors.get(noteId) === save) this.openEditors.delete(noteId);
+    };
+  }
+
+  async saveOpenEditors(): Promise<void> {
+    await Promise.all([...this.openEditors.values()].map((save) => save()));
+  }
 
   setActiveUserId(userId: string | null): void {
     this.activeUserId = userId;
@@ -279,9 +304,10 @@ export class CanvasRepository {
 
         const workspace = LocalWorkspace.getLocalWorkspace(userId);
         const meta = this.resolveNoteMetadata(userId, doc.noteId);
-        const receipt = await workspace.saveCanvasScene(doc.noteId, sceneObj, meta);
+        const receipt = await workspace.saveCanvasScene(doc.noteId, sceneObj, { ...meta, knownCaptures: this.shownCaptures.get(doc.noteId) });
 
         if (receipt.ok) {
+          this.showCaptures(doc.noteId, sceneObj.elements ?? []);
           // The commit also cleared the IndexedDB editor buffer; drop retired localStorage copies.
           this.clearBackup(doc.noteId);
           return { ok: true, trimmed: false };

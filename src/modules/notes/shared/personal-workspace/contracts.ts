@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import { noteCaptureSchema, notebookCaptureSchema, type NoteCapture, type NotebookCapture } from '../capture/contracts';
 
 // ============================================================================
 // 1. Workspace Identity & Scope
@@ -54,6 +55,8 @@ export interface NotebookRecord {
   order: number;
   createdAt?: string;
   updatedAt?: string;
+  /** Set on a notebook that keeps things from lessons. */
+  capture?: NotebookCapture;
 }
 
 export const notebookRecordSchema = z.object({
@@ -69,6 +72,7 @@ export const notebookRecordSchema = z.object({
   order: z.number().int().min(0, 'Notebook order must be a non-negative integer'),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
+  capture: notebookCaptureSchema.optional(),
 });
 
 // ============================================================================
@@ -201,6 +205,8 @@ export interface BaseNoteRecord {
   favorite?: boolean;
   shared?: boolean;
   archived?: boolean;
+  /** Set on a note that collects things kept from lessons. */
+  capture?: NoteCapture;
 }
 
 const baseNoteRecordSchemaFields = {
@@ -216,6 +222,7 @@ const baseNoteRecordSchemaFields = {
   favorite: z.boolean().optional(),
   shared: z.boolean().optional(),
   archived: z.boolean().optional(),
+  capture: noteCaptureSchema.optional(),
 };
 
 export interface CanvasNoteRecord extends BaseNoteRecord {
@@ -311,6 +318,8 @@ export type AssetMimeType =
   | 'audio/mpeg'
   | 'audio/ogg'
   | 'audio/wav'
+  | 'audio/webm'
+  | 'audio/mp4'
   | 'video/mp4'
   | 'video/webm'
   | 'application/pdf'

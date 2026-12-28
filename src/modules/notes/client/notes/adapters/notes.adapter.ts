@@ -78,6 +78,16 @@ export function toNotebookItems(
     }));
 }
 
+/** A notebook that collects lessons lists them in the order of the cohort, or as they were watched. Everything else: last edited first. */
+export function sortForList(notes: NoteDocument[], notebook?: NotebookEntity): NoteDocument[] {
+  const recent = sortItems(notes, 'recentlyEdited');
+  if (!notebook?.capture) return recent;
+  const watched = notebook.capture.settings.groupOrder === 'watched';
+  const lessons = sortItems(notes.filter((note) => note.capture?.keys.length), 'oldestFirst');
+  if (!watched) lessons.sort((a, b) => a.order - b.order);
+  return [...lessons, ...recent.filter((note) => !note.capture?.keys.length)];
+}
+
 export const filterLabels: Record<NotesFilter, string> = {
   all: 'All notes',
   favorites: 'Favorites',

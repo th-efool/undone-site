@@ -1,3 +1,5 @@
+import type { NoteCapture, NotebookCapture } from '../../../shared/capture/contracts';
+
 export type NotesSort =
   'manual' | 'alphabetical' | 'recentlyEdited' | 'recentlyCreated' | 'oldestFirst' | 'newestFirst';
 export type NotesFilter = 'all' | 'favorites' | 'recent' | 'archived';
@@ -20,6 +22,8 @@ export type NoteDocument = {
   revision: number | null;
   kanbanCards?: any[];
   kanbanColumns?: { id: string; label: string }[];
+  /** Collects things kept from lessons. Read only here: `client/capture/store` writes it. */
+  capture?: NoteCapture;
 };
 
 export type NotebookEntity = {
@@ -34,6 +38,7 @@ export type NotebookEntity = {
   createdAt: string;
   updatedAt: string;
   order: number;
+  capture?: NotebookCapture;
 };
 
 export type NotesStateEntity = {

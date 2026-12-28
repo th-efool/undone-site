@@ -96,8 +96,7 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     muted: false,
     playbackSpeed: 1.0,
     bookmarked: false,
-    activeTool: null,
-    notesText: '',
+    currentTimeSeconds: 0,
     dailyGoalPercent: 40,
     stats: { cohortsCovered: 1, chunksRemaining: 4, estimatedMinutes: 20 },
     playerContainerRef: { current: null },
@@ -107,6 +106,7 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     previousChunk: vi.fn(),
     togglePlayback: vi.fn(),
     seekToPercent: vi.fn(),
+    goToMoment: vi.fn(),
     skipSeconds: vi.fn(),
     setVolume: vi.fn(),
     toggleMute: vi.fn(),
@@ -115,8 +115,6 @@ const createMockPlayback = (overrides?: Partial<UsePlaybackResult>): UsePlayback
     completeActiveChunk: vi.fn().mockResolvedValue(true),
     completionPending: false,
     completionError: null,
-    saveNotes: vi.fn(),
-    setActiveTool: vi.fn(),
     ytApiReady: true,
     ytApiError: null,
     mediaError: null,
@@ -383,18 +381,16 @@ describe('PlayMobile', () => {
       return screen.getByRole('dialog', { name: 'Playback tools and settings' });
     };
 
-    it('holds speed, mute, bookmark and the queue', () => {
+    it('holds speed, mute, the note tools and the queue', () => {
       const setPlaybackSpeed = vi.fn();
       const toggleMute = vi.fn();
-      const toggleBookmark = vi.fn();
       const goToIndex = vi.fn();
-      open({ setPlaybackSpeed, toggleMute, toggleBookmark, goToIndex });
+      open({ setPlaybackSpeed, toggleMute, goToIndex });
       fireEvent.click(screen.getByRole('button', { name: '1.5 times speed' }));
       fireEvent.click(screen.getByRole('button', { name: 'Mute volume' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save this moment' }));
+      for (const name of ['Write', 'Voice', 'Saved']) expect(screen.getByRole('button', { name })).toBeDefined();
       expect(setPlaybackSpeed).toHaveBeenCalledWith(1.5);
       expect(toggleMute).toHaveBeenCalledTimes(1);
-      expect(toggleBookmark).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole('button', { name: 'Go to moment 2: Hardware Acceleration' }));
       expect(goToIndex).toHaveBeenCalledWith(1);
       expect(screen.queryByRole('dialog')).toBeNull();

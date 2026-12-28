@@ -3,7 +3,7 @@
 import { ArrowUp, ChevronLeft, Square, Trash2 } from 'lucide-react';
 import { Voice } from '../room/Voice';
 import { minutes } from '../words';
-import type { useRecorder } from './useRecorder';
+import type { useRecorder } from '@/src/client/hooks/useRecorder';
 import styles from './WriteLine.module.css';
 
 /** The writing line while I speak. Held: let go to send, slide away to throw it away. Locked: stop to listen first, or send. */

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
+import { useArranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
 import { NoteSheet } from './components/ItemSheets';
 import { useCreateItem, useNotesView, type NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import { CanvasScreen } from './screens/CanvasScreen';
@@ -86,14 +87,15 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
     return () => clearTimeout(timer);
   }, [trashed]);
 
+  const arranged = useArranged();
   const undoTrash = () => {
     if (trashed) actions.patchNote(trashed.id, { archived: false });
     setTrashed(null);
   };
 
-  const toast = trashed ? 'Moved to trash.' : notes.toast;
+  const toast = trashed ? 'Moved to trash.' : arranged.text || notes.toast;
   // The model can only undo a delete, so other messages get no Undo button.
-  const undo = trashed ? undoTrash : toast.includes('Undo') ? notes.undo : null;
+  const undo = trashed ? undoTrash : arranged.text ? arranged.undo : toast.includes('Undo') ? notes.undo : null;
 
   return (
     <main className={styles.mobileNotes}>
@@ -123,6 +125,7 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
             onOpenNote={openNote}
             onNoteOptions={setOptionsFor}
             onCreate={create}
+            onArranged={arranged.show}
           />
         </div>
       )}
@@ -139,6 +142,7 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
           userId={notes.userId}
           actions={actions}
           onMessage={notes.setToast}
+          onArranged={arranged.show}
           onTrash={trash}
           onClose={() => setOptionsFor(null)}
         />

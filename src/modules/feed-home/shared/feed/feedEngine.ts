@@ -406,6 +406,8 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
       overallFitScore,
       lessonOrder: chunk.lessonOrder,
       seasonOrder: chunk.seasonOrder,
+      seasonId: chunk.seasonId,
+      seasonTitle: chunk.seasonTitle,
       totalLessonsInSeason: chunk.totalLessonsInSeason,
       totalVideos: chunk.totalVideos ?? chunk.totalLessonsInSeason,
       resumeAt: resumeSecond(chunk, progress),

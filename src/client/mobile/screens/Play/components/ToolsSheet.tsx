@@ -2,12 +2,13 @@
 
 import React from 'react';
 import {
-  Bookmark, Check, ChevronLeft, ChevronRight, Maximize, Minimize, Volume2, VolumeX,
+  Camera, Check, ChevronLeft, ChevronRight, Maximize, Mic, Minimize, NotebookText, Pencil, Volume2, VolumeX,
 } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import { readingTitle } from '@/src/modules/cohort/client/play/components/ReadingSurface';
 import type { FitScores } from '@/src/modules/cohort/client/play/utils/fitScore';
+import type { CaptureTools } from '@/src/modules/notes/shared/capture/useLessonCapture';
 import { PlaySheet, SheetSection } from './PlaySheet';
 import styles from './ToolsSheet.module.css';
 
@@ -21,8 +22,8 @@ export interface ToolsSheetProps {
   onSetPlaybackSpeed: (speed: number) => void;
   muted: boolean;
   onToggleMute: () => void;
-  bookmarked: boolean;
-  onToggleBookmark: () => void;
+  tools: CaptureTools;
+  canTakePicture: boolean;
   fullscreenSupported: boolean;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
@@ -38,8 +39,11 @@ export interface ToolsSheetProps {
 }
 
 export function ToolsSheet(props: ToolsSheetProps) {
-  const { onClose, isVideo, muted, bookmarked, isFullscreen, fitScores } = props;
+  const { onClose, isVideo, muted, isFullscreen, fitScores, tools } = props;
   const tap = (run: () => void) => () => { triggerHaptic('light'); run(); };
+
+  /** The tool opens over the lesson, so the sheet goes first. */
+  const use = (run: () => void) => tap(() => { onClose(); run(); });
 
   return (
     <PlaySheet title="Player options" label="Playback tools and settings" onClose={onClose}>
@@ -61,7 +65,16 @@ export function ToolsSheet(props: ToolsSheetProps) {
         </SheetSection>
       )}
 
-      <div className={styles.tiles}>
+      <SheetSection title="Save to notes">
+        <div className={styles.tiles}>
+          {props.canTakePicture && <button type="button" onClick={use(tools.picture)}><Camera size={22} aria-hidden="true" />Picture</button>}
+          <button type="button" onClick={use(tools.write)}><Pencil size={22} aria-hidden="true" />Write</button>
+          <button type="button" onClick={use(tools.record)}><Mic size={22} aria-hidden="true" />Voice</button>
+          <button type="button" onClick={use(tools.toggleList)}><NotebookText size={22} aria-hidden="true" />Saved</button>
+        </div>
+      </SheetSection>
+
+      {(isVideo || props.fullscreenSupported) && <div className={styles.tiles}>
         {isVideo && (
           <button type="button" aria-pressed={muted} onClick={tap(props.onToggleMute)} aria-label={muted ? 'Unmute volume' : 'Mute volume'}>
             {muted ? <VolumeX size={22} aria-hidden="true" /> : <Volume2 size={22} aria-hidden="true" />}
@@ -74,11 +87,7 @@ export function ToolsSheet(props: ToolsSheetProps) {
             {isFullscreen ? 'Exit full' : 'Fullscreen'}
           </button>
         )}
-        <button type="button" aria-pressed={bookmarked} onClick={tap(props.onToggleBookmark)} aria-label={bookmarked ? 'Remove saved moment' : 'Save this moment'}>
-          <Bookmark size={22} fill={bookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
-          {bookmarked ? 'Saved' : 'Save'}
-        </button>
-      </div>
+      </div>}
 
       <section>
         <div className={styles.queueHead}>
@@ -118,7 +127,6 @@ export function ToolsSheet(props: ToolsSheetProps) {
 
       <p className={styles.note}>
         This moment is a {fitScores.channelFit}% match for the channel and {fitScores.overallFit}% for your plan.
-        Frame capture, notes, voice notes and reporting are coming later.
       </p>
     </PlaySheet>
   );
