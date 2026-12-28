@@ -22,6 +22,7 @@ export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
   '/u': 'light',
   '/people': 'light',
   '/social': 'light',
+  '/settings': 'light',
 };
 
 /**

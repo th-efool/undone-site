@@ -1,6 +1,22 @@
 .hero { color: #08143d; }
-.greetingRow { display: flex; align-items: center; justify-content: space-between; }
+.greetingRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .greetingRow p { margin: 0; color: #5a6079; font-size: 14px; font-weight: 600; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.customiseBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(8, 20, 61, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #08143d;
+  font: 700 12.5px/1 var(--font-manrope-next), system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 140ms;
+}
+.customiseBtn:hover { background: #ffe7b0; }
 /* The sidebar holds the account on wider screens. */
 .account { display: none; }
 

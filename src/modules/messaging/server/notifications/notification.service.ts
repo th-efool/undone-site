@@ -165,6 +165,9 @@ export const notificationService = {
       pushNotifications: pref.pushNotifications,
       mentionOnly: pref.mentionOnly,
       mutedScopes: Array.isArray(pref.mutedScopes) ? (pref.mutedScopes as string[]) : [],
+      channels: (pref.channels as NotificationPreferenceDTO['channels']) ?? undefined,
+      quietHours: (pref.quietHours as NotificationPreferenceDTO['quietHours']) ?? undefined,
+      digest: (pref.digest as NotificationPreferenceDTO['digest']) ?? 'weekly',
     };
   },
 
@@ -175,11 +178,14 @@ export const notificationService = {
     userId: string,
     updates: Partial<Omit<NotificationPreferenceDTO, 'userId'>>
   ): Promise<NotificationPreferenceDTO> {
-    const data: any = {};
+    const data: Record<string, unknown> = {};
     if (updates.emailNotifications !== undefined) data.emailNotifications = updates.emailNotifications;
     if (updates.pushNotifications !== undefined) data.pushNotifications = updates.pushNotifications;
     if (updates.mentionOnly !== undefined) data.mentionOnly = updates.mentionOnly;
     if (updates.mutedScopes !== undefined) data.mutedScopes = updates.mutedScopes;
+    if (updates.channels !== undefined) data.channels = updates.channels;
+    if (updates.quietHours !== undefined) data.quietHours = updates.quietHours;
+    if (updates.digest !== undefined) data.digest = updates.digest;
 
     const pref = await prisma.notificationPreference.upsert({
       where: { userId },
@@ -189,6 +195,9 @@ export const notificationService = {
         pushNotifications: updates.pushNotifications ?? true,
         mentionOnly: updates.mentionOnly ?? false,
         mutedScopes: updates.mutedScopes ?? [],
+        channels: updates.channels ?? {},
+        quietHours: updates.quietHours ?? {},
+        digest: updates.digest ?? 'weekly',
       },
       update: data,
     });
@@ -199,6 +208,9 @@ export const notificationService = {
       pushNotifications: pref.pushNotifications,
       mentionOnly: pref.mentionOnly,
       mutedScopes: Array.isArray(pref.mutedScopes) ? (pref.mutedScopes as string[]) : [],
+      channels: (pref.channels as NotificationPreferenceDTO['channels']) ?? undefined,
+      quietHours: (pref.quietHours as NotificationPreferenceDTO['quietHours']) ?? undefined,
+      digest: (pref.digest as NotificationPreferenceDTO['digest']) ?? 'weekly',
     };
   },
 

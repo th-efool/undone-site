@@ -15,9 +15,6 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 
 
-- 2026-12-23: Body doubling (`social` module, `/body-doubling`): learn next to friends, nudges, cheers, shared goals, streaks. Cohorts: invite links with a preview, live learners count, group chat after joining. Needs `prisma/sql/social/social-foundation.sql` before deploy.
-- 2026-12-23: Body doubling is now a daily group photo: friends in colour once their day is done, in pencil until then. New: outfits, company and places, excuses, things left for each other, true or nonsense, past prints, sharing. New table `social_parcels`; rerun `social-foundation.sql` before a deploy.
-- 2026-12-24: Landing page is always light, with no theme switch. Header and phone menu say "Join Waitlist" and open `/waitlist` instead of "Interested? Contact us".
 - 2026-12-24: New landing loading screen: a 4 s zoom from her eye behind a magnifying glass through a sea and an eclipse into the page, skipped when the page is already on the device (`Hero/Curtain.tsx`, `pageOpen.ts`, `public/images/landing/open/`).
 - 2026-12-24: New `/signups` page lists waitlist sign-ups and accounts behind `SIGNUPS_PASSWORD`, with a Live/Old database switch (`OLD_DATABASE_URL`). It stays shut until the password is set on Vercel.
 - 2026-12-25: Doing something together (`/api/social/together`), Today (`/api/social/today`) and cards between friends in their chats. Ten minutes there count as the day. The player no longer shows company.
@@ -26,6 +23,7 @@
 - 2026-12-25: Body doubling lives in `/social` (`social/shared/today`, `cards-ui`): today’s photo, a clock with friends, cards in chats, and a pill with my clock on every other page. `/body-doubling` leads there; one menu entry, Social. The friend in the player corner is gone.
 - 2026-12-25: Old message pages and their routes are gone (`/api/{conversations,messages,attachments,community,blocks,reports}`). `/api/channels/[id]/messages` serves study rooms only, and only study rooms open the live connection. Changing my name or photo updates the menu at once.
 - 2026-12-26: Home: cohorts have Active, Paused and Finished tabs with lesson progress; idea suggestions are gone. "Balanced" saves. A sign-in whose account is missing from the database moves to today's guest or is signed out (`auth/liveAccount.ts`).
+- 2026-12-28: Preferences & management overhaul: added `UserPreference` + extended `NotificationPreference` (`/api/preferences`, `/api/feed/queue`, `/api/user/export`), warm-paper `/settings` Hub, `HomeCustomiseSheet`, cinema-dark `FeedSettingsDialog` + desktop `QueuePanel`, `PrivacySheet` audience/nudge controls, and Soul Pass polish on `CaptureSettingsDialog`.
 - 2026-12-26: Cohort pages rebuilt: Questline, Events (study rooms with a time), Archives (real notes shared from `/notes`), Hall of Fame (champions, streaks, legends). Notes can be shared (`/notes/s/<id>`). Finale and clips removed. Run `prisma/sql/cohort/cohort-pages.sql` first.
 - 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
@@ -49,3 +47,4 @@
 - 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
 - 2026-12-28: The player's camera, pen, mic and bookmark save into Notes, one notebook per cohort, and organise themselves by the notebook's settings (`src/modules/notes/shared/capture`). Videos opened at a given second no longer jump back to it.
+- 2026-12-28: Capture menus redesigned: named sort presets (`looks.ts`) with live sliding preview in `CaptureSettingsDialog`, timeline `CaptureTray` + phone sheet, 44px rail with count badge & keycap hints, Notes menu hints, reordered phone `ToolsSheet`, and 2-col `ShortcutsDialog`.

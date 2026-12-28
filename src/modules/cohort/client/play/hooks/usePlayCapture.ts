@@ -48,5 +48,5 @@ export function usePlayCapture(playback: UsePlaybackResult, disabled = false) {
     },
   }), [router]);
 
-  return { ...useLessonCapture(player, activeItem?.lessonId ?? null, activeItem?.chunkId ?? null, { reading, disabled: disabled || !activeItem }), reading, directVideo: media.isDirectVideo };
+  return { ...useLessonCapture(player, activeItem?.lessonId ?? null, activeItem?.chunkId ?? null, { reading, disabled: disabled || !activeItem, directVideo: media.isDirectVideo }), reading, directVideo: media.isDirectVideo };
 }

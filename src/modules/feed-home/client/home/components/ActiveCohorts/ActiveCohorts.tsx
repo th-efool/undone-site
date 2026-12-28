@@ -22,6 +22,7 @@ export interface CohortLearningSettings {
 export interface ActiveCohortsProps {
   items: ActiveCohort[];
   finished?: CompletedCourse[];
+  initialTab?: Tab;
   mutationPending?: boolean;
   onPause(cohortId: string, pausedUntil?: Date): void | Promise<void>;
   onResume(cohortId: string): void | Promise<void>;
@@ -39,12 +40,13 @@ const EMPTY: Record<Tab, string> = {
 const idOf = (cohort: { id: string; cohortId?: string }) => cohort.cohortId || cohort.id;
 
 export function ActiveCohorts({
-  items, finished = [], mutationPending, onPause, onResume, onSave, onDelete,
+  items, finished = [], initialTab, mutationPending, onPause, onResume, onSave, onDelete,
 }: ActiveCohortsProps) {
   const active = items.filter((cohort) => !isPausedNow(cohort));
   const paused = items.filter(isPausedNow);
   const counts: Record<Tab, number> = { active: active.length, paused: paused.length, finished: finished.length };
-  const [tab, setTab] = useState<Tab>(active.length ? 'active' : paused.length ? 'paused' : finished.length ? 'finished' : 'active');
+  const autoTab: Tab = active.length ? 'active' : paused.length ? 'paused' : finished.length ? 'finished' : 'active';
+  const [tab, setTab] = useState<Tab>(initialTab && counts[initialTab] > 0 ? initialTab : autoTab);
   const [showAll, setShowAll] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [query, setQuery] = useState('');

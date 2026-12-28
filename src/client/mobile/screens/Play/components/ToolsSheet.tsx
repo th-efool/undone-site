@@ -36,6 +36,7 @@ export interface ToolsSheetProps {
   onNext: () => void;
   onGoToIndex: (index: number) => void;
   fitScores: FitScores;
+  onTuneFeed?: () => void;
 }
 
 export function ToolsSheet(props: ToolsSheetProps) {
@@ -47,6 +48,19 @@ export function ToolsSheet(props: ToolsSheetProps) {
 
   return (
     <PlaySheet title="Player options" label="Playback tools and settings" onClose={onClose}>
+      <SheetSection title="Save to notes">
+        <div className={styles.tiles}>
+          <button type="button" onClick={use(tools.write)}><Pencil size={22} aria-hidden="true" />Write</button>
+          <button type="button" onClick={use(tools.record)}><Mic size={22} aria-hidden="true" />Voice</button>
+          {props.canTakePicture && <button type="button" onClick={use(tools.picture)}><Camera size={22} aria-hidden="true" />Picture</button>}
+        </div>
+        <button type="button" className={styles.savedBar} onClick={use(tools.toggleList)}>
+          <NotebookText size={21} aria-hidden="true" />
+          <span>Saved from this lesson</span>
+          {tools.count > 0 && <span className={styles.savedCount}>{tools.count}</span>}
+        </button>
+      </SheetSection>
+
       {isVideo && (
         <SheetSection title="Speed">
           <div className={styles.speeds} role="group" aria-label="Playback speed selection">
@@ -65,29 +79,22 @@ export function ToolsSheet(props: ToolsSheetProps) {
         </SheetSection>
       )}
 
-      <SheetSection title="Save to notes">
-        <div className={styles.tiles}>
-          {props.canTakePicture && <button type="button" onClick={use(tools.picture)}><Camera size={22} aria-hidden="true" />Picture</button>}
-          <button type="button" onClick={use(tools.write)}><Pencil size={22} aria-hidden="true" />Write</button>
-          <button type="button" onClick={use(tools.record)}><Mic size={22} aria-hidden="true" />Voice</button>
-          <button type="button" onClick={use(tools.toggleList)}><NotebookText size={22} aria-hidden="true" />Saved</button>
+      {(isVideo || props.fullscreenSupported) && (
+        <div className={styles.actionsRow}>
+          {isVideo && (
+            <button type="button" className={styles.softPill} aria-pressed={muted} onClick={tap(props.onToggleMute)} aria-label={muted ? 'Unmute volume' : 'Mute volume'}>
+              {muted ? <VolumeX size={19} aria-hidden="true" /> : <Volume2 size={19} aria-hidden="true" />}
+              {muted ? 'Unmute' : 'Mute'}
+            </button>
+          )}
+          {props.fullscreenSupported && (
+            <button type="button" className={styles.softPill} onClick={tap(() => { props.onToggleFullscreen(); onClose(); })} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
+              {isFullscreen ? <Minimize size={19} aria-hidden="true" /> : <Maximize size={19} aria-hidden="true" />}
+              {isFullscreen ? 'Exit full screen' : 'Full screen'}
+            </button>
+          )}
         </div>
-      </SheetSection>
-
-      {(isVideo || props.fullscreenSupported) && <div className={styles.tiles}>
-        {isVideo && (
-          <button type="button" aria-pressed={muted} onClick={tap(props.onToggleMute)} aria-label={muted ? 'Unmute volume' : 'Mute volume'}>
-            {muted ? <VolumeX size={22} aria-hidden="true" /> : <Volume2 size={22} aria-hidden="true" />}
-            {muted ? 'Unmute' : 'Mute'}
-          </button>
-        )}
-        {props.fullscreenSupported && (
-          <button type="button" onClick={tap(() => { props.onToggleFullscreen(); onClose(); })} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
-            {isFullscreen ? <Minimize size={22} aria-hidden="true" /> : <Maximize size={22} aria-hidden="true" />}
-            {isFullscreen ? 'Exit full' : 'Fullscreen'}
-          </button>
-        )}
-      </div>}
+      )}
 
       <section>
         <div className={styles.queueHead}>
@@ -118,6 +125,7 @@ export function ToolsSheet(props: ToolsSheetProps) {
                     <span className={styles.name}>{title}</span>
                     <span className={styles.lesson}>{item.lessonTitle !== title ? item.lessonTitle : item.cohortTitle}</span>
                   </span>
+                  {current && <span className={styles.now}>Playing</span>}
                 </button>
               </li>
             );
@@ -128,6 +136,11 @@ export function ToolsSheet(props: ToolsSheetProps) {
       <p className={styles.note}>
         This moment is a {fitScores.channelFit}% match for the channel and {fitScores.overallFit}% for your plan.
       </p>
+      {props.onTuneFeed && (
+        <button type="button" className={styles.savedBar} onClick={use(props.onTuneFeed)}>
+          <span>Tune feed</span>
+        </button>
+      )}
     </PlaySheet>
   );
 }
