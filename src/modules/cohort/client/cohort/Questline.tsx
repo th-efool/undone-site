@@ -49,7 +49,7 @@ function Season({ cohortId, season, single, standing, start }: { cohortId: strin
   // A long season opens around the first lesson that is left.
   const next = Math.max(0, lessons.findIndex(({ id }) => !isDone(id)));
   const from = all || lessons.length <= SHOWN + 2 ? 0 : Math.max(0, Math.min(next - 1, lessons.length - SHOWN));
-  const shown = all || lessons.length <= SHOWN + 2 ? lessons : lessons.slice(from, from + SHOWN);
+  const to = all || lessons.length <= SHOWN + 2 ? lessons.length : from + SHOWN;
   const more = (count: number, word: string) => count > 0 && <button type="button" className={styles.more} onClick={() => setAll(true)}>Show {count} {word}</button>;
   const list = `season-${season.id}`;
   const name = <span className={styles.name}>{season.title.toLowerCase() !== `season ${season.number}` && <small>Season {season.number}</small>}{season.title}</span>;
@@ -57,11 +57,11 @@ function Season({ cohortId, season, single, standing, start }: { cohortId: strin
   return (
     <section className={styles.season}>
       {!single && <h2><button type="button" aria-expanded={open} aria-controls={list} onClick={() => setOpen(!open)}>{name}{state}<ChevronDown aria-hidden="true" /></button></h2>}
-      {(open || single) && (
-        <div id={list} className={styles.lessons}>
+      {/* Folded lessons stay in the HTML, so search engines can read them. */}
+      <div id={list} className={styles.lessons} hidden={!open && !single}>
           {more(from, 'earlier')}
-          <ol start={from + 1}>
-            {shown.map((lesson) => {
+          <ol>
+            {lessons.map((lesson, index) => {
               const place = standing?.lessons[lesson.id];
               const finished = isDone(lesson.id);
               const row = (
@@ -71,12 +71,11 @@ function Season({ cohortId, season, single, standing, start }: { cohortId: strin
                   {place && place.done > 0 && !finished ? <span className={styles.count} data-going="">{place.done} of {place.total}</span> : lesson.minutes ? <span className={styles.count}>{lesson.minutes} min</span> : null}
                 </>
               );
-              return <li key={lesson.id}>{standing && lesson.first ? <Link href={playPath(cohortId, place?.next ?? lesson.first)}>{row}</Link> : <span>{row}</span>}</li>;
+              return <li key={lesson.id} hidden={index < from || index >= to}>{standing && lesson.first ? <Link href={playPath(cohortId, place?.next ?? lesson.first)}>{row}</Link> : <span>{row}</span>}</li>;
             })}
           </ol>
-          {more(lessons.length - from - shown.length, 'more')}
-        </div>
-      )}
+          {more(lessons.length - to, 'more')}
+      </div>
     </section>
   );
 }

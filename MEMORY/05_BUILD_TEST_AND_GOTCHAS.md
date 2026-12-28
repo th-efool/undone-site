@@ -22,11 +22,10 @@
 | Worker checks | `npm run interaction:worker:check`, `npm run messaging:worker:check` |
 | Android | `npm run mobile:build`, `mobile:sync`, `mobile:release:aab` |
 
-## 2. Known failing tests (pre-existing as of 2026-12-08)
-These 5 files (12 tests) failed before and after the module refactor:
+## 2. Known failing tests (seen 2026-12-27)
+Also `notes/__tests__/notesLoading.test.tsx`; `built-acceptance.test.ts` needs `npm run build` first.
 - `src/app/(dashboard)/play/__tests__/playLoading.test.tsx`: shell markup assertions.
 - `src/app/styles/__tests__/cascade-regression.test.ts`: missing fixture `share-dialog-fixture.json`.
-- `src/modules/cohort/server/cohort/__tests__/cohort-access-api.test.ts`: `unstable_cache` incrementalCache invariant, missing mock export.
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## Gotchas

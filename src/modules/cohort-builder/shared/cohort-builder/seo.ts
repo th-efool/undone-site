@@ -39,7 +39,7 @@ export function buildCohortSeo(
   const title = deriveCohortTitle(ws);
   const concepts = uniq(ws.understanding.flatMap(u => u.topics)).slice(0, 24);
   const primaryKeyword = concepts[0] ?? title;
-  const keywords = uniq([primaryKeyword, ...concepts.slice(1, 12), 'online course', 'structured learning', 'free']).slice(0, 16);
+  const keywords = uniq([primaryKeyword, ...concepts.slice(1, 12)]).slice(0, 16);
   const lessons = ws.lessons.filter(l => l.sourceChunkIds.length > 0);
   const minutes = lessons.length ? Math.max(5, lessons.length * Math.max(3, Math.round(ws.dailyMinutes / Math.max(1, lessons.length)))) : 0;
 
@@ -47,7 +47,7 @@ export function buildCohortSeo(
   const metaDescription = clip(
     `${baseDesc} ${lessons.length ? `${lessons.length} lessons.` : ''} Free on Undone.`, 160);
 
-  const teaches = concepts.slice(0, 8).map(c => `Understand ${c}`);
+  const teaches = concepts.slice(0, 8);
 
   const outline = lessons.length
     ? [{ title: 'Curriculum', lessons: lessons.map(l => clip(l.title, 200)).slice(0, 60) }]

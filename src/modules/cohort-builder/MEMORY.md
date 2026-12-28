@@ -34,6 +34,8 @@
 
 ## Cohort builder processing
 
+- `shared/cohort-builder/seo.ts#buildCohortSeo` still stores keywords (they become the cohort's tags) and concept names, with no filler words or "Understand X". The public page writes its own search text (cohort module).
+
 - `packages/interaction-builder/src/runtime/handlers.ts#getEvents` serializes database event rows into the strict wire schema (`id` -> `eventId`, omit null revision and storage timestamps). JSON and SSE share this boundary. Returning raw rows makes the client reject all events and wait for the 25s reconnect snapshot. Package `__tests__/sse.test.ts` exercises repository -> handler -> stream parser -> reducer before stream closure.
 
 - Interactive chat uses `COHORT_CHAT_MODEL` (default `gemini-3.5-flash-lite`) separately from processing model selection. `interactionModel.ts` bounds a turn to 45s/3000 output tokens (drafting turns) with zero SDK retries; adapter policy remains optional for other consumers. Initial topic replies avoid redundant metadata tools. `UNDONE_LOG_LEVEL` controls server operational logs (default INFO); browser logs remain opt-in in production. Correlate model_started/completed/failed by runId/workspaceId; queueWaitMs is logged on claim.

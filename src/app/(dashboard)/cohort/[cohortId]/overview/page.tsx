@@ -8,7 +8,7 @@ type Props = { params: Promise<{ cohortId: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const pub = await getPublicCohort((await params).cohortId);
-  return pub ? buildCohortMetadata(pub.row, pub.seo) : NOINDEX_METADATA;
+  return pub ? buildCohortMetadata(pub) : NOINDEX_METADATA;
 }
 
 export default async function OverviewPage({ params }: Props) {
@@ -17,7 +17,7 @@ export default async function OverviewPage({ params }: Props) {
   if (!cohort) notFound();
   return (
     <>
-      {pub && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildCohortJsonLd(pub.row, pub.seo)) }} />}
+      {pub && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildCohortJsonLd(pub)) }} />}
       <Questline cohort={cohort} />
     </>
   );

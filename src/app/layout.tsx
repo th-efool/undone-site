@@ -76,7 +76,7 @@ export const metadata: Metadata = {
     template: 'Undone > %s',
   },
 
-  description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life — without managing courses or schedules.',
+  description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
 
   applicationName: 'Undone',
 
@@ -106,19 +106,17 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: siteUrl,
     siteName: 'Undone',
     title: 'Undone > For a more curious you',
-    description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life — without managing courses or schedules.',
+    description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: [SHARE_IMAGE],
   },
 
   twitter: {
     card: 'summary_large_image',
     title: 'Undone > For a more curious you',
-    description: 'Turn existing curiosity into lasting understanding. Seamlessly learn from YouTube, articles, and podcasts in the spare moments of everyday life.',
+    description: 'Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.',
     images: [SHARE_IMAGE],
-    creator: '@Undone',
   },
 
   icons: {
@@ -187,14 +185,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
             __html: `(function(){try{var p=window.location.pathname;var r={'/':'light','/play':'dark','/explore':'light','/home':'light','/notes':'dark','/studyroom':'dark','/social':'light','/u':'light','/people':'light'};var t=null;for(var k in r){if(p===k||p.indexOf(k+'/')===0){t=r[k];break;}}if(!t){t=localStorage.getItem('undone_theme');}t=t||'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();`,
           }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-        <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-        <link rel="preconnect" href="https://i.ytimg.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://i.ytimg.com" />
-        <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://images.unsplash.com" />
+        <link rel="preconnect" href="https://i.ytimg.com" />
       </head>
       <body className="min-h-screen bg-background text-text font-sans antialiased">
         <SessionProvider refetchOnWindowFocus={false}>

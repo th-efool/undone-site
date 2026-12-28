@@ -18,6 +18,14 @@
 - Hall of Fame (`GET /api/cohort/<id>/hall`, `server/hall/`): members only, not the shared guest. Explorers = learning time, Sages = saves of notes shared here, Guides = positive reactions to replies in the cohort chat, Consistency = the real streak from `SocialProfile`, Weekly hero = most time gained on last week. A category needs five members and three people with something to show, and shows the top three, or the top two of exactly three, so never who is last. The board is cached for an hour as ids and numbers; people, blocks and privacy are asked anew. Time, streak, Weekly hero and Legends follow "My last four weeks" for the viewer (`maySee`): by default only people who follow somebody see them there.
 - Tables: `prisma/sql/cohort/cohort-pages.sql` (`room_going`, `shared_notes` and its two sides, event times on study rooms). Run it before deploying: the viewer route reads them.
 
+## Search and link previews of a public cohort
+
+- `server/cohort/cohort-seo-text.ts#describeCohort` writes the title (≤51), description (≤160, ending "N lessons, about X. Free on Undone."), keywords and lesson list from what the page shows, on every serve, so old and edited cohorts need no backfill. The `creationSettings.seo` stored at publish is not read. The creator's words lead when they are their own (not the builder's stock sentence); otherwise the lesson names do.
+- `cohort-seo-render.ts` turns that into metadata and Course + BreadcrumbList JSON-LD: no ratings, no FAQ (the page has none). A cohort with no lessons is noindex and left out of the sitemap.
+- Share picture: the creator's cover, else the video still (checked, `hqdefault` when there is no `maxresdefault`), else Undone's. Painted covers are portrait and are not used.
+- `/cohort/<id>` permanently redirects to `overview`. Every lesson is in the HTML, folded seasons too.
+- A new rule for this text gets a case in `__tests__/cohort-seo-text.test.ts`.
+
 ## What is stored about watching
 
 - `UserChunkProgress`: `watchedSeconds` is the piece's length once it is finished (Home's totals rely on it). The honest numbers are beside it: `sec` (real seconds played, or a reading visible), `pos` (furthest second), `back` (seeks back of 5 s or more), `backAt` (where the latest landed), `tap` (finished by hand). `completedAt` is never rewritten. `sec`, and the seconds counted for the day, never add up to more than an hour in the last hour (`timeLeft`); the finish itself always counts.
