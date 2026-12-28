@@ -78,7 +78,7 @@ export const MediaOverlay = React.memo(function MediaOverlay({
       }
 
       // 3. Custom tagged media overlay elements
-      if (el.assetHash || (el.assetMimeType && el.assetMimeType.includes('gif'))) {
+      if (el.assetHash || el.assetMimeType) {
         return true;
       }
 
@@ -117,8 +117,8 @@ export const MediaOverlay = React.memo(function MediaOverlay({
         }}
       >
         {mediaElements.map((el) => {
-          // Resolve media URL from link, files map, or asset hash
-          let mediaUrl = el.link || '';
+          // An image holds its media in the files map; its link, if any, leads somewhere else.
+          let mediaUrl = el.type === 'image' ? '' : el.link || '';
           let mimeType = el.assetMimeType || '';
 
           if (!mediaUrl && el.fileId && files[el.fileId]) {
@@ -201,7 +201,7 @@ export const MediaOverlay = React.memo(function MediaOverlay({
                   style={{
                     width: '100%',
                     height: '100%',
-                    objectFit: 'contain',
+                    objectFit: el.type === 'image' ? 'fill' : 'contain',
                     background: 'transparent', // Guarantees 0 black background artifacts (#8776)
                     display: 'block',
                     pointerEvents: 'none',

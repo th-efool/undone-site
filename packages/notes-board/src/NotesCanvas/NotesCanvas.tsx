@@ -10,6 +10,17 @@ import { MediaOverlay } from './MediaOverlay';
 
 import '../excalidraw.css';
 
+/** A picture's own shape, at most 400 by 300. */
+async function pictureFrame(dataUrl: string): Promise<{ width: number; height: number }> {
+  const image = new Image();
+  image.src = dataUrl;
+  try { await image.decode(); } catch { /* It is still kept, in the usual frame. */ }
+  const { naturalWidth: wide, naturalHeight: high } = image;
+  if (!wide || !high) return { width: 400, height: 300 };
+  const scale = Math.min(400 / wide, 300 / high);
+  return { width: wide * scale, height: high * scale };
+}
+
 interface NotesCanvasProps {
   noteId: string;
   initialScene: CanvasSceneData | null;
@@ -315,10 +326,13 @@ export function NotesCanvas({
       if (!validateFileSize(file)) return;
 
       const reader = new FileReader();
-      reader.onload = (event) => {
+      reader.onload = async (event) => {
         const dataUrl = event.target?.result as string;
         if (!dataUrl) return;
         
+        const mime = file.type.toLowerCase();
+        const picture = mime.startsWith('audio/') || mime.startsWith('video/') ? null : await pictureFrame(dataUrl);
+
         const appState = excalidrawAPI.getAppState();
         const zoom = appState.zoom?.value || 1;
         
@@ -326,9 +340,7 @@ export function NotesCanvas({
         let rect = { left: 0, top: 0 };
         if (container) rect = container.getBoundingClientRect();
         
-        const mime = file.type.toLowerCase();
-        let width = 400;
-        let height = 300;
+        let { width, height } = picture ?? { width: 400, height: 300 };
 
         if (mime.startsWith('audio/')) {
           width = 320;
@@ -343,15 +355,22 @@ export function NotesCanvas({
         const y = (clientY - rect.top) / zoom - (appState.scrollY || 0) - (height / 2);
         
         const id = Math.random().toString(36).substring(2, 9);
+        // Never an embeddable with the media as its link: Excalidraw blanks such links when the note is opened again.
+        const fileId = crypto.randomUUID();
+        const newFile = { id: fileId, mimeType: file.type || dataUrl.slice(5, dataUrl.indexOf(';')), dataURL: dataUrl, created: Date.now() };
         const newElement = {
-          type: 'embeddable',
+          type: 'image',
+          fileId,
+          status: 'saved',
+          scale: [1, 1],
+          crop: null,
           id: id,
           x: x,
           y: y,
           width: width,
           height: height,
-          link: dataUrl,
-          assetMimeType: file.type,
+          link: null,
+          assetMimeType: newFile.mimeType,
           version: 1,
           versionNonce: Math.floor(Math.random() * 1000000),
           isDeleted: false,
@@ -367,12 +386,14 @@ export function NotesCanvas({
           opacity: 100,
         };
         
+        excalidrawAPI.addFiles([newFile]);
         const updatedElements = [...excalidrawAPI.getSceneElements(), newElement];
         excalidrawAPI.updateScene({
           elements: updatedElements,
         });
 
         setOverlayElements(updatedElements);
+        setOverlayFiles((known) => ({ ...known, [fileId]: newFile }));
       };
       reader.readAsDataURL(file);
     };

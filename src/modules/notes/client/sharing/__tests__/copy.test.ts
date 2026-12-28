@@ -22,7 +22,8 @@ it.each([['signed out', null], ['signed in', 'maya']])('saves a drawing with its
   canvasRepository.setActiveUserId(me ?? 'local-user');
   const scene = JSON.parse((await canvasRepository.load(id))!.scene);
   expect(scene.files.f.dataURL).toMatch(/^data:image\/webp;base64,/);
-  expect(scene.elements[1].link).toMatch(/^data:image\/webp;base64,/);
+  expect(scene.elements[1]).toMatchObject({ type: 'image', link: null });
+  expect(scene.files[scene.elements[1].fileId].dataURL).toMatch(/^data:image\/webp;base64,/);
   await saveCopy(note, me);
   const { notes, notebooks } = await notesRepository.load(me);
   expect(notes.find((one) => one.id === id)?.title).toBe('Plan');
