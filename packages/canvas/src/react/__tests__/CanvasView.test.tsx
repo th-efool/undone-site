@@ -85,4 +85,15 @@ describe('CanvasView', () => {
     rerender(<CanvasView store={store} readOnly canvasRef={ref} />);
     expect(container.querySelector('[data-canvas-toolbar="true"]')).toBeNull();
   });
+
+  it('renders live peer cursors via PresenceOverlay', () => {
+    const store = createStore(emptyDoc());
+    const { container } = render(
+      <CanvasView
+        store={store}
+        peers={[{ peerId: 'p1', name: 'Arjun', color: '#4ade80', cursor: { x: 120, y: 80 } }]}
+      />,
+    );
+    expect(container.querySelector('[data-peer-cursor="p1"]')?.textContent).toContain('Arjun');
+  });
 });

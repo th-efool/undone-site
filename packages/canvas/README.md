@@ -6,8 +6,7 @@ Most whiteboard libraries are a drawing app with a plugin hole. Undone Canvas st
 a small, typed document model where a sketch stroke, a sticky label, a picture and a live React component
 are all just objects on the same page, changed only through invertible operations.
 
-> Status: **0.3, Block Registry ready**. The framework-free core, Excalidraw importer, React renderer (`@undone/canvas/react`), and Block Registry (`@undone/canvas/blocks`) are done and tested.
-> Collaboration helpers come next (see Roadmap). The API may change before 1.0.
+> Status: **0.4, Collaboration & full stack ready**. The framework-free core, Excalidraw importer, React renderer (`@undone/canvas/react`), Block Registry (`@undone/canvas/blocks`), and collaboration layer (`@undone/canvas/collab`) are done and tested.
 
 ## Why
 
@@ -102,6 +101,19 @@ const renderBlock = createReactBlockRenderer(registry);
 <CanvasView store={store} renderBlock={renderBlock} />
 ```
 
+### Collaboration (`@undone/canvas/collab`)
+
+```ts
+import { createCollabSession, createMemoryTransportHub, mergeCanvasDocs } from '@undone/canvas/collab';
+
+const hub = createMemoryTransportHub();
+const session = createCollabSession(store, hub.connect('peer-1'), {
+  peerId: 'peer-1',
+  name: 'Maya',
+  color: '#38bdf8',
+});
+```
+
 ## Document model
 
 | Type | What it is | Own fields |
@@ -124,6 +136,7 @@ src/
   import-excalidraw/  one-way importer (depends on core only)
   react/              camera, SVG/DOM layers, culling, tools, selection, export (peer: react)
   blocks/             block registry, focus isolation, Markdown/plain-text & SVG thumbnail export
+  collab/             transport-agnostic op sync, presence sessions, 3-way per-object merge
 ```
 
 A boundary test fails the build if a layer imports anything but itself and `core`, or anything outside the package.
@@ -133,7 +146,7 @@ A boundary test fails the build if a layer imports anything but itself and `core
 1. Foundation: core model, ops, undo, spatial index, validation, Excalidraw import. **Done.**
 2. React renderer: camera, SVG/DOM layers, culling, selection, pen, shapes, arrows, text, frames, export. **Done.**
 3. Block registry: host components as canvas objects, with focus/edit rules and text export. **Done.**
-4. Collaboration helpers: op transport adapters, presence.
+4. Collaboration helpers: op transport adapters, presence. **Done.**
 
 ## Develop
 

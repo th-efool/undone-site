@@ -14,6 +14,7 @@ import { panCamera, pinchZoom, screenToWorld, zoomAtPoint, type Camera } from '.
 import { exportToPngBlob, exportToSvgString } from './export.js';
 import { GridLayer } from './GridLayer.js';
 import { ObjectLayer, type BlockRenderContext } from './ObjectLayer.js';
+import { PresenceOverlay, type PeerCursor } from './PresenceOverlay.js';
 import { SelectionOverlay } from './SelectionOverlay.js';
 import { Toolbar } from './Toolbar.js';
 import { createCanvasController, pointerFromDom, type CanvasController, type ToolId, type ViewState } from './tools.js';
@@ -39,6 +40,7 @@ export interface CanvasViewProps {
   className?: string;
   style?: React.CSSProperties;
   canvasRef?: React.Ref<CanvasHandle>;
+  peers?: readonly PeerCursor[];
   renderBlock?: (ctx: BlockRenderContext) => React.ReactNode;
   onAssetUpload?: (file: File) => Promise<{ asset: Asset; width?: number; height?: number }>;
   onError?: (message: string) => void;
@@ -71,6 +73,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
   className,
   style,
   canvasRef,
+  peers,
   renderBlock,
   onAssetUpload,
   onError,
@@ -509,6 +512,9 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
         onStartResize={(handle, pt) => controller.startResize(handle, pt)}
         onStartRotate={(pt) => controller.startRotate(pt)}
       />
+      {peers && peers.length > 0 && (
+        <PresenceOverlay doc={doc} camera={view.camera} peers={peers} />
+      )}
       {toolbarVisible && (
         <Toolbar
           tool={view.tool}

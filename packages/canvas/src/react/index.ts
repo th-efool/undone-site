@@ -7,5 +7,6 @@ export * from './tools.js';
 export * from './GridLayer.js';
 export * from './ObjectLayer.js';
 export * from './SelectionOverlay.js';
+export * from './PresenceOverlay.js';
 export * from './Toolbar.js';
 export * from './CanvasView.js';
