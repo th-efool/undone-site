@@ -15,6 +15,11 @@
 - Give the reason before the feature (her light goes out before anyone sends a link).
 - Claim only what works: YouTube videos and playlists, text PDFs, public articles and web pages, pasted notes. No audio or podcast files yet, no private friend groups, no seeing a friend’s progress.
 
+## Search and link previews
+
+- `/` metadata and JSON-LD (WebSite, Organization, SoftwareApplication, FAQPage) are in `src/app/(landing)/page.tsx`; the site-wide description also sits in `src/app/layout.tsx` and `public/site.webmanifest`. The questions live once, in `shared/faq.ts`, for the section and the search data.
+- Search data says only what is true and visible: no ratings, search box, social handles or HowTo until they exist. The root layout puts "Undone > " before every title, so a page's own part is 51 characters at most.
+
 ## The hero
 
 - It has one job: a stranger understands what goes in and what comes out. Four long things (a playlist, a video, an article, a PDF) are cut into pieces, and the piece that suits the visitor right now drops into a wide player that looks like `/play`. Visitors did not understand the earlier hero, a box to type in over changing worlds. Do not bring the box back.
@@ -25,6 +30,8 @@
 - To add a mood: `hero/<id>` (a 16:9 scene) and `hero/mood-<id>` (its button) in avif and webp under `public/images/landing/`, an entry in `MOODS`, a time of day in the story (`STEPS` follows `MOODS`), a small movement in `Acting` (`FeedPreview.tsx`), and its colours in `Hero.module.css`. Words take their colour from the scene (`data-tone`), not the theme.
 - "Make my feed" opens `/quest/start`. The page is always light (`/` in `ROUTE_THEME_CONFIG`) and has no theme switch (`Hero/components/ThemeToggle.tsx` and its styles in `Hero.module.css` are for the cohort builder screens); the header and phone menu send visitors to `/waitlist`.
 - `public/images/hero-collage/` is no longer used by the hero, but other pages use some of it.
+- Scenes: the table or ledge edge sits about 82% down, so they line up as they fade into each other; upright screens show the left edge. No green or teal on the tired night (turned down as ugly, 2026-12-27): it is a moonlit window, cat bottom left.
+- The cohort cards under the hero show no member counts: they were invented. Add one only from real data.
 
 ## Loading
 

@@ -4,7 +4,7 @@ import styles from '../policy/legal.module.css';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
-  description: 'Terms of Service for Undone',
+  description: 'The terms for using Undone: your account, the service, ownership of content, and how access can end.',
   alternates: {
     canonical: 'https://www.undone.one/terms',
   },
@@ -19,7 +19,7 @@ export default function TermsPage() {
       </nav>
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl md:text-5xl font-bold font-serif mb-4">Terms of Service</h1>
-        <p className="text-sm text-text/60">Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p className="text-sm text-text/60">Last updated: October 5, 2026</p>
 
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold">1. Agreement to Terms</h2>

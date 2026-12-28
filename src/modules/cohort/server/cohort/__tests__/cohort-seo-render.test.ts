@@ -2,90 +2,73 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import {
-  buildCohortJsonLd,
-  buildCohortMetadata,
-  NOINDEX_METADATA,
-  serializeJsonLd,
-} from '../cohort-seo-render';
+import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { toCohortPage, type CohortRow } from '../page';
+import { buildCohortJsonLd, buildCohortMetadata, NOINDEX_METADATA, serializeJsonLd } from '../cohort-seo-render';
+
+const lesson = (id: string, title: string, over = {}) => ({ id, title, duration: 600, isPublished: true, videoId: null, videoUrl: null, chunks: [{ id: `${id}-1` }], ...over });
+
+const row = {
+  id: 'cohort_3a85ba93_ab12cd34ef56ab78',
+  title: 'Systems Programming in Rust',
+  subtitle: 'From zero to building network engines in Rust',
+  description: 'Master ownership, borrowing, and high-concurrency systems in Rust.',
+  primaryTopic: 'Rust',
+  tags: ['Rust', 'Concurrency', 'online course', 'free'],
+  categories: ['Engineering'],
+  learningOutcomes: ['Write a small network server'],
+  requirements: [],
+  difficulty: 'INTERMEDIATE',
+  language: 'en',
+  coverImage: '/images/covers/rust.jpg',
+  creator: { name: 'Ferris the Crab', username: 'ferris' },
+  publishedAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-15T00:00:00.000Z',
+  _count: { members: 3 },
+  seasons: [{ id: 's1', title: 'Foundations', lessons: [lesson('l1', 'Memory Safety'), lesson('l2', 'Lifetimes in Practice'), lesson('l3', 'Draft', { isPublished: false })] }],
+} satisfies CohortRow & Record<string, unknown>;
+
+const cohort = { row, page: toCohortPage(row), picture: row.coverImage };
 
 describe('Cohort SEO render utilities', () => {
-  const mockDbRow = {
-    id: 'cohort_3a85ba93_ab12cd34ef56ab78',
-    title: 'Systems Programming in Rust',
-    subtitle: 'From zero to building network engines in Rust',
-    description: 'Master ownership, borrowing, and high-concurrency systems in Rust.',
-    primaryTopic: 'Rust',
-    tags: ['Rust', 'Systems Programming', 'Concurrency'],
-    categories: ['Engineering', 'Programming'],
-    difficulty: 'INTERMEDIATE',
-    language: 'en',
-    coverImage: 'https://images.unsplash.com/photo-rust.jpg',
-    creator: { name: 'Ferris the Crab' },
-    publishedAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-15T00:00:00.000Z',
-    seasons: [
-      {
-        id: 's1',
-        title: 'Foundations',
-        lessons: [
-          { id: 'l1', title: 'Memory Safety', lessonType: 'VIDEO' },
-          { id: 'l2', title: 'Lifetimes in Practice', lessonType: 'ARTICLE' },
-        ],
-      },
-    ],
-  };
-
-  const mockSeo = {
-    version: 1 as const,
-    metaTitle: 'Master Systems Programming in Rust',
-    metaDescription: 'Hands-on curriculum for building memory-safe systems in Rust.',
-    primaryKeyword: 'Rust Systems Programming',
-    keywords: ['Rust Systems Programming', 'Memory Safety', 'Concurrency', 'online course'],
-    concepts: ['Memory Safety', 'Lifetimes', 'Borrow Checker'],
-    teaches: ['Understand Memory Safety', 'Master Lifetimes'],
-    timeRequired: 'PT3H30M',
-    outline: [{ title: 'Curriculum', lessons: ['Memory Safety', 'Lifetimes in Practice'] }],
-    keyMoments: [{ name: 'Memory Model', startSeconds: 120, videoId: 'dQw4w9WgXcQ' }],
-    faq: [{ q: 'Is Rust difficult?', a: 'Rust has a steep learning curve, but this cohort breaks it down step by step.' }],
-    ogAlt: 'Systems Programming in Rust - cover image',
-  };
-
-  it('builds metadata with canonical url without double brand name', () => {
-    const meta = buildCohortMetadata(mockDbRow, mockSeo);
-    expect(meta.title).toBe('Master Systems Programming in Rust');
-    expect(meta.description).toBe(mockSeo.metaDescription);
-    expect(meta.alternates?.canonical).toBe(
-      `https://www.undone.one/cohort/${mockDbRow.id}/overview`
-    );
+  it('builds metadata from what the page shows', () => {
+    const meta = buildCohortMetadata(cohort);
+    expect(meta.title).toBe('Systems Programming in Rust: 2 lessons');
+    expect(meta.description).toBe('From zero to building network engines in Rust. Covers Memory Safety and Lifetimes in Practice. 2 lessons, about 20 minutes. Free on Undone.');
+    expect(meta.alternates?.canonical).toBe(`https://www.undone.one/cohort/${row.id}/overview`);
     expect(meta.robots).toMatchObject({ index: true, follow: true });
-    expect(meta.openGraph?.title).toBe('Undone > Master Systems Programming in Rust');
+    expect(meta.openGraph?.title).toBe('Undone > Systems Programming in Rust: 2 lessons');
+    expect(meta.openGraph?.images).toEqual([{ url: 'https://www.undone.one/images/covers/rust.jpg', alt: 'Systems Programming in Rust: 2 lessons on Undone' }]);
     expect((meta.twitter as any)?.card).toBe('summary_large_image');
   });
 
-  it('builds Schema.org Course, BreadcrumbList, and FAQPage graphs', () => {
-    const graph = buildCohortJsonLd(mockDbRow, mockSeo);
-    expect(Array.isArray(graph)).toBe(true);
+  it("shares Undone's picture when the cohort has none, and keeps an empty cohort out of search", () => {
+    const empty = { ...row, seasons: [] };
+    const meta = buildCohortMetadata({ row: empty, page: toCohortPage(empty), picture: null });
+    expect(meta.openGraph?.images).toEqual([SHARE_IMAGE]);
+    expect(meta.robots).toMatchObject({ index: false, follow: true });
+  });
 
+  it('builds Schema.org Course, and BreadcrumbList graphs', () => {
+    const graph = buildCohortJsonLd(cohort);
     const course = graph.find((item: any) => item['@type'] === 'Course') as any;
-    expect(course).toBeDefined();
-    expect(course.name).toBe(mockDbRow.title);
+    expect(course.name).toBe(row.title);
+    expect(course.image).toBe('https://www.undone.one/images/covers/rust.jpg');
     expect(course.isAccessibleForFree).toBe(true);
-    expect(course.hasCourseInstance.courseWorkload).toBe('PT3H30M');
-    expect(course.hasPart).toHaveLength(2);
+    expect(course.teaches).toEqual(['Write a small network server']);
+    expect(course.hasCourseInstance.courseWorkload).toBe('PT20M');
+    // Drafts are not on the page, so they are not in the search data.
+    expect(course.hasPart.map((part: any) => part.name)).toEqual(['Memory Safety', 'Lifetimes in Practice']);
 
     // CRITICAL: NEVER include fake ratings or reviews
     expect(course.aggregateRating).toBeUndefined();
     expect(course.review).toBeUndefined();
 
     const breadcrumbs = graph.find((item: any) => item['@type'] === 'BreadcrumbList') as any;
-    expect(breadcrumbs).toBeDefined();
-    expect(breadcrumbs.itemListElement).toHaveLength(3);
+    expect(breadcrumbs.itemListElement).toHaveLength(2);
 
-    const faq = graph.find((item: any) => item['@type'] === 'FAQPage') as any;
-    expect(faq).toBeDefined();
-    expect(faq.mainEntity).toHaveLength(1);
-    expect(faq.mainEntity[0].name).toBe('Is Rust difficult?');
+    // The page shows no questions, so the search data carries none.
+    expect(graph.some((item: any) => item['@type'] === 'FAQPage')).toBe(false);
   });
 
   it('serializes JSON-LD safely and escapes closing script tags and unicode separators', () => {
