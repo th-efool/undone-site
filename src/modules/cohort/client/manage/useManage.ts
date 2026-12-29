@@ -19,10 +19,11 @@ export class Failure extends Error {
   constructor(message: string, readonly code: ProblemCode) { super(message); }
 }
 const LOST = 'No connection. Nothing was changed.';
-export async function ask<T>(path: string, body?: unknown): Promise<T> {
+/** `last`: the page is going away, and this still has to arrive. */
+export async function ask<T>(path: string, body?: unknown, last = false): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), { credentials: 'include', ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+    response = await fetch(apiUrl(path), { credentials: 'include', keepalive: last, ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
   } catch { throw new Failure(LOST, 'failed'); }
   const data = await response.json().catch(() => null) as (T & { error?: string; code?: ProblemCode }) | null;
   if (!response.ok || !data) throw new Failure(data?.error ?? 'That didn’t work. Try again.', data?.code ?? 'failed');

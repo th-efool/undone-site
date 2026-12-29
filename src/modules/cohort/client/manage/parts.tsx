@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Bot, MoreHorizontal, Undo2 } from 'lucide-react';
+import { Bot, MoreHorizontal, Undo2, type LucideIcon } from 'lucide-react';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { Face } from '@/src/modules/social/shared/face/Face';
@@ -24,7 +24,7 @@ export function Cover({ pictures, painted, className }: { pictures: string[]; pa
 }
 
 export function Top({ title, line, children }: { title: string; line?: string; children?: React.ReactNode }) {
-  return <header className={styles.top}><div><h1>{title}</h1>{line && <p>{line}</p>}</div>{children && <div className={styles.acts}>{children}</div>}</header>;
+  return <header className={styles.top} data-line={!!line || undefined}><div><h1>{title}</h1>{line && <p>{line}</p>}</div>{children && <div className={styles.acts}>{children}</div>}</header>;
 }
 
 /** Until a page is there: grey shapes, a sentence when it failed. */
@@ -42,21 +42,26 @@ export function Empty({ title, line, picture, children }: { title: string; line?
   );
 }
 
+/** A round button in the head of a page. On phones only its picture shows, up in the bar. */
+export function Act({ Icon, children, main, ...rest }: { Icon: LucideIcon; children: string; main?: boolean } & Omit<React.ComponentProps<'button'>, 'children'>) {
+  return <button type="button" {...rest} className={styles.button} data-quiet={!main || undefined}><Icon aria-hidden="true" /><span>{children}</span></button>;
+}
+
 /** Three dots with a menu. On phones it comes up from the bottom. */
 export function Dots({ label, items }: { label: string; items: (MenuItem | false | null | undefined)[] }) {
   const [at, setAt] = useState<HTMLElement | null>(null);
   if (!items.some(Boolean)) return <span className={styles.nodots} />;
   return (
     <>
-      <button type="button" className={styles.dots} aria-haspopup="menu" aria-label={`More for ${label}`} onClick={(event) => setAt(event.currentTarget)}><MoreHorizontal aria-hidden="true" /></button>
+      <button type="button" className={styles.dots} data-still aria-haspopup="menu" aria-label={`More for ${label}`} onClick={(event) => setAt(event.currentTarget)}><MoreHorizontal aria-hidden="true" /></button>
       {at && <PaperMenu at={at} label={label} items={items} onClose={() => setAt(null)} />}
     </>
   );
 }
 
 /** Tabs that are filters: one is always on. */
-export function Pick<T extends string>({ label, all, on, onPick }: { label: string; all: { key: T; name: string; count?: number }[]; on: T; onPick: (key: T) => void }) {
-  return <div className={styles.pick} role="group" aria-label={label}>{all.map(({ key, name, count }) => <button key={key} type="button" aria-pressed={on === key} onClick={() => onPick(key)}>{name}{count ? <span>{count.toLocaleString('en')}</span> : null}</button>)}</div>;
+export function Pick<T extends string>({ label, all, on, onPick }: { label: string; all: { key: T; name: string; count?: number; dot?: string }[]; on: T; onPick: (key: T) => void }) {
+  return <div className={styles.pick} role="group" aria-label={label}>{all.map(({ key, name, count, dot }) => <button key={key} type="button" aria-pressed={on === key} onClick={() => onPick(key)}>{dot && <i data-state={dot} aria-hidden="true" />}{name}{count ? <span>{count.toLocaleString('en')}</span> : null}</button>)}</div>;
 }
 
 /** Asks once more before something bigger. `typed`: these words have to be written first. */
@@ -100,23 +105,36 @@ export function Requests({ all }: { all: RequestLine[] }) {
   );
 }
 
+/** A before and an after, with the words that differ marked. */
+function Compared({ before, after }: { before: string | null; after: string | null }) {
+  const [was, now] = [before?.split(/(\s+)/) ?? [], after?.split(/(\s+)/) ?? []];
+  let start = 0;
+  while (start < was.length && start < now.length && was[start] === now[start]) start++;
+  let end = 0;
+  while (end < was.length - start && end < now.length - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end++;
+  // Little in common: then it is simply another text.
+  const alike = before && after && start + end > Math.max(was.length, now.length) / 3;
+  const words = (all: string[]) => (alike ? <>{all.slice(0, start).join('')}<mark>{all.slice(start, all.length - end).join('')}</mark>{all.slice(all.length - end).join('')}</> : all.join(''));
+  return <dd>{before && <del>{words(was)}</del>}{after && <ins>{words(now)}</ins>}</dd>;
+}
+
 /** Changes, newest first. Each opens to show before and after. */
 export function Changes({ lines, short }: { lines: HistoryLine[]; short?: boolean }) {
   const change = useChange();
   return (
     <ul className={styles.changes}>
       {lines.map((line) => {
-        const text = <span><span><b>{line.via === 'claude' ? `${line.key ?? 'AI'}, for ${line.by.name}` : line.by.name}</b> {line.what}</span><small>{ago(line.at)}{line.undo === 'done' && ', taken back'}</small></span>;
+        const text = <span><span><b>{line.via === 'claude' ? `${line.key ?? 'AI'}, for ${line.by.name}` : line.by.name}</b> {line.what}</span><small>{short ? ago(line.at) : new Date(line.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{line.undo === 'done' && ', taken back'}</small></span>;
         return (
           <li key={line.id} data-undone={line.undo === 'done' || undefined}>
             {line.via === 'claude' ? <i className={styles.burst}><AiMark aria-hidden="true" /></i> : <Face person={line.by} />}
             {!short && line.items.length > 0 ? (
               <details>
                 <summary>{text}</summary>
-                <dl>{line.items.map((item, index) => <div key={index}><dt>{item.label}</dt>{(item.before || item.after) && <dd>{item.before && <del>{item.before}</del>}{item.after && <ins>{item.after}</ins>}</dd>}</div>)}</dl>
+                <dl>{line.items.map((item, index) => <div key={index}><dt>{item.label}</dt>{(item.before || item.after) && <Compared before={item.before} after={item.after} />}</div>)}</dl>
               </details>
             ) : text}
-            {line.undo === 'can' && <button type="button" className={styles.small} disabled={change.isPending} aria-label={`Undo: ${line.what}`} onClick={() => change.mutate({ area: 'undo', body: { change: line.id }, said: 'Taken back.' })}><Undo2 aria-hidden="true" />Undo</button>}
+            {line.undo === 'can' && <button type="button" className={styles.small} disabled={change.isPending} aria-label={`Undo: ${line.what}`} onClick={() => change.mutate({ area: 'undo', body: { change: line.id }, said: 'Taken back.' })}><Undo2 aria-hidden="true" /><span>Undo</span></button>}
           </li>
         );
       })}

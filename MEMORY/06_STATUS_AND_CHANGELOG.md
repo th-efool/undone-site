@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-27: SEO pass: false ratings and search data removed from the landing page; public cohorts now get title, description, keywords and share picture from their real lessons (`cohort/server/cohort/cohort-seo-text.ts`); empty cohorts noindex.
 - 2026-12-27: Hero: the tired scene is new art, a moonlit window over a sleeping town, its button picture blue instead of teal; the invented participant counts are gone from the cohort cards under it.
 - 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
@@ -43,3 +42,4 @@
 - 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`; Settings also shows Codex and VS Code. MCP answers in the client’s protocol version.
 - 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
 - 2026-12-29: Boards: "Not now" until a day, exam days on labels, plan missed cards again, pull a length in Week, Look back, more filters, redo, steps into cards. Finished columns stand latest first. Phones carry the + to a place, change many cards. Readers of shared boards get Week, Table, Filter.
+- 2026-12-30: Cohort management pages redone: lessons dragged by mouse or finger, several at once, with undo; the way through and eight weeks on the overview; one-click ratings; details written in place; person cards. See `src/modules/cohort/MEMORY.md`.

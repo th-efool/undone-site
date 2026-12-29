@@ -45,7 +45,7 @@ export function YourAi() {
   const can = new Set(mine.flatMap((key) => key.live!.can));
   return (
     <>
-      <Top title="Your AI" line="Let Claude, Codex, Antigravity, Cursor or any other AI tool do the long work. You see every change here and can take it back. It never publishes, archives, deletes or hands over by itself: it asks you." />
+      <Top title="Your AI" line="Let Claude, Codex, Cursor or another AI tool do the long work. You can take every change back, and it asks before anything big." />
       <Requests all={asked} />
       {!keys.data ? <Waiting of={keys} /> : !keys.data.allowed ? (
         <section className={styles.box}><h2>Comes with a paid plan</h2><p className={styles.quiet}>Your AI connects with a key, and keys are part of Pro and above. Everything it can do, you can also do by hand on these pages.</p><Link className={styles.button} href="/settings/plans">See the plans</Link></section>

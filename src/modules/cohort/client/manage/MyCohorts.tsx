@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { BookOpen, Eye, Plus, Search, UsersRound } from 'lucide-react';
 import { managePath, ROLE_NAMES, STATUS_NAMES, type CohortLine } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { useMine } from './ManageFrame';
-import { Cover, Empty, Top, Waiting } from './parts';
+import { Cover, Dots, Empty, Top, Waiting } from './parts';
 import styles from './Manage.module.css';
 
 /** Every cohort I run: what waits for me first. */
@@ -32,6 +33,7 @@ export function MyCohorts({ initial }: { initial?: CohortLine[] }) {
 
 function Card({ cohort }: { cohort: CohortLine }) {
   const { status, joined, learning, waiting } = cohort;
+  const router = useRouter();
   return (
     <li className={styles.card} data-status={status}>
       <Cover pictures={cohort.pictures} painted={cohort.painted} />
@@ -40,6 +42,11 @@ function Card({ cohort }: { cohort: CohortLine }) {
         <p>{joined ? `${plural(joined, 'learner')}${learning ? `, ${learning} this week` : ''}` : 'No learners yet'}{cohort.role !== 'owner' && ` · ${ROLE_NAMES[cohort.role]}`}</p>
         {waiting ? <Link className={styles.waits} href={cohort.waitingTo!}>{waiting}</Link> : <small className={styles.status} data-status={status}>{STATUS_NAMES[status]}</small>}
       </div>
+      <Dots label={cohort.title} items={[
+        { label: 'Lessons', icon: BookOpen, onPick: () => router.push(managePath(cohort.id, 'lessons')) },
+        { label: 'People', icon: UsersRound, onPick: () => router.push(managePath(cohort.id, 'people')) },
+        (status === 'live' || status === 'private') && { label: 'See it as a member', icon: Eye, onPick: () => router.push(`/cohort/${encodeURIComponent(cohort.id)}/overview`) },
+      ]} />
     </li>
   );
 }

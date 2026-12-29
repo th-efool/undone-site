@@ -27,11 +27,11 @@ export function NameSheet({ title, value, onSave, onClose }: { title: string; va
 
 const TITLES: Record<AddOp['do'], string> = { 'add-reading': 'Something to read', 'add-video': 'A YouTube video', 'add-from-studio': 'From one of my drafts' };
 /** A new lesson, into the draft. */
-export function AddSheet({ how, seasonId, seasons, onAdd, onClose }: { how: AddOp['do']; seasonId: string; seasons: Outline; onAdd: (op: AddOp) => Promise<boolean>; onClose: () => void }) {
+export function AddSheet({ how, seasonId, address = '', seasons, onAdd, onClose }: { how: AddOp['do']; seasonId: string; /** Of a video that was pasted. */ address?: string; seasons: Outline; onAdd: (op: AddOp) => Promise<boolean>; onClose: () => void }) {
   const [season, setSeason] = useState(seasonId);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(address);
   const [from, setFrom] = useState('0:00');
   const [to, setTo] = useState('');
   const [draft, setDraft] = useState<StudioDraft | null>(null);
