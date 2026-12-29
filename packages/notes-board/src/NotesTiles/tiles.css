@@ -21,7 +21,17 @@
 .ut-tile { position: absolute; overflow: hidden; background: var(--bg); color: var(--fg); }
 .ut-tile.sel { outline: 2.5px solid var(--ink); outline-offset: 0; z-index: 5; }
 .ut-tile.drag { z-index: 9; opacity: 0.92; }
-.ut-fil { position: absolute; pointer-events: none; }
+.ut-tile.rim::after { content: ''; position: absolute; inset: 7px; border: 1.5px dashed currentColor; border-radius: 13px; opacity: 0.5; pointer-events: none; }
+.ut-tile.loose { outline: 2px dashed var(--ink); outline-offset: 3px; z-index: 9; cursor: grab; transform: scale(0.96) rotate(-0.8deg); animation: ut-unstick 0.34s ease-out; }
+.ut-tile.loose * { cursor: grab; }
+.ut-tile.loose.drag, .ut-tile.loose.drag * { cursor: grabbing; }
+.ut-tile.land { animation: 0.24s ease-out; z-index: 4; }
+.ut-tile.land.level { animation-name: ut-land-level; }
+.ut-tile.land.upright { animation-name: ut-land-upright; }
+@keyframes ut-unstick { 0% { transform: none; } 30% { transform: scale(1.02) rotate(1.4deg); } 60% { transform: scale(0.95) rotate(-1.8deg); } }
+@keyframes ut-land-level { 40% { transform: scaleX(0.96); } 75% { transform: scaleX(1.012); } }
+@keyframes ut-land-upright { 40% { transform: scaleY(0.92); } 75% { transform: scaleY(1.02); } }
+.ut-fil { position: absolute; pointer-events: none; overflow: visible; }
 .ut-doc { padding: 18px 22px; overflow-wrap: anywhere; outline: 0; min-height: 60px; user-select: none; -webkit-user-select: none; color: inherit; }
 .ut-doc[contenteditable='true'], .ut-fld[contenteditable] { user-select: text; -webkit-user-select: text; cursor: text; }
 .ut-doc > * { margin: 0 0 8px; }
@@ -97,7 +107,7 @@
 .ut-links text { font: 700 14px/1 var(--font-manrope, Manrope), Manrope, sans-serif; fill: var(--ink, #241326); stroke: var(--mist, #d3e2e1); stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; pointer-events: auto; }
 .far .ut-links text { display: none; }
 .ut-tile { transition: opacity 0.15s; }
-.ut-world.linked .ut-tile:not(.kin, .sel, .drag) { opacity: 0.45; }
+.ut-world.linked :is(.ut-tile:not(.kin, .sel, .drag), .ut-fil:not(.kin)) { opacity: 0.45; }
 .ut-tile.target { outline: 3px solid var(--ink); }
 .ut-stage.linking .ut-tile { cursor: pointer; }
 .ut-stage.linking .ut-tile:hover { outline: 3px solid var(--ink); }
@@ -267,7 +277,8 @@
 .ut-ghost i { display: flex; padding: 6px; border-radius: 50%; background: var(--ink); color: #fff; }
 .ut-world.ease .ut-tile { transition: left 0.18s ease-out, top 0.18s ease-out, border-radius 0.18s ease-out; }
 .ut-world.ease .ut-fil { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .ut-world.ease .ut-tile { transition: none; } }
+.ut-world.ease .ut-tile.drag { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ut-world.ease .ut-tile { transition: none; } .ut-tile:is(.loose, .land) { animation: none; } }
 .ut-edge { position: absolute; background: var(--ink); border-radius: 4px; display: none; z-index: 18; pointer-events: none; }
 .ut-edge.dash { background: none; border-radius: 0; border: 0 dashed var(--ink); }
 .ut-edge.dash.over { border-top-width: 2px; }

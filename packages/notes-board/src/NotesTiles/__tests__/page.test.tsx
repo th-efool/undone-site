@@ -108,6 +108,64 @@ describe('a page of tiles', () => {
       expect(page.spots()[1]).toEqual([300, 200]);
     });
 
+    it('pulls one note out after two quick presses inside its edge, and not on a plain drag', () => {
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }), text('c', { p: { id: 'b', s: 'r', o: 0 } }));
+      const b = () => page.container.querySelector('[data-id="b"]') as HTMLElement;
+      const drag = (x: number, y: number, by: number) => {
+        page.mouse('pointerdown', x, y, b());
+        page.mouse('pointermove', x, y + by / 2, window);
+        page.mouse('pointermove', x, y + by, window);
+      };
+      const drop = (x: number, y: number) => page.mouse('pointerup', x, y, window);
+      // A plain drag from the edge takes the whole shape along.
+      drag(450, 10, 304);
+      drop(450, 314);
+      expect(page.spots()).toEqual([[0, 304], [300, 304], [600, 304]]);
+      // Two presses in the middle change nothing.
+      for (let n = 0; n < 2; n += 1) { page.mouse('pointerdown', 450, 354, b()); drop(450, 354); }
+      expect(b().classList.contains('loose')).toBe(false);
+      // Two on the edge unstick it; Esc sticks it back, also while it is dragged.
+      const twice = () => { page.mouse('pointerdown', 450, 314, b()); drop(450, 314); page.mouse('pointerdown', 450, 314, b()); drop(450, 314); };
+      twice();
+      expect(b().classList.contains('loose')).toBe(true);
+      expect(page.spots()).toEqual([[0, 304], [300, 304], [600, 304]]);
+      drag(450, 354, 400);
+      expect(page.spots()).toEqual([[0, 304], [300, 704], [300, 304]]);
+      b().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      drop(450, 754);
+      expect(page.spots()).toEqual([[0, 304], [300, 304], [600, 304]]);
+      twice();
+      drag(450, 354, 400);
+      drop(450, 754);
+      // The two it stood between close up.
+      expect(page.spots()).toEqual([[0, 304], [304, 704], [300, 304]]);
+      expect(b().classList.contains('loose')).toBe(false);
+    });
+
+    it('lines its side up with the note it is stacked on while its width changes', () => {
+      const page = open(text('a'), text('b', { w: 200, p: { id: 'a', s: 'b', o: 0 } }));
+      const b = page.container.querySelector('[data-id="b"]') as HTMLElement;
+      page.press(150, 150);
+      page.mouse('pointerdown', 150, 150, b);
+      page.mouse('pointerup', 150, 150, window);
+      page.mouse('pointerdown', 200, 150, page.el('size'));
+      page.mouse('pointermove', 250, 150, window);
+      expect(b.style.width).toBe('240px');
+      page.mouse('pointermove', 291, 150, window);
+      expect(b.style.width).toBe('300px');
+      page.mouse('pointerup', 291, 150, window);
+    });
+
+    it('widens a shorter note where it is stuck on, and not when the sides match', () => {
+      const flares = (page: ReturnType<typeof open>) => [...page.container.querySelectorAll('.ut-fil path')].map((path) => path.getAttribute('fill'));
+      expect(flares(open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } })))).toHaveLength(0);
+      cleanup();
+      vi.restoreAllMocks();
+      const page = open(text('a'), text('b', { tone: 2, p: { id: 'a', s: 'r', o: 60 } }));
+      const [one, two] = flares(page);
+      expect(one).not.toBe(two); // Each in the colour of the note that ends there.
+    });
+
     it('adds between two joined notes, and closes up when that one goes', async () => {
       const page = open(text('a'), text('b', { y: 100, p: { id: 'a', s: 'b', o: 0 } }));
       await page.rest(150, 100);
