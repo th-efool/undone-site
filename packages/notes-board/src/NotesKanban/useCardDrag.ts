@@ -86,7 +86,7 @@ export function useCardDrag(options: Options) {
     let edgeSince = 0;
 
     // Cache card vertical midpoints (offsetTop + offsetHeight / 2) per list element on lift.
-    const cachedLists = new WeakMap<HTMLElement, { id: string; mid: number }[]>();
+    const cachedLists = new WeakMap<HTMLElement, { at: number; mids: { id: string; mid: number }[] }>();
 
     const selected = optionsRef.current.selectedIds;
     const ids = selected && selected.has(id) && selected.size > 1 ? [...selected] : [id];
@@ -94,19 +94,21 @@ export function useCardDrag(options: Options) {
 
     const readListMids = (list: HTMLElement) => {
       let cached = cachedLists.get(list);
-      if (!cached) {
-        cached = [];
+      // Cards far down a long list only get their real height once they scroll near.
+      if (!cached || Math.abs(list.scrollTop - cached.at) > 200) {
+        const mids: { id: string; mid: number }[] = [];
         const nodes = list.querySelectorAll<HTMLElement>('[data-card]');
         for (let i = 0; i < nodes.length; i += 1) {
           const node = nodes[i]!;
           const cid = node.dataset.card!;
           if (!liftedSet.has(cid)) {
-            cached.push({ id: cid, mid: node.offsetTop + node.offsetHeight / 2 });
+            mids.push({ id: cid, mid: node.offsetTop + node.offsetHeight / 2 });
           }
         }
+        cached = { at: list.scrollTop, mids };
         cachedLists.set(list, cached);
       }
-      return cached;
+      return cached.mids;
     };
 
     const aim = (column: string, before: string | null, lane?: string) => {

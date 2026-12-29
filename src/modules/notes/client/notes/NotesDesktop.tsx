@@ -135,7 +135,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   }, [trashed]);
 
   useNotesKeyboardShortcuts({
-    canvasOpen: isCanvas,
+    ownKeys: isCanvas || note?.contentType === 'kanban',
     onNewNote: () => create('canvas'),
     onNewNotebook: () => create('notebook'),
     onShare: () => note && !note.archived && setSharing(note.id),

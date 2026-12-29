@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import '@/packages/notes-board/dist/kanban.css';
 import { NotesKanban } from '@undone/notes-board/kanban';
 import { tasksStorageAdapter } from '@/src/client/repositories/tasksStorageAdapter';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import { pictureIn } from '../../../shared/sharing';
 import { downloadIcs, googleLink, outlookLink, toIcs } from '../tasks/calendar';
-import { focusTimer, leftOf, useCountdown, useFocus, type Focus } from '../tasks/focusTimer';
+import { focusTimer, takeSpent, useCountdown, useFocus, type Focus } from '../tasks/focusTimer';
 import { boardCardTaskId, boardTaskTicks, cardToUnifiedTask, syncBoardTasks } from '../tasks/boardTasks';
 
 function FocusCountdownBridge({
@@ -50,65 +50,31 @@ export default function KanbanEditorWrapper({
   const columns = note?.kanbanColumns ?? [];
   const cards = note?.kanbanCards ?? [];
 
-  // Track active focus session on a card of this board so elapsed focus time is added to `spentMinutes`.
   const prefix = `page:${noteId}:card:`;
   const activeFocusCardId =
     focus && focus.taskId.startsWith(prefix) ? focus.taskId.slice(prefix.length) : null;
 
-  const sessionRef = useRef<{
-    cardId: string;
-    totalMs: number;
-    lastLeftMs: number;
-  } | null>(null);
-
+  // Time worked on a card, here or while another page was open, is added to it.
   useEffect(() => {
-    if (isReadOnly) return;
-    if (focus && activeFocusCardId) {
-      const currentLeft = leftOf(focus);
-      if (!sessionRef.current || sessionRef.current.cardId !== activeFocusCardId) {
-        sessionRef.current = {
-          cardId: activeFocusCardId,
-          totalMs: focus.total,
-          lastLeftMs: currentLeft,
-        };
-      } else {
-        sessionRef.current.lastLeftMs = currentLeft;
-      }
-      return;
-    }
-
-    // Focus ended or switched away from this board's card: credit elapsed minutes to `spentMinutes`.
-    const ended = sessionRef.current;
-    if (!ended) return;
-    sessionRef.current = null;
-    const elapsedMs = Math.max(0, ended.totalMs - ended.lastLeftMs);
-    const addedMinutes = Math.round(elapsedMs / 60_000);
-    if (addedMinutes < 1) return;
-
-    const latestNote = notes?.state?.notes?.find((n: any) => n.id === noteId);
-    const latestCards = Array.isArray(latestNote?.kanbanCards) ? latestNote.kanbanCards : [];
-    const target = latestCards.find((c: any) => String(c.id) === ended.cardId);
-    if (!target) return;
-
+    if (isReadOnly || !note) return;
+    const minutes = takeSpent(noteId);
+    if (!minutes.size) return;
+    const now = new Date().toISOString();
     notes?.actions?.patchNote?.(noteId, {
-      kanbanCards: latestCards.map((c: any) =>
-        String(c.id) === ended.cardId
-          ? { ...c, spentMinutes: (c.spentMinutes ?? 0) + addedMinutes, updatedAt: new Date().toISOString() }
-          : c,
-      ),
+      kanbanCards: cards.map((card: any) => {
+        const worked = minutes.get(String(card.id));
+        if (!worked) return card;
+        return {
+          ...card,
+          spentMinutes: (card.spentMinutes ?? 0) + worked,
+          updatedAt: now,
+          history: [...(card.history ?? []), { text: `Worked ${worked}m`, at: now }].slice(-50),
+        };
+      }),
     });
-  }, [focus, activeFocusCardId, isReadOnly, noteId, notes]);
-
-  // Keep sessionRef.lastLeftMs fresh every second while running so stopping mid-round records real time spent.
-  useEffect(() => {
-    if (!focus || !activeFocusCardId) return;
-    const id = setInterval(() => {
-      if (sessionRef.current && sessionRef.current.cardId === activeFocusCardId) {
-        sessionRef.current.lastLeftMs = leftOf(focus);
-      }
-    }, 1000);
-    return () => clearInterval(id);
-  }, [focus, activeFocusCardId]);
+    // The rest is read as it is when the timer ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, isReadOnly, Boolean(note), noteId]);
 
   // Sync dated/planned cards to unified TasksPanel
   useEffect(() => {

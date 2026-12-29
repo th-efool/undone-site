@@ -234,11 +234,64 @@ export function moveColumnTo(columns: Column[], id: string, targetId: string | n
   return next.every((c, i) => c.id === columns[i]?.id) ? columns : next;
 }
 
-/** Puts removed items back where they were, around anything added since. */
-export function restore<T>(list: T[], removed: { item: T; index: number }[]): T[] {
-  const next = [...list];
-  removed.forEach(({ item, index }) => next.splice(Math.min(index, next.length), 0, item));
-  return next;
+export interface BoardState {
+  columns: Column[];
+  cards: Card[];
+  board: BoardMeta;
+}
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Takes back the fields one step changed. A field that was changed again since keeps its newer value. */
+function revertFields<T extends object>(now: T, before: T, after: T): T {
+  if (before === after) return now;
+  const next = { ...now } as Record<string, unknown>;
+  const [was, became] = [before, after] as Record<string, unknown>[];
+  let changed = false;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (same(was![key], became![key]) || !same(next[key], became![key])) continue;
+    if (was![key] === undefined) delete next[key];
+    else next[key] = was![key];
+    changed = true;
+  }
+  return changed ? (next as T) : now;
+}
+
+function revertList<T extends { id: string | number }>(now: T[], before: T[], after: T[]): T[] {
+  if (before === after) return now;
+  const was = new Map(before.map((item) => [String(item.id), item]));
+  const became = new Map(after.map((item) => [String(item.id), item]));
+  const next = now
+    .filter(({ id }) => was.has(String(id)) || !became.has(String(id)))
+    .map((item) => {
+      const [old, made] = [was.get(String(item.id)), became.get(String(item.id))];
+      return old && made ? revertFields(item, old, made) : item;
+    });
+  const here = new Set(next.map(({ id }) => String(id)));
+  before.forEach((item, index) => {
+    if (became.has(String(item.id)) || here.has(String(item.id))) return;
+    next.splice(Math.min(index, next.length), 0, item);
+    here.add(String(item.id));
+  });
+  const order = (list: T[], other: Map<string, T>) =>
+    list.flatMap(({ id }) => (other.has(String(id)) ? [String(id)] : []));
+  if (same(order(before, became), order(after, was))) return next;
+  const byId = new Map(next.map((item) => [String(item.id), item]));
+  const inOldOrder = before.flatMap(({ id }) => byId.get(String(id)) ?? []);
+  let at = 0;
+  return next.map((item) => (was.has(String(item.id)) ? inOldOrder[at++]! : item));
+}
+
+/** The board as it is now, without the step that led from `before` to `after`. Edits made since are kept. */
+export function revertStep(now: BoardState, before: BoardState, after: BoardState): BoardState {
+  const columns = revertList(now.columns, before.columns, after.columns);
+  const known = new Set(columns.map(({ id }) => id));
+  const fallback = columns[0]?.id;
+  let cards = revertList(now.cards, before.cards, after.cards);
+  if (fallback !== undefined && cards.some((card) => !known.has(card.column))) {
+    cards = cards.map((card) => (known.has(card.column) ? card : { ...card, column: fallback }));
+  }
+  return { columns, cards, board: revertFields(now.board, before.board, after.board) };
 }
 
 /** The day a card is due as `YYYY-MM-DD`, or an empty string. */

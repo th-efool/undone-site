@@ -11,6 +11,19 @@ import {
 import { animate, reducedMotion, vibrate } from './motion';
 import styles from './NotesKanban.module.css';
 
+/** The sheet that is on its way out, so one opened from it takes over its back step instead of adding another. */
+let leaving: string | null = null;
+let goingBack = false;
+
+const backStep = () =>
+  (window.history.state as { kanbanSheet?: string } | null)?.kanbanSheet;
+
+function goBack() {
+  goingBack = true;
+  window.addEventListener('popstate', () => { goingBack = false; }, { once: true });
+  window.history.back();
+}
+
 interface SheetProps {
   label: string;
   phone: boolean;
@@ -35,6 +48,8 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
   const historyTokenRef = useRef<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [detent, setDetent] = useState<'half' | 'full'>(initialDetent);
   const detentRef = useRef(detent);
   detentRef.current = detent;
@@ -73,21 +88,29 @@ export function Sheet({
     if (!hasNotesHistory) return;
 
     const token = `ks_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    historyTokenRef.current = token;
-    window.history.pushState({ ...window.history.state, kanbanSheet: token }, '');
+    let entered = false;
+    const enter = () => {
+      const state = { ...window.history.state, kanbanSheet: token };
+      if (leaving && backStep() === leaving) window.history.replaceState(state, '');
+      else window.history.pushState(state, '');
+      historyTokenRef.current = token;
+      entered = true;
+    };
+    if (goingBack) window.addEventListener('popstate', enter, { once: true });
+    else enter();
 
     const onPopState = () => {
-      if (window.history.state?.kanbanSheet !== token && !closing.current) {
-        historyTokenRef.current = null;
-        closing.current = true;
-        onClose();
-      }
+      if (!entered || backStep() === token || closing.current) return;
+      historyTokenRef.current = null;
+      closing.current = true;
+      onCloseRef.current();
     };
     window.addEventListener('popstate', onPopState);
     return () => {
+      window.removeEventListener('popstate', enter);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [onClose, phone]);
+  }, [phone]);
 
   // Keep sheet above the virtual keyboard and ensure the focused field is never covered.
   useLayoutEffect(() => {
@@ -140,6 +163,7 @@ export function Sheet({
     async (releaseVelocityPxPerMs = 0) => {
       if (closing.current) return;
       closing.current = true;
+      leaving = historyTokenRef.current;
       const dialog = ref.current;
       if (dialog) {
         dialog.dataset.closing = '';
@@ -160,12 +184,11 @@ export function Sheet({
       }
       const token = historyTokenRef.current;
       historyTokenRef.current = null;
-      onClose();
-      if (token && typeof window !== 'undefined' && window.history.state?.kanbanSheet === token) {
-        window.history.back();
-      }
+      onCloseRef.current();
+      if (leaving === token) leaving = null;
+      if (token && backStep() === token) goBack();
     },
-    [onClose, phone],
+    [phone],
   );
 
   const snapToDetent = useCallback(

@@ -42,6 +42,42 @@ function set(next: Focus | null) {
   listeners.forEach((tell) => tell());
 }
 
+const SPENT_KEY = 'undone_card_time_v1';
+const isCard = (taskId: string) => /^page:.+:card:/.test(taskId);
+
+const spent = (): Record<string, number> => {
+  try {
+    return (JSON.parse(localStorage.getItem(SPENT_KEY) ?? '{}') as Record<string, number> | null) ?? {};
+  } catch {
+    return {};
+  }
+};
+const keepSpent = (all: Record<string, number>) => {
+  try {
+    if (Object.keys(all).length) localStorage.setItem(SPENT_KEY, JSON.stringify(all));
+    else localStorage.removeItem(SPENT_KEY);
+  } catch { /* The time is then not counted. */ }
+};
+
+/** Time worked on a board card waits here until its board is open to take it, so leaving the board loses none. */
+function countSpent(focus: Focus | null) {
+  if (!focus || !isCard(focus.taskId)) return;
+  const all = spent();
+  all[focus.taskId] = (all[focus.taskId] ?? 0) + focus.total - leftOf(focus);
+  keepSpent(all);
+}
+
+/** Minutes worked on this board's cards since it was last asked, by card. */
+export function takeSpent(noteId: string): Map<string, number> {
+  const start = `page:${noteId}:card:`;
+  const all = spent();
+  const mine = Object.entries(all).filter(([id]) => id.startsWith(start));
+  if (!mine.length) return new Map();
+  mine.forEach(([id]) => delete all[id]);
+  keepSpent(all);
+  return new Map(mine.map(([id, ms]): [string, number] => [id.slice(start.length), Math.round(ms / 60_000)]).filter(([, minutes]) => minutes > 0));
+}
+
 export const leftOf = (focus: Focus, now = Date.now()) => Math.max(0, focus.endsAt === null ? focus.left : focus.endsAt - now);
 
 function plan() {
@@ -56,6 +92,7 @@ function finish() {
   if (leftOf(focus) > 250) return plan();
   // Another tab may have counted it already.
   const first = stored()?.endsAt === focus.endsAt;
+  if (first) countSpent(focus);
   set(null);
   if (!first) return;
   const task = tasksStorageAdapter.getTasks().find(({ id }) => id === focus.taskId);
@@ -87,6 +124,7 @@ function chime() {
 export const focusTimer = {
   /** The length of the task, or a focus round as set in the study rooms. */
   start(task: UnifiedTask) {
+    countSpent(read());
     const minutes = lengthOf(task) ?? pomodoroStorageAdapter.getPomodoroData().settings.focusMinutes;
     const total = minutes * 60_000;
     // Browsers only allow sound and notifications that a press asked for.
@@ -103,7 +141,10 @@ export const focusTimer = {
     const left = leftOf(focus);
     set({ ...focus, left, endsAt: focus.endsAt === null ? Date.now() + left : null });
   },
-  stop: () => set(null),
+  stop() {
+    countSpent(read());
+    set(null);
+  },
 };
 
 const subscribe = (tell: () => void) => {

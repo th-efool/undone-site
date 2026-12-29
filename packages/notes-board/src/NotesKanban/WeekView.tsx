@@ -12,6 +12,8 @@ import { ChevronLeft, ChevronRight, ChevronUp, Clock, Plus, X } from 'lucide-rea
 import {
   DEFAULT_DAY_LIMIT_MINUTES,
   columnHue,
+  dueDay,
+  formatDue,
   formatLength,
   hueStyle,
   isFinishingColumn,
@@ -39,7 +41,7 @@ export function parsePlannedAt(plannedAt?: string): { day: string; hourFloat: nu
   if (!Number.isFinite(hh)) return { day, hourFloat: 9 };
   return {
     day,
-    hourFloat: Math.max(START_HOUR, Math.min(END_HOUR - 0.5, (hh ?? 9) + ((mm ?? 0) / 60))),
+    hourFloat: (hh ?? 9) + (mm ?? 0) / 60,
   };
 }
 
@@ -57,6 +59,47 @@ export function buildPlannedIso(day: string, hourFloat: number): string {
   const mm = Math.round((clamped - hh) * 60);
   return `${day}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
+
+/** Where a card sits on the day: early and late ones stay at the edge they are past. */
+const topOf = (hourFloat: number) =>
+  (Math.max(START_HOUR, Math.min(END_HOUR - 0.5, hourFloat)) - START_HOUR) * HOUR_PX;
+
+interface PlannedCard {
+  card: Card;
+  hourFloat: number;
+  /** Cards at the same time share the width of the day. */
+  left: number;
+  width: number;
+}
+
+export function placeSideBySide(events: { card: Card; hourFloat: number }[]): PlannedCard[] {
+  const placed: PlannedCard[] = [];
+  let group: { event: { card: Card; hourFloat: number }; lane: number }[] = [];
+  let ends: number[] = [];
+  const close = () => {
+    for (const { event, lane } of group) {
+      placed.push({ ...event, left: lane / ends.length, width: 1 / ends.length });
+    }
+    group = [];
+    ends = [];
+  };
+  for (const event of [...events].sort((a, b) => a.hourFloat - b.hourFloat)) {
+    const start = topOf(event.hourFloat);
+    if (ends.length && Math.max(...ends) <= start) close();
+    let lane = ends.findIndex((end) => end <= start);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = start + Math.max(26, ((event.card.minutes || 30) / 60) * HOUR_PX);
+    group.push({ event, lane });
+  }
+  close();
+  return placed;
+}
+
+const sideBySide = ({ left, width }: PlannedCard): CSSProperties => ({
+  left: `calc(3px + ${left} * (100% - 6px))`,
+  right: 'auto',
+  width: `calc(${width} * (100% - 6px) - ${width < 1 ? 2 : 0}px)`,
+});
 
 interface WeekViewProps {
   cards: Card[];
@@ -122,17 +165,15 @@ export function WeekView({
   );
 
   const plannedByDay = useMemo(() => {
-    const map = new Map<string, Array<{ card: Card; hourFloat: number }>>();
+    const map = new Map<string, PlannedCard[]>();
     for (const c of openCards) {
       const parsed = parsePlannedAt(c.plannedAt);
       if (!parsed) continue;
       const list = map.get(parsed.day) ?? [];
-      list.push({ card: c, hourFloat: parsed.hourFloat });
+      list.push({ card: c, hourFloat: parsed.hourFloat, left: 0, width: 1 });
       map.set(parsed.day, list);
     }
-    for (const list of map.values()) {
-      list.sort((a, b) => a.hourFloat - b.hourFloat);
-    }
+    for (const [day, list] of map) map.set(day, placeSideBySide(list));
     return map;
   }, [openCards]);
 
@@ -236,7 +277,14 @@ export function WeekView({
         raf = requestAnimationFrame(tick);
       };
 
+      // Once a card is held, moving it must not scroll the page under it.
+      const keepPage = (e: Event) => {
+        if (ghost) e.preventDefault();
+      };
+
       const cleanupListeners = () => {
+        window.removeEventListener('touchmove', keepPage);
+        window.removeEventListener('contextmenu', keepPage);
         clearTimeout(hold);
         cancelAnimationFrame(raf);
         window.removeEventListener('pointermove', onMove);
@@ -287,6 +335,8 @@ export function WeekView({
       };
 
       const hold = touch ? setTimeout(lift, 240) : undefined;
+      window.addEventListener('touchmove', keepPage, { passive: false });
+      window.addEventListener('contextmenu', keepPage);
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onCancel);
@@ -457,9 +507,10 @@ export function WeekView({
                     }}
                   />
                 )}
-              {dayEvents.map(({ card, hourFloat }) => {
+              {dayEvents.map((event) => {
+                const { card, hourFloat } = event;
                 const durMins = card.minutes || 30;
-                const top = (hourFloat - START_HOUR) * HOUR_PX;
+                const top = topOf(hourFloat);
                 const height = Math.max(32, (durMins / 60) * HOUR_PX);
                 return (
                   <div
@@ -468,6 +519,7 @@ export function WeekView({
                     className={styles.planEvent}
                     style={{
                       ...(hueStyle(cardHue(card)) as CSSProperties),
+                      ...sideBySide(event),
                       top,
                       height,
                     }}
@@ -597,7 +649,7 @@ export function WeekView({
           <p>
             {isReadOnly
               ? `${unplannedCards.length} unplanned`
-              : 'Drag a card onto a time, or click one to pick a slot.'}
+              : 'Drag a card onto a time, or click it and then a time.'}
           </p>
         </div>
         <div className={styles.trayCards}>
@@ -638,7 +690,7 @@ export function WeekView({
                           <Clock size={11} aria-hidden="true" /> {formatLength(card.minutes)}
                         </span>
                       ) : null}
-                      {card.dueDate ? <span>Due {card.dueDate.slice(5)}</span> : null}
+                      {dueDay(card) ? <span>Due {formatDue(dueDay(card))?.label}</span> : null}
                     </span>
                   </button>
                 </div>
@@ -676,7 +728,7 @@ export function WeekView({
           </button>
           {pickedTrayCardId !== null && (
             <span className={styles.weekPickHint}>
-              Click any day & time below to place the picked card
+              Now click a time to plan it
               <button type="button" onClick={() => setPickedTrayCardId(null)}>
                 Cancel
               </button>
@@ -687,7 +739,7 @@ export function WeekView({
             <button
               type="button"
               className={styles.barBtn}
-              title="Click to change daily planned hours limit"
+              title="Days with more than this turn red. Click to change."
               onClick={cycleDayLimit}
             >
               <Clock size={14} aria-hidden="true" />
@@ -762,9 +814,10 @@ export function WeekView({
                     }}
                   />
                 )}
-                {events.map(({ card, hourFloat }) => {
+                {events.map((event) => {
+                  const { card, hourFloat } = event;
                   const durMins = card.minutes || 30;
-                  const top = (hourFloat - START_HOUR) * HOUR_PX;
+                  const top = topOf(hourFloat);
                   const height = Math.max(26, (durMins / 60) * HOUR_PX);
                   return (
                     <div
@@ -773,6 +826,7 @@ export function WeekView({
                       className={styles.planEvent}
                       style={{
                         ...(hueStyle(cardHue(card)) as CSSProperties),
+                        ...sideBySide(event),
                         top,
                         height,
                       }}

@@ -94,11 +94,12 @@ import {
   moveColumnTo,
   newId,
   parseIsoDay,
-  restore,
+  revertStep,
   sortCardsInColumn,
   toIsoDay,
   type BoardLabel,
   type BoardMeta,
+  type BoardState,
   type Card,
   type CardId,
   type Column,
@@ -122,6 +123,7 @@ export interface KanbanHost {
 const TOAST_MS = 6500;
 const PANEL_SPACE = 432;
 const MAX_UNDO = 40;
+const TYPING_GAP_MS = 2000;
 const PREFS_PREFIX = 'undone_kanban_prefs_v1:';
 
 type DueFilter = '' | 'late' | 'week' | 'none';
@@ -157,11 +159,13 @@ function loadPrefs(noteId: string): BrowserPrefs {
   return { view: 'board', lane: '', display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
 }
 
-interface Snapshot {
-  columns: Column[];
-  cards: Card[];
-  board: BoardMeta;
+interface UndoStep {
+  before: BoardState;
+  after: BoardState;
   label: string;
+  /** Typing in one field is one step, not one per letter. */
+  key?: string;
+  at: number;
 }
 
 interface Toast {
@@ -243,7 +247,7 @@ export function NotesKanban({
   noteIdRef.current = noteId;
   patchNoteRef.current = notes?.actions?.patchNote;
 
-  const undoStackRef = useRef<Snapshot[]>([]);
+  const undoStackRef = useRef<UndoStep[]>([]);
   const [canUndo, setCanUndo] = useState(false);
 
   const lastAppliedRef = useRef<{ columns: unknown; cards: unknown; board: unknown }>({
@@ -257,18 +261,29 @@ export function NotesKanban({
     (
       patch: { kanbanColumns?: Column[]; kanbanCards?: Card[]; kanbanBoard?: BoardMeta },
       undoLabel?: string,
+      undoKey?: string,
     ) => {
       if (undoLabel) {
-        undoStackRef.current = [
-          ...undoStackRef.current.slice(-(MAX_UNDO - 1)),
-          {
-            columns: structuredClone(columnsRef.current),
-            cards: structuredClone(cardsRef.current),
-            board: structuredClone(boardRef.current),
-            label: undoLabel,
-          },
-        ];
+        const before = { columns: columnsRef.current, cards: cardsRef.current, board: boardRef.current };
+        const after = {
+          columns: patch.kanbanColumns ?? before.columns,
+          cards: patch.kanbanCards ?? before.cards,
+          board: patch.kanbanBoard ?? before.board,
+        };
+        const steps = undoStackRef.current;
+        const last = steps[steps.length - 1];
+        const at = Date.now();
+        if (undoKey && last?.key === undoKey && at - last.at < TYPING_GAP_MS) {
+          steps[steps.length - 1] = { ...last, after, at };
+        } else {
+          undoStackRef.current = [
+            ...steps.slice(-(MAX_UNDO - 1)),
+            { before, after, label: undoLabel, key: undoKey, at },
+          ];
+        }
         setCanUndo(true);
+        // An older "Undo" would now take back this change instead of its own.
+        setToast((shownToast) => (shownToast?.action === 'Undo' ? null : shownToast));
       }
       const outPatch: Record<string, unknown> = {};
       if (patch.kanbanColumns) {
@@ -411,23 +426,26 @@ export function NotesKanban({
   const hasActiveFilter = Boolean(prefs.query.trim() || prefs.dueFilter || prefs.labelFilter.length > 0);
 
   const undo = useCallback(() => {
-    const snap = undoStackRef.current.pop();
+    const step = undoStackRef.current.pop();
     setCanUndo(undoStackRef.current.length > 0);
-    if (!snap) {
+    if (!step) {
       setToast({ message: 'Nothing to undo' });
       return;
     }
+    const back = revertStep(
+      { columns: columnsRef.current, cards: cardsRef.current, board: boardRef.current },
+      step.before,
+      step.after,
+    );
     commit({
-      kanbanColumns: snap.columns,
-      kanbanCards: snap.cards,
-      ...(Object.keys(snap.board).length > 0 || Object.keys(boardRef.current).length > 0
-        ? { kanbanBoard: snap.board }
-        : {}),
+      ...(back.columns !== columnsRef.current ? { kanbanColumns: back.columns } : {}),
+      ...(back.cards !== cardsRef.current ? { kanbanCards: back.cards } : {}),
+      ...(back.board !== boardRef.current ? { kanbanBoard: back.board } : {}),
     });
-    if (openCard && !snap.cards.some((c) => c.id === openCard.id && !c.archivedAt)) {
+    if (openCard && !back.cards.some((c) => c.id === openCard.id && !c.archivedAt)) {
       setOpenCard(null);
     }
-    setToast({ message: `Undone: ${snap.label}` });
+    setToast({ message: `Undone: ${step.label}` });
   }, [commit, openCard]);
 
   const shown = columns[Math.min(visible, columns.length - 1)] ?? columns[0]!;
@@ -517,7 +535,8 @@ export function NotesKanban({
             : card,
         ),
       },
-      logMessage,
+      logMessage ?? `edited “${(cardsRef.current.find((c) => c.id === id)?.label || 'card').slice(0, 24)}”`,
+      logMessage ? undefined : `${id}:${Object.keys(changes).join()}`,
     );
   };
 
@@ -748,19 +767,14 @@ export function NotesKanban({
   );
 
   const deleteCard = (id: CardId) => {
-    const index = cardsRef.current.findIndex((card) => card.id === id);
-    const item = cardsRef.current[index];
+    const item = cardsRef.current.find((card) => card.id === id);
     if (!item) return;
     setOpenCard(null);
     commit(
       { kanbanCards: cardsRef.current.filter((card) => card.id !== id) },
       `deleted “${(item.label ?? 'card').slice(0, 24)}”`,
     );
-    setToast({
-      message: 'Card deleted',
-      action: 'Undo',
-      run: () => commit({ kanbanCards: restore(cardsRef.current, [{ item, index }]) }),
-    });
+    setToast({ message: 'Card deleted', action: 'Undo', run: undo });
   };
 
   const closeCard = () => {
@@ -882,7 +896,7 @@ export function NotesKanban({
         kanbanColumns: columnsRef.current.map((column) =>
           column.id === id ? { ...column, label } : column,
         ),
-      }),
+      }, 'renamed column', `${id}:name`),
     setHue: (id, hue) => {
       const col = columnsRef.current.find((c) => c.id === id);
       commit(
@@ -959,12 +973,9 @@ export function NotesKanban({
     },
     fold: (id, folded) => setColumnFolded(id, folded),
     remove: (id) => {
-      const index = columnsRef.current.findIndex((column) => column.id === id);
-      const column = columnsRef.current[index];
+      const column = columnsRef.current.find((item) => item.id === id);
       if (!column) return;
-      const lost = cardsRef.current.flatMap((item, at) =>
-        item.column === id ? [{ item, index: at }] : [],
-      );
+      const liveLost = cardsRef.current.filter((card) => card.column === id && !card.archivedAt).length;
       setOpenCard(null);
       commit(
         {
@@ -973,16 +984,11 @@ export function NotesKanban({
         },
         `deleted ${column.label}`,
       );
-      const liveLost = lost.filter((l) => !l.item.archivedAt).length;
       const and = liveLost ? ` and ${liveLost} card${liveLost > 1 ? 's' : ''}` : '';
       setToast({
         message: `Deleted ${column.label}${and}`,
         action: 'Undo',
-        run: () =>
-          commit({
-            kanbanColumns: restore(columnsRef.current, [{ item: column, index }]),
-            kanbanCards: restore(cardsRef.current, lost),
-          }),
+        run: undo,
       });
     },
   };
@@ -2034,7 +2040,6 @@ export function NotesKanban({
         <>
           {!isReadOnly && (
           <header className={styles.topBar}>
-            <h2 className={styles.boardTitle}>{note?.title || 'Untitled'}</h2>
             <div className={styles.seg} role="group" aria-label="Board view">
               <button
                 type="button"
@@ -2579,7 +2584,7 @@ export function NotesKanban({
         <LabelsModal
           labels={labels}
           onChange={(nextLabels) =>
-            commit({ kanbanBoard: { ...boardRef.current, labels: nextLabels } }, 'updated labels')
+            commit({ kanbanBoard: { ...boardRef.current, labels: nextLabels } }, 'updated labels', 'labels')
           }
           onDeleteLabel={(labelId) => {
             const removed = labels.find((l) => l.id === labelId);
@@ -2717,6 +2722,7 @@ export function NotesKanban({
             commit(
               { kanbanBoard: { ...boardRef.current, customFields: nextFields } },
               'updated custom fields',
+              'fields',
             )
           }
           onDeleteField={(fieldId) => {

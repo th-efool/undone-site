@@ -2206,7 +2206,6 @@ a.softActionBtn:hover {
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(36, 19, 38, 0.05);
   cursor: grab;
-  touch-action: none;
 }
 
 .trayCard[data-picked] {
@@ -2403,7 +2402,7 @@ a.softActionBtn:hover {
   font-size: 12.5px;
   line-height: 1.28;
   cursor: grab;
-  touch-action: none;
+  -webkit-touch-callout: none;
   box-shadow: 0 1px 3px rgba(36, 19, 38, 0.08);
 }
 
@@ -2692,6 +2691,10 @@ a.softActionBtn:hover {
   font-size: 13.5px;
   text-align: left;
   vertical-align: middle;
+}
+
+.boardTable td:not(:first-child) {
+  white-space: nowrap;
 }
 
 .boardTable th {
