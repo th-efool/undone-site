@@ -80,13 +80,15 @@ export async function revokeMcpKey(userId: string, keyId: string) {
 
 /** Leave to work on the one notes repository for up to an hour. Only to read it, unless the key may write notes. */
 export async function issueMcpGitHubLease(authHeader: string | null) {
-  return leaseForMcp(await authenticateMcpBearer(authHeader, 'notes:read'));
-}
-
-export async function leaseForMcp({ userId, scopes, entitlements }: Pick<Awaited<ReturnType<typeof authenticateMcpBearer>>, 'userId' | 'scopes' | 'entitlements'>) {
-  if (!(await countTry('mcp-lease', userId, entitlements.limits.mcpLeasesPerHour, 60))) {
+  const auth = await authenticateMcpBearer(authHeader, 'notes:read');
+  if (!(await countTry('mcp-lease', auth.userId, auth.entitlements.limits.mcpLeasesPerHour, 60))) {
     throw new McpAuthError('Hourly MCP lease limit reached.', 429, 'TIER_QUOTA_EXCEEDED');
   }
+  return leaseForMcp(auth);
+}
+
+/** The same for the hosted server, which counts its calls itself. */
+export async function leaseForMcp({ userId, scopes }: { userId: string; scopes: string[] }) {
   const conn = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } });
   if (!conn || conn.disconnectedAt) {
     throw new McpAuthError('Connect your private GitHub repository in /notes before using cloud MCP.', 400, 'GITHUB_NOT_CONNECTED');
