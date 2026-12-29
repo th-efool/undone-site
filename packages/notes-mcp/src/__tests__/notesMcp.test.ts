@@ -98,5 +98,10 @@ describe('@undone/notes-mcp', () => {
     expect(withAdapterRes?.error).toBeUndefined();
     expect(calls).toHaveLength(1);
     expect(calls[0].name).toBe('score_cohort_chunks');
+
+    // Tools for live cohorts are listed only with a key that can open them.
+    const names = async (live: boolean) => ((await handleJsonRpcMessage(storage, { jsonrpc: '2.0', id: 13, method: 'tools/list' }, { cohortAdapter: { live, callTool: async () => null } }))?.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
+    expect(await names(false)).not.toContain('score_cohort_pieces');
+    expect(await names(true)).toContain('score_cohort_pieces');
   });
 });

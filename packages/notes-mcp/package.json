@@ -1,6 +1,6 @@
 {
   "name": "@undone/notes-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-cost open-source MCP server for Undone Notes: organize notebooks, write Markdown, compose spatial @undone/canvas boards, manage Kanban & study tasks.",
   "license": "MIT",
   "type": "module",

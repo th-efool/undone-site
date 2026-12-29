@@ -7,6 +7,7 @@ import {
   COHORT_MCP_TOOLS,
   COHORT_TOOL_NAMES,
 } from '../cohort/tools.js';
+import { LIVE_COHORT_NEEDS, LIVE_COHORT_PROMPTS, LIVE_COHORT_TOOLS } from '../cohort/live.js';
 
 export interface JsonRpcRequest {
   jsonrpc?: string;
@@ -41,6 +42,8 @@ const PROMPTS = [
   },
   ...COHORT_MCP_PROMPTS,
 ];
+/** What a client shows of a prompt. */
+const listed = ({ name, description }: { name: string; description: string }) => ({ name, description });
 
 export interface JsonRpcServerOptions {
   cohortAdapter?: CohortMcpAdapter;
@@ -65,7 +68,7 @@ export async function handleJsonRpcMessage(
           result: {
             protocolVersion: '2024-11-05',
             capabilities: { tools: {}, resources: {}, prompts: {} },
-            serverInfo: { name: '@undone/notes-mcp', version: '0.1.0' },
+            serverInfo: { name: '@undone/notes-mcp', version: '0.2.0' },
           },
         };
       case 'ping':
@@ -75,13 +78,13 @@ export async function handleJsonRpcMessage(
           jsonrpc: '2.0',
           id,
           result: {
-            tools: options?.cohortAdapter ? [...MCP_TOOLS, ...COHORT_MCP_TOOLS] : [...MCP_TOOLS, ...COHORT_MCP_TOOLS],
+            tools: options?.cohortAdapter?.live ? [...MCP_TOOLS, ...COHORT_MCP_TOOLS, ...LIVE_COHORT_TOOLS] : [...MCP_TOOLS, ...COHORT_MCP_TOOLS],
           },
         };
       case 'tools/call': {
         const name = String(msg.params?.name ?? '');
         let data: unknown;
-        if (COHORT_TOOL_NAMES.has(name)) {
+        if (COHORT_TOOL_NAMES.has(name) || Object.hasOwn(LIVE_COHORT_NEEDS, name)) {
           if (!options?.cohortAdapter) {
             throw new Error(
               `Cohort tool "${name}" requires a cloud MCP key (--key undone_mcp_...). Local --dir mode only manages local notes.`,
@@ -152,9 +155,11 @@ export async function handleJsonRpcMessage(
         return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } };
       }
       case 'prompts/list':
-        return { jsonrpc: '2.0', id, result: { prompts: PROMPTS } };
+        return { jsonrpc: '2.0', id, result: { prompts: (options?.cohortAdapter?.live ? [...PROMPTS, ...LIVE_COHORT_PROMPTS] : PROMPTS).map(listed) } };
       case 'prompts/get': {
         const name = String(msg.params?.name ?? '');
+        const live = LIVE_COHORT_PROMPTS.find((p) => p.name === name);
+        if (live) return { jsonrpc: '2.0', id, result: { description: live.description, messages: [{ role: 'user', content: { type: 'text', text: live.text } }] } };
         const prompt = PROMPTS.find((p) => p.name === name);
         if (!prompt) return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown prompt: ${name}` } };
         return {

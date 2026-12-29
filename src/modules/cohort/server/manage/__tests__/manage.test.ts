@@ -411,3 +411,84 @@ describe('numbers', () => {
   });
 });
 it('holds the outline together', async () => { expect(lessonsOf((await m.readLessons(web('own'), 'co')).outline)).toHaveLength(3); });
+
+describe('through Claude', () => {
+  type Can = ('look' | 'edit' | 'people')[];
+  const call = async (userId: string, name: string, args: unknown = {}, can: Can | null = ['look', 'edit', 'people'], cohorts: string[] | null = null) => {
+    const { runLiveTool } = await import('../mcp');
+    return runLiveTool({ userId, keyName: 'Laptop', access: can && { can, cohorts } }, name as Parameters<typeof runLiveTool>[1], args, 'https://undone.test') as Promise<{ ok: boolean; result: Record<string, never>; error: string; code: string }>;
+  };
+  const args: Record<string, object> = {
+    list_my_cohorts: {}, get_live_cohort: { cohortId: 'co' }, get_cohort_stats: { cohortId: 'co' }, read_teaching_scores: { cohortId: 'co' }, get_cohort_history: { cohortId: 'co' }, list_cohort_people: { cohortId: 'co' },
+    edit_cohort_details: { cohortId: 'co', changes: { title: 'Rolls' } }, edit_cohort_lessons: { cohortId: 'co', steps: [{ do: 'edit-lesson', lessonId: 'l1', title: 'Spelt' }] }, score_cohort_pieces: { cohortId: 'co', edits: [{ lessonId: 'l1', pieceId: 'p1', rating: 5 }] },
+    undo_cohort_change: { cohortId: 'co', changeId: 'none' }, manage_cohort_people: { cohortId: 'co', action: 'set_role', people: ['lea'], role: 'moderator' }, manage_cohort_events: { cohortId: 'co', action: 'plan', startsAt: new Date(Date.now() + 3_600_000).toISOString() },
+    ask_owner_to_confirm: { cohortId: 'co', what: 'archive' },
+  };
+
+  it('has a way to run every tool it lists, and lists every one it can run', async () => {
+    const { LIVE_COHORT_NEEDS, LIVE_COHORT_TOOLS } = await import('@undone/notes-mcp');
+    const { isLiveTool } = await import('../mcp');
+    expect(Object.keys(args).sort()).toEqual(Object.keys(LIVE_COHORT_NEEDS).sort());
+    expect(LIVE_COHORT_TOOLS.every((tool) => isLiveTool(tool.name))).toBe(true);
+    expect([isLiveTool('constructor'), isLiveTool('delete_cohort')]).toEqual([false, false]);
+  });
+  it('opens nothing with an old key, for outsiders, removed people, learners, other cohorts’ managers or guessed ids', async () => {
+    for (const [name, input] of Object.entries(args)) {
+      expect((await call('own', name, input, null)).code, name).toBe('not_allowed');
+      if (name === 'list_my_cohorts') continue;
+      for (const who of ['out', 'gone', 'lea', 'other']) expect((await call(who, name, input)).ok, `${name} as ${who}`).toBe(false);
+      expect((await call('own', name, { ...input, cohortId: 'nope' })).ok, name).toBe(false);
+      expect((await call('own', name, input, ['look', 'edit', 'people'], ['elsewhere'])).ok, name).toBe(false);
+    }
+    expect((await prisma.cohort.findUniqueOrThrow({ where: { id: 'co' } })).title).toBe('Bread');
+    expect(db.history.rows).toHaveLength(0);
+  });
+  it('holds a key to what it was made for', async () => {
+    const { LIVE_COHORT_NEEDS } = await import('@undone/notes-mcp');
+    for (const [name, need] of Object.entries(LIVE_COHORT_NEEDS)) {
+      if (need === 'look' || name === 'undo_cohort_change') continue;
+      expect((await call('own', name, args[name], need === 'edit' ? ['look', 'people'] : ['look', 'edit'])).code, name).toBe('not_allowed');
+    }
+    const { changeId } = await m.setRole(web('own'), 'co', ['lea'], 'moderator');
+    expect((await call('own', 'undo_cohort_change', { cohortId: 'co', changeId }, ['look', 'edit'])).code).toBe('not_allowed');
+    expect((await call('own', 'undo_cohort_change', { cohortId: 'co', changeId }, ['look', 'people'])).ok).toBe(true);
+  });
+  it('shows a dry run without changing anything, then changes, marks it as Claude and takes it back', async () => {
+    const dry = await call('own', 'edit_cohort_details', { ...args.edit_cohort_details, dryRun: true });
+    expect(dry).toMatchObject({ ok: true, result: { dryRun: true, changeId: null } });
+    expect(db.history.rows).toHaveLength(0);
+    const done = await call('own', 'edit_cohort_details', args.edit_cohort_details);
+    expect(db.history.rows[0]).toMatchObject({ via: 'claude', key: 'Laptop', by: 'own' });
+    expect((await call('own', 'undo_cohort_change', { cohortId: 'co', changeId: done.result.changeId })).ok).toBe(true);
+    expect((await prisma.cohort.findUniqueOrThrow({ where: { id: 'co' } })).title).toBe('Bread');
+  });
+  it('gives a mark with every piece and refuses an old one', async () => {
+    const read = await call('own', 'read_teaching_scores', { cohortId: 'co', lessonIds: ['l1'] });
+    const [first] = (read.result as unknown as { lessons: { pieces: { id: string; mark: string }[] }[] }).lessons[0].pieces;
+    const edit = { lessonId: 'l1', pieceId: first.id, mark: first.mark, scores: { [DIMENSIONS[0]]: 0.9 }, summary: 'Better words' };
+    expect(await call('own', 'score_cohort_pieces', { cohortId: 'co', edits: [edit] })).toMatchObject({ ok: true, result: { changed: [{ pieceId: first.id }] } });
+    expect((await call('own', 'score_cohort_pieces', { cohortId: 'co', edits: [{ ...edit, summary: 'Older' }] })).code).toBe('stale');
+    expect((await call('own', 'score_cohort_pieces', { cohortId: 'co', edits: [{ lessonId: 'l1', pieceId: first.id, scores: { [DIMENSIONS[0]]: 7 } }] })).code).toBe('invalid');
+  });
+  it('leaves lesson changes in the draft and only asks for the big steps', async () => {
+    expect(await call('own', 'edit_cohort_lessons', args.edit_cohort_lessons)).toMatchObject({ ok: true, result: { live: false } });
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: 'l1' } })).title).toBe('Wheat');
+    expect(await call('own', 'ask_owner_to_confirm', { cohortId: 'co', what: 'publish-lessons' })).toMatchObject({ ok: true, result: { waiting: true } });
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: 'l1' } })).title).toBe('Wheat');
+    expect((await call('own', 'ask_owner_to_confirm', args.ask_owner_to_confirm)).ok).toBe(true);
+    expect((await prisma.cohort.findUniqueOrThrow({ where: { id: 'co' } })).isPublished).toBe(true);
+    expect((await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'remove', people: ['lea', 'leo', 'mod', 'mod2', 'co1', 'co2'] })).ok).toBe(false);
+    expect(await prisma.cohortMember.count({ where: { cohortId: 'co' } })).toBe(8);
+  });
+  it('never hands out an email address or an invite link', async () => {
+    await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'invite', emails: ['someone.new@x.dev'] });
+    const seen = JSON.stringify(await Promise.all([call('own', 'list_cohort_people', args.list_cohort_people), call('own', 'list_cohort_people', { cohortId: 'co', show: 'invites' }), call('own', 'list_cohort_people', { cohortId: 'co', show: 'removed' }), call('own', 'get_cohort_history', args.get_cohort_history)]));
+    expect(store.mails).toHaveLength(1);
+    expect(seen).not.toMatch(/someone\.new@x\.dev|lea@x\.dev|\/invite\//);
+  });
+  it('says what is wrong with the input', async () => {
+    expect(await call('own', 'get_cohort_stats', {})).toMatchObject({ ok: false, code: 'invalid' });
+    expect(await call('own', 'edit_cohort_details', { cohortId: 'co', changes: { creatorId: 'out' } })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(await call('own', 'get_cohort_stats', { cohortId: 'co', sneaky: 1 })).toMatchObject({ ok: false, code: 'invalid' });
+  });
+});

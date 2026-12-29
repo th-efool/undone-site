@@ -6,4 +6,5 @@ export * from './tools/index.js';
 export * from './cohort/types.js';
 export * from './cohort/httpCohortAdapter.js';
 export * from './cohort/tools.js';
+export * from './cohort/live.js';
 export * from './protocol/jsonRpcServer.js';
