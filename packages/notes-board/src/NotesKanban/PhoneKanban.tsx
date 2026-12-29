@@ -171,7 +171,7 @@ function PhoneSwipeCard({
 
     const resetVisual = async (fromX: number, velocityPxPerMs = 0) => {
       slide.style.transform = 'translate3d(0, 0, 0)';
-      if (Math.abs(fromX) > 2 && !reducedMotion() && slide.animate) {
+      if (Math.abs(fromX) > 2 && !reducedMotion() && typeof slide.animate === 'function') {
         const speed = Math.max(0.35, Math.abs(velocityPxPerMs));
         const duration = Math.max(130, Math.min(240, Math.round(Math.abs(fromX) / speed)));
         await animate(

@@ -178,7 +178,7 @@ export function Sheet({
       dialog.getAnimations?.().forEach((a) => a.cancel());
       const toTransform = `translate3d(0, ${toY}px, 0)`;
       dialog.style.transform = toTransform;
-      if (dist > 2 && !reducedMotion() && dialog.animate) {
+      if (dist > 2 && !reducedMotion() && typeof dialog.animate === 'function') {
         const speed = Math.max(0.4, Math.abs(velocityPxPerMs));
         const duration = Math.max(120, Math.min(240, Math.round(dist / speed)));
         dialog.animate(

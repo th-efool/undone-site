@@ -174,7 +174,7 @@ export default function KanbanEditorWrapper({
       )
       .then((loaded) => {
         if (!active) return;
-        const valid = loaded.filter((x): x is readonly [string, string] => Boolean(x));
+        const valid = loaded.filter((x): x is Exclude<typeof x, null> => x !== null);
         if (!valid.length) return;
         setAssetUrls((prev) => {
           const next = new Map(prev);
