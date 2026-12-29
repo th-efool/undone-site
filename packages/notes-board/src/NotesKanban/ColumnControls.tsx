@@ -260,7 +260,7 @@ export function ColumnMenu({
               <span>Limit{column.limit ? ` (${column.limit})` : ''}</span>
               <span className={styles.menuEnd}>›</span>
             </button>
-            {cardCount > 1 && (
+            {cardCount > 1 && !finishes && (
               <button type="button" onClick={() => setSub('sort')}>
                 <ArrowUpDown size={15} aria-hidden="true" />
                 <span>Sort</span>
@@ -431,6 +431,7 @@ export function ColumnSheet({
               {finishes ? 'Stop finishing cards' : 'Cards here are finished'}
             </button>
             {cardCount > 1 &&
+              !finishes &&
               SORTS.slice(0, 3).map((s) => (
                 <button
                   key={s.value}

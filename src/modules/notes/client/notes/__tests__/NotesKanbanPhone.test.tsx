@@ -92,6 +92,7 @@ describe('Phone native touch interface: 1:1 swipe physics, cancellation, sheets 
     dispatchPointer(card2Btn, 'pointerdown', { pointerId: 1, clientX: 80, clientY: 200 });
     dispatchPointer(window, 'pointermove', { pointerId: 1, clientX: 115, clientY: 202 });
     await act(async () => {
+      await new Promise((rest) => setTimeout(rest, 120)); // The finger rests, so this is not a flick.
       dispatchPointer(window, 'pointerup', { pointerId: 1, clientX: 115, clientY: 202 });
     });
     expect(latest.kanbanCards.find((c) => c.id === 'c2')?.column).toBe('todo');

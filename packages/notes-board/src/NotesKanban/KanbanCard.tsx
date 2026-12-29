@@ -6,6 +6,7 @@ import {
   type PointerEvent,
 } from 'react';
 import {
+  AlarmClock,
   AlignLeft,
   Calendar,
   Check,
@@ -21,11 +22,14 @@ import {
   DEFAULT_TYPE,
   PRIORITIES,
   dueDay,
+  examIn,
   formatDue,
   formatLength,
   hueStyle,
   isDueSoon,
+  plainText,
   quietDaysOf,
+  toIsoDay,
   type BoardLabel,
   type Card,
   type CustomFieldDef,
@@ -120,13 +124,15 @@ export const KanbanCard = memo(function KanbanCard({
         ? `${formatLength(spent)} spent`
         : '';
   const filesCount = (card.attachments?.length ?? 0) + (card.noteIds?.length ?? 0);
-  const quiet = !finished ? quietDaysOf(card) : 0;
+  const back = !finished && card.hiddenUntil && card.hiddenUntil >= toIsoDay(new Date()) ? formatDue(card.hiddenUntil) : null;
+  const quiet = !finished && !back ? quietDaysOf(card) : 0;
   const coverSrc = card.cover ? (resolveCoverUrl ? resolveCoverUrl(card.cover) : card.cover) : undefined;
   const shownFields =
     customFields?.filter((f) => f.showOnCard && card.fields?.[f.id] !== undefined && card.fields?.[f.id] !== '') ?? [];
 
   const hasMeta = Boolean(
     priority ||
+      back ||
       showDue ||
       type ||
       lenText ||
@@ -189,7 +195,7 @@ export const KanbanCard = memo(function KanbanCard({
           {titleText}
         </span>
         {card.description?.trim() && (
-          <span className={styles.cardNotes}>{card.description.trim()}</span>
+          <span className={styles.cardNotes}>{plainText(card.description)}</span>
         )}
         {cardLabels.length > 0 && (
           <span className={styles.labelRow}>
@@ -200,12 +206,19 @@ export const KanbanCard = memo(function KanbanCard({
                 style={hueStyle(lab.hue) as React.CSSProperties}
               >
                 {lab.name}
+                {!finished && examIn(lab) && <small>{examIn(lab)}</small>}
               </span>
             ))}
           </span>
         )}
         {hasMeta && (
           <span className={styles.meta}>
+            {back && (
+              <span>
+                <AlarmClock size={12} aria-hidden="true" />
+                {/^To/.test(back.label) ? `Back ${back.label.toLowerCase()}` : `Back ${back.label}`}
+              </span>
+            )}
             {priority && (
               <span
                 data-urgent={priority.value === 'urgent' || undefined}

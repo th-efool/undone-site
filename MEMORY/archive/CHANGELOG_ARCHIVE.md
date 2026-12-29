@@ -102,3 +102,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-27: On a phone the landing page waits for its stories: a swipe during a scene finishes it, the next one moves on, and a section that is off the screen stops playing.
 - 2026-12-27: The friends section on the landing page is one screen instead of a seven-stop story, about what friends do here: nudge each other, keep a goal together, find people on the same thing, read the notes of who finished. Never about sharing pieces.
 - 2026-12-27: On the landing page a bar with "Join Waitlist", "Top" and the menu comes back with any small scroll up, on phones and computers, and stays until you scroll down. Phones no longer show "Sign in" there.
+- 2026-12-27: Landing page stutters less on slow phones: nothing animates off screen any more, the cohort row stops when it is out of sight, and the night sky and best friend scenes only update the parts that move. They look the same.

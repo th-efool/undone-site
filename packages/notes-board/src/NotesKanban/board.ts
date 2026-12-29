@@ -25,6 +25,8 @@ export interface BoardLabel {
   id: string;
   name: string;
   hue: Hue;
+  /** Counts down on the label, and revision of its cards comes before it. */
+  examDay?: string;
 }
 
 export type RepeatKind = 'daily' | 'weekly' | 'monthly' | 'revision';
@@ -52,6 +54,9 @@ export interface BoardAutomations {
   quietDays?: number;
   quietColumnId?: string;
   spacedRevision?: boolean;
+  /** Off until chosen. */
+  archiveFinished?: boolean;
+  archiveDays?: number;
 }
 
 export interface BoardMeta {
@@ -109,6 +114,12 @@ export interface Card {
   spentMinutes?: number;
   plannedAt?: string;
   doneAt?: string;
+  /** The column a finished card came from, so reopening puts it back there. */
+  cameFrom?: string;
+  /** "Not now": the board leaves the card out until this day. */
+  hiddenUntil?: string;
+  /** The first guess, once `minutes` was corrected to the usual pace. */
+  guessMinutes?: number;
   repeat?: RepeatKind;
   revisionStep?: number;
   returnAt?: string;
@@ -294,6 +305,17 @@ export function revertStep(now: BoardState, before: BoardState, after: BoardStat
   return { columns, cards, board: revertFields(now.board, before.board, after.board) };
 }
 
+/** The words of a Markdown text on one line, for the front of a card. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|>|[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
+    .replace(/(\*\*|__|~~|==|`+)(?=\S)(.*?\S)\1/g, '$2')
+    .replace(/(^|[\s(])([*_])(?=\S)(.*?\S)\2(?=$|[\s).,;:!?])/gm, '$1$3')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** The day a card is due as `YYYY-MM-DD`, or an empty string. */
 export function dueDay(card: Card): string {
   const value = card.dueDate || card.deadline || '';
@@ -350,7 +372,7 @@ export function formatLength(minutes?: number): string {
 export function quietDaysOf(card: Card, now = Date.now()): number {
   const stamp = card.updatedAt || card.createdAt;
   if (!stamp) return 0;
-  const time = Date.parse(stamp);
+  const time = Math.max(Date.parse(stamp), card.hiddenUntil ? Date.parse(card.hiddenUntil) : 0);
   if (!Number.isFinite(time)) return 0;
   const days = Math.floor((now - time) / 86_400_000);
   return days >= 14 ? days : 0;
@@ -377,3 +399,78 @@ export function sortCardsInColumn(cards: Card[], columnId: string, by: ColumnSor
   let cursor = 0;
   return cards.map((c) => (c.column === columnId && !c.archivedAt ? sorted[cursor++]! : c));
 }
+
+/** "Not now" and its day has not come. */
+export const isAway = (card: Card, today: string) => Boolean(card.hiddenUntil && card.hiddenUntil > today);
+
+/** Finished cards, the latest first. Ones without a finishing time keep their order at the end. */
+export const byLatestFinished = (cards: Card[]) =>
+  [...cards].sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
+
+const PACE_CARDS = 5;
+
+/** How long finished cards really took against the first guess (1.5 is half as long again), or null while too few are known. */
+export function usualPace(cards: readonly Card[], columns: readonly Column[]): number | null {
+  const finishing = new Set(columns.filter(isFinishingColumn).map(({ id }) => id));
+  const ratios = byLatestFinished(
+    cards.filter((card) => (card.guessMinutes ?? card.minutes) && card.spentMinutes && finishing.has(card.column)),
+  )
+    .slice(0, 20)
+    .map((card) => card.spentMinutes! / (card.guessMinutes ?? card.minutes)!)
+    .sort((a, b) => a - b);
+  if (ratios.length < PACE_CARDS) return null;
+  const middle = ratios.length >> 1;
+  return ratios.length % 2 ? ratios[middle]! : (ratios[middle - 1]! + ratios[middle]!) / 2;
+}
+
+export interface LookBack {
+  finished: Card[];
+  /** Time worked on those cards. */
+  minutes: number;
+  /** Label id ('' for none) and minutes, the longest first. A card counts for its first label. */
+  byLabel: [string, number][];
+  /** Only the cards that have both a guess and a real time. */
+  guessed: number;
+  took: number;
+}
+
+export function lookBack(cards: readonly Card[], columns: readonly Column[], days: number, now = new Date()): LookBack {
+  const finishing = new Set(columns.filter(isFinishingColumn).map(({ id }) => id));
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1).getTime();
+  const finished = byLatestFinished(
+    cards.filter((card) => card.doneAt && Date.parse(card.doneAt) >= from && (card.archivedAt || finishing.has(card.column))),
+  );
+  const labels = new Map<string, number>();
+  let [minutes, guessed, took] = [0, 0, 0];
+  for (const card of finished) {
+    const spent = card.spentMinutes ?? 0;
+    if (!spent) continue;
+    minutes += spent;
+    const label = card.labelIds?.[0] ?? '';
+    labels.set(label, (labels.get(label) ?? 0) + spent);
+    const guess = card.guessMinutes ?? card.minutes;
+    if (guess) {
+      guessed += guess;
+      took += spent;
+    }
+  }
+  return { finished, minutes, byLabel: [...labels].sort((a, b) => b[1] - a[1]), guessed, took };
+}
+
+const daysUntil = (day: string, now: Date) => {
+  const date = parseIsoDay(day);
+  return date ? Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000) : -1;
+};
+
+/** How long until the exam, as words, or an empty string without one ahead. */
+export function examIn(label: BoardLabel, now = new Date()): string {
+  const days = label.examDay ? daysUntil(label.examDay, now) : -1;
+  return days < 0 ? '' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `${days} days`;
+}
+
+/** The nearest exam still ahead for a card, over all its labels. */
+export const nextExam = (card: Card, labels: readonly BoardLabel[], now = new Date()): string | undefined =>
+  labels
+    .filter((label) => card.labelIds?.includes(label.id) && examIn(label, now))
+    .map((label) => label.examDay!)
+    .sort()[0];

@@ -43,6 +43,9 @@ interface Options {
   onBin?: (ids: string[]) => void;
 }
 
+/** Stands for a card that does not exist yet: the + button carried to where it should go. */
+export const NEW_CARD = '__new';
+
 const BIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></svg>';
 /** Faster than this, in pixels per millisecond, and a card is thrown. */
 const THROW = 0.75;
@@ -79,9 +82,10 @@ export function useCardDrag(options: Options) {
   const startDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || stopRef.current) return;
     if ((event.target as Element).closest('[data-no-drag]')) return;
+    const isNew = event.currentTarget.hasAttribute('data-new-card');
     const cardItem = event.currentTarget.closest<HTMLElement>('[data-card]');
-    if (!cardItem) return;
-    const id = cardItem.dataset.card!;
+    if (!cardItem && !isNew) return;
+    const id = isNew ? NEW_CARD : cardItem!.dataset.card!;
     const el = event.currentTarget;
     const { pointerId, clientX: startX, clientY: startY } = event;
     const touch = event.pointerType !== 'mouse' || optionsRef.current.phone;
@@ -150,7 +154,7 @@ export function useCardDrag(options: Options) {
     /** The column a thrown card flies to: the next one that way, or on a wide screen the one it would reach. */
     const thrownTo = (): HTMLElement | null => {
       const [vx, vy] = speed.now();
-      if (!current || binned || Math.abs(vx) < THROW || Math.abs(vx) < Math.abs(vy) * 1.3) return null;
+      if (!cardItem || !current || binned || Math.abs(vx) < THROW || Math.abs(vx) < Math.abs(vy) * 1.3) return null;
       const all = [...(optionsRef.current.track.current?.querySelectorAll<HTMLElement>('[data-column]') ?? [])].filter((el_) => el_.dataset.lane === current!.lane);
       const home = optionsRef.current.phone ? cardItem.closest<HTMLElement>('[data-column]')?.dataset.column : current.column;
       const from = all.findIndex((el_) => el_.dataset.column === home);
@@ -215,6 +219,10 @@ export function useCardDrag(options: Options) {
           if (list.scrollTop !== scrolled) seen = '';
         }
         aimAt(column, y);
+      } else if (isNew && current) {
+        // Carried back down to the buttons: letting go there adds nothing.
+        current = null;
+        setTarget(null);
       }
 
       const area = track.current?.getBoundingClientRect();
@@ -242,7 +250,7 @@ export function useCardDrag(options: Options) {
       ghost.classList.add(ghostClass);
       ghost.setAttribute('aria-hidden', 'true');
       // The box to tick lies beside the card's button, so it comes along by hand.
-      const box_ = cardItem.querySelector('[role="checkbox"]');
+      const box_ = cardItem?.querySelector('[role="checkbox"]');
       if (box_) ghost.append(box_.cloneNode(true));
       if (ids.length > 1) {
         const badge = document.createElement('span');
@@ -257,7 +265,7 @@ export function useCardDrag(options: Options) {
         transformOrigin: `${startX - box.left}px ${startY - box.top}px`,
       });
       root.current.append(ghost);
-      if (optionsRef.current.binClass && optionsRef.current.onBin) {
+      if (!isNew && optionsRef.current.binClass && optionsRef.current.onBin) {
         bin = document.createElement('div');
         bin.className = optionsRef.current.binClass;
         bin.setAttribute('aria-hidden', 'true');
@@ -299,12 +307,12 @@ export function useCardDrag(options: Options) {
       speed.add(x, y);
       if (ghost) return;
       const distance = Math.hypot(x - startX, y - startY);
-      if (touch && distance > 8) cancel();
-      else if (!touch && distance > 5) lift();
+      if (touch && !isNew && distance > 8) cancel();
+      else if ((!touch || isNew) && distance > 5) lift();
     };
     const drop = async (e: PointerEvent) => {
       if (!matchesPointer(e)) return;
-      if (!ghost || (!current && !binned)) return cancel();
+      if (!ghost) return cancel();
       const thrown = thrownTo();
       if (thrown) {
         flushSync(() => aimAt(thrown, y));
@@ -318,7 +326,6 @@ export function useCardDrag(options: Options) {
       };
       window.addEventListener('click', swallow, true);
       setTimeout(() => window.removeEventListener('click', swallow, true), 60);
-
       if (binned) {
         const at = ghost.style.transform;
         await animate(ghost, [{ transform: at, opacity: 1 }, { transform: at.replace(/scale\([^)]*\)/, 'scale(0.1)'), opacity: 0 }], 160);
@@ -327,8 +334,10 @@ export function useCardDrag(options: Options) {
         optionsRef.current.onBin?.(ids);
         return;
       }
+      if (!landing) return cancel();
       const slot = optionsRef.current.track.current?.querySelector('[data-slot]')?.getBoundingClientRect();
-      if (slot) {
+      // A new card opens its field at once: phones only show the keyboard straight after a touch.
+      if (slot && !isNew) {
         const to = `translate3d(${slot.left - box.left}px, ${slot.top - box.top}px, 0)`;
         await animate(ghost, [{ transform: ghost.style.transform }, { transform: to }], thrown ? 300 : 190);
       }
@@ -353,7 +362,7 @@ export function useCardDrag(options: Options) {
     };
     const keepText = (e: Event) => e.preventDefault();
 
-    const hold = touch ? setTimeout(lift, HOLD_MS) : undefined;
+    const hold = touch && !isNew ? setTimeout(lift, HOLD_MS) : undefined;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', cancel);
