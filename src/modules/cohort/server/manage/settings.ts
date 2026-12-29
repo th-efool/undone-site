@@ -11,7 +11,7 @@ import { tell } from '@/src/modules/social/shared/tell';
 import { DOORS, managePath, type Door, type SettingsPage } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, statusOf, type Actor, type Seat, type Settings } from './access';
-import { change, markOf, refreshCohort, type Tx } from './history';
+import { change, markOf, refreshCohort, settle, type Tx } from './history';
 
 const DAY = 86_400_000;
 
@@ -79,7 +79,7 @@ export function setDoor(actor: Actor, cohortId: string, door: Door, { dryRun }: 
       await tx.cohortInvitation.updateMany({ where: { cohortId, ...waiting() }, data: { revokedAt: new Date() } });
     }
     return { entry: { area: 'settings', what: 'changed who can join', items: [{ label: 'Who can join', before: DOORS[now], after: DOORS[door] }], undo: { kind: 'doors', before, after: await rememberAfter(tx, cohortId) } }, result: { door } };
-  }, { dryRun });
+  }, { dryRun }).then(async (done) => { if (!dryRun && door === 'everybody') await settle(cohortId, 'open-to-everybody'); return done; });
 }
 const rememberAfter = async (tx: Tx, cohortId: string): Promise<Saved> => {
   const row = await tx.cohort.findUniqueOrThrow({ where: { id: cohortId }, select: { ...doorSelect, creationSettings: true } });
@@ -95,7 +95,7 @@ export function setOnline(actor: Actor, cohortId: string, online: boolean, { dry
     if (online && await fitForAll(tx, mine) && mine.cohort.visibility === 'PUBLIC') return refuse('invalid', 'Some lessons come from private sources. Hide them, or let people in by invite only.');
     await save(tx, mine, { isPublished: online });
     return { entry: { area: 'settings', what: online ? 'put the cohort back online' : 'took the cohort offline', undo: { kind: 'doors', before, after: await rememberAfter(tx, cohortId) } }, result: { online } };
-  }, { dryRun });
+  }, { dryRun }).then(async (done) => { if (!dryRun) await settle(cohortId, online ? 'go-online' : 'go-offline'); return done; });
 }
 
 /** Offline and out of the way. Taking it back out returns it to how it was. */
@@ -104,7 +104,7 @@ export function setArchived(actor: Actor, cohortId: string, archived: boolean, {
     if (!!mine.cohort.settings.archivedAt === archived) return { entry: null, result: { archived } };
     await save(tx, mine, { isPublished: archived ? false : mine.cohort.settings.archivedOnline === true }, archived ? { archivedAt: new Date().toISOString(), archivedOnline: mine.cohort.isPublished } : { archivedAt: null, archivedOnline: undefined });
     return { entry: { area: 'settings', what: archived ? 'archived the cohort' : 'took the cohort out of the archive' }, result: { archived } };
-  }, { dryRun });
+  }, { dryRun }).then(async (done) => { if (!dryRun) await settle(cohortId, ...(archived ? ['archive', 'go-offline', 'go-online', 'open-to-everybody'] as const : ['delete'] as const)); return done; });
 }
 
 export async function undoDoors(tx: Tx, mine: Seat, undo: Record<string, unknown>) {

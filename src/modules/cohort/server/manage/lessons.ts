@@ -13,7 +13,7 @@ import { LIMITS, may, type DraftLesson, type DraftPiece, type LessonChange, type
 import { applyLessonOp, describeLessons, insertLessons, isAdd, LessonProblem, lessonOps, lessonsOf, type AddOp, type LessonOp, VIDEO_ADDRESS } from '@/src/modules/cohort/shared/lessons';
 import { listOf, plural } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, type Actor } from './access';
-import { change, markOf, type Tx } from './history';
+import { change, markOf, settle, type Tx } from './history';
 
 type Piece = Record<string, unknown>;
 const pieceId = (piece: Piece) => String(piece.id ?? piece.chunkId ?? '').trim();
@@ -243,10 +243,13 @@ async function checkPiece(cohortId: string, lessonId: string, id: string, outlin
   if (!Array.isArray(row?.chunks) || !(row.chunks as Piece[]).some((piece) => pieceId(piece) === id)) refuse('invalid', 'That piece is not in this lesson.');
 }
 
-export async function dropDraft(actor: Actor, cohortId: string) {
+/** With `revision`: only the draft its caller has seen. */
+export async function dropDraft(actor: Actor, cohortId: string, revision?: number) {
   await seat(actor, cohortId, 'edit');
   await connectToMongoDB();
-  await CohortDraft.deleteOne({ _id: cohortId }).exec();
+  const { deletedCount } = await CohortDraft.deleteOne({ _id: cohortId, ...(revision !== undefined && { revision }) }).exec();
+  if (revision !== undefined && !deletedCount) return refuse('stale', 'The draft changed since you read it, or there is none. Read it again first.');
+  await settle(cohortId, 'publish-lessons');
 }
 
 // ---- Going live -----------------------------------------------------------------------------------------------------
@@ -354,6 +357,7 @@ export async function publishLessons(actor: Actor, cohortId: string, { revision,
     };
   });
   await CohortDraft.deleteOne({ _id: cohortId, revision }).exec();
+  await settle(cohortId, 'publish-lessons');
   return answer;
 }
 

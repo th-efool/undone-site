@@ -409,6 +409,11 @@ describe('numbers', () => {
     expect(numbers.lessons.map((lesson) => lesson.stopped)).toEqual([1, 0, 0]);
     expect(next.map((step) => step.key)).toEqual(['about']);
   });
+  it('does not say people stopped where the lessons ended before one was added', async () => {
+    await prisma.lesson.updateMany({ where: { id: { in: ['l1', 'l2'] } }, data: { createdAt: new Date(Date.now() - 90 * 86_400_000) } });
+    for (const [lesson, id] of [['l1', 'p1'], ['l1', 'p2'], ['l2', 'p3']]) await learned('lea', lesson, id, 20);
+    expect((await m.readOverview(web('own'), 'co')).numbers.lessons.map((lesson) => lesson.stopped)).toEqual([0, 0, 0]);
+  });
 });
 it('holds the outline together', async () => { expect(lessonsOf((await m.readLessons(web('own'), 'co')).outline)).toHaveLength(3); });
 
@@ -479,6 +484,17 @@ describe('through Claude', () => {
     expect((await prisma.cohort.findUniqueOrThrow({ where: { id: 'co' } })).isPublished).toBe(true);
     expect((await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'remove', people: ['lea', 'leo', 'mod', 'mod2', 'co1', 'co2'] })).ok).toBe(false);
     expect(await prisma.cohortMember.count({ where: { cohortId: 'co' } })).toBe(8);
+  });
+  it('closes a question once somebody settled it by hand', async () => {
+    await call('own', 'edit_cohort_lessons', args.edit_cohort_lessons);
+    await call('own', 'ask_owner_to_confirm', { cohortId: 'co', what: 'publish-lessons' });
+    await call('own', 'ask_owner_to_confirm', { cohortId: 'co', what: 'go-offline' });
+    expect((await call('own', 'edit_cohort_lessons', { cohortId: 'co', discardDraft: true, revision: 9 })).code).toBe('stale');
+    expect(await m.listRequests(web('own'), 'co')).toHaveLength(2);
+    await m.publishLessons(web('own'), 'co', { revision: 1 });
+    expect((await m.listRequests(web('own'), 'co')).map((line) => line.kind)).toEqual(['go-offline']);
+    await m.setOnline(web('own'), 'co', false);
+    expect(await m.listRequests(web('own'), 'co')).toHaveLength(0);
   });
   it('never hands out an email address or an invite link', async () => {
     await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'invite', emails: ['someone.new@x.dev'] });

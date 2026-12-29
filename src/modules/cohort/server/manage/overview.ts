@@ -30,21 +30,24 @@ export async function waysOf(cohortId: string): Promise<Ways> {
     { $group: { _id: { u: '$userId', l: '$lessonId' }, last: { $max: '$lastWatchedAt' }, done: { $addToSet: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$chunkId', '$$REMOVE'] } } } },
     { $group: { _id: '$_id.u', last: { $max: '$last' }, lessons: { $push: { l: '$_id.l', n: { $size: '$done' } } } } },
   ]).allowDiskUse(true).exec();
+  // Nobody stopped at a lesson that was added after they had finished the rest.
+  const since = new Map((await prisma.lesson.findMany({ where: { id: { in: lessons.map((lesson) => lesson.lessonId) } }, select: { id: true, createdAt: true } })).map((row) => [row.id, row.createdAt]));
   const size = new Map(lessons.map((lesson, index) => [lesson.lessonId, { index, total: lesson.ids.length }]));
   const tally = lessons.map((lesson) => ({ id: lesson.lessonId, opened: 0, finished: 0 }));
   const people = new Map<string, Way>();
   for (const row of rows) {
     let done = 0;
     let furthest = -1;
+    const whole = new Set<string>();
     for (const { l, n } of row.lessons) {
       const place = size.get(l);
       if (!place) continue;
       tally[place.index].opened++;
-      if (n >= place.total) tally[place.index].finished++;
+      if (n >= place.total) { tally[place.index].finished++; whole.add(l); }
       done += Math.min(n, place.total);
       furthest = Math.max(furthest, place.index);
     }
-    people.set(row._id, { share: pieces ? Math.floor((done / pieces) * 100) : 0, last: new Date(row.last).getTime(), finished: pieces > 0 && done >= pieces, stop: lessons[furthest]?.lessonId ?? null });
+    people.set(row._id, { share: pieces ? Math.floor((done / pieces) * 100) : 0, last: new Date(row.last).getTime(), finished: pieces > 0 && done >= pieces, stop: lessons.some(({ lessonId }) => !whole.has(lessonId) && (since.get(lessonId)! <= row.last || row.lessons.some(({ l }) => l === lessonId))) ? lessons[furthest]?.lessonId ?? null : null });
   }
   const answer = { people, lessons: tally, pieces };
   cache.set(cohortId, answer);

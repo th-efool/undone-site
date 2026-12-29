@@ -79,7 +79,8 @@ const RUN: { [N in Name]: (actor: Actor, input: In<N>, origin: string) => Promis
   edit_cohort_lessons: async (actor, { cohortId, steps, revision, discardDraft, dryRun: dry }) => {
     if (discardDraft) {
       if (dry) return refuse('invalid', 'There is no dry run for throwing a draft away. Read it with get_live_cohort.');
-      await dropDraft(actor, cohortId);
+      if (revision === undefined) return refuse('invalid', 'Give the `revision` of the draft you mean, from get_live_cohort.');
+      await dropDraft(actor, cohortId, revision);
       return { discarded: true };
     }
     const done = await stepLessons(actor, cohortId, steps ?? [], { revision, dryRun: dry });

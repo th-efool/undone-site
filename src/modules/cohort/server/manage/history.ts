@@ -4,12 +4,12 @@ import { revalidateTag } from 'next/cache';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
-import { CohortHistory, type CohortHistoryRow } from '@/src/server/database/mongo/models/CohortManage';
+import { CohortHistory, CohortRequest, type CohortHistoryRow } from '@/src/server/database/mongo/models/CohortManage';
 import { invalidateFeedCatalogCache } from '@/src/server/infrastructure/cache/feedServerCache';
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
 import { EXPLORE_CATALOG_TAG } from '@/src/modules/feed-home/shared/explore/contracts';
 import { refreshLearners } from '@/src/modules/cohort/server/cohort/enrolment.service';
-import { may, type Area, type HistoryLine, type HistoryPage, type KeyCan, type Right } from '@/src/modules/cohort/shared/manage';
+import { may, type Area, type HistoryLine, type HistoryPage, type KeyCan, type RequestKind, type Right } from '@/src/modules/cohort/shared/manage';
 import { refuse, seat, type Actor, type Seat } from './access';
 
 export type Tx = Prisma.TransactionClient;
@@ -63,6 +63,10 @@ export async function change<T>(
     throw error;
   }
 }
+
+/** What Claude asked for has happened, or can’t happen any more: nobody needs to answer it. */
+export const settle = (cohortId: string, ...kinds: RequestKind[]) =>
+  CohortRequest.updateMany({ cohortId, kind: { $in: kinds }, state: 'open' }, { $set: { state: 'declined' } }).exec().catch((error: unknown) => console.error('[manage] could not close questions', error));
 
 /** Everybody sees the change on their next visit. */
 export function refreshCohort(cohortId: string) {

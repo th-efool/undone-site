@@ -44,7 +44,7 @@ const TOOLS = [
         '`at` counts from 0; `start` and `end` are seconds. Readings are Markdown and are cut into pieces of a few minutes. A lesson somebody learned from can be hidden, not deleted. Give a new season your own `id` to fill it in the same call.',
     ].join('\n'), {
         required: ['cohortId'], properties: {
-            cohortId, dryRun, revision: { type: 'integer', description: '`revision` you last saw (0 when no draft waits). Refused if somebody changed the draft since.' }, discardDraft: { type: 'boolean', description: 'Throw the waiting draft away instead. Only when the person asked for it.' },
+            cohortId, dryRun, revision: { type: 'integer', description: '`revision` you last saw (0 when no draft waits). Refused if somebody changed the draft since.' }, discardDraft: { type: 'boolean', description: 'Throw the waiting draft away instead; needs its `revision`. Can’t be undone. Only when the person asked for it.' },
             steps: {
                 type: 'array', minItems: 1, maxItems: 60, items: {
                     type: 'object', required: ['do'], properties: {

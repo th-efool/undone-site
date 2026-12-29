@@ -54,7 +54,7 @@ export const roomManagementService = {
       scopeKind,
       cohortId,
       listing = 'LISTED',
-      capacity = STUDY_ROOM_LIMITS.CAPACITY_DEFAULT,
+      capacity: asked = STUDY_ROOM_LIMITS.CAPACITY_DEFAULT,
       rules,
       tags = [],
       language = 'en',
@@ -137,6 +137,8 @@ export const roomManagementService = {
 
     const ent = await resolveEntitlementsForUserId(userId);
     const maxCap = Math.min(STUDY_ROOM_LIMITS.CAPACITY_MAX, Math.max(STUDY_ROOM_LIMITS.CAPACITY_MIN, ent.limits.studyRoomMaxCapacity));
+    // An event asks for room for everybody and gets what its host’s plan has.
+    const capacity = event ? Math.min(asked, maxCap) : asked;
     if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > maxCap) {
       throw new RoomValidationError(
         `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${maxCap} on your ${ent.limits.label} plan`

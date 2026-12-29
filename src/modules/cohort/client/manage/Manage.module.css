@@ -406,7 +406,8 @@ button.which:hover { background: #f1f2fb; }
   .pick { margin: 0 -18px; padding: 0 14px; }
   [role='dialog'] .pick { margin: 0; padding: 0; }
   .pick button { height: 44px; padding: 0 15px; }
-  .changes li { flex-wrap: wrap; }
+  .changes li { flex-wrap: wrap; row-gap: 6px; }
+  .changes li > :is(span, details) { flex: 1 1 calc(100% - 60px); }
   .changes li > button { margin-left: 52px; }
   .tools .search { flex-basis: 100%; }
   .tools :is(.select, .button) { flex: 1; }

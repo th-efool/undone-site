@@ -6,7 +6,7 @@ import { ManageError, readHead } from '@/src/modules/cohort/server/manage';
 import { managePath } from '@/src/modules/cohort/shared/manage';
 import { socialUser } from '@/src/modules/social/server/session';
 
-export const metadata: Metadata = { title: 'Manage cohort', robots: { index: false } };
+export const metadata: Metadata = { title: { default: 'Manage cohort', template: 'Undone > %s' }, robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function ManageLayout({ children, params }: { children: React.ReactNode; params: Promise<{ cohortId: string }> }) {
