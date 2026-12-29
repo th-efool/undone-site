@@ -1,102 +1,70 @@
-import { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
-import { LogOut, Settings, UserRound, UserSearch } from 'lucide-react';
-import { useSession, signOut } from 'next-auth/react';
-import { arrive, leave } from '@/src/client/repositories/deviceData';
+import { usePathname } from 'next/navigation';
+import * as Popover from '@radix-ui/react-popover';
+import { ArrowRight, LogOut, Settings, UserRound } from 'lucide-react';
+import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { AccountFace, AccountScene, AccountToday } from '../Account/AccountParts';
+import { useAccount } from '../Account/useAccount';
 import styles from './ProfilePill.module.css';
 
+/** Up and down walk through what can be picked, round and round. Tab and Escape are the popover's. */
+function walk(event: React.KeyboardEvent<HTMLElement>) {
+  const all = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-pick]:not(:disabled)')];
+  const now = all.indexOf(document.activeElement as HTMLElement);
+  const next = event.key === 'ArrowDown' ? now + 1 : event.key === 'ArrowUp' ? (now < 0 ? all.length : now) - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : null;
+  if (next === null || !all.length) return;
+  event.preventDefault();
+  all[(next + all.length) % all.length].focus();
+}
+
+/** My face at the foot of the rail, and the account card that opens beside it. */
 export function ProfilePill() {
-  const { data: session } = useSession();
-  const [isOpen, setIsOpen] = useState(false);
-  const [imgError, setImgError] = useState(false);
-  const pillRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (pillRef.current && !pillRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && isOpen) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
-  const user = session?.user;
-  const userId = user?.id;
-  useEffect(() => { if (userId) arrive(userId); }, [userId]);
-  const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'G';
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const account = useAccount(open);
+  const { mine, name, handle, loading, leaving } = account;
+  const close = () => setOpen(false);
 
   return (
-    <div className={styles.container} ref={pillRef}>
-      {isOpen && (
-        <div className={styles.dropdown} role="menu" aria-label="User account menu">
-          {user ? (
-            <>
-              <div className={styles.userInfo}>
-                <span className={styles.name}>{user.name || 'User'}</span>
-                <span className={styles.email}>{user.email}</span>
+    <div className={styles.container}>
+      <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Trigger className={styles.pill} aria-label={mine && !loading ? `Your account, ${name}` : 'Your account'} onPointerEnter={account.warm} onFocus={account.warm}>
+          <AccountFace account={account} className={styles.avatar} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <div className="ud-popover-portal">
+            <Popover.Content
+              className={styles.card} data-look={getRouteTheme(pathname)} aria-label="Your account"
+              side="right" align="end" sideOffset={16} collisionPadding={12} onKeyDown={walk}
+              // By itself it would skip the links and start at "Log out".
+              onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-pick]')?.focus({ preventScroll: true }); }}
+            >
+              <AccountScene account={account} className={styles.scene} />
+              <div className={styles.who}>
+                <AccountFace account={account} className={styles.portrait} />
+                <h2 className={styles.name}>{mine ? name : 'Just looking around'}</h2>
+                {handle && <p className={styles.handle}>{handle}</p>}
               </div>
-              <div className={styles.divider} />
-              <Link href="/u" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserRound size={16} />Your profile</Link>
-              <Link href="/people" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><UserSearch size={16} />Find people</Link>
-              <Link href="/settings" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><Settings size={16} />Settings</Link>
-              <Link href="/settings/plans" className={styles.item} role="menuitem" onClick={() => setIsOpen(false)}><Settings size={16} />Plans, Family &amp; MCP</Link>
-              <div className={styles.divider} />
-              <button
-                type="button"
-                onClick={() => {
-                  void leave(userId).finally(() => signOut({ callbackUrl: '/' }));
-                }}
-                className={`${styles.item} ${styles.logout}`}
-                role="menuitem"
-              >
-                <LogOut size={16} />
-                <span>Log out</span>
-              </button>
-            </>
-          ) : (
-            <div className={styles.userInfo}>
-              <span className={styles.name}>Guest Mode</span>
-              <span className={styles.email}>Active learning session</span>
-            </div>
-          )}
-        </div>
-      )}
-      
-      <button 
-        type="button"
-        className={styles.pill} 
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="User menu"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-      >
-        {user?.image && !imgError ? (
-          <Image 
-            src={user.image} 
-            alt={user?.name || 'User'} 
-            width={44} 
-            height={44} 
-            className={styles.avatar}
-            unoptimized
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <div className={styles.avatarFallback}>
-            {initial}
+              {mine
+                ? !account.failed && <AccountToday card={account.card} className={styles.today} />
+                : (
+                  <div className={styles.guest}>
+                    <p>Make an account and your streak, notes and cohorts stay yours.</p>
+                    <button type="button" data-pick="" className={styles.join} disabled={leaving} onClick={account.signIn}>Sign up or log in<ArrowRight aria-hidden="true" /></button>
+                  </div>
+                )}
+              <div className={styles.items}>
+                {mine && <Link href="/u" data-pick="" className={styles.item} onClick={close}><UserRound aria-hidden="true" />Your profile</Link>}
+                <Link href="/settings" data-pick="" className={styles.item} onClick={close}><Settings aria-hidden="true" />Settings</Link>
+                {mine && <button type="button" data-pick="" data-leave="" className={styles.item} disabled={leaving || loading} onClick={account.logOut}><LogOut aria-hidden="true" />{leaving ? 'Logging out…' : 'Log out'}</button>}
+              </div>
+            </Popover.Content>
           </div>
-        )}
-      </button>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }
