@@ -108,9 +108,13 @@ describe('what the creator set is what gets published', () => {
   it('corrects level and outcomes when an earlier private release goes public', async () => {
     const payload = projectCohortToLearnerDelivery(createSampleWorkspace({ presentation: { difficulty: 'INTERMEDIATE' } }), { ...options, mode: 'public_publish' });
     const update = vi.fn();
+    let closed = true;
     const tx = { cohort: { update, findUnique: async () => ({
       id: 'cohort-test-1', creatorId: 'user-1', visibility: 'PRIVATE', creationSettings: { workspaceId: 'ws-123', contentHash: 'f'.repeat(64), totalLessons: 2 },
-    }) }, channel: { findFirst: async () => null } } as unknown as Prisma.TransactionClient;
+    }) }, channel: { findFirst: async () => null }, $queryRaw: async () => [{ closed }] } as unknown as Prisma.TransactionClient;
+    // A lesson from a private source was put in meanwhile.
+    await expect(materializeLearnerCohort(tx, 'user-1', payload)).rejects.toThrow('RESTRICTED_LESSONS');
+    closed = false;
     expect((await materializeLearnerCohort(tx, 'user-1', payload)).cohortId).toBe('cohort-test-1');
     expect(update.mock.calls[0][0].data).toMatchObject({ difficulty: 'INTERMEDIATE', learningOutcomes: [], creationSettings: { totalLessons: 2, levelSet: true } });
   });
@@ -322,6 +326,7 @@ describe('S5 Delivery Adapter (delivery.adapter.ts)', () => {
         },
       },
       channel: { findFirst: async () => null },
+      $queryRaw: async () => [{ closed: false }],
     } as unknown as Prisma.TransactionClient;
 
     const ws = createSampleWorkspace();
