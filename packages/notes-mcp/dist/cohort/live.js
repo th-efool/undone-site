@@ -22,7 +22,7 @@ const TOOLS = [
             textLength: { type: 'integer', minimum: 0, maximum: 6000, default: 1500, description: 'Letters of each text.' },
         },
     }, looks),
-    tool('get_cohort_history', 'look', 'Read what changed', 'Who changed what, newest first, with the `id` that undo_cohort_change takes. Go on with `before` = `next`.', { required: ['cohortId'], properties: { cohortId, area: { type: 'string', enum: ['details', 'lessons', 'feed', 'people', 'together', 'settings'] }, onlyClaude: { type: 'boolean' }, before: text('From `next` of the page before.') } }, looks),
+    tool('get_cohort_history', 'look', 'Read what changed', 'Who changed what, newest first, with the `id` that undo_cohort_change takes. Go on with `before` = `next`.', { required: ['cohortId'], properties: { cohortId, area: { type: 'string', enum: ['details', 'lessons', 'feed', 'people', 'together', 'settings'] }, onlyAi: { type: 'boolean' }, before: text('From `next` of the page before.') } }, looks),
     tool('list_cohort_people', 'look', 'List people in a cohort', 'Names, roles and progress, 50 at a time. No email addresses. `show`: everybody, team, removed, or email invites (addresses shortened).', {
         required: ['cohortId'], properties: { cohortId, show: { type: 'string', enum: ['everybody', 'team', 'removed', 'invites'], default: 'everybody' }, search: text('Part of a name.', 100), state: { type: 'string', enum: ['new', 'learning', 'quiet', 'finished'] }, cursor: text('From `next` of the page before.') },
     }, looks),
@@ -81,7 +81,7 @@ const TOOLS = [
     tool('manage_cohort_events', 'people', 'Look after events', 'List, plan or call off study events. Planning one posts it in the group chat in your person’s name.', {
         required: ['cohortId', 'action'], properties: { cohortId, action: { type: 'string', enum: ['list', 'plan', 'call_off'] }, startsAt: text('For plan: a time with its zone, such as 2027-01-15T18:00:00+01:00.'), minutes: { type: 'integer', enum: [25, 50, 90] }, title: text('For plan. Can be left out.', 80), eventId: text('For call_off.') },
     }, removes),
-    tool('ask_owner_to_confirm', 'look', 'Ask a person to decide', 'Prepares a step only a person may take. It waits seven days under “Your Claude” in Undone, where they say yes or no. Say in `note` what you did and why it is worth a yes. Then tell the person it is waiting.', {
+    tool('ask_owner_to_confirm', 'look', 'Ask a person to decide', 'Prepares a step only a person may take. It waits seven days under “Your AI” in Undone, where they say yes or no. Say in `note` what you did and why it is worth a yes. Then tell the person it is waiting.', {
         required: ['cohortId', 'what'], properties: { cohortId, what: { type: 'string', enum: ['publish-lessons', 'open-to-everybody', 'go-offline', 'go-online', 'archive', 'delete', 'hand-over', 'remove-people'] }, people: list('For remove-people, or one co-manager for hand-over.', 100), note: text('', 500) },
     }, { ...edits, idempotentHint: true }),
 ];

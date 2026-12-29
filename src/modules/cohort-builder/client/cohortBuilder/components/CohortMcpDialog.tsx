@@ -57,7 +57,7 @@ export function CohortMcpDialog({ open, workspaceId, revision, onClose }: Cohort
       </div>
 
       <p className={styles.lead}>
-        Connect Claude Desktop, Antigravity, or Cursor using your <code>@undone/notes-mcp</code> key to score chunks across all 12 pedagogical dimensions, rate quality, edit lesson titles/objectives, and fill cohort settings live.
+        Connect Claude, Codex, Antigravity, Cursor or any other MCP tool using your <code>@undone/notes-mcp</code> key to score chunks across all 12 pedagogical dimensions, rate quality, edit lesson titles/objectives, and fill cohort settings live.
       </p>
 
       <div className={styles.box}>

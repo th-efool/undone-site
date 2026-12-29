@@ -9,6 +9,7 @@ import { PaperToggle } from '@/src/client/components/ui/PaperToggle';
 import { useToast } from '@/src/client/hooks/useToast';
 import { ago } from '@/src/modules/social/shared/ago';
 import { apiUrl } from '@/src/shared/api/apiUrl';
+import { AI_TOOLS, isConfig, type AiToolId, type AiToolSetup } from '@/src/shared/lib/aiTools';
 import { KEY_CAN_LINES, managePath, type HistoryPage, type KeyAccess, type KeyCan, type RequestLine } from '@/src/modules/cohort/shared/manage';
 import { Changes, Requests, Sure, Top, Waiting } from './parts';
 import { useArea, useHead } from './useManage';
@@ -30,7 +31,7 @@ const send = async <T,>(method: 'GET' | 'POST' | 'DELETE', body?: unknown): Prom
   return data as T;
 };
 
-export function YourClaude() {
+export function YourAi() {
   const { id, title } = useHead();
   const keys = useQuery({ queryKey: ['mcp-keys'], queryFn: () => send<Keys>('GET'), retry: 1 });
   const asked = useArea<{ requests: RequestLine[] }>('requests').data?.requests.filter((one) => one.key) ?? [];
@@ -39,22 +40,22 @@ export function YourClaude() {
   const [ending, setEnding] = useState<Keys['keys'][number] | null>(null);
   const client = useQueryClient();
   const toast = useToast();
-  const end = useMutation({ mutationFn: (keyId: string) => send('DELETE', { keyId }), onSuccess: async () => { setEnding(null); await client.invalidateQueries({ queryKey: ['mcp-keys'] }); toast.success('That Claude has no way in any more.'); }, onError: (error) => toast.error(error.message) });
+  const end = useMutation({ mutationFn: (keyId: string) => send('DELETE', { keyId }), onSuccess: async () => { setEnding(null); await client.invalidateQueries({ queryKey: ['mcp-keys'] }); toast.success('It has no way in any more.'); }, onError: (error) => toast.error(error.message) });
   const mine = keys.data?.keys.filter((key) => key.live && (!key.live.cohorts || key.live.cohorts.includes(id))) ?? [];
   const can = new Set(mine.flatMap((key) => key.live!.can));
   return (
     <>
-      <Top title="Your Claude" line="Let your own Claude do the long work. You see every change here and can take it back. It never publishes, archives, deletes or hands over by itself: it asks you." />
+      <Top title="Your AI" line="Let Claude, Codex, Antigravity, Cursor or any other AI tool do the long work. You see every change here and can take it back. It never publishes, archives, deletes or hands over by itself: it asks you." />
       <Requests all={asked} />
       {!keys.data ? <Waiting of={keys} /> : !keys.data.allowed ? (
-        <section className={styles.box}><h2>Comes with a paid plan</h2><p className={styles.quiet}>Claude connects with a key, and keys are part of Pro and above. Everything it can do, you can also do by hand on these pages.</p><Link className={styles.button} href="/settings/plans">See the plans</Link></section>
+        <section className={styles.box}><h2>Comes with a paid plan</h2><p className={styles.quiet}>Your AI connects with a key, and keys are part of Pro and above. Everything it can do, you can also do by hand on these pages.</p><Link className={styles.button} href="/settings/plans">See the plans</Link></section>
       ) : (
         <section className={styles.box}>
           <header><h2>{mine.length ? 'Connected' : 'Connect in two steps'}</h2>{mine.length > 0 && <button type="button" className={styles.small} onClick={() => setConnecting(true)}><Plus aria-hidden="true" />Another one</button>}</header>
           {mine.length ? (
             <ul className={styles.people}>{mine.map((key) => <li key={key.id}><div className={styles.person}><i className={styles.round} aria-hidden="true"><KeyRound /></i><span className={styles.who}><b>{key.name}</b><small>{tellName(key.live!.can)}{!key.live!.cohorts && ', in every cohort you run'}. {key.lastUsedAt ? `Used ${ago(key.lastUsedAt)}` : 'Not used yet'}</small></span><button type="button" className={styles.small} onClick={() => setEnding(key)}>Disconnect</button></div></li>)}</ul>
           ) : (
-            <><ol className={styles.steps}><li>Choose what it may do.</li><li>Copy one line into Claude Code, or a few into Claude Desktop.</li></ol><button type="button" className={paper.main} onClick={() => setConnecting(true)}>Connect your Claude</button></>
+            <><ol className={styles.steps}><li>Pick your tool and what it may do.</li><li>Copy a few lines into it.</li></ol><button type="button" className={paper.main} onClick={() => setConnecting(true)}>Connect your AI</button></>
           )}
         </section>
       )}
@@ -81,32 +82,39 @@ function Copying({ text, className, children }: { text: string; className?: stri
 
 function ConnectSheet({ full, max, onClose }: { full: boolean; max: number; onClose: () => void }) {
   const { id, title } = useHead();
-  const [name, setName] = useState('My Claude');
+  const [name, setName] = useState('');
   const [level, setLevel] = useState(1);
   const [only, setOnly] = useState(true);
-  const [app, setApp] = useState<'code' | 'desktop'>('code');
+  const [tool, setTool] = useState<AiToolId>('claude-code');
+  const uses = AI_TOOLS.find((one) => one.id === tool)!;
+  const called = tool === 'other' ? 'My AI' : uses.name;
   const client = useQueryClient();
-  const make = useMutation({ mutationFn: () => send<{ secret: string }>('POST', { name: name.trim() || 'My Claude', live: { can: TELL[level], cohorts: only ? [id] : null } }), onSuccess: () => client.invalidateQueries({ queryKey: ['mcp-keys'] }) });
+  const make = useMutation({ mutationFn: () => send<{ secret: string }>('POST', { name: name.trim() || called, live: { can: TELL[level], cohorts: only ? [id] : null } }), onSuccess: () => client.invalidateQueries({ queryKey: ['mcp-keys'] }) });
   if (full && !make.data) return <PaperSheet title="No key left" size="medium" onClose={onClose}><p className={paper.lead}>Your plan has {max} keys and all are in use. End one you don’t need any more.</p><Link className={paper.main} href="/settings/plans?tab=mcp">See your keys</Link></PaperSheet>;
   if (make.data) {
     const url = `${window.location.origin}/api/cohort-builder/mcp`;
-    const text = app === 'code' ? `claude mcp add --transport http undone ${url} --header "Authorization: Bearer ${make.data.secret}"`
-      : JSON.stringify({ mcpServers: { undone: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', 'Authorization:${UNDONE}'], env: { UNDONE: `Bearer ${make.data.secret}` } } } }, null, 2);
+    const { steps, copy }: AiToolSetup = uses.setup(url, make.data.secret);
     return (
-      <PaperSheet title="Copy this into Claude" onClose={onClose} keep footer={<button type="button" className={paper.main} onClick={onClose}>Done</button>}>
-        <div className={styles.pick} role="group" aria-label="Which Claude">{(['code', 'desktop'] as const).map((one) => <button key={one} type="button" aria-pressed={app === one} onClick={() => setApp(one)}>{one === 'code' ? 'Claude Code' : 'Claude Desktop'}</button>)}</div>
-        <p>{app === 'code' ? 'Run this once in a terminal.' : 'Settings, Developer, Edit Config. Put this in the file, then start Claude again. It needs Node.js on your computer.'}</p>
-        <pre className={styles.code} tabIndex={0}>{text}</pre>
-        <Copying className={paper.soft} text={text}>Copy</Copying>
-        <p className={paper.quiet}>The key in it is shown only now. Whoever has it can do what you allowed, so keep it to yourself.</p>
+      <PaperSheet title={tool === 'other' ? 'Copy this into your tool' : `Copy this into ${uses.name}`} onClose={onClose} keep footer={<button type="button" className={paper.main} onClick={onClose}>Done</button>}>
+        <ToolPick on={tool} onPick={setTool} />
+        <p>{steps}</p>
+        {copy.map(({ label, text }) => <div key={text} className={styles.snippet}>{label && <b>{label}</b>}<pre className={styles.code} tabIndex={0}>{text}</pre><Copying className={paper.soft} text={text}>{label ? `Copy the ${label.toLowerCase()}` : 'Copy'}</Copying></div>)}
+        <p className={paper.quiet}>{copy.some(({ text }) => isConfig(text)) && 'If the file has other servers in it, add only the “undone” part beside them. '}The key is shown only now. Whoever has it can do what you allowed, so keep it to yourself.</p>
       </PaperSheet>
     );
   }
   return (
-    <PaperSheet title="What may it do?" onClose={onClose} onSubmit={() => make.mutate()} footer={<><p className={styles.problem} role="alert">{make.error?.message}</p><button type="submit" className={paper.main} disabled={make.isPending}>{make.isPending ? 'One moment…' : 'Make the key'}</button></>}>
+    <PaperSheet title="Connect your AI" onClose={onClose} onSubmit={() => make.mutate()} footer={<><p className={styles.problem} role="alert">{make.error?.message}</p><button type="submit" className={paper.main} disabled={make.isPending}>{make.isPending ? 'One moment…' : 'Make the key'}</button></>}>
+      <ToolPick on={tool} onPick={setTool} />
       <div className={styles.doors} role="radiogroup" aria-label="What may it do?">{TELL.map((can, index) => { const last = KEY_CAN_LINES[can[can.length - 1]]; return <label key={last.title}><span><b>{index ? `${index === 1 ? 'Look and edit' : 'Also look after people'}` : last.title}</b><small>{last.line}</small></span><input type="radio" name="can" checked={level === index} onChange={() => setLevel(index)} /></label>; })}</div>
       <PaperToggle label={`Only “${title}”`} line={only ? 'It can’t see your other cohorts or your drafts' : 'Every cohort you run, and your drafts in the studio'} on={only} onChange={setOnly} />
-      <label className={styles.field}><span>Name<small>So you know it again in the history</small></span><input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} /></label>
+      <label className={styles.field}><span>Name<small>So you know it again in the history</small></span><input value={name} placeholder={called} maxLength={60} onChange={(event) => setName(event.target.value)} /></label>
     </PaperSheet>
+  );
+}
+
+function ToolPick({ on, onPick }: { on: AiToolId; onPick: (tool: AiToolId) => void }) {
+  return (
+    <label className={styles.field}><span>Your tool</span><select className={styles.select} value={on} onChange={(event) => onPick(event.target.value as AiToolId)}>{AI_TOOLS.map((tool) => <option key={tool.id} value={tool.id}>{tool.name}</option>)}</select></label>
   );
 }

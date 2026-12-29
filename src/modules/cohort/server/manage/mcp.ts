@@ -16,7 +16,7 @@ import { readSettings, setChat } from './settings';
 import { undoChange } from './undo';
 
 /**
- * Claude's way in to a live cohort. It calls what the pages call, as the person the key belongs to, held to what the key was made for.
+ * An AI tool's way in to a live cohort. It calls what the pages call, as the person the key belongs to, held to what the key was made for.
  * Nothing here decides who may do what.
  */
 
@@ -30,7 +30,7 @@ const INPUT = {
   get_live_cohort: z.object({ cohortId: id, lessonId: id.optional() }).strict(),
   get_cohort_stats: z.object({ cohortId: id }).strict(),
   read_teaching_scores: z.object({ cohortId: id, lessonIds: z.array(id).min(1).max(10).optional(), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(10).default(3), textLength: z.number().int().min(0).max(6000).default(1500) }).strict(),
-  get_cohort_history: z.object({ cohortId: id, area: z.enum(AREAS).optional(), onlyClaude: z.boolean().optional(), before: z.string().max(100).optional() }).strict(),
+  get_cohort_history: z.object({ cohortId: id, area: z.enum(AREAS).optional(), onlyAi: z.boolean().optional(), before: z.string().max(100).optional() }).strict(),
   list_cohort_people: z.object({ cohortId: id, show: z.enum(['everybody', 'team', 'removed', 'invites']).default('everybody'), search: z.string().max(100).optional(), state: z.enum(STATES).optional(), cursor: z.string().max(400).optional() }).strict(),
   edit_cohort_details: z.object({ cohortId: id, changes: z.record(z.string(), z.unknown()).optional(), groupChat: z.boolean().optional(), seen: z.string().max(100).optional(), dryRun }).strict(),
   edit_cohort_lessons: z.object({ cohortId: id, steps: z.array(z.unknown()).optional(), revision: z.number().int().optional(), discardDraft: z.boolean().optional(), dryRun }).strict(),
@@ -60,9 +60,9 @@ const RUN: { [N in Name]: (actor: Actor, input: In<N>, origin: string) => Promis
     const page = await readScores(actor, cohortId, { lessonIds, offset, limit, words: textLength });
     return { about: DATA, lessons: page.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, season: lesson.season, hidden: lesson.hidden, pieces: lesson.pieces })), next: page.next };
   },
-  get_cohort_history: async (actor, { cohortId, area, onlyClaude, before }) => {
-    const page = await listHistory(actor, cohortId, { area, before, via: onlyClaude ? 'claude' : undefined }, 20);
-    return { about: DATA, changes: page.lines.map((line) => ({ id: line.id, at: line.at, by: line.via === 'claude' ? `Claude (${line.key}) for ${line.by.name}` : line.by.name, what: line.what, items: line.items, undo: line.undo })), next: page.next };
+  get_cohort_history: async (actor, { cohortId, area, onlyAi, before }) => {
+    const page = await listHistory(actor, cohortId, { area, before, via: onlyAi ? 'claude' : undefined }, 20);
+    return { about: DATA, changes: page.lines.map((line) => ({ id: line.id, at: line.at, by: line.via === 'claude' ? `${line.key} (AI) for ${line.by.name}` : line.by.name, what: line.what, items: line.items, undo: line.undo })), next: page.next };
   },
   list_cohort_people: async (actor, { cohortId, show, search, state, cursor }) => {
     if (show === 'removed') return { about: DATA, removed: (await listRemoved(actor, cohortId)).map(({ image: _image, ...person }) => person) };
@@ -124,7 +124,7 @@ const RUN: { [N in Name]: (actor: Actor, input: In<N>, origin: string) => Promis
   },
   ask_owner_to_confirm: async (actor, { cohortId, what, people, note }) => {
     const asked = await askPerson(actor, cohortId, what, { userIds: people, note });
-    return { waiting: true, title: asked.title, line: asked.line, tellThePerson: 'It waits for their yes in Undone, on the cohort’s page under “Your Claude”, for seven days. Nothing has happened yet.' };
+    return { waiting: true, title: asked.title, line: asked.line, tellThePerson: 'It waits for their yes in Undone, on the cohort’s page under “Your AI”, for seven days. Nothing has happened yet.' };
   },
 };
 
@@ -133,7 +133,7 @@ export const isLiveTool = (name: string): name is Name => Object.hasOwn(INPUT, n
 /** Runs one tool. Refusals come back as sentences Claude can act on; anything unexpected says no more than that it failed. */
 export async function runLiveTool(key: { userId: string; keyName: string; access: KeyAccess | null }, name: Name, args: unknown, origin: string): Promise<{ ok: true; result: unknown } | { ok: false; error: string; code: string; status: number }> {
   try {
-    if (!key.access) return refuse('not_allowed', 'This key can’t open live cohorts. In Undone, open the cohort, then Manage, then Your Claude, and connect with a new key.');
+    if (!key.access) return refuse('not_allowed', 'This key can’t open live cohorts. In Undone, open the cohort, then Manage, then Your AI, and connect with a new key.');
     const parsed = INPUT[name].safeParse(args ?? {});
     if (!parsed.success) return refuse('invalid', parsed.error.issues.slice(0, 3).map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join(' '));
     const actor: Actor = { userId: key.userId, via: 'claude', keyName: key.keyName, can: key.access.can, cohorts: key.access.cohorts };
