@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NotesKanban } from '@/packages/notes-board/src/NotesKanban/NotesKanban';
-import { isAway, lookBack, toIsoDay, usualPace, type BoardMeta, type Card, type Column } from '@/packages/notes-board/src/NotesKanban/board';
+import { examIn, isAway, lookBack, nextExam, toIsoDay, usualPace, type BoardMeta, type Card, type Column } from '@/packages/notes-board/src/NotesKanban/board';
 
 const COLS: Column[] = [
   { id: 'todo', label: 'To do' },
@@ -52,7 +52,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-import { evaluatePeriodicBoardRules } from '@/packages/notes-board/src/NotesKanban/automations';
+import { applyCardFinishedRules, evaluatePeriodicBoardRules } from '@/packages/notes-board/src/NotesKanban/automations';
 import { draftTokens, keepPlain, parseQuickCard } from '@/packages/notes-board/src/NotesKanban/parseQuickCard';
 import { planAgain } from '@/packages/notes-board/src/NotesKanban/WeekView';
 
@@ -274,5 +274,45 @@ describe('on a phone', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Not now, back on' })).getByRole('button', { name: 'Tomorrow' }));
     expect(get('a').hiddenUntil).toBe(day(1));
     expect(screen.getByRole('button', { name: /1 away/ })).toBeDefined();
+  });
+});
+
+describe('studying', () => {
+  const now = new Date(2026, 5, 1, 15);
+  it('counts down to the exam and fits revision in before it', () => {
+    const lab = { ...LABELS[0]!, examDay: '2026-06-05' };
+    expect(examIn(lab, now)).toBe('4 days');
+    expect(examIn({ ...lab, examDay: '2026-05-31' }, now)).toBe('');
+    const card = c('a', 'done', { repeat: 'revision', revisionStep: 2, labelIds: ['lab'] });
+    const back = (exam?: string, at = now) => applyCardFinishedRules(card, {}, at, exam).returnAt;
+    expect(nextExam(card, [lab], now)).toBe('2026-06-05');
+    expect(back()).toBe('2026-06-08');
+    expect(back('2026-06-05')).toBe('2026-06-04');
+    expect(back('2026-06-05', new Date(2026, 5, 4, 9))).toBeUndefined();
+    expect(back('2026-06-30')).toBe('2026-06-08');
+  });
+
+  it('turns open steps into cards below, and takes it back', () => {
+    render(<Board cards={[c('a', 'todo', { labelIds: ['lab'], checklists: [{ id: '1', text: 'One', completed: true }, { id: '2', text: 'Two', completed: false }, { id: '3', text: 'Three', completed: false }] }), c('b')]} />);
+    fireEvent.click(item('a').querySelector('button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn into cards' }));
+    expect(inCol('todo')).toEqual(['Card a', 'Two', 'Three', 'Card b']);
+    expect(saved.kanbanCards[1]!.labelIds).toEqual(['lab']);
+    expect(get('a').checklists).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(inCol('todo')).toEqual(['Card a', 'Card b']);
+    expect(get('a').checklists).toHaveLength(3);
+  });
+
+  it('lets the time worked be corrected by typing', () => {
+    render(<Board cards={[c('a', 'todo', { minutes: 60, spentMinutes: 200 })]} />);
+    fireEvent.click(item('a').querySelector('button')!);
+    const field = () => screen.getByRole('textbox', { name: 'Time worked' });
+    fireEvent.change(field(), { target: { value: '1h 20m' } });
+    fireEvent.blur(field());
+    expect(get('a').spentMinutes).toBe(80);
+    fireEvent.change(field(), { target: { value: 'soon' } });
+    fireEvent.blur(field());
+    expect(get('a').spentMinutes).toBe(80);
   });
 });

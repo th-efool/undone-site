@@ -25,6 +25,8 @@ export interface BoardLabel {
   id: string;
   name: string;
   hue: Hue;
+  /** Counts down on the label, and revision of its cards comes before it. */
+  examDay?: string;
 }
 
 export type RepeatKind = 'daily' | 'weekly' | 'monthly' | 'revision';
@@ -454,3 +456,21 @@ export function lookBack(cards: readonly Card[], columns: readonly Column[], day
   }
   return { finished, minutes, byLabel: [...labels].sort((a, b) => b[1] - a[1]), guessed, took };
 }
+
+const daysUntil = (day: string, now: Date) => {
+  const date = parseIsoDay(day);
+  return date ? Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000) : -1;
+};
+
+/** How long until the exam, as words, or an empty string without one ahead. */
+export function examIn(label: BoardLabel, now = new Date()): string {
+  const days = label.examDay ? daysUntil(label.examDay, now) : -1;
+  return days < 0 ? '' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `${days} days`;
+}
+
+/** The nearest exam still ahead for a card, over all its labels. */
+export const nextExam = (card: Card, labels: readonly BoardLabel[], now = new Date()): string | undefined =>
+  labels
+    .filter((label) => card.labelIds?.includes(label.id) && examIn(label, now))
+    .map((label) => label.examDay!)
+    .sort()[0];

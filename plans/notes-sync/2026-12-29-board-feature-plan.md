@@ -263,6 +263,8 @@ No settings window. Display holds what you see, Automations holds what the board
 - A1: what was understood stands below the field as chips, and a press on one keeps it as plain words. The words in the field itself do not light up.
 - E3: a card that leaves its column hands the keyboard's place to the next one, and moves are announced. **Not** tried with a real screen reader.
 
+**From round 3** (2026-12-29): S1 (exam day on a label), F2 (correct the time worked), and the first half of C3 (steps become cards; a card does not yet become a step).
+
 Finished columns always stand latest first, so a card dropped there goes on top.
 
 ## 9. Decisions to make

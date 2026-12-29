@@ -117,12 +117,15 @@ export interface KanbanLabel {
   id: string;
   name: string;
   hue: KanbanHue;
+  /** The day of the exam, as `YYYY-MM-DD`. */
+  examDay?: string;
 }
 
 export const kanbanLabelSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(60),
   hue: kanbanHueSchema,
+  examDay: z.string().optional(),
 });
 
 export type KanbanRepeat = 'daily' | 'weekly' | 'monthly' | 'revision';

@@ -28,6 +28,8 @@ export function applyCardFinishedRules(
   card: Card,
   automations: BoardAutomations | undefined,
   now = new Date(),
+  /** The next exam this card is for. The last revision is the day before it, and none comes after. */
+  exam?: string,
 ): Card {
   const isoNow = now.toISOString();
   let checklists = card.checklists;
@@ -51,6 +53,10 @@ export function applyCardFinishedRules(
     if (days !== undefined) {
       returnAt = addDaysIso(now, days);
       revisionStep = step + 1;
+      if (exam && returnAt >= exam) {
+        const eve = addDaysIso(new Date(`${exam}T12:00`), -1);
+        returnAt = eve > toIsoDay(now) ? eve : undefined;
+      }
     } else {
       returnAt = undefined;
     }

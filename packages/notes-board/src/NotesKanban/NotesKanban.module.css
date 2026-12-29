@@ -3756,6 +3756,46 @@ a.softActionBtn:hover {
   font-size: 13px;
 }
 
+.labelChip small {
+  margin-left: 5px;
+  font-size: 0.92em;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.examDay {
+  position: relative;
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.examDay:focus-within {
+  outline: 2px solid var(--ink);
+}
+
+.board .examDay input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.board .workedInput {
+  width: 90px;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+}
+
 .missedHead {
   display: flex;
   align-items: center;

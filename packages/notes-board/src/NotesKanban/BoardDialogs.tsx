@@ -4,6 +4,7 @@ import { Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import {
   HUES,
   HUE_LIST,
+  examIn,
   formatDue,
   formatLength,
   hueStyle,
@@ -103,7 +104,7 @@ export function LabelsModal({
   return (
     <ModalFrame
       title="Labels"
-      subtitle="Name them, colour them, and use them on any card."
+      subtitle="Name and colour them. With an exam day, they count down and revision comes before it."
       onClose={onClose}
     >
       <div className={styles.labelManagerList}>
@@ -140,6 +141,20 @@ export function LabelsModal({
                 />
               ))}
             </div>
+            <label className={styles.examDay} title="Exam day">
+              <span>{examIn(label) ? `Exam ${examIn(label)}` : 'Exam day'}</span>
+              <input
+                type="date"
+                aria-label={`Exam day for ${label.name}`}
+                value={label.examDay ?? ''}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                onChange={(e) =>
+                  onChange(
+                    labels.map((l) => (l.id === label.id ? { ...l, examDay: e.target.value || undefined } : l)),
+                  )
+                }
+              />
+            </label>
             <button
               type="button"
               className={styles.icon}

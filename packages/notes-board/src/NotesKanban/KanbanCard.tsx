@@ -22,6 +22,7 @@ import {
   DEFAULT_TYPE,
   PRIORITIES,
   dueDay,
+  examIn,
   formatDue,
   formatLength,
   hueStyle,
@@ -205,6 +206,7 @@ export const KanbanCard = memo(function KanbanCard({
                 style={hueStyle(lab.hue) as React.CSSProperties}
               >
                 {lab.name}
+                {!finished && examIn(lab) && <small>{examIn(lab)}</small>}
               </span>
             ))}
           </span>

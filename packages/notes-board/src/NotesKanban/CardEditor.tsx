@@ -19,6 +19,7 @@ import {
   Tag,
   Trash2,
   X,
+  History as HistoryIcon,
 } from 'lucide-react';
 import {
   DEFAULT_PRIORITY,
@@ -40,6 +41,7 @@ import {
   type CustomFieldDef,
   type RepeatKind,
 } from './board';
+import { readTask } from '../NotesTiles/when';
 import { Sheet } from './Sheet';
 import { COVER_PRESETS } from './importExport';
 import styles from './NotesKanban.module.css';
@@ -77,6 +79,8 @@ interface CardEditorProps {
   focusCountdown?: string;
   /** How long cards really take here against the guess, once that is known. */
   pace?: number | null;
+  /** Each open step becomes a card right below this one. */
+  onStepsToCards?: () => void;
   resolveAssetUrl?: (refOrHash: string) => string | undefined;
   calendarLinks?: CalendarLinks;
   onChange: (changes: Partial<Card>, logMessage?: string) => void;
@@ -192,6 +196,7 @@ export function CardEditor({
   calendarLinks,
   onChange,
   onMove,
+  onStepsToCards,
   onCopy,
   onArchive,
   onDelete,
@@ -430,6 +435,11 @@ export function CardEditor({
                 <span className={styles.fieldLabel}>
                   Steps {steps.length > 0 ? `(${doneSteps} of ${steps.length})` : ''}
                 </span>
+                {onStepsToCards && doneSteps < steps.length && (
+                  <button type="button" className={styles.textLink} onClick={onStepsToCards}>
+                    Turn into cards
+                  </button>
+                )}
               </div>
               {steps.length > 0 && (
                 <div className={styles.stepProgress} aria-hidden="true">
@@ -581,6 +591,39 @@ export function CardEditor({
                   </select>
                 </label>
               </div>
+              {Boolean(card.spentMinutes) && (
+                <div className={styles.row}>
+                  <label>
+                    <span className={styles.rowIconLabel}>
+                      <HistoryIcon size={15} aria-hidden="true" /> Worked
+                    </span>
+                    <input
+                      key={card.spentMinutes}
+                      type="text"
+                      data-composite-input=""
+                      className={styles.workedInput}
+                      aria-label="Time worked"
+                      title="Type it like 1h 20m"
+                      defaultValue={formatLength(card.spentMinutes)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.currentTarget.blur();
+                      }}
+                      onBlur={(event) => {
+                        const text = event.currentTarget.value.trim();
+                        const minutes = /^\d+$/.test(text) ? Number(text) : text ? readTask(text).minutes : 0;
+                        if (minutes === null || minutes > 6000) {
+                          event.currentTarget.value = formatLength(card.spentMinutes);
+                        } else if (minutes !== card.spentMinutes) {
+                          onChange(
+                            { spentMinutes: minutes || undefined },
+                            minutes ? `Time worked set to ${formatLength(minutes)}` : 'Cleared time worked',
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
               {betterGuess && (
                 <p className={styles.paceHint}>
                   <span>

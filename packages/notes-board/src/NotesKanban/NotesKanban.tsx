@@ -111,6 +111,7 @@ import {
   moveCards,
   moveColumnTo,
   newId,
+  nextExam,
   parseIsoDay,
   revertStep,
   sortCardsInColumn,
@@ -856,7 +857,12 @@ export function NotesKanban({
   };
 
   const finishFrom = (card: Card, from: string | undefined, now: Date): Card => {
-    const done = applyCardFinishedRules(card, boardRef.current.automations, now);
+    const done = applyCardFinishedRules(
+      card,
+      boardRef.current.automations,
+      now,
+      nextExam(card, boardRef.current.labels ?? [], now),
+    );
     return from === undefined || isFinishingColumn(columnsRef.current.find((c) => c.id === from))
       ? done
       : { ...done, cameFrom: from };
@@ -2440,6 +2446,44 @@ export function NotesKanban({
     [undo],
   );
 
+  const stepsToCards = (card: Card) => {
+    const now = new Date().toISOString();
+    const open = (card.checklists ?? []).filter((step) => !step.completed && step.text.trim());
+    if (!open.length) return;
+    const made: Card[] = open.map((step) => ({
+      id: newId('card'),
+      column: card.column,
+      label: step.text.trim(),
+      description: '',
+      type: DEFAULT_TYPE,
+      priority: DEFAULT_PRIORITY,
+      ...(card.labelIds?.length ? { labelIds: card.labelIds } : {}),
+      createdAt: now,
+      updatedAt: now,
+      history: [{ text: `Made from a step of “${(card.label || 'Untitled').slice(0, 60)}”`, at: now }],
+    }));
+    const moved = new Set(open.map((step) => step.id));
+    const message = made.length > 1 ? `${made.length} steps are cards now` : 'The step is a card now';
+    commit(
+      {
+        kanbanCards: cardsRef.current.flatMap((item) =>
+          item.id === card.id
+            ? [
+                {
+                  ...item,
+                  checklists: (item.checklists ?? []).filter((step) => !moved.has(step.id)),
+                  updatedAt: now,
+                  history: appendHistory(item, 'Turned steps into cards', now),
+                },
+                ...made,
+              ]
+            : [item],
+        ),
+      },
+      'turned steps into cards',
+    );
+    setToast({ message, action: 'Undo', run: undo });
+  };
   const setLength = (id: CardId, minutes: number) => {
     const message = `Length set to ${formatLength(minutes)}`;
     updateCard(id, { minutes, guessMinutes: undefined }, message);
@@ -3428,6 +3472,7 @@ export function NotesKanban({
           calendarLinks={host?.calendarLinks}
           onChange={(changes, logMsg) => updateCard(editing.id, changes, logMsg)}
           onMove={(column) => place(editing.id, column)}
+          onStepsToCards={() => stepsToCards(editing)}
           onCopy={() => duplicateCards([editing.id])}
           onArchive={() => archiveCards([editing.id])}
           onDelete={() => deleteCard(editing.id)}
