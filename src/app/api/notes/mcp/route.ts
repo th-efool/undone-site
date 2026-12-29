@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     getConstraints: () => COHORT_MCP_CONSTRAINTS,
   };
 
-  const response = await handleJsonRpcMessage(workspace, rpcReq, { notes, cohortAdapter });
+  const response = await handleJsonRpcMessage(workspace, rpcReq, { notes, ...((access || hasMcpScope(authCtx.scopes, 'cohorts:read')) && { cohortAdapter }) });
   if (!response) return new NextResponse(null, { status: 202 });
   return NextResponse.json(response, { headers: { 'Cache-Control': 'private, no-store' } });
 }
