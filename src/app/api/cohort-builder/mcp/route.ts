@@ -2,15 +2,21 @@ import { NextResponse } from 'next/server';
 import {
   COHORT_MCP_TOOLS,
   COHORT_MCP_PROMPTS,
+  LIVE_COHORT_INSTRUCTIONS,
+  LIVE_COHORT_PROMPTS,
+  liveCohortToolsFor,
 } from '@undone/notes-mcp';
 import { countTry } from '@/src/server/infrastructure/rateLimit';
-import { authenticateMcpBearer, McpAuthError } from '@/src/server/infrastructure/mcp/mcpAuth';
+import { authenticateMcpBearer, hasMcpScope, McpAuthError } from '@/src/server/infrastructure/mcp/mcpAuth';
 import {
   COHORT_MCP_CONSTRAINTS,
   CohortMcpError,
   executeCohortMcpOperation,
   isCohortMcpWriteTool,
 } from '@/src/modules/cohort-builder/server/mcp/cohortMcp.service';
+import { isLiveTool, runLiveTool } from '@/src/modules/cohort/server/manage/mcp';
+import { siteOrigin } from '@/src/server/infrastructure/mcp/siteOrigin';
+import { accessOf } from '@/src/modules/cohort/shared/manage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,11 +51,13 @@ export async function POST(request: Request) {
     ? (body.params as { arguments?: unknown } | undefined)?.arguments ?? {}
     : body.arguments ?? {};
 
-  const requiredScope = toolName
+  // What a live tool needs is asked where the page is asked too: in the cohort's own rules.
+  const live = isLiveTool(toolName);
+  const requiredScope = toolName && !live
     ? isCohortMcpWriteTool(toolName, toolArgs)
       ? 'cohorts:write'
       : 'cohorts:read'
-    : 'cohorts:read';
+    : undefined;
 
   let authCtx: Awaited<ReturnType<typeof authenticateMcpBearer>>;
   try {
@@ -65,8 +73,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Hourly Cohort MCP limit reached.', code: 'TIER_QUOTA_EXCEEDED' }, { status: 429 });
   }
 
+  const access = accessOf(authCtx.scopes);
+  const runLive = async () => (live ? runLiveTool({ userId: authCtx.userId, keyName: authCtx.keyName, access }, toolName, toolArgs, siteOrigin(request)) : null);
+
   // Direct tool execution mode (used by local `@undone/notes-mcp --key ...` CLI for Pro+ & Elite+ users)
   if (!isJsonRpc) {
+    const done = await runLive();
+    if (done) return done.ok ? NextResponse.json(done, { headers: { 'Cache-Control': 'private, no-store' } }) : NextResponse.json({ error: done.error, code: done.code }, { status: done.status });
+    if (!toolName) return NextResponse.json({ error: 'Say which tool.', code: 'INVALID' }, { status: 400 });
     try {
       const result = await executeCohortMcpOperation(authCtx.userId, authCtx.entitlements, toolName, toolArgs);
       return NextResponse.json({ ok: true, result }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -78,8 +92,10 @@ export async function POST(request: Request) {
     }
   }
 
-  // Remote JSON-RPC 2.0 mode (Elite / Elite+ Hosted HTTP MCP)
-  if (!authCtx.entitlements.limits.mcpHostedHttpAllowed) {
+  // Remote JSON-RPC 2.0 mode. Keys for live cohorts work here on every plan that has keys; the studio's tools stay with Elite / Elite+.
+  const { mcpHostedHttpAllowed } = authCtx.entitlements.limits;
+  const drafts = mcpHostedHttpAllowed && hasMcpScope(authCtx.scopes, 'cohorts:read');
+  if (!access && !mcpHostedHttpAllowed) {
     return NextResponse.json(
       {
         error: 'Hosted Remote HTTP MCP requires Elite or Elite+. Pro users can use the local CLI with --key.',
@@ -106,14 +122,21 @@ export async function POST(request: Request) {
           result: {
             protocolVersion: '2024-11-05',
             capabilities: { tools: {}, resources: {}, prompts: {} },
-            serverInfo: { name: '@undone/cohort-mcp', version: '0.1.0' },
+            serverInfo: { name: '@undone/cohort-mcp', version: '0.2.0' },
+            ...(access && { instructions: LIVE_COHORT_INSTRUCTIONS }),
           },
         });
       case 'ping':
         return NextResponse.json({ jsonrpc: '2.0', id, result: {} });
       case 'tools/list':
-        return NextResponse.json({ jsonrpc: '2.0', id, result: { tools: COHORT_MCP_TOOLS } });
+        return NextResponse.json({ jsonrpc: '2.0', id, result: { tools: [...(access ? liveCohortToolsFor(access.can) : []), ...(drafts ? COHORT_MCP_TOOLS : [])] } });
       case 'tools/call': {
+        const done = await runLive();
+        if (done) {
+          const text = done.ok ? JSON.stringify(done.result) : done.error;
+          return NextResponse.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], ...(!done.ok && { isError: true }) } }, { headers: { 'Cache-Control': 'private, no-store' } });
+        }
+        if (!mcpHostedHttpAllowed) return NextResponse.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Working on drafts in the studio over HTTP needs Elite or Elite+. Live cohorts work on this plan: start with list_my_cohorts.' }], isError: true } });
         const result = await executeCohortMcpOperation(authCtx.userId, authCtx.entitlements, toolName, toolArgs);
         return NextResponse.json({
           jsonrpc: '2.0',
@@ -126,13 +149,14 @@ export async function POST(request: Request) {
           jsonrpc: '2.0',
           id,
           result: {
-            resources: [
+            resources: !drafts ? [] : [
               { uri: 'undone://cohorts/workspaces', name: 'Cohort Workspaces', mimeType: 'application/json' },
               { uri: 'undone://cohorts/constraints', name: 'Cohort MCP Constraints', mimeType: 'application/json' },
             ],
           },
         });
       case 'resources/read': {
+        if (!drafts) return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: 'This key does not open the studio.' } });
         const uri = String((body.params as { uri?: unknown } | undefined)?.uri ?? '');
         if (uri === 'undone://cohorts/constraints') {
           return NextResponse.json({
@@ -152,9 +176,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } });
       }
       case 'prompts/list':
-        return NextResponse.json({ jsonrpc: '2.0', id, result: { prompts: COHORT_MCP_PROMPTS } });
+        return NextResponse.json({ jsonrpc: '2.0', id, result: { prompts: [...(access ? LIVE_COHORT_PROMPTS : []), ...(drafts ? COHORT_MCP_PROMPTS : [])].map(({ name, description }) => ({ name, description })) } });
       case 'prompts/get': {
         const name = String((body.params as { name?: unknown } | undefined)?.name ?? '');
+        const ready = access && LIVE_COHORT_PROMPTS.find((item) => item.name === name);
+        if (ready) return NextResponse.json({ jsonrpc: '2.0', id, result: { description: ready.description, messages: [{ role: 'user', content: { type: 'text', text: ready.text } }] } });
         const p = COHORT_MCP_PROMPTS.find((item) => item.name === name);
         if (!p) return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown prompt: ${name}` } });
         return NextResponse.json({

@@ -5,8 +5,10 @@ export interface Audience {
   /** When that link stops working. Null: never, as with links from before they ended. */
   until: string | null;
   learners: number;
-  /** Made or moderates it, so may open and close the link. */
+  /** Made or moderates it, so gets the link and may renew it. */
   runs: boolean;
+  /** Owner or co-manager: may open and close it. */
+  decides: boolean;
 }
 export interface FriendAround { id: string; name: string; image: string | null; member: boolean }
 /** What joining answers with. */

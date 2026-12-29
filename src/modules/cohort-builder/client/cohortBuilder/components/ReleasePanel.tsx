@@ -36,6 +36,8 @@ function friendlyReleaseError(status: number, data: { code?: string; report?: { 
   }
   if (code === 'STALE_WORKSPACE') return 'Your cohort changed a moment ago. Try again to launch the latest version.';
   if (code === 'CANNOT_DOWNGRADE_PUBLIC_COHORT') return "This cohort is already public, so it can't be made private again.";
+  if (code === 'COHORT_ARCHIVED') return 'This cohort is in the archive. Bring it back under Cohorts you run, then try again.';
+  if (code === 'RESTRICTED_LESSONS') return 'Some of its lessons come from private sources. Hide them under Cohorts you run, then try again.';
   if (code === 'WORKSPACE_ARCHIVED') return "This cohort was archived, so it can't be launched.";
   if (status === 401 || status === 403) return 'Your session ended. Sign in again, then try again.';
   return 'Something went wrong while launching. Your cohort is safe. Please try again.';

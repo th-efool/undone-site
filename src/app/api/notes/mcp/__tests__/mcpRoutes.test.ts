@@ -29,6 +29,7 @@ describe('POST /api/notes/mcp', () => {
     mockAuthBearer.mockResolvedValueOnce({
       keyId: 'k_1',
       userId: 'u_pro',
+      scopes: ['notes:read', 'notes:write', 'cohorts:read', 'cohorts:write'],
       entitlements: { effectiveTier: 'PRO', limits: TIER_LIMITS.PRO },
     });
 
@@ -48,6 +49,7 @@ describe('POST /api/notes/mcp', () => {
     mockAuthBearer.mockResolvedValueOnce({
       keyId: 'k_2',
       userId: 'u_elite',
+      scopes: ['notes:read', 'notes:write', 'cohorts:read', 'cohorts:write'],
       entitlements: { effectiveTier: 'ELITE', limits: TIER_LIMITS.ELITE },
     });
 

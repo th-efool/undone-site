@@ -1,6 +1,8 @@
 import type { CohortMcpAdapter } from './types.js';
 
 export class HttpCohortMcpAdapter implements CohortMcpAdapter {
+  /** The server answers for keys that don’t open them. */
+  readonly live = true;
   private readonly baseUrl: string;
   private readonly mcpKey: string;
 

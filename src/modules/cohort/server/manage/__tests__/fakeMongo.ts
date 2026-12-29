@@ -1,0 +1,64 @@
+type Row = Record<string, unknown>;
+const valueOf = (value: unknown) => (value instanceof Date ? value.getTime() : value ?? null);
+const matches = (row: Row, filter: Row): boolean => Object.entries(filter).every(([key, want]) => {
+  if (key === '$or') return (want as Row[]).some((part) => matches(row, part));
+  const have = valueOf(row[key]);
+  if (want && typeof want === 'object' && !(want instanceof Date)) {
+    return Object.entries(want as Row).every(([sign, side]) => {
+      if (sign === '$in') return (side as unknown[]).includes(have);
+      const other = valueOf(side) as number;
+      return sign === '$gt' ? (have as number) > other : sign === '$gte' ? (have as number) >= other : sign === '$lt' ? (have as number) < other : false;
+    });
+  }
+  return have === valueOf(want);
+});
+
+/** Just enough of a Mongoose model to hold rows in a test. */
+export function fakeModel() {
+  const rows: Row[] = [];
+  const answer = <T>(value: T) => ({ exec: async () => structuredClone(value), lean: () => answer(value), sort: () => answer(value), limit: () => answer(value) });
+  const list = (found: Row[]) => {
+    const query = {
+      sort(by: Row) { found = [...found].sort((a, b) => { for (const [key, way] of Object.entries(by)) { const [x, y] = [valueOf(a[key]) as number, valueOf(b[key]) as number]; if (x !== y) return (x < y ? -1 : 1) * (way as number); } return 0; }); return query; },
+      limit(count: number) { found = found.slice(0, count); return query; }, lean: () => query, exec: async () => structuredClone(found),
+    };
+    return query;
+  };
+  const set = (found: Row[], change: Row) => { for (const row of found) Object.assign(row, change.$set); return answer({ matchedCount: found.length, modifiedCount: found.length }); };
+  const drop = (found: Row[]) => { for (const row of found) rows.splice(rows.indexOf(row), 1); return Object.assign(Promise.resolve({}), { exec: async () => ({ deletedCount: found.length }) }); };
+  return {
+    rows,
+    aggregate: () => answer([] as Row[]),
+    create: async (row: Row) => { if (rows.some((other) => other._id === row._id)) throw Object.assign(new Error('duplicate'), { code: 11000 }); rows.push(structuredClone(row)); },
+    find: (filter: Row) => list(rows.filter((row) => matches(row, filter))),
+    findOne: (filter: Row) => answer(rows.find((row) => matches(row, filter)) ?? null),
+    findById: (id: string) => answer(rows.find((row) => row._id === id) ?? null),
+    exists: async (filter: Row) => rows.some((row) => matches(row, filter)) || null,
+    distinct: (key: string, filter: Row) => answer([...new Set(rows.filter((row) => matches(row, filter)).map((row) => row[key]))]),
+    countDocuments: (filter: Row) => answer(rows.filter((row) => matches(row, filter)).length),
+    updateOne: (filter: Row, change: Row) => set(rows.filter((row) => matches(row, filter)).slice(0, 1), change),
+    updateMany: (filter: Row, change: Row) => set(rows.filter((row) => matches(row, filter)), change),
+    deleteOne: (filter: Row) => drop(rows.filter((row) => matches(row, filter)).slice(0, 1)),
+    deleteMany: (filter: Row) => drop(rows.filter((row) => matches(row, filter))),
+  };
+}
+
+type Progress = { userId: string; cohortId: string; lessonId: string; chunkId: string; status: string; lastWatchedAt: Date };
+/** The two questions the management pages ask about progress. */
+export function fakeProgress() {
+  const model = fakeModel();
+  return {
+    ...model,
+    aggregate: ([{ $match }]: { $match: Row }[]) => {
+      const found = model.rows.filter((row) => matches(row, $match)) as unknown as Progress[];
+      const people = Map.groupBy(found, (row) => row.userId);
+      const ways = [...people].map(([_id, mine]) => ({
+        _id, last: new Date(Math.max(...mine.map((row) => row.lastWatchedAt.getTime()))),
+        lessons: [...Map.groupBy(mine, (row) => row.lessonId)].map(([l, pieces]) => ({ l, n: new Set(pieces.filter((row) => row.status === 'COMPLETED').map((row) => row.chunkId)).size })),
+      }));
+      const active = [...Map.groupBy(found, (row) => row.cohortId)].map(([_id, mine]) => ({ _id, people: [...new Set(mine.map((row) => row.userId))] }));
+      const query = { allowDiskUse: () => query, exec: async () => (typeof $match.cohortId === 'string' ? ways : active) };
+      return query;
+    },
+  };
+}

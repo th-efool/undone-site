@@ -14,7 +14,8 @@ const chunkSchema = z.preprocess(
     order: z.number().int().nonnegative().optional(), duration: z.string().max(100).optional(), durationSeconds: z.number().nonnegative().optional(),
     startSeconds: z.number().nonnegative().optional(), endSeconds: z.number().nonnegative().optional(), text: z.string().max(1024 * 1024).optional(),
     vector: z.union([z.array(z.number().min(0).max(1)).length(12), z.record(z.enum(PEDAGOGICAL_DIMENSIONS), z.number().min(0).max(1))]).optional(),
-    isStrictlyLinear: z.boolean().optional(), isKeyConcept: z.boolean().optional(), contentOrigin: z.enum(['user', 'external', 'ai']).optional(),
+    isStrictlyLinear: z.boolean().optional(), isKeyConcept: z.boolean().optional(),
+    rating: z.number().min(0).max(5).optional().catch(undefined), importanceWeight: z.number().min(0).max(1).optional().catch(undefined), contentOrigin: z.enum(['user', 'external', 'ai']).optional(),
     durationMethod: z.enum(['source', 'reading_estimate', 'model_estimate']).optional(),
     coverage: z.object({ limitations: z.array(z.string().max(2000)).max(100) }).optional() }).passthrough()
 );
@@ -94,6 +95,7 @@ export function deliveryFeedChunks(lessons: Lesson[], onRejected?: (failure: Del
         totalVideos: totalInSeason,
         isStrictlyLinear: chunk.isStrictlyLinear ?? fallbackScored?.isStrictlyLinear,
         chunkVector: resolvedVector,
+        ...(chunk.isKeyConcept ? { isKeyConcept: true } : {}), ...(chunk.rating !== undefined ? { rating: chunk.rating } : {}), ...(chunk.importanceWeight !== undefined ? { importanceWeight: chunk.importanceWeight } : {}),
         ...(chunk.text ? { content: { text: chunk.text, contentOrigin: chunk.contentOrigin, limitations: chunk.coverage?.limitations ?? [], durationMethod: chunk.durationMethod } } : {}) };
     });
     return projected.some(chunk => !Number.isFinite(chunk.startSeconds) || !Number.isFinite(chunk.endSeconds) || chunk.endSeconds < chunk.startSeconds)

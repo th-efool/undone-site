@@ -21,6 +21,8 @@ const releaseErrorStatus: Record<string, number> = {
   CANNOT_DOWNGRADE_PUBLIC_COHORT: 409,
   INVALID_WORKSPACE_DATA: 409,
   EFFECT_HASH_MISMATCH: 409,
+  COHORT_ARCHIVED: 409,
+  RESTRICTED_LESSONS: 409,
 };
 
 function releaseErrorCode(error: unknown): string | null {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as Popover from '@radix-ui/react-popover';
-import { ArrowRight, LogOut, Settings, UserRound } from 'lucide-react';
+import { ArrowRight, LogOut, Presentation, Settings, UserRound } from 'lucide-react';
 import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
 import { AccountFace, AccountScene, AccountToday } from '../Account/AccountParts';
 import { useAccount } from '../Account/useAccount';
@@ -58,6 +58,7 @@ export function ProfilePill() {
                 )}
               <div className={styles.items}>
                 {mine && <Link href="/u" data-pick="" className={styles.item} onClick={close}><UserRound aria-hidden="true" />Your profile</Link>}
+                {account.card?.runs && <Link href="/cohort/manage" data-pick="" className={styles.item} onClick={close}><Presentation aria-hidden="true" />Cohorts you run</Link>}
                 <Link href="/settings" data-pick="" className={styles.item} onClick={close}><Settings aria-hidden="true" />Settings</Link>
                 {mine && <button type="button" data-pick="" data-leave="" className={styles.item} disabled={leaving || loading} onClick={account.logOut}><LogOut aria-hidden="true" />{leaving ? 'Logging out…' : 'Log out'}</button>}
               </div>
