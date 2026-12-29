@@ -1,35 +1,56 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp, Plus } from 'lucide-react';
+import type { BoardLabel } from './board';
+import { describeDraftTokens } from './parseQuickCard';
 import styles from './NotesKanban.module.css';
 
 /** The title being typed. Leaving the board adds it as a card instead of dropping it. */
-function useDraft(onAdd: (title: string) => void) {
+function useDraft(onAdd: (rawText: string) => void) {
   const [draft, setDraft] = useState('');
   const latest = useRef({ draft, onAdd });
   latest.current = { draft, onAdd };
 
   const submit = useCallback(() => {
-    const title = latest.current.draft.trim();
-    if (!title) return;
+    const text = latest.current.draft.trim();
+    if (!text) return;
     latest.current.draft = '';
     setDraft('');
-    latest.current.onAdd(title);
+    latest.current.onAdd(text);
   }, []);
   useEffect(() => submit, [submit]);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     submit();
   };
   return { draft, setDraft, submit, onKeyDown };
 }
 
-/** Desktop: a quiet row under each column that turns into a card you type into. */
-export function AddCardRow({ column, onAdd }: { column: string; onAdd: (title: string) => void }) {
-  const [open, setOpen] = useState(false);
+/** Desktop: a quiet row under each column that turns into a card you type or paste many lines into. */
+export function AddCardRow({
+  column,
+  labels = [],
+  forceOpen = false,
+  onCloseForce,
+  onAdd,
+}: {
+  column: string;
+  labels?: readonly BoardLabel[];
+  forceOpen?: boolean;
+  onCloseForce?: () => void;
+  onAdd: (rawText: string) => void;
+}) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = localOpen || forceOpen;
   const { draft, setDraft, submit, onKeyDown } = useDraft(onAdd);
+  const tokens = useMemo(() => (open && draft.trim() ? describeDraftTokens(draft, labels) : []), [open, draft, labels]);
+
+  const close = () => {
+    setLocalOpen(false);
+    onCloseForce?.();
+  };
 
   if (!open) {
     return (
@@ -37,13 +58,10 @@ export function AddCardRow({ column, onAdd }: { column: string; onAdd: (title: s
         type="button"
         className={styles.add}
         aria-label={`Add card to ${column}`}
-        onClick={() => setOpen(true)}
+        onClick={() => setLocalOpen(true)}
       >
-        <Plus
-          size={16}
-          aria-hidden="true"
-        />
-        Add card
+        <Plus size={16} aria-hidden="true" />
+        Add a card
       </button>
     );
   }
@@ -54,53 +72,132 @@ export function AddCardRow({ column, onAdd }: { column: string; onAdd: (title: s
         rows={1}
         data-composite-input=""
         aria-label={`New card in ${column}`}
-        placeholder="Card title"
+        placeholder="Card title, or #label friday 90m !"
         value={draft}
-        onChange={(event) => setDraft(event.target.value.replace(/\n/g, ' '))}
+        onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
           submit();
-          setOpen(false);
+          close();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
+            event.stopPropagation();
             setDraft('');
-            setOpen(false);
-          } else onKeyDown(event);
+            close();
+          } else {
+            onKeyDown(event);
+          }
         }}
       />
+      {tokens.length > 0 && (
+        <div className={styles.parsedTokens} aria-live="polite">
+          {tokens.map((token, idx) => (
+            <span key={`${token}-${idx}`}>{token}</span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-/** Phone: one field in thumb reach that adds to the column on screen. */
-export function Composer({ column, onAdd }: { column: string; onAdd: (title: string) => void }) {
+const QUICK_DAYS = ['today', 'tomorrow', 'friday'];
+const QUICK_LENGTHS = ['30m', '45m', '90m'];
+
+/** Phone: thumb-reach bar above the keyboard with tappable day, label and length chips; stays open for the next card. */
+export function Composer({
+  column,
+  labels = [],
+  inputRef,
+  onAdd,
+}: {
+  column: string;
+  labels?: readonly BoardLabel[];
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  onAdd: (rawText: string) => void;
+}) {
   const { draft, setDraft, submit, onKeyDown } = useDraft(onAdd);
+  const [focused, setFocused] = useState(false);
+  const tokens = useMemo(() => (draft.trim() ? describeDraftTokens(draft, labels) : []), [draft, labels]);
+
+  const appendChip = (token: string) => {
+    setDraft((prev) => `${prev.trimEnd()}${prev.trimEnd() ? ' ' : ''}${token} `);
+  };
+
   return (
-    <div className={styles.composer}>
-      <input
-        data-composite-input=""
-        aria-label={`New card in ${column}`}
-        placeholder={`New card in ${column}`}
-        enterKeyHint="send"
-        autoComplete="off"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {draft.trim() && (
-        // Keeps the focus, and so the keyboard, in the field for the next card.
-        <button
-          type="button"
-          aria-label="Add card"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={submit}
-        >
-          <ArrowUp
-            size={22}
-            aria-hidden="true"
-          />
-        </button>
+    <div className={styles.composerWrap}>
+      {(focused || draft.trim().length > 0) && (
+        <div className={styles.composerChips} aria-label="Quick card details">
+          {QUICK_DAYS.map((day) => (
+            <button
+              key={day}
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => appendChip(day)}
+            >
+              {day.charAt(0).toUpperCase() + day.slice(1)}
+            </button>
+          ))}
+          {QUICK_LENGTHS.map((len) => (
+            <button
+              key={len}
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => appendChip(len)}
+            >
+              {len}
+            </button>
+          ))}
+          {labels.slice(0, 4).map((lab) => (
+            <button
+              key={lab.id}
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => appendChip(`#${lab.name.split(/\s+/)[0]?.toLowerCase() || lab.id}`)}
+            >
+              #{lab.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => appendChip('!')}
+          >
+            ! High
+          </button>
+        </div>
       )}
+      {tokens.length > 0 && (
+        <div className={styles.composerParsed} aria-live="polite">
+          {tokens.map((t, idx) => (
+            <span key={`${t}-${idx}`}>{t}</span>
+          ))}
+        </div>
+      )}
+      <div className={styles.composer}>
+        <input
+          ref={inputRef}
+          data-composite-input=""
+          aria-label={`New card in ${column}`}
+          placeholder={`New card in ${column}`}
+          enterKeyHint="send"
+          autoComplete="off"
+          value={draft}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        {draft.trim() && (
+          <button
+            type="button"
+            aria-label="Add card"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={submit}
+          >
+            <ArrowUp size={21} aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
