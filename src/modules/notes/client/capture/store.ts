@@ -136,6 +136,8 @@ export async function moveTo(userId: string, from: KeptPlace, targetId: string |
       block.drawn.forEach((el) => drawnIds.add(el.id));
       into = insertWithDrawings(into, block, rules);
     }
+    // A page of tiles shows it as one. In a drawing it is a box with words.
+    if (!targetDrawing.elements.some((el) => el.tile && !el.isDeleted)) into = into.map(({ tile: _tile, tileOf: _tileOf, ...el }) => el as El);
     const left = remove(sourceDrawing.elements, new Set(ids), settings).filter((el) => !drawnIds.has(el.id));
 
     if (whole) {

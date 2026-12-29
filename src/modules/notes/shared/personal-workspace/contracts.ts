@@ -57,6 +57,12 @@ export interface NotebookRecord {
   updatedAt?: string;
   /** Set on a notebook that keeps things from lessons. */
   capture?: NotebookCapture;
+  /** The day these notes are studied for, as `YYYY-MM-DD`. */
+  examOn?: string;
+  /** Finished with and put in the Archive. `archived` is the Trash. */
+  away?: boolean;
+  /** The notebook it is inside of. One level. */
+  parentId?: string;
 }
 
 export const notebookRecordSchema = z.object({
@@ -73,6 +79,9 @@ export const notebookRecordSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   capture: notebookCaptureSchema.optional(),
+  examOn: z.string().optional(),
+  away: z.boolean().optional(),
+  parentId: z.string().optional(),
 });
 
 // ============================================================================
@@ -207,6 +216,8 @@ export interface BaseNoteRecord {
   favorite?: boolean;
   shared?: boolean;
   archived?: boolean;
+  /** Finished with and put in the Archive. `archived` is the Trash. */
+  away?: boolean;
   /** Set on a note that collects things kept from lessons. */
   capture?: NoteCapture;
 }
@@ -224,6 +235,7 @@ const baseNoteRecordSchemaFields = {
   favorite: z.boolean().optional(),
   shared: z.boolean().optional(),
   archived: z.boolean().optional(),
+  away: z.boolean().optional(),
   capture: noteCaptureSchema.optional(),
 };
 
@@ -291,6 +303,14 @@ export interface ScheduleTaskRecord {
   minutes?: number;
   /** Focus rounds finished on it. */
   rounds?: number;
+  /** For a task written in a note: what that note last said. */
+  pageDone?: boolean;
+  pageDay?: string;
+  repeat?: string;
+  repeatOf?: string;
+  steps?: { text: string; done: boolean }[];
+  remind?: number;
+  doneAt?: number;
   order?: number;
   createdAt: string;
   updatedAt: string;
@@ -311,6 +331,13 @@ export const scheduleTaskRecordSchema = z.object({
   endTime: z.string().optional(),
   minutes: z.number().optional(),
   rounds: z.number().optional(),
+  pageDone: z.boolean().optional(),
+  pageDay: z.string().optional(),
+  repeat: z.string().optional(),
+  repeatOf: z.string().optional(),
+  steps: z.array(z.object({ text: z.string(), done: z.boolean() })).optional(),
+  remind: z.number().optional(),
+  doneAt: z.number().optional(),
   order: z.number().int().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),

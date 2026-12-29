@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -152,6 +153,9 @@ export function NoteMenu({
         </>
       )}
       <hr />
+      <MenuItem icon={<Archive size={17} />} onClick={run(() => actions.patchNote(note.id, { away: !note.away }))}>
+        {note.away ? 'Take out of archive' : 'Archive'}
+      </MenuItem>
       <MenuItem danger icon={<Trash2 size={17} />} onClick={run(onTrash)}>
         Move to trash
       </MenuItem>
@@ -219,6 +223,9 @@ export function NotebookMenu({
         </MenuItem>
       )}
       <hr />
+      <MenuItem icon={<Archive size={17} />} onClick={run(() => actions.patchNotebook(notebook.id, { away: !notebook.away }))}>
+        {notebook.away ? 'Take out of archive' : 'Archive'}
+      </MenuItem>
       <MenuItem danger icon={<Trash2 size={17} />} onClick={run(onTrash)}>
         Move to trash
       </MenuItem>

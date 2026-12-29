@@ -303,13 +303,13 @@ export function useNotes() {
           selectedNoteId: s.notes.find((n) => n.notebookId === notebooks[0]?.id)?.id ?? null,
         };
       }),
-    createNote: (notebookId?: string | null, options?: { title?: string, contentType?: 'canvas' | 'kanban' }) =>
+    createNote: (notebookId?: string | null, options?: { title?: string, contentType?: 'canvas' | 'kanban', id?: string, /** Stays where the person is. */ quiet?: boolean }) =>
       update((s) => {
         const targetNbId = notebookId || s.selectedNotebookId;
         if (!targetNbId) return s;
         const isKanban = (options?.contentType || 'canvas') === 'kanban';
         const note = {
-          id: id('note'),
+          id: options?.id ?? id('note'),
           notebookId: targetNbId,
           title: options?.title || 'Untitled Note',
           tags: [],
@@ -339,8 +339,7 @@ export function useNotes() {
         return {
           ...s,
           notes: [...s.notes, note],
-          selectedNotebookId: targetNbId,
-          selectedNoteId: note.id,
+          ...(!options?.quiet && { selectedNotebookId: targetNbId, selectedNoteId: note.id }),
         };
       }),
     patchNote: (noteId: string, patch: Partial<NoteDocument>) =>

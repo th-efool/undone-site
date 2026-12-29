@@ -88,7 +88,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
 
   useCanvasPersistence(canvasId, sceneRef, isDirtyRef, setCanvasState, saveTrigger);
 
-  const page = useNotePage(note, notes.state?.notes, notes.userId, onOpenNote);
+  const page = useNotePage(note, notes, onOpenNote);
 
   useEffect(() => {
     document.body.dataset.mobileNav = 'hidden';

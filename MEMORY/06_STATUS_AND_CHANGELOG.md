@@ -13,8 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-27: The landing hero tells its story by itself (`Hero/useStory.ts`): four pictures are cut, played piece by piece through a day and come back finished, in 28 s. Fourth mood (bored), a pause button, a still picture for reduced motion.
-- 2026-12-27: The day story opens one thing at a time (headline, book, video, tabs, then “Too much.”) with a capped scroll speed, so its first words can be read. The labelled pile and the `gap-*` pictures are gone.
 - 2026-12-27: The rooftop night sky tells one thing at a time (`skyAt` in `pile.ts`): the line, each thing as she left it, then each one finished, with time to read both. One `NightSky` for all screens; `HandPile` is gone.
 - 2026-12-27: The long-video section on the landing page now tells how you know your best friend: in bits, out of order, nobody keeping track (`friendAt` in `story.ts`), then the same in the real feed, until the video is finished. The lecture hall and its pictures are gone.
 - 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
@@ -43,3 +41,5 @@
 - 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.
 - 2026-12-29: Notes: Markdown formats while typing at any speed, after soft breaks and in lists, with three heading levels and code blocks; red and amber tiles and faded words made readable.
 - 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
+- 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
+- 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.

@@ -1,3 +1,5 @@
+import { nextDay } from '@/packages/notes-board/src/NotesTiles/when';
+
 export interface UnifiedTask {
   id: string;
   title: string;
@@ -19,6 +21,16 @@ export interface UnifiedTask {
   minutes?: number;
   /** For a task written on a notes page: whether that page last showed it as done. */
   pageDone?: boolean;
+  /** And the day that page last gave it, as `2027-01-04`. */
+  pageDay?: string;
+  /** How it comes back, like `every Mon, Thu` or `every 3 days after done`. */
+  repeat?: string;
+  /** A finished turn of a task that repeats: the task it was. */
+  repeatOf?: string;
+  steps?: { text: string; done: boolean }[];
+  /** Minutes before it starts that the browser says so. */
+  remind?: number;
+  doneAt?: number;
   createdAt: number;
 }
 
@@ -530,6 +542,18 @@ if (typeof window !== 'undefined') {
   initWindowListeners();
 }
 
+/** Writes to the workspace that are still on their way, and tasks whose last write failed. */
+const underWay = new Set<Promise<unknown>>();
+const unsaved = new Set<string>();
+function follow(id: string, write: Promise<{ ok: boolean }>) {
+  const run = write.then(({ ok }) => ok, () => false).then((ok) => {
+    if (ok) unsaved.delete(id);
+    else unsaved.add(id);
+    underWay.delete(run);
+  });
+  underWay.add(run);
+}
+
 function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
   if (!userId || typeof window === 'undefined') return;
   try {
@@ -550,10 +574,17 @@ function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
       endTime: task.endTimeStr,
       minutes: task.minutes,
       rounds: task.rounds,
+      pageDone: task.pageDone,
+      pageDay: task.pageDay,
+      repeat: task.repeat,
+      repeatOf: task.repeatOf,
+      steps: task.steps,
+      remind: task.remind,
+      doneAt: task.doneAt,
       createdAt: new Date(task.createdAt).toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    workspace.saveScheduleTask(schedTask).catch(() => {});
+    follow(task.id, workspace.saveScheduleTask(schedTask));
   } catch {}
 }
 
@@ -562,11 +593,22 @@ function removeTaskFromLocalWorkspace(taskId: string, userId: string | null) {
   try {
     const { LocalWorkspace } = require('@/src/modules/notes/client/personal-workspace/local/facade');
     const workspace = LocalWorkspace.getLocalWorkspace(userId);
-    workspace.deleteScheduleTask(taskId).catch(() => {});
+    follow(taskId, workspace.deleteScheduleTask(taskId));
   } catch {}
 }
 
 export const tasksStorageAdapter = {
+  /** Resolves when every change made so far is in the workspace. Gives the tasks that could not be written. */
+  async settled(): Promise<ReadonlySet<string>> {
+    while (underWay.size) await Promise.all(underWay);
+    return unsaved;
+  },
+
+  /** Puts a task that only this browser had into the workspace. */
+  backUp(task: UnifiedTask, userId: string): void {
+    syncTaskToLocalWorkspace(task, userId);
+  },
+
   getUserId(): string | null {
     return activeUserId;
   },
@@ -644,7 +686,7 @@ export const tasksStorageAdapter = {
       createdAt,
     };
 
-    const updated = [newTask, ...current];
+    const updated = [newTask, ...current.filter((t) => t.id !== id)];
     this.saveTasks(updated, userId);
     syncTaskToLocalWorkspace(newTask, userId);
     return newTask;
@@ -665,6 +707,7 @@ export const tasksStorageAdapter = {
       color,
       tone,
     };
+    if (updates.status && updates.status !== existing.status) merged.doneAt = updates.status === 'completed' ? (updates.doneAt ?? Date.now()) : undefined;
 
     const updated = [...current];
     updated[index] = merged;
@@ -676,7 +719,21 @@ export const tasksStorageAdapter = {
     const current = this.getTasks(userId);
     const task = current.find((t) => t.id === id);
     if (!task) return;
-    const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+    const done = task.status === 'completed';
+    const next = !done && task.repeat ? nextDay(task.repeat, new Date(task.year, task.month, task.day)) : null;
+    if (next) {
+      // This turn stays behind as done, and the task goes on to its next day.
+      this.addTask({ ...task, id: `done:${id}~${task.year}-${task.month + 1}-${task.day}`, repeat: undefined, remind: undefined, pageDone: undefined, pageDay: undefined, repeatOf: id, status: 'completed', doneAt: Date.now() }, userId);
+      this.updateTask(id, { year: next.getFullYear(), month: next.getMonth(), day: next.getDate(), dateStr: undefined, steps: task.steps?.map((step) => ({ ...step, done: false })) }, userId);
+      return;
+    }
+    const again = done && task.repeatOf ? current.find((t) => t.id === task.repeatOf && t.status === 'pending') : undefined;
+    if (again) {
+      this.updateTask(again.id, { year: task.year, month: task.month, day: task.day }, userId);
+      this.removeTask(id, userId);
+      return;
+    }
+    const nextStatus = done ? 'pending' : 'completed';
     this.updateTask(id, { status: nextStatus }, userId);
   },
 

@@ -37,6 +37,10 @@
   display: none;
 }
 
+.pageTools:not(:empty) ~ [data-share] {
+  display: none;
+}
+
 /* Over a page of tiles the bar is part of the page: same colour, no line. */
 .workspace:has([data-notes-canvas='tiles']) .topbar {
   --bar-ink: #241326;
@@ -48,8 +52,8 @@
 }
 
 .workspace:has([data-notes-canvas='tiles']) :is(.topbar > button, .actions > button, .canvasSwitchTitle, .titleInputTop, .canvasSwitchButton),
-.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='github-settings-btn']),
-.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='github-settings-btn']) > * {
+.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn']),
+.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn']) > * {
   color: var(--bar-ink);
 }
 

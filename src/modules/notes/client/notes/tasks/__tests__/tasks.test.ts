@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tasksStorageAdapter as store, type UnifiedTask } from '@/src/client/repositories/tasksStorageAdapter';
 import { googleLink, outlookLink, toIcs } from '../calendar';
+import { together } from '../carry';
+import { nowDue } from '../reminders';
 import { takePageTasks, ticksFor } from '../pageTasks';
 import { byTime, dayLabel, fromStored, lengthOf, timeFields, toStored, whenLabel } from '../taskTime';
 
@@ -70,6 +72,57 @@ describe('tasks written on a page', () => {
     expect(ticksFor('n', store.getTasks(null)).size).toBe(0);
     takePageTasks('n', [found(false)], null);
     expect(mine()[0].status).toBe('pending');
+  });
+});
+
+describe('tasks that repeat', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    store.clearUserCache(null);
+  });
+  it('go on to their next day, leave a done one behind, and come back when that is unticked', () => {
+    const now = new Date();
+    const at = { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+    store.saveTasks([task({ ...at, repeat: 'every day', steps: [{ text: 'a', done: true }] })], null);
+    store.toggleTask('t', null);
+    const [done, next] = store.getTasks(null);
+    expect(done).toMatchObject({ ...at, status: 'completed', repeatOf: 't' });
+    expect(new Date(next.year, next.month, next.day)).toEqual(new Date(at.year, at.month, at.day + 1));
+    expect(next).toMatchObject({ status: 'pending', steps: [{ text: 'a', done: false }] });
+    store.toggleTask(done.id, null);
+    expect(store.getTasks(null)).toHaveLength(1);
+    expect(store.getTasks(null)[0]).toMatchObject({ id: 't', ...at });
+  });
+  it('written on a page: the page is told the new day', () => {
+    const found = { title: 'Water', year: 2026, month: 0, day: 5, time: null, minutes: null, repeat: 'every day', done: false };
+    takePageTasks('n', [found], null);
+    store.updateTask('page:n:water', { year: 2099, month: 1, day: 3 }, null);
+    expect([...ticksFor('n', store.getTasks(null))]).toEqual([['Water', '2099-02-03']]);
+    takePageTasks('n', [found], null);
+    expect(store.getTasks(null).find(({ id }) => id === 'page:n:water')?.year).toBe(2099);
+    takePageTasks('n', [{ ...found, year: 2099, month: 1, day: 3 }], null);
+    expect(ticksFor('n', store.getTasks(null)).size).toBe(0);
+  });
+});
+
+describe('tasks on several devices', () => {
+  const record = (id: string, title = id) => ({ id, title, date: '2027-01-01', status: 'pending' as const, createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z' });
+  it('takes what is new or changed elsewhere, drops what was deleted, keeps what is only here', () => {
+    const mine = [task({ id: 'both', timeStr: '3:00 PM' }), task({ id: 'gone' }), task({ id: 'here' }), task({ id: 'failed', title: 'Mine' })];
+    const { tasks, add } = together(mine, [record('both', 'New words'), record('there'), record('failed')], new Set(['both', 'gone', 'failed']), new Set(['failed']));
+    expect(tasks.map(({ id, title }) => [id, title])).toEqual([['both', 'New words'], ['here', 'Read, then rest'], ['failed', 'Mine'], ['there', 'there']]);
+    expect(tasks[0].timeStr).toBeUndefined();
+    expect(add.map(({ id }) => id)).toEqual(['here', 'failed']);
+  });
+});
+
+describe('reminders', () => {
+  it('come once, at their time and not long after', () => {
+    const one = task({ timeStr: '3:00 PM', remind: 10 });
+    const at = new Date(2027, 0, 1, 14, 50).getTime();
+    expect([at - 1, at, at + 16 * 60_000].map((now) => nowDue([one], now, []).length)).toEqual([0, 1, 0]);
+    expect(nowDue([one], at, [`t@${at}`])).toEqual([]);
+    expect(nowDue([task({ remind: 0 })], new Date(2027, 0, 1, 9).getTime(), [])).toHaveLength(1);
   });
 });
 

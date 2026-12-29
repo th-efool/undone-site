@@ -6,6 +6,7 @@ import { NotesCanvas } from '../../NotesCanvas/NotesCanvas';
 import { canvasDocToScene, sceneToCanvasDoc } from '../../NotesCanvas/sceneBridge';
 import { emptyDoc } from '@undone/canvas/core';
 import type { CanvasSceneData } from '../../types';
+import { groupsToMarkdown } from '../exporting';
 import { readTile, writeTile, type Tile } from '../tile';
 
 beforeAll(() => {
@@ -13,6 +14,7 @@ beforeAll(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   document.execCommand = vi.fn(() => false);
   Element.prototype.scrollIntoView = vi.fn();
+  document.elementsFromPoint = () => [];
 });
 afterEach(cleanup);
 
@@ -115,6 +117,47 @@ describe('a page of tiles', () => {
       expect(page.spots()).toEqual([[0, 0], [0, 100]]);
     });
 
+    it('merges two joined notes, and carries over what hung on the second', () => {
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'b', o: 0 } }), text('c', { p: { id: 'b', s: 'b', o: 0 } }));
+      page.mouse('contextmenu', 150, 100);
+      page.pick('Merge into one note');
+      expect([...page.container.querySelectorAll('.ut-doc')].map((i) => i.textContent)).toEqual(['ab', 'c']);
+      expect(page.spots()).toEqual([[0, 0], [0, 100]]);
+    });
+
+    it('leaves a copy behind on Alt drag, and never moves what is locked', () => {
+      const page = open(text('a'), text('b', { x: 600, lock: true }));
+      const [a, b] = page.container.querySelectorAll('.ut-tile');
+      const drag = (el: Element, x: number, alt: boolean) => {
+        el.dispatchEvent(Object.defineProperty(new MouseEvent('pointerdown', { bubbles: true, altKey: alt, clientX: 600, clientY: 400 }), 'pointerId', { value: 1 }));
+        for (const type of ['pointermove', 'pointerup']) window.dispatchEvent(Object.defineProperty(new MouseEvent(type, { clientX: 600, clientY: 400 + x }), 'pointerId', { value: 1 }));
+      };
+      drag(b, 200, false);
+      expect(page.spots()).toEqual([[0, 0], [600, 0]]);
+      drag(a, 240, true);
+      expect(page.spots()).toHaveLength(3);
+      expect(page.spots()).toContainEqual([0, 0]);
+    });
+
+    it('links two notes, hides the line while they are joined, and names it in exports', () => {
+      const linked = { links: [{ to: 'b', label: 'because', dir: 1 }, { to: 'gone' }] } as Partial<Tile>;
+      const page = open(text('a', linked), text('b', { x: 600 }));
+      expect(page.container.querySelectorAll('[data-link]')).toHaveLength(1);
+      expect(page.container.querySelector('[data-link] text')!.textContent).toBe('because');
+      page.mouse('contextmenu', 450, 50, page.container.querySelector('[data-link] path')!);
+      page.pick('Remove this link');
+      expect(page.container.querySelectorAll('[data-link]')).toHaveLength(0);
+      cleanup();
+      const joined = open(text('a', linked), text('b', { p: { id: 'a', s: 'r', o: 0 } }));
+      expect(joined.container.querySelectorAll('[data-link]')).toHaveLength(0);
+      expect(groupsToMarkdown('Page', [[text('a', linked)], [text('b')]])).toContain('Related: b (because)');
+    });
+
+    it('folds what is under a heading', () => {
+      const page = open({ ...text('a'), html: '<h2 class="shut">One</h2><div>in</div><h3>deeper</h3><h2>Two</h2><div>out</div>' } as Tile);
+      expect([...page.container.querySelectorAll('.ut-hid')].map((i) => i.textContent)).toEqual(['in', 'deeper']);
+    });
+
     it('has a menu for the page, an edge, a seam, a note and several', () => {
       Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get() { return this.textContent; } });
       const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }));
@@ -122,17 +165,17 @@ describe('a page of tiles', () => {
       page.mouse('contextmenu', 100, 600);
       expect(page.menu()).toEqual(['Write here', 'Add', 'Paste', 'Tidy up', 'Select everything', 'Fit everything']);
       page.pick('Add');
-      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Draw']);
+      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Draw']);
       page.pick('Add');
       page.pick('Select everything');
       page.mouse('contextmenu', 100, 50, tile);
       expect(page.menu()[0]).toBe('Join into one shape');
       page.mouse('contextmenu', -10, 50);
-      expect(page.menu()).toEqual(['Write', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Paste']);
+      expect(page.menu()).toEqual(['Write', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Paste']);
       page.pick('Table');
       expect(page.spots()).toContainEqual([-300, 0]);
       page.mouse('contextmenu', 300, 50, page.el('size'));
-      expect(page.menu()).toEqual(['Add between', 'Swap the two', 'Separate']);
+      expect(page.menu()).toEqual(['Add between', 'Swap the two', 'Merge into one note', 'Separate']);
       page.pick('Swap the two');
       expect([...page.container.querySelectorAll('.ut-tile .ut-doc')].map((i) => i.textContent)).toEqual(['b', 'a']);
     });
@@ -158,6 +201,13 @@ describe('a page of tiles', () => {
     expect(await type('<div>a **b** and _c_ d</div>')).toBe('<div>a <b>b</b> and <i>c</i> d</div>');
     expect(await type('<div>**almost*</div>')).toBe('<div>**almost*</div>');
     expect(await type('<div><code># code</code></div>')).toBe('<div><code># code</code></div>');
+    expect(await type('<div>a -> </div>')).toBe('<div>a → </div>');
+    expect(await type('<div>! mind this</div>')).toBe('<blockquote class="box">mind this</blockquote>');
+    // Backspace right after gives back what was typed, and it stays that way.
+    expect(await type('<div>a **b**</div>')).toBe('<div>a <b>b</b></div>');
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    expect(doc.textContent!.replace(/\ufeff/g, '')).toBe('a **b**');
+    expect(await type(doc.innerHTML)).not.toContain('<b>');
   });
 
   it('survives being shared as plain elements', () => {

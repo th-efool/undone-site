@@ -26,6 +26,8 @@ export interface ConnectGitHubModalProps {
   fetchFn?: typeof fetch;
   onSyncNow?: () => Promise<void> | void;
   onExportBackup?: () => Promise<void> | void;
+  /** Connects in place of this window's own way, for a host that follows it up. */
+  onConnect?: () => void;
   isSyncing?: boolean;
   lastSyncedAt?: number | string | null;
   manageUrl?: string | null;
@@ -66,6 +68,7 @@ export function ConnectGitHubModal({
   fetchFn,
   onSyncNow,
   onExportBackup,
+  onConnect,
   isSyncing = false,
   lastSyncedAt,
   manageUrl,
@@ -430,7 +433,7 @@ export function ConnectGitHubModal({
             </p>
             <button
               type="button"
-              onClick={handleOAuthConnect}
+              onClick={onConnect ?? handleOAuthConnect}
               disabled={isOAuthLoading}
               data-testid="btn-oauth-connect"
               className="w-full h-11 px-4 text-sm font-medium bg-[#f5f1ea] text-[#08090c] hover:bg-white rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
@@ -447,6 +450,16 @@ export function ConnectGitHubModal({
                 </>
               )}
             </button>
+            {onExportBackup && (
+              <button
+                type="button"
+                onClick={() => void onExportBackup()}
+                className="w-full h-11 px-4 text-sm font-medium text-[#f5f1ea] hover:bg-[#f5f1ea]/6 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download a backup</span>
+              </button>
+            )}
           </div>
         )}
       </div>

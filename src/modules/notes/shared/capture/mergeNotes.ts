@@ -12,8 +12,8 @@ const drawnIn = (elements: El[]) =>
       .map((el) => Object.entries(el).filter(([key]) => !ROOM.has(key)).sort(([a], [b]) => (a < b ? -1 : 1))),
   );
 
-const about = ({ title, notebookId, archived, favorite, tags, capture }: NoteRecord) =>
-  JSON.stringify([title, notebookId, archived ?? false, favorite ?? false, tags ?? [], capture?.settings, capture?.keys, capture?.lessons]);
+const about = ({ title, notebookId, archived, away, favorite, tags, capture }: NoteRecord) =>
+  JSON.stringify([title, notebookId, archived ?? false, away ?? false, favorite ?? false, tags ?? [], capture?.settings, capture?.keys, capture?.lessons]);
 
 /**
  * One note that got captures on two devices, as one. Null when anything else differs too: then the person chooses,

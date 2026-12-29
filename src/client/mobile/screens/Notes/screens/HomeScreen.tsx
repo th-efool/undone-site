@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { CloudAlert, CloudCheck, CloudOff, CloudUpload, ListTodo, Plus, Star, Trash2 } from 'lucide-react';
+import { Archive, CloudAlert, CloudCheck, CloudOff, CloudUpload, ListTodo, Plus, Star, Trash2 } from 'lucide-react';
 import type { NotesSyncStatus, UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { WorkspaceSyncControl } from '@/src/modules/notes/client/notes/components/WorkspaceSyncControl';
 import { NotesFromBefore } from '@/src/modules/notes/client/notes/components/NotesFromBefore/NotesFromBefore';
-import { sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
+import { isAway, sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
 import { CreateSheet, type CreateKind } from '../components/CreateSheet';
 import { NotePreview } from '@/src/modules/notes/client/notes/components/NotePreview/NotePreview';
 import { NotebookRow, NoteRow } from '../components/Rows';
@@ -35,6 +35,7 @@ function SaveState({ syncStatus }: { syncStatus: NotesSyncStatus }) {
 
 const COLLECTIONS = [
   { filter: 'favorites', label: 'Favorites', Icon: Star },
+  { filter: 'away', label: 'Archive', Icon: Archive },
   { filter: 'archived', label: 'Trash', Icon: Trash2 },
 ] as const;
 
@@ -59,12 +60,13 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
   );
   const titles = new Map(notebooks.map((notebook) => [notebook.id, notebook.title]));
   const recentNotes = sortItems(allNotes, 'recentlyEdited');
-  const recent = recentNotes[0];
+  const recent = recentNotes.find((note) => !isAway(notes.state!, note));
+  const anyAway = [...notebooks, ...allNotes].some((item) => item.away);
   const preview = useCanvasPreview(recent, active, notes.userId);
 
   const searching = query.trim() !== '';
   const foundNotes = searching ? recentNotes.filter((note) => matchesQuery(note, query)) : [];
-  const foundNotebooks = searching ? notebooks.filter((notebook) => matchesQuery(notebook, query)) : notebooks;
+  const foundNotebooks = searching ? notebooks.filter((notebook) => matchesQuery(notebook, query)) : notebooks.filter((notebook) => !notebook.away);
   const targetNotebook = notebooks.find((notebook) => notebook.id === recent?.notebookId) ?? notebooks[0];
 
   const notebookList = foundNotebooks.length > 0 && (
@@ -132,7 +134,7 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
                 <ListTodo size={24} strokeWidth={1.75} aria-hidden="true" />
                 Tasks
               </button>
-              {COLLECTIONS.map(({ filter, label, Icon }) => (
+              {COLLECTIONS.filter(({ filter }) => filter !== 'away' || anyAway).map(({ filter, label, Icon }) => (
                 <button key={filter} type="button" onClick={() => onOpenList({ filter, notebookId: null })}>
                   <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
                   {label}

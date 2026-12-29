@@ -37,6 +37,9 @@ function isNotebookUnchanged(
     (existing.description ?? '') === (incoming.description ?? '') &&
     existing.color === incoming.color &&
     existing.icon === incoming.icon &&
+    (existing.examOn ?? '') === (incoming.examOn ?? '') &&
+    (existing.parentId ?? '') === (incoming.parentId ?? '') &&
+    Boolean(existing.away) === Boolean(incoming.away) &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     Boolean(existing.collapsed) === Boolean(incoming.collapsed) &&
@@ -54,6 +57,7 @@ function isNoteMetadataUnchanged(
     (existing.order ?? 0) === (incoming.order ?? 0) &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
+    Boolean(existing.away) === Boolean(incoming.away) &&
     canonicalJsonStringify(existing.tags || []) === canonicalJsonStringify(incoming.tags || [])
   );
 }
@@ -298,6 +302,9 @@ export class NotesRepository {
         archived: nb.archived ?? false,
         collapsed: nb.collapsed ?? false,
         order: nb.order ?? 0,
+        ...(nb.examOn && { examOn: nb.examOn }),
+        ...(nb.away && { away: true }),
+        ...(nb.parentId && { parentId: nb.parentId }),
         createdAt: nb.createdAt,
         updatedAt: resolveMonotonicUpdatedAt(existingNb?.updatedAt as string | undefined, nb.updatedAt),
         // The stored one is the newer: only `client/capture/store` changes it. A notebook brought back has none stored.
@@ -326,6 +333,7 @@ export class NotesRepository {
               tags: note.tags || [],
               favorite: note.favorite ?? false,
               archived: note.archived ?? false,
+              away: note.away ? true : undefined,
             },
             });
           }));
@@ -379,6 +387,7 @@ export class NotesRepository {
             tags: note.tags || [],
             favorite: note.favorite ?? false,
             archived: note.archived ?? false,
+            ...(note.away && { away: true }),
             contentType: 'kanban',
             kanbanData: nextKanbanData,
           },

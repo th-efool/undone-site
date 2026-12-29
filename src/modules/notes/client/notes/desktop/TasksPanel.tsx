@@ -1,19 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import clsx from 'clsx';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, FileText, Play, Trash2, X } from 'lucide-react';
+import { Bell, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, FileText, ListPlus, Play, Trash2, X } from 'lucide-react';
 import { useUnifiedTasks, type UnifiedTask } from '@/src/client/hooks/useUnifiedTasks';
 import { downloadIcs, googleLink, outlookLink } from '../tasks/calendar';
-import { focusTimer, useFocus } from '../tasks/focusTimer';
+import { focusedOn, focusTimer, useFocus } from '../tasks/focusTimer';
 import { isPageTask } from '../tasks/pageTasks';
-import { byTime, clockLabel, dateOf, dayFields, dayLabel, fromStored, lengthLabel, lengthOf, readTask, timeFields, whenLabel } from '../tasks/taskTime';
+import { mayRemind } from '../tasks/reminders';
+import { byTime, clockLabel, dateOf, dayFields, dayLabel, fromStored, lengthLabel, lengthOf, readLine, timeFields, whenLabel } from '../tasks/taskTime';
 import ui from './ui.module.css';
 import styles from './TasksPanel.module.css';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const FEW = 3;
 const LENGTHS = [15, 25, 30, 45, 60, 90, 120, 180];
+const REPEATS = ['every day', 'every weekday', 'every week', 'every 2 weeks', 'every month', 'every 3 days after done', 'every week after done'];
+const REMINDERS: [number, string][] = [[0, 'At the time'], [10, '10 minutes before'], [60, '1 hour before'], [1440, 'The day before']];
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const midnight = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -27,29 +31,59 @@ interface TasksPanelProps {
   phone?: boolean;
 }
 
-/** One line for everything: what, which day, what time, how long. */
+/** One line for everything: what, which day, what time, how long, how often. What it understood lights up; Backspace right after such a word makes it a plain word again. */
 function QuickAdd({ day, onAdd }: { day: Date; onAdd: (task: Omit<UnifiedTask, 'id' | 'createdAt'>) => void }) {
   const [draft, setDraft] = useState('');
-  const read = readTask(draft);
+  const [leave, setLeave] = useState<string[]>([]);
+  const lightsRef = useRef<HTMLDivElement>(null);
+  const read = readLine(draft, undefined, leave);
+  const lights: { text: string; on: boolean }[] = [];
+  let from = 0;
+  for (const [start, end] of read.marks) {
+    lights.push({ text: draft.slice(from, start), on: false }, { text: draft.slice(start, end), on: true });
+    from = end;
+  }
   const date = read.date ?? day;
-  const understood = [(read.date || !sameDay(day, new Date())) && dayLabel(date), read.time && clockLabel(read.time), read.minutes && lengthLabel(read.minutes)].filter(Boolean);
+  const understood = [(read.date || !sameDay(day, new Date())) && dayLabel(date), read.time && clockLabel(read.time), read.minutes && lengthLabel(read.minutes), read.repeat].filter(Boolean);
   return (
     <form
       className={styles.add}
       onSubmit={(event) => {
         event.preventDefault();
         if (!read.title) return;
-        onAdd({ title: read.title, ...dayFields(date), ...timeFields(read.time, read.minutes), category: 'Notes', status: 'pending', color: '#3b82f6', tone: 'blue' });
+        onAdd({ title: read.title, ...dayFields(date), ...timeFields(read.time, read.minutes), repeat: read.repeat, category: 'Notes', status: 'pending', color: '#3b82f6', tone: 'blue' });
         setDraft('');
+        setLeave([]);
       }}
     >
-      <input
-        data-composite-input=""
-        aria-label="New task"
-        placeholder="Read chapter 7 fri 3pm 45m"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
+      <div className={styles.typed}>
+        <div ref={lightsRef} aria-hidden="true">
+          {lights.map(({ text, on }, n) => (on ? <mark key={n}>{text}</mark> : <span key={n}>{text}</span>))}
+        </div>
+        <input
+          data-composite-input=""
+          aria-label="New task"
+          placeholder="Read chapter 7 fri 3pm 45m"
+          autoComplete="off"
+          enterKeyHint="done"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            if (!event.target.value) setLeave([]);
+          }}
+          onScroll={(event) => {
+            if (lightsRef.current) lightsRef.current.style.transform = `translateX(${-event.currentTarget.scrollLeft}px)`;
+          }}
+          onKeyDown={(event) => {
+            const at = event.currentTarget.selectionStart;
+            if (event.key !== 'Backspace' || at !== event.currentTarget.selectionEnd) return;
+            const mark = read.marks.find(([, end]) => end === at);
+            if (!mark) return;
+            event.preventDefault();
+            setLeave([...leave, draft.slice(...mark).trim().toLowerCase()]);
+          }}
+        />
+      </div>
       {draft.trim() && understood.length > 0 && <p aria-live="polite">{understood.join(', ')}</p>}
     </form>
   );
@@ -92,13 +126,59 @@ function MonthGrid({ day, busy, onPick }: { day: Date | null; busy: (date: Date)
   );
 }
 
+/** Putting it off, in one press. */
+function Later({ task, onChange }: { task: UnifiedTask; onChange: (updates: Partial<UnifiedTask>) => void }) {
+  const now = new Date();
+  const ahead = (days: number) => dayFields(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+  return (
+    <div className={styles.later} role="group" aria-label="Do it later">
+      {now.getHours() < 18 && !isPageTask(task) && <button type="button" onClick={() => onChange({ ...ahead(0), ...timeFields('19:00', lengthOf(task)) })}>Tonight</button>}
+      <button type="button" onClick={() => onChange(ahead(1))}>Tomorrow</button>
+      <button type="button" onClick={() => onChange(ahead(7))}>Next week</button>
+    </div>
+  );
+}
+
+function Steps({ steps, onChange }: { steps: NonNullable<UnifiedTask['steps']>; onChange: (steps: NonNullable<UnifiedTask['steps']>) => void }) {
+  return (
+    <ul className={styles.steps}>
+      {steps.map((step, n) => (
+        <li key={n} data-done={step.done || undefined}>
+          <button type="button" aria-label={`Mark step “${step.text || n + 1}” as ${step.done ? 'not done' : 'done'}`} aria-pressed={step.done} onClick={() => onChange(steps.map((one, i) => (i === n ? { ...one, done: !one.done } : one)))}>
+            {step.done ? <CircleCheck size={16} /> : <Circle size={16} />}
+          </button>
+          <input
+            data-composite-input=""
+            aria-label={`Step ${n + 1}`}
+            autoFocus={!step.text}
+            defaultValue={step.text}
+            onBlur={(event) => {
+              const text = event.target.value.trim();
+              if (text !== step.text || !text) onChange(text ? steps.map((one, i) => (i === n ? { ...one, text } : one)) : steps.filter((_, i) => i !== n));
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              const text = event.currentTarget.value.trim();
+              if (text) onChange([...steps.slice(0, n), { ...step, text }, { text: '', done: false }, ...steps.slice(n + 1)]);
+              else event.currentTarget.blur();
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Details({ task, onChange, onRemove, onOpenNote }: { task: UnifiedTask; onChange: (updates: Partial<UnifiedTask>) => void; onRemove: () => void; onOpenNote: (id: string) => void }) {
   const [time, minutes] = [fromStored(task.timeStr), lengthOf(task)];
+  const [blocked, setBlocked] = useState(false);
   const fromPage = isPageTask(task);
+  const steps = task.steps ?? [];
   return (
     <div className={styles.details}>
       {fromPage ? (
-        <p>Written in a note. Change it there.</p>
+        <p>Written in a note. Its words change there.</p>
       ) : (
         <div className={styles.fields}>
           <label>
@@ -123,15 +203,57 @@ function Details({ task, onChange, onRemove, onOpenNote }: { task: UnifiedTask; 
               {[...new Set([...LENGTHS, ...(minutes ? [minutes] : [])])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{lengthLabel(n)}</option>)}
             </select>
           </label>
+          <label data-wide="">
+            Repeat
+            <select value={task.repeat ?? ''} onChange={(event) => onChange({ repeat: event.target.value || undefined })}>
+              <option value="">Never</option>
+              {[...new Set([...(task.repeat ? [task.repeat] : []), ...REPEATS])].map((repeat) => <option key={repeat} value={repeat}>{capital(repeat)}</option>)}
+            </select>
+          </label>
+          <label data-wide="">
+            Remind me
+            <select
+              value={task.remind ?? ''}
+              onChange={async (event) => {
+                const remind = event.target.value === '' ? undefined : Number(event.target.value);
+                onChange({ remind });
+                setBlocked(remind !== undefined && !(await mayRemind()));
+              }}
+            >
+              <option value="">No</option>
+              {REMINDERS.map(([before, name]) => <option key={before} value={before}>{name}</option>)}
+            </select>
+          </label>
         </div>
       )}
+      {task.remind !== undefined && <p className={styles.hint}><Bell size={13} aria-hidden="true" />{blocked ? 'Your browser blocks notifications from Undone. Allow them in its site settings.' : 'Comes while Notes is open in a tab.'}</p>}
+      {!fromPage && steps.length > 0 && <Steps steps={steps} onChange={(next) => onChange({ steps: next.length ? next : undefined })} />}
+      {task.status === 'pending' && <Later task={task} onChange={onChange} />}
       <div className={styles.links}>
+        {!fromPage && <button type="button" onClick={() => onChange({ steps: [...steps.filter(({ text }) => text), { text: '', done: false }] })}><ListPlus size={15} />Add a step</button>}
         <a href={googleLink(task)} target="_blank" rel="noopener noreferrer"><CalendarPlus size={15} />Google</a>
         <a href={outlookLink(task)} target="_blank" rel="noopener noreferrer"><CalendarPlus size={15} />Outlook</a>
         <button type="button" onClick={() => downloadIcs([task], task.title)}><Download size={15} />Apple, other</button>
         {task.noteId && <button type="button" onClick={() => onOpenNote(task.noteId!)}><FileText size={15} />Open note</button>}
         {!fromPage && <button type="button" onClick={onRemove}><Trash2 size={15} />Delete</button>}
       </div>
+    </div>
+  );
+}
+
+/** What the day was. It is only ever opened by hand. */
+function LookBack({ tasks, onMove }: { tasks: readonly UnifiedTask[]; onMove: (tasks: UnifiedTask[]) => void }) {
+  const now = new Date();
+  const finished = tasks.filter((task) => task.status === 'completed' && task.doneAt && sameDay(new Date(task.doneAt), now));
+  const left = tasks.filter((task) => task.status === 'pending' && dateOf(task) <= now);
+  const minutes = focusedOn(now);
+  return (
+    <div className={styles.back}>
+      <p>
+        <b>{finished.length}</b> done{minutes > 0 && <>, <b>{lengthLabel(minutes)}</b> focused</>}
+      </p>
+      {finished.length > 0 && <ul>{finished.map((task) => <li key={task.id}>{task.title}</li>)}</ul>}
+      {left.length > 0 && <button type="button" onClick={() => onMove(left)}>Move {left.length === 1 ? 'the one left' : `the ${left.length} left`} to tomorrow</button>}
     </div>
   );
 }
@@ -143,6 +265,7 @@ export function TasksPanel({ onOpenNote, onClose, phone }: TasksPanelProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [allDone, setAllDone] = useState(false);
   const [allLate, setAllLate] = useState(false);
+  const [looking, setLooking] = useState(false);
   const focus = useFocus();
 
   const today = midnight();
@@ -167,7 +290,8 @@ export function TasksPanel({ onOpenNote, onClose, phone }: TasksPanelProps) {
 
   const row = (task: UnifiedTask, withDate = false) => {
     const done = task.status === 'completed';
-    const small = [withDate && dayLabel(dateOf(task)), whenLabel(task), task.rounds && `${task.rounds} focus round${task.rounds > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    const steps = task.steps?.filter(({ text }) => text) ?? [];
+    const small = [withDate && dayLabel(dateOf(task)), whenLabel(task), task.repeat, steps.length > 0 && `${steps.filter((step) => step.done).length} of ${steps.length} steps`, task.rounds && `${task.rounds} focus round${task.rounds > 1 ? 's' : ''}`].filter(Boolean).join(', ');
     const active = focus?.taskId === task.id;
     return (
       <li key={task.id} className={styles.task} data-done={done || undefined} data-open={open === task.id || undefined}>
@@ -262,6 +386,20 @@ export function TasksPanel({ onOpenNote, onClose, phone }: TasksPanelProps) {
           <section key={group.name}>
             <h3 data-late={group.late || undefined}>{group.name}</h3>
             {group.tasks.length ? <ul>{(group.late && !allLate ? group.tasks.slice(0, FEW) : group.tasks).map((task) => row(task, group.late))}</ul> : <p>Nothing planned</p>}
+            {group.name === 'Today' && !day && (
+              <>
+                <button type="button" className={styles.more} aria-expanded={looking} onClick={() => setLooking(!looking)}>{looking ? 'Close the look back' : 'Look back on today'}</button>
+                {looking && (
+                  <LookBack
+                    tasks={tasks}
+                    onMove={(moving) => {
+                      const next = dayFields(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+                      moving.forEach((task) => updateTask(task.id, next));
+                    }}
+                  />
+                )}
+              </>
+            )}
             {group.late && group.tasks.length > FEW && (
               <button type="button" className={styles.more} aria-expanded={allLate} onClick={() => setAllLate(!allLate)}>{allLate ? 'Show less' : `${group.tasks.length - FEW} more`}</button>
             )}

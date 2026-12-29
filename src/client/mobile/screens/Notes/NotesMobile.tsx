@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
 import { useArranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
+import { useTaskLife } from '@/src/modules/notes/client/notes/tasks/useTaskLife';
 import { FocusPill } from '@/src/modules/notes/client/notes/desktop/FocusPill';
 import { TasksPanel } from '@/src/modules/notes/client/notes/desktop/TasksPanel';
 import { NoteSheet } from './components/ItemSheets';
@@ -95,6 +96,7 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
   }, [trashed]);
 
   const arranged = useArranged();
+  useTaskLife(notes.userId);
   const undoTrash = () => {
     if (trashed) actions.patchNote(trashed.id, { archived: false });
     setTrashed(null);
