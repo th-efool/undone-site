@@ -11,6 +11,14 @@ function useDraft(onAdd: (rawText: string) => void) {
   const latest = useRef({ draft, onAdd });
   latest.current = { draft, onAdd };
 
+  const setDraftValue = useCallback((next: string | ((prev: string) => string)) => {
+    setDraft((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      latest.current.draft = resolved;
+      return resolved;
+    });
+  }, []);
+
   const submit = useCallback(() => {
     const text = latest.current.draft.trim();
     if (!text) return;
@@ -25,7 +33,7 @@ function useDraft(onAdd: (rawText: string) => void) {
     event.preventDefault();
     submit();
   };
-  return { draft, setDraft, submit, onKeyDown };
+  return { draft, setDraft: setDraftValue, submit, onKeyDown };
 }
 
 /** Desktop: a quiet row under each column that turns into a card you type or paste many lines into. */

@@ -49,6 +49,7 @@ export const DEFAULT_DISPLAY: DisplayOptions = {
 interface KanbanCardProps {
   card: Card;
   index?: number;
+  bare?: boolean;
   open: boolean;
   selected?: boolean;
   lifted: boolean;
@@ -76,6 +77,7 @@ interface KanbanCardProps {
 export const KanbanCard = memo(function KanbanCard({
   card,
   index = 0,
+  bare = false,
   open,
   selected = false,
   lifted,
@@ -139,12 +141,14 @@ export const KanbanCard = memo(function KanbanCard({
   const focusPct = Math.min(100, Math.round((spent / Math.max(1, mins || 25)) * 100));
   const titleText = card.label?.trim() || 'Untitled';
 
+  const RootTag = bare ? 'div' : 'li';
+
   return (
-    <li
+    <RootTag
       className={styles.cardItem}
-      data-card={card.id}
-      data-lifted={lifted || undefined}
-      data-deferred={index >= 24 ? '' : undefined}
+      data-card={bare ? undefined : card.id}
+      data-lifted={!bare && lifted ? '' : undefined}
+      data-deferred={!bare && index >= 24 ? '' : undefined}
       onPointerEnter={onHover ? () => onHover(card.id) : undefined}
       onPointerLeave={onHover ? () => onHover(null) : undefined}
       onContextMenu={
@@ -299,6 +303,6 @@ export const KanbanCard = memo(function KanbanCard({
           <MoreHorizontal size={15} aria-hidden="true" />
         </button>
       )}
-    </li>
+    </RootTag>
   );
 });

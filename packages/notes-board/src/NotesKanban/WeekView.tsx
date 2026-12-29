@@ -317,9 +317,11 @@ export function WeekView({
     const handleTrayGripDown = (e: ReactPointerEvent<HTMLElement>) => {
       const startY = e.clientY;
       const el = e.currentTarget;
-      el.setPointerCapture(e.pointerId);
+      el.setPointerCapture?.(e.pointerId);
+      let moved = false;
       const onMove = (ev: PointerEvent) => {
         const dy = ev.clientY - startY;
+        if (Math.abs(dy) >= 8) moved = true;
         setTrayDragY(trayOpen ? Math.max(0, dy) : Math.min(0, dy));
       };
       const onEnd = (ev: PointerEvent) => {
@@ -328,9 +330,14 @@ export function WeekView({
         el.removeEventListener('pointercancel', onEnd);
         const dy = ev.clientY - startY;
         setTrayDragY(0);
-        if (Math.abs(dy) < 8) {
-          setTrayOpen((v) => !v);
-        } else if (trayOpen && dy > 48) {
+        if (!moved) return; // Let native onClick toggle cleanly
+        const swallow = (click: Event) => {
+          click.stopPropagation();
+          click.preventDefault();
+        };
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+        if (trayOpen && dy > 48) {
           setTrayOpen(false);
         } else if (!trayOpen && dy < -36) {
           setTrayOpen(true);
@@ -508,6 +515,7 @@ export function WeekView({
             <div
               className={styles.phoneTrayHeader}
               onPointerDown={handleTrayGripDown}
+              onClick={() => setTrayOpen((v) => !v)}
               role="button"
               tabIndex={0}
               aria-expanded={trayOpen}

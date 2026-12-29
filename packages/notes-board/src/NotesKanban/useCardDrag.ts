@@ -76,7 +76,7 @@ export function useCardDrag(options: Options) {
     const id = cardItem.dataset.card!;
     const el = event.currentTarget;
     const { pointerId, clientX: startX, clientY: startY } = event;
-    const touch = event.pointerType !== 'mouse';
+    const touch = event.pointerType !== 'mouse' || optionsRef.current.phone;
     const box = el.getBoundingClientRect();
     let x = startX;
     let y = startY;
@@ -215,8 +215,11 @@ export function useCardDrag(options: Options) {
       finish();
       setTarget(null);
     };
+    const matchesPointer = (e: PointerEvent) =>
+      pointerId === undefined || e.pointerId === undefined || e.pointerId === pointerId;
+
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
+      if (!matchesPointer(e)) return;
       x = e.clientX;
       y = e.clientY;
       if (ghost) return;
@@ -225,7 +228,7 @@ export function useCardDrag(options: Options) {
       else if (!touch && distance > 5) lift();
     };
     const drop = async (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
+      if (!matchesPointer(e)) return;
       if (!ghost || !current) return cancel();
       const landing = current;
       stop();
@@ -274,7 +277,7 @@ export function useCardDrag(options: Options) {
     if (!colEl) return;
     const dragId = colEl.dataset.column!;
     const { pointerId, clientX: startX, clientY: startY } = event;
-    const touch = event.pointerType !== 'mouse';
+    const touch = event.pointerType !== 'mouse' || optionsRef.current.phone;
     const box = colEl.getBoundingClientRect();
     let x = startX;
     let y = startY;
@@ -336,8 +339,11 @@ export function useCardDrag(options: Options) {
       setColumnTarget(null);
     };
     const cancel = () => finish();
+    const matchesPointer = (e: PointerEvent) =>
+      pointerId === undefined || e.pointerId === undefined || e.pointerId === pointerId;
+
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
+      if (!matchesPointer(e)) return;
       x = e.clientX;
       y = e.clientY;
       if (ghost) return;

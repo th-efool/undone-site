@@ -70,6 +70,7 @@ import {
 } from './importExport';
 import { DEFAULT_DISPLAY, KanbanCard, type DisplayOptions } from './KanbanCard';
 import { parseQuickCard, parseQuickCardLines } from './parseQuickCard';
+import { PhoneKanban } from './PhoneKanban';
 import { TableView } from './TableView';
 import { applyBoardTemplate } from './templates';
 import { WeekView, formatHourFloat, parsePlannedAt } from './WeekView';
@@ -1879,6 +1880,56 @@ export function NotesKanban({
     [undo],
   );
 
+  const runExport = useCallback(
+    (kind: 'png' | 'csv' | 'md' | 'ics') => {
+      const boardName = (note?.title || 'Board').trim() || 'Board';
+      const safeBase = boardName.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Board';
+      if (kind === 'png') {
+        void exportBoardPicture(
+          boardName,
+          columnsRef.current,
+          cardsRef.current,
+          boardRef.current.labels ?? [],
+          boardRef.current.background || DEFAULT_BACKGROUND,
+        ).then((ext) => setToast({ message: `Saved ${ext.toUpperCase()} picture` }));
+      } else if (kind === 'csv') {
+        const csv = boardToCsv(
+          columnsRef.current,
+          cardsRef.current,
+          boardRef.current.labels ?? [],
+          boardRef.current.customFields ?? [],
+        );
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${safeBase}.csv`);
+        setToast({ message: 'Saved CSV table' });
+      } else if (kind === 'md') {
+        const md = boardToMarkdown(
+          boardName,
+          columnsRef.current,
+          cardsRef.current,
+          boardRef.current.labels ?? [],
+        );
+        downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeBase}.md`);
+        setToast({ message: 'Saved Markdown file' });
+      } else if (kind === 'ics') {
+        const datedCount = cardsRef.current.filter(
+          (c) => !c.archivedAt && (c.plannedAt || dueDay(c)),
+        ).length;
+        if (!datedCount) {
+          setToast({ message: 'No dated or planned cards to put on a calendar yet' });
+          return;
+        }
+        if (host?.calendarLinks?.exportBoardIcs) {
+          host.calendarLinks.exportBoardIcs(cardsRef.current, boardName);
+        } else {
+          const ics = boardToIcs(boardName, columnsRef.current, cardsRef.current);
+          downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), `${safeBase}.ics`);
+        }
+        setToast({ message: `Saved calendar file (${datedCount} events)` });
+      }
+    },
+    [host?.calendarLinks, note?.title],
+  );
+
   const slot = drop && <li className={styles.slot} data-slot="" style={{ height: drop.height }} />;
   const sheet = sheetColumn && columns.find(({ id }) => id === sheetColumn.id);
   const bg = boardMeta.background || DEFAULT_BACKGROUND;
@@ -1911,40 +1962,77 @@ export function NotesKanban({
       }}
     >
       {phone ? (
-        <nav ref={tabsRef} className={styles.tabs} aria-label="Columns">
-          {columns.map((column, index) => {
-            const current = column.id === shown.id;
-            const hue = columnHue(column, index);
-            const count = visibleCards.filter((card) => card.column === column.id).length;
-            return (
-              <button
-                key={column.id}
-                type="button"
-                data-tab={column.id}
-                data-target={drop?.column === column.id || undefined}
-                aria-current={current || undefined}
-                aria-haspopup={current && !isReadOnly ? 'dialog' : undefined}
-                onClick={() =>
-                  current && !isReadOnly
-                    ? setSheetColumn({ id: column.id, isNew: false })
-                    : showColumn(index - visible)
-                }
-              >
-                <span className={styles.hueDot} style={{ background: HUES[hue].dot }} />
-                <span>{column.label}</span>
-                <small>{count || ''}</small>
-                {current && !isReadOnly && <ChevronDown size={15} aria-label="Column options" />}
-              </button>
+        <PhoneKanban
+          noteTitle={note?.title || 'Untitled'}
+          columns={columns}
+          shown={shown}
+          visibleIndex={visible}
+          visibleCards={visibleCards}
+          liveCards={liveCards}
+          archivedCount={archivedCount}
+          labels={labels}
+          labelsMap={labelsMap}
+          boardMeta={boardMeta}
+          view={prefs.view}
+          display={prefs.display}
+          query={prefs.query}
+          dueFilter={prefs.dueFilter}
+          labelFilter={prefs.labelFilter}
+          hasActiveFilter={hasActiveFilter}
+          hasFinishingCol={hasFinishingCol}
+          canUndo={canUndo}
+          isReadOnly={isReadOnly}
+          dragging={dragging}
+          drop={drop}
+          focusCardId={host?.focusCardId}
+          focusCountdown={host?.focusCountdown}
+          resolveAssetUrl={host?.resolveAssetUrl}
+          trackRef={trackRef}
+          tabsRef={tabsRef}
+          phoneInputRef={phoneInputRef}
+          onSetView={(v) => setPrefs((p) => ({ ...p, view: v }))}
+          onSetVisibleIndex={setVisible}
+          onShowColumn={showColumn}
+          onOpenColumnSheet={(colId) => setSheetColumn({ id: colId, isNew: false })}
+          onAddColumn={addColumn}
+          onAddCard={(colId, raw) => addCardFromRaw(colId, raw)}
+          onOpenCard={handleCardClick}
+          onToggleDone={toggleCardDone}
+          onMoveCardTo={(cardId, colId) => place(cardId, colId)}
+          onUpdateCard={updateCard}
+          onDuplicateCard={(cardId) => duplicateCards([cardId])}
+          onArchiveCard={(cardId) => archiveCards([cardId])}
+          onToggleFocus={host?.onStartFocus ? toggleFocusOnCard : undefined}
+          onStopFocus={host?.onStopFocus}
+          onPlanCard={handlePlanCard}
+          onSetDayLimit={(mins) => {
+            commit(
+              { kanbanBoard: { ...boardRef.current, dayLimitMinutes: mins } },
+              `daily limit set to ${formatLength(mins)}`,
             );
-          })}
-          {!isReadOnly && (
-            <button type="button" aria-label="Add column" onClick={addColumn}>
-              <Plus size={19} aria-hidden="true" />
-            </button>
-          )}
-        </nav>
-      ) : isReadOnly ? null : (
+            setToast({ message: `Daily limit set to ${formatLength(mins)}` });
+          }}
+          onSetFilter={(next) =>
+            setPrefs((p) => ({
+              ...p,
+              ...(next.query !== undefined ? { query: next.query } : {}),
+              ...(next.dueFilter !== undefined ? { dueFilter: next.dueFilter } : {}),
+              ...(next.labelFilter !== undefined ? { labelFilter: next.labelFilter } : {}),
+            }))
+          }
+          onSetBackground={(nextBg) =>
+            commit({ kanbanBoard: { ...boardRef.current, background: nextBg } }, 'changed background')
+          }
+          onFoldAllToggle={() => {}}
+          onOpenModal={(m) => setModal(m)}
+          onExport={runExport}
+          onUndo={undo}
+          startDrag={startDrag}
+          onCardKeyDown={onCardKeyDown}
+        />
+      ) : (
         <>
+          {!isReadOnly && (
           <header className={styles.topBar}>
             <h2 className={styles.boardTitle}>{note?.title || 'Untitled'}</h2>
             <div className={styles.seg} role="group" aria-label="Board view">
@@ -2040,8 +2128,9 @@ export function NotesKanban({
               <MoreHorizontal size={17} aria-hidden="true" />
             </button>
           </header>
+          )}
 
-          {hasActiveFilter && (
+          {hasActiveFilter && !isReadOnly && (
             <div className={styles.chipsBar} aria-label="Active filters">
               {prefs.labelFilter.map((id) => {
                 const lab = labelsMap.get(id);
@@ -2087,8 +2176,6 @@ export function NotesKanban({
               )}
             </div>
           )}
-        </>
-      )}
 
       {prefs.view === 'week' ? (
         <WeekView
@@ -2413,14 +2500,7 @@ export function NotesKanban({
         )}
       </div>
       )}
-
-      {phone && !isReadOnly && prefs.view === 'board' && (
-        <Composer
-          column={shown.label}
-          labels={labels}
-          inputRef={phoneInputRef}
-          onAdd={(raw) => addCardFromRaw(shown.id, raw)}
-        />
+        </>
       )}
 
       {!isReadOnly && selectedCardIds.length > 0 && (

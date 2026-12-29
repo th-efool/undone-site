@@ -3176,3 +3176,276 @@ a.softActionBtn:hover {
   justify-content: space-between;
   gap: 12px;
 }
+
+
+/* ── Native Phone Touch Interface, 1:1 Swipe Physics, Two-Detent Sheets & Thumb Dock ── */
+.tabs[data-dragging] {
+  padding-top: 8px;
+  padding-bottom: 10px;
+}
+
+.board .tabs[data-dragging] button[data-tab] {
+  height: 54px;
+  padding: 0 18px;
+  background: var(--col-bg, rgba(255, 255, 255, 0.85));
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgba(36, 19, 38, 0.12);
+}
+
+.board .tabs[data-dragging] button[data-target] {
+  background: var(--ink);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.phoneTimerBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 12px 0;
+  padding: 6px 10px 6px 14px;
+  border-radius: 13px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phoneFilterChips {
+  display: flex;
+  gap: 6px;
+  padding: 2px 12px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.swipeShell {
+  position: relative;
+  flex: none;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.swipeShell[data-lifted] {
+  display: none;
+}
+
+.swipeShell[data-deferred] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 76px;
+}
+
+.swipeActionRight,
+.swipeActionLeft {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-radius: 16px;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.swipeActionRight {
+  justify-content: flex-start;
+  background: var(--teal);
+}
+
+.swipeActionRight[data-reopen] {
+  background: #a65508;
+}
+
+.swipeActionLeft {
+  justify-content: flex-end;
+  background: var(--ink);
+}
+
+.swipeActionRight > span,
+.swipeActionLeft > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  will-change: transform;
+}
+
+.swipeForeground {
+  position: relative;
+  z-index: 1;
+  will-change: transform;
+  touch-action: pan-y;
+}
+
+.phoneBottomStack {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding-bottom: var(--keyboard, 0px);
+  background: linear-gradient(to top, var(--bg) 78%, rgba(211, 226, 225, 0));
+}
+
+.phoneBottomStack .composer {
+  margin: 4px 12px 6px;
+  height: 48px;
+}
+
+.board .phoneBottomStack .composer input {
+  height: 48px;
+}
+
+.board .phoneBottomStack .composer button {
+  width: 40px;
+  height: 40px;
+}
+
+.phoneDock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.board .phoneDockTab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: background-color 140ms, color 140ms;
+}
+
+.board .phoneDockTab[data-active] {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(36, 19, 38, 0.08);
+}
+
+.board .phoneFabAdd {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(36, 19, 38, 0.22);
+}
+
+.board .phoneDockMore {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+}
+
+.board .phoneDockMore[data-active] {
+  background: #ffffff;
+}
+
+.badgeDot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+
+/* Two-detent Phone Sheet overrides */
+@media (max-width: 768px) {
+  .sheet {
+    height: min(92dvh, calc(100dvh - 32px - var(--keyboard, 0px)));
+    max-height: calc(100dvh - 28px - var(--keyboard, 0px));
+    will-change: transform;
+  }
+
+  .board .cardTick {
+    width: 22px;
+    height: 22px;
+    top: 15px;
+    left: 14px;
+  }
+
+  .board .card[data-has-tick] .cardTitle {
+    padding-left: 30px;
+    padding-right: 34px;
+  }
+
+  .board .cardMore {
+    top: 4px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    opacity: 0.72;
+    background: transparent;
+  }
+
+  .toast {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.phoneSheetGroup {
+  margin: 14px 0;
+}
+
+.phoneMoveGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.board .phoneMovePill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--col-bg, var(--soft));
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.board .phoneMovePill[data-active] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.board .phoneTouchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.board .phoneTouchLabel[data-active] {
+  background: var(--hue-pale);
+  color: var(--hue-ink);
+  box-shadow: 0 0 0 1.5px var(--hue-dot);
+}
