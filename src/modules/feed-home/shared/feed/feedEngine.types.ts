@@ -36,6 +36,8 @@ export interface FeedChunkInput {
 
   isStrictlyLinear?: boolean;   // if true, sequential gating is strictly enforced
   isKeyConcept?: boolean;       // core foundational concept flag
+  rating?: number;              // how good the creator finds it, 0 to 5; 3 changes nothing
+  importanceWeight?: number;    // 0 to 1; 0.5 changes nothing
   chunkVector?: number[];       // 12D micro vector
   fullLessonVector?: number[];  // 12D macro vector
 }

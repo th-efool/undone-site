@@ -348,6 +348,9 @@ export function generateFeed(input: FeedEngineInput): FeedEngineOutput {
     } else if (chunk.isKeyConcept && (resolvedChannel === 'default' || resolvedChannel === 'deep_dive' || resolvedChannel === 'spark')) {
       bonus += 0.45;
     }
+    // The creator's own opinion tips the scales between pieces that fit about equally well. It never beats a better fit.
+    if (chunk.rating !== undefined) bonus += (chunk.rating - 3) * 0.3;
+    if (chunk.importanceWeight !== undefined) bonus += (chunk.importanceWeight - 0.5) * 0.6;
 
     // Slight sequential tie-breaker for default/deep_dive so Lesson 1 precedes Lesson 10 when scores are close
     if ((resolvedChannel === 'default' || resolvedChannel === 'deep_dive') && cohortState?.orderStyle !== 'Randomize') {

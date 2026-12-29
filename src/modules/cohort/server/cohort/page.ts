@@ -28,6 +28,15 @@ const STOCK = /^https:\/\/images\.unsplash\.com\/photo-(1526374965328|1526379095
 /** And used to write these two sentences for everybody. */
 const INVENTED = [/^Master core (concepts|principles) of /i, /^Complete \d+ targeted learning sessions$/i];
 
+/** What the creator chose, then the first video, and the painted picture that stands in when neither is there. */
+export function coverOf(row: Pick<CohortRow, 'id' | 'title' | 'coverImage' | 'categories' | 'tags' | 'primaryTopic'>, video: string | null): { pictures: string[]; painted: string } {
+  const cover = row.coverImage?.trim() ?? '';
+  const chosen = (/^https?:\/\//i.test(cover) || /^\/(?!\/)/.test(cover)) && !STOCK.test(cover) ? cover : null;
+  const coverVideo = chosen?.includes('ytimg.com') ? YOUTUBE.exec(chosen)?.[1] : null;
+  const painted = chosen?.startsWith('/images/creation/thumbs/') ? chosen : topicOf(row).covers[hash(row.id) % topicOf(row).covers.length];
+  return { pictures: chosen === painted ? [] : [...(coverVideo ? stills(coverVideo) : chosen ? [chosen] : []), ...(video && video !== coverVideo ? stills(video) : [])], painted };
+}
+
 /** The page everybody sees, from the database row. Pieces themselves stay on the server. */
 export function toCohortPage(row: CohortRow): CohortPage {
   const published = row.seasons.map((season) => ({ ...season, lessons: season.lessons.filter((lesson) => lesson.isPublished) }));
@@ -37,7 +46,6 @@ export function toCohortPage(row: CohortRow): CohortPage {
     .map((season) => ({ ...season, lessons: playable ? season.lessons.filter((lesson) => piecesOf(lesson).length > 0) : season.lessons }))
     .filter((season) => season.lessons.length > 0);
   const lessons = kept.flatMap((season) => season.lessons);
-  const topic = topicOf(row);
 
   const seasons: PageSeason[] = kept.map((season, index) => {
     const titles = lessonTitles(season.lessons.map((lesson) => lesson.title));
@@ -51,10 +59,6 @@ export function toCohortPage(row: CohortRow): CohortPage {
   });
 
   const videos = [...new Set(lessons.map(videoOf).filter((video): video is string => video !== null))];
-  const cover = row.coverImage?.trim() ?? '';
-  const chosen = (/^https?:\/\//i.test(cover) || /^\/(?!\/)/.test(cover)) && !STOCK.test(cover) ? cover : null;
-  const coverVideo = chosen?.includes('ytimg.com') ? YOUTUBE.exec(chosen)?.[1] : null;
-  const painted = chosen?.startsWith('/images/creation/thumbs/') ? chosen : topic.covers[hash(row.id) % topic.covers.length];
   const about = row.description?.trim() || null;
   const subtitle = row.subtitle?.trim() || null;
 
@@ -66,8 +70,7 @@ export function toCohortPage(row: CohortRow): CohortPage {
     outcomes: row.learningOutcomes.filter((outcome) => !INVENTED.some((line) => line.test(outcome))),
     requirements: row.requirements,
     by: row.creator?.name ? { name: row.creator.name, username: row.creator.username } : null,
-    pictures: chosen === painted ? [] : [...(coverVideo ? stills(coverVideo) : chosen ? [chosen] : []), ...(videos[0] && videos[0] !== coverVideo ? stills(videos[0]) : [])],
-    painted,
+    ...coverOf(row, videos[0] ?? null),
     seasons,
     learners: row._count.members,
   };

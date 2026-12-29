@@ -9,6 +9,7 @@ import {
   FileText,
   Home,
   Play,
+  Presentation,
   Search,
   Settings,
   UserSearch,
@@ -106,6 +107,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         icon: <UserSearch size={16} />,
         category: 'action',
         action: () => navigate('/people'),
+      },
+      {
+        id: 'go-manage-cohorts',
+        title: 'Cohorts you run',
+        subtitle: 'Lessons, people, feed and settings',
+        icon: <Presentation size={16} />,
+        category: 'action',
+        action: () => navigate('/cohort/manage'),
       },
       {
         id: 'create-cohort',

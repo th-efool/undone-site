@@ -1,4 +1,6 @@
 export class HttpCohortMcpAdapter {
+    /** The server answers for keys that don’t open them. */
+    live = true;
     baseUrl;
     mcpKey;
     constructor(baseUrl, mcpKey) {

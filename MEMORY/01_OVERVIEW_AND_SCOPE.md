@@ -15,6 +15,7 @@
 | :--- | :--- | :--- |
 | Marketing | `/` | landing |
 | Create a cohort | `/quest` | cohort-builder |
+| Running a cohort | `/cohort/manage`, `/cohort/manage/[id]/*` | cohort |
 | Cohort page / player | `/cohort/[id]`, `/play` | cohort |
 | Home, Explore | `/home`, `/explore` | feed-home |
 | Messages | `/message` | messaging |

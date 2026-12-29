@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
 - 2026-12-27: Landing: the start of the day story, up to "Too much.", scrolls faster on a computer and the headline gives way sooner on a phone. Everything after it keeps its pace.
 - 2026-12-27: The choosing section on the landing page keeps its circling windows: the feed rules them out reason by reason until one is left, which opens into the player as it is on /play. A scroll-told version lasted a day.
 - 2026-12-27: On a phone the landing page waits for its stories: a swipe during a scene finishes it, the next one moves on, and a section that is off the screen stops playing.
@@ -43,3 +42,4 @@
 - 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.
 - 2026-12-29: Notes: double-press inside the edge of a joined note to unstick it and drag it away; shorter notes widen where they are stuck on; widths click into line; Esc puts a drag back.
 - 2026-12-29: The account menu is a card with my scene, streak and last seven days, then Your profile, Settings, Log out; on phones a sheet that follows the finger. Settings has Plan, Family and Claude & AI tools as sections of one page.
+- 2026-12-29: Cohort management at `/cohort/manage`: overview, live lessons with a draft, details, teaching scores, people, roles, email invites, history with undo, archive and delete; the same through 13 Claude tools with keys that say what they may do.

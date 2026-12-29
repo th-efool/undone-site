@@ -12,6 +12,9 @@ import {
   executeCohortMcpOperation,
   isCohortMcpWriteTool,
 } from '@/src/modules/cohort-builder/server/mcp/cohortMcp.service';
+import { isLiveTool, runLiveTool } from '@/src/modules/cohort/server/manage/mcp';
+import { accessOf } from '@/src/modules/cohort/shared/manage';
+import { siteOrigin } from '@/src/server/infrastructure/mcp/siteOrigin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,8 +69,15 @@ export async function POST(request: Request) {
   const authHeader = request.headers.get('authorization') ?? '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   const storage = new GitHubLeaseStorage(origin, bearer);
+  const access = accessOf(authCtx.scopes);
   const cohortAdapter: CohortMcpAdapter = {
+    live: Boolean(access),
     callTool: async (name, args) => {
+      if (isLiveTool(name)) {
+        const done = await runLiveTool({ userId: authCtx.userId, keyName: authCtx.keyName, access }, name, args, siteOrigin(request));
+        if (!done.ok) throw new Error(done.error);
+        return done.result;
+      }
       const requiredScope = isCohortMcpWriteTool(name, args) ? 'cohorts:write' : 'cohorts:read';
       if (!hasMcpScope(authCtx.scopes, requiredScope)) {
         throw new McpAuthError(`MCP key is missing required scope: ${requiredScope}.`, 403, 'INSUFFICIENT_SCOPE');

@@ -20,6 +20,8 @@ export function hashMcpKey(rawKey: string): string {
 export function hasMcpScope(scopes: readonly string[], required?: McpScope): boolean {
   if (!required) return true;
   if (scopes.includes(required)) return true;
+  // Keys made for live cohorts say exactly what they open.
+  if (scopes.some((scope) => scope.startsWith('live:'))) return false;
   // Legacy keys minted before Cohort MCP only stored notes:read / notes:write; honor matching read/write capability.
   if (required === 'cohorts:read' && (scopes.includes('notes:read') || scopes.includes('notes:write'))) return true;
   if (required === 'cohorts:write' && scopes.includes('notes:write')) return true;
@@ -28,6 +30,8 @@ export function hasMcpScope(scopes: readonly string[], required?: McpScope): boo
 
 export interface AuthenticatedMcpContext {
   keyId: string;
+  /** What its owner called it. */
+  keyName: string;
   userId: string;
   scopes: string[];
   entitlements: ResolvedEntitlements;
@@ -43,7 +47,7 @@ export async function authenticateMcpBearer(
   }
   const key = await prisma.mcpApiKey.findUnique({
     where: { keyHash: hashMcpKey(raw) },
-    select: { id: true, userId: true, scopes: true, revokedAt: true },
+    select: { id: true, name: true, userId: true, scopes: true, revokedAt: true },
   });
   if (!key || key.revokedAt) {
     throw new McpAuthError('MCP key has been revoked or does not exist.', 401, 'UNAUTHORIZED');
@@ -57,5 +61,5 @@ export async function authenticateMcpBearer(
     throw new McpAuthError('Active Pro or Elite plan required for cloud MCP.', 403, 'UPGRADE_REQUIRED');
   }
   await prisma.mcpApiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
-  return { keyId: key.id, userId: key.userId, scopes, entitlements: ent };
+  return { keyId: key.id, keyName: key.name, userId: key.userId, scopes, entitlements: ent };
 }
