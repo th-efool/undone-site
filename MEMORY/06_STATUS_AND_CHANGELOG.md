@@ -41,5 +41,6 @@
 - 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
 - 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
 - 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.
+- 2026-12-29: Notes: double-press inside the edge of a joined note to unstick it and drag it away; shorter notes widen where they are stuck on; widths click into line; Esc puts a drag back.
 - 2026-12-29: The account menu is a card with my scene, streak and last seven days, then Your profile, Settings, Log out; on phones a sheet that follows the finger. Settings has Plan, Family and Claude & AI tools as sections of one page.
 - 2026-12-29: Boards rebuilt: Week and Table views, labels, steps, timer on a card, automations, repeats, templates, Trello import, exports, covers, custom fields, undo of everything, and a phone interface of its own with swipes and sheets. Working together on one board is only planned.
