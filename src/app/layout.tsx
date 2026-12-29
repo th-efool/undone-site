@@ -15,7 +15,7 @@ const geistSans = Geist({
   variable: '--font-geist-sans',
   subsets: ['latin'],
   display: 'swap',
-  preload: true,
+  preload: false,
 });
 
 const geistMono = Geist_Mono({
@@ -61,7 +61,7 @@ const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
   style: ['normal', 'italic'],
   display: 'swap',
-  preload: true,
+  preload: false,
 });
 
 

@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
 - 2026-12-26: Asking first, everywhere: rooms, groups, cohorts, notes and accounts ask before they add, share or remove; run `prisma/sql/consent/account-followups.sql` before deploying.
 - 2026-12-26: Social: on the shared guest account, tapping a friend (or Message on a profile) says why it cannot write and offers "Sign in", which signs the guest out first and comes back to that chat, or "See their page".
@@ -43,3 +42,4 @@
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
 - 2026-12-28: Added @undone/notes-mcp (Local --dir, 50m GitHub lease --key, Elite Hosted HTTP; plus 9 Cohort Creation 12D metric/settings tools), Free/Pro/Pro+/Elite/Elite+ tiers, 6-seat Family Plans, site-wide quotas, and /settings/plans UI.
 - 2026-12-29: Production audit fixes: added void 0 chunk guard to verify-vercel.mjs, fixed /notes library.webp 404 & guest github/status 401, added default exports to canvas/notes-mcp, optimized @radix-ui/react-popover, aligned lucide-react to ^1.28.0.
+- 2026-12-29: Production audit follow-up: enabled Next.js build typecheck (removed ignoreBuildErrors), removed broken ../domshift file: devDependency, disabled unused Geist/Playfair font preloads in layout.tsx.

@@ -93,7 +93,6 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@agrimsinghx/domshift": "file:../domshift/packages/cli",
     "@electric-sql/pglite": "0.4.3",
     "@tailwindcss/postcss": "^4",
     "@tanstack/react-query-devtools": "^5.101.4",

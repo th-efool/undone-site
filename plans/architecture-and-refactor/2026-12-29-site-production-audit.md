@@ -30,9 +30,10 @@
 
 ## 3. High Issues
 
-### H1. `next.config.ts` Ignores TypeScript Build Errors (`ignoreBuildErrors: true`)
+### H1. `next.config.ts` Ignores TypeScript Build Errors (`ignoreBuildErrors: true`) (Fixed)
 - **Where:** `next.config.ts` line 15–17.
 - **Impact:** Vercel `next build` will not fail on Next.js app type errors if someone pushes without running `npm run verify:vercel` manually.
+- **Fix Applied:** Removed `typescript.ignoreBuildErrors: true` from `next.config.ts` so `next build` enforces TypeScript checks on Vercel.
 
 ### H2. `scripts/verify-vercel.mjs` Lacks a `void 0` Chunk Guard (Fixed)
 - **Where:** `scripts/verify-vercel.mjs`.
@@ -53,13 +54,15 @@
 - **Impact:** Even on guest `/notes` visits, the client polled `/api/personal-workspace/github/status` and logged a `401` resource error in DevTools Console.
 - **Fix Applied:** Guarded `fetchStatus` to return `{ connected: false }` without fetching when `!userId && process.env.NODE_ENV === 'production'`.
 
-### M3. `zod` Major Version Split (`^3.24.0` vs `^4.4.3`)
+### M3. `zod` Major Version Split (`^3.24.0` vs `^4.4.3`) (Tracked in submodule)
 - **Where:** `packages/interaction-builder/package.json` (`"zod": "^3.24.0"`) vs root `package.json` and `packages/notes-mcp/package.json` (`"zod": "^4.4.3"`).
 - **Impact:** Risks duplicate Zod bundles or subtle schema type mismatches when sharing types across workspaces.
+- **Note:** `packages/interaction-builder` is a separate Git submodule; upgrade `zod` there rather than dirtying the submodule pointer locally.
 
-### M4. External Relative `file:../domshift/packages/cli` in `devDependencies`
+### M4. External Relative `file:../domshift/packages/cli` in `devDependencies` (Fixed)
 - **Where:** `package.json` line 102 (`"@agrimsinghx/domshift": "file:../domshift/packages/cli"`).
 - **Impact:** Fresh clones or CI environments without a sibling `../domshift` checkout can fail `npm install` or `npm ci` if lockfile resolution checks that local path.
+- **Fix Applied:** Removed `@agrimsinghx/domshift` (`file:../domshift/packages/cli`) from `package.json` and `package-lock.json`; `scripts/dev.mjs` still uses `../domshift` if present locally and falls back to `npx`.
 
 ---
 
@@ -76,8 +79,9 @@
 ### L3. `lucide-react` Minor Version Drift (Fixed)
 - **Where:** `packages/notes-board/package.json` (`^1.27.0` -> `^1.28.0`, matching root `package.json`).
 
-### L4. Unused `<link rel="preload">` Warnings on `/notes`
+### L4. Unused `<link rel="preload">` Warnings on `/notes` (Fixed)
 - **Where:** Observed in DevTools Console on `https://www.undone.one/notes` (5 preload warnings: `The resource <URL> was preloaded using link preload but not used within a few seconds from the window's load event`).
+- **Fix Applied:** Set `preload: false` on `Geist` and `Playfair_Display` in `src/app/layout.tsx` (keeping `Manrope` preloaded as the primary UI font).
 
 ---
 
