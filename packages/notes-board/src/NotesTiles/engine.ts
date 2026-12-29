@@ -172,6 +172,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let penSeen = false;
   /** The picture that is being cut to size. */
   let cropping: string | null = null;
+  /** The joined note that came unstuck and can be dragged away. */
+  let unstuck: string | null = null;
   let mathsAt: { span: HTMLElement; doc: HTMLElement; update: () => void } | null = null;
   let applying = false;
   /** Ticks from the app's task list that came while somebody was typing. */
@@ -432,6 +434,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
 
   function render() {
+    if (unstuck && (live || only()?.id !== unstuck)) unstuck = null;
     const here = new Set<string>();
     for (const tile of items) {
       here.add(tile.id);
@@ -442,7 +445,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         tileEls.set(tile.id, el);
         at.world.append(el);
       }
-      el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}`;
+      el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}${unstuck === tile.id ? ' loose' : ''}`;
       paint(el, tile);
       el.style.width = tile.k === 'table' || tile.k === 'board' ? 'max-content' : `${tile.w}px`;
       const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.heads, tile.only, tile.chart, tile.plot, tile.cols, tile.ink, tile.w, tile.f, tile.cover, testing, captionFor === tile.id, Boolean(picture(tile))]);
@@ -536,34 +539,56 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const seen = new Set<Tile>();
     for (const tile of items) {
       if (seen.has(tile)) continue;
-      const shape = group(tile);
+      // One that has come unstuck already looks like a note of its own.
+      const shape = tile.id === unstuck ? [tile] : group(tile).filter((i) => i.id !== unstuck);
       shape.forEach((i) => seen.add(i));
       const parts = shape.map((i) => ({ ...boxes.get(i.id)!, i }));
       const partAt = (x: number, y: number) => parts.find((t) => x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h);
       const corners = new Set<string>();
-      for (const t of parts) {
-        const el = tileEls.get(t.i.id)!;
-        el.style.left = `${t.x}px`;
-        el.style.top = `${t.y}px`;
-        const four: [number, number, number, number][] = [[t.x, t.y, -1, -1], [t.x + t.w, t.y, 1, -1], [t.x + t.w, t.y + t.h, 1, 1], [t.x, t.y + t.h, -1, 1]];
-        el.style.borderRadius = parts.length < 2 ? '20px' : four.map(([x, y, a, b]) => (partAt(x + a * 2, y + b * 2) || partAt(x + a * 2, y - b * 2) || partAt(x - a * 2, y + b * 2) ? '0' : '20px')).join(' ');
-        if (parts.length < 2) continue;
-        for (const [x, y] of four) {
-          const key = `${Math.round(x)},${Math.round(y)}`;
+      const spot = (x: number, y: number) => `${Math.round(x)},${Math.round(y)}`;
+      const cornersOf = (t: Box): [number, number, number, number][] => [[t.x, t.y, -1, -1], [t.x + t.w, t.y, 1, -1], [t.x + t.w, t.y + t.h, 1, 1], [t.x, t.y + t.h, -1, 1]];
+      const rounds = new Map<string, number>();
+      if (parts.length > 1) for (const t of parts) {
+        for (const [x, y] of cornersOf(t)) {
+          const key = spot(x, y);
           if (corners.has(key)) continue;
           corners.add(key);
           const empty = [[1, 1], [-1, 1], [1, -1], [-1, -1]].filter(([a, b]) => !partAt(x + a * 2, y + b * 2));
           if (empty.length !== 1) continue;
           const [a, b] = empty[0];
           const sides = [partAt(x - a * 2, y + b * 2)!, partAt(x + a * 2, y - b * 2)!];
-          const from = sides.find((side) => side.i.k !== 'image') ?? sides[0];
+          // The shorter one holds on to the longer one: it widens where they meet, in its own colour.
+          const behind = partAt(x - a * 2, y - b * 2)!;
+          const long = sides.indexOf(behind);
+          const holds = long >= 0 && !(sides[1 - long].i.k === 'image' && !sides[1 - long].i.cap);
+          const from = holds ? sides[1 - long] : sides.find((side) => side.i.k !== 'image') ?? sides[0];
           const one = from.i;
           if (one.k === 'image' && !one.cap) continue;
           const color = (one.k === 'table' || one.k === 'board') && y < from.y + 40 ? HUES[one.hue][0] : HUES[one.hue][one.tone];
-          const X = (n: number) => (a > 0 ? n : 14 - n);
-          const Y = (n: number) => (b > 0 ? n : 14 - n);
-          fillets += `<svg class="ut-fil" style="left:${a > 0 ? x : x - 14}px;top:${b > 0 ? y : y - 14}px" width="14" height="14"><path d="M${X(0)} ${Y(0)}H${X(14)}A14 14 0 0 ${a * b > 0 ? 0 : 1} ${X(0)} ${Y(14)}Z" fill="${color}"/></svg>`;
+          let [dx, dy] = [14, 14];
+          const level = long === 0; // Side by side, so it spreads up or down the longer one.
+          if (holds) {
+            const deep = Math.min(FLARE, (level ? from.w : from.h) / 2);
+            const end = level ? (b > 0 ? behind.y + behind.h - y : y - behind.y) : a > 0 ? behind.x + behind.w - x : x - behind.x;
+            const strip = level ? { x: a > 0 ? x : x - deep, y: b > 0 ? y : y - end, w: deep, h: end } : { x: a > 0 ? x : x - end, y: b > 0 ? y : y - deep, w: end, h: deep };
+            const room = Math.min(end, ...parts.filter((p) => overlaps(p, strip)).map((p) => (level ? (b > 0 ? p.y - y : y - p.y - p.h) : a > 0 ? p.x - x : x - p.x - p.w)));
+            const wide = Math.max(0, Math.min(FLARE, room / 2));
+            // Close to the end of the longer one, its corner makes room.
+            if (room === end) rounds.set(level ? spot(x, y + b * end) : spot(x + a * end, y), Math.min(20, end - wide));
+            [dx, dy] = level ? [deep, wide] : [wide, deep];
+          }
+          const P = (n: number, m: number) => `${a > 0 ? n : dx - n} ${b > 0 ? m : dy - m}`;
+          // It starts a little inside its own note, so no hairline shows between them.
+          const start = level ? `M${P(0, -1)}L${P(dx, -1)}L${P(dx, 0)}` : `M${P(dx, 0)}`;
+          const finish = level ? '' : `L${P(-1, dy)}L${P(-1, 0)}`;
+          fillets += `<svg class="ut-fil${/ (kin|sel)\b/.test(tileEls.get(one.id)!.className) ? ' kin' : ''}" style="left:${a > 0 ? x : x - dx}px;top:${b > 0 ? y : y - dy}px" width="${dx}" height="${dy}"><path d="${start}C${P(dx * 0.42, 0)} ${P(0, dy * 0.42)} ${P(0, dy)}${finish}Z" fill="${color}"/></svg>`;
         }
+      }
+      for (const t of parts) {
+        const el = tileEls.get(t.i.id)!;
+        el.style.left = `${t.x}px`;
+        el.style.top = `${t.y}px`;
+        el.style.borderRadius = parts.length < 2 ? '20px' : cornersOf(t).map(([x, y, a, b]) => (partAt(x + a * 2, y + b * 2) || partAt(x + a * 2, y - b * 2) || partAt(x - a * 2, y + b * 2) ? '0' : `${rounds.get(spot(x, y)) ?? 20}px`)).join(' ');
       }
     }
     at.world.insertAdjacentHTML('beforeend', fillets);
@@ -662,6 +687,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const toScreen = (x: number, y: number): [number, number] => [x * view.z + view.x, y * view.z + view.y];
   const toWorld = (x: number, y: number): [number, number] => [(x - view.x) / view.z, (y - view.y) / view.z];
   const far = () => view.z < 0.5;
+  /** How far a shorter note spreads along the longer one it is stuck to. */
+  const FLARE = 34;
   function showView() {
     hint(null);
     at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
@@ -1201,6 +1228,43 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       found.part.p = { id: found.other.id, ...found.t! };
     }
   }
+  /* Two quick presses just inside the edge of a joined note unstick it. Then it can be dragged away. */
+  let rimTap: { id: string; t: number; x: number; y: number } | null = null;
+  let writeTimer = 0;
+  function onRim(e: { clientX: number; clientY: number; pointerType?: string }, tile: Tile): boolean {
+    if (readOnly || (live && own(live) !== tile) || far() || testing || drawing || !beside(tile).length || group(tile).some((i) => i.lock)) return false;
+    const b = boxes.get(tile.id)!;
+    const [x, y] = toWorld(...local(e));
+    const inside = Math.min(x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y);
+    return inside > -6 / view.z && inside < Math.min((live ? 16 : e.pointerType === 'touch' ? 28 : 24) / view.z, 0.28 * Math.min(b.w, b.h));
+  }
+  /** Counts presses on the edge. True when this one unsticks the note. */
+  function pressRim(e: PointerEvent, tile: Tile): boolean {
+    const last = rimTap;
+    clearTimeout(writeTimer);
+    rimTap = null;
+    if (unstuck === tile.id || e.shiftKey || !onRim(e, tile)) return false;
+    if (last?.id !== tile.id || Date.now() - last.t > 400 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > (e.pointerType === 'touch' ? 28 : 10)) {
+      rimTap = { id: tile.id, t: Date.now(), x: e.clientX, y: e.clientY };
+      return false;
+    }
+    stopTyping();
+    if (!get(tile.id)) return false;
+    unstuck = tile.id;
+    selected = new Set([tile.id]);
+    hint(null);
+    render();
+    if (e.pointerType === 'touch') navigator.vibrate?.(12);
+    return true;
+  }
+  /** It lands against the other one with a little give. */
+  function land(tile: Tile, s: Side) {
+    const el = tileEls.get(tile.id);
+    if (!el) return;
+    el.style.transformOrigin = { r: 'left', l: 'right', b: 'top', t: 'bottom' }[s];
+    el.classList.add('land', s === 'r' || s === 'l' ? 'level' : 'upright');
+    setTimeout(() => el.classList.remove('land', 'level', 'upright'), 260);
+  }
   function join(a: Tile, b: Tile, s: Side, o: number) {
     reroot(a);
     a.p = { id: b.id, s, o };
@@ -1209,6 +1273,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     render();
     makeRoom(b);
     commit();
+    land(a, s);
     toast('Joined', true);
   }
   function nearest(tile: Tile, own_: ReadonlySet<string>) {
@@ -1318,7 +1383,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     return { to, s, o, w, box: { x: s === 'r' ? b.x + b.w : s === 'l' ? b.x - w : b.x + o, y: s === 'b' ? b.y + b.h : s === 't' ? b.y - 64 : b.y + o, w, h: 64 } };
   }
   function hintAt(e: { clientX: number; clientY: number; target: EventTarget | null }, touch = false, near = touch): Hint | null {
-    if (readOnly || drawing || testing || covering || cropping || live || reading || far() || menuItems.length) return null;
+    if (readOnly || drawing || testing || covering || cropping || live || reading || unstuck || far() || menuItems.length) return null;
     const t = e.target as Element | null;
     // The resize handle and the scissors lie over seams, which still count.
     const over = t && (at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t));
@@ -1327,7 +1392,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const seam = seamAt(px, py, (touch ? 20 : near ? 30 : 7) / view.z);
     if (seam) {
       const { B, level } = shared(seam);
-      return { x: level ? B.x : px, y: level ? py : B.y, cut: seam };
+      // The edge of the chosen note is for unsticking it, so there the scissors keep to the other side.
+      const one = only();
+      const by = one && seam.includes(one) && onRim(e, one) ? ((one === seam[0] ? 1 : -1) * (coarse ? 23 : 18)) / view.z : 0;
+      return { x: level ? B.x + by : px, y: level ? py : B.y + by, cut: seam };
     }
     if (over || t!.closest('.ut-tile')) return null;
     let best: { to: Tile; s: Side; d: number } | null = null;
@@ -2380,6 +2448,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const el = e.target as HTMLElement;
     if (!mine(el) || document.querySelector('dialog[open]')) return;
     if (menuKey(e)) return;
+    if (e.key === 'Escape' && (undoDrag || unstuck)) {
+      e.preventDefault();
+      if (undoDrag) undoDrag();
+      else stick();
+      undoDrag = null;
+      return;
+    }
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if (landing && !live && el.tagName !== 'INPUT' && !ctrl && e.key.length === 1) {
@@ -2808,6 +2883,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     else {
       aim(hintAt(e, false, true));
       showGrips(e);
+      const one = only();
+      const rim = one && !unstuck && ((e.target as Element).closest?.('.ut-tile') === tileEls.get(one.id) || at.size.contains(e.target as Node) || at.sizel.contains(e.target as Node)) && onRim(e, one) ? tileEls.get(one.id)! : null;
+      if (rim !== at.world.querySelector('.ut-tile.rim')) {
+        at.world.querySelectorAll('.ut-tile.rim').forEach((el) => { el.classList.remove('rim'); el.removeAttribute('title'); });
+        rim?.classList.add('rim');
+        rim?.setAttribute('title', 'Double-click the edge to pull this out');
+      }
     }
   }, { passive: true });
   listen(root, 'pointerleave', () => aim(null));
@@ -2835,6 +2917,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!at.seam.contains(t)) hint(null);
     joinNext = null;
     if (live?.contains(t)) {
+      const box = live.closest<HTMLElement>('.ut-tile');
+      if (box && e.button === 0 && pressRim(e, own(live)!)) {
+        e.preventDefault();
+        return dragTile(e, box, true);
+      }
       const maths = t.closest<HTMLElement>('.ut-math');
       if (mathsAt) closeMaths();
       if (maths && isDoc(live)) {
@@ -2893,6 +2980,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (drawing) return stroke(e);
     if (covering || cropping) return dragCover(e);
     if (t.closest('button, input')) return;
+    const box_ = t.closest<HTMLElement>('.ut-tile');
+    if (unstuck && box_?.dataset.id !== unstuck) stick();
+    if (box_ && !readOnly && pressRim(e, get(box_.dataset.id!)!)) return dragTile(e, box_, true);
     const border = borderAt(e);
     if (border && !readOnly) return dragBorder(e, border);
     hold(e);
@@ -3127,7 +3217,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     root.querySelectorAll('.ut-col.over').forEach((col) => col.classList.remove('over'));
     el?.classList.add('over');
   };
-  function dragTile(e: PointerEvent, el: HTMLElement) {
+  /** It was not dragged away after all. */
+  function stick() {
+    unstuck = null;
+    render();
+  }
+  /** Puts everything back where it was before this drag. */
+  let undoDrag: (() => void) | null = null;
+  function dragTile(e: PointerEvent, el: HTMLElement, justUnstuck = false) {
     const id = el.dataset.id!;
     const a = local(e);
     const wasOnly = selected.has(id) && selected.size === 1;
@@ -3150,7 +3247,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           tops = [];
           return;
         }
-        if (e.altKey) {
+        const was_ = items.map((i) => ({ i, x: i.x, y: i.y, p: i.p && { ...i.p } }));
+        undoDrag = () => {
+          items = was_.map(({ i, ...rest }) => Object.assign(i, rest));
+          tops = [];
+          unstuck = null;
+          pushEdge(null);
+          edge(null);
+          markColumn(null);
+          at.ink.innerHTML = '';
+          ease();
+          render();
+        };
+        if (unstuck === id) {
+          if (tile.p) lastCut = { id, to: tile.p.id, s: tile.p.s, o: tile.p.o };
+          pull(tile);
+          ease();
+        } else if (e.altKey) {
           // The copies stay behind, so the ones under the pointer can go.
           const stay = [...selected].map((one) => get(one)!);
           const was = selected;
@@ -3183,8 +3296,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       edge(null);
       pushEdge(null);
       at.ink.innerHTML = '';
+      undoDrag = null;
       const tile = get(id);
       if (!tile || (tops && !tops.length)) return;
+      if (!tops && unstuck === id) return void (justUnstuck || stick());
+      const pulled = unstuck === id;
+      unstuck = null;
       if (tops) {
         own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
         if (column) {
@@ -3200,13 +3317,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           dress(tile);
           render();
           makeRoom(tile);
-          return commit();
+          commit();
+          return tile.p ? land(tile, tile.p.s) : undefined;
         }
         if (near) return join(tile, near.to, near.s, near.o);
         for (const { tile: top } of tops) [top.x, top.y] = [Math.round(top.x / 8) * 8, Math.round(top.y / 8) * 8];
         layout();
         if (tops.length === 1) stepAside(tops[0].tile);
-        return commit();
+        commit();
+        return pulled ? toast('Pulled out', true) : undefined;
       }
       const cover_ = testing && (e.target as Element).closest('.ut-cov, .ut-mask');
       if (cover_) return void cover_.classList.toggle('seen');
@@ -3227,10 +3346,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         const seam = hintAt(p, true);
         if (seam && 'cut' in seam) return hint(seam);
       }
-      const now = tileEls.get(id)!;
       const target = !pressedAt ? null : pressedAt.r !== undefined ? `td[data-r="${pressedAt.r}"][data-c="${pressedAt.c}"]` : pressedAt.ct !== undefined ? `[data-ct="${pressedAt.ct}"]` : `[data-f="${pressedAt.f}"]`;
-      if (target && (tile.k === 'table' || tile.k === 'board' || wasOnly)) field(now.querySelector<HTMLElement>(target));
-      else if (wasOnly && tile.k === 'text') editDoc(tile);
+      const write = () => {
+        if (target && (tile.k === 'table' || tile.k === 'board' || wasOnly)) field(tileEls.get(id)!.querySelector<HTMLElement>(target));
+        else if (wasOnly && tile.k === 'text') editDoc(tile);
+      };
+      // On the edge a second press may follow. A phone only opens its keyboard at once, so there the edge does not write.
+      if (rimTap?.id !== id) write();
+      else if (p.pointerType !== 'touch') writeTimer = window.setTimeout(() => { if (only() === tile && !live && !unstuck) write(); }, 320);
     });
   }
   listen(at.stage, 'dblclick', (e: MouseEvent) => {
@@ -3247,7 +3370,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return;
     }
     const tile = get(el.dataset.id!);
-    if (!tile || live || testing || covering || cropping) return;
+    if (!tile || live || unstuck || testing || covering || cropping) return;
     if (far()) return show([tile]);
     if (tile.k === 'image' || tile.k === 'file' || tile.k === 'link' || readOnly) openTile(tile);
     else if (tile.k === 'text') editDoc(tile);
@@ -3310,7 +3433,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   for (const handle of [at.size, at.sizel]) listen(handle, 'dblclick', () => {
     const tile = only();
     const el = tile && tileEls.get(tile.id);
-    if (!tile || !el || tile.k !== 'text') return;
+    if (!tile || !el || tile.k !== 'text' || unstuck) return;
     el.style.width = 'max-content';
     tile.w = Math.max(160, Math.min(640, Math.ceil(el.offsetWidth / 20) * 20));
     render();
@@ -3329,6 +3452,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!tile) return;
     e.preventDefault();
     e.stopPropagation();
+    if (e.button === 0 && pressRim(e, tile)) return dragTile(e, tileEls.get(tile.id)!, true);
     const [w, x] = [tile.w, e.clientX];
     const left = handle === at.sizel;
     const right = tile.x + w;
@@ -3343,10 +3467,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const both = other ? w + other.w : 0;
     follow(e, (p) => {
       tile.w = Math.max(least(tile), Math.min(other ? both - least(other) : 960, Math.round((w + ((left ? -1 : 1) * (p.clientX - x)) / view.z) / step) * step));
+      // Its side clicks into line with a note it is stacked on.
+      const mine = left && !tile.p;
+      const line = other && left ? undefined : beside(tile).filter((i) => ['t', 'b'].includes(touching(tile, i)?.s ?? ''))
+        .map((i) => { const b = boxes.get(i.id)!; return mine ? b.x : b.x + b.w; })
+        .find((at_) => Math.abs((mine ? right - at_ : at_ - tile.x) - (w + ((left ? -1 : 1) * (p.clientX - x)) / view.z)) < 14 / view.z && (mine ? right - at_ : at_ - tile.x) >= least(tile) && (!other || both - at_ + tile.x >= least(other)));
+      if (line !== undefined) tile.w = mine ? right - line : line - tile.x;
       if (other) other.w = both - tile.w;
       if (left && !tile.p && !other) tile.x = right - tile.w;
       render();
+      const b = around(group(tile));
+      const [[x1, y1], [, y2]] = [toScreen(line ?? 0, b.y), toScreen(0, b.y + b.h)];
+      at.ink.innerHTML = line === undefined ? '' : `<path d="M${x1} ${y1 - 12}V${y2 + 12}" stroke="${INK}" stroke-width="1" opacity="0.55"/>`;
     }, () => {
+      at.ink.innerHTML = '';
       dress(tile);
       makeRoom(tile);
       commit();
@@ -3895,7 +4029,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const top = [y - bh - 10, y + h + 38, wholeTop - bh - 10, wholeEnd + 38].find((v) => v > 58 && v + bh < H() - 62 && !covers(v)) ?? Math.max(58, Math.min(H() - bh - 70, y - bh - 10));
     at.bar.style.left = `${left}px`;
     at.bar.style.top = `${top}px`;
-    if (!one || far()) return hideHandles();
+    if (!one || far() || unstuck) return hideHandles();
     Object.assign(at.dot.style, { display: coarse ? 'none' : 'block', left: `${x + w}px`, top: `${y}px` });
     if (tile.k === 'table' || tile.k === 'board' || tile.lock) return [at.size, at.sizel].forEach((el) => { el.style.display = 'none'; });
     Object.assign(at.size.style, { display: 'block', left: `${x + w - 9}px`, top: `${y}px`, height: `${h}px` });
@@ -4050,7 +4184,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   const SHORTCUTS: [string, [string, string][]][] = [
     ['The page', [['Start a note', coarse ? 'Tap the pen' : 'Just type'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
-    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
+    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
     ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
     ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],
   ];
