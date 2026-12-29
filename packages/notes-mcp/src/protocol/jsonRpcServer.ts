@@ -7,6 +7,7 @@ import {
   COHORT_MCP_TOOLS,
   COHORT_TOOL_NAMES,
 } from '../cohort/tools.js';
+import { protocolVersionFor } from './version.js';
 import { LIVE_COHORT_NEEDS, LIVE_COHORT_PROMPTS, LIVE_COHORT_TOOLS } from '../cohort/live.js';
 
 export interface JsonRpcRequest {
@@ -66,7 +67,7 @@ export async function handleJsonRpcMessage(
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: '2024-11-05',
+            protocolVersion: protocolVersionFor(msg.params?.protocolVersion),
             capabilities: { tools: {}, resources: {}, prompts: {} },
             serverInfo: { name: '@undone/notes-mcp', version: '0.2.0' },
           },

@@ -37,7 +37,12 @@ describe('keys for live cohorts', () => {
     expect((await rpc('tools/call', { name: 'list_my_cohorts', arguments: {} })).body.result.content[0].text).toBe('{"cohorts":[]}');
     expect(at.live).toHaveBeenCalledWith({ userId: 'u', keyName: 'Laptop', access: { can: ['look'], cohorts: ['co'] } }, 'list_my_cohorts', {}, expect.any(String));
   });
-  it('say no in a way Claude can read', async () => {
+  it('answer in the version the client speaks', async () => {
+    at.scopes = keyScopes({ can: ['look'], cohorts: null });
+    expect((await rpc('initialize', { protocolVersion: '2025-06-18' })).body.result.protocolVersion).toBe('2025-06-18');
+    expect((await rpc('initialize', { protocolVersion: '2099-01-01' })).body.result.protocolVersion).toBe('2025-11-25');
+  });
+  it('say no in a way an AI tool can read', async () => {
     at.scopes = keyScopes({ can: ['look'], cohorts: null });
     at.live.mockResolvedValue({ ok: false, error: 'Not yours.', code: 'not_allowed', status: 403 });
     expect((await rpc('tools/call', { name: 'list_my_cohorts' })).body.result).toMatchObject({ isError: true, content: [{ text: 'Not yours.' }] });
