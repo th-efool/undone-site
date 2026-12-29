@@ -503,7 +503,7 @@ export class Page {
 
   /** Markdown as tiles: a tile for each part under a heading, and tables as tables joined to theirs. `one` keeps the words together. */
   addMarkdown(markdown: string, one = false): string[] {
-    type Part = { text: string } | { rows: string[][] };
+    type Part = { text: string } | { rows: string[][]; title?: string };
     const sections: Part[][] = [];
     let section: Part[] = [];
     let words: string[] = [];
@@ -521,7 +521,11 @@ export class Page {
         const rows = readTable(lines.slice(n, end).join('\n'));
         if (rows) {
           endWords();
-          section.push({ rows });
+          // A heading with nothing but a table under it is the table's title.
+          const last = section.at(-1);
+          const title = last && 'text' in last ? /^#{1,3} ([^\n]+)$/.exec(last.text)?.[1] : undefined;
+          if (title) section.pop();
+          section.push({ rows, ...(title && { title: title.replace(/[*_=`]/g, '') }) });
           n = end - 1;
           continue;
         }
@@ -532,7 +536,7 @@ export class Page {
     return sections.flatMap((parts) => {
       let last: string | undefined;
       return parts.map((part) => {
-        const tile = 'rows' in part ? this.add('table', { rows: part.rows }, { joinTo: last }) : this.add('text', { markdown: part.text }, { joinTo: last });
+        const tile = 'rows' in part ? this.add('table', { rows: part.rows, title: part.title }, { joinTo: last }) : this.add('text', { markdown: part.text }, { joinTo: last });
         last = tile.id;
         return tile.id;
       });

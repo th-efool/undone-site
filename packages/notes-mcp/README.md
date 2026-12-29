@@ -6,7 +6,7 @@ Your Undone notes, tasks and cohorts in Claude Code, Claude Desktop, Cursor and 
 Make a key in Undone: Settings, AI tools. Then, in Claude Code:
 
 ```
-claude mcp add --scope user --env UNDONE_MCP_KEY=undone_mcp_... undone -- npx -y https://www.undone.one/mcp/undone-mcp.tgz
+claude mcp add --env UNDONE_MCP_KEY=undone_mcp_... --scope user undone -- npx -y https://www.undone.one/mcp/undone-mcp.tgz
 ```
 
 In Claude Desktop, Cursor and others, in the file with the MCP servers:

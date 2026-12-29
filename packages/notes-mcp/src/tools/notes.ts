@@ -180,16 +180,16 @@ export const noteTools: NotesTool[] = [
       'add: a new tile. change: other content or colour (what is left out stays). replace-text: a few words. join / unjoin: stick to another tile or take off. link / unlink: a line between tiles. remove. tidy: whole shapes side by side. map: linked tiles around one, as a mind map.',
       'For small corrections use replace-text, for additions `append` or `add`: replacing the whole text of a tile loses what Markdown can\'t say, such as underlines.',
     ].join('\n'),
-    schema: z.object({ noteId: id, seen: z.string().optional().describe('From read_note.'), steps: z.array(step).min(1).max(200), addMarkdown: markdown.optional().describe('Adds this as new tiles after the steps, split like in create_note.') }).or(
-      z.object({ noteId: id, seen: z.string().optional(), addMarkdown: markdown, steps: z.array(step).max(0).optional() })),
-    run: (workspace: Workspace, args: { noteId: string; seen?: string; steps?: z.infer<typeof step>[]; addMarkdown?: string }) => workspace.change(async (draft) => {
+    schema: z.object({ noteId: id, seen: z.string().optional().describe('From read_note.'), steps: z.array(step).max(200).default([]), addMarkdown: markdown.optional().describe('Adds this as new tiles after the steps, split like in create_note.') })
+      .refine((args) => args.steps.length || args.addMarkdown, 'give steps or addMarkdown'),
+    run: (workspace: Workspace, args: { noteId: string; seen?: string; steps: z.infer<typeof step>[]; addMarkdown?: string }) => workspace.change(async (draft) => {
       const note = await draft.note(args.noteId);
       checkSeen(note, args.seen);
       if (note.contentType !== 'canvas') throw new NotesError('That note is a board. Use edit_board.');
       const page = new Page(note.canvasData, await pagesByName(draft, JSON.stringify(args)));
       if (page.drawing) page.save();
       const added: string[] = [];
-      (args.steps ?? []).forEach((one, n) => {
+      args.steps.forEach((one, n) => {
         try {
           switch (one.do) {
             case 'add': {
@@ -212,7 +212,7 @@ export const noteTools: NotesTool[] = [
             case 'map': page.map(one.center); break;
           }
         } catch (error) {
-          throw error instanceof NotesError && args.steps!.length > 1 ? new NotesError(`Step ${n + 1} (${one.do}): ${error.message} Nothing was changed.`) : error;
+          throw error instanceof NotesError && args.steps.length > 1 ? new NotesError(`Step ${n + 1} (${one.do}): ${error.message} Nothing was changed.`) : error;
         }
       });
       if (args.addMarkdown) added.push(...page.addMarkdown(args.addMarkdown));

@@ -8,7 +8,8 @@ export function mcpSetup(app: McpApp, origin: string, key: string): { line: stri
   const file = (undone: object) => JSON.stringify({ mcpServers: { undone } }, null, 2);
   switch (app) {
     case 'code':
-      return { line: 'Run this once in a terminal. It needs Node.js on your computer.', text: `claude mcp add --scope user --env UNDONE_MCP_KEY=${key} undone -- npx -y ${[program, ...other].join(' ')}` };
+      // Another option has to stand between --env and the name, or Claude Code takes the name for a variable.
+      return { line: 'Run this once in a terminal. It needs Node.js on your computer.', text: `claude mcp add --env UNDONE_MCP_KEY=${key} --scope user undone -- npx -y ${[program, ...other].join(' ')}` };
     case 'desktop':
       return { line: 'In Claude Desktop: Settings, Developer, Edit Config. In Cursor: Settings, MCP. Put this in the file and start it again. It needs Node.js on your computer.', text: file({ command: 'npx', args: ['-y', program, ...other], env: { UNDONE_MCP_KEY: key } }) };
     case 'folder':

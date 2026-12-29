@@ -71,6 +71,7 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
   const [mcpKeyName, setMcpKeyName] = useState('Antigravity / Claude Desktop');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [mcpApp, setMcpApp] = useState<McpApp>('code');
+  const [copied, setCopied] = useState('');
 
   const loadAll = useCallback(async () => {
     const bRes = await fetch('/api/billing/status');
@@ -495,8 +496,11 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
             </div>
             <p className={styles.subtitle} style={{ marginBottom: 10 }}>{line}</p>
             <pre className={styles.codeBlock} tabIndex={0}>{setup}</pre>
+            <button type="button" className={styles.secondaryBtn} style={{ marginTop: 10 }} onClick={() => navigator.clipboard.writeText(setup).then(() => setCopied(setup), () => setError('This browser doesn’t let us copy. Select the text yourself.'))}>
+              {copied === setup ? 'Copied' : 'Copy'}
+            </button>
             <p className={styles.subtitle} style={{ marginTop: 10 }}>
-              Then ask for something: “Make a mind map of my note on cells”, “Quiz me on what is due today”. Every change is a commit in your notes repository, so you can always go back.
+              Then ask for something: “Make a mind map of my note on cells”, “Quiz me on what is due today”.{mcpApp !== 'folder' && ' Every change is a commit in your notes repository, so you can always go back.'}
             </p>
           </div>
         </section>

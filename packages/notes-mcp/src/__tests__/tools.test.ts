@@ -27,6 +27,11 @@ describe('pages', () => {
     expect(tiles[3].markdown).toMatch(/Energy[\s\S]*ATP[\s\S]*\[ \] Read chapter 7/);
   });
 
+  it('gives a table the heading right above it', async () => {
+    const note = await make({ markdown: '## Parts\n| a |\n| - |\n| 1 |' });
+    expect(await read(note.id)).toMatchObject([{ kind: 'table', title: 'Parts' }]);
+  });
+
   it('keeps # and | inside code in its tile', async () => {
     const note = await make({ markdown: '```\n# not a heading\n| a | b |\n| - | - |\n```' });
     expect(await read(note.id)).toHaveLength(1);

@@ -30,6 +30,8 @@ describe('the protocol', () => {
 
   it('shows only what the key may do', async () => {
     const all = await names();
+    // Clients throw the whole list away when one input isn't an object.
+    expect((await ask('tools/list')).result.tools.every((tool: Any) => tool.inputSchema.type === 'object')).toBe(true);
     expect(all).toHaveLength(12);
     const reading = (await ask('tools/list', {}, { notes: { read: true, write: false } })).result.tools;
     expect(reading.map((tool: Any) => tool.name)).toEqual(['list_notes', 'search_notes', 'read_note', 'list_tasks', 'list_study_cards']);
