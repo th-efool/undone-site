@@ -68,7 +68,7 @@ function Members({ team }: { team: boolean }) {
         <div className={styles.tools}>
           <label className={styles.search}><Search aria-hidden="true" /><input type="search" value={typed} placeholder="Find somebody" aria-label="Find somebody" onChange={(event) => setTyped(event.target.value)} /></label>
           <select className={styles.select} value={state} aria-label="How they are doing" onChange={(event) => setState(event.target.value as State | '')}><option value="">All</option>{STATES.map((one) => <option key={one} value={one}>{STATE_NAMES[one]}</option>)}</select>
-          {total > 1 && <button type="button" className={styles.button} data-quiet aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked([]); }}>{picking ? 'Stop' : 'Select'}</button>}
+          {total > 1 && <button type="button" className={styles.button} data-quiet aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked([]); }}>{picking ? 'Done' : 'Select'}</button>}
         </div>
       )}
       {!pages.data ? <Waiting of={pages} tall /> : !all.length ? (filtered ? <Empty title="Nobody like that" line="Try another name, or show all." /> : <Empty picture="hot-air-balloon" title={team ? 'Just you so far' : 'Nobody here yet'} line={team ? 'Open somebody’s menu under Everybody to make them a helper.' : 'Share the link, or send invites by email.'} />) : (

@@ -12,6 +12,11 @@ import styles from './Manage.module.css';
 
 const lines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 /** Lists are typed as text: one per line, search words with commas. */
+const LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'he', 'fa', 'hi', 'bn', 'ur', 'ta', 'te', 'id', 'vi', 'th', 'zh', 'ja', 'ko'];
+const names = new Intl.DisplayNames('en', { type: 'language' });
+/** Older cohorts may hold a word instead of a code. */
+const languageName = (code: string) => { try { return names.of(code) ?? code; } catch { return code; } };
+
 interface Typed { title: string; subtitle: string; description: string; coverImage: string | null; difficulty: Details['difficulty']; language: string; primaryTopic: string; tags: string; requirements: string; learningOutcomes: string }
 const toTyped = (details: Details): Typed => ({
   title: details.title, subtitle: details.subtitle ?? '', description: details.description ?? '', coverImage: details.coverImage, difficulty: details.difficulty, language: details.language ?? '', primaryTopic: details.primaryTopic ?? '',
@@ -60,7 +65,7 @@ function Form({ page }: { page: DetailsPage }) {
   const save = () => change.mutate({ area: 'details', body: { patch: Object.fromEntries(keys.map((key) => [key, now[key]])) as DetailsPatch, seen: base.seen }, said: 'Saved. Everybody sees it now.' }, {
     onSuccess: (answer) => { setBase({ typed, seen: answer.result.seen }); router.refresh(); },
   });
-  const text = (key: 'title' | 'subtitle' | 'language' | 'primaryTopic' | 'tags', name: string, more: { hint?: string; max?: number; required?: boolean } = {}) => (
+  const text = (key: 'title' | 'subtitle' | 'primaryTopic' | 'tags', name: string, more: { hint?: string; max?: number; required?: boolean } = {}) => (
     <label className={styles.field}><span>{name}{more.hint && <small>{more.hint}</small>}</span><input value={typed[key]} maxLength={more.max} required={more.required} minLength={more.required ? 3 : undefined} onChange={(event) => set(key)(event.target.value)} /></label>
   );
   const area = (key: 'description' | 'requirements' | 'learningOutcomes', name: string, hint?: string) => (
@@ -79,7 +84,7 @@ function Form({ page }: { page: DetailsPage }) {
           {area('learningOutcomes', 'What people will learn', 'One per line')}
           {area('requirements', 'What they need first', 'One per line. Empty means nothing')}
           <fieldset className={styles.field}><legend>Level</legend><div className={styles.choice}>{LEVELS.map((level) => <label key={level}><input type="radio" name="level" checked={typed.difficulty === level} onChange={() => set('difficulty')(level)} /><span>{LEVEL_NAMES[level]}</span></label>)}</div></fieldset>
-          <div className={styles.half}>{text('primaryTopic', 'Topic', { max: LIMITS.topic })}{text('language', 'Language', { max: LIMITS.language })}</div>
+          <div className={styles.half}>{text('primaryTopic', 'Topic', { max: LIMITS.topic })}<label className={styles.field}><span>Language</span><select value={typed.language} onChange={(event) => set('language')(event.target.value)}><option value="">Not said</option>{(LANGUAGES.includes(typed.language) || !typed.language ? LANGUAGES : [typed.language, ...LANGUAGES]).map((code) => <option key={code} value={code}>{languageName(code)}</option>)}</select></label></div>
           {text('tags', 'Search words', { hint: 'With commas between them' })}
         </form>
         <Preview typed={typed} page={page} />
@@ -115,7 +120,7 @@ function Preview({ typed, page }: { typed: Typed; page: DetailsPage }) {
 
 function CoverSheet({ page, now, onPick, onClose }: { page: DetailsPage; now: string | null; onPick: (cover: string | null) => void; onClose: () => void }) {
   const lessons = useArea<LessonsPage>('lessons');
-  const [address, setAddress] = useState(now ?? '');
+  const [address, setAddress] = useState(now?.startsWith('https://') ? now : '');
   const [problem, setProblem] = useState('');
   const [checking, setChecking] = useState(false);
   const videos = [...new Set(lessonsOf(lessons.data?.outline ?? []).flatMap((lesson) => lesson.videoId ?? []))].slice(0, 8);

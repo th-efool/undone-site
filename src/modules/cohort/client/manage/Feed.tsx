@@ -45,7 +45,7 @@ export function Feed() {
   return (
     <>
       <Top title="Feed" line="Undone guesses what kind of moment each piece is. That decides when the feed shows it, and to whom. Correct it where you know better.">
-        {canEdit && total > 1 && <button type="button" className={styles.button} data-quiet aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked([]); }}>{picking ? 'Stop selecting' : 'Select several'}</button>}
+        {canEdit && total > 1 && <button type="button" className={styles.button} data-quiet aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked([]); }}>{picking ? 'Done' : 'Select several'}</button>}
       </Top>
       {!total ? <Empty picture="night-telescope" title="Nothing to score yet" line="Add a lesson first, then every piece of it shows up here." /> : (
         <>
