@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { cache } from 'react';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import type { Audience, InvitePreview } from '@/src/modules/cohort/shared/invite';
+import { cohortOfInvite } from '@/src/modules/cohort/server/manage/people';
 
 /** Only whoever made or moderates a cohort decides who gets in. */
 const RUNS = ['CREATOR', 'MODERATOR'];
@@ -49,11 +50,13 @@ export const isInviteCode = async (cohortId: string, code: string) =>
 
 /** What an invited person sees before joining: the whole path, but none of its pieces. */
 export const getInvitePreview = cache(async (code: string): Promise<InvitePreview | null> => {
+  // Sent to one person by email, or the link for everybody.
+  const personal = await cohortOfInvite(code);
   const cohort = await prisma.cohort.findFirst({
-    where: { inviteCode: code, isPublished: true, OR: [{ visibility: 'PUBLIC' }, { visibility: 'INVITE_ONLY', ...stillOpen() }] },
+    where: personal ? { id: personal, isPublished: true } : { inviteCode: code, isPublished: true, OR: [{ visibility: 'PUBLIC' }, { visibility: 'INVITE_ONLY', ...stillOpen() }] },
     select: {
       id: true, visibility: true, title: true, subtitle: true, description: true, coverImage: true, learningOutcomes: true, creator: { select: { name: true, image: true } }, _count: { select: { members: true } },
-      seasons: { orderBy: { order: 'asc' }, select: { title: true, lessons: { orderBy: { order: 'asc' }, select: { id: true, title: true, duration: true } } } },
+      seasons: { orderBy: { order: 'asc' }, select: { title: true, lessons: { where: { isPublished: true }, orderBy: { order: 'asc' }, select: { id: true, title: true, duration: true } } } },
     },
   });
   if (!cohort) return null;

@@ -14,7 +14,7 @@ async function membersOf(me: Me, chat: Chat): Promise<GroupMember[]> {
   if (chat.kind !== 'GROUP' && chat.kind !== 'COHORT') return [];
   const select = { user: { select: { ...personSelect, socialProfile: { select: { hereAt: true, privacy: true } } } } };
   const rows = chat.cohortId
-    ? (await prisma.cohortMember.findMany({ where: { cohortId: chat.cohortId }, orderBy: { joinedAt: 'asc' }, take: CHAT_LIMITS.members, select: { role: true, ...select } })).map(({ role, user }) => ({ user, role: (role === 'CREATOR' ? 'OWNER' : role === 'MODERATOR' ? 'ADMIN' : 'MEMBER') as Role }))
+    ? (await prisma.cohortMember.findMany({ where: { cohortId: chat.cohortId }, orderBy: { joinedAt: 'asc' }, take: CHAT_LIMITS.members, select: { role: true, cohort: { select: { creatorId: true } }, ...select } })).map(({ role, user, cohort }) => ({ user, role: (user.id === cohort.creatorId ? 'OWNER' : role === 'EXPLORER' ? 'MEMBER' : 'ADMIN') as Role }))
     : (await prisma.conversationParticipant.findMany({ where: { conversationId: chat.conversationId!, leftAt: null }, orderBy: { joinedAt: 'asc' }, select: { role: true, ...select } })).map(({ role, user }) => ({ user, role: role as Role }));
   const ties = await tiesWith(me.id, rows.map(({ user }) => user.id));
   return rows

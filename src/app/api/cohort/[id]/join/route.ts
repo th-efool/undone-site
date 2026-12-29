@@ -9,6 +9,7 @@ import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAcco
 import { enrolLearner, refreshLearners } from '@/src/modules/cohort/server/cohort/enrolment.service';
 import { TurnedAway } from '@/src/server/infrastructure/db/postgres/repositories/cohortDoor.repo';
 import { isInviteCode } from '@/src/modules/cohort/server/cohort/inviteLink.service';
+import { giveBack, useInvite as takeInvite } from '@/src/modules/cohort/server/manage/people';
 import { friendsAround } from '@/src/modules/social/server/actions';
 import { tell } from '@/src/modules/social/server/people';
 import { syncEnrollmentMongoPreferences } from '@/src/modules/messaging/server/messaging/enrollment-effects.service';
@@ -65,13 +66,15 @@ export async function POST(
 
     const isCreator = cohort.creatorId === userId;
     const enrollPolicy = canEnrollCohort(cohort, userId);
+    // An invite sent to one address: it works once, and also where no link is open.
+    const personal = inviteCode && !guest && !isCreator && !cohort.members.length ? await takeInvite(inviteCode, cohortId, userId) : null;
 
     if (!isCreator && !enrollPolicy.allowed) {
       if (guest) {
         return NextResponse.json({ error: 'Sign in with your own account to use an invite.' }, { status: 403 });
       }
       if (enrollPolicy.reason === 'requires_invitation') {
-        if (!inviteCode || !(await isInviteCode(cohortId, inviteCode))) {
+        if (!personal && (!inviteCode || !(await isInviteCode(cohortId, inviteCode)))) {
           return NextResponse.json(
             { error: 'This cohort needs an invite link that still works.' },
             { status: 403 }
@@ -86,12 +89,15 @@ export async function POST(
     }
 
     // Idempotent; the creator keeps the CREATOR role.
-    const membership = await enrolLearner(userId, cohortId, isCreator ? 'CREATOR' : 'EXPLORER');
+    const membership = await enrolLearner(userId, cohortId, isCreator ? 'CREATOR' : 'EXPLORER').catch(async (error: unknown) => {
+      if (personal) await giveBack(inviteCode!);
+      throw error;
+    });
 
     // Links get passed on, so whoever made the cohort hears who came in with one.
     if (inviteCode && !isCreator && !enrollPolicy.allowed && !cohort.members.length) {
-      await tell(cohort.creatorId, {
-        type: 'cohort_joined', actorId: userId, title: `${session.user?.name || 'Somebody'} joined with your link`, body: cohort.title, ref: `/cohort/${cohortId}/overview`,
+      await tell(personal?.inviterId ?? cohort.creatorId, {
+        type: 'cohort_joined', actorId: userId, title: `${session.user?.name || 'Somebody'} joined with your ${personal ? 'invite' : 'link'}`, body: cohort.title, ref: `/cohort/${cohortId}/overview`,
       });
     }
 

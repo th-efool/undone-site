@@ -188,7 +188,7 @@ export async function materializeLearnerCohort(
       throw new Error('OWNERSHIP_MISMATCH: Existing published cohort is owned by a different user.');
     }
 
-    const settings = existing.creationSettings as { contentHash?: string; workspaceId?: string } | null;
+    const settings = existing.creationSettings as { contentHash?: string; workspaceId?: string; managedAt?: string; archivedAt?: string | null } | null;
     if (settings?.workspaceId && settings.workspaceId !== delivery.workspaceId) {
       throw new Error('WORKSPACE_MISMATCH: Cohort ID was registered by another workspace.');
     }
@@ -201,6 +201,9 @@ export async function materializeLearnerCohort(
       throw new Error('CANNOT_DOWNGRADE_PUBLIC_COHORT: A publicly published cohort cannot be downgraded to private activation.');
     }
 
+    if (settings?.archivedAt) {
+      throw new Error('COHORT_ARCHIVED: Take this cohort out of the archive before publishing it.');
+    }
     // Upgrade promotion: a private or invite-only cohort can be published
     if (delivery.mode === 'public_publish' && existing.visibility !== 'PUBLIC') {
       await tx.cohort.update({
@@ -209,14 +212,13 @@ export async function materializeLearnerCohort(
           visibility: 'PUBLIC',
           isPublished: true,
           // Same content hash, so this only corrects rows released before level and outcomes were published.
-          difficulty: delivery.cohort.difficulty,
-          learningOutcomes: delivery.cohort.learningOutcomes,
+          // Once somebody edited the live cohort, theirs are the newer ones.
+          ...(settings?.managedAt ? {} : { difficulty: delivery.cohort.difficulty, learningOutcomes: delivery.cohort.learningOutcomes }),
           creationSettings: {
             ...(existing.creationSettings as Record<string, unknown>),
             mode: 'public_publish',
             promotedAt: now.toISOString(),
-            levelSet: delivery.cohort.levelSet,
-            seo: delivery.cohort.seo ?? null,
+            ...(settings?.managedAt ? {} : { levelSet: delivery.cohort.levelSet, seo: delivery.cohort.seo ?? null }),
           } as Prisma.InputJsonValue,
         },
       });
