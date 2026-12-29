@@ -28,7 +28,7 @@ const code = async (work: () => Promise<unknown>) => { try { await work(); retur
 const vector = (value: number) => DIMENSIONS.map(() => value);
 const piece = (id: string, order = 0, more = {}) => ({ id, order, title: `Piece ${id}`, text: 'Some words to read here.', startSeconds: 0, endSeconds: 120, vector: vector(0.5), isStrictlyLinear: false, isKeyConcept: false, ...more });
 const learned = (userId: string, lessonId: string, chunkId: string, daysAgo = 1, status = 'COMPLETED', cohortId = 'co') =>
-  db.progress.create({ _id: `${userId}:${chunkId}`, userId, cohortId, lessonId, chunkId, status, lastWatchedAt: new Date(Date.now() - daysAgo * 86_400_000) });
+  db.progress.create({ _id: `${userId}:${chunkId}`, userId, cohortId, lessonId, chunkId, status, lastWatchedAt: new Date(Date.now() - daysAgo * 86_400_000), ...(status === 'COMPLETED' && { completedAt: new Date(Date.now() - daysAgo * 86_400_000) }) });
 
 beforeAll(async () => {
   lite = await openDatabase();
@@ -456,6 +456,14 @@ describe('numbers', () => {
     expect(numbers).toMatchObject({ joined: 2, joinedWeek: 2, learning: 1, started: 2, finished: 1 });
     expect(numbers.lessons.map((lesson) => lesson.stopped)).toEqual([1, 0, 0]);
     expect(next.map((step) => step.key)).toEqual(['about']);
+    expect([numbers.states, numbers.weeks]).toEqual([{ new: 0, learning: 0, quiet: 1, finished: 1, private: 0 }, [0, 0, 0, 0, 0, 1, 0, 1]]);
+  });
+  it('counts apart whoever keeps their days to themselves, as the list of people does', async () => {
+    await prisma.socialProfile.create({ data: { userId: 'leo', friendCode: 'leo-code', privacy: { days: 'me' } } });
+    await learned('leo', 'l1', 'p1', 2);
+    const { numbers } = await m.readOverview(web('own'), 'co');
+    expect(numbers.states).toEqual({ new: 1, learning: 0, quiet: 0, finished: 0, private: 1 });
+    expect((await m.listPeople(web('own'), 'co', { state: 'learning' })).matching).toBe(0);
   });
   it('does not say people stopped where the lessons ended before one was added', async () => {
     await prisma.lesson.updateMany({ where: { id: { in: ['l1', 'l2'] } }, data: { createdAt: new Date(Date.now() - 90 * 86_400_000) } });

@@ -35,6 +35,8 @@ export const lessonOp = z.discriminatedUnion('do', [
 export type LessonOp = z.infer<typeof lessonOp>;
 /** The steps that need the server: they make lessons. */
 export type AddOp = Extract<LessonOp, { do: 'add-reading' | 'add-video' | 'add-from-studio' }>;
+/** The steps a page can show by itself, at once. */
+export type LessonStep = Exclude<LessonOp, AddOp>;
 export const lessonOps = z.array(lessonOp).min(1).max(LIMITS.opsPerCall);
 export const isAdd = (op: LessonOp): op is AddOp => op.do === 'add-reading' || op.do === 'add-video' || op.do === 'add-from-studio';
 
@@ -51,7 +53,7 @@ export const insertLessons = (outline: Outline, seasonId: string, lessons: Draft
 };
 
 /** One step. `used`: lessons somebody learned from, which can’t be deleted. */
-export function applyLessonOp(outline: Outline, op: Exclude<LessonOp, AddOp>, used: ReadonlySet<string>, newId: () => string): Outline {
+export function applyLessonOp(outline: Outline, op: LessonStep, used: ReadonlySet<string>, newId: () => string): Outline {
   const seasonOf = (seasonId: string) => outline.find((season) => season.id === seasonId) ?? wrong('That season is not in this cohort.');
   const lessonOf = (lessonId: string) => lessonsOf(outline).find((lesson) => lesson.id === lessonId) ?? wrong('That lesson is not in this cohort.');
   const patch = (lessonId: string, next: (lesson: DraftLesson) => DraftLesson) => {
@@ -100,6 +102,47 @@ export function applyLessonOp(outline: Outline, op: Exclude<LessonOp, AddOp>, us
   }
 }
 
+/** Steps that bring these lessons together, in the order they have now, in front of `before` (null: to the end of the season). */
+export function moveSteps(outline: Outline, lessonIds: readonly string[], seasonId: string, before: string | null): LessonStep[] {
+  const picked = lessonsOf(outline).map((lesson) => lesson.id).filter((one) => lessonIds.includes(one));
+  const target = outline.find((season) => season.id === seasonId)?.lessons ?? [];
+  // Dropped in front of one that moves along: the next one that stays is meant.
+  const anchor = before === null ? null : target.slice(target.findIndex((lesson) => lesson.id === before)).find((lesson) => !picked.includes(lesson.id))?.id ?? null;
+  const steps: LessonStep[] = [];
+  let now = outline;
+  for (const lessonId of picked) {
+    const list = now.find((season) => season.id === seasonId)?.lessons.map((lesson) => lesson.id) ?? [];
+    const rest = list.filter((one) => one !== lessonId);
+    const index = anchor === null ? rest.length : rest.indexOf(anchor);
+    if (list.indexOf(lessonId) === index) continue;
+    const step: LessonStep = { do: 'move-lesson', lessonId, seasonId, at: index };
+    steps.push(step);
+    now = applyLessonOp(now, step, new Set(), () => '');
+  }
+  // Side by side in the right place already: nothing to do, though going one by one would shuffle them round.
+  const same = now.every((season, index) => season.lessons.every((lesson, place) => lesson.id === outline[index].lessons[place]?.id));
+  return same ? [] : steps;
+}
+
+/** The steps that take these back, or null when one of them can’t be: what was added or deleted is not kept anywhere. */
+export function backSteps(outline: Outline, steps: readonly LessonOp[]): LessonStep[] | null {
+  const back: LessonStep[] = [];
+  let now = outline;
+  for (const step of steps) {
+    const season = 'seasonId' in step ? now.find((one) => one.id === step.seasonId) : undefined;
+    const home = 'lessonId' in step ? now.find((one) => one.lessons.some((lesson) => lesson.id === step.lessonId)) : undefined;
+    const lesson = 'lessonId' in step ? home?.lessons.find((one) => one.id === step.lessonId) : undefined;
+    if (step.do === 'rename-season' && season) back.unshift({ ...step, title: season.title });
+    else if (step.do === 'move-season' && season) back.unshift({ ...step, at: now.indexOf(season) });
+    else if (step.do === 'move-lesson' && home && lesson) back.unshift({ do: 'move-lesson', lessonId: lesson.id, seasonId: home.id, at: home.lessons.indexOf(lesson) });
+    else if ((step.do === 'hide-lesson' || step.do === 'show-lesson') && lesson) back.unshift({ do: lesson.hidden ? 'hide-lesson' : 'show-lesson', lessonId: lesson.id });
+    else if (step.do === 'edit-lesson' && lesson) back.unshift({ do: 'edit-lesson', lessonId: lesson.id, title: lesson.title, description: lesson.description });
+    else return null;
+    now = applyLessonOp(now, step, new Set(), () => '');
+  }
+  return back;
+}
+
 /** Ids whose order among those in both lists changed: the fewest that explain it (everything outside the longest run that kept its order). */
 function movedOf(before: string[], after: string[]): Set<string> {
   const spot = new Map(before.map((item, index) => [item, index]));
@@ -119,7 +162,7 @@ function movedOf(before: string[], after: string[]): Set<string> {
 /** What publishing would do, in sentences. */
 export function describeLessons(live: Outline, draft: Outline): LessonChange[] {
   const changes: LessonChange[] = [];
-  const say = (kind: LessonChange['kind'], text: string) => changes.push({ kind, text });
+  const say = (kind: LessonChange['kind'], text: string, of?: string) => changes.push({ kind, text, ...(of && { of }) });
   const [was, now] = [new Map(live.map((season) => [season.id, season])), new Map(draft.map((season) => [season.id, season]))];
   const [oldLessons, newLessons] = [new Map(lessonsOf(live).map((lesson) => [lesson.id, lesson])), new Map(lessonsOf(draft).map((lesson) => [lesson.id, lesson]))];
   const homeOf = (outline: Outline) => new Map(outline.flatMap((season) => season.lessons.map((lesson) => [lesson.id, season.id] as const)));
@@ -134,13 +177,13 @@ export function describeLessons(live: Outline, draft: Outline): LessonChange[] {
     const moved = movedOf((before?.lessons ?? []).map((lesson) => lesson.id), season.lessons.map((lesson) => lesson.id));
     season.lessons.forEach((lesson, index) => {
       const old = oldLessons.get(lesson.id);
-      if (!old) { say('added', `New lesson “${lesson.title}”${lesson.hidden ? ', hidden for now' : ''}`); return; }
-      if (old.title !== lesson.title) say('renamed', `“${old.title}” is now “${lesson.title}”`);
-      if (old.hidden !== lesson.hidden) say(lesson.hidden ? 'hidden' : 'shown', `“${lesson.title}” ${lesson.hidden ? 'is hidden' : 'is shown again'}`);
-      if (oldHome.get(lesson.id) !== newHome.get(lesson.id)) say('moved', `“${lesson.title}” moves to “${season.title}”`);
-      else if (moved.has(lesson.id)) say('moved', `“${lesson.title}” is now number ${index + 1} in “${season.title}”`);
+      if (!old) { say('added', `New lesson “${lesson.title}”${lesson.hidden ? ', hidden for now' : ''}`, lesson.id); return; }
+      if (old.title !== lesson.title) say('renamed', `“${old.title}” is now “${lesson.title}”`, lesson.id);
+      if (old.hidden !== lesson.hidden) say(lesson.hidden ? 'hidden' : 'shown', `“${lesson.title}” ${lesson.hidden ? 'is hidden' : 'is shown again'}`, lesson.id);
+      if (oldHome.get(lesson.id) !== newHome.get(lesson.id)) say('moved', `“${lesson.title}” moves to “${season.title}”`, lesson.id);
+      else if (moved.has(lesson.id)) say('moved', `“${lesson.title}” is now number ${index + 1} in “${season.title}”`, lesson.id);
       const rewritten = Object.keys(lesson.edits ?? {}).length;
-      if (rewritten || old.description !== lesson.description) say('rewritten', rewritten ? `${rewritten === 1 ? 'A piece' : `${rewritten} pieces`} of “${lesson.title}” ${rewritten === 1 ? 'is' : 'are'} rewritten` : `“${lesson.title}” has a new description`);
+      if (rewritten || old.description !== lesson.description) say('rewritten', rewritten ? `${rewritten === 1 ? 'A piece' : `${rewritten} pieces`} of “${lesson.title}” ${rewritten === 1 ? 'is' : 'are'} rewritten` : `“${lesson.title}” has a new description`, lesson.id);
     });
   }
   for (const lesson of oldLessons.values()) if (!newLessons.has(lesson.id)) say('removed', `“${lesson.title}” is deleted`);
