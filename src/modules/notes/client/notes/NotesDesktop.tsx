@@ -298,7 +298,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               onCreate={create}
             />
           ) : note.contentType === 'kanban' ? (
-            <NotesKanban key={note.id} noteId={note.id} notes={notes} />
+            <NotesKanban key={note.id} noteId={note.id} notes={notes} onOpenNote={openNote} />
           ) : canvas.loadFailed ? (
             <div className={styles.loadingScene} role="alert">
               <p>{canvas.canvasState.errorMessage ?? 'This note could not be opened.'}</p>

@@ -61,6 +61,7 @@ export interface CalendarLinks {
   googleUrl: (card: Card) => string;
   outlookUrl: (card: Card) => string;
   downloadIcs: (card: Card) => void;
+  exportBoardIcs?: (cards: Card[], boardName: string) => string;
 }
 
 interface CardEditorProps {

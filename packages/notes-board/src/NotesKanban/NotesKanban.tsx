@@ -14,9 +14,11 @@ import {
 import {
   Archive,
   Calendar,
+  CalendarDays,
   Check,
   ChevronDown,
   Clock,
+  Columns3,
   Copy,
   Eye,
   Filter,
@@ -27,6 +29,7 @@ import {
   ListChecks,
   MoreHorizontal,
   PanelLeftClose,
+  Pause,
   Play,
   Plus,
   SlidersHorizontal,
@@ -42,6 +45,7 @@ import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './Colum
 import { FloatingMenu, type MenuAnchor, type MenuEntry } from './FloatingMenu';
 import { DEFAULT_DISPLAY, KanbanCard, type DisplayOptions } from './KanbanCard';
 import { parseQuickCard, parseQuickCardLines } from './parseQuickCard';
+import { WeekView, formatHourFloat, parsePlannedAt } from './WeekView';
 import {
   BACKGROUNDS,
   DEFAULT_BACKGROUND,
@@ -93,8 +97,10 @@ const MAX_UNDO = 40;
 const PREFS_PREFIX = 'undone_kanban_prefs_v1:';
 
 type DueFilter = '' | 'late' | 'week' | 'none';
+export type BoardViewMode = 'board' | 'week';
 
 interface BrowserPrefs {
+  view: BoardViewMode;
   display: DisplayOptions;
   query: string;
   dueFilter: DueFilter;
@@ -107,6 +113,7 @@ function loadPrefs(noteId: string): BrowserPrefs {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<BrowserPrefs>;
       return {
+        view: parsed.view === 'week' ? 'week' : 'board',
         display: { ...DEFAULT_DISPLAY, ...(parsed.display ?? {}) },
         query: typeof parsed.query === 'string' ? parsed.query : '',
         dueFilter: parsed.dueFilter === 'late' || parsed.dueFilter === 'week' || parsed.dueFilter === 'none' ? parsed.dueFilter : '',
@@ -116,7 +123,7 @@ function loadPrefs(noteId: string): BrowserPrefs {
   } catch {
     // Private mode or disabled storage
   }
-  return { display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
+  return { view: 'board', display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
 }
 
 interface Snapshot {
@@ -989,6 +996,7 @@ export function NotesKanban({
       }
       if (low === 'n') {
         e.preventDefault();
+        if (prefs.view !== 'board') setPrefs((p) => ({ ...p, view: 'board' }));
         if (phone) {
           phoneInputRef.current?.focus();
           return;
@@ -1615,6 +1623,37 @@ export function NotesKanban({
     });
   }, [visible, phone, columns.length, dragging]);
 
+  const activeFocusCard = useMemo(
+    () =>
+      host?.focusCardId
+        ? liveCards.find((c) => String(c.id) === String(host.focusCardId))
+        : undefined,
+    [host?.focusCardId, liveCards],
+  );
+
+  const handlePlanCard = useCallback(
+    (cardId: CardId, plannedAt: string | undefined, defaultMinutes?: number) => {
+      const target = cardsRef.current.find((c) => String(c.id) === String(cardId));
+      if (!target) return;
+      const parsed = parsePlannedAt(plannedAt);
+      const dayLabel = parsed ? formatDue(parsed.day)?.label ?? parsed.day : '';
+      const msg = plannedAt && parsed
+        ? `Planned for ${dayLabel}, ${formatHourFloat(parsed.hourFloat)}`
+        : 'Removed planned time';
+      updateCard(
+        target.id,
+        {
+          plannedAt,
+          ...(plannedAt && !target.minutes && defaultMinutes ? { minutes: defaultMinutes } : {}),
+        },
+        msg,
+      );
+      setToast({ message: msg, action: 'Undo', run: undo });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [undo],
+  );
+
   const slot = drop && <li className={styles.slot} data-slot="" style={{ height: drop.height }} />;
   const sheet = sheetColumn && columns.find(({ id }) => id === sheetColumn.id);
   const bg = boardMeta.background || DEFAULT_BACKGROUND;
@@ -1683,7 +1722,47 @@ export function NotesKanban({
         <>
           <header className={styles.topBar}>
             <h2 className={styles.boardTitle}>{note?.title || 'Untitled'}</h2>
+            <div className={styles.seg} role="group" aria-label="Board view">
+              <button
+                type="button"
+                aria-pressed={prefs.view === 'board'}
+                onClick={() => setPrefs((p) => ({ ...p, view: 'board' }))}
+              >
+                <Columns3 size={15} aria-hidden="true" />
+                <span>Board</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={prefs.view === 'week'}
+                onClick={() => setPrefs((p) => ({ ...p, view: 'week' }))}
+              >
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>Week</span>
+              </button>
+            </div>
             <span className={styles.spacer} />
+            {activeFocusCard && (
+              <div className={styles.timerPill}>
+                <button
+                  type="button"
+                  className={styles.timerPillMain}
+                  onClick={() =>
+                    setOpenCard({ id: activeFocusCard.id, column: activeFocusCard.column })
+                  }
+                >
+                  {host?.focusCountdown && <b>{host.focusCountdown}</b>}
+                  <span>{(activeFocusCard.label ?? 'Card').slice(0, 24)}</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.timerPillStop}
+                  aria-label="Stop card timer"
+                  onClick={() => host?.onStopFocus?.()}
+                >
+                  <Pause size={13} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <button
               ref={filterBtnRef}
               type="button"
@@ -1777,6 +1856,26 @@ export function NotesKanban({
         </>
       )}
 
+      {prefs.view === 'week' ? (
+        <WeekView
+          cards={visibleCards}
+          columns={columns}
+          labelsMap={labelsMap}
+          dayLimitMinutes={boardMeta.dayLimitMinutes}
+          phone={phone}
+          isReadOnly={isReadOnly}
+          onPlanCard={handlePlanCard}
+          onSetDayLimit={(mins) => {
+            commit(
+              { kanbanBoard: { ...boardRef.current, dayLimitMinutes: mins } },
+              `daily limit set to ${formatLength(mins)}`,
+            );
+            setToast({ message: `Daily limit set to ${formatLength(mins)}` });
+          }}
+          onOpenCard={handleCardClick}
+          onCardMenu={isReadOnly ? undefined : handleCardMenu}
+        />
+      ) : (
       <div
         ref={trackRef}
         className={styles.track}
@@ -1953,8 +2052,9 @@ export function NotesKanban({
           </button>
         )}
       </div>
+      )}
 
-      {phone && !isReadOnly && (
+      {phone && !isReadOnly && prefs.view === 'board' && (
         <Composer
           column={shown.label}
           labels={labels}

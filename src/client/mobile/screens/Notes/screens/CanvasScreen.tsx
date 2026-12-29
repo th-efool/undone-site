@@ -146,7 +146,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
 
       <div className={isCanvas ? styles.canvas : styles.board}>
         {!isCanvas ? (
-          <NotesKanban noteId={note.id} notes={notes} />
+          <NotesKanban noteId={note.id} notes={notes} onOpenNote={onOpenNote} />
         ) : loading ? (
           <Loading />
         ) : loadFailed ? (
