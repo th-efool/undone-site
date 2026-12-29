@@ -12,7 +12,10 @@ import {
   type MouseEvent,
 } from 'react';
 import {
+  AlarmClock,
   Archive,
+  ArrowDownToLine,
+  ArrowUpToLine,
   Calendar,
   CalendarDays,
   Check,
@@ -28,6 +31,7 @@ import {
   Filter,
   Flag,
   FolderInput,
+  History,
   Image as ImageIcon,
   Keyboard as KeyboardIcon,
   LayoutTemplate,
@@ -54,6 +58,7 @@ import {
   ArchiveModal,
   CustomFieldsModal,
   LabelsModal,
+  LookBackModal,
   ShortcutsModal,
   TemplatesModal,
   TrelloImportModal,
@@ -62,6 +67,15 @@ import { CardEditor, type CalendarLinks, type LinkedNoteOption } from './CardEdi
 import { CardGroups } from './CardGroups';
 import { CardView } from './CardView';
 import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
+import {
+  DUE_FILTERS,
+  LENGTH_FILTERS,
+  NO_FILTER,
+  landsIn,
+  laterDays,
+  type BoardFilter,
+  type FilterChip,
+} from './filter';
 import { FloatingMenu, type MenuAnchor, type MenuEntry } from './FloatingMenu';
 import {
   boardToCsv,
@@ -85,11 +99,13 @@ import {
   HUES,
   PRIORITIES,
   appendHistory,
+  byLatestFinished,
   columnHue,
   dueDay,
   formatDue,
   formatLength,
   hueStyle,
+  isAway,
   isFinishingColumn,
   moveCard,
   moveCards,
@@ -99,6 +115,7 @@ import {
   revertStep,
   sortCardsInColumn,
   toIsoDay,
+  usualPace,
   type BoardLabel,
   type BoardMeta,
   type BoardState,
@@ -128,17 +145,65 @@ const MAX_UNDO = 40;
 const TYPING_GAP_MS = 2000;
 const PREFS_PREFIX = 'undone_kanban_prefs_v1:';
 
-type DueFilter = '' | 'late' | 'week' | 'none';
+/** How many finished cards a column shows before "Show older". */
+const LATEST_FINISHED = 20;
+
 export type BoardViewMode = 'board' | 'week' | 'table';
 export type LaneMode = '' | 'label' | 'priority';
 
-interface BrowserPrefs {
+interface BrowserPrefs extends BoardFilter {
   view: BoardViewMode;
   lane: LaneMode;
   display: DisplayOptions;
-  query: string;
-  dueFilter: DueFilter;
-  labelFilter: string[];
+}
+
+/** Today's date. It moves on by itself on a board that stays open over midnight. */
+function useToday(): string {
+  const [today, setToday] = useState(() => toIsoDay(new Date()));
+  useEffect(() => {
+    const look = () => setToday(toIsoDay(new Date()));
+    const timer = setInterval(look, 60_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  return today;
+}
+
+/** The buttons under a column's cards: the ones put away for now, and the ones finished longer ago. */
+export function ListEnd({
+  away,
+  awayShown,
+  older,
+  onAway,
+  onOlder,
+}: {
+  away: number;
+  awayShown: boolean;
+  older: number;
+  onAway: () => void;
+  onOlder: () => void;
+}) {
+  return (
+    <>
+      {older > 0 && (
+        <li className={styles.listEnd}>
+          <button type="button" onClick={onOlder}>
+            Show {older} older
+          </button>
+        </li>
+      )}
+      {away > 0 && (
+        <li className={styles.listEnd}>
+          <button type="button" aria-expanded={awayShown} onClick={onAway}>
+            {awayShown ? `Put ${away} away again` : `${away} away for now`}
+          </button>
+        </li>
+      )}
+    </>
+  );
 }
 
 function loadPrefs(noteId: string): BrowserPrefs {
@@ -151,14 +216,16 @@ function loadPrefs(noteId: string): BrowserPrefs {
         lane: parsed.lane === 'label' || parsed.lane === 'priority' ? parsed.lane : '',
         display: { ...DEFAULT_DISPLAY, ...(parsed.display ?? {}) },
         query: typeof parsed.query === 'string' ? parsed.query : '',
-        dueFilter: parsed.dueFilter === 'late' || parsed.dueFilter === 'week' || parsed.dueFilter === 'none' ? parsed.dueFilter : '',
+        dueFilter: DUE_FILTERS.some(([value]) => value === parsed.dueFilter) ? parsed.dueFilter! : '',
         labelFilter: Array.isArray(parsed.labelFilter) ? parsed.labelFilter.map(String) : [],
+        important: parsed.important === true,
+        maxLength: LENGTH_FILTERS.some(([value]) => value === parsed.maxLength) ? parsed.maxLength! : 0,
       };
     }
   } catch {
     // Private mode or disabled storage
   }
-  return { view: 'board', lane: '', display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
+  return { view: 'board', lane: '', display: { ...DEFAULT_DISPLAY }, ...NO_FILTER };
 }
 
 interface UndoStep {
@@ -180,6 +247,7 @@ type ActivePopup =
   | { kind: 'card'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'moveto'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'labels'; anchor: MenuAnchor; ids: CardId[] }
+  | { kind: 'later'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'due'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'length'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'priority'; anchor: MenuAnchor; ids: CardId[] }
@@ -197,6 +265,7 @@ type ActiveModal =
   | 'templates'
   | 'trello'
   | 'customFields'
+  | 'lookback'
   | null;
 
 function anchorBelow(el: Element | null): MenuAnchor {
@@ -205,7 +274,7 @@ function anchorBelow(el: Element | null): MenuAnchor {
   return { x: r.left, y: r.bottom + 6 };
 }
 
-/** `isReadOnly`: the board and its cards can be opened and scrolled, nothing else. */
+/** `isReadOnly`: opened, scrolled, filtered and seen as a week or table, each reader for themselves. Nothing on the board changes. */
 export function NotesKanban({
   noteId,
   notes,
@@ -251,6 +320,8 @@ export function NotesKanban({
   patchNoteRef.current = notes?.actions?.patchNote;
 
   const undoStackRef = useRef<UndoStep[]>([]);
+  const redoStackRef = useRef<UndoStep[]>([]);
+  const redoRef = useRef<() => void>(() => undefined);
   const [canUndo, setCanUndo] = useState(false);
 
   const lastAppliedRef = useRef<{ columns: unknown; cards: unknown; board: unknown }>({
@@ -284,9 +355,10 @@ export function NotesKanban({
             { before, after, label: undoLabel, key: undoKey, at },
           ];
         }
+        redoStackRef.current = [];
         setCanUndo(true);
         // An older "Undo" would now take back this change instead of its own.
-        setToast((shownToast) => (shownToast?.action === 'Undo' ? null : shownToast));
+        setToast((shownToast) => (/^(Un|Re)do$/.test(shownToast?.action ?? '') ? null : shownToast));
       }
       const outPatch: Record<string, unknown> = {};
       if (patch.kanbanColumns) {
@@ -387,6 +459,16 @@ export function NotesKanban({
   const labels = useMemo(() => boardMeta.labels ?? [], [boardMeta.labels]);
   const labelsMap = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const liveCards = useMemo(() => cards.filter((c) => !c.archivedAt), [cards]);
+  const today = useToday();
+  /** Columns that show their "not now" cards, and finished columns that show every card. */
+  const [awayShown, setAwayShown] = useState<ReadonlySet<string>>(new Set());
+  const [olderShown, setOlderShown] = useState<ReadonlySet<string>>(new Set());
+  const flip = (id: string) => (prev: ReadonlySet<string>) => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
+  const hereCards = useMemo(() => liveCards.filter((card) => !isAway(card, today)), [liveCards, today]);
   const archivedCount = cards.length - liveCards.length;
   const hasFinishingCol = useMemo(() => columns.some((c) => isFinishingColumn(c)), [columns]);
 
@@ -401,34 +483,104 @@ export function NotesKanban({
     (card: Card) => {
       const q = prefs.query.trim().toLowerCase();
       if (q) {
-        const hay = `${card.label ?? ''} ${card.description ?? ''}`.toLowerCase();
+        const hay = [
+          card.label,
+          card.description,
+          ...(card.checklists ?? []).map((step) => step.text),
+          ...Object.values(card.fields ?? {}),
+          ...(card.labelIds ?? []).map((id) => labelsMap.get(id)?.name),
+        ]
+          .join('\n')
+          .toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (prefs.labelFilter.length > 0) {
         const cLabels = card.labelIds ?? [];
         if (!prefs.labelFilter.some((id) => cLabels.includes(id))) return false;
       }
+      if (prefs.important && card.priority !== 'high' && card.priority !== 'urgent') return false;
+      if (prefs.maxLength && !(card.minutes && card.minutes <= prefs.maxLength)) return false;
       if (prefs.dueFilter) {
         const day = dueDay(card);
         const col = columns.find((c) => c.id === card.column);
         const fin = isFinishingColumn(col);
         if (prefs.dueFilter === 'none') return !day;
+        if (prefs.dueFilter === 'today')
+          return !fin && Boolean((day && day <= today) || card.plannedAt?.startsWith(today));
         if (!day || fin) return false;
         const parsed = parseIsoDay(day);
         if (!parsed) return false;
         const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const diffDays = Math.round((parsed.getTime() - today.getTime()) / 86_400_000);
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffDays = Math.round((parsed.getTime() - midnight.getTime()) / 86_400_000);
         if (prefs.dueFilter === 'late') return diffDays < 0;
         if (prefs.dueFilter === 'week') return diffDays <= 7;
       }
       return true;
     },
-    [prefs.query, prefs.labelFilter, prefs.dueFilter, columns],
+    [prefs.query, prefs.labelFilter, prefs.dueFilter, prefs.important, prefs.maxLength, columns, labelsMap, today],
   );
 
-  const visibleCards = useMemo(() => liveCards.filter(matchesFilter), [liveCards, matchesFilter]);
-  const hasActiveFilter = Boolean(prefs.query.trim() || prefs.dueFilter || prefs.labelFilter.length > 0);
+  const matchingCards = useMemo(() => liveCards.filter(matchesFilter), [liveCards, matchesFilter]);
+  const searching = Boolean(prefs.query.trim());
+  // Looking for words also finds the cards that are away, so none of them ever seems lost.
+  const visibleCards = useMemo(
+    () => matchingCards.filter((card) => searching || awayShown.has(card.column) || !isAway(card, today)),
+    [matchingCards, searching, awayShown, today],
+  );
+  /** Cards planned for a day belong in the week, also while the board leaves them out. */
+  const weekCards = useMemo(
+    () => matchingCards.filter((card) => searching || card.plannedAt || !isAway(card, today)),
+    [matchingCards, searching, today],
+  );
+  const filterChips = useMemo<FilterChip[]>(
+    () => [
+      ...prefs.labelFilter.flatMap((id) => {
+        const label = labelsMap.get(id)?.name;
+        return label ? [{ key: id, label, clear: { labelFilter: prefs.labelFilter.filter((x) => x !== id) } }] : [];
+      }),
+      ...DUE_FILTERS.filter(([value]) => value === prefs.dueFilter).map(([key, label]) => ({
+        key,
+        label,
+        clear: { dueFilter: '' as const },
+      })),
+      ...(prefs.important ? [{ key: 'important', label: 'High and urgent', clear: { important: false } }] : []),
+      ...LENGTH_FILTERS.filter(([value]) => value === prefs.maxLength).map(([key, label]) => ({
+        key: String(key),
+        label,
+        clear: { maxLength: 0 },
+      })),
+      ...(searching ? [{ key: 'query', label: `“${prefs.query.trim()}”`, clear: { query: '' } }] : []),
+    ],
+    [prefs.labelFilter, prefs.dueFilter, prefs.important, prefs.maxLength, prefs.query, searching, labelsMap],
+  );
+  const hasActiveFilter = Boolean(
+    searching || prefs.dueFilter || prefs.labelFilter.length || prefs.important || prefs.maxLength,
+  );
+  const setFilter = (next: Partial<BoardFilter>) => setPrefs((p) => ({ ...p, ...next }));
+
+  /** What a column lists: away cards last, finished ones latest first and not all at once. */
+  const columnCards = (column: Column) => {
+    const all = visibleCards.filter((card) => card.column === column.id);
+    const finished = isFinishingColumn(column);
+    const list = finished
+      ? byLatestFinished(all)
+      : [...all.filter((card) => !isAway(card, today)), ...all.filter((card) => isAway(card, today))];
+    const older =
+      finished && !hasActiveFilter && !olderShown.has(column.id) ? Math.max(0, list.length - LATEST_FINISHED) : 0;
+    return {
+      list: older ? list.slice(0, LATEST_FINISHED) : list,
+      end: (
+        <ListEnd
+          older={older}
+          away={hasActiveFilter ? 0 : liveCards.filter((card) => card.column === column.id && isAway(card, today)).length}
+          awayShown={awayShown.has(column.id)}
+          onOlder={() => setOlderShown(flip(column.id))}
+          onAway={() => setAwayShown(flip(column.id))}
+        />
+      ),
+    };
+  };
 
   const undo = useCallback(() => {
     const step = undoStackRef.current.pop();
@@ -450,8 +602,26 @@ export function NotesKanban({
     if (openCard && !back.cards.some((c) => c.id === openCard.id && !c.archivedAt)) {
       setOpenCard(null);
     }
-    setToast({ message: `Undone: ${step.label}` });
+    redoStackRef.current = [...redoStackRef.current, step];
+    setToast({ message: `Undone: ${step.label}`, action: 'Redo', run: () => redoRef.current() });
   }, [commit, openCard]);
+
+  redoRef.current = () => {
+    const step = redoStackRef.current.pop();
+    if (!step) {
+      setToast({ message: 'Nothing to redo' });
+      return;
+    }
+    const again = revertStep(
+      { columns: columnsRef.current, cards: cardsRef.current, board: boardRef.current },
+      step.after,
+      step.before,
+    );
+    commit({ kanbanColumns: again.columns, kanbanCards: again.cards, kanbanBoard: again.board });
+    undoStackRef.current = [...undoStackRef.current, { ...step, key: undefined }];
+    setCanUndo(true);
+    setToast({ message: `Done again: ${step.label}`, action: 'Undo', run: undo });
+  };
 
   const shown = columns[Math.min(visible, columns.length - 1)] ?? columns[0]!;
   const editing = openCard && liveCards.find((card) => card.id === openCard.id);
@@ -476,14 +646,19 @@ export function NotesKanban({
 
   /* ── Cards & Batch Actions ── */
   const showAllCards = useCallback(
-    () => setPrefs((p) => ({ ...p, query: '', dueFilter: '', labelFilter: [] })),
+    () => setPrefs((p) => ({ ...p, ...NO_FILTER })),
     [],
   );
 
   const addCardFromRaw = (
     column: string,
     rawText: string,
-    { before = null, day, say = false }: { before?: CardId | null; day?: string; say?: boolean } = {},
+    {
+      before = null,
+      day,
+      at,
+      say = false,
+    }: { before?: CardId | null; day?: string; at?: string; say?: boolean } = {},
   ) => {
     const existingLabels = boardRef.current.labels ?? [];
     const { cards: parsedCards, newLabels } = parseQuickCardLines(rawText, existingLabels);
@@ -496,7 +671,7 @@ export function NotesKanban({
     let busy: Card[] = cardsRef.current;
     const created: Card[] = parsedCards.map((p) => {
       const plannedAt =
-        p.plannedAt ?? (day && !p.dueDate ? buildPlannedIso(day, nextFreeHour(busy, day)) : undefined);
+        p.plannedAt ?? at ?? (day && !p.dueDate ? buildPlannedIso(day, nextFreeHour(busy, day)) : undefined);
       const effectiveLabels =
         p.labelIds.length > 0 ? p.labelIds : activeFilterLabel ? [activeFilterLabel] : [];
       const card: Card = {
@@ -519,8 +694,8 @@ export function NotesKanban({
       return card;
     });
 
-    const at = before === null ? -1 : cardsRef.current.findIndex((c) => c.id === before);
-    if (at < 0) scrollEndRef.current = column;
+    const index = before === null ? -1 : cardsRef.current.findIndex((c) => c.id === before);
+    if (index < 0 && !finishes) scrollEndRef.current = column;
     const nextBoard =
       newLabels.length > 0
         ? { ...boardRef.current, labels: [...existingLabels, ...newLabels] }
@@ -529,7 +704,7 @@ export function NotesKanban({
     commit(
       {
         kanbanCards:
-          at < 0 ? [...cardsRef.current, ...created] : cardsRef.current.toSpliced(at, 0, ...created),
+          index < 0 ? [...cardsRef.current, ...created] : cardsRef.current.toSpliced(index, 0, ...created),
         ...(nextBoard ? { kanbanBoard: nextBoard } : {}),
       },
       created.length > 1
@@ -616,9 +791,57 @@ export function NotesKanban({
     boardMeta.automations?.quietDays,
     boardMeta.automations?.quietColumnId,
     boardMeta.automations?.spacedRevision,
+    boardMeta.automations?.archiveFinished,
+    boardMeta.automations?.archiveDays,
+    today,
     commit,
     undo,
   ]);
+
+  /** A card that leaves its column takes the keyboard's place with it, so the next one gets it. */
+  const keepFocus = (ids: readonly CardId[]) => {
+    const item = document.activeElement?.closest<HTMLElement>('[data-card]');
+    const gone = new Set(ids.map(String));
+    if (!item || !gone.has(item.dataset.card!) || !trackRef.current?.contains(item)) return;
+    const list = [...(item.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-card]') ?? [])];
+    const stays = (el: HTMLElement) => !gone.has(el.dataset.card!);
+    const at = list.indexOf(item);
+    const next = list.slice(at).find(stays) ?? list.slice(0, at).findLast(stays);
+    focusRef.current = cardsRef.current.find((c) => String(c.id) === next?.dataset.card)?.id ?? null;
+  };
+
+  /** "Not now". A planned time before that day goes; the card is not meant for it any more. */
+  const putAway = (ids: readonly CardId[], day: string) => {
+    keepFocus(ids);
+    if (openCard && ids.includes(openCard.id)) setOpenCard(null);
+    setSelectedIds(new Set());
+    mutateCardsBatch(ids, `away until ${formatDue(day)?.label ?? day}`, (card) => ({
+      ...card,
+      hiddenUntil: day,
+      plannedAt: card.plannedAt && card.plannedAt.slice(0, 10) < day ? undefined : card.plannedAt,
+    }));
+  };
+  const bringBack = (ids: readonly CardId[]) =>
+    mutateCardsBatch(ids, 'back on the board', (card) => ({ ...card, hiddenUntil: undefined }));
+
+  const moveToEdge = (ids: readonly CardId[], edge: 'top' | 'bottom') => {
+    const moving = new Set(ids);
+    let next = cardsRef.current;
+    for (const column of new Set(next.filter((c) => moving.has(c.id)).map((c) => c.column))) {
+      const here = next.filter((c) => c.column === column && !c.archivedAt);
+      const first = here.find((c) => !moving.has(c.id) && !isAway(c, today));
+      next = moveCards(
+        next,
+        here.filter((c) => moving.has(c.id)).map((c) => c.id),
+        column,
+        edge === 'top' ? (first?.id ?? null) : null,
+      );
+    }
+    if (next === cardsRef.current) return;
+    const message = `Moved to the ${edge}`;
+    commit({ kanbanCards: next }, message.toLowerCase());
+    setToast({ message, action: 'Undo', run: undo });
+  };
 
   /** Dropping into a row gives the card that row's priority or label. */
   const withRowValue = (c: Card, row: string | undefined): Card => {
@@ -645,6 +868,8 @@ export function NotesKanban({
     if (next === cardsRef.current && laneValue === undefined) return;
     const destCol = columnsRef.current.find((item) => item.id === column);
     const finished = isFinishingColumn(destCol);
+    // Finished cards stand in the order they were finished.
+    if (finished && prevCard?.column === column && laneValue === undefined) return;
     const nowDate = new Date();
     const now = nowDate.toISOString();
     const withMeta = next.map((c) => {
@@ -671,7 +896,9 @@ export function NotesKanban({
     );
     const list = withMeta.filter((card) => card.column === column && !card.archivedAt);
     setAnnouncement(
-      `${destCol?.label}, position ${list.findIndex((card) => card.id === id) + 1} of ${list.length}`,
+      finished
+        ? `${destCol?.label}, finished`
+        : `${destCol?.label}, position ${list.findIndex((card) => card.id === id) + 1} of ${list.length}`,
     );
   };
 
@@ -717,6 +944,7 @@ export function NotesKanban({
           : c,
       );
       if (openCard && idSet.has(String(openCard.id))) setOpenCard(null);
+      keepFocus(ids);
       setSelectedIds((prev) => {
         if (!prev.size) return prev;
         const copy = new Set(prev);
@@ -731,6 +959,7 @@ export function NotesKanban({
       commit({ kanbanCards: next }, msg);
       setToast({ message: msg, action: 'Undo', run: undo });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [commit, openCard, undo],
   );
 
@@ -799,6 +1028,7 @@ export function NotesKanban({
       const reopening = isFinishingColumn(currentCol);
       const targetCol = reopening ? (open.find((c) => c.id === card.cameFrom) ?? open[0]) : finishCol;
       if (!targetCol || targetCol.id === card.column) return;
+      keepFocus([card.id]);
       place(card.id, targetCol.id);
       const back = cardsRef.current.find((c) => c.id === card.id)?.returnAt;
       setToast({
@@ -837,6 +1067,17 @@ export function NotesKanban({
     setOpenCard(null);
   };
 
+  /** Shift picks from the last picked card to this one, as far as they stand in one list. */
+  const lastPickedRef = useRef<string | null>(null);
+  const cardsBetween = (key: string): string[] => {
+    const from = lastPickedRef.current;
+    const items = [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-card], tr[data-id]') ?? [])];
+    const idOf = (el: HTMLElement) => el.dataset.card ?? el.dataset.id!;
+    const [a, b] = [items.find((el) => idOf(el) === from), items.find((el) => idOf(el) === key)];
+    if (!a || !b || a === b || a.parentElement !== b.parentElement) return [key];
+    const [start, end] = [items.indexOf(a), items.indexOf(b)].sort((x, y) => x - y);
+    return items.slice(start, end! + 1).map(idOf);
+  };
   const pickingRef = useRef(false);
   pickingRef.current = selectedIds.size > 0;
   const handleCardClick = useCallback(
@@ -848,9 +1089,12 @@ export function NotesKanban({
       ) {
         event.preventDefault();
         const key = String(card.id);
+        const between = event.shiftKey && pickingRef.current ? cardsBetween(key) : [key];
+        lastPickedRef.current = key;
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          if (next.has(key)) next.delete(key);
+          if (between.length > 1) between.forEach((id) => next.add(id));
+          else if (next.has(key)) next.delete(key);
           else next.add(key);
           return next;
         });
@@ -919,6 +1163,8 @@ export function NotesKanban({
         phoneInputRef.current?.focus();
         return;
       }
+      const finishing = isFinishingColumn(columnsRef.current.find((c) => c.id === column));
+      if (finishing && lane === undefined && ids.every((item) => cardsRef.current.find((c) => String(c.id) === item)?.column === column)) return;
       landedRef.current = id;
       if (ids.length > 1) {
         const realIds = ids.map((item) => real(item)).filter((v): v is CardId => v !== null);
@@ -1207,6 +1453,11 @@ export function NotesKanban({
 
       if (modal || popup) return;
 
+      if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'y')) {
+        e.preventDefault();
+        redoRef.current();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
@@ -1334,6 +1585,11 @@ export function NotesKanban({
         setPopup({ kind: 'labels', anchor: cardAnchor, ids: targetIds });
         return;
       }
+      if (low === 'h' && !isFinishingColumn(columnsRef.current.find((c) => c.id === activeCard?.column))) {
+        e.preventDefault();
+        setPopup({ kind: 'later', anchor: cardAnchor, ids: targetIds });
+        return;
+      }
       if (low === 'd') {
         e.preventDefault();
         setPopup({ kind: 'due', anchor: cardAnchor, ids: targetIds });
@@ -1362,6 +1618,7 @@ export function NotesKanban({
       if (low === 'x' && activeCard) {
         e.preventDefault();
         const k = String(activeCard.id);
+        lastPickedRef.current = k;
         setSelectedIds((prev) => {
           const next = new Set(prev);
           if (next.has(k)) next.delete(k);
@@ -1430,6 +1687,7 @@ export function NotesKanban({
     if (!popup) return [];
     const firstCard =
       'ids' in popup ? cards.find((c) => String(c.id) === String(popup.ids[0])) : undefined;
+    const isFinished = isFinishingColumn(columns.find((c) => c.id === firstCard?.column));
 
     if (popup.kind === 'card') {
       const { anchor, ids } = popup;
@@ -1505,8 +1763,30 @@ export function NotesKanban({
           keepOpen: true,
           onSelect: () => setPopup({ kind: 'priority', anchor, ids }),
         },
+        ...(isFinished
+          ? []
+          : firstCard && isAway(firstCard, today)
+            ? [
+                {
+                  kind: 'item' as const,
+                  label: 'Bring back now',
+                  icon: <AlarmClock size={15} aria-hidden="true" />,
+                  onSelect: () => bringBack(ids),
+                },
+              ]
+            : [
+                {
+                  kind: 'item' as const,
+                  label: 'Not now',
+                  icon: <AlarmClock size={15} aria-hidden="true" />,
+                  shortcut: 'H',
+                  hasSub: true,
+                  keepOpen: true,
+                  onSelect: () => setPopup({ kind: 'later', anchor, ids }),
+                },
+              ]),
         { kind: 'rule' },
-        ...(ids.length === 1 && single !== undefined
+        ...(ids.length === 1 && single !== undefined && !isFinished
           ? [
               {
                 kind: 'item' as const,
@@ -1526,6 +1806,7 @@ export function NotesKanban({
                 shortcut: 'X',
                 onSelect: () => {
                   const k = String(single);
+                  lastPickedRef.current = k;
                   setSelectedIds((prev) => {
                     const next = new Set(prev);
                     if (next.has(k)) next.delete(k);
@@ -1583,6 +1864,45 @@ export function NotesKanban({
           checked: firstCard?.column === col.id,
           onSelect: () => moveBatchToColumn(popup.ids, col.id),
         })),
+        ...(isFinished
+          ? []
+          : [
+              { kind: 'rule' as const },
+              {
+                kind: 'item' as const,
+                label: 'To the top',
+                icon: <ArrowUpToLine size={15} aria-hidden="true" />,
+                onSelect: () => moveToEdge(popup.ids, 'top'),
+              },
+              {
+                kind: 'item' as const,
+                label: 'To the bottom',
+                icon: <ArrowDownToLine size={15} aria-hidden="true" />,
+                onSelect: () => moveToEdge(popup.ids, 'bottom'),
+              },
+            ]),
+      ];
+    }
+
+    if (popup.kind === 'later') {
+      const now = new Date();
+      return [
+        { kind: 'head', label: 'Not now. Bring it back' },
+        ...laterDays(now).map(([label, day]) => ({
+          kind: 'item' as const,
+          label,
+          icon: <AlarmClock size={15} aria-hidden="true" />,
+          onSelect: () => putAway(popup.ids, day),
+        })),
+        {
+          kind: 'input',
+          placeholder: 'Or type a day, like 4 March',
+          onSubmit: (typed) => {
+            const day = parseQuickCard(`x ${typed}`, labels, now)?.dueDate;
+            if (day && day > today) putAway(popup.ids, day);
+            else setToast({ message: 'Type a day after today, like friday or 4 March' });
+          },
+        },
       ];
     }
 
@@ -1690,6 +2010,7 @@ export function NotesKanban({
             mutateCardsBatch(popup.ids, `set to ${formatLength(mins)}`, (c) => ({
               ...c,
               minutes: mins,
+              guessMinutes: undefined,
             })),
         })),
         { kind: 'rule' },
@@ -1701,6 +2022,7 @@ export function NotesKanban({
             mutateCardsBatch(popup.ids, 'cleared length', (c) => ({
               ...c,
               minutes: undefined,
+              guessMinutes: undefined,
             })),
         },
       ];
@@ -1754,13 +2076,7 @@ export function NotesKanban({
             ]
           : []),
         { kind: 'head', label: 'Due' },
-        ...(
-          [
-            ['late', 'Overdue'],
-            ['week', 'Due this week'],
-            ['none', 'No date'],
-          ] as const
-        ).map(([val, label]) => ({
+        ...DUE_FILTERS.map(([val, label]) => ({
           kind: 'item' as const,
           label,
           icon: <Calendar size={15} aria-hidden="true" />,
@@ -1769,13 +2085,34 @@ export function NotesKanban({
           onSelect: () =>
             setPrefs((p) => ({ ...p, dueFilter: p.dueFilter === val ? '' : val })),
         })),
-        { kind: 'rule' },
+        { kind: 'head', label: 'Priority and length' },
         {
           kind: 'item',
-          label: 'Clear filters',
-          icon: <X size={15} aria-hidden="true" />,
-          onSelect: () => setPrefs((p) => ({ ...p, query: '', dueFilter: '', labelFilter: [] })),
+          label: 'High and urgent',
+          icon: <Flag size={15} aria-hidden="true" />,
+          checked: prefs.important,
+          keepOpen: true,
+          onSelect: () => setPrefs((p) => ({ ...p, important: !p.important })),
         },
+        ...LENGTH_FILTERS.map(([minutes, label]) => ({
+          kind: 'item' as const,
+          label,
+          icon: <Clock size={15} aria-hidden="true" />,
+          checked: prefs.maxLength === minutes,
+          keepOpen: true,
+          onSelect: () => setPrefs((p) => ({ ...p, maxLength: p.maxLength === minutes ? 0 : minutes })),
+        })),
+        ...(hasActiveFilter
+          ? [
+              { kind: 'rule' as const },
+              {
+                kind: 'item' as const,
+                label: 'Clear filters',
+                icon: <X size={15} aria-hidden="true" />,
+                onSelect: showAllCards,
+              },
+            ]
+          : []),
       ];
     }
 
@@ -1822,8 +2159,8 @@ export function NotesKanban({
               display: { ...p.display, [field]: !p.display[field] },
             })),
         })),
-        { kind: 'head', label: 'Background' },
-        ...BACKGROUNDS.map((b) => ({
+        ...(isReadOnly ? [] : [{ kind: 'head' as const, label: 'Background' }]),
+        ...(isReadOnly ? [] : BACKGROUNDS).map((b) => ({
           kind: 'item' as const,
           label: b.label,
           icon: <ImageIcon size={15} aria-hidden="true" />,
@@ -1864,6 +2201,12 @@ export function NotesKanban({
           label: `Archive${archivedCount ? ` (${archivedCount})` : ''}`,
           icon: <Archive size={15} aria-hidden="true" />,
           onSelect: () => setModal('archive'),
+        },
+        {
+          kind: 'item',
+          label: 'Look back',
+          icon: <History size={15} aria-hidden="true" />,
+          onSelect: () => setModal('lookback'),
         },
         { kind: 'rule' },
         {
@@ -2006,6 +2349,11 @@ export function NotesKanban({
     prefs.labelFilter,
     prefs.lane,
     prefs.query,
+    prefs.important,
+    prefs.maxLength,
+    hasActiveFilter,
+    isReadOnly,
+    today,
     selectedIds,
     toggleFocusOnCard,
   ]);
@@ -2091,6 +2439,37 @@ export function NotesKanban({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [undo],
   );
+
+  const setLength = (id: CardId, minutes: number) => {
+    const message = `Length set to ${formatLength(minutes)}`;
+    updateCard(id, { minutes, guessMinutes: undefined }, message);
+    setToast({ message, action: 'Undo', run: undo });
+  };
+  const planMany = (times: Map<CardId, string>) => {
+    const now = new Date().toISOString();
+    const message = times.size === 1 ? 'Planned again' : `${times.size} cards planned again`;
+    commit(
+      {
+        kanbanCards: cardsRef.current.map((card) => {
+          const plannedAt = times.get(card.id);
+          return plannedAt
+            ? { ...card, plannedAt, updatedAt: now, history: appendHistory(card, 'Planned again', now) }
+            : card;
+        }),
+      },
+      message.toLowerCase(),
+    );
+    setToast({ message, action: 'Undo', run: undo });
+  };
+  const weekActions = isReadOnly
+    ? {}
+    : {
+        onPlanMany: planMany,
+        onSetLength: setLength,
+        onAddAt: (text: string, at: string) =>
+          addCardFromRaw((columns.find((c) => !isFinishingColumn(c)) ?? columns[0]!).id, text, { at }),
+      };
+  const pace = useMemo(() => usualPace(cards, columns), [cards, columns]);
 
   const runExport = useCallback(
     (kind: 'png' | 'csv' | 'md' | 'ics') => {
@@ -2192,15 +2571,19 @@ export function NotesKanban({
           visibleIndex={visible}
           visibleCards={visibleCards}
           liveCards={liveCards}
+          hereCards={hereCards}
+          weekCards={weekCards}
+          weekActions={weekActions}
+          columnCards={columnCards}
+          today={today}
           archivedCount={archivedCount}
           labels={labels}
           labelsMap={labelsMap}
           boardMeta={boardMeta}
           view={prefs.view}
           display={prefs.display}
-          query={prefs.query}
-          dueFilter={prefs.dueFilter}
-          labelFilter={prefs.labelFilter}
+          filter={prefs}
+          filterChips={filterChips}
           hasActiveFilter={hasActiveFilter}
           hasFinishingCol={hasFinishingCol}
           canUndo={canUndo}
@@ -2253,14 +2636,11 @@ export function NotesKanban({
             );
             setToast({ message: `Daily limit set to ${formatLength(mins)}` });
           }}
-          onSetFilter={(next) =>
-            setPrefs((p) => ({
-              ...p,
-              ...(next.query !== undefined ? { query: next.query } : {}),
-              ...(next.dueFilter !== undefined ? { dueFilter: next.dueFilter } : {}),
-              ...(next.labelFilter !== undefined ? { labelFilter: next.labelFilter } : {}),
-            }))
-          }
+          onSetFilter={setFilter}
+          onClearFilter={showAllCards}
+          onPutAway={putAway}
+          onBringBack={bringBack}
+          onMoveToEdge={moveToEdge}
           onSetBackground={(nextBg) =>
             commit({ kanbanBoard: { ...boardRef.current, background: nextBg } }, 'changed background')
           }
@@ -2272,7 +2652,6 @@ export function NotesKanban({
         />
       ) : (
         <>
-          {!isReadOnly && (
           <header className={styles.topBar}>
             <div className={styles.seg} role="group" aria-label="Board view">
               <button
@@ -2345,7 +2724,7 @@ export function NotesKanban({
               <SlidersHorizontal size={15} aria-hidden="true" />
               <span>Display</span>
             </button>
-            {canUndo && (
+            {canUndo && !isReadOnly && (
               <button
                 type="button"
                 className={styles.barBtn}
@@ -2356,63 +2735,33 @@ export function NotesKanban({
                 <Undo2 size={16} aria-hidden="true" />
               </button>
             )}
-            <button
-              ref={boardMenuBtnRef}
-              type="button"
-              className={styles.barBtn}
-              aria-label="Board menu"
-              title="Board menu"
-              onClick={() => setPopup({ kind: 'board', anchor: anchorBelow(boardMenuBtnRef.current) })}
-            >
-              <MoreHorizontal size={17} aria-hidden="true" />
-            </button>
+            {!isReadOnly && (
+              <button
+                ref={boardMenuBtnRef}
+                type="button"
+                className={styles.barBtn}
+                aria-label="Board menu"
+                title="Board menu"
+                onClick={() => setPopup({ kind: 'board', anchor: anchorBelow(boardMenuBtnRef.current) })}
+              >
+                <MoreHorizontal size={17} aria-hidden="true" />
+              </button>
+            )}
           </header>
-          )}
 
-          {hasActiveFilter && !isReadOnly && (
+          {hasActiveFilter && (
             <div className={styles.chipsBar} aria-label="Active filters">
-              {prefs.labelFilter.map((id) => {
-                const lab = labelsMap.get(id);
-                if (!lab) return null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.filterChip}
-                    onClick={() =>
-                      setPrefs((p) => ({
-                        ...p,
-                        labelFilter: p.labelFilter.filter((x) => x !== id),
-                      }))
-                    }
-                  >
-                    <span>{lab.name}</span>
-                    <X size={13} aria-hidden="true" />
-                  </button>
-                );
-              })}
-              {prefs.dueFilter && (
+              {filterChips.map((chip) => (
                 <button
+                  key={chip.key}
                   type="button"
                   className={styles.filterChip}
-                  onClick={() => setPrefs((p) => ({ ...p, dueFilter: '' }))}
+                  onClick={() => setFilter(chip.clear)}
                 >
-                  <span>
-                    {{ late: 'Overdue', week: 'Due this week', none: 'No date' }[prefs.dueFilter]}
-                  </span>
+                  <span>{chip.label}</span>
                   <X size={13} aria-hidden="true" />
                 </button>
-              )}
-              {prefs.query.trim() && (
-                <button
-                  type="button"
-                  className={styles.filterChip}
-                  onClick={() => setPrefs((p) => ({ ...p, query: '' }))}
-                >
-                  <span>“{prefs.query.trim()}”</span>
-                  <X size={13} aria-hidden="true" />
-                </button>
-              )}
+              ))}
               <span className={styles.filterCount} role="note">
                 {visibleCards.length} of {liveCards.length} cards
               </span>
@@ -2424,7 +2773,8 @@ export function NotesKanban({
 
       {prefs.view === 'week' ? (
         <WeekView
-          cards={visibleCards}
+          cards={weekCards}
+          {...weekActions}
           columns={columns}
           labelsMap={labelsMap}
           dayLimitMinutes={boardMeta.dayLimitMinutes}
@@ -2585,8 +2935,8 @@ export function NotesKanban({
           const hue = columnHue(column, index);
           const colVars = hueStyle(hue) as CSSProperties;
           const finished = isFinishingColumn(column);
-          const allInCol = liveCards.filter((card) => card.column === column.id);
-          const list = visibleCards.filter((card) => card.column === column.id);
+          const allInCol = hereCards.filter((card) => card.column === column.id);
+          const { list, end } = columnCards(column);
           const overLimit = Boolean(column.limit && allInCol.length > column.limit);
           const minsLeft = !finished
             ? list.reduce((sum, c) => sum + Math.max(0, (c.minutes ?? 0) - (c.spentMinutes ?? 0)), 0)
@@ -2694,7 +3044,7 @@ export function NotesKanban({
                   drop={
                     drop
                       ? drop.column === column.id
-                        ? drop
+                        ? landsIn(finished, list, drop)
                         : null
                       : insertAt?.column === column.id
                         ? { before: insertAt.before === null ? null : String(insertAt.before) }
@@ -2732,6 +3082,7 @@ export function NotesKanban({
                 {hasActiveFilter && !list.length && !drop && (
                   <li className={styles.empty}>No cards match</li>
                 )}
+                {end}
               </ul>
               {!phone && !isReadOnly && (
                 <AddCardRow
@@ -2811,8 +3162,8 @@ export function NotesKanban({
             <button
               type="button"
               onClick={() => {
-                toast.run?.();
                 setToast(null);
+                toast.run?.();
               }}
             >
               {toast.action}
@@ -2891,6 +3242,10 @@ export function NotesKanban({
           }}
           onClose={() => setModal(null)}
         />
+      )}
+
+      {modal === 'lookback' && (
+        <LookBackModal cards={cards} columns={columns} labels={labels} onClose={() => setModal(null)} />
       )}
 
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
@@ -3068,6 +3423,7 @@ export function NotesKanban({
           phone={phone}
           focusActive={Boolean(host?.focusCardId && String(host.focusCardId) === String(editing.id))}
           focusCountdown={host?.focusCountdown}
+          pace={pace}
           resolveAssetUrl={host?.resolveAssetUrl}
           calendarLinks={host?.calendarLinks}
           onChange={(changes, logMsg) => updateCard(editing.id, changes, logMsg)}

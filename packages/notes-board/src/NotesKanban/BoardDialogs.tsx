@@ -4,9 +4,13 @@ import { Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import {
   HUES,
   HUE_LIST,
+  formatDue,
+  formatLength,
   hueStyle,
   isFinishingColumn,
+  lookBack,
   newId,
+  toIsoDay,
   type BoardAutomations,
   type BoardLabel,
   type Card,
@@ -298,6 +302,9 @@ const SHORTCUTS: [string, string][] = [
   ['Filter', 'F'],
   ['Display', 'V'],
   ['Undo', 'Ctrl Z'],
+  ['Redo', 'Ctrl Shift Z'],
+  ['Not now, until a day', 'H'],
+  ['Pick all cards in between', 'Shift click'],
   ['Walk the cards', 'Arrows'],
 ];
 
@@ -430,6 +437,36 @@ export function AutomationsModal({
 
         <div className={styles.ruleRow}>
           <span>
+            Archive cards finished more than{' '}
+            <select
+              className={styles.ruleSelect}
+              aria-label="Days before archiving"
+              value={automations.archiveDays ?? 30}
+              onChange={(e) => onChange({ ...automations, archiveDays: Number(e.target.value) })}
+            >
+              {[...new Set([7, 14, 30, 60, 90, automations.archiveDays ?? 30])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {n} days
+                  </option>
+                ))}
+            </select>{' '}
+            ago
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(automations.archiveFinished)}
+            aria-label="Archive old finished cards"
+            className={styles.ruleSwitch}
+            data-on={automations.archiveFinished || undefined}
+            onClick={() => onChange({ ...automations, archiveFinished: !automations.archiveFinished })}
+          />
+        </div>
+
+        <div className={styles.ruleRow}>
+          <span>
             When a card is done, bring it back to revise after <strong>1, 3, 7 and 21 days</strong>
           </span>
           <button
@@ -445,6 +482,87 @@ export function AutomationsModal({
           />
         </div>
       </div>
+    </ModalFrame>
+  );
+}
+
+/** What was finished lately. Opened by choice, never by itself, and it does not judge. */
+export function LookBackModal({
+  cards,
+  columns,
+  labels,
+  onClose,
+}: {
+  cards: Card[];
+  columns: Column[];
+  labels: BoardLabel[];
+  onClose: () => void;
+}) {
+  const [days, setDays] = useState(7);
+  const back = lookBack(cards, columns, days);
+  const longest = back.byLabel[0]?.[1] ?? 1;
+  return (
+    <ModalFrame title="Look back" subtitle="What you finished, and how long it took." onClose={onClose}>
+      <div className={styles.pillStrip} role="group" aria-label="How far back">
+        {[
+          [7, '7 days'],
+          [30, '30 days'],
+          [90, '90 days'],
+        ].map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={days === value}
+            data-active={days === value || undefined}
+            onClick={() => setDays(value as number)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+      {!back.finished.length ? (
+        <p className={styles.mutedHint}>Nothing finished in this time.</p>
+      ) : (
+        <>
+          <p className={styles.backLine}>
+            <strong>{back.finished.length}</strong> finished
+            {back.minutes > 0 && (
+              <>
+                , <strong>{formatLength(back.minutes)}</strong> worked on them
+              </>
+            )}
+          </p>
+          {back.guessed > 0 && (
+            <p className={styles.backNote}>
+              You guessed {formatLength(back.guessed)}, it took {formatLength(back.took)}.
+            </p>
+          )}
+          {back.byLabel.length > 0 && (
+            <ul className={styles.backBars} aria-label="Time by label">
+              {back.byLabel.map(([id, minutes]) => {
+                const label = labels.find((item) => item.id === id);
+                return (
+                  <li key={id} style={hueStyle(label?.hue) as React.CSSProperties}>
+                    <span>{label?.name ?? 'No label'}</span>
+                    <span aria-hidden="true">
+                      <i style={{ width: `${(minutes / longest) * 100}%` }} />
+                    </span>
+                    <span>{formatLength(minutes)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <ul className={styles.backCards} aria-label="Finished cards">
+            {back.finished.map((card) => (
+              <li key={card.id}>
+                <span>{card.label || 'Untitled'}</span>
+                <span>{formatDue(toIsoDay(new Date(card.doneAt!)))?.label}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </ModalFrame>
   );
 }

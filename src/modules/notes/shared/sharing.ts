@@ -62,6 +62,7 @@ const cardSchema = z.object({
   spentMinutes: z.number().nonnegative().optional(),
   plannedAt: z.string().optional(),
   doneAt: z.string().optional(),
+  hiddenUntil: z.string().optional(),
   repeat: kanbanRepeatSchema.optional(),
   fields: z.record(z.string(), kanbanCustomFieldValueSchema).optional(),
 }).transform((card) => ({ ...card, cover: pictureIn(card.cover) ? card.cover : undefined }));

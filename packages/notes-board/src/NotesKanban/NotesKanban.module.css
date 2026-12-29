@@ -3671,4 +3671,231 @@ a.softActionBtn:hover {
   .phoneBottomStack:has(.composerChips) ~ .toast {
     bottom: calc(172px + env(safe-area-inset-bottom, 0px));
   }
+
+  .phoneBottomStack:has(.composerParsed) ~ .toast {
+    bottom: calc(212px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ── Not now, look back, lengths ── */
+.pillWrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.board .pillWrap button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--soft);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.board .pillWrap button[data-active] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.board :is(.parsedTokens, .composerParsed) button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px 1px 7px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.board .composerParsed button {
+  min-height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.listEnd {
+  flex: none;
+  text-align: center;
+}
+
+.board .listEnd button {
+  width: 100%;
+  min-height: 32px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.board .listEnd button:hover {
+  color: var(--ink);
+}
+
+.paceHint {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 12px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.board .paceHint button {
+  flex: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.missedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.board .missedHead button {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.board .planLength {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 9px;
+  border-radius: 0 0 9px 9px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.board .planLength::after {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: currentcolor;
+  content: '';
+  opacity: 0;
+}
+
+.planEvent:hover .planLength::after,
+.board .planLength:focus-visible::after {
+  opacity: 0.45;
+}
+
+.board .writeAt {
+  position: absolute;
+  right: 3px;
+  left: 3px;
+  z-index: 4;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--ink);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.backLine {
+  margin: 14px 0 2px;
+  font-size: 16px;
+}
+
+.backNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.backBars,
+.backCards {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backBars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 26%) 1fr 62px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.backBars li > :last-child {
+  text-align: right;
+}
+
+.backBars i {
+  display: block;
+  min-width: 4px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--hue-dot);
+}
+
+.backCards {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.backCards li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backCards li > :last-child {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  /* Reaches a little past the block, so a short one keeps room for its name. */
+  .board .planLength {
+    right: auto;
+    bottom: -4px;
+    left: 50%;
+    width: 64px;
+    height: 20px;
+    margin-left: -32px;
+  }
+
+  .board .planLength::after {
+    bottom: 7px;
+    opacity: 0.45;
+  }
+
+  .board .listEnd button {
+    min-height: 44px;
+  }
+
+  .board .missedHead button {
+    min-height: 44px;
+  }
 }

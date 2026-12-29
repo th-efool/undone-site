@@ -30,6 +30,7 @@ import {
   formatDue,
   formatLength,
   hueStyle,
+  isFinishingColumn,
   newId,
   type AttachmentItem,
   type BoardLabel,
@@ -74,6 +75,8 @@ interface CardEditorProps {
   phone: boolean;
   focusActive?: boolean;
   focusCountdown?: string;
+  /** How long cards really take here against the guess, once that is known. */
+  pace?: number | null;
   resolveAssetUrl?: (refOrHash: string) => string | undefined;
   calendarLinks?: CalendarLinks;
   onChange: (changes: Partial<Card>, logMessage?: string) => void;
@@ -184,6 +187,7 @@ export function CardEditor({
   phone,
   focusActive = false,
   focusCountdown,
+  pace = null,
   resolveAssetUrl,
   calendarLinks,
   onChange,
@@ -213,6 +217,10 @@ export function CardEditor({
   const currentColIdx = columns.findIndex((c) => c.id === card.column);
   const currentCol = columns[currentColIdx] ?? columns[0];
   const colStyle = currentCol ? (hueStyle(columnHue(currentCol, Math.max(0, currentColIdx))) as React.CSSProperties) : undefined;
+  const betterGuess =
+    pace && (pace >= 1.2 || pace <= 0.8) && card.minutes && !card.guessMinutes && !isFinishingColumn(currentCol)
+      ? Math.max(5, Math.round((card.minutes * pace) / 5) * 5)
+      : 0;
   const coverUrl = card.cover ? (resolveAssetUrl ? resolveAssetUrl(card.cover) ?? card.cover : card.cover) : undefined;
 
   const setDay = (deadline: string) =>
@@ -557,7 +565,7 @@ export function CardEditor({
                     onChange={(e) => {
                       const val = Number(e.target.value);
                       onChange(
-                        { minutes: val > 0 ? val : undefined },
+                        { minutes: val > 0 ? val : undefined, guessMinutes: undefined },
                         val > 0 ? `Length set to ${formatLength(val)}` : 'Cleared length',
                       );
                     }}
@@ -573,6 +581,25 @@ export function CardEditor({
                   </select>
                 </label>
               </div>
+              {betterGuess && (
+                <p className={styles.paceHint}>
+                  <span>
+                    Your cards usually take {Number(pace!.toFixed(1))} times your guess.
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.textLink}
+                    onClick={() =>
+                      onChange(
+                        { minutes: betterGuess, guessMinutes: card.minutes },
+                        `Length set to ${formatLength(betterGuess)}`,
+                      )
+                    }
+                  >
+                    Use {formatLength(betterGuess)}
+                  </button>
+                </p>
+              )}
 
               <div className={styles.row}>
                 <label>

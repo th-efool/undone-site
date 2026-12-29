@@ -167,6 +167,8 @@ export interface KanbanAutomations {
   quietDays?: number;
   quietColumnId?: string;
   spacedRevision?: boolean;
+  archiveFinished?: boolean;
+  archiveDays?: number;
 }
 
 export const kanbanAutomationsSchema = z.looseObject({
@@ -177,6 +179,8 @@ export const kanbanAutomationsSchema = z.looseObject({
   quietDays: z.number().int().min(1).max(365).optional(),
   quietColumnId: z.string().optional(),
   spacedRevision: z.boolean().optional(),
+  archiveFinished: z.boolean().optional(),
+  archiveDays: z.number().int().min(1).max(365).optional(),
 });
 
 export interface KanbanColumn {
@@ -258,6 +262,10 @@ export interface KanbanCard {
   doneAt?: string;
   /** The column a finished card came from. */
   cameFrom?: string;
+  /** Not shown on the board before this day. */
+  hiddenUntil?: string;
+  /** The first guess, once `minutes` was corrected to the usual pace. */
+  guessMinutes?: number;
   repeat?: KanbanRepeat;
   revisionStep?: number;
   returnAt?: string;
@@ -290,6 +298,8 @@ export const kanbanCardSchema = z.looseObject({
   plannedAt: z.string().optional(),
   doneAt: z.string().optional(),
   cameFrom: z.string().optional(),
+  hiddenUntil: z.string().optional(),
+  guessMinutes: z.number().nonnegative().optional(),
   repeat: kanbanRepeatSchema.optional(),
   revisionStep: z.number().int().min(0).max(10).optional(),
   returnAt: z.string().optional(),

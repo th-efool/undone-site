@@ -4,10 +4,12 @@ import {
   useCallback,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import {
@@ -26,6 +28,7 @@ import {
   Flag,
   FolderInput,
   Image as ImageIcon,
+  History,
   LayoutList,
   LayoutTemplate,
   ListPlus,
@@ -55,6 +58,7 @@ import {
   formatDue,
   formatLength,
   hueStyle,
+  isAway,
   isFinishingColumn,
   toIsoDay,
   type BoardLabel,
@@ -69,6 +73,14 @@ import { Sheet } from './Sheet';
 import { TableView } from './TableView';
 import type { DropTarget } from './useCardDrag';
 import { WeekView } from './WeekView';
+import {
+  DUE_FILTERS,
+  LENGTH_FILTERS,
+  landsIn,
+  laterDays,
+  type BoardFilter,
+  type FilterChip,
+} from './filter';
 import styles from './NotesKanban.module.css';
 
 const SWIPE_THRESHOLD = 82;
@@ -366,15 +378,20 @@ export interface PhoneKanbanProps {
   visibleIndex: number;
   visibleCards: Card[];
   liveCards: Card[];
+  /** Without the ones that are away for now. */
+  hereCards: Card[];
+  weekCards: Card[];
+  weekActions: Partial<ComponentProps<typeof WeekView>>;
+  columnCards: (column: Column) => { list: Card[]; end: ReactNode };
+  today: string;
   archivedCount: number;
   labels: BoardLabel[];
   labelsMap: ReadonlyMap<string, BoardLabel>;
   boardMeta: BoardMeta;
   view: 'board' | 'week' | 'table';
   display: DisplayOptions;
-  query: string;
-  dueFilter: '' | 'late' | 'week' | 'none';
-  labelFilter: string[];
+  filter: BoardFilter;
+  filterChips: FilterChip[];
   hasActiveFilter: boolean;
   hasFinishingCol: boolean;
   canUndo: boolean;
@@ -413,9 +430,13 @@ export interface PhoneKanbanProps {
   onStopFocus?: () => void;
   onPlanCard: (cardId: CardId, plannedAt: string | undefined, defaultMinutes?: number) => void;
   onSetDayLimit: (minutes: number) => void;
-  onSetFilter: (next: { query?: string; dueFilter?: '' | 'late' | 'week' | 'none'; labelFilter?: string[] }) => void;
+  onSetFilter: (next: Partial<BoardFilter>) => void;
+  onClearFilter: () => void;
+  onPutAway: (ids: readonly CardId[], day: string) => void;
+  onBringBack: (ids: readonly CardId[]) => void;
+  onMoveToEdge: (ids: readonly CardId[], edge: 'top' | 'bottom') => void;
   onSetBackground: (bg: string) => void;
-  onOpenModal: (modal: 'labels' | 'archive' | 'automations' | 'templates' | 'trello' | 'customFields') => void;
+  onOpenModal: (modal: 'labels' | 'archive' | 'automations' | 'templates' | 'trello' | 'customFields' | 'lookback') => void;
   onExport: (kind: 'png' | 'csv' | 'md' | 'ics') => void;
   onUndo: () => void;
   startDrag: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -428,15 +449,19 @@ export function PhoneKanban({
   visibleIndex,
   visibleCards,
   liveCards,
+  hereCards,
+  weekCards,
+  weekActions,
+  columnCards,
+  today,
   archivedCount,
   labels,
   labelsMap,
   boardMeta,
   view,
   display,
-  query,
-  dueFilter,
-  labelFilter,
+  filter,
+  filterChips,
   hasActiveFilter,
   hasFinishingCol,
   canUndo,
@@ -474,6 +499,10 @@ export function PhoneKanban({
   onPlanCard,
   onSetDayLimit,
   onSetFilter,
+  onClearFilter,
+  onPutAway,
+  onBringBack,
+  onMoveToEdge,
   onSetBackground,
   onOpenModal,
   onExport,
@@ -496,6 +525,7 @@ export function PhoneKanban({
 
   const actionCard = actionIds ? (liveCards.find((c) => c.id === actionIds[0]) ?? null) : null;
   const many = (actionIds?.length ?? 0) > 1;
+  const actionDone = isFinishingColumn(columns.find(({ id }) => id === actionCard?.column));
   /** Changes the card, or all the picked ones, from the options sheet. */
   const change = (changes: Partial<Card>, summary: string) => {
     if (!actionIds || !actionCard) return;
@@ -580,7 +610,7 @@ export function PhoneKanban({
           {columns.map((column, index) => {
             const current = column.id === shown.id;
             const hue = columnHue(column, index);
-            const allInCol = liveCards.filter((card) => card.column === column.id).length;
+            const allInCol = hereCards.filter((card) => card.column === column.id).length;
             const shownCount = visibleCards.filter((card) => card.column === column.id).length;
             const overLimit = Boolean(column.limit && allInCol > column.limit);
             return (
@@ -618,50 +648,24 @@ export function PhoneKanban({
 
       {hasActiveFilter && (
         <div className={styles.phoneFilterChips} aria-label="Active filters">
-          {labelFilter.map((id) => {
-            const lab = labelsMap.get(id);
-            if (!lab) return null;
-            return (
-              <button
-                key={id}
-                type="button"
-                className={styles.filterChip}
-                onClick={() =>
-                  onSetFilter({ labelFilter: labelFilter.filter((x) => x !== id) })
-                }
-              >
-                <span>{lab.name}</span>
-                <X size={13} />
-              </button>
-            );
-          })}
-          {dueFilter && (
+          {filterChips.map((chip) => (
             <button
+              key={chip.key}
               type="button"
               className={styles.filterChip}
-              onClick={() => onSetFilter({ dueFilter: '' })}
+              onClick={() => onSetFilter(chip.clear)}
             >
-              <span>{{ late: 'Overdue', week: 'This week', none: 'No date' }[dueFilter]}</span>
+              <span>{chip.label}</span>
               <X size={13} />
             </button>
-          )}
-          {query.trim() && (
-            <button
-              type="button"
-              className={styles.filterChip}
-              onClick={() => onSetFilter({ query: '' })}
-            >
-              <span>“{query.trim()}”</span>
-              <X size={13} />
-            </button>
-          )}
+          ))}
           <span className={styles.filterCount}>
             {visibleCards.length} of {liveCards.length}
           </span>
           <button
             type="button"
             className={styles.textLink}
-            onClick={() => onSetFilter({ query: '', dueFilter: '', labelFilter: [] })}
+            onClick={onClearFilter}
           >
             Clear all
           </button>
@@ -671,7 +675,8 @@ export function PhoneKanban({
       {/* Main Viewport: Paged Board Columns | Day Planner | Thumb List */}
       {view === 'week' ? (
         <WeekView
-          cards={visibleCards}
+          cards={weekCards}
+          {...weekActions}
           columns={columns}
           labelsMap={labelsMap}
           dayLimitMinutes={boardMeta.dayLimitMinutes}
@@ -711,7 +716,7 @@ export function PhoneKanban({
           {columns.map((column, index) => {
             const hue = columnHue(column, index);
             const finished = isFinishingColumn(column);
-            const list = visibleCards.filter((card) => card.column === column.id);
+            const { list, end } = columnCards(column);
 
             return (
               <section
@@ -727,7 +732,7 @@ export function PhoneKanban({
                     drop={
                       drop
                         ? drop.column === column.id
-                          ? drop
+                          ? landsIn(finished, list, drop)
                           : null
                         : insertAt?.column === column.id
                           ? { before: insertAt.before === null ? null : String(insertAt.before) }
@@ -769,6 +774,7 @@ export function PhoneKanban({
                           : 'What needs doing? Add your first card below.'}
                     </li>
                   )}
+                  {end}
                 </ul>
               </section>
             );
@@ -788,9 +794,9 @@ export function PhoneKanban({
           </button>
         </div>
       )}
-      {!isReadOnly && picked.length === 0 && (
+      {picked.length === 0 && (
         <div className={styles.phoneBottomStack}>
-          {(view === 'board' || adding) && (
+          {!isReadOnly && (view === 'board' || adding) && (
             <Composer
               key={view}
               column={shown.label}
@@ -854,7 +860,7 @@ export function PhoneKanban({
               <span>List</span>
             </button>
 
-            <button
+            {!isReadOnly && <button
               type="button"
               className={styles.phoneFabAdd}
               aria-label="Quick add"
@@ -868,13 +874,13 @@ export function PhoneKanban({
               }}
             >
               <Plus size={22} strokeWidth={2.5} aria-hidden="true" />
-            </button>
+            </button>}
 
             <button
               type="button"
               className={styles.phoneDockMore}
               data-active={hasActiveFilter || undefined}
-              aria-label="Board tools"
+              aria-label={isReadOnly ? 'Filter cards' : 'Board tools'}
               onClick={() => {
                 vibrate(5);
                 setBoardSheetOpen(true);
@@ -966,7 +972,57 @@ export function PhoneKanban({
                       );
                     })}
                   </div>
+                  {!actionDone && (
+                    <div className={styles.pillStrip} style={{ marginTop: 8 }}>
+                      {(['top', 'bottom'] as const).map((edge) => (
+                        <button
+                          key={edge}
+                          type="button"
+                          onClick={() => {
+                            vibrate(6);
+                            onMoveToEdge(actionIds!, edge);
+                            close();
+                          }}
+                        >
+                          To the {edge}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
+                {!actionDone && (
+                  <div className={styles.phoneSheetGroup}>
+                    <span className={styles.fieldLabel}>Not now, back on</span>
+                    <div className={styles.pillStrip} role="group" aria-label="Not now, back on">
+                      {isAway(actionCard, today) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onBringBack(actionIds!);
+                            close();
+                          }}
+                        >
+                          Bring back now
+                        </button>
+                      )}
+                      {laterDays(now).map(([txt, day]) => (
+                        <button
+                          key={day}
+                          type="button"
+                          data-active={(!many && actionCard.hiddenUntil === day) || undefined}
+                          onClick={() => {
+                            vibrate(6);
+                            onPutAway(actionIds!, day);
+                            close();
+                          }}
+                        >
+                          {txt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className={styles.phoneSheetGroup}>
                   <span className={styles.fieldLabel}>Due day</span>
@@ -1010,7 +1066,7 @@ export function PhoneKanban({
                         onClick={() => {
                           const off = !many && actionCard.minutes === mins;
                           change(
-                            { minutes: off ? undefined : mins },
+                            { minutes: off ? undefined : mins, guessMinutes: undefined },
                             off ? 'Cleared length' : `Length set to ${formatLength(mins)}`,
                           );
                         }}
@@ -1110,9 +1166,9 @@ export function PhoneKanban({
       )}
 
       {/* Phone Board Tools & Filter Bottom Sheet */}
-      {boardSheetOpen && !isReadOnly && (
+      {boardSheetOpen && (
         <Sheet
-          label="Board tools and filters"
+          label={isReadOnly ? 'Filter cards' : 'Board tools and filters'}
           phone
           initialDetent="half"
           onClose={() => setBoardSheetOpen(false)}
@@ -1121,7 +1177,7 @@ export function PhoneKanban({
             const currentBg = boardMeta.background || DEFAULT_BACKGROUND;
             return (
               <div className={styles.sheetBody}>
-                <h2 className={styles.sheetTitle}>Board tools</h2>
+                <h2 className={styles.sheetTitle}>{isReadOnly ? 'Filter cards' : 'Board tools'}</h2>
 
                 <div className={styles.phoneSheetGroup}>
                   <span className={styles.fieldLabel}>
@@ -1132,24 +1188,33 @@ export function PhoneKanban({
                     className={styles.modalSearch}
                     aria-label="Find words in cards"
                     placeholder="Find words in cards…"
-                    value={query}
+                    value={filter.query}
                     onChange={(e) => onSetFilter({ query: e.target.value })}
                   />
-                  <div className={styles.pillStrip}>
-                    {(
-                      [
-                        ['late', 'Overdue'],
-                        ['week', 'This week'],
-                        ['none', 'No date'],
-                      ] as const
-                    ).map(([k, txt]) => (
+                  <div className={styles.pillWrap}>
+                    {DUE_FILTERS.map(([k, txt]) => (
                       <button
                         key={k}
                         type="button"
-                        data-active={dueFilter === k || undefined}
-                        onClick={() =>
-                          onSetFilter({ dueFilter: dueFilter === k ? '' : k })
-                        }
+                        data-active={filter.dueFilter === k || undefined}
+                        onClick={() => onSetFilter({ dueFilter: filter.dueFilter === k ? '' : k })}
+                      >
+                        {txt}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      data-active={filter.important || undefined}
+                      onClick={() => onSetFilter({ important: !filter.important })}
+                    >
+                      High and urgent
+                    </button>
+                    {LENGTH_FILTERS.map(([minutes, txt]) => (
+                      <button
+                        key={minutes}
+                        type="button"
+                        data-active={filter.maxLength === minutes || undefined}
+                        onClick={() => onSetFilter({ maxLength: filter.maxLength === minutes ? 0 : minutes })}
                       >
                         {txt}
                       </button>
@@ -1158,7 +1223,7 @@ export function PhoneKanban({
                   {labels.length > 0 && (
                     <div className={styles.labelToggleRow} style={{ marginTop: 8 }}>
                       {labels.map((lab) => {
-                        const active = labelFilter.includes(lab.id);
+                        const active = filter.labelFilter.includes(lab.id);
                         return (
                           <button
                             key={lab.id}
@@ -1169,8 +1234,8 @@ export function PhoneKanban({
                             onClick={() =>
                               onSetFilter({
                                 labelFilter: active
-                                  ? labelFilter.filter((x) => x !== lab.id)
-                                  : [...labelFilter, lab.id],
+                                  ? filter.labelFilter.filter((x) => x !== lab.id)
+                                  : [...filter.labelFilter, lab.id],
                               })
                             }
                           >
@@ -1183,7 +1248,7 @@ export function PhoneKanban({
                   )}
                 </div>
 
-                <div className={styles.phoneSheetGroup}>
+                {!isReadOnly && <><div className={styles.phoneSheetGroup}>
                   <span className={styles.fieldLabel}>Page colour</span>
                   <div className={styles.pillStrip}>
                     {BACKGROUNDS.map((b) => (
@@ -1251,6 +1316,15 @@ export function PhoneKanban({
                     type="button"
                     onClick={() => {
                       close();
+                      onOpenModal('lookback');
+                    }}
+                  >
+                    <History size={20} /> Look back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
                       onOpenModal('templates');
                     }}
                   >
@@ -1301,7 +1375,7 @@ export function PhoneKanban({
                   >
                     <Calendar size={20} /> Export calendar (.ics)
                   </button>
-                </div>
+                </div></>}
               </div>
             );
           }}

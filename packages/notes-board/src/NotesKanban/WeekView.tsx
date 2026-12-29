@@ -120,14 +120,48 @@ const sideBySide = ({ left, width }: PlannedCard): CSSProperties => ({
   width: `calc(${width} * (100% - 6px) - ${width < 1 ? 2 : 0}px)`,
 });
 
-/** The first free half hour on a day, never one that has passed. */
-export function nextFreeHour(cards: readonly Card[], day: string, now = new Date()): number {
+/** When the last planned card of a day ends. It can be past the end of the day. */
+function freeFrom(cards: readonly Card[], day: string, now: Date): number {
   let end = day === toIsoDay(now) ? Math.max(9, now.getHours() + now.getMinutes() / 60) : 9;
   for (const card of cards) {
     const planned = parsePlannedAt(card.plannedAt);
     if (planned?.day === day && !card.archivedAt) end = Math.max(end, planned.hourFloat + (card.minutes || 30) / 60);
   }
-  return Math.min(END_HOUR - 0.5, Math.ceil(end * 2) / 2);
+  return Math.ceil(end * 2) / 2;
+}
+
+/** The first free half hour on a day, never one that has passed. */
+export const nextFreeHour = (cards: readonly Card[], day: string, now = new Date()): number =>
+  Math.min(END_HOUR - 0.5, freeFrom(cards, day, now));
+
+/** New times for cards whose day has passed: the first days from today with room for them. */
+export function planAgain(
+  missed: readonly Card[],
+  cards: readonly Card[],
+  dayLimit: number,
+  now = new Date(),
+): Map<CardId, string> {
+  const times = new Map<CardId, string>();
+  let busy = cards.filter((card) => !missed.includes(card));
+  const urgentFirst = [...missed].sort((a, b) =>
+    `${dueDay(a) || '9'}${a.plannedAt}`.localeCompare(`${dueDay(b) || '9'}${b.plannedAt}`),
+  );
+  for (const card of urgentFirst) {
+    const minutes = card.minutes || 30;
+    for (let ahead = 0; ahead < 60; ahead += 1) {
+      const day = toIsoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead));
+      const planned = busy
+        .filter((other) => parsePlannedAt(other.plannedAt)?.day === day)
+        .reduce((sum, other) => sum + (other.minutes || 30), 0);
+      const hour = freeFrom(busy, day, now);
+      if ((planned && planned + minutes > dayLimit) || hour + minutes / 60 > END_HOUR) continue;
+      const plannedAt = buildPlannedIso(day, hour);
+      times.set(card.id, plannedAt);
+      busy = [...busy, { ...card, plannedAt }];
+      break;
+    }
+  }
+  return times;
 }
 
 /** Sits over a button's words, so a press opens the system's own list. */
@@ -161,6 +195,10 @@ interface WeekViewProps {
   onSetDayLimit?: (minutes: number) => void;
   onOpenCard: (card: Card, event?: MouseEvent<HTMLElement>) => void;
   onCardMenu?: (card: Card, anchor: MenuAnchor) => void;
+  onPlanMany?: (times: Map<CardId, string>) => void;
+  onSetLength?: (cardId: CardId, minutes: number) => void;
+  /** Writes a card straight onto a time. */
+  onAddAt?: (text: string, plannedAt: string) => void;
   /** Phone: the day on screen. */
   onShowDay?: (day: string) => void;
 }
@@ -176,6 +214,9 @@ export function WeekView({
   onSetDayLimit,
   onOpenCard,
   onCardMenu,
+  onPlanMany,
+  onSetLength,
+  onAddAt,
   onShowDay,
 }: WeekViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
@@ -183,6 +224,8 @@ export function WeekView({
   const [pickedTrayCardId, setPickedTrayCardId] = useState<CardId | null>(null);
   const [trayOpen, setTrayOpen] = useState(false);
   const [dragOverSlot, setDragOverSlot] = useState<{ day: string; hour: number } | 'tray' | null>(null);
+  const [resizing, setResizing] = useState<{ id: CardId; minutes: number } | null>(null);
+  const [writeAt, setWriteAt] = useState<{ day: string; hour: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const dayRef = useRef<HTMLDivElement>(null);
@@ -228,13 +271,93 @@ export function WeekView({
 
   const openCards = useMemo(
     () =>
-      cards.filter((c) => {
-        if (c.archivedAt) return false;
-        const entry = colMap.get(c.column);
-        return !isFinishingColumn(entry?.col);
-      }),
-    [cards, colMap],
+      cards
+        .filter((c) => !c.archivedAt && !isFinishingColumn(colMap.get(c.column)?.col))
+        // The day shows the length a card is being pulled to.
+        .map((c) => (c.id === resizing?.id ? { ...c, minutes: resizing.minutes } : c)),
+    [cards, colMap, resizing],
   );
+  // A card that lands on the shown day comes into view.
+  const onDayRef = useRef<{ day: string; ids: Set<string> } | null>(null);
+  useLayoutEffect(() => {
+    if (!shownDay) return;
+    const here = openCards.flatMap((c) => {
+      const planned = parsePlannedAt(c.plannedAt);
+      return planned?.day === shownDay ? [{ id: String(c.id), hour: planned.hourFloat }] : [];
+    });
+    const was = onDayRef.current;
+    onDayRef.current = { day: shownDay, ids: new Set(here.map(({ id }) => id)) };
+    const added = was?.day === shownDay && here.find(({ id }) => !was.ids.has(id));
+    if (added) showHour(added.hour, true);
+  }, [shownDay, openCards]);
+
+  const today = dayAt(0, 0);
+  const missedCards = useMemo(
+    () => openCards.filter((c) => (parsePlannedAt(c.plannedAt)?.day ?? today) < today),
+    [openCards, today],
+  );
+  const planMissed = onPlanMany && (() => onPlanMany(planAgain(missedCards, openCards, dayLimitMinutes)));
+
+  /** The end of a planned card: pull it, or use the arrow keys, in steps of a quarter of an hour. */
+  const lengthHandle = (card: Card) => {
+    if (isReadOnly || !onSetLength) return null;
+    const minutes = card.minutes || 30;
+    const clamp = (value: number) => Math.max(15, Math.min(720, Math.round(value / 15) * 15));
+    return (
+      <button
+        type="button"
+        data-no-drag=""
+        className={styles.planLength}
+        aria-label={`Length of ${card.label || 'card'}`}
+        title="Drag to change the length"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          const step = { ArrowDown: 15, ArrowUp: -15 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onSetLength(card.id, clamp(minutes + step));
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const { clientY: startY, pointerId } = event;
+          let now = minutes;
+          const move = (e: PointerEvent) => {
+            if (e.pointerId !== pointerId) return;
+            const next = clamp(minutes + ((e.clientY - startY) / HOUR_PX) * 60);
+            if (next === now) return;
+            now = next;
+            vibrate(3);
+            setResizing({ id: card.id, minutes: next });
+          };
+          const stop = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', done);
+            window.removeEventListener('pointercancel', stop);
+            window.removeEventListener('keydown', escape, true);
+            setResizing(null);
+          };
+          const done = (e: PointerEvent) => {
+            if (e.pointerId !== pointerId) return;
+            stop();
+            swallowClick();
+            if (now !== minutes) onSetLength(card.id, now);
+          };
+          const escape = (e: globalThis.KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            stop();
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', done);
+          window.addEventListener('pointercancel', stop);
+          window.addEventListener('keydown', escape, true);
+        }}
+      />
+    );
+  };
 
   const plannedByDay = useMemo(() => {
     const map = new Map<string, PlannedCard[]>();
@@ -405,6 +528,11 @@ export function WeekView({
     [],
   );
 
+  const hourUnder = (event: MouseEvent<HTMLElement>) => {
+    const relY = event.clientY - event.currentTarget.getBoundingClientRect().top;
+    return Math.max(START_HOUR, Math.min(END_HOUR - 0.5, START_HOUR + Math.floor((relY / HOUR_PX) * 2) / 2));
+  };
+
   /* ── PHONE: Native Day Planner with Day Strip + Full-Width Hours + Pull-Up Unplanned Tray ── */
   if (phone) {
     const activeDay = days[Math.min(selectedDayIdx, days.length - 1)] ?? days[0]!;
@@ -522,6 +650,42 @@ export function WeekView({
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onEnd);
       window.addEventListener('pointercancel', onEnd);
+    };
+
+    const phoneTrayCard = (c: Card) => {
+      const picked = String(pickedTrayCardId) === String(c.id);
+      return (
+        <div
+          key={c.id}
+          className={styles.phoneTrayCard}
+          data-picked={picked || undefined}
+        >
+          <button
+            type="button"
+            className={styles.phoneTrayCardMain}
+            onClick={() => {
+              setPickedTrayCardId(picked ? null : c.id);
+              if (!picked) setTrayOpen(false);
+            }}
+          >
+            <strong>{c.label || 'Untitled'}</strong>
+            {c.minutes && <small>{formatLength(c.minutes)}</small>}
+          </button>
+          <button
+            type="button"
+            className={styles.phoneQuickScheduleBtn}
+            aria-label={`Schedule ${c.label || 'card'} at next free time`}
+            onClick={() => {
+              const freeHour = findNextFreeHour(activeDay.iso);
+              vibrate(8);
+              onPlanCard(c.id, buildPlannedIso(activeDay.iso, freeHour), c.minutes || 30);
+              showHour(freeHour, true);
+            }}
+          >
+            <Plus size={14} /> {formatHourFloat(findNextFreeHour(activeDay.iso))}
+          </button>
+        </div>
+      );
     };
 
     return (
@@ -675,6 +839,7 @@ export function WeekView({
                         {formatHourFloat(hourFloat)}, {formatLength(durMins)}
                       </small>
                     )}
+                    {lengthHandle(card)}
                   </div>
                 );
               })}
@@ -705,7 +870,10 @@ export function WeekView({
             >
               <span className={styles.trayPillHandle} aria-hidden="true" />
               <div className={styles.phoneTrayTitleRow}>
-                <strong>Not planned yet ({unplannedCards.length})</strong>
+                <strong>
+                  Not planned yet ({unplannedCards.length})
+                  {missedCards.length > 0 && `, ${missedCards.length} missed`}
+                </strong>
                 <ChevronUp
                   size={18}
                   style={{ transform: trayOpen ? 'rotate(180deg)' : 'none', transition: 'transform 160ms' }}
@@ -713,44 +881,22 @@ export function WeekView({
               </div>
             </div>
               <div className={styles.phoneTrayList} inert={!trayOpen}>
-                {unplannedCards.length === 0 ? (
+                {missedCards.length > 0 && (
+                  <div className={styles.missedHead}>
+                    <strong>Missed</strong>
+                    {planMissed && !isReadOnly && (
+                      <button type="button" className={styles.textLink} onClick={planMissed}>
+                        Plan again
+                      </button>
+                    )}
+                  </div>
+                )}
+                {missedCards.map(phoneTrayCard)}
+                {missedCards.length > 0 && unplannedCards.length > 0 && <hr className={styles.menuRule} />}
+                {unplannedCards.length + missedCards.length === 0 ? (
                   <p className={styles.mutedHint}>Every open card has a time.</p>
                 ) : (
-                  unplannedCards.map((c) => {
-                    const picked = String(pickedTrayCardId) === String(c.id);
-                    return (
-                      <div
-                        key={c.id}
-                        className={styles.phoneTrayCard}
-                        data-picked={picked || undefined}
-                      >
-                        <button
-                          type="button"
-                          className={styles.phoneTrayCardMain}
-                          onClick={() => {
-                            setPickedTrayCardId(picked ? null : c.id);
-                            if (!picked) setTrayOpen(false);
-                          }}
-                        >
-                          <strong>{c.label || 'Untitled'}</strong>
-                          {c.minutes && <small>{formatLength(c.minutes)}</small>}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.phoneQuickScheduleBtn}
-                          aria-label={`Schedule ${c.label || 'card'} at next free time`}
-                          onClick={() => {
-                            const freeHour = findNextFreeHour(activeDay.iso);
-                            vibrate(8);
-                            onPlanCard(c.id, buildPlannedIso(activeDay.iso, freeHour), c.minutes || 30);
-                            showHour(freeHour, true);
-                          }}
-                        >
-                          <Plus size={14} /> {formatHourFloat(findNextFreeHour(activeDay.iso))}
-                        </button>
-                      </div>
-                    );
-                  })
+                  unplannedCards.map(phoneTrayCard)
                 )}
               </div>
           </div>
@@ -758,6 +904,47 @@ export function WeekView({
       </div>
     );
   }
+
+  const trayCard = (card: Card) => {
+    const picked = String(pickedTrayCardId) === String(card.id);
+    return (
+      <div
+        key={card.id}
+        className={styles.trayCard}
+        data-picked={picked || undefined}
+        onPointerDown={(e) => startPlanDrag(e, card, false)}
+        onContextMenu={
+          onCardMenu
+            ? (e) => {
+                e.preventDefault();
+                onCardMenu(card, { x: e.clientX, y: e.clientY });
+              }
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          className={styles.trayCardBtn}
+          onClick={() =>
+            isReadOnly
+              ? onOpenCard(card)
+              : setPickedTrayCardId(picked ? null : card.id)
+          }
+          onDoubleClick={() => onOpenCard(card)}
+        >
+          <span className={styles.trayCardTitle}>{card.label || 'Untitled'}</span>
+          <span className={styles.trayCardMeta}>
+            {card.minutes ? (
+              <span>
+                <Clock size={11} aria-hidden="true" /> {formatLength(card.minutes)}
+              </span>
+            ) : null}
+            {dueDay(card) ? <span>Due {formatDue(dueDay(card))?.label}</span> : null}
+          </span>
+        </button>
+      </div>
+    );
+  };
 
   /* ── DESKTOP: 7-Day Week Grid + Unplanned Left Tray ── */
   return (
@@ -777,49 +964,22 @@ export function WeekView({
           </p>
         </div>
         <div className={styles.trayCards}>
-          {unplannedCards.length === 0 ? (
+          {missedCards.length > 0 && (
+            <div className={styles.missedHead}>
+              <strong>Missed</strong>
+              {planMissed && !isReadOnly && (
+                <button type="button" className={styles.textLink} onClick={planMissed}>
+                  Plan again
+                </button>
+              )}
+            </div>
+          )}
+          {missedCards.map(trayCard)}
+          {missedCards.length > 0 && unplannedCards.length > 0 && <hr className={styles.menuRule} />}
+          {unplannedCards.length + missedCards.length === 0 ? (
             <p className={styles.mutedHint}>Everything open is scheduled.</p>
           ) : (
-            unplannedCards.map((card) => {
-              const picked = String(pickedTrayCardId) === String(card.id);
-              return (
-                <div
-                  key={card.id}
-                  className={styles.trayCard}
-                  data-picked={picked || undefined}
-                  onPointerDown={(e) => startPlanDrag(e, card, false)}
-                  onContextMenu={
-                    onCardMenu
-                      ? (e) => {
-                          e.preventDefault();
-                          onCardMenu(card, { x: e.clientX, y: e.clientY });
-                        }
-                      : undefined
-                  }
-                >
-                  <button
-                    type="button"
-                    className={styles.trayCardBtn}
-                    onClick={() =>
-                      isReadOnly
-                        ? onOpenCard(card)
-                        : setPickedTrayCardId(picked ? null : card.id)
-                    }
-                    onDoubleClick={() => onOpenCard(card)}
-                  >
-                    <span className={styles.trayCardTitle}>{card.label || 'Untitled'}</span>
-                    <span className={styles.trayCardMeta}>
-                      {card.minutes ? (
-                        <span>
-                          <Clock size={11} aria-hidden="true" /> {formatLength(card.minutes)}
-                        </span>
-                      ) : null}
-                      {dueDay(card) ? <span>Due {formatDue(dueDay(card))?.label}</span> : null}
-                    </span>
-                  </button>
-                </div>
-              );
-            })
+            unplannedCards.map(trayCard)
           )}
         </div>
       </aside>
@@ -913,6 +1073,11 @@ export function WeekView({
                 className={styles.dayColumn}
                 data-over={isOverDay || undefined}
                 style={{ height: (END_HOUR - START_HOUR) * HOUR_PX }}
+                onDoubleClick={(event) => {
+                  if (isReadOnly || !onAddAt || pickedTrayCardId !== null) return;
+                  if ((event.target as HTMLElement).closest('[data-event-card], input')) return;
+                  setWriteAt({ day: d.iso, hour: hourUnder(event) });
+                }}
                 onClick={(e) => {
                   if (isReadOnly || pickedTrayCardId === null) return;
                   if ((e.target as HTMLElement).closest('[data-event-card]')) return;
@@ -970,9 +1135,32 @@ export function WeekView({
                           {formatHourFloat(hourFloat)}, {formatLength(durMins)}
                         </small>
                       )}
+                      {lengthHandle(card)}
                     </div>
                   );
                 })}
+                {writeAt?.day === d.iso && (
+                  <input
+                    autoFocus
+                    className={styles.writeAt}
+                    style={{ top: topOf(writeAt.hour) }}
+                    aria-label={`New card at ${formatHourFloat(writeAt.hour)}, ${d.headerLabel}`}
+                    placeholder="New card"
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === 'Escape') {
+                        event.stopPropagation();
+                        event.currentTarget.value = '';
+                      }
+                      if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+                    }}
+                    onBlur={(event) => {
+                      const text = event.currentTarget.value.trim();
+                      setWriteAt(null);
+                      if (text) onAddAt?.(text, buildPlannedIso(d.iso, writeAt.hour));
+                    }}
+                  />
+                )}
               </div>
             );
           })}

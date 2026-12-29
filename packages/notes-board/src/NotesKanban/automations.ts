@@ -1,6 +1,7 @@
 import {
   REVISION_INTERVALS,
   appendHistory,
+  isAway,
   isFinishingColumn,
   quietDaysOf,
   toIsoDay,
@@ -60,6 +61,7 @@ export function applyCardFinishedRules(
   return {
     ...card,
     doneAt: card.doneAt ?? isoNow,
+    hiddenUntil: undefined,
     ...(checklists ? { checklists } : {}),
     ...(returnAt !== undefined ? { returnAt } : { returnAt: undefined }),
     ...(revisionStep !== undefined ? { revisionStep } : {}),
@@ -88,6 +90,12 @@ export function evaluatePeriodicBoardRules(
   let nextColumns = [...columns];
   let returnedCount = 0;
   let quietMovedCount = 0;
+  let archivedCount = 0;
+  const archiveBefore = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - (automations?.archiveDays ?? 30),
+  ).getTime();
 
   // Target column for cards coming back from Done: first non-finishing, non-ideas column (or first non-finishing)
   const returnTargetCol =
@@ -130,9 +138,25 @@ export function evaluatePeriodicBoardRules(
       };
     }
 
+    if (
+      automations?.archiveFinished &&
+      inFinish &&
+      !card.returnAt &&
+      card.doneAt &&
+      Date.parse(card.doneAt) < archiveBefore
+    ) {
+      archivedCount += 1;
+      return {
+        ...card,
+        archivedAt: isoStamp,
+        updatedAt: isoStamp,
+        history: appendHistory(card, 'Archived some time after finishing', isoStamp),
+      };
+    }
+
     // 2. Check if an active card has been quiet for >= quietLimit days
-    if (!inFinish && automations?.moveQuietCards) {
-      const stamp = card.updatedAt || card.createdAt;
+    if (!inFinish && automations?.moveQuietCards && !isAway(card, todayIso)) {
+      const stamp = [card.updatedAt || card.createdAt, card.hiddenUntil].filter(Boolean).sort().at(-1);
       const ageDays = stamp && Number.isFinite(Date.parse(stamp))
         ? Math.floor((now.getTime() - Date.parse(stamp)) / 86_400_000)
         : quietDaysOf(card, now.getTime());
@@ -156,7 +180,7 @@ export function evaluatePeriodicBoardRules(
     return card;
   });
 
-  if (!returnedCount && !quietMovedCount) {
+  if (!returnedCount && !quietMovedCount && !archivedCount) {
     return { changed: false, columns: [...columns], cards: [...cards], summary: '' };
   }
 
@@ -166,6 +190,10 @@ export function evaluatePeriodicBoardRules(
   }
   if (quietMovedCount) {
     parts.push(`${quietMovedCount} quiet card${quietMovedCount > 1 ? 's' : ''} moved to ${quietCol?.label ?? 'Ideas'}`);
+  }
+
+  if (archivedCount) {
+    parts.push(`${archivedCount} finished card${archivedCount > 1 ? 's' : ''} archived`);
   }
 
   return {

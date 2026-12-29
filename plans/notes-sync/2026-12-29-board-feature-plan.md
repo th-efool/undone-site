@@ -259,6 +259,12 @@ No settings window. Display holds what you see, Automations holds what the board
 ## 8. Built so far
 **Round 1, all of it** (2026-12-29): R1 to R6, H1 to H6, P1 to P4, Z3. Also Ctrl V on the board makes cards of copied lines.
 
+**Round 2, all of it** (2026-12-29): C1, L1 to L3, V1, V3, W1, T1 to T4, T8, Q1 to Q3, Z1. Two differ from the list:
+- A1: what was understood stands below the field as chips, and a press on one keeps it as plain words. The words in the field itself do not light up.
+- E3: a card that leaves its column hands the keyboard's place to the next one, and moves are announced. **Not** tried with a real screen reader.
+
+Finished columns always stand latest first, so a card dropped there goes on top.
+
 ## 9. Decisions to make
 The suggested answer is used until you say otherwise.
 1. **Deleted column:** archive its cards, or ask each time? Suggested: archive.

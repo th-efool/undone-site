@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUp, Plus } from 'lucide-react';
+import { ArrowUp, Plus, X } from 'lucide-react';
 import type { BoardLabel } from './board';
-import { describeDraftTokens } from './parseQuickCard';
+import { draftTokens, keepPlain } from './parseQuickCard';
 import styles from './NotesKanban.module.css';
 
 /** The title being typed. Leaving the board adds it as a card instead of dropping it. */
@@ -36,6 +36,44 @@ function useDraft(onAdd: (rawText: string) => void) {
   return { draft, setDraft: setDraftValue, submit, onKeyDown };
 }
 
+/** What the words were read as. Pressing one keeps it as plain words. */
+function Understood({
+  draft,
+  labels,
+  className,
+  onChange,
+}: {
+  draft: string;
+  labels: readonly BoardLabel[];
+  className?: string;
+  onChange: (draft: string) => void;
+}) {
+  const tokens = useMemo(() => draftTokens(draft, labels), [draft, labels]);
+  if (!tokens.length) return null;
+  return (
+    <div className={className} aria-live="polite">
+      {tokens.map(({ text, words, at }, index) =>
+        at ? (
+          <button
+            key={`${text}-${index}`}
+            type="button"
+            title={`Keep “${words}” as words`}
+            aria-label={`${text}. Keep “${words}” as words`}
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onChange(keepPlain(draft, at))}
+          >
+            {text}
+            <X size={11} aria-hidden="true" />
+          </button>
+        ) : (
+          <span key={text}>{text}</span>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** Desktop: a quiet row under each column that turns into a card you type or paste many lines into. */
 export function AddCardRow({
   column,
@@ -53,7 +91,6 @@ export function AddCardRow({
   const [localOpen, setLocalOpen] = useState(false);
   const open = localOpen || forceOpen;
   const { draft, setDraft, submit, onKeyDown } = useDraft(onAdd);
-  const tokens = useMemo(() => (open && draft.trim() ? describeDraftTokens(draft, labels) : []), [open, draft, labels]);
 
   const close = () => {
     setLocalOpen(false);
@@ -97,13 +134,7 @@ export function AddCardRow({
           }
         }}
       />
-      {tokens.length > 0 && (
-        <div className={styles.parsedTokens} aria-live="polite">
-          {tokens.map((token, idx) => (
-            <span key={`${token}-${idx}`}>{token}</span>
-          ))}
-        </div>
-      )}
+      <Understood draft={draft} labels={labels} className={styles.parsedTokens} onChange={setDraft} />
     </div>
   );
 }
@@ -131,7 +162,6 @@ export function Composer({
 }) {
   const { draft, setDraft, submit, onKeyDown } = useDraft(onAdd);
   const [focused, setFocused] = useState(false);
-  const tokens = useMemo(() => (draft.trim() ? describeDraftTokens(draft, labels) : []), [draft, labels]);
 
   const appendChip = (token: string) => {
     setDraft((prev) => `${prev.trimEnd()}${prev.trimEnd() ? ' ' : ''}${token} `);
@@ -180,13 +210,7 @@ export function Composer({
           </button>
         </div>
       )}
-      {tokens.length > 0 && (
-        <div className={styles.composerParsed} aria-live="polite">
-          {tokens.map((t, idx) => (
-            <span key={`${t}-${idx}`}>{t}</span>
-          ))}
-        </div>
-      )}
+      <Understood draft={draft} labels={labels} className={styles.composerParsed} onChange={setDraft} />
       <div className={styles.composer}>
         <input
           ref={inputRef}
