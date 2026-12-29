@@ -58,6 +58,7 @@ import {
   TrelloImportModal,
 } from './BoardDialogs';
 import { CardEditor, type CalendarLinks, type LinkedNoteOption } from './CardEditor';
+import { CardGroups } from './CardGroups';
 import { CardView } from './CardView';
 import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
 import { FloatingMenu, type MenuAnchor, type MenuEntry } from './FloatingMenu';
@@ -592,6 +593,18 @@ export function NotesKanban({
     undo,
   ]);
 
+  /** Dropping into a row gives the card that row's priority or label. */
+  const withRowValue = (c: Card, row: string | undefined): Card => {
+    if (row === undefined) return c;
+    if (prefs.lane === 'priority') {
+      return { ...c, priority: row === 'urgent' || row === 'high' ? row : 'medium' };
+    }
+    if (prefs.lane === 'label') {
+      return { ...c, labelIds: row ? [row, ...(c.labelIds ?? []).filter((x) => x !== row)] : [] };
+    }
+    return c;
+  };
+
   const place = (id: CardId, column: string, before: CardId | null = null, laneValue?: string) => {
     const prevCard = cardsRef.current.find((c) => c.id === id);
     const next = moveCard(cardsRef.current, id, column, before);
@@ -600,21 +613,9 @@ export function NotesKanban({
     const finished = isFinishingColumn(destCol);
     const nowDate = new Date();
     const now = nowDate.toISOString();
-    const applyLaneField = (c: Card): Card => {
-      if (laneValue === undefined) return c;
-      if (prefs.lane === 'priority') {
-        const nextPri = laneValue === 'urgent' || laneValue === 'high' ? laneValue : 'medium';
-        return { ...c, priority: nextPri };
-      }
-      if (prefs.lane === 'label') {
-        const cur = (c.labelIds ?? []).filter((x) => x !== laneValue);
-        return { ...c, labelIds: laneValue ? [laneValue, ...cur] : [] };
-      }
-      return c;
-    };
     const withMeta = next.map((c) => {
       if (c.id !== id) return c;
-      let updated = applyLaneField(c);
+      let updated = withRowValue(c, laneValue);
       if (prevCard && prevCard.column !== column) {
         if (finished) {
           updated = applyCardFinishedRules(updated, boardRef.current.automations, nowDate);
@@ -865,13 +866,16 @@ export function NotesKanban({
         const destCol = columnsRef.current.find((c) => c.id === column);
         const finished = isFinishingColumn(destCol);
         const nowDate = new Date();
-        const next = moveCards(cardsRef.current, realIds, column, real(before)).map((c) =>
-          realIds.some((x) => String(x) === String(c.id))
-            ? finished
-              ? applyCardFinishedRules(c, boardRef.current.automations, nowDate)
-              : { ...c, doneAt: undefined, returnAt: undefined }
-            : c,
-        );
+        const from = new Map(cardsRef.current.map((c) => [String(c.id), c.column]));
+        const moving = new Set(realIds.map(String));
+        const next = moveCards(cardsRef.current, realIds, column, real(before)).map((c) => {
+          if (!moving.has(String(c.id))) return c;
+          const placed = withRowValue(c, lane);
+          if (from.get(String(c.id)) === column) return placed;
+          return finished
+            ? applyCardFinishedRules(placed, boardRef.current.automations, nowDate)
+            : { ...placed, doneAt: undefined, returnAt: undefined };
+        });
         if (next !== cardsRef.current) {
           commit({ kanbanCards: next }, `moved ${realIds.length} cards to ${destCol?.label ?? column}`);
         }
@@ -2029,7 +2033,6 @@ export function NotesKanban({
           onSetBackground={(nextBg) =>
             commit({ kanbanBoard: { ...boardRef.current, background: nextBg } }, 'changed background')
           }
-          onFoldAllToggle={() => {}}
           onOpenModal={(m) => setModal(m)}
           onExport={runExport}
           onUndo={undo}
@@ -2254,12 +2257,12 @@ export function NotesKanban({
                 ...labels.map((l) => ({
                   key: l.id,
                   title: l.name,
-                  test: (c: Card) => c.labelIds?.[0] === l.id,
+                  test: (c: Card) => c.labelIds?.find((id) => labelsMap.has(id)) === l.id,
                 })),
                 {
                   key: '',
                   title: 'No label',
-                  test: (c: Card) => !c.labelIds?.length,
+                  test: (c: Card) => !c.labelIds?.some((id) => labelsMap.has(id)),
                 },
               ]
           )
@@ -2447,9 +2450,16 @@ export function NotesKanban({
                 </header>
               )}
               <ul className={styles.list} data-list="">
-                {list.map((card, cardIdx) => (
-                  <Fragment key={card.id}>
-                    {drop?.column === column.id && drop.before === String(card.id) && slot}
+                <CardGroups
+                  cards={list}
+                  drop={drop?.column === column.id ? drop : null}
+                  slot={slot}
+                  mark={(card) => {
+                    const id = String(card.id);
+                    return `${drop?.ids.includes(id) ? 'h' : ''}${selectedIds.has(id) ? 'p' : ''}${openCard?.id === card.id ? 'o' : ''}${String(host?.focusCardId) === id ? 't' : ''}`;
+                  }}
+                  look={[finished, hasFinishingCol, isReadOnly, labelsMap, boardMeta.customFields, prefs.display, host?.resolveAssetUrl, handleCardClick, handleCardMenu]}
+                  render={(card, cardIdx) => (
                     <KanbanCard
                       card={card}
                       index={cardIdx}
@@ -2470,9 +2480,8 @@ export function NotesKanban({
                       onPointerDown={isReadOnly ? undefined : startDrag}
                       onKeyDown={isReadOnly ? undefined : onCardKeyDown}
                     />
-                  </Fragment>
-                ))}
-                {drop?.column === column.id && drop.before === null && slot}
+                  )}
+                />
                 {phone && !list.length && !drop && (
                   <li className={styles.empty}>
                     {hasActiveFilter

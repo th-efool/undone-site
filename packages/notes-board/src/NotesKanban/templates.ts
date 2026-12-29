@@ -31,7 +31,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
   {
     id: 'semester',
     name: 'Semester courses',
-    summary: 'Columns for weekly coursework, lab reports and problem sets, with WIP limit on Doing.',
+    summary: 'Columns for weekly coursework, lab reports and problem sets, with a limit on how many you do at once.',
     columns: [
       { id: 'ideas', label: 'Ideas', hue: 'grey', folded: true },
       { id: 'todo', label: 'To do', hue: 'blue' },

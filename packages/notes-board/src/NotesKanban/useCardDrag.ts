@@ -123,11 +123,21 @@ export function useCardDrag(options: Options) {
       setTarget(current);
     };
 
+    let seen = '';
     const tick = () => {
       const { track, phone, showColumn } = optionsRef.current;
-      ghost!.style.transform = `translate3d(${x - startX}px, ${y - startY}px, 0) rotate(1.4deg) scale(1.02)`;
+      // A finger that rests needs no new aim, unless something moves under it.
+      const spot = `${x} ${y}`;
+      if (spot === seen && !edgeSince) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      seen = spot;
       const under = document.elementFromPoint(x, y);
       const tab = under?.closest<HTMLElement>('[data-tab]');
+      // Over the column names the card gets small, so it does not hide them.
+      const size = tab ? 'translateY(58%) scale(0.5)' : 'rotate(1.4deg) scale(1.02)';
+      ghost!.style.transform = `translate3d(${x - startX}px, ${y - startY}px, 0) ${size}`;
       const column = under?.closest<HTMLElement>('[data-column]');
 
       if (tab) {
@@ -141,8 +151,10 @@ export function useCardDrag(options: Options) {
         const list = column.querySelector<HTMLElement>('[data-list]') ?? (column.hasAttribute('data-list') ? column : null);
         if (list) {
           const listBox = list.getBoundingClientRect();
+          const scrolled = list.scrollTop;
           if (y < listBox.top + 48) list.scrollTop -= 10;
           else if (y > listBox.bottom - 48) list.scrollTop += 10;
+          if (list.scrollTop !== scrolled) seen = '';
           const middle = y - startY + box.top + box.height / 2;
           const offset = listBox.top - list.scrollTop - list.offsetTop;
           const mids = readListMids(list);
@@ -164,12 +176,15 @@ export function useCardDrag(options: Options) {
       const edge = phone ? 36 : 64;
       const side = !area || tab ? 0 : x < area.left + edge ? -1 : x > area.right - edge ? 1 : 0;
       if (!side) edgeSince = 0;
-      else if (!phone) track.current!.scrollLeft += side * 14;
+      else if (!phone) {
+        track.current!.scrollLeft += side * 14;
+        seen = '';
+      }
       else if (!edgeSince) edgeSince = performance.now();
       else if (performance.now() - edgeSince > PAGE_MS) {
         vibrate(6);
         showColumn(side);
-        edgeSince = 0;
+        edgeSince = performance.now();
       }
       frame = requestAnimationFrame(tick);
     };
@@ -191,6 +206,7 @@ export function useCardDrag(options: Options) {
         left: `${box.left}px`,
         top: `${box.top}px`,
         width: `${box.width}px`,
+        transformOrigin: `${startX - box.left}px ${startY - box.top}px`,
       });
       root.current.append(ghost);
       if (touch) vibrate(10);

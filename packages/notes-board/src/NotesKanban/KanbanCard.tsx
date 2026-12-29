@@ -182,6 +182,15 @@ export const KanbanCard = memo(function KanbanCard({
             draggable={false}
           />
         )}
+        <span
+          className={styles.cardTitle}
+          data-empty={!card.label?.trim() || undefined}
+        >
+          {titleText}
+        </span>
+        {card.description?.trim() && (
+          <span className={styles.cardNotes}>{card.description.trim()}</span>
+        )}
         {cardLabels.length > 0 && (
           <span className={styles.labelRow}>
             {cardLabels.map((lab) => (
@@ -194,15 +203,6 @@ export const KanbanCard = memo(function KanbanCard({
               </span>
             ))}
           </span>
-        )}
-        <span
-          className={styles.cardTitle}
-          data-empty={!card.label?.trim() || undefined}
-        >
-          {titleText}
-        </span>
-        {card.description?.trim() && (
-          <span className={styles.cardNotes}>{card.description.trim()}</span>
         )}
         {hasMeta && (
           <span className={styles.meta}>
@@ -276,6 +276,7 @@ export const KanbanCard = memo(function KanbanCard({
           role="checkbox"
           aria-checked={finished}
           data-no-drag=""
+          data-under-cover={coverSrc ? '' : undefined}
           className={styles.cardTick}
           data-checked={finished || undefined}
           aria-label={finished ? `Mark ${titleText} not done` : `Finish ${titleText}`}

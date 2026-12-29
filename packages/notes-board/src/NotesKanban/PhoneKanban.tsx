@@ -1,8 +1,7 @@
 'use client';
 import {
-  Fragment,
+  memo,
   useCallback,
-  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -42,6 +41,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Composer } from './AddCard';
+import { CardGroups } from './CardGroups';
 import {
   BACKGROUNDS,
   DEFAULT_BACKGROUND,
@@ -98,7 +98,7 @@ interface PhoneSwipeCardProps {
  * - Release velocity carries into snap/commit animation; letting go early springs back cleanly
  * - Never fights vertical scroll or system edge back-swipes, and every gesture has a visible button.
  */
-function PhoneSwipeCard({
+const PhoneSwipeCard = memo(function PhoneSwipeCard({
   card,
   index,
   lifted,
@@ -190,6 +190,7 @@ function PhoneSwipeCard({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
       swipingRef.current = false;
+      slide.style.willChange = '';
     };
 
     const onMove = (e: PointerEvent) => {
@@ -209,6 +210,8 @@ function PhoneSwipeCard({
         if (Math.abs(rawDx) > Math.abs(rawDy) * 1.2) {
           locked = 'x';
           swipingRef.current = true;
+          // Only the card in motion gets its own layer: a board can have a thousand.
+          slide.style.willChange = 'transform';
         } else {
           locked = 'y';
           cleanup();
@@ -349,7 +352,7 @@ function PhoneSwipeCard({
       </div>
     </li>
   );
-}
+});
 
 export interface PhoneKanbanProps {
   noteTitle: string;
@@ -397,7 +400,6 @@ export interface PhoneKanbanProps {
   onSetDayLimit: (minutes: number) => void;
   onSetFilter: (next: { query?: string; dueFilter?: '' | 'late' | 'week' | 'none'; labelFilter?: string[] }) => void;
   onSetBackground: (bg: string) => void;
-  onFoldAllToggle: () => void;
   onOpenModal: (modal: 'labels' | 'archive' | 'automations' | 'templates' | 'trello' | 'customFields') => void;
   onExport: (kind: 'png' | 'csv' | 'md' | 'ics') => void;
   onUndo: () => void;
@@ -458,26 +460,9 @@ export function PhoneKanban({
 }: PhoneKanbanProps) {
   const [actionCardId, setActionCardId] = useState<CardId | null>(null);
   const [boardSheetOpen, setBoardSheetOpen] = useState(false);
+  const openActions = useCallback((card: Card) => setActionCardId(card.id), []);
   const scrubbingStripRef = useRef(false);
   const lastScrubColRef = useRef<string | null>(null);
-
-  // Lift bottom controls when mobile keyboard opens
-  const dockWrapRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const vp = typeof window !== 'undefined' ? window.visualViewport : null;
-    if (!vp) return;
-    const syncKb = () => {
-      const covered = vp.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - vp.height - vp.offsetTop);
-      dockWrapRef.current?.style.setProperty('--keyboard', `${covered}px`);
-    };
-    syncKb();
-    vp.addEventListener('resize', syncKb);
-    vp.addEventListener('scroll', syncKb);
-    return () => {
-      vp.removeEventListener('resize', syncKb);
-      vp.removeEventListener('scroll', syncKb);
-    };
-  }, []);
 
   const actionCard = actionCardId !== null
     ? liveCards.find((c) => String(c.id) === String(actionCardId)) ?? null
@@ -687,9 +672,15 @@ export function PhoneKanban({
                 aria-label={column.label}
               >
                 <ul className={styles.list} data-list="">
-                  {list.map((card, cardIdx) => (
-                    <Fragment key={card.id}>
-                      {drop?.column === column.id && drop.before === String(card.id) && slot}
+                  <CardGroups
+                    cards={list}
+                    drop={drop?.column === column.id ? drop : null}
+                    slot={slot}
+                    mark={(card) =>
+                      `${drop?.ids.includes(String(card.id)) ? 'h' : ''}${String(focusCardId) === String(card.id) ? 't' : ''}`
+                    }
+                    look={[finished, hasFinishingCol, isReadOnly, labelsMap, boardMeta, display, resolveAssetUrl, onOpenCard]}
+                    render={(card, cardIdx) => (
                       <PhoneSwipeCard
                         card={card}
                         index={cardIdx}
@@ -704,13 +695,12 @@ export function PhoneKanban({
                         resolveCoverUrl={resolveAssetUrl}
                         onOpen={onOpenCard}
                         onToggleDone={onToggleDone}
-                        onQuickAct={(c) => setActionCardId(c.id)}
+                        onQuickAct={openActions}
                         onStartHoldDrag={startDrag}
                         onKeyDown={onCardKeyDown}
                       />
-                    </Fragment>
-                  ))}
-                  {drop?.column === column.id && drop.before === null && slot}
+                    )}
+                  />
                   {!list.length && !drop && (
                     <li className={styles.empty}>
                       {hasActiveFilter
@@ -729,7 +719,7 @@ export function PhoneKanban({
 
       {/* Thumb-Reach Bottom Controls: Above-Keyboard Quick-Add + Bottom Nav Dock */}
       {!isReadOnly && (
-        <div ref={dockWrapRef} className={styles.phoneBottomStack}>
+        <div className={styles.phoneBottomStack}>
           {view === 'board' && (
             <Composer
               column={shown.label}
@@ -879,7 +869,7 @@ export function PhoneKanban({
                       [
                         ['Today', offsetIso(0)],
                         ['Tomorrow', offsetIso(1)],
-                        ['+7d', offsetIso(7)],
+                        ['1 week', offsetIso(7)],
                         ['None', ''],
                       ] as const
                     ).map(([txt, iso]) => {

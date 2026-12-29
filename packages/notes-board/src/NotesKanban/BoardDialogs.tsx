@@ -99,7 +99,7 @@ export function LabelsModal({
   return (
     <ModalFrame
       title="Labels"
-      subtitle="Every label carries both colour and words so nothing relies on colour alone."
+      subtitle="Name them, colour them, and use them on any card."
       onClose={onClose}
     >
       <div className={styles.labelManagerList}>
@@ -214,7 +214,7 @@ export function ArchiveModal({
   return (
     <ModalFrame
       title="Archive"
-      subtitle="Nothing is lost when archived. Search old cards and bring them back whenever needed."
+      subtitle="Archived cards wait here until you bring them back."
       onClose={onClose}
     >
       <input

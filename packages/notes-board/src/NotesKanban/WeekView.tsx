@@ -1,6 +1,7 @@
 'use client';
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,13 +25,16 @@ import {
   type CardId,
   type Column,
 } from './board';
-import { vibrate } from './motion';
+import { flushSync } from 'react-dom';
+import { animate, reducedMotion, vibrate } from './motion';
 import type { MenuAnchor } from './FloatingMenu';
 import styles from './NotesKanban.module.css';
 
 const START_HOUR = 8;
 const END_HOUR = 22; // 8am to 10pm (14 hours)
 const HOUR_PX = 46;
+/** How much of the closed tray shows; the same as `--peek` in the styles. */
+const TRAY_PEEK = 50;
 const DAY_LIMIT_OPTIONS = [120, 180, 240, 360, 480];
 
 export function parsePlannedAt(plannedAt?: string): { day: string; hourFloat: number } | null {
@@ -63,6 +67,21 @@ export function buildPlannedIso(day: string, hourFloat: number): string {
 /** Where a card sits on the day: early and late ones stay at the edge they are past. */
 const topOf = (hourFloat: number) =>
   (Math.max(START_HOUR, Math.min(END_HOUR - 0.5, hourFloat)) - START_HOUR) * HOUR_PX;
+
+/** Lifting the finger after a drag also counts as a tap; this one is not meant. */
+function swallowClick() {
+  const swallow = (click: Event) => {
+    click.stopPropagation();
+    click.preventDefault();
+  };
+  window.addEventListener('click', swallow, true);
+  setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+}
+
+const dayAt = (weekOffset: number, index: number) => {
+  const now = new Date();
+  return toIsoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffset * 7 + index));
+};
 
 interface PlannedCard {
   card: Card;
@@ -130,9 +149,25 @@ export function WeekView({
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const [pickedTrayCardId, setPickedTrayCardId] = useState<CardId | null>(null);
   const [trayOpen, setTrayOpen] = useState(false);
-  const [trayDragY, setTrayDragY] = useState(0);
   const [dragOverSlot, setDragOverSlot] = useState<{ day: string; hour: number } | 'tray' | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const dayRef = useRef<HTMLDivElement>(null);
+  const hoursRef = useRef<HTMLDivElement>(null);
+  const shownDay = phone ? dayAt(weekOffset, selectedDayIdx) : '';
+
+  /** Brings a time into view, a little below the top. */
+  const showHour = (hourFloat: number, smooth: boolean) =>
+    hoursRef.current?.scrollTo?.({
+      top: Math.max(0, topOf(hourFloat) - HOUR_PX * 1.5),
+      behavior: smooth && !reducedMotion() ? 'smooth' : 'auto',
+    });
+
+  // Today opens at the present hour.
+  useLayoutEffect(() => {
+    const now = new Date();
+    if (shownDay === toIsoDay(now)) showHour(now.getHours(), false);
+  }, [shownDay]);
 
   const days = useMemo(() => {
     const now = new Date();
@@ -198,8 +233,10 @@ export function WeekView({
   const findNextFreeHour = useCallback(
     (dayIso: string): number => {
       const existing = plannedByDay.get(dayIso) ?? [];
-      if (!existing.length) return 9;
-      let latestEnd = 9;
+      const now = new Date();
+      // Never offers a time that has already passed.
+      const soonest = dayIso === toIsoDay(now) ? Math.max(9, now.getHours() + now.getMinutes() / 60) : 9;
+      let latestEnd = soonest;
       for (const item of existing) {
         const dur = (item.card.minutes || 30) / 60;
         latestEnd = Math.max(latestEnd, item.hourFloat + dur);
@@ -311,12 +348,7 @@ export function WeekView({
         const dest = landing;
         cleanupListeners();
         if (!hadGhost) return;
-        const swallow = (click: Event) => {
-          click.stopPropagation();
-          click.preventDefault();
-        };
-        window.addEventListener('click', swallow, true);
-        setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+        swallowClick();
 
         if (dest === 'tray') {
           if (card.plannedAt) onPlanCard(card.id, undefined);
@@ -364,38 +396,116 @@ export function WeekView({
     const dayMinutes = dayEvents.reduce((s, e) => s + (e.card.minutes || 30), 0);
     const dayOver = dayMinutes > dayLimitMinutes;
 
+    /** The tray stays under the finger between its two places, and goes on in the direction it was let go. */
     const handleTrayGripDown = (e: ReactPointerEvent<HTMLElement>) => {
+      const tray = trayRef.current;
+      if (!tray) return;
       const startY = e.clientY;
       const el = e.currentTarget;
       el.setPointerCapture?.(e.pointerId);
+      const range = Math.max(1, tray.offsetHeight - TRAY_PEEK);
+      const from = trayOpen ? 0 : range;
       let moved = false;
+      let last = { y: startY, t: performance.now() };
+      let speed = 0;
       const onMove = (ev: PointerEvent) => {
         const dy = ev.clientY - startY;
         if (Math.abs(dy) >= 8) moved = true;
-        setTrayDragY(trayOpen ? Math.max(0, dy) : Math.min(0, dy));
+        const now = performance.now();
+        if (now - last.t >= 8) {
+          speed = (ev.clientY - last.y) / (now - last.t);
+          last = { y: ev.clientY, t: now };
+        }
+        tray.style.transition = 'none';
+        tray.style.transform = `translate3d(0, ${Math.max(0, Math.min(range, from + dy))}px, 0)`;
       };
       const onEnd = (ev: PointerEvent) => {
         el.removeEventListener('pointermove', onMove);
         el.removeEventListener('pointerup', onEnd);
         el.removeEventListener('pointercancel', onEnd);
-        const dy = ev.clientY - startY;
-        setTrayDragY(0);
-        if (!moved) return; // Let native onClick toggle cleanly
-        const swallow = (click: Event) => {
-          click.stopPropagation();
-          click.preventDefault();
-        };
-        window.addEventListener('click', swallow, true);
-        setTimeout(() => window.removeEventListener('click', swallow, true), 60);
-        if (trayOpen && dy > 48) {
-          setTrayOpen(false);
-        } else if (!trayOpen && dy < -36) {
-          setTrayOpen(true);
-        }
+        tray.style.transition = '';
+        tray.style.transform = '';
+        if (!moved || ev.type === 'pointercancel') return; // A tap is the click below.
+        swallowClick();
+        const at = Math.max(0, Math.min(range, from + ev.clientY - startY));
+        setTrayOpen(Math.abs(speed) > 0.35 ? speed < 0 : at < range / 2);
       };
       el.addEventListener('pointermove', onMove);
       el.addEventListener('pointerup', onEnd);
       el.addEventListener('pointercancel', onEnd);
+    };
+
+    const stepDay = (step: 1 | -1) => {
+      const next = selectedDayIdx + step;
+      if (next < 0 || next > 6) setWeekOffset((w) => w + step);
+      setSelectedDayIdx((next + 7) % 7);
+    };
+
+    /** Swiping the hours sideways turns to the next or previous day. */
+    const handleDaySwipe = (e: ReactPointerEvent<HTMLElement>) => {
+      const grid = dayRef.current;
+      if (!grid || e.button !== 0) return;
+      const { clientX: startX, clientY: startY, pointerId } = e;
+      if (startX < 22 || startX > window.innerWidth - 22) return;
+      let dx = 0;
+      let sideways = false;
+      let last = { x: startX, t: performance.now() };
+      let speed = 0;
+      const stop = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+      };
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        // A held card is being moved, not the day.
+        if (rootRef.current?.querySelector(`.${styles.ghost}`)) {
+          grid.style.transform = '';
+          stop();
+          return;
+        }
+        dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!sideways) {
+          if (Math.hypot(dx, dy) < 9) return;
+          if (Math.abs(dx) < Math.abs(dy) * 1.2) return stop();
+          sideways = true;
+        }
+        const now = performance.now();
+        if (now - last.t >= 8) {
+          speed = (ev.clientX - last.x) / (now - last.t);
+          last = { x: ev.clientX, t: now };
+        }
+        grid.style.transform = `translate3d(${dx}px, 0, 0)`;
+      };
+      const onEnd = async (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        stop();
+        if (!sideways) return;
+        swallowClick();
+        const width = grid.offsetWidth;
+        const turns = ev.type !== 'pointercancel' && (Math.abs(dx) > width * 0.3 || (Math.abs(speed) > 0.45 && dx * speed > 0));
+        grid.style.transform = '';
+        if (!turns) {
+          void animate(grid, [{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: 'none' }], 180);
+          return;
+        }
+        const way = dx < 0 ? 1 : -1;
+        vibrate(6);
+        const out = grid.animate && !reducedMotion()
+          ? grid.animate(
+              [{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: `translate3d(${-way * width}px, 0, 0)` }],
+              { duration: Math.max(80, Math.min(180, (width - Math.abs(dx)) / Math.max(0.8, Math.abs(speed)))), fill: 'forwards' },
+            )
+          : null;
+        await out?.finished.catch(() => undefined);
+        flushSync(() => stepDay(way));
+        out?.cancel();
+        void animate(grid, [{ transform: `translate3d(${way * width * 0.35}px, 0, 0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 200);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
     };
 
     return (
@@ -450,7 +560,7 @@ export function WeekView({
           <span>
             {dayMinutes > 0
               ? `${formatLength(dayMinutes)} planned of ${formatLength(dayLimitMinutes)}`
-              : 'Free day — tap or drag cards below'}
+              : 'Nothing planned yet'}
           </span>
           {!isReadOnly && onSetDayLimit && (
             <button type="button" className={styles.textLink} onClick={cycleDayLimit}>
@@ -461,15 +571,15 @@ export function WeekView({
 
         {pickedTrayCardId !== null && (
           <div className={styles.pickBanner}>
-            <span>Tap any hour below to place this card</span>
+            <span>Tap a time for this card</span>
             <button type="button" onClick={() => setPickedTrayCardId(null)}>
               Cancel
             </button>
           </div>
         )}
 
-        <div className={styles.phoneTimelineScroll}>
-          <div className={styles.phoneTimelineGrid}>
+        <div ref={hoursRef} className={styles.phoneTimelineScroll} onPointerDown={handleDaySwipe}>
+          <div ref={dayRef} className={styles.phoneTimelineGrid}>
             <div className={styles.hourLabels}>
               {hours.map((h) => (
                 <span key={h} style={{ top: (h - START_HOUR) * HOUR_PX }}>
@@ -543,9 +653,11 @@ export function WeekView({
                         </button>
                       )}
                     </div>
-                    <small>
-                      {formatHourFloat(hourFloat)}, {formatLength(durMins)}
-                    </small>
+                    {durMins >= 60 && (
+                      <small>
+                        {formatHourFloat(hourFloat)}, {formatLength(durMins)}
+                      </small>
+                    )}
                   </div>
                 );
               })}
@@ -555,14 +667,10 @@ export function WeekView({
 
         {!isReadOnly && (
           <div
+            ref={trayRef}
             data-plan-tray=""
             className={styles.phonePullTray}
             data-open={trayOpen || undefined}
-            style={
-              trayDragY
-                ? { transform: `translate3d(0, ${trayDragY}px, 0)`, transition: 'none' }
-                : undefined
-            }
           >
             <div
               className={styles.phoneTrayHeader}
@@ -587,8 +695,7 @@ export function WeekView({
                 />
               </div>
             </div>
-            {trayOpen && (
-              <div className={styles.phoneTrayList}>
+              <div className={styles.phoneTrayList} inert={!trayOpen}>
                 {unplannedCards.length === 0 ? (
                   <p className={styles.mutedHint}>Every open card has a time.</p>
                 ) : (
@@ -619,6 +726,7 @@ export function WeekView({
                             const freeHour = findNextFreeHour(activeDay.iso);
                             vibrate(8);
                             onPlanCard(c.id, buildPlannedIso(activeDay.iso, freeHour), c.minutes || 30);
+                            showHour(freeHour, true);
                           }}
                         >
                           <Plus size={14} /> {formatHourFloat(findNextFreeHour(activeDay.iso))}
@@ -628,7 +736,6 @@ export function WeekView({
                   })
                 )}
               </div>
-            )}
           </div>
         )}
       </div>
@@ -843,7 +950,7 @@ export function WeekView({
                       }
                     >
                       <strong>{card.label || 'Untitled'}</strong>
-                      {durMins >= 45 && (
+                      {durMins >= 60 && (
                         <small>
                           {formatHourFloat(hourFloat)}, {formatLength(durMins)}
                         </small>

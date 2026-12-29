@@ -66,6 +66,17 @@
   opacity: 1;
 }
 
+.board :is(input[type='checkbox'], input[type='radio']) {
+  appearance: auto;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
 .board textarea {
   display: block;
   width: 100%;
@@ -457,7 +468,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 6px;
+  margin-top: 7px;
 }
 
 .labelChip {
@@ -579,16 +590,8 @@
   transition: opacity 120ms, background-color 120ms;
 }
 
-.card:has(.cover) ~ .cardTick {
+.board .cardTick[data-under-cover] {
   top: 116px;
-}
-
-.card:has(.labelRow):not(:has(.cover)) ~ .cardTick {
-  top: 35px;
-}
-
-.card:has(.cover):has(.labelRow) ~ .cardTick {
-  top: 139px;
 }
 
 .board .cardTick:hover,
@@ -892,6 +895,9 @@
 
 .choice legend,
 .fieldLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin-bottom: 7px;
   padding: 0;
   color: var(--muted);
@@ -1020,7 +1026,13 @@
 }
 
 .board .done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
   height: 38px;
+  white-space: nowrap;
   padding: 0 20px;
   border-radius: 999px;
   background: var(--ink);
@@ -1894,6 +1906,7 @@ a.softActionBtn:hover {
 
 /* Modals (Labels, Archive, Shortcuts, Automations, Import, Templates, Custom Fields) */
 .modalDialog {
+  margin: auto;
   padding: 0;
   border: 0;
   border-radius: 22px;
@@ -1992,7 +2005,7 @@ a.softActionBtn:hover {
   background: var(--soft);
 }
 
-.labelCreateBar .inlineInput {
+.board .labelCreateBar .inlineInput {
   background: var(--soft);
 }
 
@@ -2551,6 +2564,7 @@ a.softActionBtn:hover {
 }
 
 .phoneTimelineScroll {
+  touch-action: pan-y;
   flex: 1;
   min-height: 0;
   margin: 0 10px;
@@ -2558,6 +2572,7 @@ a.softActionBtn:hover {
   background: #ffffff;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  overflow-x: clip;
 }
 
 .phoneTimelineGrid {
@@ -2568,18 +2583,32 @@ a.softActionBtn:hover {
 }
 
 .phonePullTray {
-  position: relative;
+  --peek: 50px;
+  position: absolute;
+  inset: auto 0 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
-  max-height: 52%;
+  max-height: 62%;
   border-top: 1px solid var(--line);
   border-radius: 20px 20px 0 0;
   background: #ffffff;
   box-shadow: 0 -6px 24px rgba(36, 19, 38, 0.12);
+  transform: translate3d(0, calc(100% - var(--peek)), 0);
+}
+
+.phonePullTray[data-open] {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .phonePullTray {
+    transition: transform 240ms cubic-bezier(0.2, 0.85, 0.2, 1);
+  }
 }
 
 .phoneTrayHeader {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3163,8 +3192,8 @@ a.softActionBtn:hover {
   gap: 8px;
 }
 
-.cfCreateRow .inlineInput,
-.cfCreateStack > .inlineInput {
+.board .cfCreateRow .inlineInput,
+.board .cfCreateStack > .inlineInput {
   background: var(--soft);
 }
 
@@ -3276,13 +3305,11 @@ a.softActionBtn:hover {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  will-change: transform;
 }
 
 .swipeForeground {
   position: relative;
   z-index: 1;
-  will-change: transform;
   touch-action: pan-y;
 }
 
@@ -3292,7 +3319,6 @@ a.softActionBtn:hover {
   display: flex;
   flex-direction: column;
   flex: none;
-  padding-bottom: var(--keyboard, 0px);
   background: linear-gradient(to top, var(--bg) 78%, rgba(211, 226, 225, 0));
 }
 
@@ -3388,8 +3414,24 @@ a.softActionBtn:hover {
   .board .cardTick {
     width: 22px;
     height: 22px;
-    top: 15px;
+    top: 14px;
     left: 14px;
+  }
+
+  .board .cardTick::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+
+  .board .cardTick[data-under-cover] {
+    top: 113px;
+  }
+
+  .cover {
+    width: calc(100% + 32px);
+    margin: -14px -16px 9px;
+    border-radius: 16px 16px 0 0;
   }
 
   .board .card[data-has-tick] .cardTitle {
