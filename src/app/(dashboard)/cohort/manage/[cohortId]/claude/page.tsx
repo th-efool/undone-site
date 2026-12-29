@@ -1,7 +1,7 @@
-import { YourClaude } from '@/src/modules/cohort/client/manage/YourClaude';
+import { permanentRedirect } from 'next/navigation';
+import { managePath } from '@/src/modules/cohort/shared/manage';
 
-export const metadata = { title: 'Your Claude' };
-
-export default function Page() {
-  return <YourClaude />;
+/** Its first address, from when it was only for Claude. */
+export default async function Page({ params }: { params: Promise<{ cohortId: string }> }) {
+  permanentRedirect(managePath(decodeURIComponent((await params).cohortId), 'ai'));
 }

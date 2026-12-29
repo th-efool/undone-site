@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PEDAGOGICAL_DIMENSIONS, type PedagogicalDimension } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 
-/** Running a cohort that is already live: what the pages, the API and Claude's tools agree on. */
+/** Running a cohort that is already live: what the pages, the API and the AI tools agree on. */
 
 export type ManagerRole = 'owner' | 'co-manager' | 'moderator';
 export type Role = ManagerRole | 'learner';
@@ -22,7 +22,7 @@ export const MAY: Record<ManagerRole, readonly Right[]> = {
 };
 export const may = (role: ManagerRole, right: Right) => MAY[role].includes(right);
 
-/** What a key given to Claude opens on live cohorts. */
+/** What a key given to an AI tool opens on live cohorts. */
 export const KEY_CAN = ['look', 'edit', 'people'] as const;
 export type KeyCan = (typeof KEY_CAN)[number];
 export const KEY_CAN_LINES: Record<KeyCan, { title: string; line: string }> = {
@@ -239,7 +239,7 @@ export interface Doors { visibility: 'PUBLIC' | 'PRIVATE' | 'INVITE_ONLY'; onlin
 export const DOORS = { everybody: 'Everybody', invited: 'People with an invite', nobody: 'Nobody new' } as const;
 export type Door = keyof typeof DOORS;
 
-// ---- Asked by Claude, decided by a person ---------------------------------------------------------------------------
+// ---- Asked by an AI tool, decided by a person ---------------------------------------------------------------------------
 
 export const REQUEST_KINDS = ['publish-lessons', 'open-to-everybody', 'go-offline', 'go-online', 'archive', 'delete', 'hand-over', 'remove-people', 'own'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
@@ -250,5 +250,5 @@ export interface RequestLine {
   mine: boolean;
 }
 
-export const managePath = (cohortId: string, page: '' | 'lessons' | 'details' | 'feed' | 'people' | 'together' | 'claude' | 'history' | 'settings' = '') =>
+export const managePath = (cohortId: string, page: '' | 'lessons' | 'details' | 'feed' | 'people' | 'together' | 'ai' | 'history' | 'settings' = '') =>
   `/cohort/manage/${encodeURIComponent(cohortId)}${page ? `/${page}` : ''}`;

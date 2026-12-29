@@ -8,3 +8,4 @@ export * from './cohort/httpCohortAdapter.js';
 export * from './cohort/tools.js';
 export * from './cohort/live.js';
 export * from './protocol/jsonRpcServer';
+export * from './protocol/version';

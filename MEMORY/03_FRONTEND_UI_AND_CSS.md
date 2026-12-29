@@ -67,7 +67,7 @@ Never create reverse aliases or circular dependencies.
 ## Account Card and Settings
 - The account has two shells over one hook: `Sidebar/ProfilePill` (card beside the rail) and `mobile/screens/Home/components/AccountButton` (sheet that follows the finger, `usePullDown`). Both use `src/client/components/global/Account/` (`useAccount`, `AccountFace`, `AccountScene`, `AccountToday`). Data: `GET /api/social/me`, asked for when somebody reaches for the button.
 - Three ways on: Your profile, Settings, Log out. A guest gets "Sign up or log in" and Settings. While the session loads nobody is shown as a guest. Finding people belongs to Social and the command palette, email to Settings → Account.
-- `/settings/<section>` is one page (`src/client/screens/settings`); ids and older `?tab=` links live in its `sections.ts`. Without a section it opens Account. Plan, Family and Claude & AI tools are drawn by `auth-user/client/settings/PlanSettings`.
+- `/settings/<section>` is one page (`src/client/screens/settings`); ids and older `?tab=` links live in its `sections.ts`. Without a section it opens Account. Plan, Family and AI tools are drawn by `auth-user/client/settings/PlanSettings`.
 
 ## Theme Precedence & Portal Encapsulation
 1. Route theme overrides are configured in `routeThemeConfig.ts`. Dark routes (e.g. `/notes`, `/cohort/play`) define dark mode surfaces; the landing page, Home, Explore and Body doubling are always light. Unmapped routes default to light; a saved `undone_theme` preference still overrides that default. Keep `src/app/layout.tsx`'s pre-hydration script and the resolver aligned.

@@ -36,7 +36,10 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
   const [showMore, setShowMore] = useState(false);
   const [cohortId, setCohortId] = useState('');
   const [description, setDescription] = useState('');
-  const [capacity, setCapacity] = useState(String(STUDY_ROOM_LIMITS.CAPACITY_DEFAULT));
+  const [mostSeats, setMostSeats] = useState<number>(STUDY_ROOM_LIMITS.CAPACITY_MAX);
+  /** Null until somebody picks a number: then the room gets what the plan has. */
+  const [chosenSeats, setCapacity] = useState<string | null>(null);
+  const capacity = chosenSeats ?? String(Math.min(STUDY_ROOM_LIMITS.CAPACITY_DEFAULT, mostSeats));
   const [language, setLanguage] = useState('en');
   const [tagsInput, setTagsInput] = useState('');
 
@@ -51,7 +54,9 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
     fetch('/api/studyroom/cohorts')
       .then((res) => (res.ok ? res.json() : { cohorts: [] }))
       .then((data) => {
-        if (!ignore) setCohorts(data.cohorts || []);
+        if (ignore) return;
+        setCohorts(data.cohorts || []);
+        if (data.seats) setMostSeats(data.seats);
       })
       .catch(() => {});
     return () => {
@@ -63,9 +68,9 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
     setErrorMessage(null);
 
     const seats = Number(capacity);
-    if (!Number.isInteger(seats) || seats < STUDY_ROOM_LIMITS.CAPACITY_MIN || seats > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
+    if (!Number.isInteger(seats) || seats < STUDY_ROOM_LIMITS.CAPACITY_MIN || seats > mostSeats) {
       setShowMore(true);
-      setErrorMessage(`Seats must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}.`);
+      setErrorMessage(`Seats must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${mostSeats}.`);
       return;
     }
 
@@ -75,7 +80,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
       scopeKind: cohortId ? ('COHORT' as const) : ('STANDALONE' as const),
       cohortId: cohortId || undefined,
       listing,
-      capacity: seats,
+      capacity: chosenSeats === null ? undefined : seats,
       tags: parseTags(tagsInput),
       language,
       visualPresetId: sceneId,
@@ -214,7 +219,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
                   type="number"
                   inputMode="numeric"
                   min={STUDY_ROOM_LIMITS.CAPACITY_MIN}
-                  max={STUDY_ROOM_LIMITS.CAPACITY_MAX}
+                  max={mostSeats}
                   className={ui.input}
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}

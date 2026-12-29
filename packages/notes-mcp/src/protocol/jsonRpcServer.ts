@@ -5,10 +5,9 @@ import { NotesError } from '../storage/types';
 import type { Workspace } from '../storage/workspace';
 import { isNotesTool, notesToolsFor, runNotesTool } from '../tools/index';
 import { NOTES_INSTRUCTIONS, NOTES_PROMPTS } from './guide';
+import { protocolVersionFor } from './version';
 
 export const SERVER_VERSION = '0.3.0';
-/** Newest first. Tools, resources and prompts look the same in all of them. */
-const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 export interface JsonRpcRequest {
   jsonrpc?: string;
@@ -61,7 +60,7 @@ async function answer(workspace: Workspace, { method, params = {} }: JsonRpcRequ
   switch (method) {
     case 'initialize':
       return {
-        protocolVersion: VERSIONS.includes(String(params.protocolVersion)) ? params.protocolVersion : VERSIONS[0],
+        protocolVersion: protocolVersionFor(params.protocolVersion),
         capabilities: { tools: {}, resources: {}, prompts: {} },
         serverInfo: { name: 'undone', title: 'Undone', version: SERVER_VERSION },
         instructions: [...(notes.read ? [NOTES_INSTRUCTIONS] : []), ...(cohortAdapter?.live ? [LIVE_COHORT_INSTRUCTIONS] : [])].join('\n\n'),

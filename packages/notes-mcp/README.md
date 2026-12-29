@@ -44,7 +44,7 @@ If Windows can't start `npx`, use `"command": "cmd", "args": ["/c", "npx", …]`
 ## Cohorts
 **In the studio (drafts):** `list_cohort_workspaces`, `create_cohort_workspace`, `score_cohort_chunks` and the rest of `COHORT_MCP_TOOLS`. Over HTTP these need `Elite` or `Elite+`.
 
-**Live cohorts** (`LIVE_COHORT_TOOLS`), on every plan that has keys. Make a key in Undone: open the cohort → Manage → Your Claude. Pick what it may do (look, edit, people) and which cohorts it opens. Then:
+**Live cohorts** (`LIVE_COHORT_TOOLS`), on every plan that has keys. Make a key in Undone: open the cohort → Manage → Your AI, and choose your tool: it shows the lines to copy for Claude, Codex, Antigravity, Cursor, VS Code, Gemini CLI, Windsurf, Zed, Cline or any other. Pick what it may do (look, edit, people) and which cohorts it opens. Then:
 
 ```
 claude mcp add --transport http undone https://www.undone.one/api/cohort-builder/mcp --header "Authorization: Bearer undone_mcp_..."

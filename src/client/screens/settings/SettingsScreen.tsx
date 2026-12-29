@@ -36,7 +36,7 @@ const NAV_GROUPS: ReadonlyArray<{ title: string; items: ReadonlyArray<{ id: Sett
     { id: 'account', label: 'Account', icon: UserRound, tint: '#4f5a78' },
     { id: 'plans', label: 'Plan', icon: CreditCard, tint: '#1f2a8f' },
     { id: 'family', label: 'Family', icon: UsersRound, tint: '#b93822' },
-    { id: 'mcp', label: 'Claude & AI tools', icon: Plug, tint: '#a8590c' },
+    { id: 'mcp', label: 'AI tools', icon: Plug, tint: '#a8590c' },
   ] },
   { title: 'Undone', items: [
     { id: 'feed', label: 'Feed & channels', icon: SlidersHorizontal, tint: '#96650a' },
@@ -168,7 +168,7 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
     account: ['Your ', 'account.'],
     plans: ['Your ', 'plan.'],
     family: ['Share it with ', 'family.'],
-    mcp: ['Connect ', 'Claude.'],
+    mcp: ['Connect ', 'your AI.'],
   };
   const [titlePlain, titleItalic] = titleBySection[section];
   const nudgesActive = channels.nudges.app || channels.nudges.push || channels.nudges.email;
@@ -227,7 +227,7 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
                 {section === 'account' && 'How you sign in, how much moves, and your data.'}
                 {section === 'plans' && 'What you have now, and what more there is.'}
                 {section === 'family' && 'One plan for up to six people.'}
-                {section === 'mcp' && 'Let Claude and other AI tools work with your notes and cohorts.'}
+                {section === 'mcp' && 'Let Claude, Codex, Antigravity, Cursor and other AI tools work with your notes and cohorts.'}
               </p>
             </div>
             <Link href="/home" className={`${styles.pill} ${styles.pillSoft} ${styles.home}`}>
