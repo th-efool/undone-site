@@ -8,6 +8,7 @@ import {
   safeHttpUrl,
   type BlockDefinition,
 } from '@undone/canvas/blocks';
+import { flatten, TILE } from '../NotesTiles/tile';
 import { LEARNING_BLOCKS } from './learningBlocks';
 
 function xmlEsc(value: string): string {
@@ -207,10 +208,30 @@ export const captureBlock: BlockDefinition<CaptureBlockProps, React.ReactNode> =
   },
 };
 
+/** A piece of a tile page in this editor, which happens when a lesson adds something to the page. Shown, not edited. */
+export const tileBlock: BlockDefinition<{ tile: unknown; markdown: string }, React.ReactNode> = {
+  type: TILE,
+  label: 'Tile',
+  defaultSize: { w: 300, h: 120 },
+  defaultProps: () => ({ tile: null, markdown: '' }),
+  normalizeProps: (raw) => ({ tile: raw.tile, markdown: typeof raw.markdown === 'string' ? raw.markdown : '' }),
+  render: (ctx) => {
+    const flat = flatten(ctx.object);
+    return (
+      <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: '12px 20px', borderRadius: 20, overflow: 'hidden', whiteSpace: 'pre-wrap', font: '500 16px/1.25 system-ui, sans-serif', background: flat?.fill, color: flat?.color }}>
+        {flat?.lines.join('\n')}
+      </div>
+    );
+  },
+  toMarkdown: (obj) => obj.props.markdown,
+  toThumbnailSvg: (obj) => `<rect x="0" y="0" width="${obj.w}" height="${obj.h}" rx="20" fill="${flatten(obj)?.fill ?? '#fff'}" />`,
+};
+
 export const UNDONE_BLOCK_REGISTRY = createBlockRegistry<React.ReactNode>([
   ...BUILTIN_BLOCKS,
   markdownBlock,
   captureBlock,
+  tileBlock,
   ...LEARNING_BLOCKS,
 ]);
 

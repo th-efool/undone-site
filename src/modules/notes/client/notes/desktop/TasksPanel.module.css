@@ -1,6 +1,6 @@
 .panel {
   display: flex;
-  width: 320px;
+  width: 340px;
   height: 100%;
   flex: none;
   flex-direction: column;
@@ -16,13 +16,13 @@
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 2px;
   height: 60px;
   padding: 0 14px 0 24px;
 }
 
 .head h2 {
-  margin: 0;
+  margin: 0 auto 0 0;
   color: inherit;
   font-family: var(--font-playfair-display), serif;
   font-size: 21px;
@@ -36,11 +36,8 @@
   padding: 0 14px 6px 24px;
 }
 
-.monthName {
+.month span {
   margin-right: auto;
-  padding: 0;
-  border: 0;
-  background: none;
   color: #c9c5bc;
   font-size: 14px;
   font-weight: 500;
@@ -103,8 +100,7 @@
 .lists {
   flex: 1;
   min-height: 0;
-  padding: 4px 16px 24px;
-  border-top: 1px solid rgba(245, 241, 234, 0.07);
+  padding: 0 16px 24px;
   overflow-y: auto;
   scrollbar-color: rgba(245, 241, 234, 0.14) transparent;
   scrollbar-width: thin;
@@ -124,22 +120,73 @@
   list-style: none;
 }
 
-.task {
-  display: flex;
-  align-items: flex-start;
-  border-radius: 12px;
+.lists h3[data-late] {
+  color: #ff8b80;
 }
 
-.task:hover {
+.lists section > p {
+  margin: 0 8px;
+  color: #7d7a73;
+  font-size: 14px;
+}
+
+/* One line that understands days, times and lengths. */
+.add {
+  margin: 0 16px 10px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: rgba(245, 241, 234, 0.07);
+}
+
+.add:focus-within {
+  background: rgba(245, 241, 234, 0.1);
+}
+
+.add input,
+.line input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f5f1ea;
+  font-size: 14px;
+  outline: none;
+  box-shadow: none;
+}
+
+.add input::placeholder {
+  color: #8d8a82;
+}
+
+.add p {
+  margin: -4px 0 0;
+  padding-bottom: 12px;
+  color: #a9d5d1;
+  font-size: 13px;
+}
+
+.task {
+  border-radius: 14px;
+}
+
+.task:hover,
+.task[data-open] {
   background: rgba(245, 241, 234, 0.05);
 }
 
+.line {
+  display: flex;
+  align-items: flex-start;
+}
+
 .check,
-.remove {
+.play {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 40px;
+  width: 38px;
+  height: 42px;
   flex: none;
   padding: 0;
   border: 0;
@@ -148,24 +195,31 @@
 }
 
 .check:hover,
-.remove:hover,
+.play:hover,
 .task[data-done] .check {
   color: #f5f1ea;
 }
 
-.remove {
+.play {
   opacity: 0;
 }
 
-.task:hover .remove,
-.remove:focus-visible {
+.task:hover .play,
+.task[data-open] .play,
+.play:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .play {
+    opacity: 1;
+  }
 }
 
 .title {
   flex: 1;
   min-width: 0;
-  padding: 10px 0;
+  padding: 11px 0;
   border: 0;
   background: none;
   color: inherit;
@@ -178,7 +232,8 @@
 .title small {
   display: block;
   color: #9a978f;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .task[data-done] .title {
@@ -186,45 +241,151 @@
   text-decoration: line-through;
 }
 
-.link {
-  height: 40px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
+.task[data-done] .title small {
+  color: inherit;
+}
+
+.details {
+  padding: 0 12px 12px;
+}
+
+.details p {
+  margin: 0 0 8px;
   color: #9a978f;
   font-size: 13px;
 }
 
-.link:hover {
-  color: #f5f1ea;
+.fields {
+  display: grid;
+  grid-template-columns: 126px 96px 1fr;
+  gap: 6px;
 }
 
-.lists input {
-  flex: 1;
+.fields label {
+  min-width: 0;
+  color: #9a978f;
+  font-size: 12px;
+}
+
+.fields :is(input, select) {
+  display: block;
   width: 100%;
   min-width: 0;
-  height: 40px;
+  height: 34px;
+  margin-top: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(245, 241, 234, 0.08);
+  color: #f5f1ea;
+  color-scheme: dark;
+  font-size: 13px;
+}
+
+.fields input::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 0;
+  opacity: 0.6;
+}
+
+.fields option {
+  background: #1f1f23;
+}
+
+.fields :is(input, select):focus-visible {
+  outline: 2px solid #f5f1ea;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 8px;
+}
+
+.links :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
   padding: 0;
   border: 0;
   background: none;
+  color: #b9b5ac;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.links :is(a, button):hover {
   color: #f5f1ea;
-  font-size: 14px;
-  outline: none;
-  box-shadow: none;
 }
 
-.lists form {
-  margin: 6px 0;
-  padding: 0 12px;
-  border-radius: 12px;
-  background: rgba(245, 241, 234, 0.06);
-}
-
-.lists input::placeholder {
+.more {
+  margin: 8px 8px 6px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: #9a978f;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.panel button:focus-visible {
+.more:hover {
+  color: #f5f1ea;
+}
+
+/* The running timer, in the top bar */
+.focus {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: #17646b;
+  color: #fff;
+}
+
+.focus[data-paused] {
+  background: rgba(245, 241, 234, 0.12);
+}
+
+.focus button {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  min-width: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.focus button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.focus .focusTask {
+  display: flex;
+  gap: 8px;
+  max-width: 240px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.focusTask b {
+  font-variant-numeric: tabular-nums;
+}
+
+.focusTask span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus button:focus-visible,
+.panel :is(button, a):focus-visible {
   outline: 2px solid #f5f1ea;
   outline-offset: -2px;
   box-shadow: none;

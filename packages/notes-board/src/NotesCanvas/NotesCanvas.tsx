@@ -7,6 +7,8 @@ import { CanvasView, type CanvasHandle } from '@undone/canvas/react';
 import { MAX_IMAGE_FILE_BYTES, type CanvasSceneData, type CanvasState } from '../types';
 import { applyIncomingScene, canvasDocToScene, sceneToCanvasDoc, toCompatElements } from './sceneBridge';
 import { UNDONE_BLOCK_REGISTRY, undoneBlockRenderer } from './undoneBlocks';
+import { NotesTiles, type PageLink } from '../NotesTiles/NotesTiles';
+import { hasTiles, isTilePage } from '../NotesTiles/elements';
 import styles from './NotesCanvas.module.css';
 
 interface NotesCanvasProps {
@@ -14,6 +16,10 @@ interface NotesCanvasProps {
   initialScene: CanvasSceneData | null;
   onSceneChange: (scene: CanvasSceneData) => void;
   isReadOnly?: boolean;
+  /** Lessons write to this note, and they draw. A blank one opens in the drawing editor. */
+  forLessons?: boolean;
+  /** What the app gives the page: its name, its tasks, the other notes. */
+  page?: PageLink;
   canvasStatus?: CanvasState;
   collab?: {
     transport: CollabTransport;
@@ -43,6 +49,8 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
   initialScene,
   onSceneChange,
   isReadOnly = false,
+  forLessons = false,
+  page,
   collab,
   incoming,
 }) {
@@ -58,6 +66,9 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
 
+  /** Notes made of tiles, and new ones, open as tiles. Older drawings stay drawings. */
+  const [tiles, setTiles] = useState(() => isTilePage(store.getDoc(), !forLessons));
+
   useEffect(() => {
     return store.subscribe(({ doc, origin }) => {
       if (origin === 'local' || origin === 'history') {
@@ -70,6 +81,7 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
     if (!incoming) return;
     const merged = incoming.merge(toCompatElements(store.getDoc()));
     applyIncomingScene(store, merged, incoming.files);
+    if (merged.length) setTiles(hasTiles(merged) && isTilePage(store.getDoc(), false));
     incoming.done(merged);
   }, [incoming, store]);
 
@@ -201,6 +213,14 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
       },
     });
   }, []);
+
+  if (tiles) {
+    return (
+      <div className={styles.container} data-notes-canvas="tiles">
+        <NotesTiles store={store} noteId={noteId} isReadOnly={isReadOnly} page={page} />
+      </div>
+    );
+  }
 
   return (
     <div

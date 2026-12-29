@@ -1,104 +1,218 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Circle, CircleCheck, Trash2, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, FileText, Play, Trash2, X } from 'lucide-react';
 import { useUnifiedTasks, type UnifiedTask } from '@/src/client/hooks/useUnifiedTasks';
+import { downloadIcs, googleLink, outlookLink } from '../tasks/calendar';
+import { focusTimer, useFocus } from '../tasks/focusTimer';
+import { isPageTask } from '../tasks/pageTasks';
+import { byTime, clockLabel, dateOf, dayFields, dayLabel, fromStored, lengthLabel, lengthOf, readTask, timeFields, whenLabel } from '../tasks/taskTime';
 import ui from './ui.module.css';
 import styles from './TasksPanel.module.css';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const FEW = 3;
+const LENGTHS = [15, 25, 30, 45, 60, 90, 120, 180];
 
-const dateOf = (task: UnifiedTask) => new Date(task.year, task.month, task.day);
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const shortDate = (date: Date) =>
-  date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-
-function dayName(date: Date) {
-  const today = new Date();
-  if (sameDay(date, today)) return 'Today';
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  return sameDay(date, tomorrow) ? 'Tomorrow' : shortDate(date);
-}
+const midnight = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const shortDate = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const inputDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 interface TasksPanelProps {
   onOpenNote: (noteId: string) => void;
   onClose: () => void;
 }
 
+/** One line for everything: what, which day, what time, how long. */
+function QuickAdd({ day, onAdd }: { day: Date; onAdd: (task: Omit<UnifiedTask, 'id' | 'createdAt'>) => void }) {
+  const [draft, setDraft] = useState('');
+  const read = readTask(draft);
+  const date = read.date ?? day;
+  const understood = [(read.date || !sameDay(day, new Date())) && dayLabel(date), read.time && clockLabel(read.time), read.minutes && lengthLabel(read.minutes)].filter(Boolean);
+  return (
+    <form
+      className={styles.add}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!read.title) return;
+        onAdd({ title: read.title, ...dayFields(date), ...timeFields(read.time, read.minutes), category: 'Notes', status: 'pending', color: '#3b82f6', tone: 'blue' });
+        setDraft('');
+      }}
+    >
+      <input
+        data-composite-input=""
+        aria-label="New task"
+        placeholder="Read chapter 7 fri 3pm 45m"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      {draft.trim() && understood.length > 0 && <p aria-live="polite">{understood.join(', ')}</p>}
+    </form>
+  );
+}
+
+function MonthGrid({ day, busy, onPick }: { day: Date | null; busy: (date: Date) => boolean; onPick: (date: Date) => void }) {
+  const [month, setMonth] = useState(() => midnight(day ?? new Date()));
+  const [year, index] = [month.getFullYear(), month.getMonth()];
+  const offset = (new Date(year, index, 1).getDay() + 6) % 7; // Weeks start on Monday.
+  const days = Array.from({ length: new Date(year, index + 1, 0).getDate() }, (_, n) => new Date(year, index, n + 1));
+  return (
+    <>
+      <div className={styles.month}>
+        <span>{month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+        <button type="button" className={ui.iconButton} aria-label="Previous month" onClick={() => setMonth(new Date(year, index - 1, 1))}>
+          <ChevronLeft size={17} />
+        </button>
+        <button type="button" className={ui.iconButton} aria-label="Next month" onClick={() => setMonth(new Date(year, index + 1, 1))}>
+          <ChevronRight size={17} />
+        </button>
+      </div>
+      <div className={styles.days}>
+        {WEEKDAYS.map((name, n) => <span key={n} aria-hidden="true">{name}</span>)}
+        {days.map((date) => (
+          <button
+            key={date.getDate()}
+            type="button"
+            style={date.getDate() === 1 ? { gridColumnStart: offset + 1 } : undefined}
+            aria-label={shortDate(date) + (busy(date) ? ', has tasks' : '')}
+            aria-pressed={Boolean(day && sameDay(date, day))}
+            data-today={sameDay(date, new Date()) || undefined}
+            data-busy={busy(date) || undefined}
+            onClick={() => onPick(date)}
+          >
+            {date.getDate()}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Details({ task, onChange, onRemove, onOpenNote }: { task: UnifiedTask; onChange: (updates: Partial<UnifiedTask>) => void; onRemove: () => void; onOpenNote: (id: string) => void }) {
+  const [time, minutes] = [fromStored(task.timeStr), lengthOf(task)];
+  const fromPage = isPageTask(task);
+  return (
+    <div className={styles.details}>
+      {fromPage ? (
+        <p>Written in a note. Change it there.</p>
+      ) : (
+        <div className={styles.fields}>
+          <label>
+            Day
+            <input
+              type="date"
+              value={inputDate(dateOf(task))}
+              onChange={(event) => {
+                const [y, m, d] = event.target.value.split('-').map(Number);
+                if (y > 1999) onChange({ year: y, month: m - 1, day: d });
+              }}
+            />
+          </label>
+          <label>
+            Time
+            <input type="time" value={time ?? ''} onChange={(event) => onChange(timeFields(event.target.value || null, minutes))} />
+          </label>
+          <label>
+            Length
+            <select value={minutes ?? ''} onChange={(event) => onChange(timeFields(time, Number(event.target.value) || null))}>
+              <option value="">Any</option>
+              {[...new Set([...LENGTHS, ...(minutes ? [minutes] : [])])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{lengthLabel(n)}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      <div className={styles.links}>
+        <a href={googleLink(task)} target="_blank" rel="noopener noreferrer"><CalendarPlus size={15} />Google</a>
+        <a href={outlookLink(task)} target="_blank" rel="noopener noreferrer"><CalendarPlus size={15} />Outlook</a>
+        <button type="button" onClick={() => downloadIcs([task], task.title)}><Download size={15} />Apple, other</button>
+        {task.noteId && <button type="button" onClick={() => onOpenNote(task.noteId!)}><FileText size={15} />Open note</button>}
+        {!fromPage && <button type="button" onClick={onRemove}><Trash2 size={15} />Delete</button>}
+      </div>
+    </div>
+  );
+}
+
 export function TasksPanel({ onOpenNote, onClose }: TasksPanelProps) {
   const { tasks, addTask, updateTask, toggleTask, removeTask } = useUnifiedTasks();
-  const [day, setDay] = useState(() => new Date());
-  const [month, setMonth] = useState(() => new Date(day.getFullYear(), day.getMonth(), 1));
-  const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
+  const [day, setDay] = useState<Date | null>(null);
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [allDone, setAllDone] = useState(false);
+  const [allLate, setAllLate] = useState(false);
+  const focus = useFocus();
 
-  const [year, monthIndex] = [month.getFullYear(), month.getMonth()];
-  const offset = (month.getDay() + 6) % 7; // Weeks start on Monday.
-  const days = Array.from({ length: new Date(year, monthIndex + 1, 0).getDate() }, (_, index) => index + 1);
-  const busy = new Set(
-    tasks
-      .filter((task) => task.year === year && task.month === monthIndex && task.status === 'pending')
-      .map((task) => task.day),
-  );
+  const today = midnight();
+  const sorted = [...tasks].sort(byTime);
+  const left = sorted.filter((task) => task.status === 'pending');
+  const groups: { name: string; tasks: UnifiedTask[]; late?: boolean }[] = [];
+  if (day) groups.push({ name: dayLabel(day), tasks: sorted.filter((task) => sameDay(dateOf(task), day)) });
+  else {
+    groups.push({ name: 'Today', tasks: left.filter((task) => sameDay(dateOf(task), today)) });
+    // Newest first and only a few: what was left lying for months should not bury today.
+    const late = left.filter((task) => dateOf(task) < today).reverse();
+    if (late.length) groups.push({ name: 'Late', tasks: late, late: true });
+    for (const task of left.filter((one) => dateOf(one) > today)) {
+      const name = dayLabel(dateOf(task));
+      const last = groups[groups.length - 1];
+      if (last.name === name) last.tasks.push(task);
+      else groups.push({ name, tasks: [task] });
+    }
+  }
+  const finished = day ? [] : sorted.filter((task) => task.status === 'completed').reverse();
+  const coming = left.filter((task) => dateOf(task) >= today);
 
-  const onDay = tasks.filter((task) => sameDay(dateOf(task), day));
-  const others = tasks
-    .filter((task) => task.status === 'pending' && !sameDay(dateOf(task), day))
-    .sort((a, b) => dateOf(a).getTime() - dateOf(b).getTime());
-
-  const pick = (date: Date) => {
-    setDay(date);
-    setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-  };
-
-  const row = (task: UnifiedTask, withDate: boolean) => {
+  const row = (task: UnifiedTask, withDate = false) => {
     const done = task.status === 'completed';
+    const small = [withDate && dayLabel(dateOf(task)), whenLabel(task), task.rounds && `${task.rounds} focus round${task.rounds > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    const active = focus?.taskId === task.id;
     return (
-      <li key={task.id} className={styles.task} data-done={done || undefined}>
-        <button
-          type="button"
-          className={styles.check}
-          aria-label={`Mark “${task.title}” as ${done ? 'not done' : 'done'}`}
-          aria-pressed={done}
-          onClick={() => toggleTask(task.id)}
-        >
-          {done ? <CircleCheck size={19} /> : <Circle size={19} />}
-        </button>
-        {editing === task.id ? (
-          <input
-            autoFocus
-            data-composite-input=""
-            aria-label="Task"
-            defaultValue={task.title}
-            onBlur={(event) => {
-              const title = event.target.value.trim();
-              if (title && title !== task.title) updateTask(task.id, { title });
-              setEditing(null);
+      <li key={task.id} className={styles.task} data-done={done || undefined} data-open={open === task.id || undefined}>
+        <div className={styles.line}>
+          <button type="button" className={styles.check} aria-label={`Mark “${task.title}” as ${done ? 'not done' : 'done'}`} aria-pressed={done} onClick={() => toggleTask(task.id)}>
+            {done ? <CircleCheck size={19} /> : <Circle size={19} />}
+          </button>
+          {open === task.id && !isPageTask(task) ? (
+            <input
+              data-composite-input=""
+              aria-label="Task"
+              defaultValue={task.title}
+              onBlur={(event) => {
+                const title = event.target.value.trim();
+                if (title && title !== task.title) updateTask(task.id, { title });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') event.currentTarget.value = task.title;
+                if (event.key === 'Enter' || event.key === 'Escape') {
+                  event.currentTarget.blur();
+                  setOpen(null);
+                }
+              }}
+            />
+          ) : (
+            <button type="button" className={styles.title} aria-expanded={open === task.id} onClick={() => setOpen(open === task.id ? null : task.id)}>
+              {task.title}
+              {small && <small>{small}</small>}
+            </button>
+          )}
+          {!done && !active && (
+            <button type="button" className={styles.play} aria-label={`Start a timer for “${task.title}”`} title={`Focus for ${lengthLabel(lengthOf(task) ?? 25)}`} onClick={() => focusTimer.start(task)}>
+              <Play size={15} />
+            </button>
+          )}
+        </div>
+        {open === task.id && (
+          <Details
+            task={task}
+            onChange={(updates) => updateTask(task.id, updates)}
+            onRemove={() => {
+              if (active) focusTimer.stop();
+              removeTask(task.id);
+              setOpen(null);
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') event.currentTarget.value = task.title;
-              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-            }}
+            onOpenNote={onOpenNote}
           />
-        ) : (
-          <button type="button" className={styles.title} title="Edit" onClick={() => setEditing(task.id)}>
-            {task.title}
-            {withDate && <small>{shortDate(dateOf(task))}</small>}
-          </button>
         )}
-        {task.noteId && (
-          <button type="button" className={styles.link} onClick={() => onOpenNote(task.noteId as string)}>
-            Open note
-          </button>
-        )}
-        <button
-          type="button"
-          className={styles.remove}
-          aria-label={`Delete “${task.title}”`}
-          onClick={() => removeTask(task.id)}
-        >
-          <Trash2 size={15} />
-        </button>
       </li>
     );
   };
@@ -107,97 +221,47 @@ export function TasksPanel({ onOpenNote, onClose }: TasksPanelProps) {
     <aside className={styles.panel} aria-label="Tasks">
       <header className={styles.head}>
         <h2>Tasks</h2>
+        {coming.length > 0 && (
+          <button type="button" className={ui.iconButton} aria-label="Save all coming tasks as a calendar file" title="All coming tasks as a calendar file" onClick={() => downloadIcs(coming, 'Undone tasks')}>
+            <CalendarPlus size={17} />
+          </button>
+        )}
+        <button
+          type="button"
+          className={ui.iconButton}
+          aria-label="Month"
+          title="Month"
+          aria-pressed={monthOpen}
+          onClick={() => {
+            setMonthOpen(!monthOpen);
+            setDay(null);
+          }}
+        >
+          <CalendarDays size={17} />
+        </button>
         <button type="button" className={ui.iconButton} aria-label="Close tasks" onClick={onClose}>
           <X size={18} />
         </button>
       </header>
 
-      <div className={styles.month}>
-        <button
-          type="button"
-          className={styles.monthName}
-          title="Go to today"
-          onClick={() => pick(new Date())}
-        >
-          {month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-        </button>
-        <button
-          type="button"
-          className={ui.iconButton}
-          aria-label="Previous month"
-          onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
-        >
-          <ChevronLeft size={17} />
-        </button>
-        <button
-          type="button"
-          className={ui.iconButton}
-          aria-label="Next month"
-          onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
-        >
-          <ChevronRight size={17} />
-        </button>
-      </div>
-
-      <div className={styles.days}>
-        {WEEKDAYS.map((name, index) => (
-          <span key={index} aria-hidden="true">
-            {name}
-          </span>
-        ))}
-        {days.map((number) => {
-          const date = new Date(year, monthIndex, number);
-          return (
-            <button
-              key={number}
-              type="button"
-              style={number === 1 ? { gridColumnStart: offset + 1 } : undefined}
-              aria-label={shortDate(date) + (busy.has(number) ? ', has tasks' : '')}
-              aria-pressed={sameDay(date, day)}
-              data-today={sameDay(date, new Date()) || undefined}
-              data-busy={busy.has(number) || undefined}
-              onClick={() => pick(date)}
-            >
-              {number}
-            </button>
-          );
-        })}
-      </div>
+      <QuickAdd day={day ?? today} onAdd={addTask} />
+      {monthOpen && <MonthGrid day={day} busy={(date) => left.some((task) => sameDay(dateOf(task), date))} onPick={(date) => setDay(day && sameDay(day, date) ? null : date)} />}
 
       <div className={styles.lists}>
-        <h3>{dayName(day)}</h3>
-        <ul>{onDay.map((task) => row(task, false))}</ul>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const title = draft.trim();
-            if (!title) return;
-            addTask({
-              title,
-              year: day.getFullYear(),
-              month: day.getMonth(),
-              day: day.getDate(),
-              category: 'Notes',
-              status: 'pending',
-              color: '#3b82f6',
-              tone: 'blue',
-            });
-            setDraft('');
-          }}
-        >
-          <input
-            data-composite-input=""
-            aria-label="New task"
-            placeholder="Add a task"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </form>
-        {others.length > 0 && (
-          <>
-            <h3>Other days</h3>
-            <ul>{others.map((task) => row(task, true))}</ul>
-          </>
+        {groups.map((group) => (
+          <section key={group.name}>
+            <h3 data-late={group.late || undefined}>{group.name}</h3>
+            {group.tasks.length ? <ul>{(group.late && !allLate ? group.tasks.slice(0, FEW) : group.tasks).map((task) => row(task, group.late))}</ul> : <p>Nothing planned</p>}
+            {group.late && group.tasks.length > FEW && (
+              <button type="button" className={styles.more} aria-expanded={allLate} onClick={() => setAllLate(!allLate)}>{allLate ? 'Show less' : `${group.tasks.length - FEW} more`}</button>
+            )}
+          </section>
+        ))}
+        {finished.length > 0 && (
+          <section>
+            <button type="button" className={styles.more} aria-expanded={allDone} onClick={() => setAllDone(!allDone)}>Done, {finished.length}</button>
+            {allDone && <ul>{finished.slice(0, 50).map((task) => row(task, true))}</ul>}
+          </section>
         )}
       </div>
     </aside>

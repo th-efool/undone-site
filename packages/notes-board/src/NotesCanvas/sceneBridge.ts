@@ -9,6 +9,7 @@ import {
 } from '@undone/canvas/core';
 import { fromExcalidraw } from '@undone/canvas/import-excalidraw';
 import type { CanvasSceneData } from '../types';
+import { hasTiles, readElements, tileElements } from '../NotesTiles/elements';
 
 const FONT_TO_EXCALIDRAW: Record<string, number> = {
   hand: 1,
@@ -31,6 +32,14 @@ function rehydrateAssetsFromFiles(doc: CanvasDoc, files?: Record<string, unknown
   return changed ? { ...doc, assets } : doc;
 }
 
+/** Tiles come back as tiles, everything else as the drawing it is. */
+function elementsToDoc(elements: readonly unknown[], appState: Record<string, unknown>, files: Record<string, unknown>): CanvasDoc {
+  if (!hasTiles(elements)) return fromExcalidraw({ elements, appState, files }).doc;
+  const { objects, assets, rest } = readElements(elements, files);
+  const { doc } = fromExcalidraw({ elements: rest, appState, files });
+  return { ...doc, objects: { ...doc.objects, ...objects }, assets: { ...doc.assets, ...assets } };
+}
+
 export function sceneToCanvasDoc(scene: CanvasSceneData | null): CanvasDoc {
   if (!scene) return emptyDoc({ background: '#000000' });
 
@@ -47,11 +56,8 @@ export function sceneToCanvasDoc(scene: CanvasSceneData | null): CanvasDoc {
     }
   }
 
-  const { doc } = fromExcalidraw({
-    elements: Array.isArray(scene.elements) ? scene.elements : [],
-    appState: scene.appState ?? {},
-    files: scene.files ?? {},
-  });
+  const elements = Array.isArray(scene.elements) ? scene.elements : [];
+  const doc = elementsToDoc(elements, scene.appState ?? {}, scene.files ?? {});
 
   if (!doc.page.background || doc.page.background === '#ffffff') {
     return { ...doc, page: { ...doc.page, background: '#000000' } };
@@ -63,6 +69,11 @@ export function toCompatElements(doc: CanvasDoc): Array<Record<string, unknown>>
   const out: Array<Record<string, unknown>> = [];
 
   for (const obj of Object.values(doc.objects)) {
+    const tile = tileElements(obj);
+    if (tile) {
+      out.push(...tile);
+      continue;
+    }
     const customData = obj.meta?.customData as Record<string, unknown> | undefined;
     const groupIds = Array.isArray(obj.meta?.groupIds) ? obj.meta.groupIds : [];
     const link = typeof obj.meta?.link === 'string' ? obj.meta.link : null;
@@ -200,15 +211,15 @@ export function applyIncomingScene(
   files: Record<string, unknown>,
 ): void {
   const current = store.getDoc();
-  const { doc: incomingDoc } = fromExcalidraw({
-    elements: mergedElements,
-    appState: {
+  const incomingDoc = elementsToDoc(
+    mergedElements,
+    {
       viewBackgroundColor: current.page.background,
       gridSize: current.page.grid.size,
       gridModeEnabled: current.page.grid.mode !== 'none',
     },
     files,
-  });
+  );
 
   const ops: Op[] = [];
   for (const asset of Object.values(incomingDoc.assets)) {
@@ -218,7 +229,7 @@ export function applyIncomingScene(
     ops.push({ op: 'put', object: obj });
   }
   for (const existing of Object.values(current.objects)) {
-    if (!incomingDoc.objects[existing.id] && existing.type !== 'block') {
+    if (!incomingDoc.objects[existing.id] && (existing.type !== 'block' || tileElements(existing))) {
       ops.push({ op: 'remove', id: existing.id });
     }
   }

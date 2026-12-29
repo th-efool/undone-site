@@ -58,9 +58,22 @@ const commonOptions = {
   sourcemap: enableSourcemap,
 };
 
-// 1. Bundle canvas (only imports NotesCanvas, which imports @excalidraw/excalidraw)
+/** Every browser we support reads WOFF2, so the older copies of the maths fonts stay out. */
+const woff2Only = {
+  name: 'woff2-only',
+  setup(build) {
+    build.onLoad({ filter: /katex\.min\.css$/ }, async ({ path: file }) => ({
+      loader: 'css',
+      resolveDir: path.dirname(file),
+      contents: (await fs.promises.readFile(file, 'utf8')).replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, ''),
+    }));
+  },
+};
+
+// 1. Bundle canvas (drawings and tiles)
 await esbuild.build({
   ...commonOptions,
+  plugins: [woff2Only],
   entryPoints: ['src/canvas.ts'],
   outfile: 'dist/canvas.js',
 });

@@ -132,7 +132,7 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
 
       {openedNote && (
         <div key={openedNote.id} className={clsx(styles.layer, styles.slideIn)}>
-          <CanvasScreen notes={notes} note={openedNote} onBack={back} onOptions={() => setOptionsFor(openedNote.id)} />
+          <CanvasScreen notes={notes} note={openedNote} onBack={back} onOptions={() => setOptionsFor(openedNote.id)} onOpenNote={openNote} />
         </div>
       )}
 

@@ -1,0 +1,135 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+import { tasksStorageAdapter, type UnifiedTask } from '@/src/client/repositories/tasksStorageAdapter';
+import { pomodoroStorageAdapter } from '@/src/client/repositories/pomodoroStorageAdapter';
+import { lengthOf } from './taskTime';
+
+/** One timer for the whole app. It keeps the moment it ends, so a closed or sleeping tab loses no time. */
+export interface Focus {
+  taskId: string;
+  title: string;
+  total: number;
+  /** When it ends, or null while paused. */
+  endsAt: number | null;
+  /** Milliseconds left while paused. */
+  left: number;
+}
+
+const KEY = 'undone_focus_timer_v1';
+const listeners = new Set<() => void>();
+let current: Focus | null | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let sound: AudioContext | null = null;
+
+const stored = (): Focus | null => {
+  try {
+    const value = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Focus | null;
+    return value && typeof value.taskId === 'string' && Number.isFinite(value.left) ? value : null;
+  } catch {
+    return null;
+  }
+};
+const read = () => (current === undefined ? (current = stored()) : current);
+
+function set(next: Focus | null) {
+  current = next;
+  try {
+    if (next) localStorage.setItem(KEY, JSON.stringify(next));
+    else localStorage.removeItem(KEY);
+  } catch { /* It then lasts as long as this tab. */ }
+  plan();
+  listeners.forEach((tell) => tell());
+}
+
+export const leftOf = (focus: Focus, now = Date.now()) => Math.max(0, focus.endsAt === null ? focus.left : focus.endsAt - now);
+
+function plan() {
+  clearTimeout(timer);
+  const focus = read();
+  if (focus?.endsAt) timer = setTimeout(finish, Math.min(leftOf(focus), 2 ** 31 - 1));
+}
+
+function finish() {
+  const focus = read();
+  if (!focus?.endsAt) return;
+  if (leftOf(focus) > 250) return plan();
+  // Another tab may have counted it already.
+  const first = stored()?.endsAt === focus.endsAt;
+  set(null);
+  if (!first) return;
+  const task = tasksStorageAdapter.getTasks().find(({ id }) => id === focus.taskId);
+  if (task) tasksStorageAdapter.updateTask(task.id, { rounds: (task.rounds ?? 0) + 1 });
+  pomodoroStorageAdapter.incrementPhaseStreak('focus');
+  if (pomodoroStorageAdapter.getPomodoroData().settings.chimeEnabled) chime();
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification('Time is up', { body: focus.title });
+    } catch { /* Phones only allow this from a service worker. */ }
+  }
+}
+
+function chime() {
+  if (!sound) return;
+  [660, 880].forEach((pitch, n) => {
+    const at = sound!.currentTime + n * 0.22;
+    const [tone, volume] = [sound!.createOscillator(), sound!.createGain()];
+    tone.frequency.value = pitch;
+    volume.gain.setValueAtTime(0.0001, at);
+    volume.gain.exponentialRampToValueAtTime(0.18, at + 0.02);
+    volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+    tone.connect(volume).connect(sound!.destination);
+    tone.start(at);
+    tone.stop(at + 0.75);
+  });
+}
+
+export const focusTimer = {
+  /** The length of the task, or a focus round as set in the study rooms. */
+  start(task: UnifiedTask) {
+    const minutes = lengthOf(task) ?? pomodoroStorageAdapter.getPomodoroData().settings.focusMinutes;
+    const total = minutes * 60_000;
+    // Browsers only allow sound and notifications that a press asked for.
+    try {
+      sound ??= new AudioContext();
+      void sound.resume();
+    } catch { /* No sound then. */ }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission();
+    set({ taskId: task.id, title: task.title, total, endsAt: Date.now() + total, left: total });
+  },
+  toggle() {
+    const focus = read();
+    if (!focus) return;
+    const left = leftOf(focus);
+    set({ ...focus, left, endsAt: focus.endsAt === null ? Date.now() + left : null });
+  },
+  stop: () => set(null),
+};
+
+const subscribe = (tell: () => void) => {
+  if (!listeners.size) plan();
+  listeners.add(tell);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== KEY) return;
+    current = stored();
+    plan();
+    tell();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(tell);
+    window.removeEventListener('storage', onStorage);
+  };
+};
+
+export const useFocus = () => useSyncExternalStore(subscribe, read, () => null);
+
+const everySecond = (tell: () => void) => {
+  const ticking = setInterval(tell, 250);
+  return () => clearInterval(ticking);
+};
+/** `24:59`, counting down. */
+export function useCountdown(focus: Focus): string {
+  const seconds = useSyncExternalStore(everySecond, () => Math.ceil(leftOf(focus) / 1000), () => Math.ceil(focus.left / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

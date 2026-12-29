@@ -1,0 +1,2582 @@
+/**
+ * The page where things are put side by side. Two things pushed together become one shape, and that is the link.
+ * Draws straight into the DOM, keeps its content in a canvas store (undo, sync, sharing), and knows nothing of React.
+ */
+import type { CanvasObject, CanvasStore, Op } from '@undone/canvas/core';
+import { download, groupsToMarkdown, inkSvg, mathHtml, printPage, toHtml, toPicture, withMaths, type Box } from './exporting';
+import { icon, type IconName } from './icons';
+import { sumBefore } from './maths';
+import { clean, escapeHtml as esc, fromMarkdown, inline, isTitle, linesOf, markedLines, toDom } from './richtext';
+import { cellValue, isNumber, readTable, sortRows, toCsv } from './sheet';
+import { cardsIn, daysUntil, isDue, remember, type Grade, type StudyCard } from './study';
+import { HUES, HUE_NAMES, INK, readTile, textOn, tileTitle, tileWords, writeTile, type Side, type Tile } from './tile';
+import { dueIn, stamp, stampAll } from './when';
+
+/** A task on the page that has a day, for the app's own task list. */
+export interface PageTask { title: string; year: number; month: number; day: number; time: string | null; minutes: number | null; done: boolean }
+/** Another page that Find may look in. */
+export interface OtherPage { id: string; name: string; tiles: Tile[] }
+
+export interface TilesOptions {
+  store: CanvasStore;
+  noteId: string;
+  name: () => string;
+  readOnly?: boolean;
+  onTasks?: (tasks: PageTask[]) => void;
+  /** Reads the words in a picture, on this device. */
+  readPicture?: (dataUrl: string) => Promise<string>;
+  otherPages?: () => Promise<OtherPage[]>;
+  openPage?: (id: string) => void;
+}
+export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean>) => void }
+
+type Live = HTMLElement;
+interface MenuItem { icon?: IconName; label: string; hint?: string; danger?: boolean; words?: string; run: () => void }
+type Menu = (MenuItem | '-')[];
+
+const MAX_BYTES = 5 * 1024 * 1024 - 1024;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `t${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
+const overlaps = (a: Box, b: Box, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+const OPPOSITE: Record<Side, Side> = { r: 'l', l: 'r', t: 'b', b: 't' };
+const STOP = new Set('about after again also because been before being between both could does each from have into just like more most much must need only other over same should some such than that their them then there these they this those through very want were what when where which while will with would your'.split(' '));
+const stem = (word: string) => word.toLowerCase().replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, '');
+const keywords = (text: string) => [...(text.match(/[\p{L}\d]{4,}/gu) ?? [])].filter((w) => !STOP.has(w.toLowerCase())).map(stem).filter((w) => w.length > 2);
+
+/** A task or a card, with its day shown as a chip. */
+const rich = (text: string) => withMaths(inline(text));
+function chip(text: string): string {
+  const due = dueIn(text);
+  return due ? `${rich(text.replace(due.raw, '').replace(/\s+/g, ' ').trim())} <span class="ut-due${due.late ? ' late' : ''}">${esc(due.label)}</span>` : rich(text);
+}
+
+const PAGE = `
+<div class="ut-stage" data-el="stage"><div class="ut-world" data-el="world"></div></div><svg class="ut-inkl" data-el="ink"></svg>
+<div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
+<div class="ut-pill ut-tools" data-el="tools"></div>
+<div class="ut-pill ut-dock" data-el="dock"></div>
+<div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out">${icon('minus', 16)}</button><button data-z="fit">See all</button><button data-z="in" aria-label="Zoom in">${icon('plus', 16)}</button></div>
+<div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
+<button class="ut-plus" data-el="right" aria-label="Add a joined note to the right" title="Add beside">${icon('plus', 15)}</button><button class="ut-plus" data-el="below" aria-label="Add a joined note below" title="Add below">${icon('plus', 15)}</button>
+<div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-fly ut-card" data-el="fly"></div>
+<div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
+<div class="ut-over ut-read" data-el="read"><button class="ut-x" aria-label="Close">${icon('close')}</button><div class="ut-page" data-el="page"></div></div>
+<div class="ut-over ut-study" data-el="study"><button class="ut-x" aria-label="Close">${icon('close')}</button><section data-el="card"></section></div>
+<div class="ut-mx" data-el="mx"><div><input data-el="mi" placeholder="Type it like x^2/2" aria-label="Formula" autocomplete="off" spellcheck="false"><button class="done">Done</button></div><div class="ut-mk" data-el="mk"></div></div>
+<div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
+
+export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandle {
+  const { store, readOnly = false } = options;
+  root.classList.add('ut');
+  root.innerHTML = PAGE;
+  const at = Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-el]')].map((el) => [el.dataset.el!, el])) as Record<string, HTMLElement>;
+  const query = at.q as HTMLInputElement;
+  const formula = at.mi as HTMLInputElement;
+  const off = new AbortController();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each listener names the event it gets.
+  const listen = (target: EventTarget, type: string, run: (event: any) => void, extra: AddEventListenerOptions = {}) =>
+    target.addEventListener(type, run, { signal: off.signal, ...extra });
+  const W = () => root.clientWidth;
+  const H = () => root.clientHeight;
+  const local = (e: { clientX: number; clientY: number }): [number, number] => {
+    const box = root.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  const inPage = (rect: DOMRect): Box => {
+    const box = root.getBoundingClientRect();
+    return { x: rect.left - box.left, y: rect.top - box.top, w: rect.width, h: rect.height };
+  };
+
+  /* ---------- what is on the page ---------- */
+  let items: Tile[] = [];
+  let hue = 0;
+  let selected = new Set<string>();
+  const saved = new Map<string, string>();
+  const boxes = new Map<string, Box>();
+  const tileEls = new Map<string, HTMLElement>();
+  const drawnAs = new Map<string, string>();
+  const fitted = new Map<string, string>();
+  /** The element being typed in, if any. */
+  let live: Live | null = null;
+  let captionFor: string | null = null;
+  let reading: string | null = null;
+  let cell: { id: string; r: number; c: number } | null = null;
+  let drawing: { strokes: [number, number][][] } | null = null;
+  let mathsAt: { span: HTMLElement; doc: HTMLElement; update: () => void } | null = null;
+  let applying = false;
+  /** Ticks from the app's task list that came while somebody was typing. */
+  let waiting: ReadonlyMap<string, boolean> | null = null;
+  const get = (id: string) => items.find((i) => i.id === id);
+  const only = () => (selected.size === 1 ? get([...selected][0]) : undefined);
+  const picture = (tile: Tile) => (tile.f ? (store.getDoc().assets[tile.f]?.dataUrl ?? '') : '');
+
+  const viewKey = `undone_notes_view:${options.noteId}`;
+  let view = { x: 60, y: 70, z: 1 };
+  let hadView = false;
+  try {
+    const kept = JSON.parse(localStorage.getItem(viewKey) ?? 'null');
+    if (kept && [kept.x, kept.y, kept.z].every(Number.isFinite) && kept.z >= 0.08 && kept.z <= 2.5) {
+      view = kept;
+      hadView = true;
+    }
+  } catch { /* Private windows may refuse; the page then opens showing everything. */ }
+  let viewTimer = 0;
+  const keepView = () => {
+    clearTimeout(viewTimer);
+    viewTimer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(viewKey, JSON.stringify(view));
+      } catch { /* Same as above. */ }
+    }, 300);
+  };
+
+  const written = (tile: Tile): CanvasObject =>
+    writeTile(tile, boxes.get(tile.id) ?? { w: tile.w, h: 100 }, tile.f ? store.getDoc().assets[tile.f]?.mime : undefined);
+
+  function load() {
+    const typing = live ? own(live) : undefined;
+    items = Object.values(store.getDoc().objects).flatMap((object) => readTile(object) ?? []);
+    if (typing) items = [...items.filter((i) => i.id !== typing.id), typing];
+    items.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    selected = new Set([...selected].filter(get));
+    render();
+    saved.clear();
+    for (const tile of items) if (tile !== typing) saved.set(tile.id, JSON.stringify(written(tile)));
+  }
+
+  /** One step to undo. `skip` is for what the page finds out by itself. */
+  function commit(history: 'push' | 'merge' | 'skip' = 'push') {
+    render();
+    if (readOnly) return;
+    const ops: Op[] = [];
+    const left = new Set(saved.keys());
+    for (const tile of items) {
+      left.delete(tile.id);
+      if (tile.k === 'text' && !tileWords(tile).trim() && live && own(live) === tile) continue; // Nothing written yet.
+      const object = written(tile);
+      const text = JSON.stringify(object);
+      if (saved.get(tile.id) === text) continue;
+      saved.set(tile.id, text);
+      ops.push({ op: 'put', object });
+    }
+    for (const id of left) {
+      saved.delete(id);
+      ops.push({ op: 'remove', id });
+    }
+    const used = new Set(items.map((i) => i.f));
+    for (const id of Object.keys(store.getDoc().assets)) if (!used.has(id)) ops.push({ op: 'removeAsset', id } as Op);
+    if (ops.length) {
+      applying = true;
+      try {
+        store.apply(ops, { history });
+      } finally {
+        applying = false;
+      }
+    }
+    if (waiting && !live) {
+      const ticks = waiting;
+      waiting = null;
+      setTasksDone(ticks);
+    }
+    tellTasks();
+    void readPictures();
+  }
+  const undo = () => store.undo();
+  const redo = () => store.redo();
+
+  /* ---------- groups and looks ---------- */
+  const kids = (id: string) => items.filter((i) => i.p?.id === id);
+  const beside = (tile: Tile) => [...(tile.p ? [get(tile.p.id)] : []), ...kids(tile.id)].filter((i): i is Tile => Boolean(i));
+  function group(tile: Tile): Tile[] {
+    const seen = new Set([tile]);
+    const queue = [tile];
+    while (queue.length) for (const next of beside(queue.pop()!)) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+    return [...seen];
+  }
+  const rootOf = (tile: Tile) => {
+    let top = tile;
+    for (let n = 0; top.p && get(top.p.id) && n < 999; n += 1) top = get(top.p.id)!;
+    return top;
+  };
+  /** Long and busy things get the pale tone; neighbours never share one. Nobody has to pick. */
+  function dress(tile: Tile) {
+    const pale = tile.k === 'table' || tile.k === 'board' || tile.k === 'draw' || (tile.k === 'text' && tileWords(tile).length > 90);
+    const allowed = pale ? [2] : [1, 2, 0];
+    const used = beside(tile).map((i) => i.tone);
+    if (allowed.includes(tile.tone) && !used.includes(tile.tone)) return;
+    tile.tone = allowed.find((tone) => !used.includes(tone)) ?? allowed[0];
+  }
+
+  /* ---------- drawing ---------- */
+  function body(tile: Tile): string {
+    const strip = () => `<div class="ut-strip ut-fld" data-f="title" data-ph="Name it">${esc(tile.title)}</div>`;
+    switch (tile.k) {
+      case 'text': {
+        const html = withMaths(tile.html || '<div><br></div>').replace(/@\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?: \d{1,2}(?::\d\d)?[ap]m)?(?: \d+h(?:\d+m)?| \d+m)?/g, '<span class="ut-due">$&</span>');
+        return `<div class="ut-doc${isTitle(linesOf(tile.html ?? '')[0] ?? '') ? ' titled' : ''}" data-ph="Write, or press / for more">${html}</div>`;
+      }
+      case 'image':
+      case 'draw': {
+        const height = tile.w / tile.ar!;
+        const drawn = tile.ink?.length ? inkSvg(tile.ink, `0 0 ${tile.iw} ${tile.iw! / tile.ar!}`, tile.k === 'draw' ? 4 : (4 * tile.iw!) / tile.w) : '';
+        return `<div class="ut-pic" style="height:${height}px${tile.k === 'draw' ? ';background:var(--bg)' : ''}">${tile.k === 'image' ? `<img src="${esc(picture(tile))}" alt="${esc(tile.cap)}">` : ''}${drawn}</div>${tile.cap || captionFor === tile.id ? `<div class="ut-cap ut-fld" data-f="cap" data-ph="Say what it is">${rich(tile.cap ?? '')}</div>` : ''}`;
+      }
+      case 'link':
+        return `<div class="ut-linkb"><b class="ut-fld" data-f="cap">${esc(tile.cap)}</b><span>${esc(tile.host)}</span></div>`;
+      case 'file':
+        return `<div class="ut-linkb"><b class="ut-fld" data-f="cap">${esc(tile.cap)}</b><span>${esc(tile.name)}, ${tile.size! > 1e6 ? `${(tile.size! / 1e6).toFixed(1)} MB` : `${Math.ceil(tile.size! / 1e3)} KB`}</span></div>`;
+      case 'table': {
+        const rows = tile.rows!;
+        const numeric = rows[0].map((_, x) => {
+          const values = rows.slice(1).map((__, y) => cellValue(rows, y + 1, x)).filter(Boolean);
+          return values.length > 0 && values.every(isNumber);
+        });
+        return `${strip()}<div class="ut-tw"><table>${rows.map((row, y) => `<tr>${row.map((raw, x) => `<td class="ut-fld${numeric[x] ? ' n' : ''}" data-r="${y}" data-c="${x}"${raw[0] === '=' ? ` title="${esc(raw)}"` : ''}>${rich(cellValue(rows, y, x))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+      }
+      case 'board':
+        return `${strip()}<div class="ut-cols">${tile.cols!.map((col, x) => `<div class="ut-col${x && x === tile.cols!.length - 1 ? ' last' : ''}" data-col="${x}"><div class="ut-ct ut-fld" data-ct="${x}" data-ph="Column">${esc(col.n)}</div><div class="ut-cards">${col.cards.map((card, n) => `<div class="ut-card ut-fld" data-col="${x}" data-n="${n}">${chip(card)}</div>`).join('')}</div>${readOnly ? '' : `<button class="ut-add" data-add="${x}">+ Add</button>`}</div>`).join('')}</div>`;
+    }
+  }
+  function paint(el: HTMLElement, tile: Tile) {
+    el.style.setProperty('--bg', HUES[tile.hue][tile.tone]);
+    el.style.setProperty('--fg', textOn(tile.hue, tile.tone));
+    el.style.setProperty('--deep', HUES[tile.hue][0]);
+  }
+
+  function render() {
+    const here = new Set<string>();
+    for (const tile of items) {
+      here.add(tile.id);
+      let el = tileEls.get(tile.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.dataset.id = tile.id;
+        tileEls.set(tile.id, el);
+        at.world.append(el);
+      }
+      el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}`;
+      paint(el, tile);
+      el.style.width = tile.k === 'table' || tile.k === 'board' ? 'max-content' : `${tile.w}px`;
+      const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.cols, tile.ink, tile.w, tile.f, captionFor === tile.id, Boolean(picture(tile))]);
+      if (drawnAs.get(tile.id) !== key && !(live && el.contains(live))) {
+        drawnAs.set(tile.id, key);
+        fitted.delete(tile.id);
+        el.innerHTML = `${body(tile)}<div class="ut-poster"></div>`;
+        const long = el.querySelector('.ut-doc,.ut-tw');
+        if (long && long.scrollHeight > long.clientHeight + 4) long.insertAdjacentHTML('afterend', '<button class="ut-more" data-act="open">Read it all</button>');
+      }
+    }
+    for (const [id, el] of tileEls) {
+      if (here.has(id)) continue;
+      el.remove();
+      for (const map of [tileEls, drawnAs, fitted, boxes] as Map<string, unknown>[]) map.delete(id);
+      selected.delete(id);
+    }
+    at.hello.style.display = items.length || readOnly ? 'none' : 'flex';
+    at.zoom.style.display = items.length ? 'flex' : 'none';
+    layout();
+    showView();
+    tools();
+  }
+
+  /** Children sit against their parent, pushed along when somebody is already there. */
+  function layout() {
+    for (const tile of items) {
+      const el = tileEls.get(tile.id)!;
+      boxes.set(tile.id, { x: tile.x, y: tile.y, w: el.offsetWidth, h: el.offsetHeight });
+    }
+    for (const top of items) {
+      if (top.p && !get(top.p.id)) top.p = null;
+      if (top.p) continue;
+      const done = [boxes.get(top.id)!];
+      const queue = [top];
+      while (queue.length) {
+        const parent = queue.shift()!;
+        const A = boxes.get(parent.id)!;
+        for (const child of kids(parent.id)) {
+          const B = boxes.get(child.id)!;
+          const { s, o } = child.p!;
+          if (s === 'r' || s === 'l') {
+            B.x = s === 'r' ? A.x + A.w : A.x - B.w;
+            B.y = A.y + Math.max(24 - B.h, Math.min(o, A.h - 24));
+          } else {
+            B.y = s === 'b' ? A.y + A.h : A.y - B.h;
+            B.x = A.x + Math.max(24 - B.w, Math.min(o, A.w - 24));
+          }
+          for (let n = 0; n < 60; n += 1) {
+            const other = done.find((d) => overlaps({ x: B.x + 1, y: B.y + 1, w: B.w - 2, h: B.h - 2 }, d));
+            if (!other) break;
+            if (s === 'r') B.x = other.x + other.w;
+            else if (s === 'l') B.x = other.x - B.w;
+            else if (s === 'b') B.y = other.y + other.h;
+            else B.y = other.y - B.h;
+          }
+          child.x = B.x;
+          child.y = B.y;
+          done.push(B);
+          queue.push(child);
+        }
+      }
+    }
+    place();
+  }
+
+  /** Puts tiles where they go, rounds the outer corners of each shape and fills its inner ones. */
+  function place() {
+    at.world.querySelectorAll('.ut-fil').forEach((el) => el.remove());
+    let fillets = '';
+    const seen = new Set<Tile>();
+    for (const tile of items) {
+      if (seen.has(tile)) continue;
+      const shape = group(tile);
+      shape.forEach((i) => seen.add(i));
+      const parts = shape.map((i) => ({ ...boxes.get(i.id)!, i }));
+      const partAt = (x: number, y: number) => parts.find((t) => x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h);
+      const corners = new Set<string>();
+      for (const t of parts) {
+        const el = tileEls.get(t.i.id)!;
+        el.style.left = `${t.x}px`;
+        el.style.top = `${t.y}px`;
+        const four: [number, number, number, number][] = [[t.x, t.y, -1, -1], [t.x + t.w, t.y, 1, -1], [t.x + t.w, t.y + t.h, 1, 1], [t.x, t.y + t.h, -1, 1]];
+        el.style.borderRadius = parts.length < 2 ? '20px' : four.map(([x, y, a, b]) => (partAt(x + a * 2, y + b * 2) || partAt(x + a * 2, y - b * 2) || partAt(x - a * 2, y + b * 2) ? '0' : '20px')).join(' ');
+        if (parts.length < 2) continue;
+        for (const [x, y] of four) {
+          const key = `${Math.round(x)},${Math.round(y)}`;
+          if (corners.has(key)) continue;
+          corners.add(key);
+          const empty = [[1, 1], [-1, 1], [1, -1], [-1, -1]].filter(([a, b]) => !partAt(x + a * 2, y + b * 2));
+          if (empty.length !== 1) continue;
+          const [a, b] = empty[0];
+          const sides = [partAt(x - a * 2, y + b * 2)!, partAt(x + a * 2, y - b * 2)!];
+          const from = sides.find((side) => side.i.k !== 'image') ?? sides[0];
+          const one = from.i;
+          if (one.k === 'image' && !one.cap) continue;
+          const color = (one.k === 'table' || one.k === 'board') && y < from.y + 40 ? HUES[one.hue][0] : HUES[one.hue][one.tone];
+          const X = (n: number) => (a > 0 ? n : 14 - n);
+          const Y = (n: number) => (b > 0 ? n : 14 - n);
+          fillets += `<svg class="ut-fil" style="left:${a > 0 ? x : x - 14}px;top:${b > 0 ? y : y - 14}px" width="14" height="14"><path d="M${X(0)} ${Y(0)}H${X(14)}A14 14 0 0 ${a * b > 0 ? 0 : 1} ${X(0)} ${Y(14)}Z" fill="${color}"/></svg>`;
+        }
+      }
+    }
+    at.world.insertAdjacentHTML('beforeend', fillets);
+  }
+
+  /** When something grows, whatever it would cover moves down. */
+  function makeRoom(tile: Tile) {
+    const queue = [rootOf(tile).id];
+    for (let n = 0; queue.length && n < 80; n += 1) {
+      const first = get(queue.shift()!);
+      if (!first) continue;
+      const shape = group(first);
+      for (const other of items) {
+        if (shape.includes(other)) continue;
+        const O = boxes.get(other.id)!;
+        const covering = shape.map((i) => boxes.get(i.id)!).find((b) => overlaps(b, O));
+        if (!covering) continue;
+        const top = rootOf(other);
+        top.y += covering.y + covering.h + 24 - O.y;
+        layout();
+        queue.push(top.id);
+      }
+    }
+  }
+  /** Something dropped on top of others moves down until it is clear. */
+  function stepAside(tile: Tile) {
+    const shape = group(tile);
+    const top = rootOf(tile);
+    for (let n = 0; n < 40; n += 1) {
+      let down = 0;
+      for (const part of shape) {
+        const under = items.find((i) => !shape.includes(i) && overlaps(boxes.get(part.id)!, boxes.get(i.id)!));
+        if (under) {
+          const B = boxes.get(under.id)!;
+          down = B.y + B.h + 24 - boxes.get(part.id)!.y;
+          break;
+        }
+      }
+      if (!down) return;
+      top.y += down;
+      layout();
+    }
+  }
+  function freeSpot(x: number, y: number, w: number, h: number): [number, number] {
+    for (let n = 0; n < 200; n += 1) {
+      const other = [...boxes.values()].find((b) => overlaps({ x, y, w, h }, b, 20));
+      if (!other) break;
+      x = other.x + other.w + 32;
+    }
+    return [Math.round(x / 8) * 8, Math.round(y / 8) * 8];
+  }
+
+  /** Zoomed out, the first line grows until it fills its tile. */
+  function fitPosters() {
+    for (const tile of items) {
+      const box = boxes.get(tile.id)!;
+      const poster = tileEls.get(tile.id)!.querySelector<HTMLElement>('.ut-poster');
+      const key = `${box.w}|${box.h}`;
+      if (!poster || fitted.get(tile.id) === key) continue;
+      fitted.set(tile.id, key);
+      let title = tileTitle(tile);
+      if (title.length > 64) title = `${title.slice(0, 62).replace(/\s\S*$/, '')}…`;
+      let note = '';
+      if (tile.k === 'board') {
+        const left = tile.cols!.slice(0, -1).reduce((sum, col) => sum + col.cards.length, 0);
+        note = left ? `${left} left to do` : 'All done';
+      }
+      if (tile.k === 'table') note = `${tile.rows!.length - 1} rows`;
+      if (tile.k === 'text') {
+        const tasks = toDom(tile.html ?? '').querySelectorAll('.tasks li');
+        if (tasks.length) note = `${[...tasks].filter((li) => li.classList.contains('done')).length} of ${tasks.length} done`;
+      }
+      poster.innerHTML = title ? esc(title) + (note && `<small>${note}</small>`) : '';
+      if (!title) continue;
+      poster.style.display = 'block';
+      poster.style.overflowWrap = 'normal';
+      let [low, high] = [14, 110];
+      while (high - low > 2) {
+        const size = (low + high) / 2;
+        poster.style.fontSize = `${size}px`;
+        if (poster.scrollHeight <= poster.clientHeight && poster.scrollWidth <= poster.clientWidth) low = size;
+        else high = size;
+      }
+      poster.style.fontSize = `${low}px`;
+      poster.style.overflowWrap = '';
+      poster.style.display = '';
+    }
+  }
+
+  /* ---------- looking around ---------- */
+  const toScreen = (x: number, y: number): [number, number] => [x * view.z + view.x, y * view.z + view.y];
+  const toWorld = (x: number, y: number): [number, number] => [(x - view.x) / view.z, (y - view.y) / view.z];
+  const far = () => view.z < 0.5;
+  function showView() {
+    at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+    if (far()) fitPosters();
+    at.world.classList.toggle('far', far());
+    bar();
+  }
+  function zoomAt(x: number, y: number, by: number) {
+    const z = Math.min(2.5, Math.max(0.08, view.z * by));
+    view = { x: x - ((x - view.x) * z) / view.z, y: y - ((y - view.y) * z) / view.z, z };
+    showView();
+    keepView();
+  }
+  let moving = 0;
+  function glide(x: number, y: number, z: number) {
+    cancelAnimationFrame(moving);
+    const from = { ...view };
+    const start = performance.now();
+    const time = matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden ? 0 : 260;
+    const frame = () => {
+      const t = time ? Math.min(1, (performance.now() - start) / time) : 1;
+      const e = 1 - (1 - t) ** 3;
+      view = { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e, z: from.z + (z - from.z) * e };
+      showView();
+      if (t < 1) moving = requestAnimationFrame(frame);
+      else keepView();
+    };
+    frame();
+  }
+  const around = (list: Tile[]): Box => {
+    const all = list.map((i) => boxes.get(i.id)!);
+    const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
+    return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
+  };
+  function show(list: Tile[], max = 1) {
+    if (!list.length || !W()) return;
+    const b = around(list);
+    const z = Math.max(0.08, Math.min(max, (W() - 80) / b.w, (H() - 150) / b.h));
+    glide((W() - b.w * z) / 2 - b.x * z, 62 + (H() - 140 - b.h * z) / 2 - b.y * z, z);
+  }
+  function bringIn(tile: Tile) {
+    const b = boxes.get(tile.id)!;
+    if (far()) return show([tile]);
+    const [x, y] = toScreen(b.x, b.y);
+    const [w, h] = [b.w * view.z, b.h * view.z];
+    let [dx, dy] = [0, 0];
+    if (x + w > W() - 30) dx = W() - 30 - x - w;
+    if (x + dx < 30) dx = 30 - x;
+    if (y + h > H() - 90) dy = H() - 90 - y - h;
+    if (y + dy < 100) dy = 100 - y;
+    if (dx || dy) glide(view.x + dx, view.y + dy, view.z);
+  }
+
+  /* ---------- making things ---------- */
+  let mouse: [number, number] = [W() / 2, H() / 3];
+  let last: { id: string; t: number } | null = null;
+  let landing = 0;
+  let typed = '';
+  const clock = () => Math.max(Date.now(), ...items.map((i) => i.at + 1));
+  function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; pasted?: boolean; caption?: boolean } = {}): Tile {
+    const tile: Tile = { id: uid(), x: 0, y: 0, w: 300, hue: fields.hue ?? 0, tone: 1, p: null, at: clock(), ...fields };
+    if (!tile.p && fields.hue === undefined) {
+      tile.hue = hue;
+      hue = (hue + 1) % HUES.length;
+    }
+    items.push(tile);
+    dress(tile);
+    captionFor = how.caption ? tile.id : null;
+    render();
+    if (tile.p) makeRoom(tile);
+    else {
+      const box = boxes.get(tile.id)!;
+      boxes.delete(tile.id);
+      let [x, y] = how.at ?? toWorld(...mouse);
+      const before = last && Date.now() - last.t < 90_000 ? boxes.get(last.id) : undefined;
+      if (how.pasted && before) [x, y] = [before.x + before.w + 32, before.y];
+      [tile.x, tile.y] = how.at ?? freeSpot(x, y, box.w, box.h);
+      boxes.set(tile.id, box);
+      layout();
+      if (how.at) stepAside(tile);
+    }
+    last = { id: tile.id, t: Date.now() };
+    selected = new Set([tile.id]);
+    render();
+    bringIn(tile);
+    return tile;
+  }
+  /** Days are written out as dates, or “tomorrow” would still be tomorrow next week. */
+  const withDates = (html: string) => html.replace(/(^|>)([^<]+)/g, (_, before: string, text: string) => before + stampAll(text));
+  function newText(html = '', how: Parameters<typeof make>[1] & { join?: { to: Tile; side: Side }; done?: boolean } = {}): Tile {
+    const joined = how.join ? { p: { id: how.join.to.id, s: how.join.side, o: 0 }, hue: how.join.to.hue } : {};
+    const tile = make({ k: 'text', html: withDates(html), w: linesOf(html).join('').length > 220 ? 440 : 300, ...joined }, how);
+    if (how.done) commit();
+    else editDoc(tile);
+    return tile;
+  }
+  function newTable(rows: string[][], title = '', joinTo?: Tile): Tile {
+    const width = Math.max(...rows.map((row) => row.length));
+    const tile = make({ k: 'table', title, rows: rows.map((row) => [...row, ...Array<string>(width - row.length).fill('')]), ...(joinTo && { p: { id: joinTo.id, s: 'b' as Side, o: 0 }, hue: joinTo.hue }) }, { pasted: true });
+    commit();
+    return tile;
+  }
+  function newBoard(joinTo?: Tile): Tile {
+    const tile = make({ k: 'board', title: '', cols: [{ n: 'To do', cards: [] }, { n: 'Doing', cards: [] }, { n: 'Done', cards: [] }], ...(joinTo && { p: { id: joinTo.id, s: 'b' as Side, o: 0 }, hue: joinTo.hue }) });
+    commit();
+    return tile;
+  }
+  const blankTable = () => [['', '', ''], ['', '', ''], ['', '', '']];
+  const into = (tile: Tile, selector: string) => field(tileEls.get(tile.id)!.querySelector<HTMLElement>(selector));
+
+  const readFile = (file: Blob) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('unreadable'));
+      reader.readAsDataURL(file);
+    });
+  /** Phone photos are far larger than a note needs, and the sync takes 5 MB a file. */
+  async function smaller(file: Blob, image: HTMLImageElement): Promise<Blob> {
+    const side = Math.max(image.naturalWidth, image.naturalHeight);
+    if (/gif|svg/.test(file.type) || (side <= 2400 && file.size < 1.5e6)) return file;
+    const scale = Math.min(1, 2400 / side);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.naturalWidth * scale);
+    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
+    return blob && blob.size < file.size ? blob : file;
+  }
+  async function addFile(file: File, how: { caption?: string; at?: [number, number] } = {}): Promise<Tile | null> {
+    landing += 1;
+    try {
+      const bare = file.name.replace(/\.\w+$/, '');
+      if (/\.(md|markdown|txt)$/i.test(file.name)) return newText(clean(fromMarkdown(await file.text())), { pasted: true, done: true });
+      if (/\.(csv|tsv)$/i.test(file.name)) {
+        const text = (await file.text()).replace(/^\ufeff/, '').trim();
+        const split = file.name.endsWith('.tsv') ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/;
+        return newTable(text.split(/\r?\n/).map((line) => line.split(split).map((value) => value.replace(/^"|"$/g, '').replace(/""/g, '"').trim())), bare);
+      }
+      let blob: Blob = file;
+      let ar = 1.5;
+      if (file.type.startsWith('image/')) {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = url;
+        try {
+          await image.decode();
+          ar = image.naturalWidth / image.naturalHeight || 1.5;
+          blob = await smaller(file, image);
+        } catch {
+          toast('This picture could not be opened');
+          return null;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+      if (blob.size > MAX_BYTES) {
+        toast(`${file.name || 'This file'} is over 5 MB, which is the most a note can keep`);
+        return null;
+      }
+      const dataUrl = await readFile(blob);
+      const f = uid();
+      applying = true;
+      store.apply([{ op: 'putAsset', asset: { id: f, mime: blob.type || 'application/octet-stream', dataUrl } }], { history: 'skip' });
+      applying = false;
+      if (!file.type.startsWith('image/')) {
+        const tile = make({ k: 'file', f, name: file.name || 'File', cap: bare || 'File', size: file.size, mime: file.type }, { pasted: true });
+        commit();
+        return tile;
+      }
+      const w = Math.round(Math.max(200, Math.min(400, 460 * ar)) / 8) * 8;
+      const tile = make({ k: 'image', f, ar, w, iw: w, cap: how.caption ?? '' }, { pasted: true, caption: how.caption === undefined, at: how.at });
+      commit();
+      if (how.caption === undefined) into(tile, '.ut-cap');
+      return tile;
+    } finally {
+      applying = false;
+      landing -= 1;
+      if (!landing && typed) {
+        if (live) document.execCommand('insertText', false, typed);
+        typed = '';
+      }
+    }
+  }
+  async function addFiles(files: File[]) {
+    for (const file of files) await addFile(file, files.length > 1 ? { caption: file.name.replace(/\.\w+$/, '') } : {});
+  }
+  function addLink(address: string): Tile {
+    const url = new URL(address);
+    const host = url.host.replace('www.', '');
+    let name = url.pathname.split('/').filter(Boolean).pop() ?? '';
+    try {
+      name = decodeURIComponent(name);
+    } catch { /* Shown as it is. */ }
+    name = name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ');
+    const tile = make({ k: 'link', url: url.href, host, cap: name ? name[0].toUpperCase() + name.slice(1) : host }, { pasted: true });
+    commit();
+    return tile;
+  }
+  function pasteOnPage(data: DataTransfer, e: Event) {
+    const files = [...data.files];
+    const ours = data.getData('application/x-undone');
+    const html = data.getData('text/html');
+    const text = data.getData('text/plain');
+    if (!files.length && !ours && !text.trim()) return;
+    e.preventDefault();
+    if (files.length) return void addFiles(files);
+    if (ours) {
+      try {
+        const copied = (JSON.parse(ours) as CanvasObject[]).flatMap((object) => readTile(object) ?? []);
+        if (copied.length) return duplicate(copied);
+      } catch { /* Not ours after all; the text is used. */ }
+    }
+    const table = html ? new DOMParser().parseFromString(html, 'text/html').querySelector('table') : null;
+    const rows = table && table.rows.length > 1 ? [...table.rows].map((row) => [...row.cells].map((c) => c.textContent!.trim())) : readTable(text);
+    if (rows) newTable(rows);
+    else if (/^https?:\/\/\S+$/.test(text.trim())) addLink(text.trim());
+    else newText(clean(looksMarkdown(text) || !html ? fromMarkdown(text) : html), { pasted: true, done: true });
+  }
+  const looksMarkdown = (text: string) => /^(#{1,6} |[-*] |\d+\. |> |```|- \[)/m.test(text) || /\*\*\S.*\S\*\*/.test(text);
+  function duplicate(list: Tile[]) {
+    const ids = new Map(list.map((i) => [i.id, uid()]));
+    const copies = list.filter((i) => !i.f || store.getDoc().assets[i.f]).map((i): Tile => ({
+      ...structuredClone(i), id: ids.get(i.id)!, x: i.x + 40, y: i.y + 40, at: clock(), p: i.p && ids.has(i.p.id) ? { ...i.p, id: ids.get(i.p.id)! } : null,
+    }));
+    if (!copies.length) return;
+    items.push(...copies);
+    selected = new Set(copies.map((i) => i.id));
+    render();
+    stepAside(copies[0]);
+    commit();
+  }
+  function remove(ids: string[]) {
+    for (const id of ids) if (get(id)) pull(get(id)!);
+    items = items.filter((i) => !ids.includes(i.id));
+    selected.clear();
+    commit();
+    toast(ids.length > 1 ? `${ids.length} things deleted` : 'Deleted', true);
+  }
+
+  /* ---------- joining and separating ---------- */
+  /** Makes this tile the first of its shape, so the whole shape can hang on something else. */
+  function reroot(tile: Tile) {
+    const chain: Tile[] = [];
+    for (let i: Tile | undefined = tile; i; i = i.p ? get(i.p.id) : undefined) chain.push(i);
+    const joins = chain.map((i) => i.p);
+    for (let n = 0; n < chain.length - 1; n += 1) chain[n + 1].p = { id: chain[n].id, s: OPPOSITE[joins[n]!.s], o: -joins[n]!.o };
+    tile.p = null;
+  }
+  function touching(a: Tile, b: Tile): { s: Side; o: number } | null {
+    const [A, B] = [boxes.get(a.id)!, boxes.get(b.id)!];
+    const across = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
+    const down = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+    if (down > 20 && Math.abs(B.x - A.x - A.w) < 2) return { s: 'r', o: B.y - A.y };
+    if (down > 20 && Math.abs(A.x - B.x - B.w) < 2) return { s: 'l', o: B.y - A.y };
+    if (across > 20 && Math.abs(B.y - A.y - A.h) < 2) return { s: 'b', o: B.x - A.x };
+    if (across > 20 && Math.abs(A.y - B.y - B.h) < 2) return { s: 't', o: B.x - A.x };
+    return null;
+  }
+  /** Takes one tile out. What hung on it stays with the shape where it still touches. */
+  function pull(tile: Tile) {
+    const rest = group(tile).filter((i) => i !== tile);
+    if (!rest.length) return;
+    const loose = kids(tile.id);
+    tile.p = null;
+    loose.forEach((i) => { i.p = null; });
+    for (const child of loose) {
+      const mine = group(child);
+      const found = mine.flatMap((part) => rest.filter((i) => !mine.includes(i)).map((other) => ({ part, other, t: touching(other, part) }))).find(({ t }) => t);
+      if (!found) continue;
+      reroot(found.part);
+      found.part.p = { id: found.other.id, ...found.t! };
+    }
+  }
+  function join(a: Tile, b: Tile, s: Side, o: number) {
+    reroot(a);
+    a.p = { id: b.id, s, o };
+    for (const part of group(b)) part.hue = b.hue;
+    dress(a);
+    render();
+    makeRoom(b);
+    commit();
+    toast('Joined', true);
+  }
+  function nearest(tile: Tile, own_: ReadonlySet<string>) {
+    const A = boxes.get(tile.id)!;
+    const reach = 18 / Math.min(1, view.z);
+    let best: { to: Tile; s: Side; o: number; d: number } | null = null;
+    for (const to of items) {
+      if (own_.has(to.id)) continue;
+      const B = boxes.get(to.id)!;
+      const across = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
+      const down = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+      const sides: [Side, number, number][] = [['r', A.x - B.x - B.w, down], ['l', B.x - A.x - A.w, down], ['b', A.y - B.y - B.h, across], ['t', B.y - A.y - A.h, across]];
+      for (const [s, gap, shared] of sides) {
+        const level = s === 'r' || s === 'l';
+        if (shared < 24 || gap > reach || gap < -Math.min(90, (level ? B.w : B.h) * 0.6)) continue;
+        const d = Math.abs(gap);
+        if (best && d >= best.d) continue;
+        const o = level ? A.y - B.y : A.x - B.x;
+        best = { to, s, o: Math.abs(o) < 28 ? 0 : Math.round(o / 8) * 8, d };
+      }
+    }
+    return best;
+  }
+  function edge(near: ReturnType<typeof nearest>) {
+    at.edge.style.display = near ? 'block' : 'none';
+    if (!near) return;
+    const B = boxes.get(near.to.id)!;
+    const [x, y] = toScreen(B.x, B.y);
+    const [w, h] = [B.w * view.z, B.h * view.z];
+    const level = near.s === 'r' || near.s === 'l';
+    Object.assign(at.edge.style, {
+      left: `${near.s === 'r' ? x + w - 3 : near.s === 'l' ? x - 3 : x}px`, top: `${near.s === 'b' ? y + h - 3 : near.s === 't' ? y - 3 : y}px`,
+      width: `${level ? 6 : w}px`, height: `${level ? h : 6}px`,
+    });
+  }
+  function joinAll(list: Tile[]) {
+    list.sort((a, b) => boxes.get(a.id)!.y - boxes.get(b.id)!.y || boxes.get(a.id)!.x - boxes.get(b.id)!.x);
+    const box = around(list);
+    const columns = Math.max(1, Math.min(3, Math.round(Math.sqrt(list.length))));
+    list.forEach(pull);
+    const first = list[0];
+    [first.x, first.y] = [box.x, box.y];
+    const ends: { tile: Tile; h: number }[] = [];
+    list.forEach((tile, n) => {
+      const h = boxes.get(tile.id)!.h;
+      tile.hue = first.hue;
+      if (n && n < columns) tile.p = { id: ends[n - 1].tile.id, s: 'r', o: 0 };
+      if (n < columns) return void ends.push({ tile, h });
+      const short = ends.reduce((a, b) => (b.h < a.h ? b : a));
+      tile.p = { id: short.tile.id, s: 'b', o: 0 };
+      short.tile = tile;
+      short.h += h;
+    });
+    list.forEach(dress);
+    render();
+    makeRoom(first);
+    selected = new Set(list.map((i) => i.id));
+    commit();
+    show(list);
+    toast('Joined into one shape', true);
+  }
+  function tidy() {
+    const shapes: { top: Tile; b: Box }[] = [];
+    const seen = new Set<Tile>();
+    for (const tile of items) {
+      if (seen.has(tile)) continue;
+      const shape = group(tile);
+      shape.forEach((i) => seen.add(i));
+      shapes.push({ top: rootOf(tile), b: around(shape) });
+    }
+    if (!shapes.length) return;
+    const gap = 40;
+    shapes.sort((a, b) => Math.round((a.b.y - b.b.y) / 200) || a.b.x - b.b.x);
+    const wide = Math.max(...shapes.map((s) => s.b.w), Math.sqrt(shapes.reduce((sum, s) => sum + (s.b.w + gap) * (s.b.h + gap), 0) * 1.7));
+    const placed: Box[] = [];
+    for (const { top, b } of shapes) {
+      let best: { x: number; y: number } | null = null;
+      for (const x of [0, ...placed.map((p) => p.x + p.w + gap)]) {
+        if (x + b.w > wide + 1) continue;
+        let y = 0;
+        for (let n = 0; n < 200; n += 1) {
+          const other = placed.find((p) => overlaps({ x, y, w: b.w, h: b.h }, p, gap - 1));
+          if (!other) break;
+          y = other.y + other.h + gap;
+        }
+        if (!best || y < best.y || (y === best.y && x < best.x)) best = { x, y };
+      }
+      placed.push({ ...best!, w: b.w, h: b.h });
+      top.x += best!.x - b.x;
+      top.y += best!.y - b.y;
+    }
+    commit();
+    show(items);
+    toast('Tidied. Nothing was unjoined', true);
+  }
+
+  /* ---------- typing ---------- */
+  const own = (el: Element): Tile | undefined => get(el.closest<HTMLElement>('[data-id]')?.dataset.id ?? '');
+  const isDoc = (el: Element | null): boolean => Boolean(el?.classList.contains('ut-doc'));
+  function caret(el: HTMLElement, all = false) {
+    el.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    if (!all) range.collapse(false);
+    const selection = getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  function field(el: HTMLElement | null, all = false) {
+    if (!el || readOnly) return;
+    const tile = own(el)!;
+    const d = el.dataset;
+    if (far() && !el.closest('.ut-over')) show([tile]);
+    el.textContent = d.n !== undefined ? tile.cols![+d.col!].cards[+d.n] : d.r !== undefined ? tile.rows![+d.r][+d.c!] : d.ct !== undefined ? tile.cols![+d.ct].n : (tile[d.f as 'cap' | 'title'] ?? '');
+    try {
+      el.contentEditable = 'plaintext-only';
+    } catch {
+      el.contentEditable = 'true';
+    }
+    live = el;
+    if (d.r !== undefined) cell = { id: tile.id, r: +d.r, c: +d.c! };
+    caret(el, all);
+    bar();
+  }
+  /** Keeps what is typed so far, without disturbing the typing. One pause after another is still one step to undo. */
+  let typingTimer = 0;
+  let kept = false;
+  function keepTyping() {
+    clearTimeout(typingTimer);
+    typingTimer = 0;
+    if (!live || mathsAt || asking) return;
+    const tile = own(live);
+    if (!tile) return;
+    if (isDoc(live)) tile.html = clean(live.innerHTML);
+    else {
+      const text = live.innerText.replace(/[\u00a0\u200b]/g, ' ').trim();
+      if (!text) return;
+      const d = live.dataset;
+      if (d.n !== undefined) tile.cols![+d.col!].cards[+d.n] = text;
+      else if (d.r !== undefined) tile.rows![+d.r][+d.c!] = text;
+      else if (d.ct !== undefined) tile.cols![+d.ct].n = text;
+      else tile[d.f as 'cap' | 'title'] = text;
+    }
+    commit(kept ? 'merge' : 'push');
+    kept = true;
+  }
+  const doneTyping = () => {
+    clearTimeout(typingTimer);
+    typingTimer = 0;
+    const step = kept ? 'merge' : 'push';
+    kept = false;
+    return step;
+  };
+  function saveField(el: HTMLElement) {
+    const step = doneTyping();
+    live = null;
+    el.contentEditable = 'false';
+    closeMenu();
+    const tile = own(el);
+    if (!tile) return;
+    const d = el.dataset;
+    const text = stampAll(el.innerText.replace(/[\u00a0\u200b]/g, ' ').trim());
+    if (d.n !== undefined) {
+      const { cards } = tile.cols![+d.col!];
+      if (text) cards[+d.n] = text;
+      else cards.splice(+d.n, 1);
+    } else if (d.r !== undefined) tile.rows![+d.r][+d.c!] = text;
+    else if (d.ct !== undefined) tile.cols![+d.ct].n = text;
+    else tile[d.f as 'cap' | 'title'] = text;
+    if (d.f === 'cap') captionFor = null;
+    changed(tile, step);
+  }
+  /** Redraws one tile, gives it room, saves. */
+  function changed(tile: Tile, step: 'push' | 'merge' = 'push') {
+    drawnAs.delete(tile.id);
+    render();
+    makeRoom(tile);
+    commit(step);
+    refreshPage();
+  }
+  function editDoc(tile: Tile, el = tileEls.get(tile.id)?.querySelector<HTMLElement>('.ut-doc')) {
+    if (!el || readOnly) return;
+    if (far() && !el.closest('.ut-over')) show([tile]);
+    el.closest('.ut-tile')?.querySelector('.ut-more')?.remove();
+    selected = new Set([tile.id]);
+    tileEls.forEach((other, id) => other.classList.toggle('sel', id === tile.id));
+    el.contentEditable = 'true';
+    live = el;
+    document.execCommand('defaultParagraphSeparator', false, 'div');
+    caret(el);
+    grow();
+  }
+  /** Dictation and autocomplete put in whole phrases, which the rules for single letters never see. */
+  function settleMarkdown(html: string): string {
+    if (!/\*\*|==|~~|`|\]\(|>\s*(?:[-*+]|\[[ x]?\]|#{1,3}|\d[.)]|&gt;)\s/i.test(html)) return html;
+    const dom = toDom(html);
+    const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    for (const text of texts) {
+      if (text.parentElement!.closest('code,.math,a')) continue;
+      const block = text.parentElement === dom || text.parentElement!.parentElement !== dom || text.parentElement!.tagName !== 'DIV' || text.previousSibling ? null : text.data.match(/^(?:[-*+]|(?:- )?\[[ x]?\]|#{1,3}|\d+[.)]|>)[\s\u00a0]+\S/i);
+      const holder = document.createElement('template');
+      if (block && !text.nextSibling) {
+        holder.innerHTML = fromMarkdown(text.data.replace(/\u00a0/g, ' '));
+        text.parentElement!.replaceWith(holder.content);
+      } else {
+        holder.innerHTML = inline(text.data);
+        text.replaceWith(holder.content);
+      }
+    }
+    // Lines that became list items one by one are one list.
+    dom.querySelectorAll('ul + ul, ol + ol').forEach((list) => {
+      const before = list.previousElementSibling!;
+      if (before.className !== list.className) return;
+      before.append(...list.childNodes);
+      list.remove();
+    });
+    return clean(dom.innerHTML);
+  }
+  function saveDoc(el: HTMLElement) {
+    const step = doneTyping();
+    live = null;
+    el.contentEditable = 'false';
+    at.fmt.style.display = 'none';
+    closeMenu();
+    const tile = own(el);
+    if (!tile) return;
+    tile.html = settleMarkdown(clean(el.innerHTML))
+      .split(/(<span class="math">[^<]*<\/span>)/)
+      .map((part, n) => (n % 2 ? part : part.replace(/>([^<]+)/g, (_, text: string) => `>${stampAll(text).replace(/\$(?=\S)([^$\n]*?[^$\s])\$(?!\d)/g, '<span class="math">$1</span>')}`)))
+      .join('');
+    if (!tileWords(tile).trim()) {
+      pull(tile);
+      items = items.filter((i) => i !== tile);
+      return commit(step);
+    }
+    dress(tile);
+    changed(tile, step);
+  }
+  function stopTyping() {
+    if (mathsAt) closeMaths();
+    const el = live;
+    if (!el) return;
+    if (isDoc(el)) saveDoc(el);
+    else saveField(el);
+    el.blur();
+  }
+  function grow() {
+    if (live && isDoc(live)) {
+      live.classList.toggle('titled', isTitle(live.firstElementChild?.textContent ?? ''));
+      live.classList.toggle('blank', !live.textContent && live.children.length < 2 && !live.querySelector('li,h2,blockquote,.ut-math'));
+    }
+    if (live?.closest('.ut-tile')) {
+      layout();
+      bar();
+    }
+  }
+  function start(tile: Tile) {
+    if (tile.k === 'text') return editDoc(tile);
+    if (tile.k === 'image' || tile.k === 'draw') {
+      captionFor = tile.id;
+      render();
+      return into(tile, '.ut-cap');
+    }
+    into(tile, '.ut-fld');
+  }
+  function addCard(tile: Tile, x: number) {
+    stopTyping();
+    tile.cols![x].cards.push('');
+    drawnAs.delete(tile.id);
+    render();
+    refreshPage();
+    const holder = reading === tile.id ? at.page : tileEls.get(tile.id)!;
+    field([...holder.querySelectorAll<HTMLElement>(`.ut-card[data-col="${x}"]`)].pop() ?? null);
+  }
+
+  /* ---------- text style: only when words are selected ---------- */
+  type Style = 'heading' | 'bold' | 'italic' | 'strike' | 'mark' | 'code' | 'list' | 'numbers' | 'tasks' | 'quote' | 'line' | 'maths' | 'link';
+  const STYLES: (readonly [Style, string] | '-')[] = [
+    ['heading', 'Heading  # '], ['bold', 'Bold  Ctrl B'], ['italic', 'Italic  Ctrl I'], ['strike', 'Strike  ~~text~~'], ['mark', 'Highlight  ==text=='], ['code', 'Code  `text`'], '-',
+    ['list', 'List  - '], ['tasks', 'Tasks  [] '], '-', ['link', 'Link  Ctrl K'], ['maths', 'Maths  $x^2$'],
+  ];
+  at.fmt.innerHTML = STYLES.map((s) => (s === '-' ? '<hr>' : `<button data-style="${s[0]}" aria-label="${s[1].split('  ')[0]}" title="${s[1]}">${icon(s[0], 17)}</button>`)).join('');
+  const blockAt = (): Element | null => {
+    let node = getSelection()?.anchorNode ?? null;
+    while (node && node.nodeType !== Node.ELEMENT_NODE) node = node.parentNode;
+    return node as Element | null;
+  };
+  const lineAt = (): HTMLElement | null => {
+    let node = getSelection()?.anchorNode ?? null;
+    if (!live || !node || !live.contains(node) || node === live) return null;
+    while (node!.parentNode !== live) node = node!.parentNode;
+    return node as HTMLElement;
+  };
+  function wrap(tag: 'mark' | 'code') {
+    const selection = getSelection()!;
+    if (!selection.rangeCount || selection.isCollapsed) return;
+    const inside = blockAt()?.closest(tag);
+    if (inside && live?.contains(inside)) return inside.replaceWith(...inside.childNodes);
+    const range = selection.getRangeAt(0);
+    const el = document.createElement(tag);
+    el.append(...range.extractContents().childNodes);
+    // Pieces of several lines cannot sit inside one highlight.
+    if (el.querySelector('div,li,h2,ul,ol')) {
+      el.querySelectorAll('div,li,h2').forEach((line) => {
+        const one = document.createElement(tag);
+        one.append(...line.childNodes);
+        line.append(one);
+      });
+      range.insertNode(el);
+      el.replaceWith(...el.childNodes);
+      return;
+    }
+    range.insertNode(el);
+    selection.selectAllChildren(el);
+  }
+  function setBlock(el: HTMLElement, line: HTMLElement) {
+    const target = /^(UL|OL)$/.test(el.tagName) ? el.appendChild(document.createElement('li')) : el;
+    target.append(...line.childNodes);
+    // An empty block needs a break in it, or it has no height and the caret goes elsewhere.
+    if (!target.textContent) target.replaceChildren(document.createElement('br'));
+    line.replaceWith(el);
+    getSelection()!.collapse(target, target.textContent ? target.childNodes.length : 0);
+  }
+  function style(kind: Style) {
+    if (!live || !isDoc(live)) return;
+    const list = blockAt()?.closest('ul');
+    if (kind === 'bold' || kind === 'italic') document.execCommand(kind);
+    if (kind === 'strike') document.execCommand('strikeThrough');
+    if (kind === 'mark' || kind === 'code') wrap(kind);
+    if (kind === 'heading') document.execCommand('formatBlock', false, blockAt()?.closest('h2') ? 'div' : 'h2');
+    if (kind === 'quote') document.execCommand('formatBlock', false, blockAt()?.closest('blockquote') ? 'div' : 'blockquote');
+    if (kind === 'numbers') document.execCommand('insertOrderedList');
+    if (kind === 'list') {
+      if (list?.classList.contains('tasks')) list.classList.remove('tasks');
+      else document.execCommand('insertUnorderedList');
+    }
+    if (kind === 'tasks') {
+      if (list?.classList.contains('tasks')) {
+        list.classList.remove('tasks');
+        document.execCommand('insertUnorderedList');
+      } else {
+        if (!list) document.execCommand('insertUnorderedList');
+        blockAt()?.closest('ul')?.classList.add('tasks');
+      }
+    }
+    if (kind === 'line') {
+      const line = lineAt();
+      const next = document.createElement('div');
+      next.innerHTML = '<br>';
+      if (line) line.after(document.createElement('hr'), next);
+      if (line && !line.textContent) line.remove();
+      getSelection()!.collapse(next, 0);
+    }
+    if (kind === 'maths') newMaths();
+    if (kind === 'link') askLink();
+    grow();
+    showStyles();
+  }
+  function askLink() {
+    const selection = getSelection()!;
+    const old = blockAt()?.closest('a');
+    if (old && live?.contains(old)) return void old.replaceWith(...old.childNodes);
+    if (selection.isCollapsed) return;
+    const range = selection.getRangeAt(0).cloneRange();
+    const doc = live!;
+    // The formula box doubles as the place to paste an address.
+    ask(range.getBoundingClientRect(), 'Paste a link', '', (value) => {
+      const address = /^[\w-]+(\.[\w-]+)+/.test(value) ? `https://${value}` : value;
+      doc.focus();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (/^(https?:\/\/|mailto:)/i.test(address)) document.execCommand('createLink', false, address);
+    });
+  }
+  let pressing = false;
+  function showStyles() {
+    const selection = getSelection();
+    const on = !pressing && !mathsAt && live && isDoc(live) && selection?.rangeCount && !selection.isCollapsed && live.contains(selection.anchorNode) && selection.toString().trim();
+    at.fmt.style.display = on ? 'flex' : 'none';
+    if (!on) return;
+    const box = inPage(selection!.getRangeAt(0).getBoundingClientRect());
+    const [w, h] = [at.fmt.offsetWidth, at.fmt.offsetHeight];
+    at.fmt.style.left = `${Math.max(8, Math.min(W() - w - 8, box.x + box.w / 2 - w / 2))}px`;
+    at.fmt.style.top = `${box.y - h - 8 > 4 ? box.y - h - 8 : Math.min(H() - h - 8, box.y + box.h + 8)}px`;
+    const here = blockAt();
+    const state: Partial<Record<Style, boolean>> = {
+      bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), strike: document.queryCommandState('strikeThrough'),
+      heading: Boolean(here?.closest('h2')), mark: Boolean(here?.closest('mark')), code: Boolean(here?.closest('code')), link: Boolean(here?.closest('a')),
+      tasks: Boolean(here?.closest('ul.tasks')), list: Boolean(here?.closest('ul:not(.tasks)')),
+    };
+    at.fmt.querySelectorAll<HTMLElement>('[data-style]').forEach((b) => b.classList.toggle('on', Boolean(state[b.dataset.style as Style])));
+  }
+  listen(document, 'selectionchange', showStyles);
+  listen(document, 'pointerdown', () => { pressing = true; }, { capture: true });
+  for (const type of ['pointerup', 'pointercancel']) listen(document, type, () => { pressing = false; setTimeout(showStyles); }, { capture: true });
+
+  /** Markdown as it is typed, sums, and the "/" and "@" menus. */
+  function whileTyping() {
+    const el = live;
+    const selection = getSelection();
+    const node = selection?.anchorNode;
+    if (!el || node?.nodeType !== Node.TEXT_NODE || !el.contains(node) || !selection!.isCollapsed) return closeTyped();
+    const text = node as Text;
+    const before = text.data.slice(0, selection!.anchorOffset);
+    if (isDoc(el)) {
+      const answer = sumBefore(before);
+      if (answer !== null) {
+        text.insertData(before.length, ` ${answer}`);
+        return selection!.collapse(text, before.length + String(answer).length + 1);
+      }
+      if (lineRule(text, before) || inlineRule(text, before)) return;
+    }
+    const call = before.match(isDoc(el) ? /(?:^|[\s\u00a0])([/@])([\w ]{0,14})$/ : /(?:^|[\s\u00a0])(@)([\w ]{0,14})$/);
+    if (!call || (el.dataset.r !== undefined && call[1] === '@')) return closeTyped();
+    const start = before.length - call[2].length - 1;
+    const cut = () => {
+      text.deleteData(start, call[2].length + 1);
+      selection!.collapse(text, start);
+      if (!text.data && text.parentElement && !text.parentElement.textContent) text.parentElement.append(document.createElement('br'));
+    };
+    const wanted = call[2].toLowerCase().trim();
+    const list = (call[1] === '/' ? insertMenu(cut) : dayMenu((words) => {
+      text.replaceData(start, call[2].length + 1, `${words}\u00a0`);
+      selection!.collapse(text, start + words.length + 1);
+      grow();
+    })).filter((i) => i !== '-' && (!wanted || `${i.label} ${i.words ?? ''}`.toLowerCase().split(' ').some((w) => w.startsWith(wanted)) || i.label.toLowerCase().includes(wanted)));
+    if (!list.length || call[2].startsWith(' ')) return closeTyped();
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + 1);
+    const box = inPage(range.getBoundingClientRect());
+    openMenu(list, { x: box.x, y: box.y + box.h + 6, above: box.y - 6 }, true);
+  }
+  function lineRule(text: Text, before: string): boolean {
+    const line = lineAt();
+    if (!line || !/^(DIV|P)$/.test(line.tagName) || text.previousSibling || (text.parentNode !== line && line.firstChild !== text)) return false;
+    const mark = before.match(/^(-|\*|\+|\[ ?\]|\[x\]|1[.)]|#{1,3}|>)[ \u00a0]$/i)?.[0] ?? (/^(---|\*\*\*)$/.test(before) && text.data === before ? before : null);
+    if (!mark) return false;
+    text.deleteData(0, mark.length);
+    if (/^(---|\*\*\*)$/.test(mark)) {
+      style('line');
+      return true;
+    }
+    const sign = mark[0];
+    const el = document.createElement(sign === '#' ? 'h2' : sign === '1' ? 'ol' : sign === '>' ? 'blockquote' : 'ul');
+    if (sign === '[') el.className = 'tasks';
+    const keep = text.data.length > 0;
+    setBlock(el, line);
+    if (sign === '[' && /x/i.test(mark)) el.firstElementChild!.className = 'done';
+    if (keep) getSelection()!.collapse(text, 0);
+    grow();
+    return true;
+  }
+  function inlineRule(text: Text, before: string): boolean {
+    const found =
+      before.match(/\*\*(?=\S)[^*]+(?<=\S)\*\*$/) ?? before.match(/(?<![\w*])\*(?=[^\s*])[^*]+(?<=\S)\*$/) ?? before.match(/~~(?=\S)[^~]+(?<=\S)~~$/) ??
+      before.match(/==(?=\S)[^=]+(?<=\S)==$/) ?? before.match(/`[^`]+`$/) ?? before.match(/\[[^\]]+\]\((?:https?:\/\/|mailto:)[^\s)]+\)$/) ?? before.match(/(?<!\d)\$(?=[^\s\d$])[^$]*[^$\s]\$$/);
+    // One star may be the start of two.
+    if (!found || (/^\*[^*]/.test(found[0]) && before[found.index! - 1] === '*')) return false;
+    const holder = document.createElement('template');
+    holder.innerHTML = withMaths(inline(found[0]));
+    const made = holder.content.lastChild;
+    if (!made || made.nodeType === Node.TEXT_NODE) return false;
+    const after = text.splitText(before.length);
+    text.deleteData(found.index!, found[0].length);
+    after.before(made);
+    if (!after.data.startsWith('\u200b')) after.insertData(0, '\u200b'); // Somewhere to stand outside the bold.
+    getSelection()!.collapse(after, 1);
+    grow();
+    return true;
+  }
+  function insertMenu(cut: () => void): Menu {
+    const tile = live ? own(live) : undefined;
+    const mark = (kind: Style, label: string, hint: string, words = ''): MenuItem => ({ icon: kind, label, hint, words, run: () => { cut(); style(kind); } });
+    const joined = (label: string, name: IconName, words: string, run: (to: Tile) => void): MenuItem => ({
+      icon: name, label, words, run: () => {
+        cut();
+        const id = tile!.id;
+        stopTyping();
+        closeOver();
+        run(get(id)!);
+      },
+    });
+    return [
+      mark('tasks', 'Tasks', '[]', 'todo check'), mark('list', 'List', '-', 'bullet'), mark('numbers', 'Numbers', '1.', 'ordered'), mark('heading', 'Heading', '#', 'title'),
+      { icon: 'day', label: 'Due day', hint: '@', words: 'date time reminder', run: () => { cut(); document.execCommand('insertText', false, '@'); setTimeout(whileTyping); } },
+      mark('maths', 'Maths', '$', 'formula equation'),
+      { icon: 'cards', label: 'Study card', hint: '::', words: 'flashcard question', run: () => { cut(); document.execCommand('insertText', false, 'Question :: Answer'); } },
+      mark('quote', 'Quote', '>'), mark('line', 'Line', '---', 'divider'),
+      joined('Table', 'table', 'grid', (to) => { const made = newTable(blankTable(), '', get(to?.id ?? '')); into(made, 'td'); }),
+      joined('Board', 'board', 'kanban', (to) => { const made = newBoard(get(to?.id ?? '')); into(made, '.ut-strip'); }),
+    ];
+  }
+  function dayMenu(put: (words: string) => void): Menu {
+    const now = new Date();
+    const on = (ahead: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    const choice = (label: string, date: Date): MenuItem => ({ icon: 'day', label, hint: date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), run: () => put(stamp({ date, time: null, minutes: null })) });
+    return [
+      choice('Today', on(0)), choice('Tomorrow', on(1)), ...[2, 3, 4, 5, 6].map((n) => choice(on(n).toLocaleDateString('en-US', { weekday: 'long' }), on(n))), choice('Next week', on(7)),
+      { icon: 'day', label: 'Pick a day', words: 'other date', run: () => pickDay(put) },
+    ];
+  }
+  function pickDay(put: (words: string) => void) {
+    const input = document.createElement('input');
+    input.type = 'date';
+    at.menu.append(input);
+    Object.assign(at.menu.style, { display: 'block', visibility: 'hidden' });
+    const kept = getSelection()!.getRangeAt(0).cloneRange();
+    const doc = live!;
+    picking = true;
+    const end = () => {
+      picking = false;
+      Object.assign(at.menu.style, { display: 'none', visibility: '' });
+      input.remove();
+      doc.focus();
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(kept);
+    };
+    input.onchange = () => {
+      const [y, m, d] = input.value.split('-').map(Number);
+      end();
+      if (y) put(stamp({ date: new Date(y, m - 1, d), time: null, minutes: null }));
+    };
+    input.oncancel = end;
+    input.onblur = () => setTimeout(() => picking && input.isConnected && document.hasFocus() && document.activeElement !== input && end(), 200);
+    input.focus();
+    input.showPicker?.();
+  }
+  let picking = false;
+
+  /* ---------- formulas and links: one small box ---------- */
+  let asking: ((value: string) => void) | null = null;
+  function placeBox(rect: DOMRect) {
+    const box = inPage(rect);
+    at.mx.style.display = 'block';
+    at.mx.style.left = `${Math.max(12, Math.min(W() - at.mx.offsetWidth - 12, box.x - 20))}px`;
+    at.mx.style.top = `${box.y + box.h + at.mx.offsetHeight + 20 > H() ? Math.max(12, box.y - at.mx.offsetHeight - 10) : box.y + box.h + 10}px`;
+  }
+  function ask(rect: DOMRect, label: string, value: string, done: (value: string) => void) {
+    asking = done;
+    formula.placeholder = label;
+    formula.value = value;
+    at.mk.style.display = 'none';
+    placeBox(rect);
+    formula.oninput = null;
+    formula.focus();
+  }
+  function newMaths() {
+    if (!live || !isDoc(live)) return;
+    const range = getSelection()!.getRangeAt(0);
+    const words = range.toString().trim();
+    const span = document.createElement('span');
+    span.className = 'ut-math math';
+    range.deleteContents();
+    range.insertNode(span);
+    openMaths(span, words);
+  }
+  function openMaths(span: HTMLElement, words?: string) {
+    const doc = span.closest<HTMLElement>('.ut-doc')!;
+    span.contentEditable = 'false';
+    formula.placeholder = 'Type it like x^2/2';
+    formula.value = words ?? span.dataset.src ?? '';
+    at.mk.style.display = '';
+    const update = () => {
+      const holder = document.createElement('template');
+      holder.innerHTML = mathHtml(formula.value.trim());
+      span.dataset.src = formula.value.trim();
+      span.replaceChildren(...holder.content.firstElementChild!.childNodes);
+      layout();
+      placeBox(span.getBoundingClientRect());
+    };
+    mathsAt = { span, doc, update };
+    formula.oninput = update;
+    update();
+    formula.focus();
+    showStyles();
+  }
+  function closeMaths() {
+    at.mx.style.display = 'none';
+    if (asking) {
+      const done = asking;
+      asking = null;
+      return done(formula.value.trim());
+    }
+    if (!mathsAt) return;
+    const { span, doc } = mathsAt;
+    mathsAt = null;
+    doc.focus({ preventScroll: true });
+    const selection = getSelection()!;
+    if (!span.dataset.src) {
+      const parent = span.parentElement;
+      span.remove();
+      if (parent && !parent.childNodes.length) parent.append(document.createElement('br'));
+      if (parent) selection.collapse(parent, 0);
+    } else {
+      let next = span.nextSibling;
+      if (next?.nodeType !== Node.TEXT_NODE) {
+        next = document.createTextNode('\u00a0');
+        span.after(next);
+      } else if (!/^[\s\u00a0.,;:)?!]/.test((next as Text).data)) (next as Text).insertData(0, '\u00a0');
+      selection.collapse(next, Math.min(1, (next as Text).data.length));
+    }
+    grow();
+  }
+  const KEYS: [string, string, number?][] = [['^2', 'x²'], ['^()', 'xⁿ', 1], ['/', 'a/b'], ['sqrt()', '√', 1], ['_()', 'xₙ', 1], ['pi', 'π'], ['theta', 'θ'], ['*', '·'], ['+-', '±'], ['<=', '≤'], ['>=', '≥'], ['!=', '≠'], ['->', '→'], ['infinity', '∞'], ['int_0^1 ', '∫'], ['sum_(n=1)^10 ', 'Σ']];
+  at.mk.innerHTML = KEYS.map(([, label], n) => `<button data-key="${n}">${label}</button>`).join('');
+  listen(formula, 'keydown', (e: KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === 'Escape' && asking) formula.value = '';
+    if (!['Enter', 'Escape', 'Tab'].includes(e.key)) return;
+    e.preventDefault();
+    closeMaths();
+  });
+  listen(at.mx, 'pointerdown', (e: PointerEvent) => {
+    if (!(e.target as Element).closest('input')) e.preventDefault();
+    e.stopPropagation();
+  });
+  listen(at.mx, 'click', (e: MouseEvent) => {
+    const button = (e.target as Element).closest('button');
+    if (!button) return;
+    e.stopPropagation();
+    if (button.dataset.key === undefined) return closeMaths();
+    const [words, , back = 0] = KEYS[+button.dataset.key];
+    const from = formula.selectionStart ?? 0;
+    const text = /^[a-z]/.test(words) && /[a-z]$/i.test(formula.value.slice(0, from)) ? ` ${words}` : words;
+    formula.setRangeText(text, from, formula.selectionEnd ?? from, 'end');
+    formula.setSelectionRange(from + text.length - back, from + text.length - back);
+    formula.focus();
+    mathsAt?.update();
+  });
+
+  /* ---------- menus ---------- */
+  let menuItems: MenuItem[] = [];
+  let menuAt = 0;
+  let menuTyped = false;
+  function openMenu(menu: Menu, where: { x: number; y: number; above?: number; right?: boolean }, whileTypingIt = false) {
+    menuItems = menu.filter((i): i is MenuItem => i !== '-');
+    menuTyped = whileTypingIt;
+    let n = 0;
+    at.menu.innerHTML = menu.map((i) => (i === '-' ? '<hr>' : `<button role="menuitem" tabindex="-1" data-item="${n++}"${i.danger ? ' data-danger' : ''}>${i.icon ? icon(i.icon) : ''}<span>${esc(i.label)}</span>${i.hint ? `<em>${esc(i.hint)}</em>` : ''}</button>`)).join('');
+    at.menu.style.display = 'block';
+    const [w, h] = [at.menu.offsetWidth, at.menu.offsetHeight];
+    at.menu.style.left = `${Math.max(8, Math.min(W() - w - 8, where.right ? where.x - w : where.x))}px`;
+    at.menu.style.top = `${where.y + h > H() - 8 ? Math.max(8, (where.above ?? H() - 8) - h) : where.y}px`;
+    at.menu.scrollTop = 0;
+    point(0);
+    at.fmt.style.display = 'none';
+  }
+  function point(n: number) {
+    menuAt = (n + menuItems.length) % menuItems.length;
+    at.menu.querySelectorAll<HTMLElement>('[data-item]').forEach((b, index) => {
+      b.toggleAttribute('data-on', index === menuAt);
+      if (index === menuAt) b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function closeMenu() {
+    if (picking) return;
+    at.menu.style.display = 'none';
+    menuItems = [];
+    root.querySelectorAll('[aria-expanded="true"]').forEach((el) => el.setAttribute('aria-expanded', 'false'));
+  }
+  const closeTyped = () => { if (menuTyped) closeMenu(); };
+  function pickItem(n: number) {
+    const item = menuItems[n];
+    closeMenu();
+    item?.run();
+  }
+  function menuKey(e: KeyboardEvent): boolean {
+    if (!menuItems.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') point(menuAt + (e.key === 'ArrowDown' ? 1 : -1));
+    else if (e.key === 'Enter' || e.key === 'Tab') pickItem(menuAt);
+    else if (e.key === 'Escape') closeMenu();
+    else return false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  }
+  /** Opens under a button, and closes again when it is pressed twice. */
+  function dropFrom(button: HTMLElement, menu: Menu) {
+    const open = button.getAttribute('aria-expanded') === 'true';
+    closeMenu();
+    if (open) return;
+    const box = inPage(button.getBoundingClientRect());
+    openMenu(menu, { x: box.x + box.w, y: box.y + box.h + 8, above: box.y - 8, right: true });
+    button.setAttribute('aria-expanded', 'true');
+  }
+  listen(at.menu, 'pointerdown', (e: PointerEvent) => { if (!(e.target as Element).closest('input')) e.preventDefault(); e.stopPropagation(); });
+  listen(at.menu, 'pointermove', (e: PointerEvent) => {
+    const n = (e.target as Element).closest<HTMLElement>('[data-item]')?.dataset.item;
+    if (n !== undefined && +n !== menuAt) point(+n);
+  });
+  listen(at.menu, 'click', (e: MouseEvent) => {
+    e.stopPropagation();
+    const n = (e.target as Element).closest<HTMLElement>('[data-item]')?.dataset.item;
+    if (n !== undefined) pickItem(+n);
+  });
+
+  /* ---------- keys, copy and paste ---------- */
+  const mine = (target: EventTarget | null) => target instanceof Node && (root.contains(target) || target === document.body);
+  const overlay = () => [at.find, at.read, at.study].find((el) => el.style.display === 'block');
+  listen(document, 'keydown', (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (!mine(el) || document.querySelector('dialog[open]')) return;
+    if (menuKey(e)) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (landing && !live && el.tagName !== 'INPUT' && !ctrl && e.key.length === 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      typed += e.key;
+      return;
+    }
+    if (ctrl && key === 'k' && live && !getSelection()?.isCollapsed) {
+      e.preventDefault();
+      return style('link');
+    }
+    if (ctrl && (key === 'k' || key === 'f') && !(live && key === 'f')) {
+      e.preventDefault();
+      e.stopPropagation();
+      stopTyping();
+      return openFind('');
+    }
+    if (live && live.contains(el)) return typingKey(e, live, ctrl);
+    if (at.study.style.display === 'block') return studyKey(e);
+    if (overlay()) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeOver();
+      }
+      return;
+    }
+    if (el.tagName === 'INPUT') return;
+    const one = only();
+    if (ctrl) {
+      if (key === 'z' && !readOnly) (e.shiftKey ? redo : undo)();
+      else if (key === 'y' && !readOnly) redo();
+      else if (key === 'a') {
+        selected = new Set(items.map((i) => i.id));
+        render();
+      } else if (key === 'd' && selected.size && !readOnly) duplicate([...selected].map((id) => get(id)!));
+      else return;
+      return e.preventDefault();
+    }
+    if (e.key === 'Escape') {
+      if (drawing) return endDrawing();
+      selected.clear();
+      return render();
+    }
+    if (readOnly || e.altKey) return;
+    if (el.closest?.('button') && (e.key === ' ' || e.key === 'Enter' || e.key === 'Tab')) return;
+    const take = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) { take(); return remove([...selected]); }
+    if (one && e.key === 'Enter') { take(); return start(one); }
+    if (one && e.key === ' ') { take(); return openFind('', one); }
+    if (one && e.key === 'Tab' && !e.shiftKey) { take(); return void newText('', { join: { to: one, side: 'r' } }); }
+    // `/` and `[` are the app's own keys on an empty page.
+    if (e.key.length === 1 && !' /['.includes(e.key) && !selected.size && !drawing) {
+      take();
+      newText();
+      document.execCommand('insertText', false, e.key);
+    }
+  }, { capture: true });
+  function typingKey(e: KeyboardEvent, el: HTMLElement, ctrl: boolean) {
+    const tile = own(el)!;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return stopTyping();
+    }
+    if (isDoc(el)) {
+      if (ctrl && e.key === 'Enter' && !el.closest('.ut-over')) {
+        e.preventDefault();
+        stopTyping();
+        if (get(tile.id)) newText('', { join: { to: tile, side: 'b' } });
+        return;
+      }
+      if (ctrl && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        return style('mark');
+      }
+      const line = lineAt();
+      const quiet = line && /^(BLOCKQUOTE|H2)$/.test(line.tagName);
+      if (e.key === 'Backspace' && quiet && getSelection()!.isCollapsed && getSelection()!.anchorOffset === 0 && !line.textContent) {
+        e.preventDefault();
+        return setBlock(document.createElement('div'), line);
+      }
+      if (e.key === 'Enter' && !e.shiftKey && line?.tagName === 'BLOCKQUOTE' && !line.textContent) {
+        e.preventDefault();
+        return setBlock(document.createElement('div'), line);
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        // A new task never starts ticked.
+        setTimeout(() => {
+          const li = blockAt()?.closest('li');
+          if (li && !li.textContent) li.classList.remove('done');
+        });
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (blockAt()?.closest('li')) document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+      }
+      return;
+    }
+    const d = el.dataset;
+    if (d.r !== undefined && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
+      e.preventDefault();
+      let [r, c] = [+d.r, +d.c!];
+      const width = tile.rows![0].length;
+      if (e.key === 'Enter') r += 1;
+      else if (e.shiftKey) {
+        c -= 1;
+        if (c < 0) [r, c] = [r - 1, width - 1];
+      } else {
+        c += 1;
+        if (c >= width) [r, c] = [r + 1, 0];
+      }
+      if (r < 0) return;
+      saveField(el);
+      const now = get(tile.id)!;
+      if (r >= now.rows!.length) {
+        now.rows!.push(now.rows![0].map(() => ''));
+        changed(now);
+      }
+      const holder = reading === now.id ? at.page : tileEls.get(now.id)!;
+      return field(holder.querySelector<HTMLElement>(`td[data-r="${r}"][data-c="${c}"]`), true);
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (d.n !== undefined && el.innerText.trim()) {
+        const column = +d.col!;
+        stopTyping();
+        return addCard(get(tile.id)!, column);
+      }
+      stopTyping();
+    }
+  }
+  listen(root, 'input', (e: InputEvent) => {
+    if (!live || e.target !== live) return;
+    clearTimeout(typingTimer);
+    typingTimer = window.setTimeout(keepTyping, 800);
+    if (/^(insert(Text|Composition|Replacement|FromComposition)|delete)/.test(e.inputType ?? '')) setTimeout(() => { whileTyping(); grow(); });
+    else grow();
+  });
+  listen(window, 'pagehide', keepTyping);
+  listen(document, 'visibilitychange', () => { if (document.hidden) keepTyping(); });
+  listen(root, 'focusout', (e: FocusEvent) => {
+    const el = e.target as HTMLElement;
+    if (el !== live) return;
+    setTimeout(() => {
+      if (mathsAt || asking || picking || live !== el || document.activeElement === el) return;
+      if (isDoc(el)) saveDoc(el);
+      else saveField(el);
+    });
+  });
+  listen(document, 'paste', (e: ClipboardEvent) => {
+    if (!mine(e.target) || readOnly || !e.clipboardData) return;
+    const data = e.clipboardData;
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const el = live;
+    if (!el) {
+      if (!overlay()) pasteOnPage(data, e);
+      return;
+    }
+    const tile = own(el)!;
+    const text = data.getData('text/plain');
+    if (data.files.length) {
+      e.preventDefault();
+      const joinTo = isDoc(el);
+      const files = [...data.files];
+      stopTyping();
+      if (!joinTo) return void addFiles(files);
+      return void (async () => {
+        for (const file of files) {
+          const added = await addFile(file, { caption: '' });
+          if (added && get(tile.id) && get(added.id)) join(added, tile, 'b', 0);
+        }
+      })();
+    }
+    if (el.dataset.r !== undefined && /[\t\n]/.test(text.trim())) {
+      e.preventDefault();
+      const [r0, c0] = [+el.dataset.r, +el.dataset.c!];
+      const rows = tile.rows!;
+      live = null;
+      el.blur();
+      text.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((line, y) => line.split('\t').forEach((value, x) => {
+        while (rows.length <= r0 + y) rows.push(rows[0].map(() => ''));
+        while (rows[0].length <= c0 + x) rows.forEach((row) => row.push(''));
+        rows[r0 + y][c0 + x] = value.trim();
+      }));
+      return changed(tile);
+    }
+    if (!isDoc(el)) return;
+    e.preventDefault();
+    const html = data.getData('text/html');
+    const pasted = /^(https?:\/\/)\S+$/.test(text.trim()) && !getSelection()!.isCollapsed
+      ? null
+      : clean(looksMarkdown(text) || !html ? fromMarkdown(text) : html);
+    if (pasted === null) document.execCommand('createLink', false, text.trim());
+    else document.execCommand('insertHTML', false, withMaths(pasted.replace(/^<div>((?:(?!<div>)[^])*)<\/div>$/, '$1')));
+    grow();
+  });
+  for (const type of ['copy', 'cut']) {
+    listen(document, type, (e: ClipboardEvent) => {
+      if (!mine(e.target) || live || !selected.size || overlay() || (e.target as HTMLElement).tagName === 'INPUT') return;
+      e.preventDefault();
+      const list = [...selected].map((id) => get(id)!);
+      e.clipboardData!.setData('text/plain', groupsToMarkdown('', [list]).replace(/^# \n\n/, '').trim());
+      e.clipboardData!.setData('application/x-undone', JSON.stringify(list.map(written)));
+      if (type === 'cut' && !readOnly) remove([...selected]);
+    });
+  }
+
+  /* ---------- mouse and touch ---------- */
+  const fingers = new Map<number, [number, number]>();
+  function follow(e: PointerEvent, move: (e: PointerEvent) => void, end: (e: PointerEvent) => void) {
+    const id = e.pointerId;
+    const stop = new AbortController();
+    const signal = AbortSignal.any ? AbortSignal.any([stop.signal, off.signal]) : stop.signal;
+    addEventListener('pointermove', (p) => { if (p.pointerId === id && fingers.size < 2) move(p); }, { signal });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      addEventListener(type, (p) => {
+        if (p.pointerId !== id) return;
+        stop.abort();
+        end(p);
+      }, { signal });
+    }
+  }
+  listen(at.stage, 'wheel', (e: WheelEvent) => {
+    e.preventDefault();
+    closeMenu();
+    if (e.ctrlKey || e.metaKey) return zoomAt(...local(e), Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
+    const side = e.shiftKey && !e.deltaX;
+    view.x -= side ? e.deltaY : e.deltaX;
+    view.y -= side ? 0 : e.deltaY;
+    showView();
+    keepView();
+  }, { passive: false });
+  listen(root, 'pointermove', (e: PointerEvent) => { mouse = local(e); }, { passive: true });
+  listen(root, 'pointerdown', (e: PointerEvent) => {
+    const t = e.target as Element;
+    if (!t.closest('.ut-menu,[aria-expanded]')) closeMenu();
+    if (live?.contains(t)) {
+      const maths = t.closest<HTMLElement>('.ut-math');
+      if (mathsAt) closeMaths();
+      if (maths && isDoc(live)) {
+        e.preventDefault();
+        return openMaths(maths);
+      }
+      return void tick(e);
+    }
+    const over = t.closest('.ut-over');
+    if (e.button === 1 && !over) {
+      e.preventDefault();
+      return pan(e);
+    }
+    if (e.button !== 0) return;
+    const card = t.closest<HTMLElement>('.ut-card');
+    if (card && !readOnly) return dragCard(e, card);
+    if (over) {
+      if (tick(e)) return;
+      const el = t.closest<HTMLElement>('.ut-page .ut-fld');
+      if (el && !readOnly) {
+        e.preventDefault();
+        stopTyping();
+        if (el.isConnected) field(el);
+      }
+      return;
+    }
+    if (!t.closest('.ut-stage')) return;
+    fingers.set(e.pointerId, local(e));
+    if (fingers.size === 2) return pinch();
+    if (drawing) return stroke(e);
+    if (t.closest('button')) return;
+    const el = t.closest<HTMLElement>('.ut-tile');
+    if (el && !readOnly) dragTile(e, el);
+    else pan(e);
+  });
+  for (const type of ['pointerup', 'pointercancel']) listen(window, type, (e: PointerEvent) => fingers.delete(e.pointerId));
+  function pinch() {
+    const now = () => {
+      const [a, b] = [...fingers.values()];
+      return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+    };
+    let before = now();
+    const stop = new AbortController();
+    addEventListener('pointermove', (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, local(e));
+      if (fingers.size < 2) return;
+      const next = now();
+      view.x += next.x - before.x;
+      view.y += next.y - before.y;
+      zoomAt(next.x, next.y, next.d / before.d);
+      before = next;
+    }, { signal: stop.signal });
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => stop.abort(), { signal: stop.signal });
+  }
+  /** Drag the page to move it, or with Shift to select. */
+  function pan(e: PointerEvent) {
+    const a = local(e);
+    const from = { ...view };
+    const boxed = e.shiftKey;
+    let moved = false;
+    follow(e, (p) => {
+      const b = local(p);
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      if (!moved) return;
+      if (boxed) {
+        const [x, y] = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
+        const [x0, y0] = toWorld(x, y);
+        const area = { x: x0, y: y0, w: Math.abs(dx) / view.z, h: Math.abs(dy) / view.z };
+        at.ink.innerHTML = `<rect x="${x}" y="${y}" width="${Math.abs(dx)}" height="${Math.abs(dy)}" fill="${INK}1c" stroke="${INK}" stroke-width="1.5" rx="6"/>`;
+        selected = new Set(items.filter((i) => overlaps(boxes.get(i.id)!, area)).map((i) => i.id));
+        tileEls.forEach((el, id) => el.classList.toggle('sel', selected.has(id)));
+        return;
+      }
+      at.stage.classList.add('pan');
+      view.x = from.x + dx;
+      view.y = from.y + dy;
+      showView();
+    }, () => {
+      at.stage.classList.remove('pan');
+      at.ink.innerHTML = '';
+      keepView();
+      if (moved) return bar();
+      stopTyping();
+      selected.clear();
+      render();
+    });
+  }
+  /** A press on the box of a task ticks it. */
+  function tick(e: PointerEvent): boolean {
+    const li = (e.target as Element).closest<HTMLElement>('.tasks li');
+    if (!li || readOnly) return false;
+    const scale = li.closest('.ut-tile') ? view.z : 1;
+    if (e.clientX - li.getBoundingClientRect().left > 30 * scale) return false;
+    e.preventDefault();
+    li.classList.toggle('done');
+    const doc = li.closest<HTMLElement>('.ut-doc')!;
+    if (doc !== live) {
+      const tile = own(doc)!;
+      tile.html = clean(doc.innerHTML);
+      changed(tile);
+    }
+    return true;
+  }
+  const columnAt = (e: PointerEvent, not: ReadonlySet<string>) =>
+    document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('.ut-col')).find((el) => el && root.contains(el) && !not.has(el.closest<HTMLElement>('[data-id]')!.dataset.id!)) ?? null;
+  const markColumn = (el: HTMLElement | null) => {
+    root.querySelectorAll('.ut-col.over').forEach((col) => col.classList.remove('over'));
+    el?.classList.add('over');
+  };
+  function dragTile(e: PointerEvent, el: HTMLElement) {
+    const id = el.dataset.id!;
+    const a = local(e);
+    const wasOnly = selected.has(id) && selected.size === 1;
+    const pressed = (e.target as Element).closest<HTMLElement>('.ut-fld');
+    const pressedAt = pressed && { ...pressed.dataset };
+    let tops: { tile: Tile; x: number; y: number }[] | null = null;
+    let own_ = new Set<string>();
+    let near: ReturnType<typeof nearest> = null;
+    let column: HTMLElement | null = null;
+    follow(e, (p) => {
+      const b = local(p);
+      if (!tops) {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 5) return;
+        stopTyping();
+        const tile = get(id);
+        if (!tile) return;
+        if (e.altKey) pull(tile);
+        if (!selected.has(id)) selected = new Set([id]);
+        tops = [...new Set([...selected].map((one) => rootOf(get(one)!)))].map((top) => ({ tile: top, x: top.x, y: top.y }));
+        own_ = new Set(tops.flatMap(({ tile: top }) => group(top).map((i) => i.id)));
+        own_.forEach((one) => tileEls.get(one)!.classList.add('drag'));
+        at.bar.style.display = 'none';
+      }
+      const tile = get(id);
+      if (!tile) return;
+      for (const top of tops) {
+        top.tile.x = top.x + (b[0] - a[0]) / view.z;
+        top.tile.y = top.y + (b[1] - a[1]) / view.z;
+      }
+      layout();
+      column = own_.size === 1 && tile.k === 'text' && tileWords(tile).length < 200 ? columnAt(p, own_) : null;
+      markColumn(column);
+      near = !column && tops.length === 1 ? nearest(tile, own_) : null;
+      edge(near);
+      hideHandles();
+    }, (p) => {
+      edge(null);
+      const tile = get(id);
+      if (!tile) return;
+      if (tops) {
+        own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
+        if (column) {
+          own(column)!.cols![+column.dataset.col!].cards.push(...linesOf(tile.html!));
+          items = items.filter((i) => i !== tile);
+          selected.clear();
+          commit();
+          return toast('Moved onto the board', true);
+        }
+        if (near) return join(tile, near.to, near.s, near.o);
+        for (const { tile: top } of tops) [top.x, top.y] = [Math.round(top.x / 8) * 8, Math.round(top.y / 8) * 8];
+        layout();
+        if (tops.length === 1) stepAside(tops[0].tile);
+        return commit();
+      }
+      if (p.type === 'pointercancel' || tick(e)) return;
+      const link = (e.target as Element).closest<HTMLAnchorElement>('.ut-doc a');
+      if (link && (e.ctrlKey || e.metaKey)) return void window.open(link.href, '_blank', 'noopener');
+      stopTyping();
+      if (!get(id)) return;
+      if (e.shiftKey) {
+        if (!selected.delete(id)) selected.add(id);
+        return render();
+      }
+      selected = new Set([id]);
+      render();
+      if (far()) return;
+      const now = tileEls.get(id)!;
+      const target = !pressedAt ? null : pressedAt.r !== undefined ? `td[data-r="${pressedAt.r}"][data-c="${pressedAt.c}"]` : pressedAt.ct !== undefined ? `[data-ct="${pressedAt.ct}"]` : `[data-f="${pressedAt.f}"]`;
+      if (target && (tile.k === 'table' || tile.k === 'board' || wasOnly)) field(now.querySelector<HTMLElement>(target));
+      else if (wasOnly && tile.k === 'text') editDoc(tile);
+    });
+  }
+  listen(at.stage, 'dblclick', (e: MouseEvent) => {
+    if (drawing) return;
+    const el = (e.target as Element).closest<HTMLElement>('.ut-tile');
+    if (!el) {
+      const [x, y] = toWorld(...local(e));
+      if (!readOnly) newText('', { at: [Math.round((x - 20) / 8) * 8, Math.round((y - 20) / 8) * 8] });
+      return;
+    }
+    const tile = get(el.dataset.id!);
+    if (!tile || live) return;
+    if (far()) return show([tile]);
+    if (tile.k === 'image' || tile.k === 'file' || tile.k === 'link' || readOnly) openTile(tile);
+    else if (tile.k === 'text') editDoc(tile);
+  });
+  function dragCard(e: PointerEvent, el: HTMLElement) {
+    const tile = own(el)!;
+    if (far() && !el.closest('.ut-over')) return dragTile(e, el.closest<HTMLElement>('.ut-tile')!);
+    const [column, n] = [+el.dataset.col!, +el.dataset.n!];
+    const a = local(e);
+    let moved = false;
+    let to: HTMLElement | null = null;
+    e.preventDefault();
+    follow(e, (p) => {
+      const b = local(p);
+      if (!moved) {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 5) return;
+        moved = true;
+        stopTyping();
+        at.fly.innerHTML = chip(get(tile.id)!.cols![column].cards[n]);
+        at.fly.style.display = 'block';
+      }
+      at.fly.style.left = `${b[0] - 90}px`;
+      at.fly.style.top = `${b[1] - 18}px`;
+      to = columnAt(p, new Set());
+      markColumn(to);
+    }, (p) => {
+      at.fly.style.display = 'none';
+      if (!moved) stopTyping();
+      const board = get(tile.id);
+      const holder = reading === tile.id ? at.page : tileEls.get(tile.id);
+      if (!board || !holder) return;
+      if (!moved) {
+        selected = new Set([board.id]);
+        return field(holder.querySelector<HTMLElement>(`.ut-card[data-col="${column}"][data-n="${n}"]`));
+      }
+      const words = board.cols![column].cards[n];
+      if (to) {
+        const target = own(to)!;
+        const x = +to.dataset.col!;
+        let y = [...to.querySelectorAll('.ut-card')].filter((card) => {
+          const box = card.getBoundingClientRect();
+          return box.top + box.height / 2 < p.clientY;
+        }).length;
+        board.cols![column].cards.splice(n, 1);
+        if (target === board && x === column && y > n) y -= 1;
+        target.cols![x].cards.splice(y, 0, words);
+        commit();
+        refreshPage();
+      } else if (!reading) {
+        board.cols![column].cards.splice(n, 1);
+        const b = local(p);
+        make({ k: 'text', html: `<div>${esc(words)}</div>`, w: 260, hue: board.hue }, { at: toWorld(b[0] - 90, b[1] - 18) });
+        commit();
+        toast('Now a note of its own', true);
+      }
+      markColumn(null);
+    });
+  }
+  listen(at.size, 'pointerdown', (e: PointerEvent) => {
+    const tile = only();
+    if (!tile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const [w, x] = [tile.w, e.clientX];
+    follow(e, (p) => {
+      tile.w = Math.max(160, Math.min(960, Math.round((w + (p.clientX - x) / view.z) / 40) * 40));
+      render();
+    }, () => {
+      dress(tile);
+      makeRoom(tile);
+      commit();
+    });
+  });
+
+  /* ---------- pen ---------- */
+  function startDrawing() {
+    stopTyping();
+    selected.clear();
+    drawing = { strokes: [] };
+    at.stage.classList.add('draw');
+    render();
+    dock();
+  }
+  const path = (points: [number, number][]) => {
+    const n = (v: number) => v.toFixed(1);
+    if (points.length < 2) return `M${n(points[0][0])} ${n(points[0][1])}h.1`;
+    let d = `M${n(points[0][0])} ${n(points[0][1])}`;
+    for (let k = 1; k < points.length - 1; k += 1) d += `Q${n(points[k][0])} ${n(points[k][1])} ${n((points[k][0] + points[k + 1][0]) / 2)} ${n((points[k][1] + points[k + 1][1]) / 2)}`;
+    const end = points[points.length - 1];
+    return `${d}L${n(end[0])} ${n(end[1])}`;
+  };
+  function stroke(e: PointerEvent) {
+    const under = get((e.target as Element).closest<HTMLElement>('.ut-tile')?.dataset.id ?? '');
+    const points: [number, number][] = [toWorld(...local(e))];
+    const draw = (extra: [number, number][][]) => {
+      at.ink.innerHTML = `<g transform="translate(${view.x} ${view.y}) scale(${view.z})" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${[...drawing!.strokes, ...extra].map((s) => `<path d="${path(s)}"/>`).join('')}</g>`;
+    };
+    draw([points]);
+    follow(e, (p) => {
+      const next = toWorld(...local(p));
+      const before = points[points.length - 1];
+      if (Math.hypot(next[0] - before[0], next[1] - before[1]) * view.z <= 2) return;
+      points.push(next);
+      draw([points]);
+    }, () => {
+      if (!drawing) return;
+      if (under && (under.k === 'image' || under.k === 'draw')) {
+        const box = boxes.get(under.id)!;
+        const k = under.iw! / under.w;
+        under.ink = [...(under.ink ?? []), path(points.map(([x, y]) => [(x - box.x) * k, (y - box.y) * k]))];
+        commit();
+      } else drawing.strokes.push(points);
+      draw([]);
+    });
+  }
+  function endDrawing() {
+    const { strokes } = drawing!;
+    drawing = null;
+    at.stage.classList.remove('draw');
+    at.ink.innerHTML = '';
+    if (strokes.length) {
+      const all = strokes.flat();
+      const x = Math.min(...all.map((p) => p[0])) - 24;
+      const y = Math.min(...all.map((p) => p[1])) - 24;
+      const w = Math.max(120, Math.max(...all.map((p) => p[0])) + 24 - x);
+      const h = Math.max(80, Math.max(...all.map((p) => p[1])) + 24 - y);
+      make({ k: 'draw', w, iw: w, ar: w / h, cap: '', ink: strokes.map((s) => path(s.map(([a, b]) => [a - x, b - y]))) }, { at: [x, y] });
+      commit();
+    }
+    dock();
+    render();
+  }
+
+  /* ---------- controls ---------- */
+  const hideHandles = () => [at.right, at.below, at.size].forEach((el) => { el.style.display = 'none'; });
+  let barDrawn = '';
+  function bar() {
+    const list = [...selected].flatMap((id) => get(id) ?? []);
+    if (!list.length || reading || drawing || readOnly || live) {
+      at.bar.style.display = 'none';
+      hideHandles();
+      return;
+    }
+    const tile = list[0];
+    const one = list.length === 1;
+    const button = (act: string, name: IconName, label: string) => `<button data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
+    const html = `${HUE_NAMES.map((name, n) => `<button class="ut-dot" data-hue="${n}" aria-label="${name}" aria-pressed="${tile.hue === n}" title="${name}"><i style="--c:${HUES[n][1]}"></i></button>`).join('')}<hr>${
+      one ? button('open', 'open', 'Open') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape')
+    }${button('del', 'bin', 'Delete')}${one ? `<button data-act="more" aria-label="More" title="More" aria-expanded="false">${icon('more', 17)}</button>` : ''}`;
+    if (html !== barDrawn) {
+      at.bar.innerHTML = html;
+      barDrawn = html;
+    }
+    const b = around(list);
+    const [x, y] = toScreen(b.x, b.y);
+    const [w, h] = [b.w * view.z, b.h * view.z];
+    at.bar.style.display = 'flex';
+    const [bw, bh] = [at.bar.offsetWidth, at.bar.offsetHeight];
+    const left = Math.max(8, Math.min(W() - bw - 8, x + w / 2 - bw / 2));
+    const covers = (top: number) => items.some((i) => {
+      if (selected.has(i.id)) return false;
+      const o = boxes.get(i.id)!;
+      const [ox, oy] = toScreen(o.x, o.y);
+      return overlaps({ x: left, y: top, w: bw, h: bh }, { x: ox, y: oy, w: o.w * view.z, h: o.h * view.z });
+    });
+    const whole = one ? around(group(tile)) : b;
+    const [, wholeTop] = toScreen(0, whole.y);
+    const [, wholeEnd] = toScreen(0, whole.y + whole.h);
+    const top = [y - bh - 10, y + h + 38, wholeTop - bh - 10, wholeEnd + 38].find((v) => v > 58 && v + bh < H() - 62 && !covers(v)) ?? Math.max(58, Math.min(H() - bh - 70, y - bh - 10));
+    at.bar.style.left = `${left}px`;
+    at.bar.style.top = `${top}px`;
+    if (!one || far()) return hideHandles();
+    Object.assign(at.right.style, { display: 'flex', left: `${x + w + 20}px`, top: `${y + Math.min(h / 2, 40)}px` });
+    Object.assign(at.below.style, { display: 'flex', left: `${x + Math.min(w / 2, 40)}px`, top: `${y + h + 20}px` });
+    if (tile.k === 'table' || tile.k === 'board') at.size.style.display = 'none';
+    else Object.assign(at.size.style, { display: 'block', left: `${x + w - 9}px`, top: `${y}px`, height: `${h}px` });
+  }
+  function moreMenu(tile: Tile): Menu {
+    const spot = cell?.id === tile.id ? cell : null;
+    const menu: Menu = [];
+    const add = (name: IconName, label: string, act: string, hint?: string) => menu.push({ icon: name, label, hint, run: () => act_(act) });
+    if ((tile.k === 'image' || tile.k === 'draw') && !tile.cap) add('text', 'Add a caption', 'cap', 'Enter');
+    if (tile.k === 'image' && tile.ocr) add('text', 'Get its text', 'gettext');
+    if (tile.k === 'text' && linesOf(tile.html!).length > 1) {
+      add('tasks', 'Turn into tasks', 'toTasks');
+      add('board', 'Turn into a board', 'toBoard');
+    }
+    if (tile.k === 'table') {
+      add('plus', 'Add a row', 'row');
+      add('plus', 'Add a column', 'column');
+      if (spot) {
+        add('sort', 'Sort by this column', 'sort');
+        add('minus', 'Remove this row', 'dropRow');
+        add('minus', 'Remove this column', 'dropColumn');
+      }
+    }
+    if (tile.k === 'board') add('plus', 'Add a column', 'boardColumn');
+    if (menu.length) menu.push('-');
+    add('near', 'Find related', 'related', 'Space');
+    add('copy', 'Duplicate', 'duplicate', 'Ctrl D');
+    menu.push({ icon: 'out', label: 'Export this', run: () => { closeMenu(); dropFrom(at.bar.querySelector<HTMLElement>('[data-act="more"]')!, exportMenu()); } });
+    return menu;
+  }
+  function act_(act: string) {
+    const tile = get([...selected][0] ?? '');
+    if (!tile) return;
+    const spot = cell?.id === tile.id ? cell : null;
+    switch (act) {
+      case 'open': return openTile(tile);
+      case 'del': return remove([...selected]);
+      case 'cap': return start(tile);
+      case 'related': return openFind('', tile);
+      case 'duplicate': return duplicate([tile]);
+      case 'joinall': return joinAll([...selected].map((id) => get(id)!));
+      case 'gettext': return void newText(clean(fromMarkdown(tile.ocr!)), { join: { to: tile, side: 'r' }, done: true });
+      case 'pull': {
+        pull(tile);
+        const b = boxes.get(tile.id)!;
+        [tile.x, tile.y] = freeSpot(b.x + b.w + 48, b.y, b.w, b.h);
+        commit();
+        bringIn(tile);
+        return toast('Pulled out', true);
+      }
+      case 'toTasks':
+      case 'toBoard': {
+        const from = toDom(tile.html!);
+        const lines = linesOf(tile.html!);
+        const top = from.firstElementChild;
+        const title = top && !/^(UL|OL)$/.test(top.tagName) ? lines.shift()! : '';
+        const done = [...from.querySelectorAll('.tasks li.done')].map((li) => li.textContent!.trim());
+        if (act === 'toTasks') tile.html = (title && `<div>${esc(title)}</div>`) + `<ul class="tasks">${lines.map((line) => `<li${done.includes(line) ? ' class="done"' : ''}>${esc(line)}</li>`).join('')}</ul>`;
+        else {
+          delete tile.html;
+          Object.assign(tile, { k: 'board', title, tone: 2, cols: [{ n: 'To do', cards: lines.filter((line) => !done.includes(line)) }, { n: 'Doing', cards: [] }, { n: 'Done', cards: done }] });
+        }
+        return changed(tile);
+      }
+      case 'row': tile.rows!.splice(spot ? spot.r + 1 : tile.rows!.length, 0, tile.rows![0].map(() => '')); break;
+      case 'column': tile.rows!.forEach((row) => row.splice(spot ? spot.c + 1 : row.length, 0, '')); break;
+      case 'dropRow': if (tile.rows!.length > 1) tile.rows!.splice(spot!.r, 1); cell = null; break;
+      case 'dropColumn': if (tile.rows![0].length > 1) tile.rows!.forEach((row) => row.splice(spot!.c, 1)); cell = null; break;
+      case 'sort': tile.rows = sortRows(tile.rows!, spot!.c); break;
+      case 'boardColumn': tile.cols!.splice(Math.max(1, tile.cols!.length - 1), 0, { n: 'New column', cards: [] }); break;
+      default: return;
+    }
+    changed(tile);
+  }
+  for (const el of [at.bar, at.fmt]) listen(el, 'pointerdown', (e: PointerEvent) => e.preventDefault());
+  let toolsDrawn = '';
+  function tools() {
+    const due = studyCards().filter(({ memory }) => isDue(memory)).length;
+    const html = `${studyCards().length && !readOnly ? `<button data-tool="study" title="Study the cards on this page">${icon('cards', 17)}${due ? `${due} to study` : 'Study'}</button><hr>` : ''}${
+      readOnly ? '' : `<button data-tool="tidy" aria-label="Tidy up" title="Tidy up">${icon('tidy', 17)}</button>`}<button data-tool="find" aria-label="Find" title="Find  Ctrl K">${icon('find', 17)}</button><button data-tool="export" aria-label="Export" title="Export" aria-expanded="false">${icon('out', 17)}</button>${
+      readOnly ? '' : `<button data-tool="help" aria-label="Shortcuts" title="Shortcuts" aria-expanded="false">${icon('help', 17)}</button>`}`;
+    if (html === toolsDrawn) return;
+    toolsDrawn = html;
+    at.tools.innerHTML = html;
+  }
+  function dock() {
+    const all: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['board', 'board', 'Board'], ['table', 'table', 'Table'], ['maths', 'maths', 'Maths'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
+    at.dock.style.display = readOnly ? 'none' : 'flex';
+    at.dock.innerHTML = drawing ? '<button data-new="done" class="on">Done drawing</button>' : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
+  }
+  const helpMenu = (): Menu => {
+    const row = (name: IconName, label: string, hint: string): MenuItem => ({ icon: name, label, hint, run: () => undefined });
+    return [
+      row('pen', 'Start a note', 'Just type'), row('joined', 'Link two things', 'Push together'), row('apart', 'Take one out', 'Alt drag'), row('plus', 'Next note, joined', 'Ctrl Enter'),
+      row('list', 'Everything else', '/'), row('day', 'Due day and time', '@fri 3pm 45m'), row('cards', 'Study card', 'Q :: A'), row('mark', 'Highlight', '==text=='),
+      row('maths', 'Formula', '$x^2/2$'), row('table', 'Work out a sum', '12*4.5='), row('near', 'See what is related', 'Space'), row('find', 'Find', 'Ctrl K'),
+    ];
+  };
+  listen(root, 'click', (e: MouseEvent) => {
+    const button = (e.target as Element).closest<HTMLElement>('button');
+    if (!button) return;
+    const d = button.dataset;
+    if (d.style) return style(d.style as Style);
+    if (d.hue !== undefined) {
+      new Set([...selected].flatMap((id) => group(get(id)!))).forEach((i) => { i.hue = +d.hue!; });
+      return commit();
+    }
+    if (d.add !== undefined) return addCard(own(button)!, +d.add);
+    if (d.act) {
+      if (d.act === 'more') return dropFrom(button, moreMenu(only()!));
+      const id = button.closest<HTMLElement>('.ut-tile')?.dataset.id;
+      if (id) selected = new Set([id]);
+      stopTyping();
+      return act_(d.act);
+    }
+    if (d.z) {
+      if (d.z === 'fit') show(items);
+      else zoomAt(W() / 2, H() / 2, d.z === 'in' ? 1.3 : 1 / 1.3);
+      return;
+    }
+    if (button === at.right || button === at.below) return void newText('', { join: { to: only()!, side: button === at.right ? 'r' : 'b' } });
+    if (button.classList.contains('ut-x')) return closeOver();
+    if (d.tool) {
+      stopTyping();
+      if (d.tool === 'tidy') tidy();
+      if (d.tool === 'find') openFind('');
+      if (d.tool === 'study') openStudy();
+      if (d.tool === 'export') dropFrom(button, exportMenu());
+      if (d.tool === 'help') dropFrom(button, helpMenu());
+      return;
+    }
+    if (!d.new) return;
+    stopTyping();
+    mouse = [W() / 2 - 150, H() * 0.28];
+    if (d.new === 'done') endDrawing();
+    if (d.new === 'text') newText();
+    if (d.new === 'tasks') { newText(); style('tasks'); }
+    if (d.new === 'board') into(newBoard(), '.ut-strip');
+    if (d.new === 'table') into(newTable(blankTable()), 'td');
+    if (d.new === 'maths') { newText(); newMaths(); }
+    if (d.new === 'file') at.file.click();
+    if (d.new === 'draw') startDrawing();
+  });
+  listen(at.file, 'change', () => {
+    const input = at.file as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    void addFiles(files);
+  });
+  listen(root, 'dragover', (e: DragEvent) => e.preventDefault());
+  listen(root, 'drop', (e: DragEvent) => {
+    e.preventDefault();
+    if (readOnly || !e.dataTransfer || overlay()) return;
+    mouse = local(e);
+    last = null;
+    pasteOnPage(e.dataTransfer, e);
+  });
+  let toastTimer = 0;
+  function toast(words: string, canUndo = false) {
+    at.toast.innerHTML = `${esc(words)}${canUndo ? '<button>Undo</button>' : '<span></span>'}`;
+    at.toast.style.display = 'flex';
+    const button = at.toast.querySelector('button');
+    if (button) button.onclick = (e) => { e.stopPropagation(); undo(); hideToast(); };
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(hideToast, 4500);
+  }
+  const hideToast = () => { at.toast.style.display = 'none'; };
+
+  /* ---------- reading one thing ---------- */
+  function openTile(tile: Tile) {
+    if (tile.k === 'link') return void (tile.url && window.open(tile.url, '_blank', 'noopener'));
+    if (tile.k === 'file' && tile.mime !== 'application/pdf') return void fetch(picture(tile)).then((r) => r.blob()).then((blob) => download(blob, tile.name || 'File')).catch(() => toast('This file is not on this device'));
+    stopTyping();
+    hideToast();
+    reading = tile.id;
+    at.read.style.display = 'block';
+    refreshPage();
+    bar();
+    if (tile.k === 'text' && !readOnly) editDoc(tile, at.page.querySelector<HTMLElement>('.ut-doc')!);
+  }
+  let pdf = '';
+  function refreshPage() {
+    if (!reading) return;
+    const tile = get(reading);
+    if (!tile) return closeOver();
+    at.page.dataset.id = tile.id;
+    paint(at.page, tile);
+    at.page.className = `ut-page${tile.k === 'text' ? '' : ' wide'}`;
+    at.page.style.width = tile.k === 'image' ? 'min(1200px, 94%)' : '';
+    if (live && at.page.contains(live)) return;
+    if (tile.k !== 'file') {
+      at.page.innerHTML = body(tile);
+      return;
+    }
+    at.page.innerHTML = '';
+    void fetch(picture(tile)).then((r) => r.blob()).then((blob) => {
+      URL.revokeObjectURL(pdf);
+      pdf = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      if (reading === tile.id) at.page.innerHTML = `<iframe src="${pdf}" title="${esc(tile.name)}"></iframe>`;
+    }).catch(() => toast('This file is not on this device'));
+  }
+  function closeOver() {
+    stopTyping();
+    const tile = reading ? get(reading) : undefined;
+    reading = null;
+    at.page.innerHTML = '';
+    for (const el of [at.find, at.read, at.study]) el.style.display = 'none';
+    render();
+    if (tile) {
+      makeRoom(tile);
+      commit();
+    }
+  }
+
+  /* ---------- finding, here and on other pages ---------- */
+  let from: Tile | null = null;
+  let others: OtherPage[] | null = null;
+  let hits: { tile: Tile; page: OtherPage | null; text: string; score: number }[] = [];
+  const words = (tile: Tile) => tileWords(tile) + (tile.ocr ? `\n${tile.ocr}` : '');
+  function openFind(text: string, tile: Tile | null = null) {
+    closeMenu();
+    hideToast();
+    from = tile;
+    at.find.style.display = 'block';
+    query.value = text;
+    query.placeholder = tile ? tileTitle(tile) || 'Related' : 'Find anything';
+    runFind();
+    if (tile) at.fm.querySelector('button')?.focus();
+    else query.focus();
+    void options.otherPages?.().then((pages) => {
+      others = pages;
+      if (at.find.style.display === 'block') runFind();
+    }).catch(() => undefined);
+  }
+  function runFind() {
+    const text = query.value.trim().toLowerCase();
+    const all = [...items.map((tile) => ({ tile, page: null as OtherPage | null })), ...(others ?? []).flatMap((page) => page.tiles.map((tile) => ({ tile, page: page as OtherPage | null })))]
+      .map((hit) => ({ ...hit, text: words(hit.tile), score: 0 }));
+    let marked: (word: string) => boolean = () => false;
+    if (text) {
+      from = null;
+      const parts = text.split(/\s+/);
+      hits = all.filter((hit) => parts.every((part) => hit.text.toLowerCase().includes(part)));
+      marked = (word) => parts.some((part) => word.toLowerCase().includes(part));
+    } else if (from) {
+      const origin = from;
+      const common = new Map<string, number>();
+      all.forEach((hit) => new Set(keywords(hit.text)).forEach((word) => common.set(word, (common.get(word) ?? 0) + 1)));
+      const wanted = new Set(keywords(words(origin)));
+      const shape = new Set(group(origin));
+      hits = all.map((hit) => ({
+        ...hit,
+        score: (hit.tile === origin ? 1e6 : 0) + (shape.has(hit.tile) ? 3 : 0) + [...new Set(keywords(hit.text))].filter((word) => wanted.has(word)).reduce((sum, word) => sum + Math.log(1 + all.length / common.get(word)!), 0),
+      })).filter((hit) => hit.score > 1).sort((a, b) => b.score - a.score).slice(0, 24);
+      marked = (word) => word.length > 3 && wanted.has(stem(word));
+    } else hits = all.sort((a, b) => Number(Boolean(a.page)) - Number(Boolean(b.page)) || b.tile.at - a.tile.at).slice(0, 30);
+    hits = hits.slice(0, 80);
+
+    const underline = (line: string) => line.split(/([\p{L}\d]+)/u).map((word) => (/[\p{L}\d]/u.test(word) && marked(word) ? `<u>${esc(word)}</u>` : esc(word))).join('');
+    const here = hits.filter((hit) => !hit.page).map((hit) => hit.tile.id);
+    const count = text ? `${hits.length} found` : from ? `${hits.length - 1} related` : 'Most recent';
+    at.fm.innerHTML = `<span>${count}${unread().length && options.readPicture ? `. Still reading ${unread().length} picture${unread().length > 1 ? 's' : ''}` : ''}</span>${(text || from) && here.length > 1 && !readOnly ? '<button>Join these into one shape</button>' : ''}`;
+    const joinThese = at.fm.querySelector('button');
+    if (joinThese) joinThese.onclick = () => { closeOver(); joinAll(here.flatMap((id) => get(id) ?? [])); };
+    at.res.innerHTML = hits.map(({ tile, page, text: all_ }, n) => {
+      const lines = all_.split('\n').filter(Boolean);
+      const title = lines.shift() ?? '';
+      const matching = lines.filter((line) => line.split(/[^\p{L}\d]+/u).some(marked));
+      const rest = (matching.length ? matching : lines).slice(0, 4).join('  ').replace(/\t/g, '  ').slice(0, 220);
+      const image = tile.k === 'image' && !page ? picture(tile) : '';
+      return `<button class="ut-hit" data-hit="${n}" style="--bg:${HUES[tile.hue][tile.tone]};--fg:${textOn(tile.hue, tile.tone)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<div>${page ? `<small>${esc(page.name)}</small>` : ''}${title ? `<b>${underline(title)}</b>` : ''}${underline(rest)}</div></button>`;
+    }).join('');
+  }
+  listen(query, 'input', runFind);
+  listen(query, 'keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeOver(); }
+    if (e.key === 'Enter') at.res.querySelector<HTMLElement>('.ut-hit')?.click();
+  });
+  listen(at.res, 'click', (e: MouseEvent) => {
+    const n = (e.target as Element).closest<HTMLElement>('.ut-hit')?.dataset.hit;
+    if (n === undefined) return;
+    e.stopPropagation();
+    const { tile, page } = hits[+n];
+    closeOver();
+    if (page) return options.openPage?.(page.id);
+    selected = new Set([tile.id]);
+    render();
+    show([tile]);
+  });
+
+  /* ---------- studying ---------- */
+  type Asked = StudyCard & { tile: Tile; memory: ReturnType<typeof remember> | undefined };
+  let cardCache: { key: string; cards: { tile: string; card: StudyCard }[] } = { key: '', cards: [] };
+  function studyCards(): Asked[] {
+    const key = items.map((i) => i.html ?? '').join('\u0000');
+    if (cardCache.key !== key) cardCache = { key, cards: items.filter((i) => i.html && /::|<mark>/.test(i.html)).flatMap((tile) => cardsIn(markedLines(tile.html!), tileTitle(tile)).map((card) => ({ tile: tile.id, card }))) };
+    return cardCache.cards.flatMap(({ tile, card }) => { const one = get(tile); return one ? { ...card, tile: one, memory: one.sr?.[card.key] } : []; });
+  }
+  let deck: Asked[] = [];
+  let shown = false;
+  let learnt = 0;
+  function openStudy() {
+    const all = studyCards();
+    const due = all.filter((card) => isDue(card.memory));
+    deck = [...(due.length ? due : all)].map((card) => ({ card, r: Math.random() })).sort((a, b) => a.r - b.r).map(({ card }) => card);
+    shown = false;
+    learnt = 0;
+    selected.clear();
+    render();
+    at.study.style.display = 'block';
+    drawCard();
+  }
+  function drawCard() {
+    const card = deck[0];
+    if (!card) {
+      at.card.innerHTML = `<div class="ut-flash" style="--bg:${HUES[2][0]};--fg:#fff">Done for today<em>${learnt} card${learnt === 1 ? '' : 's'} remembered. Each one comes back just before you would forget it.</em></div><div class="ut-grades"><button class="main" data-grade="close">Back to the page</button></div>`;
+    } else {
+      const { tile } = card;
+      const days = (grade: 'good' | 'easy') => { const n = daysUntil(grade, card.memory); return n === 1 ? 'tomorrow' : `in ${n} days`; };
+      at.card.innerHTML = `<p>${deck.length} left</p><button class="ut-flash" data-grade="show" style="--bg:${HUES[tile.hue][tile.tone]};--fg:${textOn(tile.hue, tile.tone)}"><span>${rich(card.question)}</span>${shown ? `<em>${rich(card.answer)}</em>` : ''}</button><div class="ut-grades">${
+        shown ? `<button data-grade="again">Again</button><button class="main" data-grade="good">Got it, ${days('good')}</button><button data-grade="easy">Easy, ${days('easy')}</button>` : '<button class="main" data-grade="show">Show answer</button>'}</div>`;
+    }
+    at.card.querySelector<HTMLElement>('.ut-grades .main')?.focus();
+  }
+  function grade(kind: string) {
+    if (kind === 'close') return closeOver();
+    if (kind === 'show') {
+      shown = true;
+      return drawCard();
+    }
+    const card = deck.shift()!;
+    const tile = get(card.tile.id);
+    const memory = remember(card.memory, kind as Grade);
+    if (tile) {
+      tile.sr = { ...tile.sr, [card.key]: memory };
+      commit('skip');
+    }
+    if (kind === 'again') deck.splice(Math.min(3, deck.length), 0, { ...card, memory });
+    else learnt += 1;
+    shown = false;
+    drawCard();
+  }
+  listen(at.study, 'click', (e: MouseEvent) => {
+    const kind = (e.target as Element).closest<HTMLElement>('[data-grade]')?.dataset.grade;
+    if (kind) { e.stopPropagation(); grade(kind); }
+  });
+  function studyKey(e: KeyboardEvent) {
+    const kind = e.key === 'Escape' ? 'close' : !deck.length ? (e.key === 'Enter' ? 'close' : '') : !shown ? (e.key === ' ' || e.key === 'Enter' ? 'show' : '') : ({ '1': 'again', '2': 'good', ' ': 'good', Enter: 'good', '3': 'easy' } as Record<string, string>)[e.key];
+    if (e.key !== 'Tab') e.stopPropagation();
+    if (!kind) return;
+    e.preventDefault();
+    grade(kind);
+  }
+
+  /* ---------- words in pictures, tasks, export ---------- */
+  const unread = () => items.filter((i) => i.k === 'image' && i.ocr === undefined && picture(i).startsWith('data:'));
+  let readingPictures = false;
+  async function readPictures() {
+    if (readOnly || readingPictures || !options.readPicture) return;
+    readingPictures = true;
+    try {
+      for (let next = unread()[0]; next && !off.signal.aborted; next = unread()[0]) {
+        const found = await options.readPicture(picture(next));
+        const tile = get(next.id);
+        if (off.signal.aborted) return;
+        if (!tile) continue;
+        tile.ocr = found;
+        commit('skip');
+        if (at.find.style.display === 'block') runFind();
+      }
+    } catch { /* Offline, most likely. The next change tries again. */ } finally {
+      readingPictures = false;
+    }
+  }
+  let toldTasks = '';
+  /** Every task here, ticked or not, with the way to tick it. */
+  const eachTask = (run: (text: string, done: boolean, set: (done: boolean) => void) => void) => {
+    for (const tile of items) {
+      if (tile.k === 'board') {
+        const end = tile.cols!.length - 1;
+        tile.cols!.forEach((col, x) => [...col.cards].forEach((text) => run(text, x === end && x > 0, (done) => {
+          if (!end) return;
+          col.cards.splice(col.cards.indexOf(text), 1);
+          tile.cols![done ? end : 0].cards.push(text);
+        })));
+      }
+      if (tile.k === 'text' && tile.html!.includes('class="tasks"')) {
+        const dom = toDom(tile.html!);
+        dom.querySelectorAll('.tasks li').forEach((li) => run(li.textContent!.trim(), li.classList.contains('done'), (done) => {
+          li.classList.toggle('done', done);
+          tile.html = clean(dom.innerHTML);
+        }));
+      }
+    }
+  };
+  const bareTask = (text: string, raw: string) => text.replace(raw, '').replace(/\s+/g, ' ').trim();
+  function tellTasks() {
+    if (!options.onTasks || readOnly) return;
+    const tasks: PageTask[] = [];
+    eachTask((text, done) => {
+      const due = dueIn(text);
+      const title = due && bareTask(text, due.raw);
+      if (due && title && !tasks.some((t) => t.title === title)) tasks.push({ title, year: due.date.getFullYear(), month: due.date.getMonth(), day: due.date.getDate(), time: due.time, minutes: due.minutes, done });
+    });
+    const key = JSON.stringify(tasks);
+    if (key === toldTasks) return;
+    toldTasks = key;
+    options.onTasks(tasks);
+  }
+  function setTasksDone(wanted: ReadonlyMap<string, boolean>) {
+    if (readOnly) return;
+    if (live) {
+      waiting = wanted;
+      return;
+    }
+    let any = false;
+    eachTask((text, done, set) => {
+      const due = dueIn(text);
+      const want = due && wanted.get(bareTask(text, due.raw));
+      if (typeof want !== 'boolean' || want === done) return;
+      set(want);
+      any = true;
+    });
+    if (any) commit();
+  }
+
+  const picked = () => (selected.size ? [...selected].map((id) => get(id)!) : items);
+  /** Shape by shape, the way one reads. */
+  function inOrder(list: Tile[]): Tile[][] {
+    const seen = new Set<Tile>();
+    const shapes: Tile[][] = [];
+    for (const tile of list) {
+      if (seen.has(tile)) continue;
+      const shape = group(tile).filter((i) => list.includes(i));
+      shape.forEach((i) => seen.add(i));
+      shapes.push(shape);
+    }
+    const by = (a: Box, b: Box) => Math.round((a.y - b.y) / 120) || a.x - b.x;
+    return shapes.sort((a, b) => by(around(a), around(b))).map((shape) => shape.sort((a, b) => by(boxes.get(a.id)!, boxes.get(b.id)!)));
+  }
+  const fileName = (name: string, end: string) => `${name.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 80) || 'Untitled note'}.${end}`;
+  function exportMenu(): Menu {
+    const list = picked();
+    if (!list.length) return [{ icon: 'out', label: 'Nothing here to export yet', run: () => undefined }];
+    const name = options.name();
+    const guard = (run: () => Promise<void> | void) => async () => {
+      try {
+        await run();
+      } catch (error) {
+        console.error('[notes] export failed', error);
+        toast('That export did not work in this browser');
+      }
+    };
+    const pictureOf = (poster: boolean) => guard(async () => {
+      toast('Making your picture…');
+      const was = selected;
+      selected = new Set();
+      render();
+      at.world.classList.toggle('far', poster);
+      if (poster) fitPosters();
+      layout();
+      const making = toPicture(root, at.world, new Set(list.map((i) => i.id)), around(list), new Map(boxes), poster);
+      selected = was;
+      render();
+      download(await making, fileName(name, 'png'));
+      toast('Picture saved');
+    });
+    const tables = list.filter((i) => i.k === 'table').slice(0, 6);
+    return [
+      { icon: 'printer', label: 'PDF or print', run: guard(() => printPage(name, toHtml(inOrder(list), true, picture))) },
+      { icon: 'picture', label: 'Picture', hint: 'As it is', run: pictureOf(false) },
+      { icon: 'text', label: 'Poster', hint: 'Zoomed out', run: pictureOf(true) },
+      '-',
+      {
+        icon: 'copy', label: 'Copy for Word or Docs', run: guard(async () => {
+          const html = toHtml(inOrder(list), false, picture);
+          await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([groupsToMarkdown(name, inOrder(list))], { type: 'text/plain' }) })]);
+          toast('Copied. Paste it into your document');
+        }),
+      },
+      { icon: 'file', label: 'Markdown file', hint: '.md', run: guard(() => { download(new Blob([groupsToMarkdown(name, inOrder(list))], { type: 'text/markdown' }), fileName(name, 'md')); toast('File saved'); }) },
+      ...tables.map((tile): MenuItem => ({ icon: 'table', label: tile.title || 'Table', hint: '.csv', run: guard(() => { download(new Blob([toCsv(tile.rows!)], { type: 'text/csv' }), fileName(tile.title || 'Table', 'csv')); toast('File saved'); }) })),
+    ];
+  }
+
+  /* ---------- start ---------- */
+  const sizes = new ResizeObserver(() => {
+    root.classList.toggle('narrow', W() < 1080);
+    root.classList.toggle('phone', W() < 600);
+    showView();
+  });
+  sizes.observe(root);
+  root.classList.toggle('narrow', W() < 1080);
+  root.classList.toggle('phone', W() < 600);
+  dock();
+  load();
+  hue = items.length ? (items[items.length - 1].hue + 1) % HUES.length : 2;
+  // The last view may be from a wider screen: it is only good when something can be read in it, side to side.
+  const inSight = () => items.some((i) => {
+    const b = boxes.get(i.id)!;
+    const [x, y] = toScreen(b.x, b.y);
+    const w = b.w * view.z;
+    return overlaps({ x, y, w, h: b.h * view.z }, { x: 0, y: 50, w: W(), h: H() - 110 }) && (w > W() - 16 || (x > -8 && x + w < W() + 8));
+  });
+  const opening = () => { if (items.length && (!hadView || readOnly || !inSight())) show(items); };
+  opening();
+  void document.fonts?.ready.then(() => {
+    if (off.signal.aborted) return;
+    fitted.clear();
+    drawnAs.clear();
+    if (live) return;
+    load();
+    if (!hadView) opening();
+  });
+  const unsubscribe = store.subscribe(({ origin }) => {
+    if (applying) return;
+    load();
+    if (origin !== 'load') tellTasks();
+  });
+  void readPictures();
+
+  return {
+    setTasksDone,
+    destroy() {
+      stopTyping();
+      off.abort();
+      unsubscribe();
+      sizes.disconnect();
+      cancelAnimationFrame(moving);
+      clearTimeout(viewTimer);
+      clearTimeout(typingTimer);
+      clearTimeout(toastTimer);
+      URL.revokeObjectURL(pdf);
+      root.replaceChildren();
+    },
+  };
+}

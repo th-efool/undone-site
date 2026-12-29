@@ -62,3 +62,7 @@
   border-radius: 4px;
   background: rgba(35, 36, 43, 0.16);
 }
+
+.paper.tiles {
+  background: #d3e2e1;
+}
