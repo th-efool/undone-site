@@ -64,9 +64,6 @@ export const MCP_TOOLS = [
                 notebookId: { type: 'string' },
                 title: { type: 'string' },
                 contentType: { type: 'string', enum: ['canvas', 'kanban', 'markdown'] },
-                dueDate: { type: 'string' },
-                minutes: { type: 'number' },
-                labelIds: { type: 'array', items: { type: 'string' } },
                 tags: { type: 'array', items: { type: 'string' } },
                 favorite: { type: 'boolean' },
             },
@@ -496,8 +493,10 @@ export async function executeMcpTool(storage, name, rawArgs) {
             if (idx >= 0) {
                 const [removed] = columns.splice(idx, 1);
                 columns.forEach((c, i) => { c.order = i; });
-                if (removed)
-                    cards = cards.filter((c) => c.columnId !== removed.id);
+                // Nobody can undo this from here, so the cards move next door instead of going with their column.
+                const next = columns[Math.max(0, idx - 1)];
+                let order = cards.filter((c) => c.columnId === next.id).length;
+                cards = cards.map((c) => (c.columnId === removed.id ? { ...c, columnId: next.id, order: order++ } : c));
             }
         }
         else if (action === 'add_card') {

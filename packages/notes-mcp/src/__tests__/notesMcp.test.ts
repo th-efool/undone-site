@@ -120,6 +120,10 @@ describe('@undone/notes-mcp', () => {
       description: 'Updated via MCP',
     });
 
+    // Deleting a column keeps its cards: they move to the column before it.
+    await executeMcpTool(storage, 'manage_kanban_board', { noteId: created.note.id, action: 'move_card', cardId: 'c1', targetColumnId: 'done' });
+    await executeMcpTool(storage, 'manage_kanban_board', { noteId: created.note.id, action: 'delete_column', columnId: 'done' });
+
     const readBack = (await executeMcpTool(storage, 'read_note', { noteId: created.note.id })) as {
       kanbanData: Record<string, unknown> & {
         columns: Array<Record<string, unknown>>;
