@@ -3,6 +3,7 @@ import { parseJsonWithLimit, validateMutationOrigin } from '@/src/app/api/studyr
 import * as manage from '@/src/modules/cohort/server/manage';
 import type { Actor } from '@/src/modules/cohort/server/manage';
 import { AREAS, STATES, type Door, type Role, type State } from '@/src/modules/cohort/shared/manage';
+import { siteOrigin } from '@/src/server/infrastructure/mcp/siteOrigin';
 import { socialUser } from '@/src/modules/social/server/session';
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ const WRITE: Record<string, (actor: Actor, id: string, body: Body, origin: strin
   lessons: (actor, id, body) => {
     const revision = typeof body.revision === 'number' ? body.revision : undefined;
     if (body.do === 'step') return manage.stepLessons(actor, id, body.steps, { revision });
-    if (body.do === 'drop') return manage.dropDraft(actor, id).then(() => ({ ok: true }));
+    if (body.do === 'drop') return manage.dropDraft(actor, id, revision ?? -1).then(() => ({ ok: true }));
     if (body.do === 'publish') return manage.publishLessons(actor, id, { revision: revision ?? -1, tell: body.tell === true });
   },
   scores: (actor, id, body) => manage.editScores(actor, id, body.edits),
@@ -103,6 +104,3 @@ export async function POST(request: Request, { params }: Context) {
     return done ? answer(await done) : NextResponse.json({ error: 'That didn’t work. Reload the page and try again.', code: 'invalid' }, { status: 400 });
   } catch (error) { return failed(error); }
 }
-
-/** Links in emails go to our own address, never to whatever Host somebody sent. */
-const siteOrigin = (request: Request) => (process.env.NODE_ENV === 'production' ? process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one' : new URL(request.url).origin);

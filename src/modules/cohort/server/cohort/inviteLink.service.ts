@@ -4,8 +4,9 @@ import { cache } from 'react';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import type { Audience, InvitePreview } from '@/src/modules/cohort/shared/invite';
 import { cohortOfInvite } from '@/src/modules/cohort/server/manage/people';
+import { setDoor } from '@/src/modules/cohort/server/manage/settings';
 
-/** Only whoever made or moderates a cohort decides who gets in. */
+/** Whoever runs a cohort hands out its link. Opening and closing the door is for the owner and co-managers. */
 const RUNS = ['CREATOR', 'MODERATOR'];
 /** A link that got passed around stops by itself. */
 const LINK_DAYS = 30;
@@ -22,17 +23,20 @@ export async function getAudience(userId: string, cohortId: string): Promise<Aud
   if (!runs && !cohort.members.length && cohort.visibility !== 'PUBLIC') return null;
   const until = cohort.inviteExpiresAt;
   const open = runs && !!cohort.inviteCode && !(until && until <= new Date());
-  return { visibility: cohort.visibility, code: open ? cohort.inviteCode : null, until: open && until ? until.toISOString() : null, learners: cohort._count.members, runs };
+  return { visibility: cohort.visibility, code: open ? cohort.inviteCode : null, until: open && until ? until.toISOString() : null, learners: cohort._count.members, runs, decides: cohort.creatorId === userId || cohort.members.some(({ role }) => role === 'CREATOR') };
 }
 
 /** One link for everybody, for a month. Making it is what turns a private cohort into an invite-only one. */
 export async function openInviteLink(userId: string, cohortId: string): Promise<Audience | null> {
   const cohort = await getAudience(userId, cohortId);
   if (!cohort?.runs) return null;
-  if (cohort.visibility !== 'PUBLIC' && !cohort.code) {
+  if (cohort.visibility === 'PRIVATE') {
+    if (!cohort.decides) return null;
+    await setDoor({ userId, via: 'web' }, cohortId, 'invited');
+  } else if (cohort.visibility === 'INVITE_ONLY' && !cohort.code) {
     await prisma.cohort.updateMany({
-      where: { id: cohortId, visibility: { not: 'PUBLIC' }, OR: [{ inviteCode: null }, { inviteExpiresAt: { lte: new Date() } }] },
-      data: { inviteCode: randomBytes(12).toString('base64url'), inviteExpiresAt: new Date(Date.now() + LINK_DAYS * 86_400_000), visibility: 'INVITE_ONLY' },
+      where: { id: cohortId, visibility: 'INVITE_ONLY', OR: [{ inviteCode: null }, { inviteExpiresAt: { lte: new Date() } }] },
+      data: { inviteCode: randomBytes(12).toString('base64url'), inviteExpiresAt: new Date(Date.now() + LINK_DAYS * 86_400_000) },
     });
   }
   return getAudience(userId, cohortId);
@@ -40,8 +44,9 @@ export async function openInviteLink(userId: string, cohortId: string): Promise<
 
 /** The link stops working; everybody already in stays in. */
 export async function closeInviteLink(userId: string, cohortId: string): Promise<Audience | null> {
-  if (!(await getAudience(userId, cohortId))?.runs) return null;
-  await prisma.cohort.updateMany({ where: { id: cohortId, visibility: 'INVITE_ONLY' }, data: { inviteCode: null, inviteExpiresAt: null, visibility: 'PRIVATE' } });
+  const cohort = await getAudience(userId, cohortId);
+  if (!cohort?.decides) return null;
+  if (cohort.visibility === 'INVITE_ONLY') await setDoor({ userId, via: 'web' }, cohortId, 'nobody');
   return getAudience(userId, cohortId);
 }
 

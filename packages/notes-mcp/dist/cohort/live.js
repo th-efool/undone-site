@@ -28,7 +28,7 @@ const TOOLS = [
     }, looks),
     tool('edit_cohort_details', 'edit', 'Edit details', 'Title, texts, cover, level, topic, language and search words of a live cohort. Everybody sees it at once. Send only what changes; null empties a field.', {
         required: ['cohortId'], properties: {
-            cohortId, dryRun, seen: text('`seen` from get_live_cohort. Refused if somebody changed the details since.'), groupChat: { type: 'boolean', description: 'Turn the group chat on or off.' },
+            cohortId, dryRun, seen: text('`seen` from get_live_cohort. Refused if somebody changed the details since.'), groupChat: { type: 'boolean', description: 'Turn the group chat on or off. In a call of its own, without `changes`.' },
             changes: {
                 type: 'object', additionalProperties: false, properties: {
                     title: { ...text('', 120), minLength: 3 }, subtitle: { type: ['string', 'null'], maxLength: 200, description: 'One line under the title.' }, description: { type: ['string', 'null'], maxLength: 5000 },
@@ -40,6 +40,7 @@ const TOOLS = [
     }, edits),
     tool('edit_cohort_lessons', 'edit', 'Prepare lesson changes', [
         'Changes seasons and lessons in a draft. Learners see nothing until a person publishes it: use ask_owner_to_confirm with `publish-lessons` when it is ready. Steps run in order, all or none.',
+        'An `id` on add-season is a name you pick for it in later steps of the same call; newIds has the real one.',
         'Steps: {do:"add-season",title,at?,id?} {do:"rename-season",seasonId,title} {do:"move-season",seasonId,at} {do:"remove-season",seasonId} {do:"edit-lesson",lessonId,title?,description?} {do:"move-lesson",lessonId,seasonId?,at?} {do:"hide-lesson",lessonId} {do:"show-lesson",lessonId} {do:"delete-lesson",lessonId} {do:"edit-piece",lessonId,pieceId,title?,text?} {do:"add-reading",seasonId,title,text,at?} {do:"add-video",seasonId,title,url,start?,end,about?,at?} {do:"add-from-studio",workspaceId,seasonId,lessonIds,at?}.',
         '`at` counts from 0; `start` and `end` are seconds. Readings are Markdown and are cut into pieces of a few minutes. A lesson somebody learned from can be hidden, not deleted. Give a new season your own `id` to fill it in the same call.',
     ].join('\n'), {

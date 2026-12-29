@@ -32,7 +32,7 @@ export function Settings() {
   const send = (body: Record<string, unknown>, said: string) => change.mutate({ area: 'settings', body, said }, { onSuccess: () => setAsking(null) });
   const remove = async (typed: string) => {
     setLeaving(true);
-    try { await ask(areaPath(id, 'settings'), { do: 'delete', title: typed }); toast.success(`“${title}” is deleted.`); router.replace('/cohort/manage'); client.removeQueries({ queryKey: ['manage', id] }); void client.invalidateQueries({ queryKey: ['manage', 'mine'] }); } catch (error) { toast.error((error as Error).message, 8000); setLeaving(false); }
+    try { await ask(areaPath(id, 'settings'), { do: 'delete', title: typed }); toast.success(`“${title}” is deleted.`); router.replace('/cohort/manage'); void client.invalidateQueries({ queryKey: ['manage', 'mine'] }); } catch (error) { toast.error((error as Error).message, 8000); setLeaving(false); }
   };
   const archived = status === 'archived';
   const crowd = counts.learners === 1 ? 'The one person in it' : `All ${counts.learners.toLocaleString('en')} people in it`;

@@ -11,6 +11,7 @@ import { tell } from '@/src/modules/social/shared/tell';
 import { DOORS, managePath, type Door, type SettingsPage } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, statusOf, type Actor, type Seat, type Settings } from './access';
+import { hasPrivateLessons } from './lessons';
 import { change, markOf, refreshCohort, settle, type Tx } from './history';
 
 const DAY = 86_400_000;
@@ -50,12 +51,11 @@ const save = (tx: Tx, mine: Seat, data: Prisma.CohortUpdateInput, settings: Part
 
 /** Something to learn, and nothing in it that was meant for a few people only. */
 async function fitForAll(tx: Tx, mine: Seat) {
-  const [{ lessons, closed }] = await tx.$queryRaw<{ lessons: number; closed: boolean }[]>`
-    SELECT count(*) FILTER (WHERE l."isPublished" AND jsonb_typeof(l.chunks) = 'array')::int AS lessons,
-      COALESCE(bool_or(l."isPublished" AND jsonb_typeof(l.chunks) = 'array' AND l.chunks @> '[{"restricted": true}]'), false) AS closed
+  const [{ lessons }] = await tx.$queryRaw<{ lessons: number }[]>`
+    SELECT count(*) FILTER (WHERE l."isPublished" AND jsonb_typeof(l.chunks) = 'array')::int AS lessons
     FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${mine.cohort.id}`;
   if (!lessons) refuse('invalid', 'Add a lesson first. There is nothing to learn here yet.');
-  return closed;
+  return hasPrivateLessons(tx, mine.cohort.id);
 }
 
 export function setDoor(actor: Actor, cohortId: string, door: Door, { dryRun }: { dryRun?: boolean } = {}) {

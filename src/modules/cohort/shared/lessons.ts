@@ -11,6 +11,7 @@ const title = z.string().trim().min(1, 'It needs a name.').max(LIMITS.lessonTitl
 /** Place in the list, counted from 0. Left out: at the end. */
 const at = z.number().int().min(0).max(1000).optional();
 export const lessonOp = z.discriminatedUnion('do', [
+  /** `id`: a name for it in the later steps of the same call. */
   z.object({ do: z.literal('add-season'), title, at, id: id.optional() }).strict(),
   z.object({ do: z.literal('rename-season'), seasonId: id, title }).strict(),
   z.object({ do: z.literal('move-season'), seasonId: id, at: z.number().int().min(0).max(1000) }).strict(),
@@ -59,8 +60,7 @@ export function applyLessonOp(outline: Outline, op: Exclude<LessonOp, AddOp>, us
   };
   switch (op.do) {
     case 'add-season': {
-      const season: DraftSeason = { id: op.id ?? newId(), title: op.title, lessons: [], isNew: true };
-      if (outline.some((other) => other.id === season.id)) return wrong('That season is already there.');
+      const season: DraftSeason = { id: newId(), title: op.title, lessons: [], isNew: true };
       return outline.toSpliced(place(op.at, outline.length), 0, season);
     }
     case 'rename-season': seasonOf(op.seasonId); return outline.map((season) => (season.id === op.seasonId ? { ...season, title: op.title } : season));

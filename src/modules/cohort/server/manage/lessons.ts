@@ -143,6 +143,7 @@ const scored = (text: string, title: string, durationSeconds: number, chunkIndex
 
 async function makeLessons(actor: Actor, op: AddOp): Promise<DraftLesson[]> {
   if (op.do === 'add-from-studio') {
+    if (actor.via === 'claude' && actor.cohorts) return refuse('not_allowed', 'This key opens one cohort only, not the studio drafts. A person can add them under Lessons.');
     const found = await studioLessons(actor.userId, op.workspaceId, op.lessonIds);
     if (!found?.length) return refuse('not_found', 'Those lessons are not in one of your studio drafts.');
     return found.map(({ lesson, restricted }) => {
@@ -205,14 +206,17 @@ export async function stepLessons(actor: Actor, cohortId: string, input: unknown
   const taken = new Set(used);
   let outline = draft ? draft.outline as Outline : live.outline;
   const ids: string[] = [];
+  // A season's own id only names it for the later steps of this call: ids are unique across all cohorts, so the server makes them.
+  const named = new Map<string, string>();
   try {
-    for (const op of parsed.data as LessonOp[]) {
+    for (const step of parsed.data as LessonOp[]) {
+      const op = 'seasonId' in step && step.seasonId && named.has(step.seasonId) ? { ...step, seasonId: named.get(step.seasonId)! } : step;
       if (isAdd(op)) {
         const lessons = await makeLessons(actor, op);
         ids.push(...lessons.map((lesson) => lesson.id));
         outline = insertLessons(outline, op.seasonId, lessons, op.at);
       } else {
-        outline = applyLessonOp(outline, op, taken, () => { const id = newId('s'); ids.push(id); return id; });
+        outline = applyLessonOp(outline, op, taken, () => { const id = newId('s'); ids.push(id); if (op.do === 'add-season' && op.id) named.set(op.id, id); return id; });
         if (op.do === 'edit-piece') await checkPiece(cohortId, op.lessonId, op.pieceId, outline);
       }
     }
@@ -224,7 +228,8 @@ export async function stepLessons(actor: Actor, cohortId: string, input: unknown
   if (JSON.stringify(outline).length > MAX_DRAFT_BYTES) return refuse('invalid', 'That is too much new text at once. Publish what you have first.');
   const changes = describeLessons(live.outline, outline);
   if (dryRun) return { revision: draft?.revision ?? 0, changes, ids };
-  const next = (draft?.revision ?? 0) + 1;
+  // Starts at the time, so a new draft is never taken for one that was thrown away.
+  const next = draft ? draft.revision + 1 : Date.now();
   const row = { revision: next, base: live.base, outline, by: actor.userId, at: new Date() };
   if (!draft) {
     try { await CohortDraft.create({ _id: cohortId, ...row }); } catch (error) {
@@ -321,8 +326,21 @@ async function applyOutline(tx: Tx, cohortId: string, live: Outline, target: Out
 async function finishOutline(tx: Tx, cohortId: string, settings: object) {
   const [{ minutes, lessons }] = await tx.$queryRaw<{ minutes: number; lessons: number }[]>`
     SELECT COALESCE(round(sum(l.duration) / 60.0), 0)::int AS minutes, count(*)::int AS lessons FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${cohortId} AND l."isPublished"`;
-  await tx.cohort.update({ where: { id: cohortId }, data: { estimatedCompletionTime: `${minutes} mins`, creationSettings: { ...settings, totalLessons: lessons, totalEstimatedMinutes: minutes, managedAt: new Date().toISOString() } as Prisma.InputJsonValue } });
+  const { visibility } = await tx.cohort.update({ where: { id: cohortId }, select: { visibility: true }, data: { estimatedCompletionTime: `${minutes} mins`, creationSettings: { ...settings, totalLessons: lessons, totalEstimatedMinutes: minutes, managedAt: new Date().toISOString() } as Prisma.InputJsonValue } });
+  if (visibility === 'PUBLIC' && await hasPrivateLessons(tx, cohortId)) refuse('invalid', 'One of the lessons comes from a private source, so it can’t be shown in a cohort that is open to everybody.');
   return (await readLive(tx, cohortId)).base;
+}
+/** Whether learners see a lesson made from a private source. */
+export async function hasPrivateLessons(tx: Pick<Tx, '$queryRaw'>, cohortId: string) {
+  const [{ closed }] = await tx.$queryRaw<{ closed: boolean }[]>`
+    SELECT COALESCE(bool_or(l.chunks @> '[{"restricted": true}]'), false) AS closed
+    FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${cohortId} AND l."isPublished" AND jsonb_typeof(l.chunks) = 'array'`;
+  return closed;
+}
+/** Pieces as they stand, scores and titles too: what a publish wrote, so taking it back never throws away later work on them. */
+async function piecesMark(tx: Pick<Tx, '$queryRaw'>, cohortId: string, lessonIds: string[]) {
+  if (!lessonIds.length) return null;
+  return markOf(await tx.$queryRaw`SELECT l.id, md5(l.chunks::text) AS pieces FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${cohortId} AND l.id = ANY(${lessonIds}::text[]) ORDER BY l.id`);
 }
 /** Somebody always finds something to do in a cohort that is online. */
 const mustPlay = (online: boolean, outline: Outline) => { if (online && !visible(outline).length) refuse('invalid', 'At least one lesson has to stay visible. To close the whole cohort, take it offline under Settings.'); };
@@ -339,20 +357,20 @@ export async function publishLessons(actor: Actor, cohortId: string, { revision,
     const changes = describeLessons(live.outline, target);
     if (!changes.length) return { entry: null, result: { changes } };
     mustPlay(mine.cohort.isPublished, target);
-    if (mine.cohort.visibility === 'PUBLIC' && lessonsOf(target).some((lesson) => lesson.restricted && !lesson.hidden)) return refuse('invalid', 'One of the new lessons comes from a private source, so it can’t go into a cohort that is open to everybody.');
     const kept = new Set(lessonsOf(target).map((lesson) => lesson.id));
     const used = new Set(await usedLessons(cohortId, tx));
     const busy = lessonsOf(live.outline).find((lesson) => !kept.has(lesson.id) && used.has(lesson.id));
     if (busy) return refuse('stale', `Somebody has learned from “${busy.title}” meanwhile, so it can’t be deleted any more. Hide it instead.`);
     const before = await applyOutline(tx, cohortId, live.outline, target);
     const after = await finishOutline(tx, cohortId, mine.cohort.settings);
+    const written = lessonsOf(target).filter((lesson) => lesson.fresh || Object.keys(lesson.edits ?? {}).length).map((lesson) => lesson.id);
     const fresh = lessonsOf(target).filter((lesson) => lesson.fresh && !lesson.hidden).map((lesson) => `“${lesson.title}”`);
     if (tell) {
       const chat = await tx.channel.findFirst({ where: { community: { cohortId, chatEnabled: true } }, orderBy: { createdAt: 'asc' }, select: { id: true } });
       if (chat) await appendMessage(tx, chat.id, { authorId: actor.userId, kind: 'TEXT', content: fresh.length ? `New in ${mine.cohort.title}: ${listOf(fresh.slice(0, 3))}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ''}` : `The lessons of ${mine.cohort.title} were updated` });
     }
     return {
-      entry: { area: 'lessons', what: `published ${plural(changes.length, 'lesson change')}`, items: changes.map((item) => ({ label: item.text, before: null, after: null })), undo: { kind: 'lessons', before, after } },
+      entry: { area: 'lessons', what: `published ${plural(changes.length, 'lesson change')}`, items: changes.map((item) => ({ label: item.text, before: null, after: null })), undo: { kind: 'lessons', before, after, written, pieces: await piecesMark(tx, cohortId, written) } },
       result: { changes },
     };
   });
@@ -363,9 +381,10 @@ export async function publishLessons(actor: Actor, cohortId: string, { revision,
 
 /** Back to the lessons before a publish. A lesson that was new then and has learners now is hidden instead of deleted. */
 export async function undoLessons(tx: Tx, cohortId: string, undo: Record<string, unknown>, online: boolean, settings: object) {
-  const { before, after } = undo as { before: Outline; after: string };
+  const { before, after, written, pieces } = undo as { before: Outline; after: string; written: string[]; pieces: string | null };
   const live = await readLive(tx, cohortId);
   if (live.base !== after) return refuse('stale', 'The lessons were changed again since. Take back the newer change first.');
+  if (await piecesMark(tx, cohortId, written) !== pieces) return refuse('stale', 'Somebody worked on these pieces under Feed since. Take that back first.');
   if (await loadDraft(cohortId)) return refuse('stale', 'Lesson changes are waiting. Publish them or throw them away first.');
   const known = new Set(lessonsOf(before).map((lesson) => lesson.id));
   const used = new Set(await usedLessons(cohortId, tx));
