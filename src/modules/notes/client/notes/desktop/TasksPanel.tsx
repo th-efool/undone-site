@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import clsx from 'clsx';
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, FileText, Play, Trash2, X } from 'lucide-react';
 import { useUnifiedTasks, type UnifiedTask } from '@/src/client/hooks/useUnifiedTasks';
 import { downloadIcs, googleLink, outlookLink } from '../tasks/calendar';
@@ -22,6 +23,8 @@ const inputDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth(
 interface TasksPanelProps {
   onOpenNote: (noteId: string) => void;
   onClose: () => void;
+  /** A whole screen with a way back, sized for thumbs. */
+  phone?: boolean;
 }
 
 /** One line for everything: what, which day, what time, how long. */
@@ -133,7 +136,7 @@ function Details({ task, onChange, onRemove, onOpenNote }: { task: UnifiedTask; 
   );
 }
 
-export function TasksPanel({ onOpenNote, onClose }: TasksPanelProps) {
+export function TasksPanel({ onOpenNote, onClose, phone }: TasksPanelProps) {
   const { tasks, addTask, updateTask, toggleTask, removeTask } = useUnifiedTasks();
   const [day, setDay] = useState<Date | null>(null);
   const [monthOpen, setMonthOpen] = useState(false);
@@ -218,8 +221,13 @@ export function TasksPanel({ onOpenNote, onClose }: TasksPanelProps) {
   };
 
   return (
-    <aside className={styles.panel} aria-label="Tasks">
+    <aside className={clsx(styles.panel, phone && styles.phone)} aria-label="Tasks">
       <header className={styles.head}>
+        {phone && (
+          <button type="button" className={ui.iconButton} aria-label="Back" onClick={onClose}>
+            <ChevronLeft size={26} strokeWidth={1.75} />
+          </button>
+        )}
         <h2>Tasks</h2>
         {coming.length > 0 && (
           <button type="button" className={ui.iconButton} aria-label="Save all coming tasks as a calendar file" title="All coming tasks as a calendar file" onClick={() => downloadIcs(coming, 'Undone tasks')}>
@@ -239,9 +247,11 @@ export function TasksPanel({ onOpenNote, onClose }: TasksPanelProps) {
         >
           <CalendarDays size={17} />
         </button>
-        <button type="button" className={ui.iconButton} aria-label="Close tasks" onClick={onClose}>
-          <X size={18} />
-        </button>
+        {!phone && (
+          <button type="button" className={ui.iconButton} aria-label="Close tasks" onClick={onClose}>
+            <X size={18} />
+          </button>
+        )}
       </header>
 
       <QuickAdd day={day ?? today} onAdd={addTask} />

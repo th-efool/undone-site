@@ -10,6 +10,7 @@ import { useNotePage } from '@/src/modules/notes/client/notes/hooks/useNotePage'
 import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/useCanvasPersistence';
 import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
 import { useOnline } from '@/src/modules/notes/client/notes/hooks/useNotesView';
+import { FocusPill } from '@/src/modules/notes/client/notes/desktop/FocusPill';
 import { isShared, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
 import styles from './CanvasScreen.module.css';
 
@@ -61,9 +62,10 @@ interface CanvasScreenProps {
   onBack: () => void;
   onOptions: () => void;
   onOpenNote: (id: string) => void;
+  onOpenTasks: () => void;
 }
 
-export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote }: CanvasScreenProps) {
+export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpenTasks }: CanvasScreenProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const online = useOnline();
   const shared = isShared(useSharing().notes.get(note.id));
@@ -136,6 +138,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote }: Can
             <NotesSaveStatus state={isCanvas && canvasReports ? canvasState : undefined} syncStatus={notesStatus} />
           </div>
         </div>
+        <FocusPill phone="bar" onOpen={onOpenTasks} />
         <button type="button" className={styles.iconButton} aria-label="Note options" onClick={onOptions}>
           <MoreHorizontal size={22} />
         </button>

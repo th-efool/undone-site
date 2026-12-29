@@ -5,6 +5,8 @@ import clsx from 'clsx';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import type { NoteDocument } from '@/src/modules/notes/client/notes/models/notes.models';
 import { useArranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
+import { FocusPill } from '@/src/modules/notes/client/notes/desktop/FocusPill';
+import { TasksPanel } from '@/src/modules/notes/client/notes/desktop/TasksPanel';
 import { NoteSheet } from './components/ItemSheets';
 import { useCreateItem, useNotesView, type NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import { CanvasScreen } from './screens/CanvasScreen';
@@ -17,7 +19,7 @@ interface NotesMobileProps {
 }
 
 /**
- * Three stacked layers: notebooks, a list, a note. A covered layer stays mounted, so its scroll
+ * Stacked layers: notebooks, a list or the tasks, a note. A covered layer stays mounted, so its scroll
  * position, search and tab are untouched when the user comes back.
  */
 export function NotesMobile({ model: notes }: NotesMobileProps) {
@@ -51,6 +53,11 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
     [actions, open],
   );
 
+  // From a note, too: Back then returns to it.
+  const openTasks = () => {
+    if (!view.tasks || view.noteId) open({ list: null, noteId: null, tasks: true });
+  };
+
   const create = useCreateItem(
     notes,
     useCallback(
@@ -68,8 +75,8 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
 
   // The open note or notebook was deleted, here or in another tab: step out of it.
   const wasShownRef = useRef(false);
-  const isOpen = Boolean(view.noteId || view.list);
-  const isShown = Boolean(view.noteId ? openedNote : list);
+  const isOpen = Boolean(view.noteId || view.list || view.tasks);
+  const isShown = Boolean(view.noteId ? openedNote : list || view.tasks);
   useEffect(() => {
     if (isOpen && !isShown && wasShownRef.current) back();
     wasShownRef.current = isShown;
@@ -103,6 +110,7 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
         <HomeScreen
           notes={notes}
           active={!view.noteId}
+          onOpenTasks={openTasks}
           onOpenList={openList}
           onOpenNote={openNote}
           onNoteOptions={setOptionsFor}
@@ -130,9 +138,17 @@ export function NotesMobile({ model: notes }: NotesMobileProps) {
         </div>
       )}
 
+      {view.tasks && (
+        <div className={clsx(styles.layer, styles.slideIn, openedNote && styles.covered)} inert={Boolean(openedNote)}>
+          <TasksPanel phone onOpenNote={openNote} onClose={back} />
+        </div>
+      )}
+
+      {!openedNote && <FocusPill phone="float" onOpen={openTasks} />}
+
       {openedNote && (
         <div key={openedNote.id} className={clsx(styles.layer, styles.slideIn)}>
-          <CanvasScreen notes={notes} note={openedNote} onBack={back} onOptions={() => setOptionsFor(openedNote.id)} onOpenNote={openNote} />
+          <CanvasScreen notes={notes} note={openedNote} onBack={back} onOptions={() => setOptionsFor(openedNote.id)} onOpenNote={openNote} onOpenTasks={openTasks} />
         </div>
       )}
 

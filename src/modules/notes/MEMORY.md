@@ -158,6 +158,7 @@
 - Tasks: a to-do on a page with a day becomes a task with id `page:<noteId>:<title>` (`tasks/pageTasks.ts`). The page owns its words and day; it can be ticked from both ends (`pageDone` is what the page said last). Days are written as dates when typing or pasting ends, never as "tomorrow".
 - `UnifiedTask.minutes` is the length; `timeStr`/`endTimeStr` stay `3:00 PM`. All go into the synced schedule record, but tasks are still not read back from it on a second device.
 - `tasks/focusTimer.ts`: one timer per browser, kept as the moment it ends. A finished round adds to `task.rounds` and the study-room focus streak, once even with several tabs open.
-- Calendars are one way: Google and Outlook links and an `.ics` file (`tasks/calendar.ts`). Two-way needs account sign-in and is not built. `TasksPanel` and the timer pill are on computers only.
+- Calendars are one way: Google and Outlook links and an `.ics` file (`tasks/calendar.ts`). Two-way needs account sign-in and is not built.
+- Phones use the same `TasksPanel` and `FocusPill` with a `phone` prop. The task list is a layer of `NotesMobile` (`view.tasks`), so the back button works. A locked phone holds page timers back: the round is counted when the page is looked at again.
 - Words in pictures are read on the device with `tesseract.js` (`readPicture.ts`); the reader itself is fetched from its CDN the first time.
 - After changing `packages/notes-board`, run `npm run build:notes`; the app uses `dist`.

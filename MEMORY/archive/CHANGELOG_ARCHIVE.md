@@ -88,3 +88,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-28: Preferences & management overhaul: added `UserPreference` + extended `NotificationPreference` (`/api/preferences`, `/api/feed/queue`, `/api/user/export`), warm-paper `/settings` Hub, `HomeCustomiseSheet`, cinema-dark `FeedSettingsDialog` + desktop `QueuePanel`, `PrivacySheet` audience/nudge controls, and Soul Pass polish on `CaptureSettingsDialog`.
 - 2026-12-26: Study rooms rebuilt: five always-open rooms anyone can enter, panels and one dock, own room without a form, roles and hand-over; Social's shared clocks replaced by study rooms.
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
+- 2026-12-26: Asking first, everywhere: rooms, groups, cohorts, notes and accounts ask before they add, share or remove; run `prisma/sql/consent/account-followups.sql` before deploying.

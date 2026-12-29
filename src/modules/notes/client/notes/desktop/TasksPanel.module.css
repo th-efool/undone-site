@@ -390,3 +390,155 @@
   outline-offset: -2px;
   box-shadow: none;
 }
+
+/* Phones: 16px in fields, or iOS zooms in, and room for thumbs. */
+.phone {
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: none;
+}
+
+.phone .head {
+  height: auto;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 10px;
+}
+
+.phone .head button {
+  width: 48px;
+  height: 48px;
+}
+
+.phone .head h2 {
+  margin-left: 4px;
+  font-size: 26px;
+}
+
+.phone .add input,
+.phone .line input,
+.phone .title {
+  font-size: 16px;
+}
+
+.phone .add input {
+  height: 52px;
+}
+
+.phone .title {
+  padding: 13px 0;
+  line-height: 22px;
+}
+
+.phone .line input {
+  height: 48px;
+}
+
+.phone .title small,
+.phone .add p {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.phone :is(.check, .play) {
+  width: 46px;
+  height: 48px;
+}
+
+.phone :is(.check, .play) svg {
+  width: 22px;
+  height: 22px;
+}
+
+.phone .month button,
+.phone .days button {
+  width: 42px;
+  height: 42px;
+  font-size: 15px;
+}
+
+.phone .fields label {
+  display: block;
+}
+
+.phone .fields {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.phone .fields :is(input, select) {
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+.phone :is(.fields label, .details p, .more, .lists h3) {
+  font-size: 14px;
+}
+
+.phone .links {
+  gap: 0 20px;
+}
+
+.phone .links :is(a, button) {
+  height: 44px;
+  font-size: 15px;
+}
+
+.phone .more {
+  min-height: 44px;
+  margin: 0 8px;
+}
+
+.phone .lists {
+  padding-bottom: calc(var(--bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 100px);
+  overscroll-behavior: contain;
+}
+
+.focus[data-phone] button {
+  min-width: 44px;
+  height: 44px;
+}
+
+.focus[data-phone] svg {
+  width: 18px;
+  height: 18px;
+}
+
+.focus[data-phone='float'] {
+  position: absolute;
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 28px);
+  left: 20px;
+  max-width: calc(100% - 116px);
+  height: 48px;
+  border-radius: 24px;
+}
+
+.focus[data-phone='float'][data-paused] {
+  background: #2b2d33;
+}
+
+.focus[data-phone='float'] .focusTask {
+  grid-auto-flow: column;
+  min-width: 0;
+  padding: 0 4px 0 14px;
+  font-size: 15px;
+}
+
+.focus[data-phone] .focusTask {
+  align-items: center;
+}
+
+.focus[data-phone='bar'] {
+  height: 44px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+.focus[data-phone='bar'] .focusTask {
+  padding: 0 0 0 12px;
+}
+
+.focus[data-phone='bar'] .focusTask span {
+  display: none;
+}

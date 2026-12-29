@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CloudAlert, CloudCheck, CloudOff, CloudUpload, Plus, Star, Trash2 } from 'lucide-react';
+import { CloudAlert, CloudCheck, CloudOff, CloudUpload, ListTodo, Plus, Star, Trash2 } from 'lucide-react';
 import type { NotesSyncStatus, UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { WorkspaceSyncControl } from '@/src/modules/notes/client/notes/components/WorkspaceSyncControl';
 import { NotesFromBefore } from '@/src/modules/notes/client/notes/components/NotesFromBefore/NotesFromBefore';
@@ -43,12 +43,13 @@ interface HomeScreenProps {
   /** False while a note covers this screen. */
   active: boolean;
   onOpenList: (list: NotesList) => void;
+  onOpenTasks: () => void;
   onOpenNote: (noteId: string) => void;
   onNoteOptions: (noteId: string) => void;
   onCreate: (kind: CreateKind, notebookId?: string) => void;
 }
 
-export function HomeScreen({ notes, active, onOpenList, onOpenNote, onNoteOptions, onCreate }: HomeScreenProps) {
+export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote, onNoteOptions, onCreate }: HomeScreenProps) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -127,6 +128,10 @@ export function HomeScreen({ notes, active, onOpenList, onOpenNote, onNoteOption
         ) : (
           <>
             <div className={styles.collections}>
+              <button type="button" onClick={onOpenTasks}>
+                <ListTodo size={24} strokeWidth={1.75} aria-hidden="true" />
+                Tasks
+              </button>
               {COLLECTIONS.map(({ filter, label, Icon }) => (
                 <button key={filter} type="button" onClick={() => onOpenList({ filter, notebookId: null })}>
                   <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
