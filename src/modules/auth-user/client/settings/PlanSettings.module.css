@@ -36,6 +36,12 @@
 .codeBlock { margin: 0; padding: 16px; overflow-x: auto; border-radius: 16px; background: #08143d; color: #f5f1ea; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
 .plans .subtitle { font-size: 13.5px; }
 
+/* The page a family invite opens. It stands by itself. */
+.invite { min-height: 100dvh; box-sizing: border-box; padding: 64px 20px; background: #fbf7f0; font-family: var(--font-manrope-next), system-ui, sans-serif; }
+.invite .sectionCard { max-width: 480px; margin: 0 auto; padding: 28px; }
+.invite h1 { margin: 0; color: inherit; font: 600 28px/1.2 var(--font-playfair-display), Georgia, serif; }
+.invite .banner { margin: 14px 0 0; }
+
 .quotas { margin-top: 22px; }
 .quotaGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 24px; margin-top: 6px; }
 .quotaItem { padding: 10px 0; border-bottom: 1px solid rgba(8, 20, 61, 0.09); }

@@ -548,6 +548,7 @@
   }
   .hub {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
     border-radius: 24px;
     padding: 10px;
   }
