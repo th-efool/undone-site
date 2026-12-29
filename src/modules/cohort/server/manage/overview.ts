@@ -7,6 +7,7 @@ import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkP
 import { CohortDraft, CohortRequest } from '@/src/server/database/mongo/models/CohortManage';
 import { coverOf } from '@/src/modules/cohort/server/cohort/page';
 import { publishedPieces } from '@/src/modules/cohort/server/progress/pieces';
+import { readPrivacy } from '@/src/modules/social/shared/people';
 import { managePath, may, type CohortLine, type ManageHead, type ManagerRole, type NextStep, type Numbers, type OverviewPage, type State } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { managesNothing, runBy, seat, settingsOf, statusOf, type Actor } from './access';
@@ -55,10 +56,24 @@ export async function waysOf(cohortId: string): Promise<Ways> {
 }
 export const stateOf = (way: Way | undefined, now = Date.now()): State => (!way ? 'new' : way.finished ? 'finished' : now - way.last < WEEK ? 'learning' : 'quiet');
 
+const WEEKS = 8;
+/** Who finished at least one piece in each of the last weeks. `completedAt` is never rewritten, so an old week stays what it was. */
+async function finishedByWeek(cohortId: string, learners: ReadonlySet<string>): Promise<number[]> {
+  await connectToMongoDB();
+  const now = Date.now();
+  const rows = await UserChunkProgress.aggregate<{ _id: { u: string; ago: number } }>([
+    { $match: { cohortId, completedAt: { $gt: new Date(now - WEEKS * WEEK) } } },
+    { $group: { _id: { u: '$userId', ago: { $floor: { $divide: [{ $subtract: [new Date(now), '$completedAt'] }, WEEK] } } } } },
+  ]).allowDiskUse(true).exec();
+  const weeks = new Array<number>(WEEKS).fill(0);
+  for (const { _id: { u, ago } } of rows) if (learners.has(u) && ago >= 0 && ago < WEEKS) weeks[WEEKS - 1 - ago]++;
+  return weeks;
+}
+
 /** Learners only: whoever runs the cohort would skew what they look at. */
 export async function numbersOf(cohortId: string): Promise<Numbers> {
   const [members, ways, rows] = await Promise.all([
-    prisma.cohortMember.findMany({ where: { cohortId, role: 'EXPLORER' }, select: { userId: true, joinedAt: true, cohort: { select: { creatorId: true } } } }),
+    prisma.cohortMember.findMany({ where: { cohortId, role: 'EXPLORER' }, select: { userId: true, joinedAt: true, cohort: { select: { creatorId: true } }, user: { select: { socialProfile: { select: { privacy: true } } } } } }),
     waysOf(cohortId),
     prisma.lesson.findMany({ where: { season: { cohortId } }, select: { id: true, title: true, season: { select: { title: true } } } }),
   ]);
@@ -66,12 +81,13 @@ export async function numbersOf(cohortId: string): Promise<Numbers> {
   const now = Date.now();
   const names = new Map(rows.map((row) => [row.id, row]));
   const lessons = new Map(ways.lessons.map((lesson) => [lesson.id, { id: lesson.id, title: names.get(lesson.id)?.title ?? '', season: names.get(lesson.id)?.season.title ?? '', opened: 0, finished: 0, stopped: 0 }]));
-  const counts = { new: 0, learning: 0, quiet: 0, finished: 0 };
+  const states = { new: 0, learning: 0, quiet: 0, finished: 0, private: 0 };
   let thisWeek = 0;
-  for (const { userId } of learners) {
+  for (const { userId, user } of learners) {
     const way = ways.people.get(userId);
     const state = stateOf(way, now);
-    counts[state]++;
+    // The same rule as the list of people, so a number and what it opens agree.
+    states[(state === 'learning' || state === 'quiet') && readPrivacy(user.socialProfile?.privacy).days === 'me' ? 'private' : state]++;
     if (way && now - way.last < WEEK) thisWeek++;
     if (state === 'quiet' && way?.stop) lessons.get(way.stop)!.stopped++;
   }
@@ -79,7 +95,8 @@ export async function numbersOf(cohortId: string): Promise<Numbers> {
   for (const lesson of ways.lessons) Object.assign(lessons.get(lesson.id)!, { opened: lesson.opened, finished: lesson.finished });
   return {
     joined: learners.length, joinedWeek: learners.filter((member) => now - member.joinedAt.getTime() < WEEK).length, learning: thisWeek,
-    started: learners.length - counts.new, finished: counts.finished, lessons: [...lessons.values()],
+    started: learners.length - states.new, finished: states.finished, states,
+    weeks: await finishedByWeek(cohortId, new Set(learners.map((member) => member.userId))), lessons: [...lessons.values()],
   };
 }
 

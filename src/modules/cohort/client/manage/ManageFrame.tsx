@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarDays, ChevronLeft, ChevronsUpDown, House, History as Clock, PencilLine, Settings2, Sparkles, UsersRound, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronsUpDown, House, History as Clock, PencilLine, Settings2, Sparkles, UsersRound, type LucideIcon } from 'lucide-react';
 import { PaperMenu } from '@/src/client/components/ui/PaperMenu';
 import { managePath, STATUS_NAMES, type CohortLine, type ManageHead } from '@/src/modules/cohort/shared/manage';
 import { AiMark, Cover } from './parts';
@@ -33,10 +33,13 @@ export function ManageFrame({ head, children }: { head: ManageHead; children: Re
   const last = path.split('/').pop() ?? '';
   const open: Place = PLACES.some((place) => place.path && place.path === last) ? last as Place : '';
   const [at, setAt] = useState<HTMLElement | null>(null);
+  const [going, setGoing] = useState<HTMLElement | null>(null);
   const mine = useMine().data?.cohorts;
   // Title, cover and status come fresh from the list, so a change shows here at once.
   const fresh = mine?.find((cohort) => cohort.id === head.id);
   const now: ManageHead = fresh ? { ...head, title: fresh.title, pictures: fresh.pictures, painted: fresh.painted, role: fresh.role, status: fresh.status } : head;
+  // The one thing the list says is waiting, marked at the page it waits on.
+  const waits = fresh?.waitingTo?.split('/').pop();
   const others = mine?.filter((cohort) => cohort.id !== head.id) ?? [];
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   // Nobody stays on a page they no longer run.
@@ -52,12 +55,15 @@ export function ManageFrame({ head, children }: { head: ManageHead; children: Re
             : <div className={styles.which}><Which head={now} /></div>}
           {at && <PaperMenu at={at} label="Go to another cohort" onClose={() => setAt(null)} items={others.slice(0, 12).map((cohort) => ({ label: cohort.title, onPick: () => router.push(managePath(cohort.id, open)) }))} />}
           <nav className={styles.places} aria-label="Manage this cohort">
-            {PLACES.map(({ path: place, name, Icon }) => <Link key={place} href={managePath(head.id, place)} aria-current={open === place ? 'page' : undefined} data-gap={place === 'people' || place === 'ai' || undefined}><Icon aria-hidden="true" />{name}</Link>)}
+            {PLACES.map(({ path: place, name, Icon }) => <Link key={place} href={managePath(head.id, place)} aria-current={open === place ? 'page' : undefined} data-gap={place === 'people' || place === 'ai' || undefined}><Icon aria-hidden="true" />{name}{waits === place && place && <i role="img" aria-label="Something waits here" />}</Link>)}
           </nav>
         </aside>
         <header className={styles.bar}>
           <Link href={open ? managePath(head.id) : '/cohort/manage'} aria-label={open ? `Back to ${now.title}` : 'Back to the cohorts you run'}><ChevronLeft aria-hidden="true" /></Link>
-          <span>{open ? now.title : 'Cohorts you run'}</span>
+          {open
+            ? <button type="button" aria-haspopup="menu" aria-label={`${PLACES.find((place) => place.path === open)!.name}. Go to another page of ${now.title}`} onClick={(event) => setGoing(event.currentTarget)}><span><b>{PLACES.find((place) => place.path === open)!.name}</b><small>{now.title}</small></span><ChevronDown aria-hidden="true" /></button>
+            : <span>Cohorts you run</span>}
+          {going && <PaperMenu at={going} label={now.title} onClose={() => setGoing(null)} items={PLACES.map(({ path: place, name, Icon }) => ({ label: name, icon: Icon, note: place === open ? 'Here' : waits === place && place ? 'Waits for you' : undefined, onPick: () => router.push(managePath(head.id, place)) }))} />}
         </header>
         <main className={styles.main}>{children}</main>
       </div>

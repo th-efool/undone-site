@@ -104,3 +104,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-27: On the landing page a bar with "Join Waitlist", "Top" and the menu comes back with any small scroll up, on phones and computers, and stays until you scroll down. Phones no longer show "Sign in" there.
 - 2026-12-27: Landing page stutters less on slow phones: nothing animates off screen any more, the cohort row stops when it is out of sight, and the night sky and best friend scenes only update the parts that move. They look the same.
 - 2026-12-27: SEO pass: false ratings and search data removed from the landing page; public cohorts now get title, description, keywords and share picture from their real lessons (`cohort/server/cohort/cohort-seo-text.ts`); empty cohorts noindex.
+- 2026-12-27: Hero: the tired scene is new art, a moonlit window over a sleeping town, its button picture blue instead of teal; the invented participant counts are gone from the cohort cards under it.

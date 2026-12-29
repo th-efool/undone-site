@@ -43,21 +43,22 @@ export function fakeModel() {
   };
 }
 
-type Progress = { userId: string; cohortId: string; lessonId: string; chunkId: string; status: string; lastWatchedAt: Date };
-/** The two questions the management pages ask about progress. */
+type Progress = { completedAt?: Date; userId: string; cohortId: string; lessonId: string; chunkId: string; status: string; lastWatchedAt: Date };
+/** The three questions the management pages ask about progress. */
 export function fakeProgress() {
   const model = fakeModel();
   return {
     ...model,
     aggregate: ([{ $match }]: { $match: Row }[]) => {
       const found = model.rows.filter((row) => matches(row, $match)) as unknown as Progress[];
+      const weeks = $match.completedAt ? found.map((row) => ({ _id: { u: row.userId, ago: Math.floor((Date.now() - row.completedAt!.getTime()) / 604_800_000) } })).filter((row, index, all) => all.findIndex((other) => other._id.u === row._id.u && other._id.ago === row._id.ago) === index) : null;
       const people = Map.groupBy(found, (row) => row.userId);
       const ways = [...people].map(([_id, mine]) => ({
         _id, last: new Date(Math.max(...mine.map((row) => row.lastWatchedAt.getTime()))),
         lessons: [...Map.groupBy(mine, (row) => row.lessonId)].map(([l, pieces]) => ({ l, n: new Set(pieces.filter((row) => row.status === 'COMPLETED').map((row) => row.chunkId)).size })),
       }));
       const active = [...Map.groupBy(found, (row) => row.cohortId)].map(([_id, mine]) => ({ _id, people: [...new Set(mine.map((row) => row.userId))] }));
-      const query = { allowDiskUse: () => query, exec: async () => (typeof $match.cohortId === 'string' ? ways : active) };
+      const query = { allowDiskUse: () => query, exec: async (): Promise<unknown> => weeks ?? (typeof $match.cohortId === 'string' ? ways : active) };
       return query;
     },
   };

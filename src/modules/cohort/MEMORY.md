@@ -18,6 +18,14 @@
 - Hall of Fame (`GET /api/cohort/<id>/hall`, `server/hall/`): members only, not the shared guest. Explorers = learning time, Sages = saves of notes shared here, Guides = positive reactions to replies in the cohort chat, Consistency = the real streak from `SocialProfile`, Weekly hero = most time gained on last week. A category needs five members and three people with something to show, and shows the top three, or the top two of exactly three, so never who is last. The board is cached for an hour as ids and numbers; people, blocks and privacy are asked anew. Time, streak, Weekly hero and Legends follow "My last four weeks" for the viewer (`maySee`): by default only people who follow somebody see them there.
 - Tables: `prisma/sql/cohort/cohort-pages.sql` (`room_going`, `shared_notes` and its two sides, event times on study rooms). Run it before deploying: the viewer route reads them.
 
+## Managing a cohort (`/cohort/manage/**`)
+Who may do what, drafts, history and AI: `plans/cohort-builder/2026-12-29-cohort-management.md`. How the pages feel: `2026-12-30-cohort-management-pages.md`.
+- **Lessons**: `useLift` is the drag for mouse and touch (hold 250 ms). It reads `data-lift`, `data-row`, `data-season`, `data-still` and the page draws the list as it would be. Several at once are `moveSteps`, one step each. `backSteps` makes Undo; it is null for added and deleted things, because the draft doesn’t keep them.
+- **Menus in a clickable row**: a pick in `PaperMenu` bubbles through React to the row. Check `currentTarget.contains(target)` first.
+- **Numbers**: `states` counts private people apart, by the same rule as `listPeople`. `weeks` comes from `completedAt`, which never changes, not from `lastWatchedAt`.
+- **Feed**: stars and switches wait 2 s and go out as one change (`useQuick`). Scores and words go with Save.
+- **Phone**: `.acts` of `Top` sit in the bar, so a button there needs an icon and its text in a `<span>` (`Act`).
+
 ## Search and link previews of a public cohort
 
 - `server/cohort/cohort-seo-text.ts#describeCohort` writes the title (≤51), description (≤160, ending "N lessons, about X. Free on Undone."), keywords and lesson list from what the page shows, on every serve, so old and edited cohorts need no backfill. The `creationSettings.seo` stored at publish is not read. The creator's words lead when they are their own (not the builder's stock sentence); otherwise the lesson names do.

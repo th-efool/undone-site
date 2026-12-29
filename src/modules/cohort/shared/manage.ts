@@ -137,7 +137,7 @@ export interface DraftLesson {
 export interface DraftSeason { id: string; title: string; lessons: DraftLesson[]; isNew?: true }
 export type Outline = DraftSeason[];
 export type LessonChangeKind = 'added' | 'removed' | 'hidden' | 'shown' | 'renamed' | 'moved' | 'rewritten';
-export interface LessonChange { kind: LessonChangeKind; text: string }
+export interface LessonChange { kind: LessonChangeKind; text: string; /** The lesson it is about, while that is still in the list. */ of?: string }
 export interface LessonsPage {
   outline: Outline;
   /** Null: nothing waits. */
@@ -206,6 +206,10 @@ export const STATUS_NAMES: Record<StatusName, string> = { live: 'Open to everybo
 export interface NextStep { key: string; title: string; line: string; to: string }
 export interface Numbers {
   joined: number; joinedWeek: number; learning: number; started: number; finished: number;
+  /** Everybody who joined, once. `private`: they keep their days to themselves, and are neither new nor finished. */
+  states: Record<State | 'private', number>;
+  /** How many learners finished at least one piece in each of the last eight weeks, this one last. */
+  weeks: number[];
   /** In curriculum order. `stopped`: this is the last lesson they finished or opened, and they are quiet since. */
   lessons: { id: string; title: string; season: string; opened: number; finished: number; stopped: number }[];
 }
