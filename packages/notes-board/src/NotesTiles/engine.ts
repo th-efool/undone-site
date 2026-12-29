@@ -14,6 +14,7 @@ import { drawLine, MARKER_COLOURS, movePath, PEN_COLOURS, PEN_NAMES, straighten,
 import { chartSvg, plotSvg, readPlot } from './plot';
 import { clean, escapeHtml as esc, foldLines, fromMarkdown, PAGE_LINK, inline, isTitle, linesOf, markedLines, toDom } from './richtext';
 import { cellValue, FOOT, footValue, isNumber, readTable, sortRows, toCsv, type Head } from './sheet';
+import { coast, hang, pace, play, shaken, sparks, SPRING, still } from '../feel';
 import { keepSettings, readSettings, type Settings } from './settings';
 import { cardsIn, daysUntil, isDue, remember, sameAnswer, today, turned, type Grade, type Memory, type StudyCard } from './study';
 import { HUES, HUE_NAMES, INK, readTile, textOn, tileTitle, tileWords, writeTile, type Side, type Spot as Part, type Tile } from './tile';
@@ -106,6 +107,7 @@ const PAGE = `
 <div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
+<div class="ut-bin" data-el="bin" aria-hidden="true">${icon('bin', 20)}<b>Delete</b></div>
 <div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button></div>
 <div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
 <div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><button class="ut-dotl" data-el="dot" aria-label="Drag to another note to link them" title="Drag to link"></button><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
@@ -253,8 +255,74 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     tellTasks();
     void readPictures();
   }
-  const undo = () => store.undo();
-  const redo = () => store.redo();
+  const undo = () => flow(() => store.undo());
+  const redo = () => flow(() => store.redo());
+
+  /* ---------- how things move ---------- */
+  /** Everything this changes is seen to move there: what goes somewhere else slides, what is new pops up, what is gone shrinks away. */
+  function flow<T>(run: () => T, how: { time?: number; from?: ReadonlyMap<string, Box> } = {}): T {
+    if (still() || document.hidden) return run();
+    const was = new Map(how.from ?? [...boxes].map(([id, b]) => [id, { ...b }]));
+    const had = new Map(tileEls);
+    const result = run();
+    const time = how.time ?? 300;
+    for (const [id, el] of tileEls) {
+      const [a, b] = [was.get(id), boxes.get(id)];
+      if (!b || el.contains(live)) continue;
+      if (!a) play(el, [{ transform: 'scale(0.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220, SPRING);
+      else if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1) {
+        const away = [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: 'none' }];
+        play(el, away, time);
+        at.world.querySelectorAll(`.ut-fil[data-of="${id}"]`).forEach((one) => play(one, away, time));
+      }
+    }
+    for (const [id, el] of had) if (!tileEls.has(id) && !el.isConnected) vanish(el);
+    return result;
+  }
+  function vanish(el: HTMLElement) {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.removeAttribute('data-id');
+    copy.classList.remove('sel', 'drag');
+    copy.style.pointerEvents = 'none';
+    const small = `${copy.style.transform} scale(0.7)`;
+    at.world.append(copy);
+    const gone = play(copy, [{ transform: copy.style.transform || 'none', opacity: 1 }, { transform: small, opacity: 0 }], 200, 'ease-in');
+    if (gone) gone.onfinish = gone.oncancel = () => copy.remove();
+    else copy.remove();
+  }
+  /** Something touched it from this side: it gives a little. */
+  function bump(tile: Tile, s: Side, far_ = 5) {
+    const [dx, dy] = { r: [-far_, 0], l: [far_, 0], b: [0, -far_], t: [0, far_] }[s];
+    const give = [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px)`, offset: 0.3 }, { transform: 'none' }];
+    for (const i of group(tile)) {
+      play(tileEls.get(i.id), give, 260);
+      at.world.querySelectorAll(`.ut-fil[data-of="${i.id}"]`).forEach((one) => play(one, give, 260));
+    }
+  }
+  /** Turns and shrinks what is held around the point where it is held. */
+  function lean(ids: ReadonlySet<string>, [x, y]: [number, number], angle: number, size = 1) {
+    const how = Math.abs(angle) < 0.02 && size === 1 ? '' : `rotate(${angle.toFixed(2)}deg) scale(${size})`;
+    const set = (el: HTMLElement | SVGElement, left: number, top: number) => {
+      el.style.transform = how;
+      el.style.transformOrigin = how ? `${x - left}px ${y - top}px` : '';
+    };
+    for (const id of ids) {
+      const [el, b] = [tileEls.get(id), boxes.get(id)];
+      if (el && b) set(el, b.x, b.y);
+      at.world.querySelectorAll<SVGElement>(`.ut-fil[data-of="${id}"]`).forEach((one) => set(one, parseFloat(one.style.left), parseFloat(one.style.top)));
+    }
+  }
+  /** Says something that helps, right when it does, and no more than twice on this device. */
+  function hintOnce(key: string, words: string) {
+    try {
+      const all = JSON.parse(localStorage.getItem('undone_notes_told') ?? '{}') as Record<string, number>;
+      if ((all[key] ?? 0) >= 2) return;
+      localStorage.setItem('undone_notes_told', JSON.stringify({ ...all, [key]: (all[key] ?? 0) + 1 }));
+    } catch {
+      return;
+    }
+    toast(words);
+  }
 
   /* ---------- groups and looks ---------- */
   const kids = (id: string) => items.filter((i) => i.p?.id === id);
@@ -581,7 +649,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           // It starts a little inside its own note, so no hairline shows between them.
           const start = level ? `M${P(0, -1)}L${P(dx, -1)}L${P(dx, 0)}` : `M${P(dx, 0)}`;
           const finish = level ? '' : `L${P(-1, dy)}L${P(-1, 0)}`;
-          fillets += `<svg class="ut-fil${/ (kin|sel)\b/.test(tileEls.get(one.id)!.className) ? ' kin' : ''}" style="left:${a > 0 ? x : x - dx}px;top:${b > 0 ? y : y - dy}px" width="${dx}" height="${dy}"><path d="${start}C${P(dx * 0.42, 0)} ${P(0, dy * 0.42)} ${P(0, dy)}${finish}Z" fill="${color}"/></svg>`;
+          fillets += `<svg data-of="${one.id}" class="ut-fil${/ (kin|sel)\b/.test(tileEls.get(one.id)!.className) ? ' kin' : ''}" style="left:${a > 0 ? x : x - dx}px;top:${b > 0 ? y : y - dy}px" width="${dx}" height="${dy}"><path d="${start}C${P(dx * 0.42, 0)} ${P(0, dy * 0.42)} ${P(0, dy)}${finish}Z" fill="${color}"/></svg>`;
         }
       }
       for (const t of parts) {
@@ -713,7 +781,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     keepView();
   }
   let moving = 0;
+  let stopCoast = () => {};
   function glide(x: number, y: number, z: number) {
+    stopCoast();
     cancelAnimationFrame(moving);
     const from = { ...view };
     const start = performance.now();
@@ -895,6 +965,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     dress(tile);
     captionFor = how.caption ? tile.id : null;
     render();
+    const was = new Map([...boxes].map(([id, b]) => [id, { ...b }]));
     if (tile.p) makeRoom(tile, tile.p.s === 't' ? ['t'] : tile.p.s === 'b' ? ['b'] : [tile.p.s, 'b']);
     else {
       const box = boxes.get(tile.id)!;
@@ -909,7 +980,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     last = { id: tile.id, t: Date.now() };
     selected = new Set([tile.id]);
-    render();
+    if (!tile.p) was.delete(tile.id);
+    flow(render, { from: was });
     bringIn(tile);
     return tile;
   }
@@ -1180,10 +1252,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     commit();
   }
   function remove(ids: string[]) {
-    for (const id of ids) if (get(id)) pull(get(id)!);
-    items = items.filter((i) => !ids.includes(i.id));
-    selected.clear();
-    commit();
+    flow(() => {
+      for (const id of ids) if (get(id)) pull(get(id)!);
+      items = items.filter((i) => !ids.includes(i.id));
+      selected.clear();
+      commit();
+    });
     toast(ids.length > 1 ? `${ids.length} things deleted` : 'Deleted', true);
   }
 
@@ -1270,9 +1344,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     a.p = { id: b.id, s, o };
     for (const part of group(b)) part.hue = b.hue;
     dress(a);
-    render();
-    makeRoom(b);
-    commit();
+    flow(() => {
+      render();
+      makeRoom(b);
+      commit();
+    });
     land(a, s);
     toast('Joined', true);
   }
@@ -2854,6 +2930,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   listen(at.stage, 'wheel', (e: WheelEvent) => {
     e.preventDefault();
     closeMenu();
+    stopCoast();
     if (e.ctrlKey || e.metaKey) return zoomAt(...local(e), Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
     const side = e.shiftKey && !e.deltaX;
     view.x -= side ? e.deltaY : e.deltaX;
@@ -2911,6 +2988,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   listen(root, 'pointerdown', (e: PointerEvent) => {
     const t = e.target as Element;
+    stopCoast();
     const hadMenu = menuItems.length > 0;
     if (!t.closest('.ut-menu,[aria-expanded]')) closeMenu();
     pressedOn = live || hadMenu ? null : hinted;
@@ -3017,9 +3095,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const boxed = e.shiftKey;
     const ready = !boxed && e.button === 0 && pressedOn && 'to' in pressedOn ? pressedOn : null;
     const writing = Boolean(live);
+    const speed = pace();
     let moved = false;
     follow(e, (p) => {
       const b = local(p);
+      speed.add(...b);
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
       if (Math.hypot(dx, dy) > 4) moved = true;
       if (!moved) return;
@@ -3040,6 +3120,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       at.stage.classList.remove('pan');
       at.ink.innerHTML = '';
       keepView();
+      // Let go while it moves, and the page slides on.
+      if (moved && !boxed && p.type === 'pointerup' && fingers.size < 2) stopCoast = coast(speed.now(), (dx, dy) => { view.x += dx; view.y += dy; showView(); }, keepView);
       if (moved) return bar();
       if (pressed_) return pressed_();
       stopTyping();
@@ -3085,13 +3167,27 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const scale = li.closest('.ut-tile') ? view.z : 1;
     if (e.clientX - li.getBoundingClientRect().left > 30 * scale) return false;
     e.preventDefault();
-    li.classList.toggle('done');
-    comeBack(li);
+    const ticked = li.classList.toggle('done');
     const doc = li.closest<HTMLElement>('.ut-doc')!;
+    const tile = own(doc)!;
+    const n = [...doc.querySelectorAll('li')].indexOf(li as HTMLLIElement);
+    const all = [...li.parentElement!.children];
+    const finished = ticked && all.length > 2 && all.every((one) => one.classList.contains('done'));
+    comeBack(li);
     if (doc !== live) {
-      const tile = own(doc)!;
       tile.html = clean(doc.innerHTML);
       changed(tile);
+    }
+    if (ticked) {
+      // The note is drawn again, so the line is looked up.
+      const now = doc.isConnected ? doc : tileEls.get(tile.id)?.querySelector('.ut-doc');
+      const line = now?.querySelectorAll('li')[n];
+      line?.classList.add('ticked');
+      setTimeout(() => line?.classList.remove('ticked'), 320);
+      if (line && finished) {
+        const box = line.getBoundingClientRect();
+        sparks(box.left + 12 * scale, box.top + 12 * scale, HUES[tile.hue]);
+      }
     }
     return true;
   }
@@ -3222,9 +3318,88 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     unstuck = null;
     render();
   }
+  /** Two joined notes open up a little for what would go between them. */
+  let parted: Tile[] = [];
+  function part(two: [Tile, Tile] | null) {
+    if (two?.[0] === parted[0] && two?.[1] === parted[1]) return;
+    for (const one of parted) {
+      const el = tileEls.get(one.id);
+      if (el) el.style.translate = '';
+    }
+    parted = two ?? [];
+    if (!two) return;
+    const level = touching(two[0], two[1])?.s === 'r';
+    two.forEach((one, n) => { tileEls.get(one.id)!.style.translate = level ? `${n ? 7 : -7}px 0` : `0 ${n ? 7 : -7}px`; });
+  }
+  /** Where something thrown comes to rest: a little further on, or just before what is in its way. */
+  function throwOn(list: Tile[], own_: ReadonlySet<string>, [vx, vy]: [number, number]): { dx: number; dy: number; hit: Tile | null; s: Side } | null {
+    const speed = Math.hypot(vx, vy);
+    if (speed < 0.6 || still() || !list.length) return null;
+    const far_ = Math.min(260, speed * 130) / view.z;
+    const [ux, uy] = [vx / speed, vy / speed];
+    const mine = [...own_].map((id) => boxes.get(id)!);
+    const others_ = items.filter((i) => !own_.has(i.id));
+    // It never leaves the screen, unless it was held at the edge already.
+    const b = around([...own_].map((id) => get(id)!));
+    const [[x0, y0], [x1, y1]] = [toWorld(16, 60), toWorld(W() - 16, H() - 76)];
+    const within = (by: number) => (ux > 0 ? b.x + b.w + ux * by < x1 : b.x + ux * by > x0) && (uy > 0 ? b.y + b.h + uy * by < y1 : b.y + uy * by > y0);
+    const at_ = (by: number) => others_.find((i) => mine.some((b) => overlaps({ ...b, x: b.x + ux * by, y: b.y + uy * by }, boxes.get(i.id)!, 16)));
+    const s: Side = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'l' : 'r') : vy > 0 ? 't' : 'b';
+    let by = 0;
+    // What it was let go on top of is no obstacle.
+    const under = at_(0);
+    while (by < far_) {
+      const hit = at_(by + 8);
+      if (!within(by + 8)) break;
+      if (hit && hit !== under) return { dx: ux * by, dy: uy * by, hit, s };
+      by += 8;
+    }
+    return by ? { dx: ux * by, dy: uy * by, hit: null, s } : null;
+  }
+  /** Things in the bar can be pressed, or dragged out to where they should be. */
+  let carried = 0;
+  listen(at.dock, 'pointerdown', (e: PointerEvent) => {
+    const button = (e.target as Element).closest<HTMLElement>('[data-new]');
+    const kind = button?.dataset.new ?? '';
+    if (e.button || readOnly || !['text', 'tasks', 'board', 'table'].includes(kind)) return;
+    const a = local(e);
+    let out = false;
+    follow(e, (p) => {
+      const b = local(p);
+      if (out || Math.hypot(b[0] - a[0], b[1] - a[1]) < 12 || b[1] > inPage(at.dock.getBoundingClientRect()).y) return;
+      out = true;
+      stopTyping();
+      const shape = kind === 'board' ? { k: 'board' as const, title: '', cols: [{ n: 'To do', cards: [] }, { n: 'Doing', cards: [] }, { n: 'Done', cards: [] }] }
+        : kind === 'table' ? { k: 'table' as const, title: '', rows: blankTable() }
+          : { k: 'text' as const, html: kind === 'tasks' ? '<ul class="tasks"><li><br></li></ul>' : '<div><br></div>', w: 300 };
+      const [x, y] = toWorld(...b);
+      const tile = make(shape, { at: [x, y] });
+      cancelAnimationFrame(moving);
+      const box = boxes.get(tile.id)!;
+      [tile.x, tile.y] = [x - Math.min(150, box.w / 2), y - 24];
+      layout();
+      const drop = () => {
+        items = items.filter((i) => i !== tile);
+        selected.clear();
+        commit();
+      };
+      const put = () => {
+        carried = Date.now();
+        if (get(tile.id)) start(tile);
+      };
+      // A step of its own at once, so that it is in the hand before the pointer moves on.
+      dragTile({ pointerId: p.pointerId, clientX: p.clientX, clientY: p.clientY - 6, target: tileEls.get(tile.id)!, altKey: false, shiftKey: false }, tileEls.get(tile.id)!, false, { put, drop });
+    }, () => { if (out) carried = Date.now(); });
+  });
   /** Puts everything back where it was before this drag. */
   let undoDrag: (() => void) | null = null;
-  function dragTile(e: PointerEvent, el: HTMLElement, justUnstuck = false) {
+  function overBin(e: { clientX: number; clientY: number }): boolean {
+    const box = at.bin.getBoundingClientRect();
+    return box.width > 0 && e.clientX > box.left - 12 && e.clientX < box.right + 12 && e.clientY > box.top - 12 && e.clientY < box.bottom + 24;
+  }
+  /** Held things have weight: they swing, click against others before they are let go, and can be thrown. `fresh` is a new one, taken from the bar. */
+  type Held = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'target' | 'altKey' | 'shiftKey'>;
+  function dragTile(e: Held, el: HTMLElement, justUnstuck = false, fresh?: { put: () => void; drop: () => void }) {
     const id = el.dataset.id!;
     const a = local(e);
     const wasOnly = selected.has(id) && selected.size === 1;
@@ -3235,7 +3410,29 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     let near: ReturnType<typeof nearest> = null;
     let column: HTMLElement | null = null;
     let slot: [Tile, Tile] | null = null;
-    follow(e, (p) => {
+    let binned = false;
+    let tug: Tile[] | null = null;
+    const speed = pace();
+    const swing = hang();
+    const shake = shaken();
+    let [swinging, rest, size, held_, started] = [0, 0, 1, a, 0];
+    /** Swings until it hangs still. */
+    const sway = () => {
+      const { angle, rest: quiet } = swing.step();
+      const box = own_.size ? around([...own_].flatMap((one) => get(one) ?? [])) : null;
+      if (box) lean(own_, toWorld(...held_), angle * Math.min(1, 320 / Math.max(box.w, box.h)) * (near ? 0 : 1), size);
+      swinging = quiet ? 0 : requestAnimationFrame(sway);
+    };
+    const letGo = () => {
+      cancelAnimationFrame(swinging);
+      clearTimeout(rest);
+      lean(own_, [0, 0], 0);
+      swinging = 0;
+      root.classList.remove('binning');
+      at.bin.classList.remove('over');
+      part(null);
+    };
+    const step = (p: PointerEvent) => {
       const b = local(p);
       if (!tops) {
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 5) return;
@@ -3245,19 +3442,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         if (!selected.has(id)) selected = new Set([id]);
         if (group(tile).some((i) => i.lock)) {
           tops = [];
+          tug = group(tile);
           return;
         }
         const was_ = items.map((i) => ({ i, x: i.x, y: i.y, p: i.p && { ...i.p } }));
         undoDrag = () => {
-          items = was_.map(({ i, ...rest }) => Object.assign(i, rest));
-          tops = [];
+          flow(() => {
+            letGo();
+            items = was_.filter(({ i }) => !fresh || i.id !== id).map(({ i, ...rest_ }) => Object.assign(i, rest_));
+            tops = [];
           unstuck = null;
           pushEdge(null);
           edge(null);
           markColumn(null);
           at.ink.innerHTML = '';
-          ease();
-          render();
+          own_ = new Set();
+            render();
+          });
         };
         if (unstuck === id) {
           if (tile.p) lastCut = { id, to: tile.p.id, s: tile.p.s, o: tile.p.o };
@@ -3274,36 +3475,117 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         own_ = new Set(tops.flatMap(({ tile: top }) => group(top).map((i) => i.id)));
         own_.forEach((one) => tileEls.get(one)!.classList.add('drag'));
         at.bar.style.display = 'none';
+        root.classList.add('binning');
+        started = Date.now();
       }
       const tile = get(id);
+      if (tug) {
+        // It is pinned: it gives a little, and goes back.
+        const give = (by: number) => Math.sign(by) * 12 * (1 - Math.exp(-Math.abs(by) / 90));
+        const how = `translate(${give(b[0] - a[0])}px, ${give(b[1] - a[1])}px)`;
+        for (const i of tug) for (const one of [tileEls.get(i.id), ...at.world.querySelectorAll<SVGElement>(`.ut-fil[data-of="${i.id}"]`)]) if (one) one.style.transform = how;
+        return;
+      }
       if (!tile || !tops.length) return;
-      pushEdge(b, (dx, dy) => { a[0] += dx; a[1] += dy; });
+      if (p.pointerId === e.pointerId) {
+        swing.push(b[0] - held_[0]);
+        held_ = b;
+      }
+      if (own_.size > 1 && tops.length === 1 && shake(b[0])) {
+        // Shaken loose: this one stays in the hand, the others go back to where they were.
+        const [{ tile: top, x, y }] = tops;
+        lean(own_, [0, 0], 0);
+        flow(() => {
+          [top.x, top.y] = [x, y];
+          layout();
+          lastCut = null;
+          pull(tile);
+          [tile.x, tile.y] = [boxes.get(id)!.x, boxes.get(id)!.y];
+          selected = new Set([id]);
+          own_ = new Set([id]);
+          tops = [{ tile, x: tile.x, y: tile.y }];
+          tileEls.forEach((one, key) => { one.classList.toggle('drag', key === id); one.classList.toggle('sel', key === id); });
+          layout();
+        });
+        navigator.vibrate?.(14);
+      } else if (own_.size > 1 && Date.now() - started > 700) {
+        started = Infinity;
+        hintOnce('shake', 'Shake it to pull this note off');
+      }
+      binned = overBin(p);
+      at.bin.classList.toggle('over', binned);
+      size = binned ? 0.35 : 1;
+      pushEdge(binned ? null : b, (dx, dy) => { a[0] += dx; a[1] += dy; });
       for (const top of tops) {
         top.tile.x = top.x + (b[0] - a[0]) / view.z;
         top.tile.y = top.y + (b[1] - a[1]) / view.z;
       }
-      const loose = p.ctrlKey || p.metaKey;
+      // While it goes fast it only passes by. When it slows down, the last place counts again.
+      const [vx, vy] = speed.now();
+      const fast = !still() && Math.hypot(vx, vy) > 0.9;
+      clearTimeout(rest);
+      if (fast) rest = window.setTimeout(() => step(p), 70);
+      const loose = p.ctrlKey || p.metaKey || binned || fast;
       guides(loose ? null : own_, tops.map((top) => top.tile));
       layout();
-      column = own_.size === 1 && tile.k === 'text' && tileWords(tile).length < 200 ? columnAt(p, own_) : null;
+      const before = near;
+      column = !binned && own_.size === 1 && tile.k === 'text' && tileWords(tile).length < 200 ? columnAt(p, own_) : null;
       markColumn(column);
       slot = own_.size === 1 && !column && !loose ? seamAt(...toWorld(...b), 16 / view.z, own_) : null;
       near = !column && !slot && !loose && tops.length === 1 ? nearest(tile, own_) : null;
+      part(slot);
+      if (near) {
+        // Close enough, and it clicks against the other one before it is let go.
+        const [A, B] = [boxes.get(id)!, boxes.get(near.to.id)!];
+        const level = near.s === 'r' || near.s === 'l';
+        const x = near.s === 'r' ? B.x + B.w : near.s === 'l' ? B.x - A.w : B.x + Math.max(24 - A.w, Math.min(near.o, B.w - 24));
+        const y = level ? B.y + Math.max(24 - A.h, Math.min(near.o, B.h - 24)) : near.s === 'b' ? B.y + B.h : B.y - A.h;
+        tops[0].tile.x += x - A.x;
+        tops[0].tile.y += y - A.y;
+        layout();
+        if (before?.to !== near.to || before.s !== near.s) {
+          bump(near.to, OPPOSITE[near.s]);
+          if (p.pointerType === 'touch') navigator.vibrate?.(8);
+        }
+      }
       if (slot) dashes(slot);
       else edge(near);
       hideHandles();
+      if (!swinging) sway();
+    };
+    follow(e as PointerEvent, (p) => {
+      speed.add(...local(p));
+      step(p);
     }, (p) => {
+      letGo();
+      if (tug) {
+        for (const i of tug) for (const one of [tileEls.get(i.id), ...at.world.querySelectorAll<SVGElement>(`.ut-fil[data-of="${i.id}"]`)]) {
+          if (!one) continue;
+          const from = one.style.transform;
+          one.style.transform = '';
+          play(one, [{ transform: from }, { transform: 'none' }], 420, SPRING);
+        }
+        return toast('This one is locked in place', { label: 'Unlock', run: () => { selected = new Set([id]); act_('lock'); } });
+      }
       edge(null);
       pushEdge(null);
       at.ink.innerHTML = '';
       undoDrag = null;
       const tile = get(id);
       if (!tile || (tops && !tops.length)) return;
+      if (!tops && fresh) {
+        commit();
+        return fresh.put();
+      }
       if (!tops && unstuck === id) return void (justUnstuck || stick());
       const pulled = unstuck === id;
       unstuck = null;
       if (tops) {
         own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
+        if (binned) {
+          lean(own_, toWorld(...held_), 0, 0.35);
+          return fresh ? fresh.drop() : remove([...own_]);
+        }
         if (column) {
           own(column)!.cols![+column.dataset.col!].cards.push(...linesOf(tile.html!));
           items = items.filter((i) => i !== tile);
@@ -3312,25 +3594,37 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           return toast('Moved onto the board', true);
         }
         if (slot) {
-          ease();
-          between(slot, tile);
-          dress(tile);
-          render();
-          makeRoom(tile);
-          commit();
-          return tile.p ? land(tile, tile.p.s) : undefined;
+          const mates = slot;
+          flow(() => {
+            between(mates, tile);
+            dress(tile);
+            render();
+            makeRoom(tile);
+            commit();
+          });
+          if (tile.p) land(tile, tile.p.s);
+          return fresh?.put();
         }
-        if (near) return join(tile, near.to, near.s, near.o);
-        for (const { tile: top } of tops) [top.x, top.y] = [Math.round(top.x / 8) * 8, Math.round(top.y / 8) * 8];
-        layout();
-        if (tops.length === 1) stepAside(tops[0].tile);
-        commit();
+        if (near) {
+          join(tile, near.to, near.s, near.o);
+          return fresh?.put();
+        }
+        const tops_ = tops;
+        const thrown = p.type === 'pointerup' && !fresh ? throwOn(tops_.map((top) => top.tile), own_, speed.now()) : null;
+        flow(() => {
+          for (const { tile: top } of tops_) [top.x, top.y] = [Math.round((top.x + (thrown?.dx ?? 0)) / 8) * 8, Math.round((top.y + (thrown?.dy ?? 0)) / 8) * 8];
+          layout();
+          if (tops_.length === 1) stepAside(tops_[0].tile);
+          commit();
+        }, { time: thrown ? 520 : 240 });
+        if (thrown?.hit) setTimeout(() => { if (get(thrown.hit!.id)) bump(thrown.hit!, thrown.s, 8); }, 150);
+        if (fresh) return fresh.put();
         return pulled ? toast('Pulled out', true) : undefined;
       }
       const cover_ = testing && (e.target as Element).closest('.ut-cov, .ut-mask');
       if (cover_) return void cover_.classList.toggle('seen');
       if (testing) return;
-      if (p.type === 'pointercancel' || tick(e)) return;
+      if (p.type === 'pointercancel' || tick(e as PointerEvent)) return;
       const link = (e.target as Element).closest<HTMLAnchorElement>('.ut-doc a');
       if (link && !far()) return follow_(link);
       stopTyping();
@@ -4183,8 +4477,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       : drawing ? penBar() : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
   }
   const SHORTCUTS: [string, [string, string][]][] = [
-    ['The page', [['Start a note', coarse ? 'Tap the pen' : 'Just type'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
-    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
+    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
+    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Or shake it loose', 'Drag it quickly from side to side'], ['Send it off', 'Throw it'], ['Delete it', 'Drag it down to Delete'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
     ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
     ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],
   ];
@@ -4265,7 +4559,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (button.classList.contains('ut-x')) return closeOver();
     if (d.tool) {
       stopTyping();
-      if (d.tool === 'tidy') tidy();
+      if (d.tool === 'tidy') flow(tidy, { time: 420 });
       if (d.tool === 'find') openFind('');
       if (d.tool === 'study') openStudy();
       if (d.tool === 'export') {
@@ -4275,7 +4569,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (d.tool === 'help') openHelp();
       return;
     }
-    if (!d.new) return;
+    if (!d.new || Date.now() - carried < 350) return;
     stopTyping();
     mouse = [W() / 2 - 150, H() * 0.28];
     create(d.new);
@@ -5060,6 +5354,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       unsubscribe();
       sizes.disconnect();
       cancelAnimationFrame(moving);
+      stopCoast();
       clearTimeout(viewTimer);
       clearTimeout(typingTimer);
       clearTimeout(toastTimer);

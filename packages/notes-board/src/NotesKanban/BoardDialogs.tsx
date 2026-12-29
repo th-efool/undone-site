@@ -284,12 +284,16 @@ const SHORTCUTS: [string, string][] = [
   ['Display', 'V'],
   ['Undo', 'Ctrl Z'],
   ['Walk the cards', 'Arrows'],
+  ['Send to the next column', 'Throw it there'],
+  ['Put away', 'Drag to Archive below'],
+  ['Put back while dragging', 'Esc'],
+  ['Move along the board', 'Drag empty space'],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   return (
     <ModalFrame
-      title="Keyboard shortcuts"
+      title="Shortcuts"
       subtitle="Point at or focus a card and press a key — no need to open it first."
       onClose={onClose}
     >
