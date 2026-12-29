@@ -120,6 +120,36 @@ const sideBySide = ({ left, width }: PlannedCard): CSSProperties => ({
   width: `calc(${width} * (100% - 6px) - ${width < 1 ? 2 : 0}px)`,
 });
 
+/** The first free half hour on a day, never one that has passed. */
+export function nextFreeHour(cards: readonly Card[], day: string, now = new Date()): number {
+  let end = day === toIsoDay(now) ? Math.max(9, now.getHours() + now.getMinutes() / 60) : 9;
+  for (const card of cards) {
+    const planned = parsePlannedAt(card.plannedAt);
+    if (planned?.day === day && !card.archivedAt) end = Math.max(end, planned.hourFloat + (card.minutes || 30) / 60);
+  }
+  return Math.min(END_HOUR - 0.5, Math.ceil(end * 2) / 2);
+}
+
+/** Sits over a button's words, so a press opens the system's own list. */
+function DayLimitSelect({ value, onChange }: { value: number; onChange: (minutes: number) => void }) {
+  return (
+    <select
+      className={styles.overSelect}
+      aria-label="Daily limit"
+      value={value}
+      onChange={(event) => onChange(Number(event.target.value))}
+    >
+      {[...new Set([...DAY_LIMIT_OPTIONS, value])]
+        .sort((a, b) => a - b)
+        .map((minutes) => (
+          <option key={minutes} value={minutes}>
+            {formatLength(minutes)} a day
+          </option>
+        ))}
+    </select>
+  );
+}
+
 interface WeekViewProps {
   cards: Card[];
   columns: Column[];
@@ -131,6 +161,8 @@ interface WeekViewProps {
   onSetDayLimit?: (minutes: number) => void;
   onOpenCard: (card: Card, event?: MouseEvent<HTMLElement>) => void;
   onCardMenu?: (card: Card, anchor: MenuAnchor) => void;
+  /** Phone: the day on screen. */
+  onShowDay?: (day: string) => void;
 }
 
 export function WeekView({
@@ -144,6 +176,7 @@ export function WeekView({
   onSetDayLimit,
   onOpenCard,
   onCardMenu,
+  onShowDay,
 }: WeekViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
@@ -168,6 +201,10 @@ export function WeekView({
     const now = new Date();
     if (shownDay === toIsoDay(now)) showHour(now.getHours(), false);
   }, [shownDay]);
+
+  useLayoutEffect(() => {
+    if (shownDay) onShowDay?.(shownDay);
+  }, [shownDay, onShowDay]);
 
   const days = useMemo(() => {
     const now = new Date();
@@ -230,21 +267,7 @@ export function WeekView({
     [colMap, labelsMap],
   );
 
-  const findNextFreeHour = useCallback(
-    (dayIso: string): number => {
-      const existing = plannedByDay.get(dayIso) ?? [];
-      const now = new Date();
-      // Never offers a time that has already passed.
-      const soonest = dayIso === toIsoDay(now) ? Math.max(9, now.getHours() + now.getMinutes() / 60) : 9;
-      let latestEnd = soonest;
-      for (const item of existing) {
-        const dur = (item.card.minutes || 30) / 60;
-        latestEnd = Math.max(latestEnd, item.hourFloat + dur);
-      }
-      return Math.min(END_HOUR - 0.5, Math.ceil(latestEnd * 2) / 2);
-    },
-    [plannedByDay],
-  );
+  const findNextFreeHour = (dayIso: string) => nextFreeHour(openCards, dayIso);
 
   /** Pointer drag for scheduling unplanned tray cards or moving scheduled blocks onto day slots or back to tray. */
   const startPlanDrag = useCallback(
@@ -376,13 +399,6 @@ export function WeekView({
     },
     [isReadOnly, onPlanCard],
   );
-
-  const cycleDayLimit = () => {
-    if (!onSetDayLimit || isReadOnly) return;
-    const idx = DAY_LIMIT_OPTIONS.indexOf(dayLimitMinutes);
-    const next = DAY_LIMIT_OPTIONS[(idx + 1) % DAY_LIMIT_OPTIONS.length] ?? 240;
-    onSetDayLimit(next);
-  };
 
   const hours = useMemo(
     () => Array.from({ length: END_HOUR - START_HOUR - 1 }, (_, i) => START_HOUR + 1 + i),
@@ -563,9 +579,10 @@ export function WeekView({
               : 'Nothing planned yet'}
           </span>
           {!isReadOnly && onSetDayLimit && (
-            <button type="button" className={styles.textLink} onClick={cycleDayLimit}>
-              Limit: {formatLength(dayLimitMinutes)}
-            </button>
+            <span className={styles.selectWrap}>
+              <span className={styles.textLink}>Limit: {formatLength(dayLimitMinutes)}</span>
+              <DayLimitSelect value={dayLimitMinutes} onChange={onSetDayLimit} />
+            </span>
           )}
         </div>
 
@@ -843,15 +860,13 @@ export function WeekView({
           )}
           <span className={styles.spacer} />
           {!isReadOnly && onSetDayLimit && (
-            <button
-              type="button"
-              className={styles.barBtn}
-              title="Days with more than this turn red. Click to change."
-              onClick={cycleDayLimit}
-            >
-              <Clock size={14} aria-hidden="true" />
-              <span>Daily limit: {formatLength(dayLimitMinutes)}</span>
-            </button>
+            <span className={styles.selectWrap} title="Days with more than this turn red">
+              <span className={styles.limitText}>
+                <Clock size={14} aria-hidden="true" />
+                Daily limit: {formatLength(dayLimitMinutes)}
+              </span>
+              <DayLimitSelect value={dayLimitMinutes} onChange={onSetDayLimit} />
+            </span>
           )}
         </div>
 

@@ -1,7 +1,6 @@
 'use client';
 import { Fragment, memo, type ReactNode } from 'react';
 import type { Card } from './board';
-import type { DropTarget } from './useCardDrag';
 
 const SIZE = 20;
 
@@ -47,8 +46,8 @@ export function CardGroups({
   render,
 }: {
   cards: Card[];
-  /** Where the held card would land, when that is in this column. */
-  drop: DropTarget | null;
+  /** Where the held card would land, or a new one is being written, when that is in this column. */
+  drop: { before: string | null } | null;
   slot: ReactNode;
   mark: (card: Card) => string;
   look: readonly unknown[];

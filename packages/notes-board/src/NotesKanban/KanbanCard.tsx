@@ -25,6 +25,7 @@ import {
   formatLength,
   hueStyle,
   isDueSoon,
+  plainText,
   quietDaysOf,
   type BoardLabel,
   type Card,
@@ -189,7 +190,7 @@ export const KanbanCard = memo(function KanbanCard({
           {titleText}
         </span>
         {card.description?.trim() && (
-          <span className={styles.cardNotes}>{card.description.trim()}</span>
+          <span className={styles.cardNotes}>{plainText(card.description)}</span>
         )}
         {cardLabels.length > 0 && (
           <span className={styles.labelRow}>

@@ -199,6 +199,7 @@ export function ArchiveModal({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const [asking, setAsking] = useState<CardId | null>(null);
   const colNames = new Map(columns.map((c) => [c.id, c.label]));
   const archived = cards
     .filter((c) => Boolean(c.archivedAt))
@@ -246,15 +247,27 @@ export function ArchiveModal({
                 <RotateCcw size={14} aria-hidden="true" />
                 Bring back
               </button>
-              <button
-                type="button"
-                className={styles.icon}
-                data-danger=""
-                aria-label={`Delete ${card.label || 'card'} forever`}
-                onClick={() => onDeleteForever(card.id)}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-              </button>
+              {asking === card.id ? (
+                <button
+                  type="button"
+                  autoFocus
+                  className={styles.dangerBtn}
+                  onBlur={() => setAsking(null)}
+                  onClick={() => onDeleteForever(card.id)}
+                >
+                  Delete for good
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.icon}
+                  data-danger=""
+                  aria-label={`Delete ${card.label || 'card'} forever`}
+                  onClick={() => setAsking(card.id)}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
             </div>
           ))
         )}
@@ -265,6 +278,8 @@ export function ArchiveModal({
 
 const SHORTCUTS: [string, string][] = [
   ['New card', 'N'],
+  ['New card below this one', 'Shift N'],
+  ['Paste a list as cards', 'Ctrl V'],
   ['Open card', 'Enter'],
   ['Peek card', 'Space'],
   ['Work on it now', 'W'],
@@ -290,7 +305,7 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   return (
     <ModalFrame
       title="Keyboard shortcuts"
-      subtitle="Point at or focus a card and press a key — no need to open it first."
+      subtitle="Point at or focus a card and press a key. No need to open it first."
       onClose={onClose}
     >
       <div className={styles.shortcutGrid}>
@@ -326,12 +341,6 @@ export function AutomationsModal({
   const quietDays = automations.quietDays ?? 14;
   const moveOnTimer = automations.moveOnTimer !== false;
 
-  const cycleQuietDays = () => {
-    const steps = [7, 14, 21, 30];
-    const next = steps[(steps.indexOf(quietDays) + 1) % steps.length] ?? 14;
-    onChange({ ...automations, quietDays: next });
-  };
-
   return (
     <ModalFrame
       title="Automations"
@@ -360,17 +369,18 @@ export function AutomationsModal({
           <span>
             When I start the timer, move the card to{' '}
             {openCols.length > 1 ? (
-              <button
-                type="button"
-                className={styles.ruleInlineBtn}
-                onClick={() => {
-                  const curIdx = openCols.findIndex((c) => c.id === doingCol?.id);
-                  const nextCol = openCols[(curIdx + 1) % openCols.length];
-                  if (nextCol) onChange({ ...automations, doingColumnId: nextCol.id });
-                }}
+              <select
+                className={styles.ruleSelect}
+                aria-label="Column for the timer"
+                value={doingCol?.id}
+                onChange={(e) => onChange({ ...automations, doingColumnId: e.target.value })}
               >
-                {doingCol?.label ?? 'Doing'}
-              </button>
+                {openCols.map((col) => (
+                  <option key={col.id} value={col.id}>
+                    {col.label}
+                  </option>
+                ))}
+              </select>
             ) : (
               <strong>{doingCol?.label ?? 'Doing'}</strong>
             )}
@@ -389,9 +399,20 @@ export function AutomationsModal({
         <div className={styles.ruleRow}>
           <span>
             When a card is{' '}
-            <button type="button" className={styles.ruleInlineBtn} onClick={cycleQuietDays}>
-              {quietDays} days
-            </button>{' '}
+            <select
+              className={styles.ruleSelect}
+              aria-label="Quiet days"
+              value={quietDays}
+              onChange={(e) => onChange({ ...automations, quietDays: Number(e.target.value) })}
+            >
+              {[...new Set([7, 14, 21, 30, 60, quietDays])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {n} days
+                  </option>
+                ))}
+            </select>{' '}
             quiet, move it to <strong>Ideas</strong>
           </span>
           <button
@@ -523,14 +544,14 @@ export function TrelloImportModal({
       setError('');
     } catch (err) {
       setPreview(null);
-      setError(err instanceof Error ? err.message : 'Could not read Trello JSON.');
+      setError(err instanceof Error ? err.message : 'This does not look like a Trello export.');
     }
   };
 
   return (
     <ModalFrame
       title="Bring in from Trello"
-      subtitle="In Trello, open Menu → Share → Export JSON, then drop the file or paste it below."
+      subtitle="In Trello, open Menu → Share → Export JSON, then choose the file you get, or drop it here."
       onClose={onClose}
     >
       <div
@@ -560,13 +581,13 @@ export function TrelloImportModal({
         >
           <Upload size={15} aria-hidden="true" /> Choose file
         </button>
-        <span>or paste JSON below</span>
+        <span>or paste what is inside it</span>
       </div>
 
       <textarea
         className={styles.importTextarea}
-        aria-label="Trello JSON"
-        placeholder='{"name":"My Trello Board","lists":[...],"cards":[...]}'
+        aria-label="Trello export text"
+        placeholder="Paste the whole text of the file"
         rows={4}
         value={rawJson}
         onChange={(e) => inspectJson(e.target.value)}
@@ -606,7 +627,7 @@ export function TrelloImportModal({
                   checked={mode === 'replace'}
                   onChange={() => setMode('replace')}
                 />
-                <span>Replace board (undoable)</span>
+                <span>Replace this board (you can undo it)</span>
               </label>
             </div>
           )}
@@ -625,6 +646,14 @@ export function TrelloImportModal({
     </ModalFrame>
   );
 }
+
+const KIND_NAMES: Record<CustomFieldKind, string> = {
+  text: 'Text',
+  number: 'Number',
+  select: 'List',
+  checkbox: 'Tick box',
+  date: 'Date',
+};
 
 /** Custom Fields manager: add text, number, dropdown, checkbox, or date fields and toggle card-face visibility. */
 export function CustomFieldsModal({
@@ -692,7 +721,7 @@ export function CustomFieldsModal({
                 )
               }
             />
-            <span className={styles.cfKindTag}>{f.kind}</span>
+            <span className={styles.cfKindTag}>{KIND_NAMES[f.kind]}</span>
             <label className={styles.cfShowToggle}>
               <input
                 type="checkbox"
@@ -743,19 +772,19 @@ export function CustomFieldsModal({
             value={kind}
             onChange={(e) => setKind(e.target.value as CustomFieldKind)}
           >
-            <option value="text">Text</option>
-            <option value="number">Number</option>
-            <option value="select">Dropdown</option>
-            <option value="checkbox">Checkbox</option>
-            <option value="date">Date</option>
+            {Object.entries(KIND_NAMES).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
           </select>
         </div>
         {kind === 'select' && (
           <input
             type="text"
             className={styles.inlineInput}
-            aria-label="Dropdown options"
-            placeholder="Options separated by commas (e.g. ME301, MA202, CS101)"
+            aria-label="List choices"
+            placeholder="Choices, with commas between (e.g. ME301, MA202, CS101)"
             value={optionsText}
             onChange={(e) => setOptionsText(e.target.value)}
           />
@@ -767,7 +796,7 @@ export function CustomFieldsModal({
               checked={showOnCard}
               onChange={(e) => setShowOnCard(e.target.checked)}
             />
-            <span>Show value on card face</span>
+            <span>Show on the card</span>
           </label>
           <button type="button" className={styles.done} onClick={add}>
             <Plus size={15} aria-hidden="true" /> Add field

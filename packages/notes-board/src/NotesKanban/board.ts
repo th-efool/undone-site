@@ -109,6 +109,8 @@ export interface Card {
   spentMinutes?: number;
   plannedAt?: string;
   doneAt?: string;
+  /** The column a finished card came from, so reopening puts it back there. */
+  cameFrom?: string;
   repeat?: RepeatKind;
   revisionStep?: number;
   returnAt?: string;
@@ -292,6 +294,17 @@ export function revertStep(now: BoardState, before: BoardState, after: BoardStat
     cards = cards.map((card) => (known.has(card.column) ? card : { ...card, column: fallback }));
   }
   return { columns, cards, board: revertFields(now.board, before.board, after.board) };
+}
+
+/** The words of a Markdown text on one line, for the front of a card. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|>|[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
+    .replace(/(\*\*|__|~~|==|`+)(?=\S)(.*?\S)\1/g, '$2')
+    .replace(/(^|[\s(])([*_])(?=\S)(.*?\S)\2(?=$|[\s).,;:!?])/gm, '$1$3')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** The day a card is due as `YYYY-MM-DD`, or an empty string. */

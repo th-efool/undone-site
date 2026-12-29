@@ -256,6 +256,8 @@ export interface KanbanCard {
   spentMinutes?: number;
   plannedAt?: string;
   doneAt?: string;
+  /** The column a finished card came from. */
+  cameFrom?: string;
   repeat?: KanbanRepeat;
   revisionStep?: number;
   returnAt?: string;
@@ -287,6 +289,7 @@ export const kanbanCardSchema = z.looseObject({
   spentMinutes: z.number().nonnegative().optional(),
   plannedAt: z.string().optional(),
   doneAt: z.string().optional(),
+  cameFrom: z.string().optional(),
   repeat: kanbanRepeatSchema.optional(),
   revisionStep: z.number().int().min(0).max(10).optional(),
   returnAt: z.string().optional(),

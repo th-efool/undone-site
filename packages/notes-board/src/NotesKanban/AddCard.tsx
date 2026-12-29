@@ -114,11 +114,17 @@ const QUICK_LENGTHS = ['30m', '45m', '90m'];
 /** Phone: thumb-reach bar above the keyboard with tappable day, label and length chips; stays open for the next card. */
 export function Composer({
   column,
+  hint = `New card in ${column}`,
   labels = [],
   inputRef,
   onAdd,
+  onLeave,
 }: {
   column: string;
+  /** Says where the card will go. */
+  hint?: string;
+  /** The field was left with nothing in it. */
+  onLeave?: () => void;
   labels?: readonly BoardLabel[];
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onAdd: (rawText: string) => void;
@@ -185,13 +191,16 @@ export function Composer({
         <input
           ref={inputRef}
           data-composite-input=""
-          aria-label={`New card in ${column}`}
-          placeholder={`New card in ${column}`}
+          aria-label={hint}
+          placeholder={hint}
           enterKeyHint="send"
           autoComplete="off"
           value={draft}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            if (!draft.trim()) onLeave?.();
+          }}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
         />

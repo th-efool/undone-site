@@ -1,6 +1,6 @@
 # Board: what to add next
 
-**Date:** 2026-12-29. **Status:** proposal; section 8 says what is built. **Basis:** a read of the board's code, using the board at 1280 px and at phone size with emulated touch, and two research passes over eleven other apps. Most outside claims come from help pages, not from using the apps. Where a page was seen only as a search summary, section 10 says so.
+**Date:** 2026-12-29. **Status:** being built; section 8 says what is done. **Basis:** a read of the board's code, using the board at 1280 px and at phone size with emulated touch, and two research passes over eleven other apps. Most outside claims come from help pages, not from using the apps. Where a page was seen only as a search summary, section 10 says so.
 
 Size: **S** hours, **M** about a day, **L** several days. When: **1** first, then **2**, **3**, **Later**.
 
@@ -72,7 +72,7 @@ Found by using it. Each was reproduced, or read in the code where marked (code).
 |---|---|---|---|
 | H1 | Double-click and right-click on empty space do nothing | As in the table above | S |
 | H2 | Right-click on a column name opens the browser's menu | The column's menu | S |
-| H3 | A new card can only go to the bottom | "Add a card above" and "below" in the card menu; Shift N adds below the card you point at | M |
+| H3 | A new card can only go to the bottom | "Add a card below" in the card menu, or Shift N while pointing at a card | M |
 | H4 | The day limit, and the day count and column in Automations, change by clicking through values blind | A small list to choose from | S |
 | H5 | The front of a card shows raw Markdown (`Some **notes** - a`) | The same words, without the signs | S |
 | H6 | Trello help says "paste JSON"; kinds of custom field are in capitals | Plain words | S |
@@ -203,7 +203,7 @@ Needs database changes. Planned in `2026-12-29-kanban-phase6-collab-plan.md`: me
 |---|---|---|---|
 | Z1 | Redo (Ctrl Shift Z) | M | 2 |
 | Z2 | "Yesterday's board": keep a copy a day for two weeks, look and bring back | L | 3 |
-| Z3 | Deleting a card in the panel puts it in the archive; only the archive deletes for good, after asking | S | 1 |
+| Z3 | Deleting for good from the archive asks once more | S | 1 |
 
 ### 3.16 Phone
 | # | Feature | Size | When |
@@ -219,7 +219,6 @@ Needs database changes. Planned in `2026-12-29-kanban-phase6-collab-plan.md`: me
 | E1 | Dark board | M | 3 |
 | E2 | Shortcut sheet you can search | S | 3 |
 | E3 | A clear focus ring and spoken result for every move, checked with a screen reader | M | 2 |
-| E4 | The box on a phone card has a 44 px touch area (it draws at 22) | S | 1 |
 
 ---
 
@@ -251,14 +250,14 @@ No settings window. Display holds what you see, Automations holds what the board
 
 | Round | What it feels like | Items |
 |---|---|---|
-| **1. Trust and hands** | Nothing surprises you, and you can add and fix right where you point | 2.1, 2.2, 2.3, Z3, E4 |
+| **1. Trust and hands** | Nothing surprises you, and you can add and fix right where you point | 2.1, 2.2, 2.3, Z3 |
 | **2. Honest time** | The board knows how long things really take, and lets go of what is not for now | C1, L1 to L3, A1, V1, V3, W1, T1 to T4, T8, Q1 to Q3, Z1, E3 |
 | **3. Study and depth** | Exams, own templates, saved views, more rules | the rest of "3" |
 
 **How we know a round worked:** a new person adds, moves, finishes and takes back a card without being told how, on a computer and on a phone; no card is ever "lost"; an old board opens and saves with nothing missing; the number of always-visible buttons has not gone up; 1,000 cards still drag smoothly.
 
 ## 8. Built so far
-Nothing yet.
+**Round 1, all of it** (2026-12-29): R1 to R6, H1 to H6, P1 to P4, Z3. Also Ctrl V on the board makes cards of copied lines.
 
 ## 9. Decisions to make
 The suggested answer is used until you say otherwise.

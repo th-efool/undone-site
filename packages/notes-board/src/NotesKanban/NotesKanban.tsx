@@ -17,6 +17,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ClipboardPaste,
   Clock,
   Columns3,
   Copy,
@@ -74,7 +75,7 @@ import { parseQuickCard, parseQuickCardLines } from './parseQuickCard';
 import { PhoneKanban } from './PhoneKanban';
 import { TableView } from './TableView';
 import { applyBoardTemplate } from './templates';
-import { WeekView, formatHourFloat, parsePlannedAt } from './WeekView';
+import { WeekView, buildPlannedIso, nextFreeHour, formatHourFloat, parsePlannedAt } from './WeekView';
 import {
   BACKGROUNDS,
   DEFAULT_BACKGROUND,
@@ -106,7 +107,7 @@ import {
   type Column,
 } from './board';
 import { reducedMotion, useCardMotion, usePhone } from './motion';
-import { useCardDrag } from './useCardDrag';
+import { NEW_CARD, useCardDrag } from './useCardDrag';
 import styles from './NotesKanban.module.css';
 
 export type { Column, Card, BoardMeta } from './board';
@@ -182,6 +183,7 @@ type ActivePopup =
   | { kind: 'due'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'length'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'priority'; anchor: MenuAnchor; ids: CardId[] }
+  | { kind: 'place'; anchor: MenuAnchor; column: string }
   | { kind: 'filter'; anchor: MenuAnchor }
   | { kind: 'display'; anchor: MenuAnchor }
   | { kind: 'board'; anchor: MenuAnchor }
@@ -345,6 +347,8 @@ export function NotesKanban({
   const [openCard, setOpenCard] = useState<{ id: CardId; column: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [addingColumnId, setAddingColumnId] = useState<string | null>(null);
+  /** Where a card is being written between others: in front of `before`, or last. */
+  const [insertAt, setInsertAt] = useState<{ column: string; before: CardId | null } | null>(null);
   const [sheetColumn, setSheetColumn] = useState<{ id: string; isNew: boolean } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [popup, setPopup] = useState<ActivePopup | null>(null);
@@ -471,7 +475,16 @@ export function NotesKanban({
   }, []);
 
   /* ── Cards & Batch Actions ── */
-  const addCardFromRaw = (column: string, rawText: string) => {
+  const showAllCards = useCallback(
+    () => setPrefs((p) => ({ ...p, query: '', dueFilter: '', labelFilter: [] })),
+    [],
+  );
+
+  const addCardFromRaw = (
+    column: string,
+    rawText: string,
+    { before = null, day, say = false }: { before?: CardId | null; day?: string; say?: boolean } = {},
+  ) => {
     const existingLabels = boardRef.current.labels ?? [];
     const { cards: parsedCards, newLabels } = parseQuickCardLines(rawText, existingLabels);
     if (!parsedCards.length) return;
@@ -480,10 +493,13 @@ export function NotesKanban({
     const finishes = isFinishingColumn(targetCol);
     const activeFilterLabel = prefs.labelFilter[0];
 
+    let busy: Card[] = cardsRef.current;
     const created: Card[] = parsedCards.map((p) => {
+      const plannedAt =
+        p.plannedAt ?? (day && !p.dueDate ? buildPlannedIso(day, nextFreeHour(busy, day)) : undefined);
       const effectiveLabels =
         p.labelIds.length > 0 ? p.labelIds : activeFilterLabel ? [activeFilterLabel] : [];
-      return {
+      const card: Card = {
         id: newId('card'),
         column,
         label: p.title,
@@ -492,16 +508,19 @@ export function NotesKanban({
         priority: p.priority,
         ...(effectiveLabels.length > 0 ? { labelIds: effectiveLabels } : {}),
         ...(p.dueDate ? { dueDate: p.dueDate } : {}),
-        ...(p.plannedAt ? { plannedAt: p.plannedAt } : {}),
+        ...(plannedAt ? { plannedAt } : {}),
         ...(p.minutes ? { minutes: p.minutes } : {}),
         ...(finishes ? { doneAt: now } : {}),
         createdAt: now,
         updatedAt: now,
         history: [{ text: 'Made this card', at: now }],
       };
+      busy = [...busy, card];
+      return card;
     });
 
-    scrollEndRef.current = column;
+    const at = before === null ? -1 : cardsRef.current.findIndex((c) => c.id === before);
+    if (at < 0) scrollEndRef.current = column;
     const nextBoard =
       newLabels.length > 0
         ? { ...boardRef.current, labels: [...existingLabels, ...newLabels] }
@@ -509,15 +528,23 @@ export function NotesKanban({
 
     commit(
       {
-        kanbanCards: [...cardsRef.current, ...created],
+        kanbanCards:
+          at < 0 ? [...cardsRef.current, ...created] : cardsRef.current.toSpliced(at, 0, ...created),
         ...(nextBoard ? { kanbanBoard: nextBoard } : {}),
       },
       created.length > 1
         ? `added ${created.length} cards`
         : `added “${created[0]!.label!.slice(0, 28)}”`,
     );
-    if (created.length > 1) {
-      setToast({ message: `${created.length} cards added`, action: 'Undo', run: undo });
+    const many = created.length > 1;
+    if (!created.some(matchesFilter)) {
+      setToast({
+        message: many ? 'Cards added, but your filter hides them' : 'Card added, but your filter hides it',
+        action: 'Show',
+        run: showAllCards,
+      });
+    } else if (many || say) {
+      setToast({ message: many ? `${created.length} cards added` : 'Card added', action: 'Undo', run: undo });
     }
   };
 
@@ -605,6 +632,13 @@ export function NotesKanban({
     return c;
   };
 
+  const finishFrom = (card: Card, from: string | undefined, now: Date): Card => {
+    const done = applyCardFinishedRules(card, boardRef.current.automations, now);
+    return from === undefined || isFinishingColumn(columnsRef.current.find((c) => c.id === from))
+      ? done
+      : { ...done, cameFrom: from };
+  };
+
   const place = (id: CardId, column: string, before: CardId | null = null, laneValue?: string) => {
     const prevCard = cardsRef.current.find((c) => c.id === id);
     const next = moveCard(cardsRef.current, id, column, before);
@@ -618,11 +652,12 @@ export function NotesKanban({
       let updated = withRowValue(c, laneValue);
       if (prevCard && prevCard.column !== column) {
         if (finished) {
-          updated = applyCardFinishedRules(updated, boardRef.current.automations, nowDate);
+          updated = finishFrom(updated, prevCard.column, nowDate);
         } else {
           updated = {
             ...updated,
             doneAt: undefined,
+            cameFrom: undefined,
             returnAt: undefined,
             history: appendHistory(updated, `Moved to ${destCol?.label ?? column}`, now),
           };
@@ -651,12 +686,14 @@ export function NotesKanban({
       const finished = isFinishingColumn(destCol);
       const nowDate = new Date();
       const now = nowDate.toISOString();
+      const from = new Map(cardsRef.current.map((c) => [String(c.id), c.column]));
       const moved = moveCards(cardsRef.current, ids, targetColId, null).map((c) => {
         if (!ids.some((x) => String(x) === String(c.id))) return c;
-        if (finished) return applyCardFinishedRules(c, boardRef.current.automations, nowDate);
+        if (finished) return finishFrom(c, from.get(String(c.id)), nowDate);
         return {
           ...c,
           doneAt: undefined,
+          cameFrom: undefined,
           returnAt: undefined,
           history: appendHistory(c, `Moved to ${destCol?.label ?? targetColId}`, now),
         };
@@ -758,13 +795,24 @@ export function NotesKanban({
     (card: Card) => {
       const currentCol = columnsRef.current.find((c) => c.id === card.column);
       const finishCol = columnsRef.current.find((c) => isFinishingColumn(c));
-      const firstOpenCol = columnsRef.current.find((c) => !isFinishingColumn(c));
-      const targetCol = isFinishingColumn(currentCol) ? firstOpenCol : finishCol;
+      const open = columnsRef.current.filter((c) => !isFinishingColumn(c));
+      const reopening = isFinishingColumn(currentCol);
+      const targetCol = reopening ? (open.find((c) => c.id === card.cameFrom) ?? open[0]) : finishCol;
       if (!targetCol || targetCol.id === card.column) return;
       place(card.id, targetCol.id);
+      const back = cardsRef.current.find((c) => c.id === card.id)?.returnAt;
+      setToast({
+        message: reopening
+          ? `Back in ${targetCol.label}`
+          : back
+            ? `Finished. Comes back ${formatDue(back)?.label ?? back}`
+            : 'Finished',
+        action: 'Undo',
+        run: undo,
+      });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [undo],
   );
 
   const deleteCard = (id: CardId) => {
@@ -789,9 +837,15 @@ export function NotesKanban({
     setOpenCard(null);
   };
 
+  const pickingRef = useRef(false);
+  pickingRef.current = selectedIds.size > 0;
   const handleCardClick = useCallback(
     (card: Card, event?: MouseEvent<HTMLElement>) => {
-      if (!isReadOnly && event && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+      if (
+        !isReadOnly &&
+        event &&
+        (event.shiftKey || event.ctrlKey || event.metaKey || (phone && pickingRef.current))
+      ) {
         event.preventDefault();
         const key = String(card.id);
         setSelectedIds((prev) => {
@@ -860,6 +914,11 @@ export function NotesKanban({
     onDrop: ({ id, ids, column, lane, before }) => {
       const real = (text: string | null) =>
         cardsRef.current.find((card) => String(card.id) === text)?.id ?? null;
+      if (id === NEW_CARD) {
+        setInsertAt({ column, before: real(before) });
+        phoneInputRef.current?.focus();
+        return;
+      }
       landedRef.current = id;
       if (ids.length > 1) {
         const realIds = ids.map((item) => real(item)).filter((v): v is CardId => v !== null);
@@ -873,12 +932,18 @@ export function NotesKanban({
           const placed = withRowValue(c, lane);
           if (from.get(String(c.id)) === column) return placed;
           return finished
-            ? applyCardFinishedRules(placed, boardRef.current.automations, nowDate)
-            : { ...placed, doneAt: undefined, returnAt: undefined };
+            ? finishFrom(placed, from.get(String(c.id)), nowDate)
+            : {
+                ...placed,
+                doneAt: undefined,
+                returnAt: undefined,
+                cameFrom: undefined,
+                history: appendHistory(placed, `Moved to ${destCol?.label ?? column}`, nowDate.toISOString()),
+              };
         });
-        if (next !== cardsRef.current) {
-          commit({ kanbanCards: next }, `moved ${realIds.length} cards to ${destCol?.label ?? column}`);
-        }
+        const msg = `${realIds.length} cards moved to ${destCol?.label ?? column}`;
+        commit({ kanbanCards: next }, msg);
+        setToast({ message: msg, action: 'Undo', run: undo });
         return;
       }
       const primaryId = real(id);
@@ -979,18 +1044,34 @@ export function NotesKanban({
     remove: (id) => {
       const column = columnsRef.current.find((item) => item.id === id);
       if (!column) return;
-      const liveLost = cardsRef.current.filter((card) => card.column === id && !card.archivedAt).length;
+      const live = cardsRef.current.filter((card) => card.column === id && !card.archivedAt).length;
+      const at = columnsRef.current.indexOf(column);
+      const heir = columnsRef.current[at - 1] ?? columnsRef.current[at + 1];
+      if (!heir) return;
+      const now = new Date().toISOString();
       setOpenCard(null);
       commit(
         {
           kanbanColumns: columnsRef.current.filter((item) => item.id !== id),
-          kanbanCards: cardsRef.current.filter((card) => card.column !== id),
+          kanbanCards: cardsRef.current.map((card) =>
+            card.column !== id
+              ? card
+              : card.archivedAt
+                ? { ...card, column: heir.id }
+                : {
+                    ...card,
+                    column: heir.id,
+                    archivedAt: now,
+                    updatedAt: now,
+                    history: appendHistory(card, `Archived when ${column.label} was deleted`, now),
+                  },
+          ),
         },
         `deleted ${column.label}`,
       );
-      const and = liveLost ? ` and ${liveLost} card${liveLost > 1 ? 's' : ''}` : '';
+      const kept = live ? `. ${live} card${live > 1 ? 's are' : ' is'} in the archive` : '';
       setToast({
-        message: `Deleted ${column.label}${and}`,
+        message: `Deleted ${column.label}${kept}`,
         action: 'Undo',
         run: undo,
       });
@@ -1008,6 +1089,92 @@ export function NotesKanban({
     requestAnimationFrame(() =>
       phone ? showColumn(id) : trackRef.current?.scrollTo({ left: trackRef.current.scrollWidth }),
     );
+  };
+
+  /** Opens a field for a new card right below `id`. */
+  const writeBelow = (id: CardId) => {
+    const card = cardsRef.current.find((c) => c.id === id);
+    if (!card) return;
+    const list = visibleCards.filter((c) => c.column === card.column);
+    const before = list[list.findIndex((c) => c.id === id) + 1]?.id ?? null;
+    if (prefs.view !== 'board' || prefs.lane) setPrefs((p) => ({ ...p, view: 'board', lane: '' }));
+    startWriting(card.column, before);
+  };
+  const startWriting = (column: string, before: CardId | null = null) => {
+    if (columnsRef.current.find((c) => c.id === column)?.folded) setColumnFolded(column, false);
+    if (before === null) {
+      setInsertAt(null);
+      setAddingColumnId(column);
+    } else {
+      setAddingColumnId(null);
+      setInsertAt({ column, before });
+    }
+  };
+  const pasteCards = async (column: string) => {
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setToast({ message: 'Your browser did not allow that. Press Ctrl V instead.' });
+      return;
+    }
+    if (text.trim()) addCardFromRaw(column, text, { say: true });
+    else setToast({ message: 'There are no words to paste' });
+  };
+  const latest = useRef({ writeBelow, addCardFromRaw });
+  latest.current = { writeBelow, addCardFromRaw };
+
+  // Ctrl V anywhere on the board, outside a field, makes cards of the copied lines.
+  useEffect(() => {
+    if (isReadOnly || modal || popup || openCard) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('input, textarea, select, [contenteditable], dialog')) return;
+      if (target && target !== document.body && !rootRef.current?.contains(target)) return;
+      const text = event.clipboardData?.getData('text/plain') ?? '';
+      if (!text.trim()) return;
+      event.preventDefault();
+      const pointed = cardsRef.current.find((c) => c.id === hoveredCardRef.current)?.column;
+      const column = pointed ?? columnsRef.current.find((c) => !isFinishingColumn(c))?.id ?? columnsRef.current[0]?.id;
+      if (column) latest.current.addCardFromRaw(column, text, { say: true });
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [isReadOnly, modal, popup, openCard]);
+
+  /** The column under the pointer, also when it points below the column's end. */
+  const columnUnder = (target: Element, x: number): string | null => {
+    const inside = target.closest<HTMLElement>('[data-column]')?.dataset.column;
+    if (inside) return inside;
+    const over = [...(trackRef.current?.querySelectorAll<HTMLElement>(':scope > [data-column]') ?? [])].find((el) => {
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && x >= box.left && x <= box.right;
+    });
+    return over?.dataset.column ?? null;
+  };
+  const TAKEN = '[data-card], button, input, textarea, select, dialog, [popover], [role="menu"], header';
+  const onEmptyDoubleClick = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    if (target.closest(TAKEN) || prefs.lane) return;
+    const column = columnUnder(target, event.clientX);
+    if (column) startWriting(column);
+  };
+  const onEmptyMenu = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    const heading = target.closest('header')?.closest<HTMLElement>('[data-column]');
+    if (heading && !target.closest('input')) {
+      event.preventDefault();
+      const openMenu = () => heading.querySelector<HTMLElement>('header [popovertarget]')?.click();
+      // Some systems ask for the menu while the button is still down; lifting it would close the menu again.
+      if (event.buttons) window.addEventListener('pointerup', () => setTimeout(openMenu), { once: true });
+      else openMenu();
+      return;
+    }
+    if (target.closest(TAKEN)) return;
+    event.preventDefault();
+    const anchor = { x: event.clientX, y: event.clientY };
+    const column = columnUnder(target, event.clientX);
+    setPopup(column ? { kind: 'place', anchor, column } : { kind: 'board', anchor });
   };
 
   /* ── Point-and-Press Keyboard Shortcuts ── */
@@ -1105,6 +1272,10 @@ export function NotesKanban({
         if (prefs.view !== 'board') setPrefs((p) => ({ ...p, view: 'board' }));
         if (phone) {
           phoneInputRef.current?.focus();
+          return;
+        }
+        if (e.shiftKey && activeCard) {
+          latest.current.writeBelow(activeCard.id);
           return;
         }
         const targetColId = activeCard?.column ?? columnsRef.current[0]?.id;
@@ -1335,6 +1506,17 @@ export function NotesKanban({
           onSelect: () => setPopup({ kind: 'priority', anchor, ids }),
         },
         { kind: 'rule' },
+        ...(ids.length === 1 && single !== undefined
+          ? [
+              {
+                kind: 'item' as const,
+                label: 'Add a card below',
+                icon: <Plus size={15} aria-hidden="true" />,
+                shortcut: 'Shift N',
+                onSelect: () => latest.current.writeBelow(single),
+              },
+            ]
+          : []),
         ...(single !== undefined
           ? [
               {
@@ -1367,6 +1549,26 @@ export function NotesKanban({
           icon: <Archive size={15} aria-hidden="true" />,
           shortcut: 'C',
           onSelect: () => archiveCards(ids),
+        },
+      ];
+    }
+
+    if (popup.kind === 'place') {
+      const { column } = popup;
+      return [
+        {
+          kind: 'item',
+          label: 'Add a card',
+          icon: <Plus size={15} aria-hidden="true" />,
+          shortcut: 'N',
+          onSelect: () => startWriting(column),
+        },
+        {
+          kind: 'item',
+          label: 'Paste as cards',
+          icon: <ClipboardPaste size={15} aria-hidden="true" />,
+          shortcut: 'Ctrl V',
+          onSelect: () => void pasteCards(column),
         },
       ];
     }
@@ -1941,6 +2143,17 @@ export function NotesKanban({
   );
 
   const slot = drop && <li className={styles.slot} data-slot="" style={{ height: drop.height }} />;
+  const insertSlot = insertAt && !phone && (
+    <li className={styles.insertHere}>
+      <AddCardRow
+        column={columns.find((c) => c.id === insertAt.column)?.label ?? ''}
+        labels={labels}
+        forceOpen
+        onCloseForce={() => setInsertAt((cur) => (cur === insertAt ? null : cur))}
+        onAdd={(raw) => addCardFromRaw(insertAt.column, raw, { before: insertAt.before })}
+      />
+    </li>
+  );
   const sheet = sheetColumn && columns.find(({ id }) => id === sheetColumn.id);
   const bg = boardMeta.background || DEFAULT_BACKGROUND;
   const selectedCardIds = useMemo(
@@ -2005,7 +2218,25 @@ export function NotesKanban({
           onShowColumn={showColumn}
           onOpenColumnSheet={(colId) => setSheetColumn({ id: colId, isNew: false })}
           onAddColumn={addColumn}
-          onAddCard={(colId, raw) => addCardFromRaw(colId, raw)}
+          onAddCard={(raw, day) => {
+            const column =
+              prefs.view === 'board'
+                ? (insertAt?.column ?? shown.id)
+                : (columns.find((c) => !isFinishingColumn(c)) ?? columns[0]!).id;
+            addCardFromRaw(column, raw, {
+              before: prefs.view === 'board' ? insertAt?.before : null,
+              day,
+              say: prefs.view !== 'board',
+            });
+          }}
+          insertAt={insertAt}
+          onEndInsert={() => setInsertAt(null)}
+          picked={selectedCardIds}
+          onPick={(ids) => setSelectedIds(new Set(ids.map(String)))}
+          onMoveMany={moveBatchToColumn}
+          onChangeMany={mutateCardsBatch}
+          onArchiveMany={archiveCards}
+          onCopyMany={duplicateCards}
           onOpenCard={handleCardClick}
           onToggleDone={toggleCardDone}
           onMoveCardTo={(cardId, colId) => place(cardId, colId)}
@@ -2182,6 +2413,12 @@ export function NotesKanban({
                   <X size={13} aria-hidden="true" />
                 </button>
               )}
+              <span className={styles.filterCount} role="note">
+                {visibleCards.length} of {liveCards.length} cards
+              </span>
+              <button type="button" className={styles.textLink} onClick={showAllCards}>
+                Clear all
+              </button>
             </div>
           )}
 
@@ -2334,6 +2571,8 @@ export function NotesKanban({
       <div
         ref={trackRef}
         className={styles.track}
+        onDoubleClick={isReadOnly ? undefined : onEmptyDoubleClick}
+        onContextMenu={isReadOnly ? undefined : onEmptyMenu}
         onScroll={(event) => {
           const { scrollLeft, clientWidth } = event.currentTarget;
           if (phone && clientWidth)
@@ -2452,8 +2691,16 @@ export function NotesKanban({
               <ul className={styles.list} data-list="">
                 <CardGroups
                   cards={list}
-                  drop={drop?.column === column.id ? drop : null}
-                  slot={slot}
+                  drop={
+                    drop
+                      ? drop.column === column.id
+                        ? drop
+                        : null
+                      : insertAt?.column === column.id
+                        ? { before: insertAt.before === null ? null : String(insertAt.before) }
+                        : null
+                  }
+                  slot={drop ? slot : insertSlot}
                   mark={(card) => {
                     const id = String(card.id);
                     return `${drop?.ids.includes(id) ? 'h' : ''}${selectedIds.has(id) ? 'p' : ''}${openCard?.id === card.id ? 'o' : ''}${String(host?.focusCardId) === id ? 't' : ''}`;
@@ -2482,14 +2729,8 @@ export function NotesKanban({
                     />
                   )}
                 />
-                {phone && !list.length && !drop && (
-                  <li className={styles.empty}>
-                    {hasActiveFilter
-                      ? 'No cards match your filter.'
-                      : liveCards.length || isReadOnly
-                        ? 'Nothing here yet.'
-                        : 'What needs doing? Add your first card below.'}
-                  </li>
+                {hasActiveFilter && !list.length && !drop && (
+                  <li className={styles.empty}>No cards match</li>
                 )}
               </ul>
               {!phone && !isReadOnly && (
@@ -2517,7 +2758,7 @@ export function NotesKanban({
         </>
       )}
 
-      {!isReadOnly && selectedCardIds.length > 0 && (
+      {!phone && !isReadOnly && selectedCardIds.length > 0 && (
         <div className={styles.bulkBar} role="toolbar" aria-label="Selected cards actions">
           <span className={styles.bulkCount}>{selectedCardIds.length} picked</span>
           <button

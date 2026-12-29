@@ -15,6 +15,7 @@ import {
   Calendar,
   CalendarDays,
   Check,
+  CheckCheck,
   ChevronDown,
   Columns3,
   Copy,
@@ -40,6 +41,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { Composer } from './AddCard';
 import { CardGroups } from './CardGroups';
 import {
@@ -76,6 +78,7 @@ interface PhoneSwipeCardProps {
   card: Card;
   index: number;
   lifted: boolean;
+  selected: boolean;
   finished: boolean;
   focusActive: boolean;
   canTick: boolean;
@@ -102,6 +105,7 @@ const PhoneSwipeCard = memo(function PhoneSwipeCard({
   card,
   index,
   lifted,
+  selected,
   finished,
   focusActive,
   canTick,
@@ -335,6 +339,7 @@ const PhoneSwipeCard = memo(function PhoneSwipeCard({
           card={card}
           index={index}
           open={false}
+          selected={selected}
           lifted={lifted}
           finished={finished}
           focusActive={focusActive}
@@ -387,7 +392,17 @@ export interface PhoneKanbanProps {
   onShowColumn: (target: string | number) => void;
   onOpenColumnSheet: (colId: string) => void;
   onAddColumn: () => void;
-  onAddCard: (columnId: string, rawText: string) => void;
+  /** `day`: also plans the card there, at the next free time. */
+  onAddCard: (rawText: string, day?: string) => void;
+  /** Where the next card goes, when + was carried to a place. */
+  insertAt: { column: string; before: CardId | null } | null;
+  onEndInsert: () => void;
+  picked: CardId[];
+  onPick: (ids: CardId[]) => void;
+  onMoveMany: (ids: readonly CardId[], colId: string) => void;
+  onChangeMany: (ids: readonly CardId[], summary: string, change: (card: Card) => Card) => void;
+  onArchiveMany: (ids: readonly CardId[]) => void;
+  onCopyMany: (ids: readonly CardId[]) => void;
   onOpenCard: (card: Card, event?: MouseEvent<HTMLElement>) => void;
   onToggleDone: (card: Card) => void;
   onMoveCardTo: (cardId: CardId, colId: string) => void;
@@ -440,6 +455,14 @@ export function PhoneKanban({
   onOpenColumnSheet,
   onAddColumn,
   onAddCard,
+  insertAt,
+  onEndInsert,
+  picked,
+  onPick,
+  onMoveMany,
+  onChangeMany,
+  onArchiveMany,
+  onCopyMany,
   onOpenCard,
   onToggleDone,
   onMoveCardTo,
@@ -458,20 +481,36 @@ export function PhoneKanban({
   startDrag,
   onCardKeyDown,
 }: PhoneKanbanProps) {
-  const [actionCardId, setActionCardId] = useState<CardId | null>(null);
+  const [actionIds, setActionIds] = useState<readonly CardId[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [shownDay, setShownDay] = useState('');
   const [boardSheetOpen, setBoardSheetOpen] = useState(false);
-  const openActions = useCallback((card: Card) => setActionCardId(card.id), []);
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const openActions = useCallback(
+    (card: Card) => setActionIds(pickedRef.current.includes(card.id) ? pickedRef.current : [card.id]),
+    [],
+  );
   const scrubbingStripRef = useRef(false);
   const lastScrubColRef = useRef<string | null>(null);
 
-  const actionCard = actionCardId !== null
-    ? liveCards.find((c) => String(c.id) === String(actionCardId)) ?? null
-    : null;
+  const actionCard = actionIds ? (liveCards.find((c) => c.id === actionIds[0]) ?? null) : null;
+  const many = (actionIds?.length ?? 0) > 1;
+  /** Changes the card, or all the picked ones, from the options sheet. */
+  const change = (changes: Partial<Card>, summary: string) => {
+    if (!actionIds || !actionCard) return;
+    if (many) onChangeMany(actionIds, summary, (card) => ({ ...card, ...changes }));
+    else onUpdateCard(actionCard.id, changes, summary);
+  };
   const activeFocusCard = focusCardId
     ? liveCards.find((c) => String(c.id) === String(focusCardId))
     : undefined;
 
-  const slot = drop && <li className={styles.slot} data-slot="" style={{ height: drop.height }} />;
+  const slot = drop ? (
+    <li className={styles.slot} data-slot="" style={{ height: drop.height }} />
+  ) : (
+    <li className={styles.insertMark} data-slot="" aria-hidden="true" />
+  );
 
   // Scrubbing finger horizontally along the column strip jumps between columns fluidly
   const handleStripPointerMove = useCallback(
@@ -616,6 +655,16 @@ export function PhoneKanban({
               <X size={13} />
             </button>
           )}
+          <span className={styles.filterCount}>
+            {visibleCards.length} of {liveCards.length}
+          </span>
+          <button
+            type="button"
+            className={styles.textLink}
+            onClick={() => onSetFilter({ query: '', dueFilter: '', labelFilter: [] })}
+          >
+            Clear all
+          </button>
         </div>
       )}
 
@@ -631,6 +680,7 @@ export function PhoneKanban({
           onPlanCard={onPlanCard}
           onSetDayLimit={onSetDayLimit}
           onOpenCard={onOpenCard}
+          onShowDay={setShownDay}
         />
       ) : view === 'table' ? (
         <TableView
@@ -674,10 +724,18 @@ export function PhoneKanban({
                 <ul className={styles.list} data-list="">
                   <CardGroups
                     cards={list}
-                    drop={drop?.column === column.id ? drop : null}
+                    drop={
+                      drop
+                        ? drop.column === column.id
+                          ? drop
+                          : null
+                        : insertAt?.column === column.id
+                          ? { before: insertAt.before === null ? null : String(insertAt.before) }
+                          : null
+                    }
                     slot={slot}
                     mark={(card) =>
-                      `${drop?.ids.includes(String(card.id)) ? 'h' : ''}${String(focusCardId) === String(card.id) ? 't' : ''}`
+                      `${drop?.ids.includes(String(card.id)) ? 'h' : ''}${picked.includes(card.id) ? 'p' : ''}${String(focusCardId) === String(card.id) ? 't' : ''}`
                     }
                     look={[finished, hasFinishingCol, isReadOnly, labelsMap, boardMeta, display, resolveAssetUrl, onOpenCard]}
                     render={(card, cardIdx) => (
@@ -685,6 +743,7 @@ export function PhoneKanban({
                         card={card}
                         index={cardIdx}
                         lifted={Boolean(drop?.ids.includes(String(card.id)))}
+                        selected={picked.includes(card.id)}
                         finished={finished}
                         focusActive={Boolean(focusCardId && String(focusCardId) === String(card.id))}
                         canTick={hasFinishingCol}
@@ -718,14 +777,39 @@ export function PhoneKanban({
       )}
 
       {/* Thumb-Reach Bottom Controls: Above-Keyboard Quick-Add + Bottom Nav Dock */}
-      {!isReadOnly && (
+      {!isReadOnly && picked.length > 0 && (
+        <div className={styles.phonePickBar} role="toolbar" aria-label="Picked cards">
+          <span>{picked.length} picked</span>
+          <button type="button" onClick={() => setActionIds(picked)}>
+            Change
+          </button>
+          <button type="button" onClick={() => onPick([])}>
+            Done
+          </button>
+        </div>
+      )}
+      {!isReadOnly && picked.length === 0 && (
         <div className={styles.phoneBottomStack}>
-          {view === 'board' && (
+          {(view === 'board' || adding) && (
             <Composer
+              key={view}
               column={shown.label}
+              hint={
+                view === 'week'
+                  ? `New card for ${formatDue(shownDay)?.label ?? 'this day'}`
+                  : view === 'table'
+                    ? 'New card'
+                    : insertAt
+                      ? 'New card right here'
+                      : undefined
+              }
               labels={labels}
               inputRef={phoneInputRef}
-              onAdd={(raw) => onAddCard(shown.id, raw)}
+              onAdd={(raw) => onAddCard(raw, view === 'week' ? shownDay : undefined)}
+              onLeave={() => {
+                setAdding(false);
+                onEndInsert();
+              }}
             />
           )}
 
@@ -773,11 +857,14 @@ export function PhoneKanban({
             <button
               type="button"
               className={styles.phoneFabAdd}
-              aria-label={`Quick add to ${shown.label}`}
+              aria-label="Quick add"
+              data-new-card=""
+              onPointerDown={view === 'board' ? startDrag : undefined}
               onClick={() => {
                 vibrate(8);
-                if (view !== 'board') onSetView('board');
-                requestAnimationFrame(() => phoneInputRef.current?.focus());
+                // The field has to be there before this touch ends, or the keyboard stays shut.
+                flushSync(() => setAdding(true));
+                phoneInputRef.current?.focus();
               }}
             >
               <Plus size={22} strokeWidth={2.5} aria-hidden="true" />
@@ -803,10 +890,10 @@ export function PhoneKanban({
       {/* Phone Card Quick-Actions Bottom Sheet (triggered by Left Swipe or ••• button) */}
       {actionCard && !isReadOnly && (
         <Sheet
-          label={`Actions for ${actionCard.label || 'card'}`}
+          label={many ? `Change ${actionIds!.length} cards` : `Actions for ${actionCard.label || 'card'}`}
           phone
           initialDetent="half"
-          onClose={() => setActionCardId(null)}
+          onClose={() => setActionIds(null)}
         >
           {(close) => {
             const now = new Date();
@@ -817,8 +904,11 @@ export function PhoneKanban({
 
             return (
               <div className={styles.sheetBody}>
-                <h2 className={styles.sheetTitle}>{actionCard.label || 'Untitled'}</h2>
+                <h2 className={styles.sheetTitle}>
+                  {many ? `${actionIds!.length} cards` : actionCard.label || 'Untitled'}
+                </h2>
 
+                {!many && <div className={styles.phoneTopActions}>
                 {onToggleFocus && (
                   <button
                     type="button"
@@ -833,12 +923,25 @@ export function PhoneKanban({
                     <span>{isFocusing ? 'Stop the timer' : 'Work on this now'}</span>
                   </button>
                 )}
+                  <button
+                    type="button"
+                    className={styles.pickBtn}
+                    onClick={() => {
+                      vibrate(6);
+                      onPick([...picked.filter((id) => id !== actionCard.id), actionCard.id]);
+                      if (view !== 'board') onSetView('board');
+                      close();
+                    }}
+                  >
+                    <CheckCheck size={18} /> Pick cards
+                  </button>
+                </div>}
 
                 <div className={styles.phoneSheetGroup}>
                   <span className={styles.fieldLabel}>Move to column</span>
                   <div className={styles.phoneMoveGrid}>
                     {columns.map((col, idx) => {
-                      const active = col.id === actionCard.column;
+                      const active = !many && col.id === actionCard.column;
                       const hue = columnHue(col, idx);
                       return (
                         <button
@@ -849,7 +952,10 @@ export function PhoneKanban({
                           style={hueStyle(hue) as CSSProperties}
                           onClick={() => {
                             vibrate(6);
-                            onMoveCardTo(actionCard.id, col.id);
+                            if (many) {
+                              onMoveMany(actionIds!, col.id);
+                              onPick([]);
+                            } else onMoveCardTo(actionCard.id, col.id);
                             close();
                           }}
                         >
@@ -873,15 +979,14 @@ export function PhoneKanban({
                         ['None', ''],
                       ] as const
                     ).map(([txt, iso]) => {
-                      const active = iso ? curDue === iso : !curDue;
+                      const active = !many && (iso ? curDue === iso : !curDue);
                       return (
                         <button
                           key={txt}
                           type="button"
                           data-active={active || undefined}
                           onClick={() => {
-                            onUpdateCard(
-                              actionCard.id,
+                            change(
                               { dueDate: iso || undefined, deadline: undefined },
                               iso ? `Due ${formatDue(iso, now)?.label ?? iso}` : 'Cleared due date',
                             );
@@ -894,12 +999,36 @@ export function PhoneKanban({
                   </div>
                 </div>
 
+                <div className={styles.phoneSheetGroup}>
+                  <span className={styles.fieldLabel}>Length</span>
+                  <div className={styles.pillStrip}>
+                    {[15, 30, 45, 60, 90, 120].map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        data-active={(!many && actionCard.minutes === mins) || undefined}
+                        onClick={() => {
+                          const off = !many && actionCard.minutes === mins;
+                          change(
+                            { minutes: off ? undefined : mins },
+                            off ? 'Cleared length' : `Length set to ${formatLength(mins)}`,
+                          );
+                        }}
+                      >
+                        {formatLength(mins)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {labels.length > 0 && (
                   <div className={styles.phoneSheetGroup}>
                     <span className={styles.fieldLabel}>Labels</span>
                     <div className={styles.labelToggleRow}>
                       {labels.map((lab) => {
-                        const has = (actionCard.labelIds ?? []).includes(lab.id);
+                        const has = actionIds!.every((id) =>
+                          liveCards.find((c) => c.id === id)?.labelIds?.includes(lab.id),
+                        );
                         return (
                           <button
                             key={lab.id}
@@ -908,13 +1037,12 @@ export function PhoneKanban({
                             data-active={has || undefined}
                             style={hueStyle(lab.hue) as CSSProperties}
                             onClick={() => {
-                              const cur = actionCard.labelIds ?? [];
-                              const next = has ? cur.filter((x) => x !== lab.id) : [...cur, lab.id];
-                              onUpdateCard(
-                                actionCard.id,
-                                { labelIds: next },
-                                has ? `Removed ${lab.name}` : `Labelled ${lab.name}`,
-                              );
+                              const next = (cur: string[] = []) =>
+                                has ? cur.filter((x) => x !== lab.id) : [...new Set([...cur, lab.id])];
+                              const summary = has ? `Removed ${lab.name}` : `Labelled ${lab.name}`;
+                              if (many)
+                                onChangeMany(actionIds!, summary, (card) => ({ ...card, labelIds: next(card.labelIds) }));
+                              else onUpdateCard(actionCard.id, { labelIds: next(actionCard.labelIds) }, summary);
                             }}
                           >
                             {has && <Check size={14} strokeWidth={2.75} />}
@@ -933,10 +1061,8 @@ export function PhoneKanban({
                       <button
                         key={p.value}
                         type="button"
-                        data-active={(actionCard.priority ?? DEFAULT_PRIORITY) === p.value || undefined}
-                        onClick={() =>
-                          onUpdateCard(actionCard.id, { priority: p.value }, `Priority ${p.label}`)
-                        }
+                        data-active={(!many && (actionCard.priority ?? DEFAULT_PRIORITY) === p.value) || undefined}
+                        onClick={() => change({ priority: p.value }, `Priority ${p.label}`)}
                       >
                         {p.label}
                       </button>
@@ -945,7 +1071,7 @@ export function PhoneKanban({
                 </div>
 
                 <div className={styles.actions}>
-                  <button
+                  {!many && <button
                     type="button"
                     onClick={() => {
                       const target = actionCard;
@@ -954,25 +1080,27 @@ export function PhoneKanban({
                     }}
                   >
                     <MoreHorizontal size={20} /> Open all card details
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     onClick={() => {
-                      onDuplicateCard(actionCard.id);
+                      if (many) onCopyMany(actionIds!);
+                      else onDuplicateCard(actionCard.id);
                       close();
                     }}
                   >
-                    <Copy size={20} /> Copy card
+                    <Copy size={20} /> {many ? 'Copy cards' : 'Copy card'}
                   </button>
                   <button
                     type="button"
                     data-danger=""
                     onClick={() => {
-                      onArchiveCard(actionCard.id);
+                      if (many) onArchiveMany(actionIds!);
+                      else onArchiveCard(actionCard.id);
                       close();
                     }}
                   >
-                    <Archive size={20} /> Archive card
+                    <Archive size={20} /> {many ? 'Archive cards' : 'Archive card'}
                   </button>
                 </div>
               </div>

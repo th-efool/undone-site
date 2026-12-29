@@ -185,7 +185,7 @@ describe('Phase 5: Trello import, CSV/MD/ICS/SVG exports, covers & custom fields
     fireEvent.click(screen.getByRole('button', { name: 'Board menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Bring in from Trello' }));
     const trelloModal = within(screen.getByRole('dialog', { name: 'Bring in from Trello' }));
-    fireEvent.change(trelloModal.getByRole('textbox', { name: 'Trello JSON' }), {
+    fireEvent.change(trelloModal.getByRole('textbox', { name: 'Trello export text' }), {
       target: { value: SAMPLE_TRELLO_JSON },
     });
     fireEvent.click(trelloModal.getByRole('button', { name: /Bring in 2 cards/ }));

@@ -655,6 +655,73 @@
   font-weight: 800;
 }
 
+/* A new card being written between others */
+.insertHere {
+  flex: none;
+}
+
+.insertHere .addField {
+  margin: 0;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.insertMark {
+  flex: none;
+  height: 4px;
+  margin: 0 10px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.filterCount {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The system's own list, opened by the words under it */
+.selectWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+}
+
+.selectWrap:focus-within {
+  outline: 2px solid var(--ink);
+}
+
+.board .overSelect {
+  position: absolute;
+  inset: -8px 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.limitText {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.board .dangerBtn {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* ── Adding ── */
 .board :is(.add, .addColumn) {
   display: flex;
@@ -2997,12 +3064,17 @@ a.softActionBtn:hover {
   font-weight: 650;
 }
 
-.board .ruleInlineBtn {
-  padding: 1px 8px;
-  border-radius: 6px;
+.board .ruleSelect {
+  display: inline-block;
+  width: auto;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
   background: var(--soft);
+  color: var(--ink);
+  font: inherit;
   font-weight: 800;
-  text-decoration: underline;
 }
 
 .board .ruleSwitch {
@@ -3370,6 +3442,62 @@ a.softActionBtn:hover {
   height: 40px;
 }
 
+.phoneTopActions {
+  display: flex;
+  gap: 8px;
+}
+
+.board .phoneTopActions button {
+  flex: 1;
+  margin: 0;
+}
+
+.board .phoneTopActions .pickBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.phonePickBar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  margin: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px 6px 18px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.phonePickBar span {
+  flex: 1;
+}
+
+.board .phonePickBar button {
+  min-width: 76px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.board .phonePickBar button:first-of-type {
+  background: #ffffff;
+  color: var(--ink);
+}
+
 .phoneDock {
   display: flex;
   align-items: center;
@@ -3400,6 +3528,7 @@ a.softActionBtn:hover {
 }
 
 .board .phoneFabAdd {
+  touch-action: none;
   display: grid;
   flex: none;
   place-items: center;
@@ -3531,4 +3660,15 @@ a.softActionBtn:hover {
   background: var(--hue-pale);
   color: var(--hue-ink);
   box-shadow: 0 0 0 1.5px var(--hue-dot);
+}
+
+@media (max-width: 768px) {
+  .board .card[data-selected] {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  /* The message stays clear of the day, length and label chips. */
+  .phoneBottomStack:has(.composerChips) ~ .toast {
+    bottom: calc(172px + env(safe-area-inset-bottom, 0px));
+  }
 }

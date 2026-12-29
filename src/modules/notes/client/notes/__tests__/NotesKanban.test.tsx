@@ -131,7 +131,7 @@ describe('NotesKanban', () => {
     render(<Board cards={[card('a'), card('b', 'done'), card('c')]} />);
     fireEvent.click(screen.getAllByText('Delete')[0]);
     expect(saved.kanbanColumns.map((c) => c.id)).toEqual(['done']);
-    expect(saved.kanbanCards.map((c) => c.id)).toEqual(['b']);
+    expect(saved.kanbanCards.filter((c) => !c.archivedAt).map((c) => c.id)).toEqual(['b']);
     expect(screen.queryByText('Delete')).toBeNull(); // the last column stays
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));

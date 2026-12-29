@@ -39,6 +39,9 @@ interface Options {
   onColumnDrop?: (dragId: string, overId: string) => void;
 }
 
+/** Stands for a card that does not exist yet: the + button carried to where it should go. */
+export const NEW_CARD = '__new';
+
 const HOLD_MS = 260;
 const PAGE_MS = 520;
 
@@ -71,9 +74,10 @@ export function useCardDrag(options: Options) {
   const startDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || stopRef.current) return;
     if ((event.target as Element).closest('[data-no-drag]')) return;
+    const isNew = event.currentTarget.hasAttribute('data-new-card');
     const cardItem = event.currentTarget.closest<HTMLElement>('[data-card]');
-    if (!cardItem) return;
-    const id = cardItem.dataset.card!;
+    if (!cardItem && !isNew) return;
+    const id = isNew ? NEW_CARD : cardItem!.dataset.card!;
     const el = event.currentTarget;
     const { pointerId, clientX: startX, clientY: startY } = event;
     const touch = event.pointerType !== 'mouse' || optionsRef.current.phone;
@@ -170,6 +174,10 @@ export function useCardDrag(options: Options) {
           // Folded tube or empty drop zone
           aim(column.dataset.column!, null, lane);
         }
+      } else if (isNew && current) {
+        // Carried back down to the buttons: letting go there adds nothing.
+        current = null;
+        setTarget(null);
       }
 
       const area = track.current?.getBoundingClientRect();
@@ -242,12 +250,12 @@ export function useCardDrag(options: Options) {
       y = e.clientY;
       if (ghost) return;
       const distance = Math.hypot(x - startX, y - startY);
-      if (touch && distance > 8) cancel();
-      else if (!touch && distance > 5) lift();
+      if (touch && !isNew && distance > 8) cancel();
+      else if ((!touch || isNew) && distance > 5) lift();
     };
     const drop = async (e: PointerEvent) => {
       if (!matchesPointer(e)) return;
-      if (!ghost || !current) return cancel();
+      if (!ghost) return cancel();
       const landing = current;
       stop();
       const swallow = (click: Event) => {
@@ -256,9 +264,11 @@ export function useCardDrag(options: Options) {
       };
       window.addEventListener('click', swallow, true);
       setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+      if (!landing) return cancel();
 
       const slot = optionsRef.current.track.current?.querySelector('[data-slot]')?.getBoundingClientRect();
-      if (slot) {
+      // A new card opens its field at once: phones only show the keyboard straight after a touch.
+      if (slot && !isNew) {
         const to = `translate3d(${slot.left - box.left}px, ${slot.top - box.top}px, 0)`;
         await animate(ghost, [{ transform: ghost.style.transform }, { transform: to }], 170);
       }
@@ -277,7 +287,7 @@ export function useCardDrag(options: Options) {
     };
     const keepText = (e: Event) => e.preventDefault();
 
-    const hold = touch ? setTimeout(lift, HOLD_MS) : undefined;
+    const hold = touch && !isNew ? setTimeout(lift, HOLD_MS) : undefined;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', cancel);
