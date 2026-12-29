@@ -105,7 +105,7 @@ import {
   type CardId,
   type Column,
 } from './board';
-import { reducedMotion, useCardMotion, usePhone } from './motion';
+import { cheer, reducedMotion, useCardMotion, usePan, usePhone } from './motion';
 import { useCardDrag } from './useCardDrag';
 import styles from './NotesKanban.module.css';
 
@@ -634,6 +634,7 @@ export function NotesKanban({
       { kanbanCards: withMeta },
       prevCard && prevCard.column !== column ? `moved to ${destCol?.label ?? column}` : 'moved card',
     );
+    if (finished && prevCard && prevCard.column !== column) cheer(rootRef.current, String(id), ['#17646B', '#FBDDA6', '#8E2A4F', '#ffffff']);
     const list = withMeta.filter((card) => card.column === column && !card.archivedAt);
     setAnnouncement(
       `${destCol?.label}, position ${list.findIndex((card) => card.id === id) + 1} of ${list.length}`,
@@ -854,6 +855,8 @@ export function NotesKanban({
     root: rootRef,
     track: trackRef,
     ghostClass: styles.ghost,
+    binClass: styles.bin,
+    onBin: (ids) => archiveCards(ids),
     phone,
     selectedIds,
     showColumn,
@@ -1809,7 +1812,8 @@ export function NotesKanban({
   ]);
 
   /* ── After a render ── */
-  useCardMotion(trackRef, landedRef, visibleCards.length);
+  useCardMotion(trackRef, landedRef, visibleCards.length, styles.ghost);
+  usePan(trackRef, phone || prefs.view !== 'board' ? '' : `board ${prefs.lane ?? ''}`);
 
   useLayoutEffect(() => {
     if (scrollEndRef.current !== null) {
