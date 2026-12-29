@@ -10,8 +10,8 @@
 .ut :is(button, input) { font: inherit; color: inherit; letter-spacing: inherit; margin: 0; box-shadow: none; }
 .ut button { border: 0; background: none; cursor: pointer; border-radius: 10px; padding: 0; text-transform: none; min-height: 0; min-width: 0; }
 .ut :is(button, input):focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.ut :is(h1, h2, div, li, b, td) { font-family: inherit; }
-.ut-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: default; user-select: none; -webkit-user-select: none; }
+.ut :is(h1, h2, h3, div, li, b, td) { font-family: inherit; }
+.ut-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: default; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ut-stage.pan { cursor: grabbing; }
 .ut-stage.draw { cursor: crosshair; }
 .ut-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -26,7 +26,11 @@
 .ut-doc > * { margin: 0 0 8px; }
 .ut-doc > :last-child { margin-bottom: 0; }
 .ut-doc.titled > div:first-child { font-weight: 800; font-size: 23px; line-height: 28px; letter-spacing: -0.015em; }
-.ut-doc h2 { font-size: 18px; line-height: 24px; font-weight: 800; margin-top: 16px; color: inherit; letter-spacing: 0; }
+.ut-doc h2 { font-size: 20px; line-height: 26px; font-weight: 800; margin-top: 16px; color: inherit; letter-spacing: 0; }
+.ut-doc h1 { font-size: 27px; line-height: 32px; font-weight: 800; margin-top: 18px; color: inherit; letter-spacing: -0.02em; }
+.ut-doc h1:first-child { margin-top: 0; }
+.ut-doc h3 { font-size: 16px; line-height: 22px; font-weight: 800; margin-top: 12px; color: inherit; letter-spacing: 0; }
+.ut-doc h3:first-child { margin-top: 0; }
 .ut-doc h2:first-child { font-size: 23px; line-height: 28px; margin-top: 0; }
 .ut-doc :is(ul, ol) { padding-left: 22px; }
 .ut-doc ul { list-style: disc; }
@@ -40,7 +44,7 @@
 .ut-doc ul.tasks { list-style: none; padding: 0; }
 .ut-doc ul.tasks li { position: relative; padding-left: 32px; margin: 7px 0; min-height: 24px; }
 .ut-doc ul.tasks li::before { content: ''; position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 6px; cursor: pointer; }
-.ut-doc ul.tasks li.done { opacity: 0.62; text-decoration: line-through; }
+.ut-doc ul.tasks li.done { opacity: 0.8; text-decoration: line-through; }
 .ut-doc ul.tasks li.done::before { background: currentColor; }
 .ut-doc ul.tasks li.done::after { content: ''; position: absolute; left: 7px; top: 5px; width: 6px; height: 11px; border: solid var(--bg); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); pointer-events: none; }
 .ut-tile .ut-doc:not([contenteditable='true']), .ut-tile .ut-tw { max-height: 420px; overflow: hidden; }
@@ -50,8 +54,8 @@
 .ut-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ut-cap { padding: 13px 20px; font-weight: 800; font-size: 19px; line-height: 25px; overflow-wrap: anywhere; outline: 0; min-height: 51px; background: var(--bg); }
 .ut-strip { background: var(--deep); color: #fff; padding: 11px 20px; font-weight: 800; font-size: 18px; line-height: 26px; outline: 0; min-height: 48px; }
-.ut-fld[data-ph]:empty::before { content: attr(data-ph); opacity: 0.55; }
-.ut-doc.blank::before { content: attr(data-ph); opacity: 0.6; position: absolute; pointer-events: none; }
+.ut-fld[data-ph]:empty::before { content: attr(data-ph); opacity: 0.8; }
+.ut-doc.blank::before { content: attr(data-ph); opacity: 0.8; position: absolute; pointer-events: none; }
 .ut table { border-collapse: collapse; margin: 0; width: auto; }
 .ut td { padding: 7px 14px; min-width: 84px; max-width: 280px; height: 38px; border: 0; border-top: 1px solid rgba(36, 19, 38, 0.13); vertical-align: top; outline: 0; font-size: 15px; line-height: 23px; overflow-wrap: break-word; color: inherit; }
 .ut tr:first-child td { font-weight: 800; border-top: 0; }
@@ -65,7 +69,7 @@
 .ut-cards { border-radius: 12px; min-height: 44px; padding-bottom: 2px; }
 .ut-card { background: #fff; color: var(--ink); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 15px; line-height: 21px; font-weight: 600; outline: 0; min-height: 39px; overflow-wrap: anywhere; cursor: grab; }
 .ut-col.last .ut-card { opacity: 0.65; text-decoration: line-through; }
-.ut .ut-add { padding: 5px 10px; font-weight: 700; font-size: 14px; width: 100%; text-align: left; opacity: 0.7; }
+.ut .ut-add { padding: 5px 10px; font-weight: 700; font-size: 14px; width: 100%; text-align: left; opacity: 0.85; }
 .ut .ut-add:hover { opacity: 1; background: rgba(36, 19, 38, 0.08); }
 .ut-due { display: inline-block; background: var(--mist); color: var(--ink); border-radius: 6px; padding: 0 7px; font-size: 13px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .ut-due.late { background: #a92a1c; color: #fff; }
@@ -74,7 +78,7 @@
 .ut-linkb span { font-size: 14px; font-weight: 600; display: block; margin-top: 4px; }
 .ut-math { display: inline-block; vertical-align: middle; padding: 0 2px; border-radius: 5px; max-width: 100%; }
 .ut-doc[contenteditable='true'] .ut-math { cursor: pointer; background: rgba(36, 19, 38, 0.09); }
-.ut-math i { opacity: 0.6; }
+.ut-math i { opacity: 0.8; }
 .ut .katex { font-size: 1.12em; }
 
 /* Zoomed out: the first line fills the tile. */
@@ -108,11 +112,21 @@
 .ut-pill .ut-dot { width: 28px; min-width: 28px; padding: 0; }
 .ut-dot i { width: 17px; height: 17px; border-radius: 6px; background: var(--c); }
 .ut-dot[aria-pressed='true'] i { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
-.ut .ut-plus { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #fff; z-index: 19; display: none; align-items: center; justify-content: center; transform: translate(-50%, -50%); }
-.ut .ut-plus:hover { background: var(--ink); color: #fff; }
-/* Shows that a press here adds a joined note; the press itself goes to the page. */
-.ut .ut-willjoin { background: var(--ink); color: #fff; pointer-events: none; }
+/* On a seam: scissors, and a plus to add between. */
+.ut-seam { position: absolute; z-index: 19; display: none; background: #fff; border-radius: 14px; outline: 1.5px solid var(--ink); }
+.ut-seam button { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 14px; }
+.ut-seam button:hover { background: var(--ink); color: #fff; }
+@media (pointer: coarse) { .ut .ut-menu em { display: none; } .ut-seam { border-radius: 19px; } .ut-seam button { width: 38px; height: 38px; border-radius: 19px; } }
+/* Where a press would put a joined note; the press itself goes to the page. */
+.ut-ghost { position: absolute; z-index: 17; display: none; align-items: center; justify-content: center; border-radius: 14px; opacity: 0.62; pointer-events: none; }
+.ut-ghost i { display: flex; padding: 6px; border-radius: 50%; background: var(--ink); color: #fff; }
+.ut-world.ease .ut-tile { transition: left 0.18s ease-out, top 0.18s ease-out, border-radius 0.18s ease-out; }
+.ut-world.ease .ut-fil { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ut-world.ease .ut-tile { transition: none; } }
 .ut-edge { position: absolute; background: var(--ink); border-radius: 4px; display: none; z-index: 18; pointer-events: none; }
+.ut-edge.dash { background: none; border-radius: 0; border: 0 dashed var(--ink); }
+.ut-edge.dash.over { border-top-width: 2px; }
+.ut-edge.dash.down { border-left-width: 2px; }
 .ut-size { position: absolute; width: 14px; cursor: ew-resize; display: none; z-index: 17; touch-action: none; }
 .ut-inkl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
 .ut-fly { position: absolute; z-index: 50; pointer-events: none; width: 204px; display: none; }
@@ -125,6 +139,8 @@
 .ut-menu button span { flex: 1; min-width: 0; }
 .ut-menu button em { font-style: normal; font-weight: 600; font-size: 13px; opacity: 0.65; }
 .ut-menu button[data-danger] { color: #a92a1c; }
+.ut .ut-menu .ut-sw { display: inline-flex; width: auto; padding: 7px 10px; }
+.ut-sw i { width: 22px; height: 22px; border-radius: 7px; background: var(--c); }
 .ut-menu hr { border: 0; border-top: 1px solid var(--mist); margin: 6px 12px; }
 .ut-menu input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
@@ -160,6 +176,8 @@
 .ut-page.wide { width: max-content; min-width: min(480px, 100%); max-width: 100%; }
 .ut-page .ut-doc { padding: 44px 56px; font-size: 18px; line-height: 30px; min-height: 70vh; user-select: text; }
 .ut-page .ut-doc.titled > div:first-child { font-size: 36px; line-height: 44px; margin-bottom: 18px; }
+.ut-page .ut-doc h1 { font-size: 32px; line-height: 40px; margin-top: 32px; }
+.ut-page .ut-doc h3 { font-size: 19px; line-height: 27px; margin-top: 22px; }
 .ut-page .ut-doc h2 { font-size: 24px; line-height: 32px; margin-top: 28px; }
 .ut-page .ut-pic { height: auto !important; }
 .ut-page .ut-pic img { height: auto; }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { calculate, sumBefore, toTex } from '../maths';
-import { clean, fromMarkdown, linesOf, markedLines, toMarkdown } from '../richtext';
+import { clean, fromMarkdown, inline, linesOf, markedLines, toMarkdown } from '../richtext';
 import { cellValue, readTable, sortRows, toCsv } from '../sheet';
 import { cardsIn, isDue, remember } from '../study';
-import { flatten, readTile, writeTile, type Tile } from '../tile';
+import { flatten, HUES, readTile, textOn, writeTile, type Tile } from '../tile';
 import { dueIn, readTask, stampAll } from '../when';
 
 const NOW = new Date(2026, 11, 29, 10); // A Tuesday.
@@ -118,5 +118,35 @@ describe('storing', () => {
   });
   it('gives thumbnails and readers its words', () => {
     expect(flatten(writeTile(tiles[0], { w: 300, h: 100 }))).toMatchObject({ fill: '#4FAFAA', lines: ['Hello'] });
+  });
+});
+
+describe('colours', () => {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+  /** The faintest words on a tile (done tasks, hints) are drawn at 80%. */
+  const faded = (ink: string, on: string) =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(ink.slice(i, i + 2), 16) * 0.8 + parseInt(on.slice(i, i + 2), 16) * 0.2).toString(16).padStart(2, '0')).join('')}`;
+  it('keeps words readable on every tile, faded ones too', () => {
+    HUES.forEach((tones, hue) => tones.forEach((fill, tone) => {
+      const ink = textOn(hue, tone) === '#fff' ? '#ffffff' : textOn(hue, tone);
+      expect(contrast(ink, fill), `${fill} words`).toBeGreaterThanOrEqual(5.5);
+      expect(contrast(faded(ink, fill), fill), `${fill} faded`).toBeGreaterThanOrEqual(4.5);
+    }));
+  });
+});
+
+describe('Markdown marks', () => {
+  it('keeps heading levels, list starts and both ways to write bold', () => {
+    const text = '# One\n\n## Two\n\n### Three\n\n4. four\n5. five';
+    expect(fromMarkdown(text)).toBe('<h1>One</h1><h2>Two</h2><h3>Three</h3><ol start="4"><li>four</li><li>five</li></ol>');
+    expect(toMarkdown(clean(fromMarkdown(text)))).toBe(text);
+    expect(inline('__b__ ***both*** snake_case_name')).toBe('<b>b</b> <b><i>both</i></b> snake_case_name');
   });
 });

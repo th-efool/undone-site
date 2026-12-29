@@ -51,32 +51,113 @@ describe('a page of tiles', () => {
     toolbar.remove();
   });
 
-  it('cuts a seam with the scissors, and adds a joined note by an edge', () => {
-    const sizes = { offsetWidth: 300, offsetHeight: 100, clientWidth: 1200, clientHeight: 800 };
-    const spies = Object.entries(sizes).map(([key, value]) => vi.spyOn(HTMLElement.prototype, key as 'offsetHeight', 'get').mockReturnValue(value));
-    const { container } = render(<NotesCanvas noteId="gestures" initialScene={sceneOf(note, slide)} onSceneChange={vi.fn()} />);
-    const el = (name: string) => container.querySelector(`[data-el="${name}"]`) as HTMLElement;
-    const stage = container.querySelector('.ut-stage') as HTMLElement;
-    const [, vx, vy, z] = /translate\((.+)px,\s*(.+)px\) scale\((.+)\)/.exec(el('world').style.transform)!.map(Number);
-    const mouse = (type: string, x: number, y: number) => {
-      const event = new MouseEvent(type, { bubbles: true, clientX: vx + x * z, clientY: vy + y * z });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
-      (type === 'pointerup' ? window : stage).dispatchEvent(event);
+  describe('edges and seams', () => {
+    /** A page 1200 by 800 where every tile measures 300 by 100. */
+    let tall = 100;
+    const open = (...tiles: Tile[]) => {
+      const sizes = { offsetWidth: 300, offsetHeight: tall, clientWidth: 1200, clientHeight: 800 };
+      Object.entries(sizes).forEach(([key, value]) => vi.spyOn(HTMLElement.prototype, key as 'offsetHeight', 'get').mockReturnValue(value));
+      const { container } = render(<NotesCanvas noteId={`g${Math.random()}`} initialScene={sceneOf(...tiles)} onSceneChange={vi.fn()} />);
+      const el = (name: string) => container.querySelector(`[data-el="${name}"]`) as HTMLElement;
+      const stage = container.querySelector('.ut-stage') as HTMLElement;
+      const mouse = (type: string, x: number, y: number, on: Element | Window = stage) => {
+        const [, vx, vy, z] = /translate\((.+)px,\s*(.+)px\) scale\((.+)\)/.exec(el('world').style.transform)!.map(Number);
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: vx + x * z, clientY: vy + y * z });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        on.dispatchEvent(event);
+      };
+      const rest = async (x: number, y: number) => {
+        mouse('pointermove', x, y);
+        await new Promise((done) => { setTimeout(done, 170); });
+      };
+      const press = (x: number, y: number) => { mouse('pointerdown', x, y); mouse('pointerup', x, y, window); };
+      const spots = () => [...container.querySelectorAll<HTMLElement>('.ut-tile')].map((t) => [parseFloat(t.style.left), parseFloat(t.style.top)]);
+      const menu = () => [...container.querySelectorAll('.ut-menu [data-item]')].map((i) => i.querySelector('span')?.textContent ?? i.getAttribute('aria-label'));
+      const pick = (label: string) => ([...container.querySelectorAll('.ut-menu [data-item]')].find((i) => i.querySelector('span')?.textContent === label) as HTMLElement).click();
+      return { container, el, mouse, rest, press, spots, menu, pick };
     };
-    mouse('pointermove', 300, 50);
-    expect(el('cut').style.display).toBe('flex');
-    el('cut').click();
-    expect(el('toast').textContent).toContain('Separated');
-    expect(el('cut').style.display).toBe('none');
+    afterEach(() => { tall = 100; vi.restoreAllMocks(); Element.prototype.scrollIntoView = vi.fn(); document.execCommand = vi.fn(() => false); });
+    const text = (id: string, more: Partial<Tile> = {}) => ({ ...base, id, k: 'text', html: `<div>${id}</div>`, ...more }) as Tile;
 
-    mouse('pointermove', 100, 900);
-    expect(el('add').style.display).not.toBe('flex');
-    mouse('pointermove', -10, 50);
-    expect(el('add').style.display).toBe('flex');
-    mouse('pointerdown', -10, 50);
-    mouse('pointerup', -10, 50);
-    expect(container.querySelectorAll('.ut-tile')).toHaveLength(3);
-    spies.forEach((spy) => spy.mockRestore());
+    it('cuts a seam and leaves only a small gap', async () => {
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }));
+      await page.rest(300, 50);
+      expect(page.el('seam').style.display).toBe('flex');
+      page.el('cut').click();
+      const [one, two] = page.spots();
+      expect(two[0] - one[0] - 300).toBe(14);
+      expect(page.el('seam').style.display).toBe('none');
+    });
+
+    it('moves what is in the way of a cut over, not the piece past it', async () => {
+      const page = open(text('a'), text('c', { x: 0, y: 100, p: { id: 'a', s: 'b', o: 0 } }), text('b', { p: { id: 'a', s: 'r', o: 0 } }), text('far', { x: 605, y: 0 }));
+      await page.rest(300, 50);
+      page.el('cut').click();
+      expect(page.spots()).toEqual([[0, 0], [314, 0], [0, 100], [628, 0]]);
+    });
+
+    it('docks a new note level with the pointer, and off the ground already taken', async () => {
+      tall = 400;
+      const page = open(text('a'));
+      page.container.querySelector<HTMLElement>('[data-z="fit"]')!.click();
+      await page.rest(310, 232);
+      expect(page.el('add').style.display).toBe('flex');
+      page.press(310, 232);
+      expect(page.spots()[1]).toEqual([300, 200]);
+    });
+
+    it('adds between two joined notes, and closes up when that one goes', async () => {
+      const page = open(text('a'), text('b', { y: 100, p: { id: 'a', s: 'b', o: 0 } }));
+      await page.rest(150, 100);
+      page.el('slip').click();
+      expect(page.spots()).toEqual([[0, 0], [0, 200], [0, 100]]);
+      page.press(800, 600);
+      expect(page.spots()).toEqual([[0, 0], [0, 100]]);
+    });
+
+    it('has a menu for the page, an edge, a seam, a note and several', () => {
+      Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get() { return this.textContent; } });
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }));
+      const tile = page.container.querySelector('.ut-tile')!;
+      page.mouse('contextmenu', 100, 600);
+      expect(page.menu()).toEqual(['Write here', 'Add', 'Paste', 'Tidy up', 'Select everything', 'Fit everything']);
+      page.pick('Add');
+      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Draw']);
+      page.pick('Add');
+      page.pick('Select everything');
+      page.mouse('contextmenu', 100, 50, tile);
+      expect(page.menu()[0]).toBe('Join into one shape');
+      page.mouse('contextmenu', -10, 50);
+      expect(page.menu()).toEqual(['Write', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Paste']);
+      page.pick('Table');
+      expect(page.spots()).toContainEqual([-300, 0]);
+      page.mouse('contextmenu', 300, 50, page.el('size'));
+      expect(page.menu()).toEqual(['Add between', 'Swap the two', 'Separate']);
+      page.pick('Swap the two');
+      expect([...page.container.querySelectorAll('.ut-tile .ut-doc')].map((i) => i.textContent)).toEqual(['b', 'a']);
+    });
+  });
+
+  it('formats Markdown as it is typed, even when a whole phrase lands at once', async () => {
+    const { container } = render(<NotesCanvas noteId="typing" initialScene={null} onSceneChange={vi.fn()} />);
+    (container.querySelector('[data-new="text"]') as HTMLElement).click();
+    const doc = container.querySelector('.ut-tile .ut-doc') as HTMLElement;
+    const type = async (html: string) => {
+      doc.innerHTML = html;
+      let last: Node = doc;
+      while (last.lastChild) last = last.lastChild;
+      getSelection()!.collapse(last, (last as Text).data.length);
+      doc.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      await new Promise((done) => { setTimeout(done, 5); });
+      return doc.innerHTML.replace(/\u200b/g, '').replace(/ class=""/g, '');
+    };
+    expect(await type('<div># Big</div>')).toBe('<h1>Big</h1>');
+    expect(await type('<div>one<br>## two</div>')).toBe('<div>one</div><h2>two</h2>');
+    expect(await type('<div>- [ ] task</div>')).toBe('<ul class="tasks"><li>task</li></ul>');
+    expect(await type('<div>4. four</div>')).toBe('<ol start="4"><li>four</li></ol>');
+    expect(await type('<div>a **b** and _c_ d</div>')).toBe('<div>a <b>b</b> and <i>c</i> d</div>');
+    expect(await type('<div>**almost*</div>')).toBe('<div>**almost*</div>');
+    expect(await type('<div><code># code</code></div>')).toBe('<div><code># code</code></div>');
   });
 
   it('survives being shared as plain elements', () => {
