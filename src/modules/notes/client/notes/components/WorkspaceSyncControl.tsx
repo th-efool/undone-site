@@ -65,6 +65,11 @@ export function WorkspaceSyncControl({
 
   // 1. Fetch remote GitHub connection status
   const fetchStatus = useCallback(async () => {
+    if (!userId && process.env.NODE_ENV === 'production') {
+      const guestStatus: GitHubStatusInfo = { connected: false };
+      setGithubStatus(guestStatus);
+      return guestStatus;
+    }
     try {
       const res = await fetch('/api/personal-workspace/github/status');
       if (res.ok) {
@@ -82,7 +87,7 @@ export function WorkspaceSyncControl({
       setGithubStatus(fallback);
       return fallback;
     }
-  }, []);
+  }, [userId]);
 
   const bootstrapWorkspace = useCallback((facade: ReturnType<typeof getLocalWorkspace>) => {
     if (!bootstrapPromiseRef.current) {

@@ -24,7 +24,7 @@
   - `https://www.undone.one/_next/static/chunks/31aq09q_3ju_x.js` (`CanvasEditorWrapper`, 193 bytes): `t.s(["default",0,void 0])`
   - `https://www.undone.one/_next/static/chunks/1vbp9ghn0s29n.js` (`KanbanEditorWrapper`, 192 bytes): `t.s(["default",0,void 0])`
 - **Root Cause:** `tsconfig.json` mapped `@undone/notes-board`, `@undone/notes-board/canvas`, and `@undone/notes-board/kanban` to `./packages/notes-board/dist/*.d.ts` instead of `.js`. Next.js 16 Turbopack followed `tsconfig.json` `paths` during production builds, stripped all TypeScript declarations, and bundled `export default undefined`.
-- **Fix Applied:** Updated `tsconfig.json` lines 31–33 to `./packages/notes-board/dist/index.js`, `./packages/notes-board/dist/canvas.js`, and `./packages/notes-board/dist/kanban.js`. Needs `npm run prebuild && npm run build`, commit, push, and deploy.
+- **Fix Applied:** Removed `@undone/notes-board*` overrides from `tsconfig.json` `paths` so `tsc` uses `dist/*.d.ts` and Turbopack uses `dist/*.js` via `package.json` `exports`. Needs `npm run prebuild && npm run build`, commit, push, and deploy.
 
 ---
 
@@ -43,9 +43,10 @@
 
 ## 4. Medium Issues
 
-### M1. Missing Asset `404` on `/notes`: `/images/studyrooms/scenes/library.webp`
+### M1. Missing Asset `404` on `/notes`: `/images/studyrooms/scenes/library.webp` (Fixed)
 - **Where:** Observed on `https://www.undone.one/notes` on both Desktop (`1440×900`) and Mobile (`375×667`).
 - **Impact:** Console `Failed to load resource: the server responded with a status of 404 ()` on every `/notes` load. Either restore `public/images/studyrooms/scenes/library.webp` or remove the stale preload/reference.
+- **Fix Applied:** Updated `src/modules/notes/client/notes/desktop/Library.module.css` (`.welcome::before`) from `/images/studyrooms/scenes/library.webp` to `/images/studyrooms/library.webp`.
 
 ### M2. Unauthenticated `401` Console Noise on `/notes`: `/api/personal-workspace/github/status` (Fixed)
 - **Where:** `src/modules/notes/client/notes/components/WorkspaceSyncControl.tsx` (`fetchStatus`).

@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
       'framer-motion',
       '@tanstack/react-query',
       '@radix-ui/react-dialog',
+      '@radix-ui/react-popover',
       '@radix-ui/react-tooltip',
     ],
   },

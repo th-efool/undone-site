@@ -290,7 +290,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: url('/images/studyrooms/scenes/library.webp') center bottom / cover no-repeat;
+  background: url('/images/studyrooms/library.webp') center bottom / cover no-repeat;
   mask-image: linear-gradient(transparent 12%, #000 62%);
   opacity: 0.7;
 }
