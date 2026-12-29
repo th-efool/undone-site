@@ -264,7 +264,7 @@ export async function inviteByEmail(actor: Actor, cohortId: string, input: unkno
     };
   }, { dryRun });
   if (!answer.changeId) return { changeId: null, already: answer.result.already, invites: answer.result.rows.map((row): SentInvite => ({ ...row, sent: false, link: null })) };
-  return { changeId: answer.changeId, already: answer.result.already, invites: await deliver(actor, answer.result.rows.map((row) => ({ ...row, token: tokens.get(row.email)! })), origin, answer.result.title) };
+  return { changeId: answer.changeId, canUndo: answer.canUndo, already: answer.result.already, invites: await deliver(actor, answer.result.rows.map((row) => ({ ...row, token: tokens.get(row.email)! })), origin, answer.result.title) };
 }
 async function deliver(actor: Actor, rows: { id: string; email: string; token: string }[], origin: string, title: string): Promise<SentInvite[]> {
   const by = (await prisma.user.findUnique({ where: { id: actor.userId }, select: { name: true } }))?.name ?? 'Somebody';

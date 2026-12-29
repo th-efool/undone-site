@@ -3,6 +3,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import type { GroupToday, Today } from '../cards';
+import type { MyCard } from '../people';
 import { askSocial } from '../useSocial';
 
 /** Today's photo. Phones show it only at this address. */
@@ -13,6 +14,10 @@ const MINUTE = 60_000;
 
 export const todayQuery = queryOptions({
   queryKey: [SOCIAL, 'today'], queryFn: () => askSocial<Today>('/today'), staleTime: MINUTE / 2, refetchOnMount: true, refetchOnWindowFocus: true,
+});
+/** Me, for the account card. Asked for when somebody reaches for it, not on every page. */
+export const myCardQuery = queryOptions({
+  queryKey: [SOCIAL, 'me'], queryFn: () => askSocial<MyCard>('/me'), staleTime: MINUTE / 2, refetchOnMount: true, retry: 1,
 });
 /** Today's photo of one group, or of a friend and me. Null when there is none; a chat goes on without it. */
 export const chatTodayQuery = (chatId: string) => queryOptions({

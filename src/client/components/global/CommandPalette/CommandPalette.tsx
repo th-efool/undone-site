@@ -9,7 +9,10 @@ import {
   FileText,
   Home,
   Play,
+  Presentation,
   Search,
+  Settings,
+  UserSearch,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 
@@ -91,11 +94,27 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       },
       {
         id: 'go-settings',
-        title: 'Plans, Family & Notes MCP',
-        subtitle: 'Manage subscription, family seats, and MCP keys',
-        icon: <FileText size={16} />,
+        title: 'Settings',
+        subtitle: 'Your feed, notifications, plan, family and MCP',
+        icon: <Settings size={16} />,
         category: 'action',
-        action: () => navigate('/settings/plans'),
+        action: () => navigate('/settings'),
+      },
+      {
+        id: 'go-people',
+        title: 'Find people',
+        subtitle: 'Search for somebody and add friends',
+        icon: <UserSearch size={16} />,
+        category: 'action',
+        action: () => navigate('/people'),
+      },
+      {
+        id: 'go-manage-cohorts',
+        title: 'Cohorts you run',
+        subtitle: 'Lessons, people, feed and settings',
+        icon: <Presentation size={16} />,
+        category: 'action',
+        action: () => navigate('/cohort/manage'),
       },
       {
         id: 'create-cohort',

@@ -103,6 +103,17 @@ export interface PersonProfile {
 }
 /** GET /api/people/card/[id]: what rests on a name or a face anywhere. */
 export type PersonCard = Pick<PersonProfile, 'person' | 'bio' | 'look' | 'tie' | 'followsMe' | 'asksMe' | 'message' | 'open' | 'mutual' | 'here'>;
+/** GET /api/social/me: my own account card. */
+export interface MyCard {
+  person: Person & { fullName: string };
+  look: Look;
+  streak: number;
+  today: { pieces: number; minutes: number; left: number; done: boolean };
+  /** Seven days, today last. `kept`: missed, but covered by a restore. */
+  week: { day: string; state: 'done' | 'kept' | 'off' }[];
+  /** Runs a cohort, alone or with others. */
+  runs?: boolean;
+}
 /** GET /api/people/[username]/list?kind=&cursor= */
 export const LISTS = ['followers', 'following', 'friends'] as const;
 export type ListKind = (typeof LISTS)[number];

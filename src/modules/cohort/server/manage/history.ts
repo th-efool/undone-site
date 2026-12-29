@@ -35,10 +35,11 @@ export async function change<T>(
   actor: Actor, cohortId: string, need: { right: Right; key?: KeyCan | null },
   work: (tx: Tx, seat: Seat) => Promise<{ entry: Entry | null; result: T }>,
   { dryRun = false }: { dryRun?: boolean } = {},
-): Promise<{ result: T; changeId: string | null }> {
+): Promise<{ result: T; changeId: string | null; canUndo: boolean }> {
   await seat(actor, cohortId, need.right, need.key);
   await connectToMongoDB();
   let written: string | null = null;
+  let canUndo = false;
   try {
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM cohorts WHERE id = ${cohortId} FOR UPDATE`;
@@ -52,13 +53,14 @@ export async function change<T>(
           items: (entry.items ?? []).slice(0, 40).map((item) => ({ label: item.label, before: clip(item.before), after: clip(item.after) })), undo: entry.undo ?? null,
         });
         written = id;
+        canUndo = !!entry.undo;
       }
       return done;
     }, { maxWait: 10_000, timeout: 30_000 });
     if (written) refreshCohort(cohortId);
-    return { result, changeId: written };
+    return { result, changeId: written, canUndo };
   } catch (error) {
-    if (error instanceof DryRun) return { result: error.result as T, changeId: null };
+    if (error instanceof DryRun) return { result: error.result as T, changeId: null, canUndo: false };
     if (written) await CohortHistory.deleteOne({ _id: written }).catch(() => undefined);
     throw error;
   }

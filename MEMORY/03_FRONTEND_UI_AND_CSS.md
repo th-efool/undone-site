@@ -64,6 +64,11 @@ Never create reverse aliases or circular dependencies.
 - Light pages: paper #fbf7f0, ink #08143d, royal #1f2a8f. Dark pages: #08090c, panels #15171d, cream #f5f1ea. Playfair headings, 14px minimum body, 44px targets. Dark-page accent is the cream itself (Play, send, own chat bubbles), never blue.
 - `StatusPage` is the shared not-found and error screen (`src/app/not-found.tsx`, home and notes `error.tsx`).
 
+## Account Card and Settings
+- The account has two shells over one hook: `Sidebar/ProfilePill` (card beside the rail) and `mobile/screens/Home/components/AccountButton` (sheet that follows the finger, `usePullDown`). Both use `src/client/components/global/Account/` (`useAccount`, `AccountFace`, `AccountScene`, `AccountToday`). Data: `GET /api/social/me`, asked for when somebody reaches for the button.
+- Three ways on: Your profile, Settings, Log out. A guest gets "Sign up or log in" and Settings. While the session loads nobody is shown as a guest. Finding people belongs to Social and the command palette, email to Settings → Account.
+- `/settings/<section>` is one page (`src/client/screens/settings`); ids and older `?tab=` links live in its `sections.ts`. Without a section it opens Account. Plan, Family and Claude & AI tools are drawn by `auth-user/client/settings/PlanSettings`.
+
 ## Theme Precedence & Portal Encapsulation
 1. Route theme overrides are configured in `routeThemeConfig.ts`. Dark routes (e.g. `/notes`, `/cohort/play`) define dark mode surfaces; the landing page, Home, Explore and Body doubling are always light. Unmapped routes default to light; a saved `undone_theme` preference still overrides that default. Keep `src/app/layout.tsx`'s pre-hydration script and the resolver aligned.
 2. Radix Dialog and Popover portals rendered into `document.body` MUST be wrapped in `.ud-dialog-portal` or `.ud-popover-portal` or inherit theme attributes so they do not fall back to light mode on dark routes.

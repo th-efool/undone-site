@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-27: The rooftop night sky tells one thing at a time (`skyAt` in `pile.ts`): the line, each thing as she left it, then each one finished, with time to read both. One `NightSky` for all screens; `HandPile` is gone.
 - 2026-12-27: The long-video section on the landing page now tells how you know your best friend: in bits, out of order, nobody keeping track (`friendAt` in `story.ts`), then the same in the real feed, until the video is finished. The lecture hall and its pictures are gone.
 - 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
 - 2026-12-27: Landing: the start of the day story, up to "Too much.", scrolls faster on a computer and the headline gives way sooner on a phone. Everything after it keeps its pace.
@@ -43,3 +42,4 @@
 - 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
 - 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
 - 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.
+- 2026-12-29: The account menu is a card with my scene, streak and last seven days, then Your profile, Settings, Log out; on phones a sheet that follows the finger. Settings has Plan, Family and Claude & AI tools as sections of one page.

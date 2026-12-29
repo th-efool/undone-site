@@ -28,6 +28,7 @@
 
 ## Doing something together, and today
 - Contract: `shared/cards.ts` (`Running`, `TogetherAction`, `Today`, `GroupToday`, `SocialCard`). Routes: `/api/social/together`, `/api/social/today`, `/api/social/today/<chatId>`.
+- `GET /api/social/me` (`server/me.ts`, `MyCard`) is what the account card shows: me, my look, streak, today's pieces and minutes, the last seven days.
 - Studying together is a study room: Today and chats link to the always-open ones, and `today.ts` says which open, listed room a friend is in. `together.ts` only keeps `stay()` for old cards.
 - The card kind `event` belongs to `studyroom` (`shared/events`): it only names a planned study room, and asks that module who comes.
 - Nothing rings on the server: whoever asks first after `endsAt`, or the last one to finish, settles it once (`closedAt`). 10 minutes there get you into the photo without inventing pieces (`days.ts#showUp`, the day on which the tenth minute was full); friends who overlapped 5 minutes get a `SideBySide` day. Only `together.ts` writes `SideBySide`.

@@ -54,12 +54,12 @@ export function useChange<T extends object = { changeId?: string | null }>() {
   return useMutation({
     mutationFn: ({ area, body }: Change) => ask<T>(areaPath(id, area), body),
     onSuccess: async (answer, { said }) => {
-      const change = (answer as { changeId?: string | null }).changeId;
+      const { changeId: change, canUndo } = answer as { changeId?: string | null; canUndo?: boolean };
       const undo = async () => {
         try { await ask(areaPath(id, 'undo'), { change }); toast.success('Taken back.'); } catch (error) { toast.error((error as Error).message); }
         await refresh();
       };
-      if (said) add?.({ type: 'success', message: said, ...(change ? { duration: 8000, action: { label: 'Undo', onPick: () => void undo() } } : {}) });
+      if (said) add?.({ type: 'success', message: said, ...(change && canUndo ? { duration: 8000, action: { label: 'Undo', onPick: () => void undo() } } : {}) });
       await refresh();
     },
     onError: (error) => {
