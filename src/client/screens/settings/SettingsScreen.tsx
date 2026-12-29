@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Armchair, Bell, CreditCard, House, NotebookPen, Plug, SlidersHorizontal, UserRound, Users, UsersRound, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
@@ -25,17 +26,26 @@ import { useUserPreferences } from '@/src/shared/preferences/useUserPreferences'
 import type { ChannelId } from '@/src/modules/feed-home/shared/feed/channelPreferences';
 import { FeedSettingsDialog } from '@/src/modules/feed-home/shared/feed/FeedSettingsDialog';
 import { HomeCustomiseSheet } from '@/src/modules/feed-home/client/home/components/HomeCustomiseSheet/HomeCustomiseSheet';
+import { PlanSettings } from '@/src/modules/auth-user/client/settings/PlanSettings';
+import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import type { SettingsSectionId } from './sections';
 import styles from './SettingsScreen.module.css';
 
-export type SettingsSectionId = 'feed' | 'home' | 'social' | 'notifications' | 'notes' | 'account';
-
-const NAV_ITEMS: ReadonlyArray<{ id: SettingsSectionId; label: string; dot: string }> = [
-  { id: 'feed', label: 'Feed & channels', dot: '#ffb31a' },
-  { id: 'home', label: 'Home', dot: '#1f2a8f' },
-  { id: 'social', label: 'Social & privacy', dot: '#2a5a41' },
-  { id: 'notifications', label: 'Notifications', dot: '#b93822' },
-  { id: 'notes', label: 'Notes', dot: '#6d5a38' },
-  { id: 'account', label: 'Study rooms & Account', dot: '#4f5a78' },
+const NAV_GROUPS: ReadonlyArray<{ title: string; items: ReadonlyArray<{ id: SettingsSectionId; label: string; icon: LucideIcon; tint: string }> }> = [
+  { title: 'You', items: [
+    { id: 'account', label: 'Account', icon: UserRound, tint: '#4f5a78' },
+    { id: 'plans', label: 'Plan', icon: CreditCard, tint: '#1f2a8f' },
+    { id: 'family', label: 'Family', icon: UsersRound, tint: '#b93822' },
+    { id: 'mcp', label: 'Claude & AI tools', icon: Plug, tint: '#a8590c' },
+  ] },
+  { title: 'Undone', items: [
+    { id: 'feed', label: 'Feed & channels', icon: SlidersHorizontal, tint: '#96650a' },
+    { id: 'home', label: 'Home', icon: House, tint: '#1f2a8f' },
+    { id: 'social', label: 'Social & privacy', icon: Users, tint: '#2a5a41' },
+    { id: 'notifications', label: 'Notifications', icon: Bell, tint: '#b93822' },
+    { id: 'notes', label: 'Notes', icon: NotebookPen, tint: '#6d5a38' },
+    { id: 'rooms', label: 'Study rooms', icon: Armchair, tint: '#2a5a41' },
+  ] },
 ];
 
 const NOTIF_EVENTS: ReadonlyArray<{ key: NotificationEventKey; group: 'people' | 'rhythm'; title: string; hint: string }> = [
@@ -54,10 +64,22 @@ function useSafeSession() {
   }
 }
 
-export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: SettingsSectionId }) {
+export function SettingsScreen({ initialSection = 'account' }: { initialSection?: SettingsSectionId }) {
   const { data: session } = useSafeSession();
   const { prefs, saving, update } = useUserPreferences();
   const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  const nav = useRef<HTMLElement>(null);
+  /** Every section has an address, so a reload or a copied link opens the same one. */
+  const goTo = (id: SettingsSectionId) => {
+    setSection(id);
+    window.history.replaceState(null, '', `/settings/${id}`);
+  };
+  // On phones the sections are one row that scrolls sideways.
+  useEffect(() => {
+    const row = nav.current;
+    const now = row?.querySelector<HTMLElement>('[aria-current]');
+    if (row && now && row.scrollWidth > row.clientWidth) row.scrollLeft = now.offsetLeft - row.offsetLeft - (row.clientWidth - now.offsetWidth) / 2;
+  }, [section]);
   const [channels, setChannels] = useState<NotificationChannels>(DEFAULT_NOTIFICATION_CHANNELS);
   const [quietHours, setQuietHours] = useState<QuietHours>(DEFAULT_QUIET_HOURS);
   const [digest, setDigest] = useState<DigestCadence>('weekly');
@@ -122,8 +144,16 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
         return quietHours.enabled ? `Quiet ${quietHours.start}–${quietHours.end}` : 'Quiet hours off';
       case 'notes':
         return 'Sort & capture rules';
+      case 'rooms':
+        return `${prefs.studyroom.rhythm} min`;
       case 'account':
-        return `${prefs.studyroom.rhythm} · Export & data`;
+        return 'Sign-in, motion, your data';
+      case 'plans':
+        return 'What you have, and more';
+      case 'family':
+        return 'Share one plan';
+      case 'mcp':
+        return 'Your notes in other tools';
     }
   };
 
@@ -134,7 +164,11 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
     social: ['Who sees ', 'what.'],
     notifications: ['When Undone ', 'reaches you.'],
     notes: ['How notes are ', 'sorted.'],
-    account: ['Rooms & ', 'account.'],
+    rooms: ['Your study ', 'rhythm.'],
+    account: ['Your ', 'account.'],
+    plans: ['Your ', 'plan.'],
+    family: ['Share it with ', 'family.'],
+    mcp: ['Connect ', 'Claude.'],
   };
   const [titlePlain, titleItalic] = titleBySection[section];
   const nudgesActive = channels.nudges.app || channels.nudges.push || channels.nudges.email;
@@ -143,7 +177,7 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
   return (
     <main className={styles.page}>
       <div className={styles.hub}>
-        <nav className={styles.nav} aria-label="Settings sections">
+        <nav ref={nav} className={styles.nav} aria-label="Settings sections">
           <div className={styles.me}>
             <div className={styles.meArt}>
               <img src="/images/explore/world/o-balloon.webp" alt="" />
@@ -154,20 +188,25 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
             </div>
           </div>
 
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={styles.navBtn}
-              aria-current={section === item.id ? 'page' : undefined}
-              onClick={() => setSection(item.id)}
-            >
-              <i className={styles.dot} style={{ background: item.dot }} aria-hidden="true" />
-              <span>
-                {item.label}
-                <small>{navSubtitle(item.id)}</small>
-              </span>
-            </button>
+          {NAV_GROUPS.map(({ title, items }) => (
+            <div key={title} className={styles.navGroup} role="group" aria-label={title}>
+              <h2 aria-hidden="true">{title}</h2>
+              {items.map(({ id, label, icon: Icon, tint }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.navBtn}
+                  aria-current={section === id ? 'page' : undefined}
+                  onClick={() => goTo(id)}
+                >
+                  <Icon style={{ color: tint }} aria-hidden="true" />
+                  <span>
+                    {label}
+                    <small>{navSubtitle(id)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -184,10 +223,14 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
                 {section === 'social' && 'Decide who sees your rhythm, badges, and group photos.'}
                 {section === 'notifications' && 'Choose when and how Undone reaches you.'}
                 {section === 'notes' && 'Control how lesson captures settle into your notebooks.'}
-                {section === 'account' && 'Study room defaults, reading theme, and your data.'}
+                {section === 'rooms' && 'How study rooms start for you.'}
+                {section === 'account' && 'How you sign in, how much moves, and your data.'}
+                {section === 'plans' && 'What you have now, and what more there is.'}
+                {section === 'family' && 'One plan for up to six people.'}
+                {section === 'mcp' && 'Let Claude and other AI tools work with your notes and cohorts.'}
               </p>
             </div>
-            <Link href="/home" className={`${styles.pill} ${styles.pillSoft}`}>
+            <Link href="/home" className={`${styles.pill} ${styles.pillSoft} ${styles.home}`}>
               Back to Home
             </Link>
           </header>
@@ -564,7 +607,9 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
             </div>
           )}
 
-          {section === 'account' && (
+          {(section === 'plans' || section === 'family' || section === 'mcp') && <PlanSettings part={section} onPart={goTo} />}
+
+          {section === 'rooms' && (
             <div className={styles.rows}>
               <div className={styles.row}>
                 <div className={styles.label}><b>Default study room rhythm</b><small>Focus / break timer preset</small></div>
@@ -584,17 +629,21 @@ export function SettingsScreen({ initialSection = 'feed' }: { initialSection?: S
                 <input type="checkbox" checked={prefs.studyroom.autoStartNext} onChange={(e) => void update({ studyroom: { autoStartNext: e.target.checked } })} />
                 <i aria-hidden="true" />
               </label>
+            </div>
+          )}
+
+          {section === 'account' && (
+            <div className={styles.rows}>
+              {session?.user?.email && !isSharedGuestAccount(session.user) && (
+                <div className={styles.row}>
+                  <div className={styles.label}><b>Signed in as</b><small className={styles.email}>{session.user.email}</small></div>
+                </div>
+              )}
               <label className={styles.switch}>
                 <span className={styles.label}><b>Reduce motion</b><small>Tone down transitions across Undone</small></span>
                 <input type="checkbox" checked={prefs.a11y.reduceMotion} onChange={(e) => void update({ a11y: { reduceMotion: e.target.checked } })} />
                 <i aria-hidden="true" />
               </label>
-              <div className={styles.row}>
-                <div className={styles.label}><b>Plans, Family &amp; AI MCP</b><small>Manage Free / Pro / Elite tiers, 6-seat family sharing, and MCP keys</small></div>
-                <Link href="/settings/plans" className={`${styles.pill} ${styles.pillSoft}`}>
-                  Open Plans &amp; MCP
-                </Link>
-              </div>
               <div className={styles.row}>
                 <div className={styles.label}><b>Export my data</b><small>Download your profile, preferences, and cohorts as JSON</small></div>
                 <button

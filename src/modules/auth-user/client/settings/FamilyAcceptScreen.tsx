@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import styles from './SettingsScreen.module.css';
+import styles from './PlanSettings.module.css';
 
 export function FamilyAcceptScreen() {
   const searchParams = useSearchParams();
@@ -33,7 +33,7 @@ export function FamilyAcceptScreen() {
   };
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.plans} ${styles.invite}`}>
       <div className={styles.sectionCard}>
         <h1>Join Family Plan</h1>
         <p>Accepting this invitation grants your account the shared Pro or Elite benefits of the family owner.</p>

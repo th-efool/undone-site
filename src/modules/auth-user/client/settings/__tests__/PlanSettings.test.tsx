@@ -4,14 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { TIER_LIMITS } from '@/src/shared/entitlements';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams('tab=billing'),
-  useRouter: () => ({ push: vi.fn() }),
-}));
+import { PlanSettings } from '../PlanSettings';
 
-import { SettingsScreen } from '../SettingsScreen';
-
-describe('SettingsScreen', () => {
+describe('PlanSettings', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
@@ -52,9 +47,9 @@ describe('SettingsScreen', () => {
   });
 
   it('renders inherited family tier badge and plan catalog cards', async () => {
-    render(<SettingsScreen />);
+    render(<PlanSettings part="plans" onPart={vi.fn()} />);
     await waitFor(() => {
-      expect(screen.getByText(/Current Tier: Pro \(Inherited via Family\)/i)).toBeTruthy();
+      expect(screen.getByText(/through your family/).textContent).toBe('You’re on Pro, through your family.');
     });
     expect(screen.getByText('Pro+ Family')).toBeTruthy();
     expect(screen.getByText('Elite+ Family')).toBeTruthy();
