@@ -8,7 +8,7 @@ export const TILE = 'undone:tile';
 export const INK = '#241326';
 /** Deep, middle and pale of each colour. */
 export const HUES = [
-  ['#A92A1C', '#E2492F', '#F7C3B5'], ['#A65508', '#F2A02E', '#FBDDA6'], ['#17646B', '#4FAFAA', '#B5DEDA'],
+  ['#A92A1C', '#F0826C', '#F7C3B5'], ['#98490A', '#F2A02E', '#FBDDA6'], ['#17646B', '#4FAFAA', '#B5DEDA'],
   ['#4A1636', '#8E2A4F', '#E9BCCB'], ['#23527A', '#6FA9CF', '#C6DFEF'],
 ] as const;
 export const HUE_NAMES = ['Red', 'Amber', 'Teal', 'Plum', 'Blue'];

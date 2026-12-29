@@ -90,3 +90,5 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-26: Study rooms list redrawn: five floating islands with working clocks on paper, and other people’s rooms as windows that are lit when somebody is in.
 - 2026-12-26: Asking first, everywhere: rooms, groups, cohorts, notes and accounts ask before they add, share or remove; run `prisma/sql/consent/account-followups.sql` before deploying.
 - 2026-12-26: Social: on the shared guest account, tapping a friend (or Message on a profile) says why it cannot write and offers "Sign in", which signs the guest out first and comes back to that chat, or "See their page".
+- 2026-12-26: Landing hero rebuilt: playlists, videos, articles and PDFs cut into pieces, and three mood pictures that swap the piece in a wide player like `/play`; the type box and its four worlds are gone. The day story keeps the coffee queue and the walk home.
+- 2026-12-27: Removed the made-up 4.9/1280 aggregateRating from the landing structured data (page and layout). Add one back only from real reviews.

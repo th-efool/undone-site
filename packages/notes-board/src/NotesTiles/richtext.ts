@@ -3,7 +3,7 @@ import { toTex } from './maths';
 
 const KEPT: Record<string, string> = {
   B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', DEL: 's', STRIKE: 's', MARK: 'mark', CODE: 'code',
-  UL: 'ul', OL: 'ol', LI: 'li', H1: 'h2', H2: 'h2', H3: 'h2', H4: 'h2', H5: 'h2', H6: 'h2', P: 'div', DIV: 'div', PRE: 'div',
+  UL: 'ul', OL: 'ol', LI: 'li', H1: 'h1', H2: 'h2', H3: 'h3', H4: 'h3', H5: 'h3', H6: 'h3', P: 'div', DIV: 'div', PRE: 'div',
   TR: 'div', BLOCKQUOTE: 'blockquote', BR: 'br', HR: 'hr', A: 'a',
 };
 const BLOCK = /^(DIV|P|UL|OL|H\d|BLOCKQUOTE|PRE|TABLE|TBODY|SECTION|ARTICLE|MAIN|HEADER|TR|HR)$/;
@@ -33,8 +33,9 @@ export function clean(html: string): string {
       const href = el.getAttribute('href') ?? '';
       return /^(https?:|mailto:)/i.test(href) ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>` : inner;
     }
+    const from = tag === 'ol' ? Number(el.getAttribute('start')) : 0;
     const kind =
-      tag === 'ul' && el.classList.contains('tasks') ? ' class="tasks"' : tag === 'li' && el.classList.contains('done') ? ' class="done"' : '';
+      from > 1 ? ` start="${Math.floor(from)}"` : tag === 'ul' && el.classList.contains('tasks') ? ' class="tasks"' : tag === 'li' && el.classList.contains('done') ? ' class="done"' : '';
     return `<${tag}${kind}>${inner}</${tag}>`;
   };
   let out = '';
@@ -81,6 +82,8 @@ export function inline(text: string): string {
     [/`([^`]+)`/, (m) => `<code>${escapeHtml(m[1])}</code>`],
     [/\$(?=\S)([^$\n]*?[^$\s])\$(?!\d)/, (m) => `<span class="math">${escapeHtml(m[1])}</span>`],
     [/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/, (m) => `<a href="${escapeHtml(m[2])}" target="_blank" rel="noopener">${inline(m[1])}</a>`],
+    [/\*\*\*(?=\S)([^*]+?)(?<=\S)\*\*\*/, (m) => `<b><i>${inline(m[1])}</i></b>`],
+    [/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)/, (m) => `<b>${inline(m[1])}</b>`],
     [/\*\*(?=\S)(.+?)(?<=\S)\*\*/, (m) => `<b>${inline(m[1])}</b>`],
     [/(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])/, (m) => `<i>${inline(m[1])}</i>`],
     [/(?<![\w_])_(?=[^\s_])([^_]+?)(?<=\S)_(?![\w_])/, (m) => `<i>${inline(m[1])}</i>`],
@@ -106,10 +109,10 @@ export function fromMarkdown(text: string): string {
     if (list) out += list === 'ol' ? '</ol>' : '</ul>';
     list = null;
   };
-  const item = (kind: NonNullable<typeof list>, html: string, done = false) => {
+  const item = (kind: NonNullable<typeof list>, html: string, done = false, from = 1) => {
     if (list !== kind) {
       close();
-      out += kind === 'tasks' ? '<ul class="tasks">' : `<${kind}>`;
+      out += kind === 'tasks' ? '<ul class="tasks">' : from > 1 ? `<ol start="${from}">` : `<${kind}>`;
       list = kind;
     }
     out += `<li${done ? ' class="done"' : ''}>${html}</li>`;
@@ -127,10 +130,10 @@ export function fromMarkdown(text: string): string {
     let m: RegExpMatchArray | null;
     if ((m = line.match(/^\s*(?:[-*+]\s+)?\[( |x|X)?\]\s+(.+)/))) item('tasks', inline(m[2]), /x/i.test(m[1] ?? ''));
     else if ((m = line.match(/^\s*[-*+•]\s+(.+)/)) && !/^\s*([-*])(\s*\1){2,}\s*$/.test(line)) item('ul', inline(m[1]));
-    else if ((m = line.match(/^\s*\d+[.)]\s+(.+)/))) item('ol', inline(m[1]));
+    else if ((m = line.match(/^\s*(\d+)[.)]\s+(.+)/))) item('ol', inline(m[2]), false, +m[1]);
     else {
       close();
-      if ((m = line.match(/^#{1,6}\s+(.+)/))) out += `<h2>${inline(m[1])}</h2>`;
+      if ((m = line.match(/^(#{1,6})\s+(.+)/))) out += `<h${Math.min(3, m[1].length)}>${inline(m[2])}</h${Math.min(3, m[1].length)}>`;
       else if ((m = line.match(/^>\s?(.*)/))) out += `<blockquote>${inline(m[1]) || '<br>'}</blockquote>`;
       else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) out += '<hr>';
       else if (line.trim()) out += `<div>${inline(line)}</div>`;
@@ -161,7 +164,7 @@ const inlineMarkdown = (parent: Node): string =>
 
 const listMarkdown = (list: Element, depth: number): string =>
   [...list.children].map((li, index) => {
-    const mark = list.tagName === 'OL' ? `${index + 1}. ` : list.classList.contains('tasks') ? `- [${li.classList.contains('done') ? 'x' : ' '}] ` : '- ';
+    const mark = list.tagName === 'OL' ? `${index + (Number(list.getAttribute('start')) || 1)}. ` : list.classList.contains('tasks') ? `- [${li.classList.contains('done') ? 'x' : ' '}] ` : '- ';
     return '  '.repeat(depth) + mark + inlineMarkdown(li);
   }).join('\n');
 
@@ -175,7 +178,8 @@ export function toMarkdown(html: string): string {
     if (/^(UL|OL)$/.test(el.tagName)) return listMarkdown(el, 0);
     if (el.tagName === 'HR') return '---';
     if (el.tagName === 'BLOCKQUOTE') return `> ${text}`;
+    if (/^H[1-3]$/.test(el.tagName)) return `${'#'.repeat(+el.tagName[1])} ${text}`;
     if (index === 0 && blocks.length > 1 && isTitle(el.textContent ?? '')) return `## ${text}`;
-    return el.tagName === 'H2' ? `### ${text}` : text;
+    return text;
   }).join('\n\n');
 }
