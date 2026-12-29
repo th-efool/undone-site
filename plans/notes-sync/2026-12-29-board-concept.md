@@ -1,6 +1,6 @@
 # Board: concept and build plan
 
-Status: **approved 2026-12-29, build scheduled for that evening.** Nothing in the app has changed yet. Clickable design: `.tmp/board-design/undone-board.html` (gitignored, sample data).
+Status: **phases 1 to 5 built 2026-12-29**, with a separate phone interface. Phase 6 (members, comments, live editing) is only planned: `2026-12-29-kanban-phase6-collab-plan.md`. Touch was tested with emulated fingers in Chromium, not on a real phone.
 
 ## The idea
 
