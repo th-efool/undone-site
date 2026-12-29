@@ -37,15 +37,20 @@
   display: none;
 }
 
-/* Over a page of tiles the bar is part of the page: same colour, no line. */
+/* Over a page of tiles or a board the bar is part of the page: same colour, no line. */
 .workspace:has([data-notes-canvas='tiles']) .topbar {
+  --bar-bg: #d3e2e1;
   --bar-ink: #241326;
   --bar-soft: rgba(36, 19, 38, 0.08);
   border: 0;
-  box-shadow: 0 1px #d3e2e1; /* No hairline where the two meet on scaled screens. */
-  background: #d3e2e1;
+  box-shadow: 0 1px var(--bar-bg); /* No hairline where the two meet on scaled screens. */
+  background: var(--bar-bg);
   color: var(--bar-ink);
 }
+
+.workspace:has([data-board-bg='#efe6da']) .topbar { --bar-bg: #efe6da; }
+.workspace:has([data-board-bg='#dcd6e6']) .topbar { --bar-bg: #dcd6e6; }
+.workspace:has([data-board-bg='#c9d6e4']) .topbar { --bar-bg: #c9d6e4; }
 
 .workspace:has([data-notes-canvas='tiles']) :is(.topbar > button, .actions > button, .canvasSwitchTitle, .titleInputTop, .canvasSwitchButton),
 .workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='github-settings-btn']),

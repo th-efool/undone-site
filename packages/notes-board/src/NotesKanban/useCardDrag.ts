@@ -7,15 +7,24 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { animate } from './motion';
+import { animate, vibrate } from './motion';
 
 export interface DropTarget {
-  /** The card being dragged. */
+  /** The primary card being dragged. */
   id: string;
+  /** All cards moving together (1 for single drag, N for multi-pick drag). */
+  ids: string[];
   column: string;
+  /** Optional swimlane row target when Rows view is active. */
+  lane?: string;
   /** The card it would land in front of, or null for the end of the column. */
   before: string | null;
   height: number;
+}
+
+export interface ColumnDropTarget {
+  id: string;
+  overId: string;
 }
 
 interface Options {
@@ -23,20 +32,23 @@ interface Options {
   track: RefObject<HTMLElement | null>;
   ghostClass: string;
   phone: boolean;
+  selectedIds?: ReadonlySet<string>;
   /** Phone only: brings a column into view, by id or as a step from the visible one. */
   showColumn: (column: string | number) => void;
   onDrop: (target: DropTarget) => void;
+  onColumnDrop?: (dragId: string, overId: string) => void;
 }
 
 const HOLD_MS = 260;
-const PAGE_MS = 550;
+const PAGE_MS = 520;
 
 /**
  * Mouse: press and move. Touch: hold, then move, so a plain swipe still scrolls.
- * The dragged card stays mounted (hidden) because a phone ends the touch when its element goes away.
+ * Caches card vertical midpoints per column on lift so 1,000-card boards stay locked at 60fps.
  */
 export function useCardDrag(options: Options) {
   const [target, setTarget] = useState<DropTarget | null>(null);
+  const [columnTarget, setColumnTarget] = useState<ColumnDropTarget | null>(null);
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const stopRef = useRef<(() => void) | null>(null);
@@ -44,7 +56,6 @@ export function useCardDrag(options: Options) {
 
   useEffect(() => {
     const root = optionsRef.current.root.current;
-    // Has to be in place before the touch starts, or the browser ignores preventDefault.
     const block = (event: Event) => {
       if (draggingRef.current) event.preventDefault();
     };
@@ -59,8 +70,11 @@ export function useCardDrag(options: Options) {
 
   const startDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || stopRef.current) return;
+    if ((event.target as Element).closest('[data-no-drag]')) return;
+    const cardItem = event.currentTarget.closest<HTMLElement>('[data-card]');
+    if (!cardItem) return;
+    const id = cardItem.dataset.card!;
     const el = event.currentTarget;
-    const id = el.closest<HTMLElement>('[data-card]')!.dataset.card!;
     const { pointerId, clientX: startX, clientY: startY } = event;
     const touch = event.pointerType !== 'mouse';
     const box = el.getBoundingClientRect();
@@ -71,46 +85,87 @@ export function useCardDrag(options: Options) {
     let frame = 0;
     let edgeSince = 0;
 
-    const aim = (column: string, before: string | null) => {
-      if (current && current.column === column && current.before === before) return;
-      current = { id, column, before, height: box.height };
+    // Cache card vertical midpoints (offsetTop + offsetHeight / 2) per list element on lift.
+    const cachedLists = new WeakMap<HTMLElement, { id: string; mid: number }[]>();
+
+    const selected = optionsRef.current.selectedIds;
+    const ids = selected && selected.has(id) && selected.size > 1 ? [...selected] : [id];
+    const liftedSet = new Set(ids);
+
+    const readListMids = (list: HTMLElement) => {
+      let cached = cachedLists.get(list);
+      if (!cached) {
+        cached = [];
+        const nodes = list.querySelectorAll<HTMLElement>('[data-card]');
+        for (let i = 0; i < nodes.length; i += 1) {
+          const node = nodes[i]!;
+          const cid = node.dataset.card!;
+          if (!liftedSet.has(cid)) {
+            cached.push({ id: cid, mid: node.offsetTop + node.offsetHeight / 2 });
+          }
+        }
+        cachedLists.set(list, cached);
+      }
+      return cached;
+    };
+
+    const aim = (column: string, before: string | null, lane?: string) => {
+      if (
+        current &&
+        current.column === column &&
+        current.before === before &&
+        current.lane === lane
+      )
+        return;
+      current = { id, ids, column, lane, before, height: Math.min(box.height, 96) };
       setTarget(current);
     };
 
     const tick = () => {
       const { track, phone, showColumn } = optionsRef.current;
-      ghost!.style.transform = `translate(${x - startX}px, ${y - startY}px) scale(1.02)`;
+      ghost!.style.transform = `translate3d(${x - startX}px, ${y - startY}px, 0) rotate(1.4deg) scale(1.02)`;
       const under = document.elementFromPoint(x, y);
       const tab = under?.closest<HTMLElement>('[data-tab]');
       const column = under?.closest<HTMLElement>('[data-column]');
 
       if (tab) {
-        if (current?.column !== tab.dataset.tab) showColumn(tab.dataset.tab!);
+        if (current?.column !== tab.dataset.tab) {
+          vibrate(6);
+          showColumn(tab.dataset.tab!);
+        }
         aim(tab.dataset.tab!, null);
       } else if (column) {
-        const list = column.querySelector<HTMLElement>('[data-list]');
+        const lane = column.dataset.lane;
+        const list = column.querySelector<HTMLElement>('[data-list]') ?? (column.hasAttribute('data-list') ? column : null);
         if (list) {
           const listBox = list.getBoundingClientRect();
-          if (y < listBox.top + 48) list.scrollTop -= 8;
-          else if (y > listBox.bottom - 48) list.scrollTop += 8;
+          if (y < listBox.top + 48) list.scrollTop -= 10;
+          else if (y > listBox.bottom - 48) list.scrollTop += 10;
           const middle = y - startY + box.top + box.height / 2;
           const offset = listBox.top - list.scrollTop - list.offsetTop;
-          const next = [...list.querySelectorAll<HTMLElement>('[data-card]:not([data-lifted])')].find(
-            (card) => offset + card.offsetTop + card.offsetHeight / 2 > middle,
-          );
-          aim(column.dataset.column!, next?.dataset.card ?? null);
+          const mids = readListMids(list);
+          let beforeId: string | null = null;
+          for (let i = 0; i < mids.length; i += 1) {
+            if (offset + mids[i]!.mid > middle) {
+              beforeId = mids[i]!.id;
+              break;
+            }
+          }
+          aim(column.dataset.column!, beforeId, lane);
         } else {
-          aim(column.dataset.column!, null);
+          // Folded tube or empty drop zone
+          aim(column.dataset.column!, null, lane);
         }
       }
 
       const area = track.current?.getBoundingClientRect();
-      const edge = phone ? 32 : 64;
+      const edge = phone ? 36 : 64;
       const side = !area || tab ? 0 : x < area.left + edge ? -1 : x > area.right - edge ? 1 : 0;
       if (!side) edgeSince = 0;
-      else if (!phone) track.current!.scrollLeft += side * 12;
+      else if (!phone) track.current!.scrollLeft += side * 14;
       else if (!edgeSince) edgeSince = performance.now();
       else if (performance.now() - edgeSince > PAGE_MS) {
+        vibrate(6);
         showColumn(side);
         edgeSince = 0;
       }
@@ -119,13 +174,24 @@ export function useCardDrag(options: Options) {
 
     const lift = () => {
       const { root, ghostClass } = optionsRef.current;
+      if (!root.current) return;
       draggingRef.current = true;
       ghost = el.cloneNode(true) as HTMLElement;
       ghost.classList.add(ghostClass);
       ghost.setAttribute('aria-hidden', 'true');
-      Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` });
-      root.current!.append(ghost);
-      if (touch) navigator.vibrate?.(8);
+      if (ids.length > 1) {
+        const badge = document.createElement('span');
+        badge.dataset.dragCount = '';
+        badge.textContent = `${ids.length} cards`;
+        ghost.append(badge);
+      }
+      Object.assign(ghost.style, {
+        left: `${box.left}px`,
+        top: `${box.top}px`,
+        width: `${box.width}px`,
+      });
+      root.current.append(ghost);
+      if (touch) vibrate(10);
       frame = requestAnimationFrame(tick);
     };
 
@@ -163,7 +229,6 @@ export function useCardDrag(options: Options) {
       if (!ghost || !current) return cancel();
       const landing = current;
       stop();
-      // The press that ends a drag is not a click on the card.
       const swallow = (click: Event) => {
         click.stopPropagation();
         click.preventDefault();
@@ -173,10 +238,11 @@ export function useCardDrag(options: Options) {
 
       const slot = optionsRef.current.track.current?.querySelector('[data-slot]')?.getBoundingClientRect();
       if (slot) {
-        const to = `translate(${slot.left - box.left}px, ${slot.top - box.top}px)`;
-        await animate(ghost, [{ transform: ghost.style.transform }, { transform: to }], 200);
+        const to = `translate3d(${slot.left - box.left}px, ${slot.top - box.top}px, 0)`;
+        await animate(ghost, [{ transform: ghost.style.transform }, { transform: to }], 170);
       }
       if (!ghost.isConnected) return;
+      if (touch) vibrate(6);
       flushSync(() => {
         setTarget(null);
         optionsRef.current.onDrop(landing);
@@ -188,8 +254,6 @@ export function useCardDrag(options: Options) {
       e.stopPropagation();
       cancel();
     };
-
-    // Selecting text or the browser's own drag would cancel the pointer.
     const keepText = (e: Event) => e.preventDefault();
 
     const hold = touch ? setTimeout(lift, HOLD_MS) : undefined;
@@ -202,5 +266,109 @@ export function useCardDrag(options: Options) {
     stopRef.current = finish;
   }, []);
 
-  return { target, startDrag };
+  /** Drags a column header to reorder columns horizontally. */
+  const startColumnDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || stopRef.current) return;
+    if ((event.target as Element).closest('button, input, textarea, [popover]')) return;
+    const colEl = event.currentTarget.closest<HTMLElement>('[data-column]');
+    if (!colEl) return;
+    const dragId = colEl.dataset.column!;
+    const { pointerId, clientX: startX, clientY: startY } = event;
+    const touch = event.pointerType !== 'mouse';
+    const box = colEl.getBoundingClientRect();
+    let x = startX;
+    let y = startY;
+    let ghost: HTMLElement | null = null;
+    let overId: string | null = null;
+    let frame = 0;
+
+    const tick = () => {
+      const { track } = optionsRef.current;
+      ghost!.style.transform = `translate3d(${x - startX}px, ${y - startY}px, 0) rotate(1deg)`;
+      const area = track.current?.getBoundingClientRect();
+      if (area) {
+        if (x < area.left + 64) track.current!.scrollLeft -= 14;
+        else if (x > area.right - 64) track.current!.scrollLeft += 14;
+      }
+      const under = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-column]');
+      const nextOver = under && under.dataset.column && under.dataset.column !== dragId ? under.dataset.column : null;
+      if (nextOver && nextOver !== overId) {
+        overId = nextOver;
+        setColumnTarget({ id: dragId, overId: nextOver });
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    const lift = () => {
+      const { root, ghostClass } = optionsRef.current;
+      if (!root.current) return;
+      draggingRef.current = true;
+      ghost = colEl.cloneNode(true) as HTMLElement;
+      ghost.classList.add(ghostClass);
+      ghost.setAttribute('aria-hidden', 'true');
+      Object.assign(ghost.style, {
+        left: `${box.left}px`,
+        top: `${box.top}px`,
+        width: `${box.width}px`,
+        height: `${Math.min(box.height, 360)}px`,
+        overflow: 'hidden',
+      });
+      root.current.append(ghost);
+      setColumnTarget({ id: dragId, overId: dragId });
+      if (touch) vibrate(10);
+      frame = requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      clearTimeout(hold);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('selectstart', keepText);
+      draggingRef.current = false;
+    };
+    const finish = () => {
+      stop();
+      ghost?.remove();
+      stopRef.current = null;
+      setColumnTarget(null);
+    };
+    const cancel = () => finish();
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      if (ghost) return;
+      const dist = Math.hypot(x - startX, y - startY);
+      if (touch && dist > 8) cancel();
+      else if (!touch && dist > 6) lift();
+    };
+    const drop = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      const targetCol = overId;
+      const hadGhost = Boolean(ghost);
+      finish();
+      if (hadGhost && targetCol && targetCol !== dragId) {
+        optionsRef.current.onColumnDrop?.(dragId, targetCol);
+      }
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !ghost) return;
+      e.stopPropagation();
+      cancel();
+    };
+    const keepText = (e: Event) => e.preventDefault();
+
+    const hold = touch ? setTimeout(lift, HOLD_MS) : undefined;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', escape, true);
+    window.addEventListener('selectstart', keepText);
+    stopRef.current = finish;
+  }, []);
+
+  return { target, columnTarget, startDrag, startColumnDrag };
 }
