@@ -56,6 +56,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const { tasks } = useUnifiedTasks();
   const searchRef = useRef<HTMLInputElement>(null);
   const sidebarOpen = useSyncExternalStore(onStorage, readSidebar, () => true);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -149,7 +150,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const canvas = useCanvasScene(canvasId, notes.userId);
   useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
 
-  const page = useNotePage(note, state?.notes, notes.userId, openNote);
+  const page = useNotePage(note, state?.notes, notes.userId, openNote, toolbar);
 
   const openMenu = (kind: OpenMenu['kind']) => (id: string, at: MenuAt) => setMenu({ kind, id, at });
   const closeMenu = () => setMenu(null);
@@ -240,6 +241,8 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           </div>
           <div className={styles.actions}>
             <FocusPill onOpen={() => setTasksOpen(true)} />
+            {/* The open page puts Find, Export and the rest here. */}
+            <div ref={setToolbar} className={styles.pageTools} />
             {/* Mounted for the whole visit: it also runs the GitHub sync. */}
             {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl

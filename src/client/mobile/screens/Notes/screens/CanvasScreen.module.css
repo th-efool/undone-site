@@ -315,3 +315,16 @@
 .canvas :global(.excalidraw .App-mobile-menu .agy-slider-labels) {
   display: none;
 }
+
+/* Over a page of tiles the bar is part of the page. */
+.editor:has([data-notes-canvas='tiles']) .bar {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  box-shadow: 0 1px #d3e2e1; /* No hairline where the two meet on scaled screens. */
+  background: #d3e2e1;
+}
+
+.editor:has([data-notes-canvas='tiles']) :is(.iconButton, .title, .titleInput, .state, .state *) {
+  color: #241326;
+}

@@ -35,6 +35,50 @@ describe('a page of tiles', () => {
     expect(old.container.querySelector('[data-notes-canvas="tiles"]')).toBeNull();
   });
 
+  it('puts its tools in the bar of the app, and takes them away again', () => {
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    const { container, unmount } = render(<NotesCanvas noteId="b" initialScene={sceneOf(note)} onSceneChange={vi.fn()} page={{ toolbar }} />);
+    expect(container.querySelector('[data-tool]')).toBeNull();
+    const button = toolbar.querySelector('[data-tool="export"]') as HTMLElement;
+    button.click();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect((container.querySelector('.ut-menu') as HTMLElement).textContent).toContain('PDF or print');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    unmount();
+    expect(toolbar.childNodes).toHaveLength(0);
+    toolbar.remove();
+  });
+
+  it('cuts a seam with the scissors, and adds a joined note by an edge', () => {
+    const sizes = { offsetWidth: 300, offsetHeight: 100, clientWidth: 1200, clientHeight: 800 };
+    const spies = Object.entries(sizes).map(([key, value]) => vi.spyOn(HTMLElement.prototype, key as 'offsetHeight', 'get').mockReturnValue(value));
+    const { container } = render(<NotesCanvas noteId="gestures" initialScene={sceneOf(note, slide)} onSceneChange={vi.fn()} />);
+    const el = (name: string) => container.querySelector(`[data-el="${name}"]`) as HTMLElement;
+    const stage = container.querySelector('.ut-stage') as HTMLElement;
+    const [, vx, vy, z] = /translate\((.+)px,\s*(.+)px\) scale\((.+)\)/.exec(el('world').style.transform)!.map(Number);
+    const mouse = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX: vx + x * z, clientY: vy + y * z });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      (type === 'pointerup' ? window : stage).dispatchEvent(event);
+    };
+    mouse('pointermove', 300, 50);
+    expect(el('cut').style.display).toBe('flex');
+    el('cut').click();
+    expect(el('toast').textContent).toContain('Separated');
+    expect(el('cut').style.display).toBe('none');
+
+    mouse('pointermove', 100, 900);
+    expect(el('add').style.display).not.toBe('flex');
+    mouse('pointermove', -10, 50);
+    expect(el('add').style.display).toBe('flex');
+    mouse('pointerdown', -10, 50);
+    mouse('pointerup', -10, 50);
+    expect(container.querySelectorAll('.ut-tile')).toHaveLength(3);
+    spies.forEach((spy) => spy.mockRestore());
+  });
+
   it('survives being shared as plain elements', () => {
     const scene = JSON.parse(JSON.stringify(sceneOf(note, slide))) as CanvasSceneData;
     expect(scene.elements.map((e) => (e as { type: string }).type)).toEqual(['rectangle', 'text', 'image', 'text']);

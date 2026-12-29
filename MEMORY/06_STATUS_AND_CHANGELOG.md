@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-26: Social: on the shared guest account, tapping a friend (or Message on a profile) says why it cannot write and offers "Sign in", which signs the guest out first and comes back to that chat, or "See their page".
 - 2026-12-26: Landing hero rebuilt: playlists, videos, articles and PDFs cut into pieces, and three mood pictures that swap the piece in a wide player like `/play`; the type box and its four worlds are gone. The day story keeps the coffee queue and the walk home.
 - 2026-12-27: Removed the made-up 4.9/1280 aggregateRating from the landing structured data (page and layout). Add one back only from real reviews.
 - 2026-12-27: The landing hero tells its story by itself (`Hero/useStory.ts`): four pictures are cut, played piece by piece through a day and come back finished, in 28 s. Fourth mood (bored), a pause button, a still picture for reduced motion.
@@ -43,3 +42,4 @@
 - 2026-12-29: Production audit follow-up: enabled Next.js build typecheck (removed ignoreBuildErrors), removed broken ../domshift file: devDependency, disabled unused Geist/Playfair font preloads in layout.tsx.
 - 2026-12-29: Notes: new notes open as pages of tiles (push things together to join them; Markdown, `/` and `@` menus, tables, boards, maths, study cards, find in pictures). Tasks got times, lengths, a focus timer and calendar links; a page’s dated to-dos show up there. See notes/MEMORY.md.
 - 2026-12-29: Notes on phones: Tasks is a screen of its own (times, month, calendar links), and the focus timer stays above the tab bar and in the bar of an open note.
+- 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.

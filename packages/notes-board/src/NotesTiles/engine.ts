@@ -27,6 +27,8 @@ export interface TilesOptions {
   readPicture?: (dataUrl: string) => Promise<string>;
   otherPages?: () => Promise<OtherPage[]>;
   openPage?: (id: string) => void;
+  /** A place in the app's own bar for Find, Export and the rest. Without one they float on the page. */
+  toolbar?: HTMLElement | null;
 }
 export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean>) => void }
 
@@ -54,10 +56,10 @@ const PAGE = `
 <div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
-<div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out">${icon('minus', 16)}</button><button data-z="fit">See all</button><button data-z="in" aria-label="Zoom in">${icon('plus', 16)}</button></div>
+<div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button></div>
 <div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
 <button class="ut-plus" data-el="right" aria-label="Add a joined note to the right" title="Add beside">${icon('plus', 15)}</button><button class="ut-plus" data-el="below" aria-label="Add a joined note below" title="Add below">${icon('plus', 15)}</button>
-<div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-fly ut-card" data-el="fly"></div>
+<button class="ut-plus" data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><div class="ut-plus ut-willjoin" data-el="add">${icon('plus', 15)}</div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-fly ut-card" data-el="fly"></div>
 <div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
 <div class="ut-over ut-read" data-el="read"><button class="ut-x" aria-label="Close">${icon('close')}</button><div class="ut-page" data-el="page"></div></div>
 <div class="ut-over ut-study" data-el="study"><button class="ut-x" aria-label="Close">${icon('close')}</button><section data-el="card"></section></div>
@@ -69,6 +71,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   root.classList.add('ut');
   root.innerHTML = PAGE;
   const at = Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-el]')].map((el) => [el.dataset.el!, el])) as Record<string, HTMLElement>;
+  const { toolbar } = options;
+  if (toolbar) {
+    at.tools.className = 'ut-inbar';
+    toolbar.append(at.tools);
+  }
   const query = at.q as HTMLInputElement;
   const formula = at.mi as HTMLInputElement;
   const off = new AbortController();
@@ -114,7 +121,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let hadView = false;
   try {
     const kept = JSON.parse(localStorage.getItem(viewKey) ?? 'null');
-    if (kept && [kept.x, kept.y, kept.z].every(Number.isFinite) && kept.z >= 0.08 && kept.z <= 2.5) {
+    if (kept && [kept.x, kept.y, kept.z].every(Number.isFinite) && kept.z >= 0.08 && kept.z <= 2.5 && (!kept.w || kept.w < 600 === root.clientWidth < 600)) {
       view = kept;
       hadView = true;
     }
@@ -124,7 +131,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     clearTimeout(viewTimer);
     viewTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(viewKey, JSON.stringify(view));
+        localStorage.setItem(viewKey, JSON.stringify({ ...view, w: root.clientWidth }));
       } catch { /* Same as above. */ }
     }, 300);
   };
@@ -449,6 +456,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const toWorld = (x: number, y: number): [number, number] => [(x - view.x) / view.z, (y - view.y) / view.z];
   const far = () => view.z < 0.5;
   function showView() {
+    hint(null);
     at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
     if (far()) fitPosters();
     at.world.classList.toggle('far', far());
@@ -536,8 +544,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   /** Days are written out as dates, or “tomorrow” would still be tomorrow next week. */
   const withDates = (html: string) => html.replace(/(^|>)([^<]+)/g, (_, before: string, text: string) => before + stampAll(text));
-  function newText(html = '', how: Parameters<typeof make>[1] & { join?: { to: Tile; side: Side }; done?: boolean } = {}): Tile {
-    const joined = how.join ? { p: { id: how.join.to.id, s: how.join.side, o: 0 }, hue: how.join.to.hue } : {};
+  function newText(html = '', how: Parameters<typeof make>[1] & { join?: { to: Tile; side: Side; o?: number }; done?: boolean } = {}): Tile {
+    const joined = how.join ? { p: { id: how.join.to.id, s: how.join.side, o: how.join.o ?? 0 }, hue: how.join.to.hue } : {};
     const tile = make({ k: 'text', html: withDates(html), w: linesOf(html).join('').length > 220 ? 440 : 300, ...joined }, how);
     if (how.done) commit();
     else editDoc(tile);
@@ -763,6 +771,70 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       left: `${near.s === 'r' ? x + w - 3 : near.s === 'l' ? x - 3 : x}px`, top: `${near.s === 'b' ? y + h - 3 : near.s === 't' ? y - 3 : y}px`,
       width: `${level ? 6 : w}px`, height: `${level ? h : 6}px`,
     });
+  }
+  /** What a press here would do: cut the seam under the pointer, or add a note joined to the edge beside it. */
+  type Hint = { x: number; y: number } & ({ cut: [Tile, Tile] } | { to: Tile; s: Side; o: number });
+  let hinted: Hint | null = null;
+  function hintAt(e: MouseEvent): Hint | null {
+    if (readOnly || drawing || live || reading || far() || menuItems.length) return null;
+    const t = e.target as Element;
+    if (!t.closest('.ut-stage') || t.closest('button')) return null;
+    const [px, py] = toWorld(...local(e));
+    const reach = 26 / view.z;
+    const close = items.filter((i) => {
+      const b = boxes.get(i.id)!;
+      return px > b.x - reach && px < b.x + b.w + reach && py > b.y - reach && py < b.y + b.h + reach;
+    });
+    for (const a of close) for (const b of close) {
+      const seam = a !== b && rootOf(a) === rootOf(b) ? touching(a, b) : null;
+      if (!seam || (seam.s !== 'r' && seam.s !== 'b')) continue;
+      const [A, B] = [boxes.get(a.id)!, boxes.get(b.id)!];
+      if (seam.s === 'r' && Math.abs(px - B.x) < 7 / view.z && py > Math.max(A.y, B.y) && py < Math.min(A.y + A.h, B.y + B.h)) return { x: B.x, y: py, cut: [a, b] };
+      if (seam.s === 'b' && Math.abs(py - B.y) < 7 / view.z && px > Math.max(A.x, B.x) && px < Math.min(A.x + A.w, B.x + B.w)) return { x: px, y: B.y, cut: [a, b] };
+    }
+    if (t.closest('.ut-tile')) return null;
+    let best: { to: Tile; s: Side; d: number } | null = null;
+    for (const to of close) {
+      const b = boxes.get(to.id)!;
+      const sides: [Side, number][] = py >= b.y && py <= b.y + b.h ? [['r', px - b.x - b.w], ['l', b.x - px]] : px >= b.x && px <= b.x + b.w ? [['b', py - b.y - b.h], ['t', b.y - py]] : [];
+      for (const [s, d] of sides) if (d >= 0 && d < (best?.d ?? reach)) best = { to, s, d };
+    }
+    if (!best) return null;
+    const { to, s } = best;
+    const b = boxes.get(to.id)!;
+    const level = s === 'r' || s === 'l';
+    // Start after whatever already hangs on this edge before the pointer.
+    let o = 0;
+    for (const other of items) {
+      if (other === to || touching(to, other)?.s !== s) continue;
+      const c = boxes.get(other.id)!;
+      if (level ? c.y < py : c.x < px) o = Math.max(o, level ? c.y + c.h - b.y : c.x + c.w - b.x);
+    }
+    return { x: s === 'r' ? b.x + b.w : s === 'l' ? b.x : px, y: s === 'b' ? b.y + b.h : s === 't' ? b.y : py, to, s, o };
+  }
+  function hint(next: Hint | null) {
+    if (!next && !hinted) return;
+    hinted = next;
+    const [x, y] = next ? toScreen(next.x, next.y) : [0, 0];
+    Object.assign(at.cut.style, { display: next && 'cut' in next ? 'flex' : 'none', left: `${x}px`, top: `${y}px` });
+    Object.assign(at.add.style, { display: next && 'to' in next ? 'flex' : 'none', left: `${x}px`, top: `${y}px` });
+    edge(next && 'to' in next ? { ...next, d: 0 } : null);
+  }
+  function cut([a, b]: [Tile, Tile]) {
+    const { s } = touching(a, b)!;
+    const second = a.p?.id !== b.id;
+    const loose = second ? b : a;
+    if ((second ? b.p?.id === a.id : true)) loose.p = null;
+    else pull(b);
+    const step = second ? 40 : -40;
+    if (s === 'r') loose.x += step;
+    else loose.y += step;
+    selected.clear();
+    layout();
+    stepAside(loose);
+    render();
+    commit();
+    toast('Separated', true);
   }
   function joinAll(list: Tile[]) {
     list.sort((a, b) => boxes.get(a.id)!.y - boxes.get(b.id)!.y || boxes.get(a.id)!.x - boxes.get(b.id)!.x);
@@ -1390,7 +1462,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (picking) return;
     at.menu.style.display = 'none';
     menuItems = [];
-    root.querySelectorAll('[aria-expanded="true"]').forEach((el) => el.setAttribute('aria-expanded', 'false'));
+    [root, at.tools].flatMap((el) => [...el.querySelectorAll('[aria-expanded="true"]')]).forEach((el) => el.setAttribute('aria-expanded', 'false'));
   }
   const closeTyped = () => { if (menuTyped) closeMenu(); };
   function pickItem(n: number) {
@@ -1429,7 +1501,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   });
 
   /* ---------- keys, copy and paste ---------- */
-  const mine = (target: EventTarget | null) => target instanceof Node && (root.contains(target) || target === document.body);
+  const mine = (target: EventTarget | null) => target instanceof Node && (root.contains(target) || at.tools.contains(target) || target === document.body);
   const overlay = () => [at.find, at.read, at.study].find((el) => el.style.display === 'block');
   listen(document, 'keydown', (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
@@ -1671,7 +1743,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     showView();
     keepView();
   }, { passive: false });
-  listen(root, 'pointermove', (e: PointerEvent) => { mouse = local(e); }, { passive: true });
+  listen(root, 'pointermove', (e: PointerEvent) => {
+    mouse = local(e);
+    if (e.pointerType === 'touch' || at.cut.contains(e.target as Node)) return;
+    hint(e.buttons ? null : hintAt(e));
+  }, { passive: true });
+  listen(root, 'pointerleave', () => hint(null));
   listen(root, 'pointerdown', (e: PointerEvent) => {
     const t = e.target as Element;
     if (!t.closest('.ut-menu,[aria-expanded]')) closeMenu();
@@ -1736,6 +1813,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const a = local(e);
     const from = { ...view };
     const boxed = e.shiftKey;
+    const add = !boxed && e.button === 0 && hinted && 'to' in hinted ? hinted : null;
+    hint(null);
     let moved = false;
     follow(e, (p) => {
       const b = local(p);
@@ -1755,7 +1834,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       view.x = from.x + dx;
       view.y = from.y + dy;
       showView();
-    }, () => {
+    }, (p) => {
       at.stage.classList.remove('pan');
       at.ink.innerHTML = '';
       keepView();
@@ -1763,6 +1842,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       stopTyping();
       selected.clear();
       render();
+      if (add && p.type === 'pointerup' && get(add.to.id)) newText('', { join: { to: get(add.to.id)!, side: add.s, o: add.o } });
     });
   }
   /** A press on the box of a task ticks it. */
@@ -1864,6 +1944,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (drawing) return;
     const el = (e.target as Element).closest<HTMLElement>('.ut-tile');
     if (!el) {
+      if (live) return;
+      const beside_ = hintAt(e);
+      if (beside_ && 'to' in beside_) return void newText('', { join: { to: beside_.to, side: beside_.s, o: beside_.o } });
       const [x, y] = toWorld(...local(e));
       if (!readOnly) newText('', { at: [Math.round((x - 20) / 8) * 8, Math.round((y - 20) / 8) * 8] });
       return;
@@ -2136,12 +2219,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const helpMenu = (): Menu => {
     const row = (name: IconName, label: string, hint: string): MenuItem => ({ icon: name, label, hint, run: () => undefined });
     return [
-      row('pen', 'Start a note', 'Just type'), row('joined', 'Link two things', 'Push together'), row('apart', 'Take one out', 'Alt drag'), row('plus', 'Next note, joined', 'Ctrl Enter'),
+      row('pen', 'Start a note', 'Just type'), row('joined', 'Link two things', 'Push together'), row('cut', 'Separate two', 'Click the seam'), row('plus', 'Add one joined', 'Click by an edge'), row('apart', 'Take one out', 'Alt drag'), row('plus', 'Next note, joined', 'Ctrl Enter'),
       row('list', 'Everything else', '/'), row('day', 'Due day and time', '@fri 3pm 45m'), row('cards', 'Study card', 'Q :: A'), row('mark', 'Highlight', '==text=='),
       row('maths', 'Formula', '$x^2/2$'), row('table', 'Work out a sum', '12*4.5='), row('near', 'See what is related', 'Space'), row('find', 'Find', 'Ctrl K'),
     ];
   };
-  listen(root, 'click', (e: MouseEvent) => {
+  if (toolbar) {
+    listen(at.tools, 'click', (e: MouseEvent) => pressed(e));
+    // A press anywhere else in the app closes an open menu too.
+    listen(document, 'pointerdown', (e: PointerEvent) => {
+      if (!root.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-expanded]')) closeMenu();
+    });
+  }
+  listen(root, 'click', (e: MouseEvent) => pressed(e));
+  function pressed(e: MouseEvent) {
     const button = (e.target as Element).closest<HTMLElement>('button');
     if (!button) return;
     const d = button.dataset;
@@ -2161,6 +2252,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (d.z) {
       if (d.z === 'fit') show(items);
       else zoomAt(W() / 2, H() / 2, d.z === 'in' ? 1.3 : 1 / 1.3);
+      return;
+    }
+    if (button === at.cut) {
+      const now = hinted;
+      hint(null);
+      if (now && 'cut' in now) cut(now.cut);
       return;
     }
     if (button === at.right || button === at.below) return void newText('', { join: { to: only()!, side: button === at.right ? 'r' : 'b' } });
@@ -2185,7 +2282,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (d.new === 'maths') { newText(); newMaths(); }
     if (d.new === 'file') at.file.click();
     if (d.new === 'draw') startDrawing();
-  });
+  }
   listen(at.file, 'change', () => {
     const input = at.file as HTMLInputElement;
     const files = [...(input.files ?? [])];
@@ -2545,7 +2642,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const b = boxes.get(i.id)!;
     const [x, y] = toScreen(b.x, b.y);
     const w = b.w * view.z;
-    return overlaps({ x, y, w, h: b.h * view.z }, { x: 0, y: 50, w: W(), h: H() - 110 }) && (w > W() - 16 || (x > -8 && x + w < W() + 8));
+    return overlaps({ x, y, w, h: b.h * view.z }, { x: 0, y: 50, w: W(), h: H() - 110 }) && (w > W() - 16 ? x < 40 && x + w > W() - 40 : x > -8 && x + w < W() + 8);
   });
   const opening = () => { if (items.length && (!hadView || readOnly || !inSight())) show(items); };
   opening();
@@ -2577,6 +2674,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       clearTimeout(toastTimer);
       URL.revokeObjectURL(pdf);
       root.replaceChildren();
+      at.tools.remove();
     },
   };
 }

@@ -33,6 +33,49 @@
   border-color: transparent;
 }
 
+.pageTools:empty {
+  display: none;
+}
+
+/* Over a page of tiles the bar is part of the page: same colour, no line. */
+.workspace:has([data-notes-canvas='tiles']) .topbar {
+  --bar-ink: #241326;
+  --bar-soft: rgba(36, 19, 38, 0.08);
+  border: 0;
+  box-shadow: 0 1px #d3e2e1; /* No hairline where the two meet on scaled screens. */
+  background: #d3e2e1;
+  color: var(--bar-ink);
+}
+
+.workspace:has([data-notes-canvas='tiles']) :is(.topbar > button, .actions > button, .canvasSwitchTitle, .titleInputTop, .canvasSwitchButton),
+.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='github-settings-btn']),
+.workspace:has([data-notes-canvas='tiles']) .actions :is([data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='github-settings-btn']) > * {
+  color: var(--bar-ink);
+}
+
+.workspace:has([data-notes-canvas='tiles']) :is(.crumbNotebook, .crumbSeparator) {
+  color: rgba(36, 19, 38, 0.66);
+}
+
+.workspace:has([data-notes-canvas='tiles']) :is(.crumbNotebook, .canvasSwitchControl, .topbar > button, .actions > button):hover,
+.workspace:has([data-notes-canvas='tiles']) .canvasSwitchControl:focus-within {
+  background: var(--bar-soft);
+  color: var(--bar-ink);
+}
+
+.workspace:has([data-notes-canvas='tiles']) .shared {
+  background: var(--bar-soft);
+}
+
+.workspace:has([data-notes-canvas='tiles']) .restore {
+  background: var(--bar-ink);
+  color: #fff;
+}
+
+.workspace:has([data-notes-canvas='tiles']) .topbar :focus-visible {
+  outline-color: var(--bar-ink);
+}
+
 .content {
   position: relative;
   display: flex;
@@ -269,4 +312,9 @@
   outline: 2px solid #f5f1ea;
   outline-offset: 1px;
   box-shadow: none;
+}
+
+.workspace:has([data-notes-canvas='tiles']) .actions [data-testid='queued-mutation-dot'] {
+  background: #241326;
+  --tw-ring-color: #d3e2e1;
 }

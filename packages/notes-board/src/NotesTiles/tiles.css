@@ -91,6 +91,12 @@
 .ut-pill button.on { background: var(--ink); color: #fff; }
 .ut-pill hr { width: 1px; height: 18px; margin: 0 4px; border: 0; background: var(--line); flex: none; }
 .ut-tools { right: 14px; top: 12px; }
+/* In the app's own bar they are not under .ut and look like the buttons next to them. */
+.ut-inbar { display: flex; align-items: center; gap: 4px; }
+.ut-inbar button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 32px; min-width: 32px; padding: 0 7px; border: 0; border-radius: 10px; background: none; color: inherit; font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ut-inbar button:is(:hover, [aria-expanded='true']) { background: rgba(36, 19, 38, 0.08); }
+.ut-inbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.ut-inbar hr { display: none; }
 .ut-dock { left: 50%; bottom: 14px; transform: translateX(-50%); }
 .ut-dock button { height: 38px; padding: 0 12px; }
 .ut-zoom { right: 14px; bottom: 14px; }
@@ -104,6 +110,8 @@
 .ut-dot[aria-pressed='true'] i { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
 .ut .ut-plus { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #fff; z-index: 19; display: none; align-items: center; justify-content: center; transform: translate(-50%, -50%); }
 .ut .ut-plus:hover { background: var(--ink); color: #fff; }
+/* Shows that a press here adds a joined note; the press itself goes to the page. */
+.ut .ut-willjoin { background: var(--ink); color: #fff; pointer-events: none; }
 .ut-edge { position: absolute; background: var(--ink); border-radius: 4px; display: none; z-index: 18; pointer-events: none; }
 .ut-size { position: absolute; width: 14px; cursor: ew-resize; display: none; z-index: 17; touch-action: none; }
 .ut-inkl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
@@ -165,7 +173,7 @@
 .ut-grades button.main { background: var(--ink); color: #fff; }
 
 .ut.narrow .ut-dock button { padding: 0 9px; }
-.ut.narrow .ut-dock button span, .ut.narrow .ut-zoom button:not([data-z='fit']) { display: none; }
+.ut.narrow .ut-dock button span { display: none; }
 .ut.phone .ut-zoom { bottom: 70px; }
 .ut.phone .ut-toast { bottom: 124px; }
 .ut.phone .ut-page .ut-doc { padding: 28px 24px; }

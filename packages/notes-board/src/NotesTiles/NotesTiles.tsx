@@ -21,6 +21,8 @@ export interface PageLink {
   otherPages?: () => Promise<FindablePage[]>;
   openPage?: (id: string) => void;
   readPicture?: (dataUrl: string) => Promise<string>;
+  /** Where in the app's bar the page puts its own tools. */
+  toolbar?: HTMLElement | null;
 }
 
 const words = (id: string, text: string): Tile => ({
@@ -43,6 +45,7 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
   });
   const reads = Boolean(page?.readPicture);
   const tells = Boolean(page?.onTasks);
+  const toolbar = page?.toolbar;
 
   // A layout effect, so leaving a note saves what is being typed before the host stops listening.
   useLayoutEffect(() => {
@@ -55,13 +58,14 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
       readPicture: reads ? (dataUrl) => pageRef.current!.readPicture!(dataUrl) : undefined,
       otherPages: async () => ((await pageRef.current?.otherPages?.()) ?? []).map(toOtherPage),
       openPage: (id) => pageRef.current?.openPage?.(id),
+      toolbar,
     });
     handleRef.current = handle;
     return () => {
       handleRef.current = null;
       handle.destroy();
     };
-  }, [store, noteId, isReadOnly, reads, tells]);
+  }, [store, noteId, isReadOnly, reads, tells, toolbar]);
 
   const tasksDone = page?.tasksDone;
   useEffect(() => {

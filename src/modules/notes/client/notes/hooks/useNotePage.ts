@@ -9,7 +9,7 @@ import { takePageTasks, ticksFor } from '../tasks/pageTasks';
 const FIND_IN = 80;
 
 /** What an open page gets from the app around it: its name, the task list, and the other notes to find things in. */
-export function useNotePage(note: NoteDocument | undefined, notes: readonly NoteDocument[] | undefined, userId: string | null | undefined, openNote: (id: string) => void): PageLink {
+export function useNotePage(note: NoteDocument | undefined, notes: readonly NoteDocument[] | undefined, userId: string | null | undefined, openNote: (id: string) => void, toolbar?: HTMLElement | null): PageLink {
   const { tasks } = useUnifiedTasks();
   const noteId = note?.id ?? '';
   const owner = userId ?? null;
@@ -34,7 +34,7 @@ export function useNotePage(note: NoteDocument | undefined, notes: readonly Note
   }, [notes, noteId, owner]);
 
   return useMemo(
-    () => ({ name: note?.title, onTasks, tasksDone, otherPages, openPage: openNote, readPicture }),
-    [note?.title, onTasks, tasksDone, otherPages, openNote],
+    () => ({ name: note?.title, onTasks, tasksDone, otherPages, openPage: openNote, readPicture, toolbar }),
+    [note?.title, onTasks, tasksDone, otherPages, openNote, toolbar],
   );
 }

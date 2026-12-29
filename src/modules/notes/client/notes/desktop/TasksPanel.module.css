@@ -346,7 +346,7 @@
 }
 
 .focus[data-paused] {
-  background: rgba(245, 241, 234, 0.12);
+  background: #4a3c4c;
 }
 
 .focus button {
