@@ -3,7 +3,8 @@
  * so every tile is also written as a coloured box with its words, and carries itself along to be read back whole.
  */
 import type { Asset, CanvasDoc, CanvasObject } from '@undone/canvas/core';
-import { TILE, flatten, readTile, writeTile } from './tile';
+import { escapeHtml } from './richtext';
+import { TILE, flatten, readTile, writeTile, type Tile } from './tile';
 
 type Element = Record<string, unknown>;
 
@@ -21,7 +22,8 @@ function make(object: CanvasObject): Element[] | null {
   if (!flat) return null;
   const tile = object.type === 'media' ? object.meta.tile : object.type === 'block' ? object.props.tile : null;
   const picture = object.type === 'media' && (tile as { k?: string }).k !== 'file';
-  const base = { angle: 0, opacity: 100, isDeleted: false, groupIds: [], locked: false, version: fingerprint(object), strokeStyle: 'solid', strokeWidth: 1, roughness: 0 };
+  const { lesson } = (tile ?? {}) as Pick<Tile, 'lesson'>;
+  const base = { angle: 0, opacity: 100, isDeleted: false, groupIds: lesson?.group ?? [], ...(lesson && { customData: lesson.data }), locked: false, version: fingerprint(object), strokeStyle: 'solid', strokeWidth: 1, roughness: 0 };
   const box = { ...base, id: object.id, x: object.x, y: object.y, width: object.w, height: object.h, backgroundColor: flat.fill, strokeColor: flat.fill, tile };
   const media = object.type === 'media' ? { fileId: object.assetId, assetMimeType: object.mime } : {};
   const words = flat.lines.join('\n');
@@ -65,6 +67,38 @@ export function readElements(elements: readonly unknown[], files: Record<string,
     if (fileId && file) assets[fileId] = { id: fileId, mime: mime ?? 'image/png', ...(file.dataURL && !file.dataURL.startsWith('asset:') && { dataUrl: file.dataURL }), ...(file.assetHash && { hash: file.assetHash }) } as Asset;
   }
   return { objects, assets, rest };
+}
+
+interface FromLesson { id: string; type: string; x: number; y: number; width: number; height: number; groupIds?: string[]; originalText?: string; text?: string; fileId?: string; assetMimeType?: string; link?: string | null; customData?: { capture?: { id: string; words?: string }; captureHead?: { key: string }; caption?: string } }
+
+/** What a lesson put on a page of tiles, as tiles: each thing it kept is one, its picture, words and source together. */
+export function lessonTiles(rest: Element[]): { tiles: { tile: Tile; h: number; mime?: string }[]; rest: Element[] } {
+  const kept = new Map<string, FromLesson[]>();
+  const left: Element[] = [];
+  for (const one of rest as unknown as FromLesson[]) {
+    const id = one.customData?.captureHead ? one.id : one.customData?.capture && one.groupIds?.includes(one.customData.capture.id) ? one.customData.capture.id : null;
+    if (id) kept.set(id, [...(kept.get(id) ?? []), one]);
+    else left.push(one as unknown as Element);
+  }
+  const tiles = [...kept.values()].map((parts) => {
+    const [first] = parts;
+    const words = (one?: FromLesson) => (one?.originalText ?? one?.text ?? '').trim();
+    const media = parts.find((one) => one.fileId);
+    const source = parts.find((one) => one.customData?.caption !== undefined);
+    const said = words(parts.find((one) => one.type === 'text' && one !== source));
+    const sound = media?.assetMimeType?.startsWith('audio/');
+    const link = source?.link ?? undefined;
+    const lesson = { data: first.customData as Record<string, unknown>, group: first.groupIds ?? [], ...(link && { link }) };
+    const base = { id: first.id, x: first.x, y: first.y, w: Math.max(200, media?.width ?? first.width), hue: 4, tone: first.customData?.captureHead ? 0 : 2, p: null, at: 0, lesson };
+    const from = link ? `<a href="${escapeHtml(link)}">${escapeHtml(words(source))}</a>` : escapeHtml(words(source));
+    const tile: Tile = media
+      ? sound
+        ? { ...base, k: 'file', f: media.fileId, name: words(source) || 'Voice note', cap: said, size: 0, mime: media.assetMimeType }
+        : { ...base, k: 'image', f: media.fileId, cap: said || words(source), ar: media.width / Math.max(1, media.height), iw: media.width }
+      : { ...base, k: 'text', html: first.customData?.captureHead ? `<h2>${escapeHtml(words(first))}</h2>` : `<div>${escapeHtml(said).replace(/\n/g, '</div><div>')}</div><div>${from}</div>` };
+    return { tile, h: Math.max(...parts.map((one) => one.y + one.height)) - first.y, mime: media?.assetMimeType };
+  });
+  return { tiles, rest: left };
 }
 
 /** Only tiles. A blank page counts, unless it is one lessons write to. */

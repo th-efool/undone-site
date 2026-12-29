@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2, Settings } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
 import { ConnectGitHubModal, Github } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
@@ -357,10 +357,10 @@ export function WorkspaceSyncControl({
         <div className="inline-flex items-center rounded-[10px] hover:bg-[#f5f1ea]/6 transition-colors">
           <button
             type="button"
-            onClick={handle1ClickConnect}
+            onClick={() => setIsModalOpen(true)}
             disabled={isOAuthLoading}
             className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] font-medium transition-all cursor-pointer disabled:opacity-60"
-            title="Connect GitHub: 1-click authorize & select repository"
+            title="Keep your notes in GitHub too, or download a backup"
             data-testid="connect-github-btn"
           >
             {isOAuthLoading ? (
@@ -375,26 +375,13 @@ export function WorkspaceSyncControl({
               </>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="h-8 px-2 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] transition-colors cursor-pointer"
-            title="Manual repository settings or personal access token"
-            aria-label="GitHub settings & manual token setup"
-            data-testid="github-settings-btn"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
         </div>
       )}
 
-      {/* 2. Unified Icon-Only Button:
-          - When connected: Always rendered as a single pure icon button for GitHub + sync status.
-          - When disconnected: Rendered as pure icon button if there are queued changes, saving activity, or errors.
-      */}
+      {/* 2. One icon for GitHub and its state. Without GitHub it only shows when something went wrong. */}
       <ConflictPanel conflicts={conflicts} onResolve={handleResolveConflict} />
 
-      {(isConnected || syncSummary.pendingMutations > 0 || isSavingLocal || syncSummary.status === 'saving_locally') && (
+      {(isConnected || syncSummary.status === 'error' || syncSummary.status === 'conflict' || syncSummary.status === 'reconnect_required') && (
         <SyncStatusBadge
           summary={syncSummary}
           iconOnly={true}
@@ -448,6 +435,10 @@ export function WorkspaceSyncControl({
         lastSyncedAt={syncSummary.lastSyncedAt}
         onSyncNow={handleSyncNow}
         onExportBackup={handleExportRecovery}
+        onConnect={() => {
+          setIsModalOpen(false);
+          handle1ClickConnect();
+        }}
         onConnected={({ repoFullName }) => {
           void handleNewGitHubConnection({ repoFullName });
         }}

@@ -7,6 +7,8 @@ const KEPT: Record<string, string> = {
   TR: 'div', BLOCKQUOTE: 'blockquote', BR: 'br', HR: 'hr', A: 'a',
 };
 const BLOCK = /^(DIV|P|UL|OL|H\d|BLOCKQUOTE|PRE|TABLE|TBODY|SECTION|ARTICLE|MAIN|HEADER|TR|HR)$/;
+/** A link to another page, or to one note on it. */
+export const PAGE_LINK = /^undone:page\/([\w-]+)(?:#([\w-]+))?$/;
 const DROPPED = /^(SCRIPT|STYLE|META|TITLE|HEAD|TEMPLATE|IFRAME|OBJECT)$/;
 
 export const escapeHtml = (text: unknown): string =>
@@ -31,11 +33,13 @@ export function clean(html: string): string {
     if (tag === 'li' && !inner.trim()) return '';
     if (tag === 'a') {
       const href = el.getAttribute('href') ?? '';
+      if (PAGE_LINK.test(href)) return `<a href="${href}">${inner}</a>`;
       return /^(https?:|mailto:)/i.test(href) ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>` : inner;
     }
     const from = tag === 'ol' ? Number(el.getAttribute('start')) : 0;
+    const named = (name: string) => (el.classList.contains(name) ? ` class="${name}"` : '');
     const kind =
-      from > 1 ? ` start="${Math.floor(from)}"` : tag === 'ul' && el.classList.contains('tasks') ? ' class="tasks"' : tag === 'li' && el.classList.contains('done') ? ' class="done"' : '';
+      tag === 'mark' ? named('hot') || named('ask') : tag === 'blockquote' ? named('box') : /^h\d$/.test(tag) ? named('shut') : from > 1 ? ` start="${Math.floor(from)}"` : tag === 'ul' && el.classList.contains('tasks') ? ' class="tasks"' : tag === 'li' && el.classList.contains('done') ? ' class="done"' : '';
     return `<${tag}${kind}>${inner}</${tag}>`;
   };
   let out = '';
@@ -72,23 +76,23 @@ export const linesOf = (html: string): string[] =>
 export const markedLines = (html: string): string[] =>
   leaves(html).map((el) => {
     const copy = el.cloneNode(true) as Element;
-    copy.querySelectorAll('mark').forEach((mark) => mark.replaceWith(`==${mark.textContent}==`));
+    copy.querySelectorAll('mark:not(.hot, .ask)').forEach((mark) => mark.replaceWith(`==${mark.textContent}==`));
     return (copy.textContent ?? '').trim();
   }).filter(Boolean);
 
 /** `**bold**`, `*italic*`, `` `code` ``, `~~gone~~`, `==marked==`, `[a](https://b)` and `$maths$`, as HTML. */
 export function inline(text: string): string {
   const rules: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-    [/`([^`]+)`/, (m) => `<code>${escapeHtml(m[1])}</code>`],
+    [/`([^`\ufeff]+)`/, (m) => `<code>${escapeHtml(m[1])}</code>`],
     [/\$(?=\S)([^$\n]*?[^$\s])\$(?!\d)/, (m) => `<span class="math">${escapeHtml(m[1])}</span>`],
-    [/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/, (m) => `<a href="${escapeHtml(m[2])}" target="_blank" rel="noopener">${inline(m[1])}</a>`],
+    [/\[([^\]\ufeff]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/, (m) => `<a href="${escapeHtml(m[2])}" target="_blank" rel="noopener">${inline(m[1])}</a>`],
     [/\*\*\*(?=\S)([^*]+?)(?<=\S)\*\*\*/, (m) => `<b><i>${inline(m[1])}</i></b>`],
     [/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)/, (m) => `<b>${inline(m[1])}</b>`],
     [/\*\*(?=\S)(.+?)(?<=\S)\*\*/, (m) => `<b>${inline(m[1])}</b>`],
     [/(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])/, (m) => `<i>${inline(m[1])}</i>`],
     [/(?<![\w_])_(?=[^\s_])([^_]+?)(?<=\S)_(?![\w_])/, (m) => `<i>${inline(m[1])}</i>`],
     [/~~(?=\S)(.+?)(?<=\S)~~/, (m) => `<s>${inline(m[1])}</s>`],
-    [/==(?=\S)([^=]+?)(?<=\S)==/, (m) => `<mark>${inline(m[1])}</mark>`],
+    [/==(?=\S)([^=]+?)(?<=\S)==/, (m) => `<mark${m[1][0] === '!' ? ' class="hot"' : m[1][0] === '?' ? ' class="ask"' : ''}>${inline(m[1].replace(/^[!?]/, ''))}</mark>`],
   ];
   let first: { m: RegExpMatchArray; html: string } | null = null;
   for (const [pattern, make] of rules) {
@@ -134,6 +138,7 @@ export function fromMarkdown(text: string): string {
     else {
       close();
       if ((m = line.match(/^(#{1,6})\s+(.+)/))) out += `<h${Math.min(3, m[1].length)}>${inline(m[2])}</h${Math.min(3, m[1].length)}>`;
+      else if ((m = line.match(/^>\s?\[!\w+\]\s*(.*)/))) out += `<blockquote class="box">${inline(m[1]) || '<br>'}</blockquote>`;
       else if ((m = line.match(/^>\s?(.*)/))) out += `<blockquote>${inline(m[1]) || '<br>'}</blockquote>`;
       else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) out += '<hr>';
       else if (line.trim()) out += `<div>${inline(line)}</div>`;
@@ -153,9 +158,9 @@ const inlineMarkdown = (parent: Node): string =>
       case 'B': return `**${inner}**`;
       case 'I': return `*${inner}*`;
       case 'S': return `~~${inner}~~`;
-      case 'MARK': return `==${inner}==`;
+      case 'MARK': return `==${el.classList.contains('hot') ? '!' : el.classList.contains('ask') ? '?' : ''}${inner}==`;
       case 'CODE': return `\`${inner}\``;
-      case 'A': return `[${inner}](${el.getAttribute('href')})`;
+      case 'A': return PAGE_LINK.test(el.getAttribute('href') ?? '') ? `[[${inner}]]` : `[${inner}](${el.getAttribute('href')})`;
       case 'BR': return '\n';
       case 'UL': case 'OL': return `\n${listMarkdown(el, 1)}`;
       default: return inner;
@@ -168,6 +173,16 @@ const listMarkdown = (list: Element, depth: number): string =>
     return '  '.repeat(depth) + mark + inlineMarkdown(li);
   }).join('\n');
 
+/** Lines under a folded heading are left out of sight until it is opened. */
+export function foldLines(html: string): string {
+  if (!html.includes('class="shut"')) return html;
+  const dom = toDom(html);
+  for (const heading of dom.querySelectorAll(':scope > .shut')) {
+    for (let next = heading.nextElementSibling; next && !(/^H\d$/.test(next.tagName) && next.tagName <= heading.tagName); next = next.nextElementSibling) next.classList.add('ut-hid');
+  }
+  return dom.innerHTML;
+}
+
 /** A short first line is the title of a note. */
 export const isTitle = (text: string) => text.length <= 70;
 
@@ -177,7 +192,7 @@ export function toMarkdown(html: string): string {
     const text = inlineMarkdown(el);
     if (/^(UL|OL)$/.test(el.tagName)) return listMarkdown(el, 0);
     if (el.tagName === 'HR') return '---';
-    if (el.tagName === 'BLOCKQUOTE') return `> ${text}`;
+    if (el.tagName === 'BLOCKQUOTE') return `> ${el.classList.contains('box') ? '[!NOTE] ' : ''}${text}`;
     if (/^H[1-3]$/.test(el.tagName)) return `${'#'.repeat(+el.tagName[1])} ${text}`;
     if (index === 0 && blocks.length > 1 && isTitle(el.textContent ?? '')) return `## ${text}`;
     return text;

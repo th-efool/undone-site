@@ -1,0 +1,31 @@
+.face { display: grid; flex: none; box-sizing: border-box; border-radius: 50%; background: #ffd475; color: #08143d; font-family: var(--font-playfair-display), Georgia, serif; font-weight: 600; line-height: 1; object-fit: cover; place-items: center; user-select: none; }
+
+.scene { position: relative; overflow: hidden; background: #f6dc9b; }
+.place { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s ease-out; }
+.place[data-ready] { opacity: 1; }
+.ground { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; object-position: 50% 74%; }
+/* Taller than the scene, so it is a portrait and not a small person far away. */
+.figure { position: absolute; top: 9%; right: 24px; height: 165%; aspect-ratio: 460 / 850; --thing: 62%; }
+.figure[data-with] { right: 62px; }
+/* Company stands on the ground, which is below the edge here. */
+.figure > img + img { bottom: 32%; }
+
+/* Colours come from whoever shows it (--account-*). */
+.today { padding: 13px 16px 12px; border-radius: 16px; background: var(--account-panel); }
+.today[data-waiting] { height: 106px; box-sizing: border-box; animation: breathe 1.6s ease-in-out infinite; }
+.today p { margin: 0; color: inherit; }
+.streak { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.streak svg { flex: none; width: 18px; height: 18px; margin-left: -2px; fill: #f08a24; stroke: #f08a24; }
+.streak[data-off] svg { fill: none; stroke: var(--account-soft); }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 11px 0 8px; padding: 0; list-style: none; }
+.week li { display: grid; gap: 4px; justify-items: center; color: var(--account-soft); font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.week i { width: 100%; height: 7px; border-radius: 7px; background: var(--account-empty); }
+.week [data-state='done'] i { background: var(--account-accent); }
+.week [data-state='kept'] i { background: #f0a53a; }
+.week [data-today] { color: var(--account-ink); font-weight: 800; }
+.line { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.line span + span { flex: none; }
+.today .line { color: var(--account-soft); }
+
+@keyframes breathe { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .place { transition: none; } .today[data-waiting] { animation: none; } }

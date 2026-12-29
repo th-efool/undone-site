@@ -25,7 +25,10 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
   /** What the editor will report back once the incoming drawing is in; that is no edit of the person's. */
   const appliedRef = useRef<string | null>(null);
   const [initialScene, setInitialScene] = useState<CanvasSceneData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(true);
+  /** The note that `initialScene` belongs to. Another one is not in yet, even before its load has begun. */
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loading = fetching || loadedId !== noteId;
   const [canvasState, setCanvasState] = useState<CanvasState>({
     status: 'idle',
     lastSavedAt: null,
@@ -62,8 +65,9 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
   useEffect(() => {
     if (!noteId) {
       setInitialScene(null);
+      setLoadedId(null);
       lastSavedFingerprintRef.current = '';
-      setLoading(false);
+      setFetching(false);
       return;
     }
 
@@ -74,12 +78,17 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     if (previousNoteId && previousNoteId !== noteId && isDirtyRef.current && sceneRef.current) {
       canvasRepository.saveImmediate(previousNoteId, sceneRef.current, CANVAS_SCHEMA_VERSION, true);
     }
+    if (previousNoteId !== noteId) {
+      // That work is the previous note's; closing the page now must not put it in this one.
+      sceneRef.current = null;
+      isDirtyRef.current = false;
+    }
 
     activeNoteIdRef.current = noteId;
     loadFailedRef.current = false;
 
     let isMounted = true;
-    setLoading(true);
+    setFetching(true);
     setIncoming(null);
     appliedRef.current = null;
     setCanvasState(s => ({ ...s, status: 'loading' }));
@@ -102,7 +111,8 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
       isDirtyRef.current = false;
       canvasRepository.showCaptures(noteId, data.elements);
       setInitialScene(data);
-      setLoading(false);
+      setLoadedId(noteId);
+      setFetching(false);
     }).catch((err: unknown) => {
       if (!isMounted) return;
       console.error('[useCanvasScene] Failed to load canvas', err);
@@ -110,7 +120,8 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
       sceneRef.current = null;
       isDirtyRef.current = false;
       setInitialScene(null);
-      setLoading(false);
+      setLoadedId(noteId);
+      setFetching(false);
       setCanvasState((s) => ({
         ...s,
         status: 'error',

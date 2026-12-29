@@ -56,7 +56,7 @@ export function useCanvasPreview(note: NoteDocument | undefined, active: boolean
  * note. Kept in the browser history entry so the phone's back button walks the same path.
  */
 export interface NotesView {
-  list: { filter: 'notebook' | 'favorites' | 'archived'; notebookId: string | null } | null;
+  list: { filter: 'notebook' | 'favorites' | 'archived' | 'away'; notebookId: string | null } | null;
   noteId: string | null;
   /** Phones only: the task list, under an open note. */
   tasks?: boolean;

@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
-import { MoreHorizontal, PanelLeftOpen, Share2 } from 'lucide-react';
+import { PanelLeftOpen, Share2 } from 'lucide-react';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { CanvasSwitcher } from './components/NotesComponents';
 import { ShareDialog } from './components/ShareDialog';
@@ -13,7 +13,7 @@ import { ConfirmDialog, NameDialog } from './desktop/Dialogs';
 import { CreateMenu, NotebookMenu, NoteMenu } from './desktop/ItemMenu';
 import { FocusPill } from './desktop/FocusPill';
 import { Library } from './desktop/Library';
-import { menuAt, type MenuAt } from './desktop/Menu';
+import type { MenuAt } from './desktop/Menu';
 import { Sidebar } from './desktop/Sidebar';
 import { TasksPanel } from './desktop/TasksPanel';
 import { CaptureSettingsDialog } from '../../shared/capture/CaptureSettingsDialog';
@@ -21,6 +21,7 @@ import { tidyUp, useArranged } from './hooks/useArranged';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
 import { useCanvasScene } from './hooks/useCanvasScene';
 import { useNotePage } from './hooks/useNotePage';
+import { useTaskLife } from './tasks/useTaskLife';
 import type { UseNotesResult } from './hooks/useNotes';
 import { isShared, useSharing } from '../sharing/noteSharing';
 import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
@@ -150,7 +151,14 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const canvas = useCanvasScene(canvasId, notes.userId);
   useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
 
-  const page = useNotePage(note, state?.notes, notes.userId, openNote, toolbar);
+  const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
+  const shareable = note && !note.archived ? note.id : null;
+  const ownPage = useNotePage(note, notes, openNote, toolbar);
+  const page = useMemo(
+    () => (shareable ? { ...ownPage, share: { on: noteIsShared, open: () => setSharing(shareable) } } : ownPage),
+    [ownPage, shareable, noteIsShared],
+  );
+  useTaskLife(notes.userId);
 
   const openMenu = (kind: OpenMenu['kind']) => (id: string, at: MenuAt) => setMenu({ kind, id, at });
   const closeMenu = () => setMenu(null);
@@ -160,7 +168,6 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const dialogNotebook = dialog?.item === 'notebook' ? findNotebook(dialog.id) : undefined;
   const dialogItem = dialogNote ?? dialogNotebook;
   const sharedNote = findNote(sharing);
-  const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
   const toast = trashed ? 'Moved to trash.' : arranged.text || notes.toast;
   const undo = trashed
     ? () => {
@@ -241,7 +248,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           </div>
           <div className={styles.actions}>
             <FocusPill onOpen={() => setTasksOpen(true)} />
-            {/* The open page puts Find, Export and the rest here. */}
+            {/* The open page puts Find, Share and the rest here. */}
             <div ref={setToolbar} className={styles.pageTools} />
             {/* Mounted for the whole visit: it also runs the GitHub sync. */}
             {notes.sessionReady !== false && !notes.guest && (
@@ -259,9 +266,11 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
                 Restore from trash
               </button>
             )}
+            {/* A page of tiles has this in its own tools. Everything else about a note is in the sidebar. */}
             {note && !note.archived && (
               <button
                 type="button"
+                data-share=""
                 className={noteIsShared ? styles.shared : ui.iconButton}
                 aria-label={noteIsShared ? 'Shared. Change who reads this note' : 'Share note'}
                 title={noteIsShared ? 'Others can read this note' : 'Share'}
@@ -269,17 +278,6 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               >
                 <Share2 size={17} />
                 {noteIsShared && 'Shared'}
-              </button>
-            )}
-            {note && (
-              <button
-                type="button"
-                className={ui.iconButton}
-                aria-label="Note options"
-                title="More"
-                onClick={(event) => setMenu({ kind: 'note', id: note.id, at: menuAt(event) })}
-              >
-                <MoreHorizontal size={19} />
               </button>
             )}
           </div>

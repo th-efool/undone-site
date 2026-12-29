@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import '@/packages/notes-board/dist/kanban.css';
-import { NotesKanban } from '@undone/notes-board/kanban';
+import { NotesKanban, type Card, type Column } from '@undone/notes-board/kanban';
 import { tasksStorageAdapter } from '@/src/client/repositories/tasksStorageAdapter';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import { pictureIn } from '../../../shared/sharing';
 import { downloadIcs, googleLink, outlookLink, toIcs } from '../tasks/calendar';
+import type { BoardCard } from '../adapters/kanban.adapter';
 import { focusTimer, takeSpent, useCountdown, useFocus, type Focus } from '../tasks/focusTimer';
 import { boardCardTaskId, boardTaskTicks, cardToUnifiedTask, syncBoardTasks } from '../tasks/boardTasks';
+
+/** The parts of `useNotes()` a board needs. A shared page hands over only its one note. */
+interface BoardNotes {
+  userId?: string | null;
+  state?: { notes: readonly { id: string; kanbanColumns?: Column[]; kanbanCards?: Card[] }[] } | null;
+  actions?: { patchNote?: (id: string, patch: { kanbanCards: Card[] }) => unknown };
+}
+
+const finishes = (column: Column) => column.finishes ?? /^done$/i.test(column.label.trim());
 
 function FocusCountdownBridge({
   focus,
@@ -31,7 +41,7 @@ export default function KanbanEditorWrapper({
   onOpenNote,
 }: {
   noteId: string;
-  notes: any;
+  notes: BoardNotes;
   isReadOnly?: boolean;
   onOpenNote?: (id: string) => void;
 }) {
@@ -46,7 +56,7 @@ export default function KanbanEditorWrapper({
   const [countdown, setCountdown] = useState('');
   const [assetUrls, setAssetUrls] = useState<ReadonlyMap<string, string>>(() => new Map());
 
-  const note = notes?.state?.notes?.find((n: any) => n.id === noteId);
+  const note = notes?.state?.notes?.find((n) => n.id === noteId);
   const columns = note?.kanbanColumns ?? [];
   const cards = note?.kanbanCards ?? [];
 
@@ -61,7 +71,7 @@ export default function KanbanEditorWrapper({
     if (!minutes.size) return;
     const now = new Date().toISOString();
     notes?.actions?.patchNote?.(noteId, {
-      kanbanCards: cards.map((card: any) => {
+      kanbanCards: cards.map((card: Card) => {
         const worked = minutes.get(String(card.id));
         if (!worked) return card;
         return {
@@ -79,7 +89,7 @@ export default function KanbanEditorWrapper({
   // Sync dated/planned cards to unified TasksPanel
   useEffect(() => {
     if (isReadOnly || !note) return;
-    syncBoardTasks(noteId, columns, cards, userId);
+    syncBoardTasks(noteId, columns, cards as BoardCard[], userId);
   }, [isReadOnly, note, noteId, columns, cards, userId]);
 
   // Apply completion ticks made inside TasksPanel back onto the board's cards
@@ -87,13 +97,13 @@ export default function KanbanEditorWrapper({
     if (isReadOnly || !note || !columns.length) return;
     const ticks = boardTaskTicks(noteId, tasks);
     if (!ticks.size) return;
-    const finishCol = columns.find((c: any) => c.finishes ?? /^done$/i.test(String(c.label).trim()));
-    const openCol = columns.find((c: any) => !(c.finishes ?? /^done$/i.test(String(c.label).trim())));
+    const finishCol = columns.find(finishes);
+    const openCol = columns.find((c) => !finishes(c));
     if (!finishCol || !openCol) return;
 
     let changed = false;
     const now = new Date().toISOString();
-    const nextCards = cards.map((card: any) => {
+    const nextCards = cards.map((card: Card) => {
       const wantedDone = ticks.get(String(card.id));
       if (wantedDone === undefined) return card;
       const destId = wantedDone ? finishCol.id : openCol.id;
@@ -169,7 +179,7 @@ export default function KanbanEditorWrapper({
       focusCountdown: activeFocusCardId ? countdown : undefined,
       onStartFocus: isReadOnly
         ? undefined
-        : (card: any) => {
+        : (card: Card) => {
             const task = cardToUnifiedTask(noteId, card, false);
             task.id = boardCardTaskId(noteId, card.id);
             focusTimer.start(task);
@@ -178,11 +188,11 @@ export default function KanbanEditorWrapper({
       onOpenNote,
       resolveAssetUrl,
       calendarLinks: {
-        googleUrl: (card: any) => googleLink(cardToUnifiedTask(noteId, card)),
-        outlookUrl: (card: any) => outlookLink(cardToUnifiedTask(noteId, card)),
-        downloadIcs: (card: any) =>
+        googleUrl: (card: Card) => googleLink(cardToUnifiedTask(noteId, card)),
+        outlookUrl: (card: Card) => outlookLink(cardToUnifiedTask(noteId, card)),
+        downloadIcs: (card: Card) =>
           downloadIcs([cardToUnifiedTask(noteId, card)], card.label || 'Card'),
-        exportBoardIcs: (boardCards: any[], boardName: string) => {
+        exportBoardIcs: (boardCards: Card[], boardName: string) => {
           const dated = boardCards
             .filter((c) => !c.archivedAt && (c.plannedAt || c.dueDate || c.deadline))
             .map((c) => cardToUnifiedTask(noteId, c));

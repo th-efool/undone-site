@@ -65,6 +65,17 @@ export function Sheet({
     [halfOffsetPx],
   );
 
+  // Keyboard users land back where they were, unless they have already moved on.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !dialog?.contains(active)) return;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const dialog = ref.current!;
     if (phone) {

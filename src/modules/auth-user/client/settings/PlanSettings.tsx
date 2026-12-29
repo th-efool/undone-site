@@ -1,8 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   PLAN_CATALOG_ORDER,
   TIER_LIMITS,
@@ -11,9 +9,11 @@ import {
   type PaidTier,
   type TierLimits,
 } from '@/src/shared/entitlements';
-import styles from './SettingsScreen.module.css';
+import styles from './PlanSettings.module.css';
 
-type TabId = 'billing' | 'family' | 'mcp' | 'account';
+const neverChanges = () => () => {};
+
+export type PlanPart = 'plans' | 'family' | 'mcp';
 
 interface BillingStatusDto {
   guest: boolean;
@@ -53,12 +53,8 @@ interface McpKeysDto {
   keys: Array<{ id: string; name: string; keyPrefix: string; lastUsedAt: string | null; createdAt: string }>;
 }
 
-const VALID_TABS: TabId[] = ['billing', 'family', 'mcp', 'account'];
-
-export function SettingsScreen() {
-  const searchParams = useSearchParams();
-  const initialTab = searchParams.get('tab') as TabId | null;
-  const [tab, setTab] = useState<TabId>(initialTab && VALID_TABS.includes(initialTab) ? initialTab : 'billing');
+/** Plan, family and AI connections, as three sections of Settings. `onPart` goes to another of them. */
+export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: PlanPart) => void }) {
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [billing, setBilling] = useState<BillingStatusDto | null>(null);
   const [family, setFamily] = useState<FamilyOverviewDto | null>(null);
@@ -206,7 +202,7 @@ export function SettingsScreen() {
     }
   };
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.undone.one';
+  const origin = useSyncExternalStore(neverChanges, () => window.location.origin, () => 'https://www.undone.one');
   const sampleKey = createdSecret ?? 'undone_mcp_YOUR_KEY_HERE';
   const configSnippet =
     mcpClientPreset === 'offline'
@@ -262,51 +258,17 @@ export function SettingsScreen() {
           );
 
   return (
-    <main className={styles.page}>
-      <nav className={styles.topNav} aria-label="Settings navigation">
-        <Link href="/settings" className={styles.topNavLink}>
-          ← Back to Preferences
-        </Link>
-        <Link href="/home" className={styles.topNavLink}>
-          Home
-        </Link>
-      </nav>
-
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Account, Plans & Notes MCP</h1>
-          <p className={styles.subtitle}>
-            Manage your subscription, Pro+ / Elite+ Family seats, and local AI agent MCP connections.
-          </p>
-        </div>
-        {billing && (
-          <span className={styles.tierPill}>
-            Current Tier: {billing.limits.label}
-            {billing.inheritedFromFamilyTier ? ` (Inherited via Family)` : ''}
-          </span>
-        )}
-      </div>
-
+    <div className={styles.plans}>
       {notice && <div className={styles.banner}>{notice}</div>}
       {error && <div className={`${styles.banner} ${styles.errorBanner}`}>{error}</div>}
 
-      <div className={styles.tabs} role="tablist" aria-label="Settings sections">
-        <button type="button" role="tab" aria-selected={tab === 'billing'} className={styles.tabBtn} onClick={() => setTab('billing')}>
-          Plan & Billing
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'family'} className={styles.tabBtn} onClick={() => setTab('family')}>
-          Family Plan
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'mcp'} className={styles.tabBtn} onClick={() => setTab('mcp')}>
-          AI & Notes MCP
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'account'} className={styles.tabBtn} onClick={() => setTab('account')}>
-          Quotas & Limits
-        </button>
-      </div>
-
-      {tab === 'billing' && (
+      {part === 'plans' && (
         <section>
+          {billing && (
+            <p className={styles.now}>
+              You’re on <strong>{billing.limits.label}</strong>{billing.inheritedFromFamilyTier ? ', through your family' : ''}.
+            </p>
+          )}
           <div className={styles.cycleToggle}>
             <button
               type="button"
@@ -374,10 +336,41 @@ export function SettingsScreen() {
               </button>
             </div>
           )}
+          {billing && (
+            <section className={styles.quotas} aria-label="What your plan gives you">
+            <h2>What you have now</h2>
+            <div className={styles.quotaGrid}>
+              <div className={styles.quotaItem}>
+                <strong>Cohort Builds (30d)</strong>
+                <div>{billing.limits.cohortIntakesPer30Days}</div>
+              </div>
+              <div className={styles.quotaItem}>
+                <strong>AI Turns / Hour</strong>
+                <div>{billing.limits.aiTurnsPerHour} ({billing.limits.maxConcurrentAiRuns} concurrent)</div>
+              </div>
+              <div className={styles.quotaItem}>
+                <strong>Max PDF Upload</strong>
+                <div>{Math.round(billing.limits.maxPdfBytes / (1024 * 1024))} MiB ({billing.limits.pdfUploadsPerDay}/day)</div>
+              </div>
+              <div className={styles.quotaItem}>
+                <strong>Shared Notes</strong>
+                <div>{billing.limits.maxSharedNotes} active notes</div>
+              </div>
+              <div className={styles.quotaItem}>
+                <strong>Study Rooms</strong>
+                <div>{billing.limits.studyRoomMaxOpenStandalone} open (cap {billing.limits.studyRoomMaxCapacity})</div>
+              </div>
+              <div className={styles.quotaItem}>
+                <strong>Notes MCP</strong>
+                <div>{billing.limits.mcpHostedHttpAllowed ? 'Stdio + Hosted HTTP' : billing.limits.mcpCloudAllowed ? 'Stdio Cloud Lease' : 'Local --dir only'}</div>
+              </div>
+            </div>
+            </section>
+          )}
         </section>
       )}
 
-      {tab === 'family' && (
+      {part === 'family' && (
         <section>
           {billing?.guest ? (
             <div className={styles.sectionCard}>Sign in with your own account to join or manage a Family Plan.</div>
@@ -385,7 +378,7 @@ export function SettingsScreen() {
             <div className={styles.sectionCard}>
               <h3>No Family Plan Yet</h3>
               <p>Upgrade to <strong>Pro+ Family</strong> or <strong>Elite+ Family</strong> to invite up to 6 members who automatically inherit Pro or Elite benefits.</p>
-              <button type="button" className={styles.primaryBtn} onClick={() => setTab('billing')}>
+              <button type="button" className={styles.primaryBtn} onClick={() => onPart('plans')}>
                 View Family Plans
               </button>
             </div>
@@ -457,7 +450,6 @@ export function SettingsScreen() {
                     <span>
                       <strong>{m.name || m.email || m.userId}</strong> ({m.role})
                     </span>
-                    {(family.canManage && m.role !== 'OWNER') || (!family.isOwner && m.userId === billing?.limits.tier) ? null : null}
                     {m.role !== 'OWNER' && (family.canManage || m.email) && (
                       <button
                         type="button"
@@ -478,14 +470,18 @@ export function SettingsScreen() {
         </section>
       )}
 
-      {tab === 'mcp' && (
+      {part === 'mcp' && (
         <section>
           <div className={styles.sectionCard}>
-            <h3>Connect Your Local AI Agent (Claude, Antigravity, Cursor)</h3>
+            <h3>Your notes and cohorts, in the AI tool you already use</h3>
             <p>
-              <code>@undone/notes-mcp</code> runs on your own machine and uses your own AI subscription—costing Undone $0 in LLM tokens.
-              Free users can run open-source local-folder mode (<code>--dir</code>); Pro+ users unlock cloud Notes &amp; Cohort Creation MCP keys (<code>--key</code>) to organize notes, calibrate 12D chunk/lesson metrics &amp; ratings, and polish cohort settings; Elite+ users unlock Hosted Remote HTTP MCP.
+              Claude, Cursor or Antigravity can read and tidy them for you. It runs on your own computer, with the AI subscription you already have.
             </p>
+            <ul className={styles.featureList}>
+              <li>Free: a folder of notes on your computer</li>
+              <li>Pro and up: your notes and cohorts on Undone, with a key</li>
+              <li>Elite: also from the web, with nothing to install</li>
+            </ul>
 
             {mcp?.allowed ? (
               <form onSubmit={createNewMcpKey} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
@@ -500,8 +496,8 @@ export function SettingsScreen() {
                 </button>
               </form>
             ) : (
-              <button type="button" className={styles.primaryBtn} onClick={() => setTab('billing')}>
-                Upgrade to Pro for Cloud Notes MCP Keys
+              <button type="button" className={styles.primaryBtn} onClick={() => onPart('plans')}>
+                Get Pro for a key
               </button>
             )}
 
@@ -566,35 +562,6 @@ export function SettingsScreen() {
           </div>
         </section>
       )}
-
-      {tab === 'account' && billing && (
-        <section className={styles.quotaGrid}>
-          <div className={styles.quotaItem}>
-            <strong>Cohort Builds (30d)</strong>
-            <div>{billing.limits.cohortIntakesPer30Days}</div>
-          </div>
-          <div className={styles.quotaItem}>
-            <strong>AI Turns / Hour</strong>
-            <div>{billing.limits.aiTurnsPerHour} ({billing.limits.maxConcurrentAiRuns} concurrent)</div>
-          </div>
-          <div className={styles.quotaItem}>
-            <strong>Max PDF Upload</strong>
-            <div>{Math.round(billing.limits.maxPdfBytes / (1024 * 1024))} MiB ({billing.limits.pdfUploadsPerDay}/day)</div>
-          </div>
-          <div className={styles.quotaItem}>
-            <strong>Shared Notes</strong>
-            <div>{billing.limits.maxSharedNotes} active notes</div>
-          </div>
-          <div className={styles.quotaItem}>
-            <strong>Study Rooms</strong>
-            <div>{billing.limits.studyRoomMaxOpenStandalone} open (cap {billing.limits.studyRoomMaxCapacity})</div>
-          </div>
-          <div className={styles.quotaItem}>
-            <strong>Notes MCP</strong>
-            <div>{billing.limits.mcpHostedHttpAllowed ? 'Stdio + Hosted HTTP' : billing.limits.mcpCloudAllowed ? 'Stdio Cloud Lease' : 'Local --dir only'}</div>
-          </div>
-        </section>
-      )}
-    </main>
+    </div>
   );
 }

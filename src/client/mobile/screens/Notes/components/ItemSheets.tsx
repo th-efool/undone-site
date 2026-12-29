@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, LayoutGrid, Pencil, RotateCcw, Settings2, Share2, Star, Trash2 } from 'lucide-react';
+import { Archive, Copy, LayoutGrid, Pencil, RotateCcw, Settings2, Share2, Star, Trash2 } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
 import { tidyUp, type Arranged } from '@/src/modules/notes/client/notes/hooks/useArranged';
@@ -127,6 +127,11 @@ export function NoteSheet({ note, userId, actions, onMessage, onArranged, onTras
             label="Duplicate"
             onClick={run(() => actions.duplicateNote(note.id))}
           />
+          <SheetAction
+            icon={<Archive size={20} />}
+            label={note.away ? 'Take out of archive' : 'Archive'}
+            onClick={run(() => actions.patchNote(note.id, { away: !note.away }))}
+          />
           {note.capture && userId && (
             <SheetAction
               icon={<LayoutGrid size={20} />}
@@ -203,6 +208,11 @@ export function NotebookSheet({ notebook, userId, onArranged, actions, startEdit
             icon={<Star size={20} fill={starFill(notebook.favorite)} />}
             label={notebook.favorite ? 'Remove from favorites' : 'Add to favorites'}
             onClick={run(() => actions.patchNotebook(notebook.id, { favorite: !notebook.favorite }))}
+          />
+          <SheetAction
+            icon={<Archive size={20} />}
+            label={notebook.away ? 'Take out of archive' : 'Archive'}
+            onClick={run(() => actions.patchNotebook(notebook.id, { away: !notebook.away }))}
           />
           {notebook.capture && userId && (
             <SheetAction

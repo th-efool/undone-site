@@ -181,7 +181,6 @@ function MenuInput({
   return (
     <input
       type="text"
-      data-composite-input=""
       className={styles.menuInput}
       aria-label={placeholder}
       placeholder={placeholder}

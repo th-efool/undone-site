@@ -114,7 +114,6 @@ export function LabelsModal({
             </span>
             <input
               type="text"
-              data-composite-input=""
               className={styles.inlineInput}
               aria-label={`Label name ${label.name}`}
               value={label.name}
@@ -153,7 +152,6 @@ export function LabelsModal({
       <div className={styles.labelCreateBar}>
         <input
           type="text"
-          data-composite-input=""
           className={styles.inlineInput}
           aria-label="New label name"
           placeholder="New label name"
@@ -219,7 +217,6 @@ export function ArchiveModal({
     >
       <input
         type="search"
-        data-composite-input=""
         className={styles.modalSearch}
         aria-label="Search archived cards"
         placeholder="Find in archive…"
@@ -448,7 +445,7 @@ export function TemplatesModal({
       title="Start from a template"
       subtitle={
         hasExistingCards
-          ? 'Your existing cards stay safe and can be undone with Ctrl+Z.'
+          ? 'Your cards stay where they are, and you can undo this.'
           : 'Pick a layout for your course, project, paper or exam plan.'
       }
       onClose={onClose}
@@ -561,14 +558,13 @@ export function TrelloImportModal({
           className={styles.softActionBtn}
           onClick={() => fileRef.current?.click()}
         >
-          <Upload size={15} aria-hidden="true" /> Choose Trello .json file
+          <Upload size={15} aria-hidden="true" /> Choose file
         </button>
         <span>or paste JSON below</span>
       </div>
 
       <textarea
         className={styles.importTextarea}
-        data-composite-input=""
         aria-label="Trello JSON"
         placeholder='{"name":"My Trello Board","lists":[...],"cards":[...]}'
         rows={4}
@@ -685,7 +681,6 @@ export function CustomFieldsModal({
           <div key={f.id} className={styles.labelEditRow}>
             <input
               type="text"
-              data-composite-input=""
               className={styles.inlineInput}
               aria-label={`Custom field ${f.name}`}
               value={f.name}
@@ -729,7 +724,6 @@ export function CustomFieldsModal({
         <div className={styles.cfCreateRow}>
           <input
             type="text"
-            data-composite-input=""
             className={styles.inlineInput}
             aria-label="New field name"
             placeholder="Field name (e.g. Course, Credits)"
@@ -759,7 +753,6 @@ export function CustomFieldsModal({
         {kind === 'select' && (
           <input
             type="text"
-            data-composite-input=""
             className={styles.inlineInput}
             aria-label="Dropdown options"
             placeholder="Options separated by commas (e.g. ME301, MA202, CS101)"

@@ -93,12 +93,30 @@
   box-shadow: 0 2px 10px rgba(8, 20, 61, 0.07);
 }
 
-.dot {
+.navBtn svg {
   flex: none;
-  width: 9px;
-  height: 9px;
-  margin-top: 5px;
-  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.navGroup {
+  display: grid;
+  gap: 2px;
+}
+
+.navGroup + .navGroup {
+  margin-top: 10px;
+}
+
+.navGroup h2 {
+  margin: 4px 12px 2px;
+  color: rgba(8, 20, 61, 0.62);
+  font: 700 12.5px/1.4 var(--font-manrope-next), system-ui, sans-serif;
+}
+
+.email {
+  overflow-wrap: anywhere;
 }
 
 .navBtn span {
@@ -209,6 +227,7 @@
 
 .pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -529,6 +548,7 @@
   }
   .hub {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
     border-radius: 24px;
     padding: 10px;
   }
@@ -540,14 +560,27 @@
     padding: 8px;
     border-radius: 18px;
   }
-  .me {
+  /* Home is in the bar at the bottom there. */
+  .home,
+  .me,
+  .navGroup h2 {
     display: none;
+  }
+  .navGroup,
+  .navGroup + .navGroup {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    margin: 0;
   }
   .navBtn {
     flex: none;
     width: auto;
-    padding: 8px 12px;
+    min-height: 44px;
+    align-items: center;
+    padding: 8px 14px 8px 12px;
     border-radius: 999px;
+    white-space: nowrap;
   }
   .navBtn small {
     display: none;

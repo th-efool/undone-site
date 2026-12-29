@@ -156,6 +156,34 @@
   box-shadow: none;
 }
 
+/* The words it understood, lit up behind the field. */
+.typed {
+  position: relative;
+  overflow: hidden;
+}
+
+.typed > div {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  color: transparent;
+  font-size: 14px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.typed mark {
+  border-radius: 5px;
+  background: #17646b;
+  color: transparent;
+  box-shadow: 0 0 0 2px #17646b;
+}
+
+.typed input {
+  position: relative;
+}
+
 .add input::placeholder {
   color: #8d8a82;
 }
@@ -294,6 +322,116 @@
 
 .fields :is(input, select):focus-visible {
   outline: 2px solid #f5f1ea;
+}
+
+.fields [data-wide] {
+  grid-column: span 3;
+}
+
+.details .hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hint svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.later {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.later button,
+.back button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: rgba(245, 241, 234, 0.08);
+  color: #f5f1ea;
+  font-size: 13px;
+}
+
+.later button:hover,
+.back button:hover {
+  background: rgba(245, 241, 234, 0.16);
+}
+
+.lists .steps {
+  margin-top: 8px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+}
+
+.steps li[data-done] {
+  color: #7d7a73;
+  text-decoration: line-through;
+}
+
+.steps button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9a978f;
+}
+
+.steps input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  outline: none;
+  text-decoration: inherit;
+}
+
+.back {
+  margin: 4px 8px 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(245, 241, 234, 0.05);
+  color: #c9c5bc;
+  font-size: 14px;
+}
+
+.back p {
+  margin: 0;
+}
+
+.back b {
+  color: #f5f1ea;
+}
+
+.back li {
+  padding: 3px 0;
+  color: #9a978f;
+  font-size: 13px;
+}
+
+.lists .back ul {
+  margin: 6px 0 2px;
+}
+
+.back button {
+  margin-top: 8px;
 }
 
 .links {
@@ -474,6 +612,30 @@
 
 .phone :is(.fields label, .details p, .more, .lists h3) {
   font-size: 14px;
+}
+
+.phone .typed > div,
+.phone .steps input {
+  font-size: 16px;
+}
+
+.phone .fields [data-wide] {
+  grid-column: span 2;
+}
+
+.phone :is(.later, .back) button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+
+.phone .steps :is(button, input) {
+  height: 44px;
+}
+
+.phone .steps button {
+  width: 40px;
 }
 
 .phone .links {

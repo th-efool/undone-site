@@ -1,4 +1,5 @@
 import type { UnifiedTask } from '@/src/client/repositories/tasksStorageAdapter';
+import { readRepeat } from '@/packages/notes-board/src/NotesTiles/when';
 import { dateOf, fromStored, lengthOf, startOf } from './taskTime';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -42,6 +43,14 @@ function fold(line: string): string {
   return [...out, row].join('\r\n ');
 }
 
+/** Only what comes back on set days: a calendar cannot know when something was finished. */
+function rule(task: UnifiedTask): string[] {
+  const repeat = task.repeat ? readRepeat(task.repeat) : null;
+  if (!repeat || repeat.after) return [];
+  const days = repeat.days.map((n) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][n]).join(',');
+  return [`RRULE:FREQ=${{ day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY' }[repeat.unit]}${repeat.n > 1 ? `;INTERVAL=${repeat.n}` : ''}${days ? `;BYDAY=${days}` : ''}`];
+}
+
 /** A file every calendar opens. The same task always has the same id, so opening it twice does not double it. */
 export function toIcs(tasks: readonly UnifiedTask[], now = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
@@ -49,7 +58,7 @@ export function toIcs(tasks: readonly UnifiedTask[], now = new Date()): string {
     const { start, end, timed } = span(task);
     const at = (name: string, date: Date) => (timed ? `${name}:${local(date)}` : `${name};VALUE=DATE:${day(date)}`);
     return [
-      'BEGIN:VEVENT', `UID:${task.id.replace(/[^\w-]/g, '-')}@undone`, `DTSTAMP:${stamp}`, at('DTSTART', start), at('DTEND', end), `SUMMARY:${escape(task.title)}`,
+      'BEGIN:VEVENT', `UID:${task.id.replace(/[^\w-]/g, '-')}@undone`, `DTSTAMP:${stamp}`, at('DTSTART', start), at('DTEND', end), `SUMMARY:${escape(task.title)}`, ...rule(task),
       ...(timed ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(task.title)}`, 'TRIGGER:-PT10M', 'END:VALARM'] : []),
       'END:VEVENT',
     ];

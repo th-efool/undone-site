@@ -5,17 +5,39 @@
 import type { CanvasObject, CanvasStore, Op } from '@undone/canvas/core';
 import { download, groupsToMarkdown, inkSvg, mathHtml, printPage, toHtml, toPicture, withMaths, type Box } from './exporting';
 import { icon, type IconName } from './icons';
+import { arrowAt, curveBetween, through, type Link } from './links';
 import { sumBefore } from './maths';
-import { clean, escapeHtml as esc, fromMarkdown, inline, isTitle, linesOf, markedLines, toDom } from './richtext';
-import { cellValue, isNumber, readTable, sortRows, toCsv } from './sheet';
-import { cardsIn, daysUntil, isDue, remember, type Grade, type StudyCard } from './study';
-import { HUES, HUE_NAMES, INK, readTile, textOn, tileTitle, tileWords, writeTile, type Side, type Tile } from './tile';
-import { dueIn, stamp, stampAll } from './when';
+import { cardMore, cardTitle, withTitle, writeCard, type CardMore } from './cards';
+import { findSource, readDoi } from './cite';
+import { colourCode } from './code';
+import { drawLine, MARKER_COLOURS, movePath, PEN_COLOURS, PEN_NAMES, straighten, toPath, touches, writeLine, type Pen, type Point } from './pen';
+import { chartSvg, plotSvg, readPlot } from './plot';
+import { clean, escapeHtml as esc, foldLines, fromMarkdown, PAGE_LINK, inline, isTitle, linesOf, markedLines, toDom } from './richtext';
+import { cellValue, FOOT, footValue, isNumber, readTable, sortRows, toCsv, type Head } from './sheet';
+import { keepSettings, readSettings, type Settings } from './settings';
+import { cardsIn, daysUntil, isDue, remember, sameAnswer, today, turned, type Grade, type Memory, type StudyCard } from './study';
+import { HUES, HUE_NAMES, INK, readTile, textOn, tileTitle, tileWords, writeTile, type Side, type Spot as Part, type Tile } from './tile';
+import { dueIn, lengthLabel, nextDay, readTask, stamp, stampAll } from './when';
 
 /** A task on the page that has a day, for the app's own task list. */
-export interface PageTask { title: string; year: number; month: number; day: number; time: string | null; minutes: number | null; done: boolean }
+export interface PageTask { title: string; year: number; month: number; day: number; time: string | null; minutes: number | null; repeat?: string; done: boolean }
 /** Another page that Find may look in. */
-export interface OtherPage { id: string; name: string; tiles: Tile[] }
+export interface OtherPage {
+  id: string;
+  name: string;
+  tiles: Tile[];
+  /** In the same notebook. */
+  near?: boolean;
+  picture?: (tile: Tile) => string;
+}
+export interface PageName {
+  id: string;
+  name: string;
+  /** Can be linked to, but notes cannot be put on it: a board, or a lesson's drawing. */
+  fixed?: boolean;
+}
+
+export interface PdfPage { n: number; image: Blob; ar: number; said: NonNullable<Tile['said']> }
 
 export interface TilesOptions {
   store: CanvasStore;
@@ -23,14 +45,35 @@ export interface TilesOptions {
   name: () => string;
   readOnly?: boolean;
   onTasks?: (tasks: PageTask[]) => void;
+  /** Starts the app's timer for a task written here. */
+  focusOn?: (title: string, minutes: number | null) => void;
   /** Reads the words in a picture, on this device. */
   readPicture?: (dataUrl: string) => Promise<string>;
+  /** Where the words in a picture stand, as parts of its width and height. */
+  findWords?: (dataUrl: string) => Promise<[number, number, number, number][]>;
+  /** The pages of a PDF as pictures with their words, one by one. */
+  readPdf?: (file: Blob, most: number, onPage: (page: PdfPage) => Promise<void>) => Promise<number>;
   otherPages?: () => Promise<OtherPage[]>;
-  openPage?: (id: string) => void;
+  /** Keeps how cards on another page were remembered. */
+  remember?: (page: string, how: Record<string, Record<string, Memory>>) => Promise<void>;
+  /** The day these notes are studied for, as `YYYY-MM-DD`. */
+  examOn?: () => string | null;
+  openPage?: (id: string, tile?: string) => void;
+  /** The names of the other pages, for `[[`. */
+  pages?: () => PageName[];
+  newPage?: (name: string) => Promise<string>;
+  /** Puts notes on another page, under what is there. */
+  send?: (page: string, objects: CanvasObject[]) => Promise<void>;
+  /** The address of this page, or of one note on it. */
+  address?: (tile?: string) => string;
+  /** Letting other people read this page. `on` when somebody already can. */
+  share?: () => { on: boolean; open: () => void } | null;
+  /** The note a link pointed at, once. */
+  goTo?: () => string | null;
   /** A place in the app's own bar for Find, Export and the rest. Without one they float on the page. */
   toolbar?: HTMLElement | null;
 }
-export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean>) => void }
+export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean | string>) => void; refreshTools: () => void }
 
 type Live = HTMLElement;
 interface MenuItem { icon?: IconName; label: string; hint?: string; danger?: boolean; words?: string; swatch?: number; more?: () => Menu; run: () => void }
@@ -51,19 +94,28 @@ function chip(text: string): string {
   return due ? `${rich(text.replace(due.raw, '').replace(/\s+/g, ' ').trim())} <span class="ut-due${due.late ? ' late' : ''}">${esc(due.label)}</span>` : rich(text);
 }
 
+/** A card: its first line, and small marks for what is inside. */
+function cardFace(card: string): string {
+  const { steps, notes } = cardMore(card);
+  const inside = `${steps.length ? `<span class="ut-in">${icon('tasks', 13)}${steps.filter((s) => s.done).length}/${steps.length}</span>` : ''}${notes ? `<span class="ut-in" title="Has notes">${icon('text', 13)}</span>` : ''}`;
+  return chip(cardTitle(card)) + inside;
+}
+
 const PAGE = `
-<div class="ut-stage" data-el="stage"><div class="ut-world" data-el="world"></div></div><svg class="ut-inkl" data-el="ink"></svg>
+<div class="ut-stage" data-el="stage"><div class="ut-world" data-el="world"><svg class="ut-links" data-el="links" width="1" height="1"></svg><div class="ut-from" data-el="from"></div></div></div><svg class="ut-inkl" data-el="ink"></svg>
 <div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
 <div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button></div>
 <div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
-<div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-fly ut-card" data-el="fly"></div>
-<div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
+<div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><button class="ut-dotl" data-el="dot" aria-label="Drag to another note to link them" title="Drag to link"></button><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
+<div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-find2" data-el="more"></div><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
 <div class="ut-over ut-read" data-el="read"><button class="ut-x" aria-label="Close">${icon('close')}</button><div class="ut-page" data-el="page"></div></div>
+<div class="ut-over ut-sheet" data-el="sheet"><section data-el="paper" role="dialog" aria-label="Card"></section></div>
+<button class="ut-pill ut-quote" data-el="quote">Make a note of it</button>
 <div class="ut-over ut-study" data-el="study"><button class="ut-x" aria-label="Close">${icon('close')}</button><section data-el="card"></section></div>
 <div class="ut-mx" data-el="mx"><div><input data-el="mi" placeholder="Type it like x^2/2" aria-label="Formula" autocomplete="off" spellcheck="false"><button class="done">Done</button></div><div class="ut-mk" data-el="mk"></div></div>
-<div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
+<div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-peek" data-el="peek"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
 
 export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandle {
   const { store, readOnly = false } = options;
@@ -104,13 +156,26 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /** The element being typed in, if any. */
   let live: Live | null = null;
   let captionFor: string | null = null;
+  const settings: Settings = readSettings();
+  /** Answers and gaps are covered, on the page itself. */
+  let testing = false;
+  /** The picture whose parts are being covered. */
+  let covering: string | null = null;
+  /** The other pages, once something asked for them. */
+  let others: OtherPage[] | null = null;
   let reading: string | null = null;
   let cell: { id: string; r: number; c: number } | null = null;
-  let drawing: { strokes: [number, number][][] } | null = null;
+  let drawing: { strokes: { points: Point[]; pen: Pen }[] } | null = null;
+  let pen: Pen = { colour: 0, width: 4, marker: false };
+  let rubber = false;
+  /** A pen has touched the screen, so a finger or palm moves the page. */
+  let penSeen = false;
+  /** The picture that is being cut to size. */
+  let cropping: string | null = null;
   let mathsAt: { span: HTMLElement; doc: HTMLElement; update: () => void } | null = null;
   let applying = false;
   /** Ticks from the app's task list that came while somebody was typing. */
-  let waiting: ReadonlyMap<string, boolean> | null = null;
+  let waiting: ReadonlyMap<string, boolean | string> | null = null;
   const get = (id: string) => items.find((i) => i.id === id);
   const only = () => (selected.size === 1 ? get([...selected][0]) : undefined);
   const picture = (tile: Tile) => (tile.f ? (store.getDoc().assets[tile.f]?.dataUrl ?? '') : '');
@@ -212,19 +277,123 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     tile.tone = allowed.find((tone) => !used.includes(tone)) ?? allowed[0];
   }
 
+  /* ---------- links to other pages ---------- */
+  const pageNames = () => options.pages?.() ?? [];
+  /** A link always says what the page is called now. */
+  const withPages = (html: string) => (html.includes('undone:page/') ? html.replace(/<a href="undone:page\/([\w-]+)(#[\w-]+)?">([^<]*)<\/a>/g, (_, id: string, tile: string | undefined, words: string) => {
+    const page = pageNames().find((one) => one.id === id);
+    return `<a href="undone:page/${id}${tile ?? ''}" class="ut-to${page || !options.pages ? '' : ' gone'}">${page && !tile ? esc(page.name) : words}</a>`;
+  }) : html);
+  /** Follows a link in a note. */
+  function follow_(link: HTMLAnchorElement) {
+    const page = (link.getAttribute('href') ?? '').match(PAGE_LINK);
+    if (!page) return void window.open(link.href, '_blank', 'noopener');
+    if (page[1] === options.noteId) return page[2] && get(page[2]) ? jump([get(page[2])!]) : undefined;
+    if (options.pages && !pageNames().some((one) => one.id === page[1])) return toast('That page is gone');
+    options.openPage?.(page[1], page[2]);
+  }
+  /** `[[` finds a page, or makes one. */
+  function pageMenu(wanted: string, put: (id: string, name: string) => void): Menu {
+    const say = wanted.trim();
+    const found = pageNames().filter((one) => one.name.toLowerCase().includes(say.toLowerCase())).slice(0, 7);
+    return [
+      ...found.map((one): MenuItem => ({ icon: 'page', label: one.name, run: () => put(one.id, one.name) })),
+      ...(say && options.newPage && !found.some((one) => one.name.toLowerCase() === say.toLowerCase()) ? [{ icon: 'plus' as const, label: `New page “${say}”`, run: () => {
+        void options.newPage!(say).then((id) => put(id, say)).catch(() => toast('That page could not be made'));
+      } }] : []),
+    ];
+  }
+  async function sendTo(list: Tile[], page: PageName | null, move: boolean) {
+    try {
+      const name = page?.name ?? (tileTitle(inOrder(list)[0][0]).slice(0, 80) || 'Untitled Note');
+      const id = page?.id ?? await options.newPage!(name);
+      const objects = list.map(written);
+      const assets = Object.fromEntries(list.flatMap((i) => (i.f && store.getDoc().assets[i.f] ? [[i.f, store.getDoc().assets[i.f]]] : [])));
+      await options.send!(id, objects.map((object) => (object.type === 'media' ? { ...object, meta: { ...object.meta, asset: assets[object.assetId] } } : object)));
+      others = null;
+      if (move) {
+        // Only what is still here goes, and only once it is safe over there.
+        for (const one of list) if (get(one.id)) pull(get(one.id)!);
+        items = items.filter((i) => !list.some((one) => one.id === i.id));
+        selected.clear();
+        commit();
+      }
+      toast(`${move ? 'Moved' : 'Copied'} to ${name}`, { label: 'Open it', run: () => options.openPage?.(id) });
+    } catch {
+      toast('That did not work. Nothing was moved');
+    }
+  }
+  const toPages = (list: () => Tile[], move: boolean): Menu => [
+    ...(options.newPage ? [{ icon: 'plus' as const, label: 'A page of its own', run: () => void sendTo(list(), null, move) }, '-' as const] : []),
+    ...pageNames().filter((one) => !one.fixed).slice(0, 12).map((one): MenuItem => ({ icon: 'page', label: one.name, run: () => void sendTo(list(), one, move) })),
+  ];
+  async function copyAddress(tile?: string) {
+    try {
+      await navigator.clipboard.writeText(options.address!(tile));
+      toast('Link copied');
+    } catch {
+      toast('This browser did not allow copying');
+    }
+  }
+  /** An address of this very app, as a link between pages. */
+  function ownAddress(text: string): { id: string; tile?: string } | null {
+    if (!options.address) return null;
+    try {
+      const [mine_, url] = [new URL(options.address()), new URL(text)];
+      const id = url.searchParams.get('note');
+      return url.origin === mine_.origin && url.pathname === mine_.pathname && id && /^[\w-]+$/.test(id) ? { id, tile: url.searchParams.get('at')?.match(/^[\w-]+$/)?.[0] } : null;
+    } catch {
+      return null;
+    }
+  }
+  const pageAnchor = (id: string, name: string, tile?: string) => `<a href="undone:page/${id}${tile ? `#${tile}` : ''}">${esc(name)}</a>`;
+  /** The pages that point here, under everything. */
+  let pointing: PageName[] = [];
+  function drawPointing() {
+    at.from.style.display = pointing.length && items.length ? 'flex' : 'none';
+    if (!pointing.length || !items.length) return;
+    const b = around(items);
+    Object.assign(at.from.style, { left: `${b.x}px`, top: `${b.y + b.h + 36}px` });
+    const html = `<span>Linked from</span>${pointing.map((one) => `<button data-page="${esc(one.id)}">${esc(one.name)}</button>`).join('')}`;
+    if (at.from.innerHTML !== html) at.from.innerHTML = html;
+  }
+  const loadOthers = async () => {
+    others ??= (await options.otherPages?.().catch(() => null)) ?? null;
+    const here = `undone:page/${options.noteId}`;
+    pointing = (others ?? []).filter((page) => page.tiles.some((i) => i.html?.includes(`${here}"`) || i.html?.includes(`${here}#`))).map(({ id, name }) => ({ id, name }));
+    if (!off.signal.aborted) drawPointing();
+  };
+
   /* ---------- drawing ---------- */
+  /** Everything there is to recall, under a cover that a press takes off. */
+  function covered(html: string): string {
+    const dom = toDom(html);
+    dom.querySelectorAll('mark:not(.hot, .ask)').forEach((mark) => mark.classList.add('ut-cov'));
+    dom.querySelectorAll('div, li').forEach((line) => {
+      if (line.querySelector('div, li')) return;
+      const text = [...line.childNodes].find((node): node is Text => node.nodeType === Node.TEXT_NODE && /::/.test((node as Text).data));
+      if (!text || !line.textContent!.split('::')[1]?.trim()) return;
+      const rest = text.splitText(text.data.indexOf('::') + 2);
+      const cover = document.createElement('span');
+      cover.className = 'ut-cov';
+      rest.before(cover);
+      while (cover.nextSibling) cover.append(cover.nextSibling);
+    });
+    return dom.innerHTML;
+  }
+  const masks = (tile: Tile) => (tile.cover ?? []).map(([x, y, w, h], n) => `<div class="ut-mask" data-mask="${n}" style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%"></div>`).join('');
   function body(tile: Tile): string {
     const strip = () => `<div class="ut-strip ut-fld" data-f="title" data-ph="Name it">${esc(tile.title)}</div>`;
     switch (tile.k) {
       case 'text': {
-        const html = withMaths(tile.html || '<div><br></div>').replace(/@\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?: \d{1,2}(?::\d\d)?[ap]m)?(?: \d+h(?:\d+m)?| \d+m)?/g, '<span class="ut-due">$&</span>');
+        const html = withPages(withMaths(foldLines((testing ? covered(tile.html ?? '') : tile.html) || '<div><br></div>').replace(/<div><code>([^<]*)<\/code><\/div>/g, (_, line: string) => `<div><code>${colourCode(toDom(line).textContent ?? '')}</code></div>`))).replace(/@\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?: \d{1,2}(?::\d\d)?[ap]m)?(?: \d+h(?:\d+m)?| \d+m)?/g, '<span class="ut-due">$&</span>');
         return `<div class="ut-doc${isTitle(linesOf(tile.html ?? '')[0] ?? '') ? ' titled' : ''}" data-ph="Write, or press / for more">${html}</div>`;
       }
       case 'image':
       case 'draw': {
         const height = tile.w / tile.ar!;
         const drawn = tile.ink?.length ? inkSvg(tile.ink, `0 0 ${tile.iw} ${tile.iw! / tile.ar!}`, tile.k === 'draw' ? 4 : (4 * tile.iw!) / tile.w) : '';
-        return `<div class="ut-pic" style="height:${height}px${tile.k === 'draw' ? ';background:var(--bg)' : ''}">${tile.k === 'image' ? `<img src="${esc(picture(tile))}" alt="${esc(tile.cap)}">` : ''}${drawn}</div>${tile.cap || captionFor === tile.id ? `<div class="ut-cap ut-fld" data-f="cap" data-ph="Say what it is">${rich(tile.cap ?? '')}</div>` : ''}`;
+        return `<div class="ut-pic" style="height:${height}px${tile.k === 'draw' ? ';background:var(--bg)' : ''}">${tile.k === 'image' ? `<img src="${esc(picture(tile))}" alt="${esc(tile.cap)}">` : ''}${drawn}${masks(tile)}</div>${tile.cap || captionFor === tile.id ? `<div class="ut-cap ut-fld" data-f="cap" data-ph="Say what it is">${rich(tile.cap ?? '')}</div>` : ''}`;
       }
       case 'link':
         return `<div class="ut-linkb"><b class="ut-fld" data-f="cap">${esc(tile.cap)}</b><span>${esc(tile.host)}</span></div>`;
@@ -232,14 +401,28 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         return `<div class="ut-linkb"><b class="ut-fld" data-f="cap">${esc(tile.cap)}</b><span>${esc(tile.name)}, ${tile.size! > 1e6 ? `${(tile.size! / 1e6).toFixed(1)} MB` : `${Math.ceil(tile.size! / 1e3)} KB`}</span></div>`;
       case 'table': {
         const rows = tile.rows!;
+        const drawn = tile.chart && chartSvg(rows, 420);
+        if (drawn) return `${strip()}<div class="ut-chart">${drawn}</div>`;
+        const heads = tile.heads ?? [];
         const numeric = rows[0].map((_, x) => {
           const values = rows.slice(1).map((__, y) => cellValue(rows, y + 1, x)).filter(Boolean);
           return values.length > 0 && values.every(isNumber);
         });
-        return `${strip()}<div class="ut-tw"><table>${rows.map((row, y) => `<tr>${row.map((raw, x) => `<td class="ut-fld${numeric[x] ? ' n' : ''}" data-r="${y}" data-c="${x}"${raw[0] === '=' ? ` title="${esc(raw)}"` : ''}>${rich(cellValue(rows, y, x))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+        const wide = (x: number) => (heads[x]?.w ? ` style="min-width:${heads[x].w}px;width:${heads[x].w}px;max-width:${heads[x].w}px"` : '');
+        const shownRow = (y: number) => !y || !tile.only || cellValue(rows, y, tile.only.c).trim() === tile.only.v;
+        const only_ = tile.only && !readOnly ? `<button class="ut-only" data-act="showAll">Only ${esc(tile.only.v || 'empty')} ${icon('close', 13)}</button>` : '';
+        const foot = heads.some((one) => one.foot) ? `<tr class="foot">${rows[0].map((_, x) => `<td${numeric[x] ? ' class="n"' : ''}${wide(x)}>${heads[x]?.foot ? `<small>${FOOT[heads[x].foot!]}</small> ${esc(footValue(rows, x, heads[x]))}` : ''}</td>`).join('')}</tr>` : '';
+        return `${strip()}${only_}<div class="ut-tw"><table>${rows.map((row, y) => (shownRow(y) ? `<tr>${row.map((raw, x) => {
+          const ticks = y > 0 && heads[x]?.kind === 'tick';
+          return `<td class="ut-fld${numeric[x] || heads[x]?.kind === 'number' ? ' n' : ''}${ticks ? ` tk${raw.trim() ? ' yes' : ''}` : ''}"${wide(x)} data-r="${y}" data-c="${x}"${raw[0] === '=' ? ` title="${esc(raw)}"` : ''}>${ticks ? '<i></i>' : heads[x]?.kind === 'choice' && y && raw.trim() ? `<span class="ut-pick">${rich(raw)}</span>` : rich(cellValue(rows, y, x))}</td>`;
+        }).join('')}</tr>` : '')).join('')}${foot}</table></div>`;
       }
+      case 'plot':
+        return `<div class="ut-plot">${plotSvg(tile.plot!, Math.round(tile.w), Math.round(tile.w * 0.62))}</div><div class="ut-formula ut-fld" data-f="plot" data-ph="x^2">${mathHtml(tileTitle(tile))}</div>${Object.entries(tile.plot!.v).map(([name, n]) => `<label class="ut-slide"><span>${esc(name)} = <b>${n}</b></span><input type="range" min="-10" max="10" step="0.1" value="${n}" data-letter="${esc(name)}" aria-label="${esc(name)}"${readOnly ? ' disabled' : ''}></label>`).join('')}`;
+      case 'area':
+        return '';
       case 'board':
-        return `${strip()}<div class="ut-cols">${tile.cols!.map((col, x) => `<div class="ut-col${x && x === tile.cols!.length - 1 ? ' last' : ''}" data-col="${x}"><div class="ut-ct ut-fld" data-ct="${x}" data-ph="Column">${esc(col.n)}</div><div class="ut-cards">${col.cards.map((card, n) => `<div class="ut-card ut-fld" data-col="${x}" data-n="${n}">${chip(card)}</div>`).join('')}</div>${readOnly ? '' : `<button class="ut-add" data-add="${x}">+ Add</button>`}</div>`).join('')}</div>`;
+        return `${strip()}<div class="ut-cols">${tile.cols!.map((col, x) => `<div class="ut-col${x && x === tile.cols!.length - 1 ? ' last' : ''}"${col.hue === undefined ? '' : ` style="background:${HUES[col.hue][2]};color:${INK}"`} data-col="${x}">${col.max ? `<span class="ut-max${col.cards.length > col.max ? ' over' : ''}">${col.cards.length}/${col.max}</span>` : ''}<div class="ut-ct ut-fld" data-ct="${x}" data-ph="Column">${esc(col.n)}</div><div class="ut-cards">${col.cards.map((card, n) => `<div class="ut-card ut-fld" data-col="${x}" data-n="${n}">${cardFace(card)}</div>`).join('')}</div>${readOnly ? '' : `<button class="ut-add" data-add="${x}">+ Add</button>`}</div>`).join('')}</div>`;
     }
   }
   function paint(el: HTMLElement, tile: Tile) {
@@ -262,11 +445,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}`;
       paint(el, tile);
       el.style.width = tile.k === 'table' || tile.k === 'board' ? 'max-content' : `${tile.w}px`;
-      const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.cols, tile.ink, tile.w, tile.f, captionFor === tile.id, Boolean(picture(tile))]);
+      const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.heads, tile.only, tile.chart, tile.plot, tile.cols, tile.ink, tile.w, tile.f, tile.cover, testing, captionFor === tile.id, Boolean(picture(tile))]);
       if (drawnAs.get(tile.id) !== key && !(live && el.contains(live))) {
         drawnAs.set(tile.id, key);
         fitted.delete(tile.id);
         el.innerHTML = `${body(tile)}<div class="ut-poster"></div>`;
+        if (tile.k === 'text' && (tile.html!.match(/<div><code>/g)?.length ?? 0) > 1) el.insertAdjacentHTML('beforeend', `<button class="ut-copy" data-act="copyCode" aria-label="Copy the code" title="Copy the code">${icon('copy', 15)}</button>`);
         const long = el.querySelector('.ut-doc,.ut-tw');
         if (long && long.scrollHeight > long.clientHeight + 4) long.insertAdjacentHTML('afterend', '<button class="ut-more" data-act="open">Read it all</button>');
       }
@@ -277,8 +461,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       for (const map of [tileEls, drawnAs, fitted, boxes] as Map<string, unknown>[]) map.delete(id);
       selected.delete(id);
     }
+    at.stage.classList.toggle('testing', testing);
     at.hello.style.display = items.length || readOnly ? 'none' : 'flex';
     at.zoom.style.display = items.length ? 'flex' : 'none';
+    const one = only();
+    const kin = one && !live ? related(one) : [];
+    at.world.classList.toggle('linked', kin.length > 0);
+    const clear = new Set(one && kin.length ? [...group(one), ...kin] : []);
+    tileEls.forEach((el, id) => el.classList.toggle('kin', clear.has(get(id)!)));
     layout();
     showView();
     tools();
@@ -377,6 +567,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       }
     }
     at.world.insertAdjacentHTML('beforeend', fillets);
+    drawLinks();
+    drawPointing();
   }
 
   /** When something grows, whatever it would cover moves away: down, or whichever of these sides is nearest. */
@@ -475,7 +667,17 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
     if (far()) fitPosters();
     at.world.classList.toggle('far', far());
+    const lost = items.length > 0 && !items.some((i) => { const b = boxes.get(i.id); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
+    at.lost.style.display = lost && W() ? 'flex' : 'none';
+    at.snip.style.display = 'none';
     bar();
+    linkBar();
+  }
+  /** Goes somewhere far off, and offers the way back. */
+  function jump(list: Tile[]) {
+    const was = { ...view };
+    show(list);
+    toast('', { label: 'Back to where I was', run: () => glide(was.x, was.y, was.z) });
   }
   function zoomAt(x: number, y: number, by: number) {
     const z = Math.min(2.5, Math.max(0.08, view.z * by));
@@ -523,6 +725,124 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (dx || dy) glide(view.x + dx, view.y + dy, view.z);
   }
 
+  /* ---------- links between notes that are not joined ---------- */
+  /** The link that is picked, as `from|to`. */
+  let pickedLink: string | null = null;
+  /** The note waiting for the other end of a link. */
+  let linking: Tile[] | null = null;
+  const linkOf = (key: string | null): { from: Tile; to: Tile; link: Link } | null => {
+    const [a, b] = (key ?? '|').split('|').map(get);
+    const link = a?.links?.find((one) => one.to === b?.id);
+    return a && b && link ? { from: a, to: b, link } : null;
+  };
+  const related = (tile: Tile) => items.filter((i) => i !== tile && (tile.links?.some((one) => one.to === i.id) || i.links?.some((one) => one.to === tile.id)));
+  const lineOf = (a: Tile, b: Tile) => curveBetween(boxes.get(a.id)!, boxes.get(b.id)!, [...new Set([...group(a), ...group(b)])].filter((i) => i !== a && i !== b).map((i) => boxes.get(i.id)!));
+  function drawLinks() {
+    let out = '';
+    for (const tile of items) for (const link of tile.links ?? []) {
+      const other = get(link.to);
+      if (!other || group(tile).includes(other)) continue; // Joined already says it.
+      const key = `${tile.id}|${other.id}`;
+      const line = lineOf(tile, other);
+      const arrows = (link.dir ? arrowAt(line.to, line.toSide) : '') + (link.dir === 2 ? arrowAt(line.from, line.fromSide) : '');
+      out += `<g data-link="${key}" class="${pickedLink === key ? 'on' : ''}"><path class="hit" d="${line.d}" fill="none" stroke="transparent" stroke-width="${Math.min(60, 16 / view.z)}"/><path d="${line.d}${arrows}" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${link.label ? `<text x="${line.mid[0]}" y="${line.mid[1] + 5}" text-anchor="middle">${esc(link.label)}</text>` : ''}</g>`;
+    }
+    at.links.innerHTML = out;
+  }
+  function addLink_(a: Tile, b: Tile) {
+    if (a === b || a.links?.some((one) => one.to === b.id) || b.links?.some((one) => one.to === a.id)) return;
+    a.links = [...(a.links ?? []), { to: b.id }];
+    commit();
+  }
+  function cutLink(key: string | null) {
+    const found = linkOf(key);
+    pickedLink = null;
+    at.snip.style.display = 'none';
+    if (!found) return linkBar();
+    found.from.links = found.from.links!.filter((one) => one !== found.link);
+    if (!found.from.links.length) delete found.from.links;
+    commit();
+  }
+  /** Arrow, name, other end and scissors, in the middle of the line that is picked. */
+  function linkBar() {
+    const found = linkOf(pickedLink);
+    if (!found || readOnly || live || reading || group(found.from).includes(found.to)) {
+      at.lbar.style.display = 'none';
+      return;
+    }
+    const button = (what: string, name: IconName, label: string) => `<button data-line="${what}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
+    at.lbar.innerHTML = button('dir', found.link.dir === 2 ? 'both' : found.link.dir ? 'arrow' : 'line', found.link.dir === 2 ? 'Arrows both ways' : found.link.dir ? 'Arrow one way' : 'No arrow') + button('label', 'text', 'Name this link') + button('go', 'go', 'Go to the other end') + button('cut', 'cut', 'Remove this link');
+    at.lbar.style.display = 'flex';
+    const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+    at.lbar.style.left = `${Math.max(8, Math.min(W() - at.lbar.offsetWidth - 8, x - at.lbar.offsetWidth / 2))}px`;
+    at.lbar.style.top = `${Math.max(58, Math.min(H() - 110, y + (found.link.label ? 18 : 12)))}px`;
+  }
+  function lineAct(what: string) {
+    const found = linkOf(pickedLink);
+    if (!found) return;
+    if (what === 'cut') return cutLink(pickedLink);
+    if (what === 'label') return nameLink(pickedLink!);
+    if (what === 'dir') {
+      found.link.dir = (((found.link.dir ?? 0) + 1) % 3) as Link['dir'];
+      if (!found.link.dir) delete found.link.dir;
+      return commit();
+    }
+    // The end that is further from the middle of the screen is the other one.
+    const off_ = (tile: Tile) => { const b = boxes.get(tile.id)!; const [x, y] = toScreen(b.x + b.w / 2, b.y + b.h / 2); return Math.hypot(x - W() / 2, y - H() / 2); };
+    const end = off_(found.to) > off_(found.from) ? found.to : found.from;
+    selected = new Set([end.id]);
+    pickedLink = null;
+    render();
+    jump([end]);
+  }
+  function nameLink(key: string) {
+    const found = linkOf(key);
+    if (!found) return;
+    const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+    const box = root.getBoundingClientRect();
+    at.lbar.style.display = 'none';
+    ask(new DOMRect(box.left + x - 180, box.top + y - 10, 360, 20), 'because, leads to, example of…', found.link.label ?? '', (words) => {
+      if (words) found.link.label = words.slice(0, 80);
+      else delete found.link.label;
+      pickedLink = null;
+      commit();
+    });
+  }
+  function startLinking(from: Tile[]) {
+    linking = from;
+    at.stage.classList.add('linking');
+    toast(coarse ? 'Tap the note to link to' : 'Click the note to link to', { label: 'Cancel', run: stopLinking });
+  }
+  function stopLinking() {
+    linking = null;
+    at.stage.classList.remove('linking');
+    hideToast();
+  }
+  /** Pulls a line out of a note: onto another one, or onto the page for a new one. */
+  function dragLink(e: PointerEvent, from: Tile) {
+    let over: Tile | undefined;
+    let moved = false;
+    follow(e, (p) => {
+      moved = true;
+      const [x, y] = toWorld(...local(p));
+      over = items.find((i) => i !== from && overlaps({ x, y, w: 1, h: 1 }, boxes.get(i.id)!));
+      const start = boxes.get(from.id)!;
+      const line = over ? lineOf(get(from.id)!, over) : through([start.x + start.w, start.y], [1, 0], [x, y], [-1, 0]);
+      at.ink.innerHTML = `<g transform="translate(${view.x} ${view.y}) scale(${view.z})"><path d="${line.d}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/></g>`;
+      tileEls.forEach((el, id) => el.classList.toggle('target', id === over?.id));
+    }, (p) => {
+      at.ink.innerHTML = '';
+      tileEls.forEach((el) => el.classList.remove('target'));
+      const start = get(from.id);
+      if (!start || p.type !== 'pointerup') return;
+      if (!moved) return startLinking([start]);
+      if (over) return addLink_(start, over);
+      const [x, y] = toWorld(...local(p));
+      const made = newText('', { at: [Math.round((x - 20) / 8) * 8, Math.round((y - 20) / 8) * 8], hue: start.hue });
+      start.links = [...(start.links ?? []), { to: made.id }];
+    });
+  }
+
   /* ---------- making things ---------- */
   let mouse: [number, number] = [W() / 2, H() / 3];
   let last: { id: string; t: number } | null = null;
@@ -531,7 +851,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const clock = () => Math.max(Date.now(), ...items.map((i) => i.at + 1));
   /** The next thing made is joined here: a menu, a paste or a drop pointed at an edge. */
   let joinNext: Spot | null = null;
-  function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; pasted?: boolean; caption?: boolean; spot?: Spot } = {}): Tile {
+  function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; pasted?: boolean; caption?: boolean; spot?: Spot; hue?: number } = {}): Tile {
     const tile: Tile = { id: uid(), x: 0, y: 0, w: 300, hue: fields.hue ?? 0, tone: 1, p: null, at: clock(), ...fields };
     if (!tile.p && fields.hue === undefined) {
       tile.hue = hue;
@@ -570,7 +890,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const withDates = (html: string) => html.replace(/(^|>)([^<]+)/g, (_, before: string, text: string) => before + stampAll(text));
   function newText(html = '', how: Parameters<typeof make>[1] & { join?: { to: Tile; side: Side }; done?: boolean } = {}): Tile {
     const joined = how.join ? { p: { id: how.join.to.id, s: how.join.side, o: 0 }, hue: how.join.to.hue } : {};
-    const tile = make({ k: 'text', html: withDates(html), w: linesOf(html).join('').length > 220 ? 440 : 300, ...joined }, how);
+    const tile = make({ k: 'text', html: withDates(html), w: linesOf(html).join('').length > 220 ? 440 : 300, ...(how.hue !== undefined && { hue: how.hue }), ...joined }, how);
     if (how.done) commit();
     else editDoc(tile);
     return tile;
@@ -647,6 +967,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!file.type.startsWith('image/')) {
         const tile = make({ k: 'file', f, name: file.name || 'File', cap: bare || 'File', size: file.size, mime: file.type }, { pasted: true });
         commit();
+        if (file.type === 'application/pdf' && options.readPdf) toast('Write on its pages?', { label: 'Lay them out', run: () => void layPages(tile.id) });
         return tile;
       }
       const w = Math.round(Math.max(200, Math.min(400, 460 * ar)) / 8) * 8;
@@ -663,10 +984,116 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       }
     }
   }
+  /** The pages of a document side by side, joined, under the file they came from. */
+  async function layPages(id: string) {
+    const file = get(id);
+    if (!file || !options.readPdf) return;
+    const [across, most, w] = [W() < 600 ? 1 : 4, 60, 360];
+    let first: string | null = null;
+    let before = id;
+    let step: 'push' | 'merge' = 'push';
+    toast('Laying out the pages…');
+    try {
+      const blob = await (await fetch(picture(file))).blob();
+      const all = await options.readPdf(blob, most, async ({ n, image, ar, said }) => {
+        const dataUrl = await readFile(image);
+        if (off.signal.aborted || !get(before)) throw new Error('stopped');
+        const f = uid();
+        applying = true;
+        store.apply([{ op: 'putAsset', asset: { id: f, mime: image.type, dataUrl } }], { history: 'skip' });
+        applying = false;
+        const row = (n - 1) % across === 0;
+        const to: string = row ? (first ?? id) : before;
+        const tile: Tile = { id: uid(), k: 'image', x: 0, y: 0, w, iw: w, ar, f, cap: '', page: n, said, ocr: said.map((line) => line[4]).join('\n'), hue: file.hue, tone: n % 2, p: { id: to, s: row ? 'b' : 'r', o: 0 }, at: clock() };
+        items.push(tile);
+        commit(step);
+        step = 'merge';
+        if (row) first = tile.id;
+        before = tile.id;
+      });
+      const now = get(id);
+      if (!now) return;
+      makeRoom(now);
+      commit('merge');
+      show(group(now));
+      toast(all > most ? `The first ${most} of ${all} pages` : `${all} page${all === 1 ? '' : 's'}. Draw writes on them`, true);
+    } catch {
+      applying = false;
+      if (!off.signal.aborted) toast('This document could not be opened');
+    }
+  }
+  /** The same picture turned, cut or cleaned, with what was drawn on it and covered kept in place. */
+  async function remake(tile: Tile, how: { turn?: boolean; cut?: Part; clear?: boolean }) {
+    const image = new Image();
+    image.src = picture(tile);
+    try {
+      await image.decode();
+    } catch {
+      return toast('This picture is not on this device');
+    }
+    const [x, y, w, h] = how.cut ?? [0, 0, 1, 1];
+    const [pw, ph] = [Math.max(1, Math.round(image.naturalWidth * w)), Math.max(1, Math.round(image.naturalHeight * h))];
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = how.turn ? [ph, pw] : [pw, ph];
+    const c = canvas.getContext('2d', { willReadFrequently: how.clear })!;
+    if (how.turn) {
+      c.translate(ph, 0);
+      c.rotate(Math.PI / 2);
+    }
+    c.drawImage(image, x * image.naturalWidth, y * image.naturalHeight, pw, ph, 0, 0, pw, ph);
+    if (how.clear) {
+      // The light on the board, seen very blurred, is divided out: what is left is the writing.
+      const small = document.createElement('canvas');
+      [small.width, small.height] = [24, Math.max(4, Math.round((24 * ph) / pw))];
+      const s = small.getContext('2d')!;
+      s.drawImage(canvas, 0, 0, small.width, small.height);
+      const light = document.createElement('canvas');
+      [light.width, light.height] = [pw, ph];
+      const l = light.getContext('2d')!;
+      l.imageSmoothingQuality = 'high';
+      l.drawImage(small, 0, 0, pw, ph);
+      const [ink, glow] = [c.getImageData(0, 0, pw, ph), l.getImageData(0, 0, pw, ph).data];
+      for (let n = 0; n < glow.length; n += 4) for (let k = 0; k < 3; k += 1) {
+        const v = ink.data[n + k] / Math.max(40, glow[n + k]);
+        ink.data[n + k] = v > 0.9 ? 255 : Math.max(0, ((v - 0.25) / 0.65) * 255);
+      }
+      c.putImageData(ink, 0, 0);
+    }
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
+    const now = get(tile.id);
+    if (!blob || !now) return;
+    const dataUrl = await readFile(blob);
+    const f = uid();
+    applying = true;
+    store.apply([{ op: 'putAsset', asset: { id: f, mime: blob.type, dataUrl } }], { history: 'skip' });
+    applying = false;
+    const [iw, ih] = [now.iw!, now.iw! / now.ar!];
+    if (now.ink) now.ink = now.ink.map((line) => movePath(line, (a, b) => (how.turn ? [ih - b, a] : [a - x * iw, b - y * ih])));
+    const part = <T extends readonly unknown[]>(all: T[] | undefined): T[] | undefined => {
+      const kept = (all as unknown as [number, number, number, number, ...unknown[]][] | undefined)?.flatMap(([a, b, bw, bh, ...rest]) => {
+        if (how.turn) return [[1 - b - bh, a, bh, bw, ...rest]];
+        const [x0, y0, x1, y1] = [Math.max(0, (a - x) / w), Math.max(0, (b - y) / h), Math.min(1, (a + bw - x) / w), Math.min(1, (b + bh - y) / h)];
+        return x1 > x0 && y1 > y0 ? [[x0, y0, x1 - x0, y1 - y0, ...rest]] : [];
+      });
+      return kept?.length ? (kept as unknown as T[]) : undefined;
+    };
+    now.cover = part(now.cover);
+    now.said = how.turn ? undefined : part(now.said);
+    if (!now.cover) delete now.cover;
+    if (!now.said) delete now.said;
+    now.f = f;
+    now.iw = how.turn ? ih : iw * w;
+    now.ar = canvas.width / canvas.height;
+    now.w = Math.max(160, Math.round(now.w * w));
+    changed(now);
+    toast(how.turn ? 'Turned' : how.clear ? 'Cleaned up' : 'Cut to size', true);
+  }
   async function addFiles(files: File[]) {
     for (const file of files) await addFile(file, files.length > 1 ? { caption: file.name.replace(/\.\w+$/, '') } : {});
   }
   function addLink(address: string): Tile {
+    const own_ = ownAddress(address);
+    if (own_) return newText(`<div>${pageAnchor(own_.id, pageNames().find((one) => one.id === own_.id)?.name ?? 'A page', own_.tile)}</div>`, { pasted: true, done: true });
     const url = new URL(address);
     const host = url.host.replace('www.', '');
     let name = url.pathname.split('/').filter(Boolean).pop() ?? '';
@@ -676,6 +1103,16 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     name = name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ');
     const tile = make({ k: 'link', url: url.href, host, cap: name ? name[0].toUpperCase() + name.slice(1) : host }, { pasted: true });
     commit();
+    // The address of a paper says nothing, so its title is looked up.
+    if (host === 'doi.org' && readDoi(url.href)) {
+      const was = tile.cap;
+      void findSource(url.href).then((found) => {
+        const now = get(tile.id);
+        if (!found || !now || now.cap !== was || off.signal.aborted) return;
+        now.cap = found.title;
+        commit('merge');
+      }).catch(() => undefined);
+    }
     return tile;
   }
   function pasteOnPage(data: DataTransfer, e: Event, here?: [number, number]) {
@@ -705,7 +1142,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const ids = new Map(list.map((i) => [i.id, uid()]));
     const copies = list.filter((i) => !i.f || store.getDoc().assets[i.f]).map((i): Tile => ({
       ...structuredClone(i), id: ids.get(i.id)!, x: i.x + dx, y: i.y + dy, at: clock(), p: i.p && ids.has(i.p.id) ? { ...i.p, id: ids.get(i.p.id)! } : null,
+      links: i.links?.flatMap((one) => (ids.has(one.to) ? [{ ...one, to: ids.get(one.to)! }] : [])),
     }));
+    copies.forEach((i) => { if (!i.links?.length) delete i.links; });
     if (!copies.length) return;
     items.push(...copies);
     selected = new Set(copies.map((i) => i.id));
@@ -837,14 +1276,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       const b = boxes.get(i.id)!;
       return !skip?.has(i.id) && px > b.x - reach && px < b.x + b.w + reach && py > b.y - reach && py < b.y + b.h + reach;
     });
+    let best: { pair: [Tile, Tile]; d: number } | null = null;
     for (const a of close) for (const b of close) {
       const seam = a !== b && rootOf(a) === rootOf(b) ? touching(a, b) : null;
       if (!seam || (seam.s !== 'r' && seam.s !== 'b')) continue;
-      const { B, level, from, length } = shared([a, b]);
+      const { A, B, level, from, length } = shared([a, b]);
       const along = level ? py : px;
-      if (Math.abs(level ? px - B.x : py - B.y) < reach && along > from && along < from + length) return [a, b];
+      const d = Math.abs(level ? px - B.x : py - B.y);
+      // In a small note the middle stays free for the note itself.
+      const most = Math.min(reach, Math.max(7 / view.z, 0.35 * Math.min(level ? A.w : A.h, level ? B.w : B.h)));
+      if (d < most && d < (best?.d ?? Infinity) && along > from && along < from + length) best = { pair: [a, b], d };
     }
-    return null;
+    return best?.pair ?? null;
   }
   /** Where on this edge a new note would go: level with the pointer, on the nearest stretch nobody uses. */
   function dockAt(to: Tile, s: Side, px: number, py: number): Dock {
@@ -874,14 +1317,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     else o = Math.round(o / 8) * 8;
     return { to, s, o, w, box: { x: s === 'r' ? b.x + b.w : s === 'l' ? b.x - w : b.x + o, y: s === 'b' ? b.y + b.h : s === 't' ? b.y - 64 : b.y + o, w, h: 64 } };
   }
-  function hintAt(e: { clientX: number; clientY: number; target: EventTarget | null }, touch = false): Hint | null {
-    if (readOnly || drawing || live || reading || far() || menuItems.length) return null;
+  function hintAt(e: { clientX: number; clientY: number; target: EventTarget | null }, touch = false, near = touch): Hint | null {
+    if (readOnly || drawing || testing || covering || cropping || live || reading || far() || menuItems.length) return null;
     const t = e.target as Element | null;
     // The resize handle and the scissors lie over seams, which still count.
-    const over = t && (at.size.contains(t) || at.seam.contains(t));
+    const over = t && (at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t));
     if (!over && (!t?.closest?.('.ut-stage') || t.closest('button'))) return null;
     const [px, py] = toWorld(...local(e));
-    const seam = seamAt(px, py, (touch ? 14 : 7) / view.z);
+    const seam = seamAt(px, py, (touch ? 20 : near ? 30 : 7) / view.z);
     if (seam) {
       const { B, level } = shared(seam);
       return { x: level ? B.x : px, y: level ? py : B.y, cut: seam };
@@ -891,7 +1334,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     for (const to of items) {
       const b = boxes.get(to.id)!;
       const sides: [Side, number][] = py >= b.y && py <= b.y + b.h ? [['r', px - b.x - b.w], ['l', b.x - px]] : px >= b.x && px <= b.x + b.w ? [['b', py - b.y - b.h], ['t', b.y - py]] : [];
-      for (const [s, d] of sides) if (d >= 0 && d < (best?.d ?? 26 / view.z)) best = { to, s, d };
+      for (const [s, d] of sides) if (d >= 0 && d < (best?.d ?? (near ? 56 : 26) / view.z)) best = { to, s, d };
     }
     return best && { x: px, y: py, ...dockAt(best.to, best.s, px, py) };
   }
@@ -936,7 +1379,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return;
     }
     if (hinted && 'to' in hinted) hint(null);
-    hintTimer = window.setTimeout(() => hint(next), 140);
+    hintTimer = window.setTimeout(() => hint(next), 90);
   }
   /** Makes these two hang on each other, and says which one is the child. */
   function bond(a: Tile, b: Tile): Tile {
@@ -1029,16 +1472,17 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     show(list);
     toast('Joined into one shape', true);
   }
-  function tidy() {
+  function tidy(some: Tile[] = items) {
     const shapes: { top: Tile; b: Box }[] = [];
     const seen = new Set<Tile>();
-    for (const tile of items) {
+    for (const tile of some) {
       if (seen.has(tile)) continue;
       const shape = group(tile);
       shape.forEach((i) => seen.add(i));
-      shapes.push({ top: rootOf(tile), b: around(shape) });
+      if (!shape.some((i) => i.lock)) shapes.push({ top: rootOf(tile), b: around(shape) });
     }
     if (!shapes.length) return;
+    const [left, top_] = some === items ? [0, 0] : [Math.min(...shapes.map((s) => s.b.x)), Math.min(...shapes.map((s) => s.b.y))];
     const gap = 40;
     shapes.sort((a, b) => Math.round((a.b.y - b.b.y) / 200) || a.b.x - b.b.x);
     const wide = Math.max(...shapes.map((s) => s.b.w), Math.sqrt(shapes.reduce((sum, s) => sum + (s.b.w + gap) * (s.b.h + gap), 0) * 1.7));
@@ -1056,11 +1500,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         if (!best || y < best.y || (y === best.y && x < best.x)) best = { x, y };
       }
       placed.push({ ...best!, w: b.w, h: b.h });
-      top.x += best!.x - b.x;
-      top.y += best!.y - b.y;
+      top.x += left + best!.x - b.x;
+      top.y += top_ + best!.y - b.y;
+    }
+    if (some !== items) {
+      layout();
+      makeRoom(shapes[0].top);
     }
     commit();
-    show(items);
+    show(some);
     toast('Tidied. Nothing was unjoined', true);
   }
 
@@ -1081,7 +1529,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const tile = own(el)!;
     const d = el.dataset;
     if (far() && !el.closest('.ut-over')) show([tile]);
-    el.textContent = d.n !== undefined ? tile.cols![+d.col!].cards[+d.n] : d.r !== undefined ? tile.rows![+d.r][+d.c!] : d.ct !== undefined ? tile.cols![+d.ct].n : (tile[d.f as 'cap' | 'title'] ?? '');
+    el.textContent = d.n !== undefined ? cardTitle(tile.cols![+d.col!].cards[+d.n]) : d.r !== undefined ? tile.rows![+d.r][+d.c!] : d.ct !== undefined ? tile.cols![+d.ct].n : d.f === 'plot' ? tile.plot!.f : (tile[d.f as 'cap' | 'title'] ?? '');
     try {
       el.contentEditable = 'plaintext-only';
     } catch {
@@ -1091,6 +1539,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (d.r !== undefined) cell = { id: tile.id, r: +d.r, c: +d.c! };
     caret(el, all);
     bar();
+    offerCell(tile, el);
   }
   /** Keeps what is typed so far, without disturbing the typing. One pause after another is still one step to undo. */
   let typingTimer = 0;
@@ -1106,7 +1555,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       const text = live.innerText.replace(/[\u00a0\u200b]/g, ' ').trim();
       if (!text) return;
       const d = live.dataset;
-      if (d.n !== undefined) tile.cols![+d.col!].cards[+d.n] = text;
+      if (d.f === 'plot') return;
+      if (d.n !== undefined) tile.cols![+d.col!].cards[+d.n] = withTitle(tile.cols![+d.col!].cards[+d.n] ?? '', text);
       else if (d.r !== undefined) tile.rows![+d.r][+d.c!] = text;
       else if (d.ct !== undefined) tile.cols![+d.ct].n = text;
       else tile[d.f as 'cap' | 'title'] = text;
@@ -1132,9 +1582,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const text = stampAll(el.innerText.replace(/[\u00a0\u200b]/g, ' ').trim());
     if (d.n !== undefined) {
       const { cards } = tile.cols![+d.col!];
-      if (text) cards[+d.n] = text;
-      else cards.splice(+d.n, 1);
-    } else if (d.r !== undefined) tile.rows![+d.r][+d.c!] = text;
+      const inside = (cards[+d.n] ?? '').includes('\n');
+      if (text) cards[+d.n] = withTitle(cards[+d.n] ?? '', text);
+      else if (!inside) cards.splice(+d.n, 1);
+    } else if (d.r !== undefined) {
+      const kind = +d.r ? tile.heads?.[+d.c!]?.kind : undefined;
+      const day = kind === 'date' && readTask(text).date;
+      tile.rows![+d.r][+d.c!] = day ? stamp({ date: day, time: null, minutes: null }).slice(1) : kind === 'tick' ? (text && !/^(no|0|-)$/i.test(text) ? 'x' : '') : text;
+    } else if (d.f === 'plot') {
+      const next = readPlot(text, tile.plot);
+      if (next) tile.plot = next;
+      else if (text) toast('That formula could not be drawn. Try one with x, like x^2 + b');
+    }
     else if (d.ct !== undefined) tile.cols![+d.ct].n = text;
     else tile[d.f as 'cap' | 'title'] = text;
     if (d.f === 'cap') captionFor = null;
@@ -1152,6 +1611,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!el || readOnly) return;
     if (far() && !el.closest('.ut-over')) show([tile]);
     el.closest('.ut-tile')?.querySelector('.ut-more')?.remove();
+    el.querySelectorAll('.ut-hid').forEach((line) => line.classList.remove('ut-hid')); // All of it can be edited.
     selected = new Set([tile.id]);
     tileEls.forEach((other, id) => other.classList.toggle('sel', id === tile.id));
     el.contentEditable = 'true';
@@ -1160,7 +1620,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     caret(el);
     grow();
   }
-  const LINE_MARK = /^(?:[-*+]|(?:- )?\[[ x]?\]|#{1,6}|\d+[.)]|>)[\s\u00a0]+\S/i;
+  const LINE_MARK = /^(?:[-*+]|(?:- )?\[[ x]?\]|#{1,6}|\d+[.)]|>)[ \t\u00a0]+\S/i;
   /** Dictation and autocomplete put in whole phrases, which the rules for single letters never see. */
   function settleMarkdown(html: string): string {
     if (!/\*\*|==|~~|`|\]\(|__|\b_|_\b|>\s*(?:[-*+]|\[[ x]?\]|#{1,6}|\d+[.)]|&gt;)\s/i.test(html)) return html;
@@ -1258,12 +1718,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
 
   /* ---------- text style: only when words are selected ---------- */
-  type Style = 'heading' | 'bold' | 'italic' | 'strike' | 'mark' | 'code' | 'list' | 'numbers' | 'tasks' | 'quote' | 'line' | 'maths' | 'link';
+  type Style = 'hot' | 'ask' | 'card' | 'plain' | 'box' | 'block' | 'heading' | 'bold' | 'italic' | 'strike' | 'mark' | 'code' | 'list' | 'numbers' | 'tasks' | 'quote' | 'line' | 'maths' | 'link';
   const STYLES: (readonly [Style, string] | '-')[] = [
-    ['heading', 'Heading  # '], ['bold', 'Bold  Ctrl B'], ['italic', 'Italic  Ctrl I'], ['strike', 'Strike  ~~text~~'], ['mark', 'Highlight  ==text=='], ['code', 'Code  `text`'], '-',
+    ['heading', 'Heading  # '], ['bold', 'Bold  Ctrl B'], ['italic', 'Italic  Ctrl I'], ['strike', 'Strike  ~~text~~'], ['mark', 'Highlight, and hide it when studying  ==text=='], ['hot', 'Important  ==!text=='], ['ask', 'Ask about this  ==?text=='], ['card', 'Make a study card'], ['code', 'Code  `text`'], '-',
     ['list', 'List  - '], ['tasks', 'Tasks  [] '], '-', ['link', 'Link  Ctrl K'], ['maths', 'Maths  $x^2$'],
   ];
-  at.fmt.innerHTML = STYLES.map((s) => (s === '-' ? '<hr>' : `<button data-style="${s[0]}" aria-label="${s[1].split('  ')[0]}" title="${s[1]}">${icon(s[0], 17)}</button>`)).join('');
+  const STYLE_ICONS: Partial<Record<Style, string>> = { hot: '<i class="ut-ink hot"></i>', ask: '<i class="ut-ink ask"></i>', card: icon('cards', 17) };
+  at.fmt.innerHTML = STYLES.map((s) => (s === '-' ? '<hr>' : `<button data-style="${s[0]}" aria-label="${s[1].split('  ')[0]}" title="${s[1]}">${STYLE_ICONS[s[0]] ?? icon(s[0] as IconName, 17)}</button>`)).join('');
   const blockAt = (): Element | null => {
     let node = getSelection()?.anchorNode ?? null;
     while (node && node.nodeType !== Node.ELEMENT_NODE) node = node.parentNode;
@@ -1275,18 +1736,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     while (node!.parentNode !== live) node = node!.parentNode;
     return node as HTMLElement;
   };
-  function wrap(tag: 'mark' | 'code') {
+  function wrap(tag: 'mark' | 'code', name = '') {
     const selection = getSelection()!;
     if (!selection.rangeCount || selection.isCollapsed) return;
     const inside = blockAt()?.closest(tag);
-    if (inside && live?.contains(inside)) return inside.replaceWith(...inside.childNodes);
+    if (inside && live?.contains(inside)) {
+      if (inside.className !== name) return void (inside.className = name);
+      return inside.replaceWith(...inside.childNodes);
+    }
     const range = selection.getRangeAt(0);
     const el = document.createElement(tag);
+    if (name) el.className = name;
     el.append(...range.extractContents().childNodes);
     // Pieces of several lines cannot sit inside one highlight.
     if (el.querySelector('div,li,h1,h2,h3,ul,ol')) {
       el.querySelectorAll('div,li,h1,h2,h3').forEach((line) => {
         const one = document.createElement(tag);
+        if (name) one.className = name;
         one.append(...line.childNodes);
         line.append(one);
       });
@@ -1311,6 +1777,38 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (kind === 'bold' || kind === 'italic') document.execCommand(kind);
     if (kind === 'strike') document.execCommand('strikeThrough');
     if (kind === 'mark' || kind === 'code') wrap(kind);
+    if (kind === 'hot' || kind === 'ask') wrap('mark', kind);
+    if (kind === 'card') {
+      const words = getSelection()!.toString().replace(/\s+/g, ' ').trim();
+      const line = lineAt();
+      if (!line || !words) return;
+      const next = document.createElement('div');
+      next.textContent = `${words} ::\u00a0`;
+      line.after(next);
+      getSelection()!.collapse(next.firstChild, next.textContent.length);
+    }
+    if (kind === 'plain') {
+      const li = blockAt()?.closest('li');
+      if (li && live.contains(li)) document.execCommand(li.closest('ol') ? 'insertOrderedList' : 'insertUnorderedList');
+      else document.execCommand('formatBlock', false, 'div');
+    }
+    if (kind === 'box') {
+      const line = lineAt();
+      const box = document.createElement('blockquote');
+      box.className = 'box';
+      if (line) setBlock(box, line);
+    }
+    if (kind === 'block') {
+      const line = lineAt();
+      if (line) {
+        const code = document.createElement('code');
+        code.textContent = line.textContent || '\u200b';
+        const next = document.createElement('div');
+        next.append(code);
+        line.replaceWith(next);
+        getSelection()!.collapse(code.firstChild, code.textContent!.length);
+      }
+    }
     if (kind === 'heading') document.execCommand('formatBlock', false, blockAt()?.closest('h1,h2,h3') ? 'div' : 'h2');
     if (kind === 'quote') document.execCommand('formatBlock', false, blockAt()?.closest('blockquote') ? 'div' : 'blockquote');
     if (kind === 'numbers') document.execCommand('insertOrderedList');
@@ -1356,6 +1854,42 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (/^(https?:\/\/|mailto:)/i.test(address)) document.execCommand('createLink', false, address);
     });
   }
+  /** The words that can stand in this cell, offered as soon as it is opened. */
+  function offerCell(tile: Tile, el: HTMLElement) {
+    const d = el.dataset;
+    if (tile.k !== 'table' || d.r === undefined || d.r === '0') return;
+    const kind = tile.heads?.[+d.c!]?.kind;
+    if (kind !== 'choice' && kind !== 'date') return;
+    const put = (words_: string) => {
+      if (live !== el) return;
+      el.textContent = words_.replace(/^@/, '');
+      stopTyping();
+    };
+    const box = inPage(el.getBoundingClientRect());
+    const values = [...new Set(tile.rows!.slice(1).map((row) => row[+d.c!].trim()).filter(Boolean))].slice(0, 8);
+    const menu: Menu = kind === 'date' ? dayMenu(put).filter((_, n) => n < 2 || n > 6) : values.map((value) => ({ label: value, run: () => put(value) }));
+    if (menu.length) openMenu(menu, { x: box.x, y: box.y + box.h + 4, above: box.y - 4 }, true);
+  }
+  function askSource() {
+    const doc = live!;
+    const selection = getSelection()!;
+    const range = selection.getRangeAt(0).cloneRange();
+    const rect = range.getBoundingClientRect();
+    ask(rect.width || rect.height ? rect : doc.getBoundingClientRect(), 'DOI of a paper, or ISBN of a book', '', (value) => {
+      if (!value.trim()) return;
+      toast('Looking it up…');
+      void findSource(value).then((found) => {
+        if (!found) return toast('Nothing was found under that number');
+        hideToast();
+        const html = `${esc(found.line)} <a href="${esc(found.url)}">${esc(found.url.replace(/^https:\/\//, ''))}</a>`;
+        if (live !== doc) return void newText(`<div>${html}</div>`, { done: true });
+        doc.focus();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand('insertHTML', false, html);
+      }).catch(() => toast('That needs a connection. Try again in a moment'));
+    });
+  }
   let pressing = false;
   function showStyles() {
     const selection = getSelection();
@@ -1369,7 +1903,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const here = blockAt();
     const state: Partial<Record<Style, boolean>> = {
       bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), strike: document.queryCommandState('strikeThrough'),
-      heading: Boolean(here?.closest('h1,h2,h3')), mark: Boolean(here?.closest('mark')), code: Boolean(here?.closest('code')), link: Boolean(here?.closest('a')),
+      heading: Boolean(here?.closest('h1,h2,h3')), mark: Boolean(here?.closest('mark:not(.hot, .ask)')), hot: Boolean(here?.closest('mark.hot')), ask: Boolean(here?.closest('mark.ask')), code: Boolean(here?.closest('code')), link: Boolean(here?.closest('a')),
       tasks: Boolean(here?.closest('ul.tasks')), list: Boolean(here?.closest('ul:not(.tasks)')),
     };
     at.fmt.querySelectorAll<HTMLElement>('[data-style]').forEach((b) => b.classList.toggle('on', Boolean(state[b.dataset.style as Style])));
@@ -1377,6 +1911,43 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   listen(document, 'selectionchange', showStyles);
   listen(document, 'pointerdown', () => { pressing = true; }, { capture: true });
   for (const type of ['pointerup', 'pointercancel']) listen(document, type, () => { pressing = false; setTimeout(showStyles); }, { capture: true });
+
+  /** What was typed just before it was turned into something, so Backspace can give it back. */
+  let auto: { el: Live; before: string; path: number[]; at: number; mark: number; after: string } | null = null;
+  function beforeAuto(text: Text, caretAt: number, mark: number) {
+    const path: number[] = [];
+    for (let node: Node = text; node !== live; node = node.parentNode!) path.unshift([...node.parentNode!.childNodes].indexOf(node as ChildNode));
+    auto = { el: live!, before: live!.innerHTML, path, at: caretAt, mark, after: '' };
+  }
+  function giveBack(): boolean {
+    if (!auto || auto.el !== live || live.innerHTML !== auto.after || !getSelection()!.isCollapsed) return false;
+    const { before, path, at: caretAt, mark } = auto;
+    auto = null;
+    live.innerHTML = before;
+    let node: Node = live;
+    for (const n of path) node = node.childNodes[n];
+    // An invisible letter inside the mark keeps it from being read as one again.
+    if (mark >= 0) (node as Text).insertData(mark + 1, '\ufeff');
+    getSelection()!.collapse(node, caretAt + (mark >= 0 ? 1 : 0));
+    grow();
+    return true;
+  }
+  const SIGNS_TYPED: Record<string, string> = { '->': '→', '<-': '←', '=>': '⇒', '--': '–', '...': '…' };
+  const EMOJI: Record<string, string> = { smile: '🙂', happy: '😄', sad: '🙁', think: '🤔', wow: '😮', heart: '❤️', star: '⭐', fire: '🔥', idea: '💡', check: '✅', cross: '❌', warning: '⚠️', question: '❓', book: '📖', books: '📚', pencil: '✏️', pin: '📌', clock: '⏰', calendar: '📅', rocket: '🚀', party: '🎉', thumbsup: '👍', thumbsdown: '👎', eyes: '👀', brain: '🧠', test: '🧪', atom: '⚛️', dna: '🧬', earth: '🌍', leaf: '🌿', bug: '🐛', key: '🔑', lock: '🔒', link: '🔗', music: '🎵', coffee: '☕', target: '🎯', chart: '📈', money: '💰', wave: '👋' };
+  /** Arrows, dashes and :names: as they are typed. */
+  function applySigns(text: Text, before: string): boolean {
+    const sign = before.match(/(?:^|[\s\u00a0])(->|<-|=>|--|\.\.\.)[ \u00a0]$/);
+    const named = before.match(/(?:^|[\s\u00a0]):([a-z]{3,10}):$/);
+    const made = sign ? SIGNS_TYPED[sign[1]] : named ? EMOJI[named[1]] : undefined;
+    if (!made) return false;
+    const length = sign ? sign[1].length : named![1].length + 2;
+    const from = before.length - length - (sign ? 1 : 0);
+    beforeAuto(text, before.length, from);
+    text.replaceData(from, length, made);
+    getSelection()!.collapse(text, before.length - length + made.length);
+    auto!.after = live!.innerHTML;
+    return true;
+  }
 
   /** Applies every mark on the line up to the caret, however many letters came in since the last look. */
   function applyMarks(): boolean {
@@ -1389,6 +1960,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!lineRule(text, before) && !inlineRule(text, before)) break;
       any = true;
     }
+    if (any && auto) auto.after = live!.innerHTML;
     return any;
   }
   /** Markdown as it is typed, sums, and the "/" and "@" menus. */
@@ -1406,9 +1978,30 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         text.insertData(before.length, ` ${answer}`);
         return selection!.collapse(text, before.length + String(answer).length + 1);
       }
-      if (applyMarks()) return;
+      if (applyMarks() || applySigns(text, before)) return;
     }
     const call = before.match(isDoc(el) ? /(?:^|[\s\u00a0])([/@])([\w ]{0,14})$/ : /(?:^|[\s\u00a0])(@)([\w ]{0,14})$/);
+    const wanting = isDoc(el) && options.pages ? before.match(/\[\[([^\[\]]{0,60})$/) : null;
+    if (wanting) {
+      const list_ = pageMenu(wanting[1], (id, name) => {
+        if (!text.isConnected || text.data.slice(wanting.index!, wanting.index! + wanting[0].length) !== wanting[0]) return;
+        const rest_ = text.splitText(wanting.index!);
+        const tail = rest_.data.slice(wanting[0].length).replace(/^\]\]/, '');
+        rest_.data = `\u00a0${tail.replace(/^\s/, '')}`;
+        const holder = document.createElement('template');
+        holder.innerHTML = withPages(pageAnchor(id, name));
+        rest_.before(holder.content);
+        selection!.collapse(rest_, 1);
+        grow();
+        el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      });
+      if (!list_.length) return closeTyped();
+      const range = document.createRange();
+      range.setStart(text, wanting.index!);
+      range.setEnd(text, wanting.index! + 2);
+      const box = inPage(range.getBoundingClientRect());
+      return openMenu(list_, { x: box.x, y: box.y + box.h + 6, above: box.y - 6 }, true);
+    }
     if (!call || (el.dataset.r !== undefined && call[1] === '@')) return closeTyped();
     const start = before.length - call[2].length - 1;
     const cut = () => {
@@ -1455,16 +2048,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   function lineRule(text: Text, before: string): boolean {
     const typed = before.replace(/^\u200b+/, '');
     const rule = /^(---|\*\*\*|___)$/.test(typed) && text.data.replace(/\u200b/g, '') === typed;
-    const mark = typed.match(/^(-|\*|\+|\[ ?\]|\[x\]|\d{1,3}[.)]|#{1,6}|>)[ \u00a0]/i)?.[0] ?? (rule ? typed : null);
+    const mark = typed.match(/^(-|\*|\+|\[ ?\]|\[x\]|\d{1,3}[.)]|#{1,6}|>|!)[ \u00a0]/i)?.[0] ?? (rule ? typed : null);
     if (!mark) return false;
     const gone = before.length - typed.length + mark.length;
     const caretAt = before.length - gone;
+    const auto_ = () => beforeAuto(text, before.length, before.length - typed.length);
     const li = text.parentElement!.closest('li');
     let line = lineAt();
     if (li && live!.contains(li)) {
       // In a list only a box means something: it turns the line into a task.
       const list = li.parentElement!;
       if (mark[0] !== '[' || list.classList.contains('tasks') || !atStart(text, li)) return false;
+      auto_();
       text.deleteData(0, gone);
       const tasks = document.createElement('ul');
       tasks.className = 'tasks';
@@ -1484,6 +2079,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!line || !/^(DIV|P|H[1-3]|BLOCKQUOTE)$/.test(line.tagName)) return false;
     const start = atStart(text, line);
     if (!start || (start === true && !/^(DIV|P)$/.test(line.tagName))) return false;
+    auto_();
     if (start !== true) line = ownLine(line, start);
     text.deleteData(0, gone);
     if (rule) {
@@ -1492,7 +2088,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return true;
     }
     const sign = /\d/.test(mark) ? '1' : mark[0];
-    const el = document.createElement(sign === '#' ? `h${Math.min(3, mark.trim().length)}` : sign === '1' ? 'ol' : sign === '>' ? 'blockquote' : 'ul');
+    const el = document.createElement(sign === '#' ? `h${Math.min(3, mark.trim().length)}` : sign === '1' ? 'ol' : sign === '>' || sign === '!' ? 'blockquote' : 'ul');
+    if (sign === '!') el.className = 'box';
     if (sign === '1' && parseInt(mark, 10) > 1) el.setAttribute('start', String(parseInt(mark, 10)));
     if (sign === '[') el.className = 'tasks';
     const keep = text.data.length > 0;
@@ -1506,7 +2103,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const INLINE_MARKS = [
     /\*\*\*(?=[^\s*])[^*]+(?<=\S)\*\*\*/, /(?<!\*)\*\*(?=[^\s*])[^*]+(?<=\S)\*\*/, /(?<![\w*])\*(?=[^\s*])[^*]+(?<=\S)\*(?!\*)/,
     /(?<![\w_])__(?=[^\s_])[^_]+(?<=\S)__/, /(?<![\w_])_(?=[^\s_])[^_]+(?<=\S)_(?![\w_])/, /~~(?=\S)[^~]+(?<=\S)~~/, /==(?=\S)[^=]+(?<=\S)==/,
-    /`[^`]+`/, /\[[^\]]+\]\((?:https?:\/\/|mailto:)[^\s)]+\)/, /(?<!\d)\$(?=[^\s\d$])[^$]*[^$\s]\$/,
+    /`[^`\ufeff]+`/, /\[[^\]\ufeff]+\]\((?:https?:\/\/|mailto:)[^\s)]+\)/, /(?<!\d)\$(?=[^\s\d$])[^$]*[^$\s]\$/,
   ];
   function inlineRule(text: Text, before: string): boolean {
     let found: RegExpMatchArray | null = null;
@@ -1520,6 +2117,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const made = holder.content.lastChild;
     if (!made || made.nodeType === Node.TEXT_NODE) return false;
     const end = found.index! + found[0].length;
+    beforeAuto(text, before.length, found.index!);
     const after = text.splitText(end);
     text.deleteData(found.index!, found[0].length);
     after.before(made);
@@ -1530,7 +2128,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   function insertMenu(cut: () => void): Menu {
     const tile = live ? own(live) : undefined;
-    const mark = (kind: Style, label: string, hint: string, words = ''): MenuItem => ({ icon: kind, label, hint, words, run: () => { cut(); style(kind); } });
+    const mark = (kind: Extract<Style, IconName>, label: string, hint: string, words = ''): MenuItem => ({ icon: kind, label, hint, words, run: () => { cut(); style(kind); } });
     const joined = (label: string, name: IconName, words: string, run: (to: Tile) => void): MenuItem => ({
       icon: name, label, words, run: () => {
         cut();
@@ -1545,7 +2143,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       { icon: 'day', label: 'Due day', hint: '@', words: 'date time reminder', run: () => { cut(); document.execCommand('insertText', false, '@'); setTimeout(whileTyping); } },
       mark('maths', 'Maths', '$', 'formula equation'),
       { icon: 'cards', label: 'Study card', hint: '::', words: 'flashcard question', run: () => { cut(); document.execCommand('insertText', false, 'Question :: Answer'); } },
-      mark('quote', 'Quote', '>'), mark('line', 'Line', '---', 'divider'),
+      { icon: 'link', label: 'Cite a source', words: 'doi isbn book paper reference', run: () => { cut(); askSource(); } },
+      mark('quote', 'Quote', '>'), { ...mark('quote', 'Box', '!', 'callout note important'), run: () => { cut(); style('box'); } },
+      { ...mark('code', 'Code', '```', 'program'), run: () => { cut(); style('block'); } }, mark('line', 'Line', '---', 'divider'),
+      ...(options.pages ? [{ icon: 'page' as const, label: 'Link to a page', hint: '[[', words: 'wiki note', run: () => { cut(); document.execCommand('insertText', false, '[['); setTimeout(whileTyping); } }] : []),
+      { icon: 'text', label: 'Plain words', words: 'normal text body', run: () => { cut(); style('plain'); } },
+      { icon: 'cut', label: 'Split here', words: 'new note below', run: () => { cut(); splitHere(); } },
       joined('Table', 'table', 'grid', (to) => { const made = newTable(blankTable(), '', get(to?.id ?? '')); into(made, 'td'); }),
       joined('Board', 'board', 'kanban', (to) => { const made = newBoard(get(to?.id ?? '')); into(made, '.ut-strip'); }),
     ];
@@ -1772,7 +2375,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
 
   /* ---------- keys, copy and paste ---------- */
   const mine = (target: EventTarget | null) => target instanceof Node && (root.contains(target) || at.tools.contains(target) || target === document.body);
-  const overlay = () => [at.find, at.read, at.study].find((el) => el.style.display === 'block');
+  const overlay = () => [at.sheet, at.find, at.read, at.study].find((el) => el.style.display === 'block');
   listen(document, 'keydown', (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
     if (!mine(el) || document.querySelector('dialog[open]')) return;
@@ -1807,6 +2410,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (el.tagName === 'INPUT') return;
     const one = only();
     if (ctrl) {
+      if (one && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        return walk(one, e.key);
+      }
       if (key === 'z' && !readOnly) (e.shiftKey ? redo : undo)();
       else if (key === 'y' && !readOnly) redo();
       else if (key === 'a') {
@@ -1823,13 +2430,24 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       else if (list.length) show(list);
       return e.preventDefault();
     }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && pickedLink && !readOnly) {
+      e.preventDefault();
+      return cutLink(pickedLink);
+    }
     if (e.key === 'Escape') {
+      if (linking) return stopLinking();
+      if (pickedLink) {
+        pickedLink = null;
+        return render();
+      }
       if (hinted) return hint(null);
       if (drawing) return endDrawing();
+      if (covering || cropping) return stopCovering();
+      if (testing) return test(false);
       selected.clear();
       return render();
     }
-    if (readOnly || e.altKey) return;
+    if (readOnly || e.altKey || testing || covering || cropping) return;
     if (el.closest?.('button') && (e.key === ' ' || e.key === 'Enter' || e.key === 'Tab')) return;
     const take = () => {
       e.preventDefault();
@@ -1837,7 +2455,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     };
     if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) { take(); return remove([...selected]); }
     if (one && e.key === 'Enter') { take(); return start(one); }
-    if (one && e.key === ' ') { take(); return openFind('', one); }
+    const arrow = ({ ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 't', ArrowDown: 'b' } as Record<string, Side>)[e.key];
+    if (arrow && selected.size) {
+      take();
+      const list = [...selected].map((id) => get(id)!);
+      if (list.some((i) => group(i).some((k) => k.lock))) return;
+      const by = e.shiftKey ? 40 : 8;
+      for (const top of new Set(list.map(rootOf))) {
+        top.x += arrow === 'r' ? by : arrow === 'l' ? -by : 0;
+        top.y += arrow === 'b' ? by : arrow === 't' ? -by : 0;
+      }
+      return commit(e.repeat ? 'merge' : 'push');
+    }
+    if (e.key === ' ') {
+      take();
+      if (!e.repeat) space = { used: false };
+      return at.stage.classList.add('hand');
+    }
     if (one && e.key === 'Tab' && !e.shiftKey) { take(); return void newText('', { join: { to: one, side: 'r' } }); }
     // `/` and `[` are the app's own keys on an empty page.
     if (e.key.length === 1 && !' /['.includes(e.key) && !selected.size && !drawing) {
@@ -1846,6 +2480,60 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       document.execCommand('insertText', false, e.key);
     }
   }, { capture: true });
+  /** The line with the caret trades places with the one before or after it. */
+  function moveLine(up: boolean) {
+    const line = blockAt()?.closest<HTMLElement>('li') ?? lineAt();
+    const other = up ? line?.previousElementSibling : line?.nextElementSibling;
+    if (!line || !live!.contains(line) || !other) return;
+    const { anchorNode, anchorOffset } = getSelection()!;
+    if (up) other.before(line);
+    else other.after(line);
+    getSelection()!.collapse(anchorNode, anchorOffset);
+    line.scrollIntoView({ block: 'nearest' });
+    live!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  }
+  /** Everything after the caret becomes a note of its own, joined below. */
+  function splitHere() {
+    const tile = own(live!)!;
+    const range = getSelection()!.getRangeAt(0).cloneRange();
+    range.collapse(false);
+    range.setEnd(live!, live!.childNodes.length);
+    const holder = document.createElement('div');
+    holder.append(range.extractContents());
+    const rest = clean(holder.innerHTML);
+    if (!linesOf(rest).length) return grow();
+    stopTyping();
+    if (get(tile.id)) newText(rest, { join: { to: tile, side: 'b' } });
+    else newText(rest, { at: [tile.x, tile.y] });
+  }
+  /** Two joined notes become one, the second under the first. */
+  function merge([a, b]: [Tile, Tile]) {
+    a.html = `${a.html}${b.html}`;
+    if (b.sr) a.sr = { ...b.sr, ...a.sr };
+    bond(a, b);
+    if (a.p?.id === b.id) reroot(a);
+    kids(b.id).forEach((i) => { i.p = { id: a.id, s: i.p!.s, o: i.p!.o }; });
+    if (b.p && b.p.id !== a.id) a.p = b.p;
+    const ends = new Map<string, Link>();
+    for (const one of [...(a.links ?? []), ...(b.links ?? [])]) if (one.to !== a.id && one.to !== b.id && !ends.has(one.to)) ends.set(one.to, one);
+    a.links = ends.size ? [...ends.values()] : undefined;
+    if (!a.links) delete a.links;
+    items.forEach((i) => i.links?.forEach((one) => { if (one.to === b.id && i !== a) one.to = a.id; }));
+    items = items.filter((i) => i !== b);
+    selected = new Set([a.id]);
+    dress(a);
+    changed(a);
+  }
+  /** Space held down moves the page; a tap finds what is related. */
+  let space: { used: boolean } | null = null;
+  listen(document, 'keyup', (e: KeyboardEvent) => {
+    if (e.key !== ' ' || !space) return;
+    const { used } = space;
+    space = null;
+    at.stage.classList.remove('hand');
+    const one = only();
+    if (!used && one && !live && !overlay()) openFind('', one);
+  });
   function typingKey(e: KeyboardEvent, el: HTMLElement, ctrl: boolean) {
     const tile = own(el)!;
     if (e.key === 'Escape') {
@@ -1854,6 +2542,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return stopTyping();
     }
     if (isDoc(el)) {
+      if (ctrl && e.shiftKey && e.key === 'Enter' && !el.closest('.ut-over')) {
+        e.preventDefault();
+        return splitHere();
+      }
       if (ctrl && e.key === 'Enter' && !el.closest('.ut-over')) {
         e.preventDefault();
         stopTyping();
@@ -1863,6 +2555,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (ctrl && e.shiftKey && e.key.toLowerCase() === 'h') {
         e.preventDefault();
         return style('mark');
+      }
+      if (e.key === 'Backspace' && giveBack()) return e.preventDefault();
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        return moveLine(e.key === 'ArrowUp');
       }
       const line = lineAt();
       const quiet = line && /^(BLOCKQUOTE|H[1-3])$/.test(line.tagName);
@@ -2007,12 +2704,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!isDoc(el)) return;
     e.preventDefault();
     const html = data.getData('text/html');
-    const pasted = /^(https?:\/\/)\S+$/.test(text.trim()) && !getSelection()!.isCollapsed
+    const own_ = /^https?:\/\/\S+$/.test(text.trim()) ? ownAddress(text.trim()) : null;
+    const pasted = own_ ? pageAnchor(own_.id, getSelection()!.toString() || pageNames().find((one) => one.id === own_.id)?.name || 'A page', own_.tile)
+      : /^(https?:\/\/)\S+$/.test(text.trim()) && !getSelection()!.isCollapsed
       ? null
       : clean(looksMarkdown(text) || !html ? fromMarkdown(text) : html);
     if (pasted === null) document.execCommand('createLink', false, text.trim());
     else document.execCommand('insertHTML', false, withMaths(pasted.replace(/^<div>((?:(?!<div>)[^])*)<\/div>$/, '$1')));
     grow();
+    if (pasted && !own_ && /<(?!\/?div)/.test(pasted)) {
+      const after = el.innerHTML;
+      toast('Pasted', { label: 'Only the words', run: () => {
+        if (live !== el || el.innerHTML !== after) return;
+        document.execCommand('undo');
+        document.execCommand('insertText', false, text);
+        grow();
+      } });
+    }
   });
   for (const type of ['copy', 'cut']) {
     listen(document, type, (e: ClipboardEvent) => {
@@ -2024,6 +2732,28 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       e.clipboardData!.setData('application/x-undone', copied.ours);
       if (type === 'cut' && !readOnly) remove([...selected]);
     });
+  }
+
+  /** To the note that lies that way: a joined one first. */
+  function walk(tile: Tile, key: string) {
+    const a = boxes.get(tile.id)!;
+    const [dx, dy] = key === 'ArrowLeft' ? [-1, 0] : key === 'ArrowRight' ? [1, 0] : key === 'ArrowUp' ? [0, -1] : [0, 1];
+    const near_ = new Set([...beside(tile), ...related(tile)]);
+    let best: { tile: Tile; d: number } | null = null;
+    for (const other of items) {
+      if (other === tile) continue;
+      const b = boxes.get(other.id)!;
+      const [x, y] = [b.x + b.w / 2 - a.x - a.w / 2, b.y + b.h / 2 - a.y - a.h / 2];
+      const ahead = x * dx + y * dy;
+      const aside = Math.abs(x * dy) + Math.abs(y * dx);
+      if (ahead <= 0 || aside > ahead * 2.5) continue;
+      const d = (ahead + aside * 2) * (near_.has(other) ? 0.2 : 1);
+      if (!best || d < best.d) best = { tile: other, d };
+    }
+    if (!best) return;
+    selected = new Set([best.tile.id]);
+    render();
+    bringIn(best.tile);
   }
 
   /* ---------- mouse and touch ---------- */
@@ -2063,8 +2793,22 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return;
     }
     if (at.seam.contains(e.target as Node)) return clearTimeout(hintTimer);
+    const line = (e.target as Element).closest?.<SVGElement>('[data-link]');
+    if (!at.snip.contains(e.target as Node)) at.snip.style.display = 'none';
+    if (line && !e.buttons && !readOnly && !far() && line.dataset.link !== pickedLink) {
+      const found = linkOf(line.dataset.link!)!;
+      const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+      if (Math.hypot(mouse[0] - x, mouse[1] - y) < 34) {
+        at.snip.dataset.key = line.dataset.link;
+        Object.assign(at.snip.style, { display: 'flex', left: `${x}px`, top: `${y}px` });
+      }
+      return aim(null);
+    }
     if (e.buttons) hint(null);
-    else aim(hintAt(e));
+    else {
+      aim(hintAt(e, false, true));
+      showGrips(e);
+    }
   }, { passive: true });
   listen(root, 'pointerleave', () => aim(null));
   let pressedOn: Hint | null = null;
@@ -2073,7 +2817,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let holdFrom = [0, 0];
   let held = false;
   function hold(e: PointerEvent) {
-    if (e.pointerType !== 'touch' || readOnly) return;
+    if (e.pointerType !== 'touch' || readOnly || testing || covering || cropping) return;
     held = false;
     holdFrom = [e.clientX, e.clientY];
     clearTimeout(holdTimer);
@@ -2121,8 +2865,36 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     fingers.set(e.pointerId, local(e));
     clearTimeout(holdTimer);
     if (fingers.size === 2) return pinch();
+    const line = t.closest<SVGElement>('[data-link]');
+    if (linking) {
+      const other = get(t.closest<HTMLElement>('.ut-tile')?.dataset.id ?? '');
+      const from = linking;
+      e.preventDefault();
+      fingers.delete(e.pointerId);
+      stopLinking();
+      if (other) from.forEach((one) => { if (get(one.id)) addLink_(get(one.id)!, other); });
+      return;
+    }
+    if (line && !drawing && !readOnly) {
+      const key = line.dataset.link!;
+      stopTyping();
+      hold(e);
+      return pan(e, () => {
+        selected.clear();
+        pickedLink = key;
+        render();
+      });
+    }
+    pickedLink = null;
+    if (space) {
+      space.used = true;
+      return pan(e);
+    }
     if (drawing) return stroke(e);
-    if (t.closest('button')) return;
+    if (covering || cropping) return dragCover(e);
+    if (t.closest('button, input')) return;
+    const border = borderAt(e);
+    if (border && !readOnly) return dragBorder(e, border);
     hold(e);
     const el = t.closest<HTMLElement>('.ut-tile');
     if (el && !readOnly) dragTile(e, el);
@@ -2149,7 +2921,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => stop.abort(), { signal: stop.signal });
   }
   /** Drag the page to move it, or with Shift to select. */
-  function pan(e: PointerEvent) {
+  function pan(e: PointerEvent, pressed_?: () => void) {
     const a = local(e);
     const from = { ...view };
     const boxed = e.shiftKey;
@@ -2179,6 +2951,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       at.ink.innerHTML = '';
       keepView();
       if (moved) return bar();
+      if (pressed_) return pressed_();
       stopTyping();
       selected.clear();
       render();
@@ -2196,12 +2969,34 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   /** A press on the box of a task ticks it. */
   function tick(e: PointerEvent): boolean {
+    const box_ = (e.target as Element).closest<HTMLElement>('td.tk');
+    if (box_ && !readOnly && box_ !== live) {
+      const tile = own(box_)!;
+      const row = tile.rows![+box_.dataset.r!];
+      row[+box_.dataset.c!] = row[+box_.dataset.c!].trim() ? '' : 'x';
+      stopTyping();
+      changed(tile);
+      return true;
+    }
+    const heading = (e.target as Element).closest<HTMLElement>('.ut-doc > :is(h1, h2, h3)');
+    if (heading && !readOnly && !live?.contains(heading)) {
+      const box = heading.getBoundingClientRect();
+      if (box.right - e.clientX > 34 * (heading.closest('.ut-tile') ? view.z : 1)) return false;
+      e.preventDefault();
+      heading.classList.toggle('shut');
+      const doc = heading.closest<HTMLElement>('.ut-doc')!;
+      const tile = own(doc)!;
+      tile.html = clean(doc.innerHTML);
+      changed(tile);
+      return true;
+    }
     const li = (e.target as Element).closest<HTMLElement>('.tasks li');
     if (!li || readOnly) return false;
     const scale = li.closest('.ut-tile') ? view.z : 1;
     if (e.clientX - li.getBoundingClientRect().left > 30 * scale) return false;
     e.preventDefault();
     li.classList.toggle('done');
+    comeBack(li);
     const doc = li.closest<HTMLElement>('.ut-doc')!;
     if (doc !== live) {
       const tile = own(doc)!;
@@ -2209,6 +3004,122 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       changed(tile);
     }
     return true;
+  }
+  /** Puts another day in a line of a list, where its day stands. */
+  function redate(li: Element, raw: string, words_: string): boolean {
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode as Text;
+      if (!text.data.includes(raw)) continue;
+      text.data = text.data.replace(raw, words_);
+      return true;
+    }
+    return false;
+  }
+  /** A task that repeats is never done: it goes to its next day. */
+  function comeBack(li: Element) {
+    const due = li.classList.contains('done') ? dueIn(li.textContent!) : null;
+    const date = due?.repeat ? nextDay(due.repeat, due.date) : null;
+    if (!due || !date || !redate(li, due.raw, stamp({ ...due, date }))) return;
+    li.classList.remove('done');
+    toast(`Done. Next on ${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`);
+  }
+  const timerItem = (text: string): MenuItem[] => {
+    if (!options.focusOn || !text.trim()) return [];
+    const due = dueIn(text);
+    return [{ icon: 'play', label: 'Start a timer', hint: due?.minutes ? lengthLabel(due.minutes) : undefined, run: () => options.focusOn!(due ? bareTask(text, due.raw) : text.trim(), due?.minutes ?? null) }];
+  };
+  /** The day and the timer of one line in a list. */
+  function taskMenu(li: HTMLElement): Menu {
+    const doc = li.closest<HTMLElement>('.ut-doc')!;
+    const tile = own(doc)!;
+    const words_ = li.textContent!.trim();
+    const due = dueIn(words_);
+    const keep = () => { tile.html = clean(doc.innerHTML); changed(tile); };
+    const put = (day_: string) => {
+      const next = day_ && due ? stamp({ ...due, date: dueIn(day_)!.date }) : day_;
+      if (due) redate(li, due.raw, next);
+      else (li.querySelector('ul, ol') ? li.firstChild! : li.lastChild!).after(` ${next}`);
+      keep();
+    };
+    const again = (repeat: string | undefined) => {
+      const date = due?.date ?? new Date();
+      const next = stamp({ date, time: due?.time ?? null, minutes: due?.minutes ?? null, repeat });
+      if (due) redate(li, due.raw, next);
+      else li.append(` ${next}`);
+      keep();
+    };
+    return [
+      ...timerItem(words_),
+      { icon: 'day', label: due ? 'Another day' : 'Give it a day', run: () => undefined, more: () => [...(due ? [{ icon: 'minus' as const, label: 'No day', run: () => put('') }] : []), ...dayMenu(put).slice(0, -1)] },
+      { icon: 'turn', label: 'Repeat', run: () => undefined, more: () => [
+        ...(due?.repeat ? [{ icon: 'minus' as const, label: 'Only once', run: () => again(undefined) }] : []),
+        ...['every day', 'every weekday', 'every week', 'every 2 weeks', 'every month'].map((repeat): MenuItem => ({ icon: 'turn', label: repeat.replace('every', 'Every'), run: () => again(repeat) })),
+      ] },
+      { icon: 'more', label: 'This note', run: () => undefined, more: () => noteMenu(tile) },
+      '-', { icon: 'bin', label: 'Delete this task', danger: true, run: () => { li.remove(); keep(); toast('Task deleted', true); } },
+    ];
+  }
+  /** A copy of these, exactly where they are. The originals keep their joins to each other. */
+  function copyInPlace(list: Tile[]) {
+    const ids = new Map(list.map((i) => [i.id, uid()]));
+    // What is dragged is let go of by its shape; the copy takes its place there.
+    for (const one of list) {
+      const { x, y } = boxes.get(one.id)!;
+      const copy: Tile = { ...structuredClone(one), id: ids.get(one.id)!, x, y, at: clock() };
+      delete copy.sr;
+      delete copy.links;
+      if (copy.p && ids.has(copy.p.id)) copy.p.id = ids.get(copy.p.id)!;
+      else if (one.p) {
+        one.p = null;
+        [one.x, one.y] = [x, y];
+      }
+      kids(one.id).filter((i) => !ids.has(i.id)).forEach((i) => { i.p!.id = copy.id; });
+      items.push(copy);
+    }
+    render();
+    list.forEach((i) => tileEls.get(i.id)?.classList.add('drag'));
+  }
+  /** Near the edge of the screen, the page comes along. */
+  let pushing = 0;
+  function pushEdge(b: [number, number] | null, moved?: (dx: number, dy: number) => void) {
+    cancelAnimationFrame(pushing);
+    if (!b || !moved) return;
+    const speed = (at_: number, size: number) => (at_ < 36 ? (36 - at_) / 3 : at_ > size - 36 ? (size - 36 - at_) / 3 : 0);
+    const [dx, dy] = [speed(b[0], W()), speed(b[1], H())];
+    if (!dx && !dy) return;
+    const step = () => {
+      view.x += dx;
+      view.y += dy;
+      moved(dx, dy);
+      at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+      pushing = requestAnimationFrame(step);
+    };
+    pushing = requestAnimationFrame(step);
+  }
+  /** Lines up with a neighbour when it is nearly so, and shows the line. */
+  function guides(own_: ReadonlySet<string> | null, tops: Tile[]) {
+    at.ink.innerHTML = '';
+    if (!own_ || far()) return;
+    layout();
+    const b = around([...own_].map((id) => get(id)!));
+    const reach = 6 / view.z;
+    const seen = items.filter((i) => !own_.has(i.id)).map((i) => boxes.get(i.id)!).filter((o) => Math.abs(o.x - b.x) < 1600 && Math.abs(o.y - b.y) < 1200);
+    const best = (mine_: number[], theirs: (o: Box) => number[]) => {
+      let found: { by: number; line: number; o: Box } | null = null;
+      for (const o of seen) for (const line of theirs(o)) for (const m of mine_) if (Math.abs(line - m) < Math.min(reach, Math.abs(found?.by ?? 1e9))) found = { by: line - m, line, o };
+      return found as { by: number; line: number; o: Box } | null;
+    };
+    const across = best([b.x, b.x + b.w], (o) => [o.x, o.x + o.w]);
+    const down = best([b.y, b.y + b.h], (o) => [o.y, o.y + o.h]);
+    for (const top of tops) {
+      top.x += across?.by ?? 0;
+      top.y += down?.by ?? 0;
+    }
+    const lines: number[][] = [];
+    if (across) lines.push([across.line, Math.min(b.y, across.o.y), across.line, Math.max(b.y + b.h, across.o.y + across.o.h)]);
+    if (down) lines.push([Math.min(b.x, down.o.x), down.line, Math.max(b.x + b.w, down.o.x + down.o.w), down.line]);
+    at.ink.innerHTML = lines.map(([x1, y1, x2, y2]) => { const [p, q] = [toScreen(x1, y1), toScreen(x2, y2)]; return `<path d="M${p[0]} ${p[1]}L${q[0]} ${q[1]}" stroke="${INK}" stroke-width="1" opacity="0.55"/>`; }).join('');
   }
   const columnAt = (e: PointerEvent, not: ReadonlySet<string>) =>
     document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('.ut-col')).find((el) => el && root.contains(el) && !not.has(el.closest<HTMLElement>('[data-id]')!.dataset.id!)) ?? null;
@@ -2234,31 +3145,46 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         stopTyping();
         const tile = get(id);
         if (!tile) return;
-        if (e.altKey) pull(tile);
         if (!selected.has(id)) selected = new Set([id]);
+        if (group(tile).some((i) => i.lock)) {
+          tops = [];
+          return;
+        }
+        if (e.altKey) {
+          // The copies stay behind, so the ones under the pointer can go.
+          const stay = [...selected].map((one) => get(one)!);
+          const was = selected;
+          copyInPlace(stay);
+          selected = was;
+        }
         tops = [...new Set([...selected].map((one) => rootOf(get(one)!)))].map((top) => ({ tile: top, x: top.x, y: top.y }));
         own_ = new Set(tops.flatMap(({ tile: top }) => group(top).map((i) => i.id)));
         own_.forEach((one) => tileEls.get(one)!.classList.add('drag'));
         at.bar.style.display = 'none';
       }
       const tile = get(id);
-      if (!tile) return;
+      if (!tile || !tops.length) return;
+      pushEdge(b, (dx, dy) => { a[0] += dx; a[1] += dy; });
       for (const top of tops) {
         top.tile.x = top.x + (b[0] - a[0]) / view.z;
         top.tile.y = top.y + (b[1] - a[1]) / view.z;
       }
+      const loose = p.ctrlKey || p.metaKey;
+      guides(loose ? null : own_, tops.map((top) => top.tile));
       layout();
       column = own_.size === 1 && tile.k === 'text' && tileWords(tile).length < 200 ? columnAt(p, own_) : null;
       markColumn(column);
-      slot = own_.size === 1 && !column ? seamAt(...toWorld(...b), 16 / view.z, own_) : null;
-      near = !column && !slot && tops.length === 1 ? nearest(tile, own_) : null;
+      slot = own_.size === 1 && !column && !loose ? seamAt(...toWorld(...b), 16 / view.z, own_) : null;
+      near = !column && !slot && !loose && tops.length === 1 ? nearest(tile, own_) : null;
       if (slot) dashes(slot);
       else edge(near);
       hideHandles();
     }, (p) => {
       edge(null);
+      pushEdge(null);
+      at.ink.innerHTML = '';
       const tile = get(id);
-      if (!tile) return;
+      if (!tile || (tops && !tops.length)) return;
       if (tops) {
         own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
         if (column) {
@@ -2282,9 +3208,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         if (tops.length === 1) stepAside(tops[0].tile);
         return commit();
       }
+      const cover_ = testing && (e.target as Element).closest('.ut-cov, .ut-mask');
+      if (cover_) return void cover_.classList.toggle('seen');
+      if (testing) return;
       if (p.type === 'pointercancel' || tick(e)) return;
       const link = (e.target as Element).closest<HTMLAnchorElement>('.ut-doc a');
-      if (link && (e.ctrlKey || e.metaKey)) return void window.open(link.href, '_blank', 'noopener');
+      if (link && !far()) return follow_(link);
       stopTyping();
       if (!get(id)) return;
       if (e.shiftKey) {
@@ -2306,17 +3235,19 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   listen(at.stage, 'dblclick', (e: MouseEvent) => {
     if (drawing) return;
+    const line = (e.target as Element).closest<SVGElement>('[data-link]');
+    if (line && !readOnly) return nameLink(line.dataset.link!);
     const el = (e.target as Element).closest<HTMLElement>('.ut-tile');
     if (!el) {
       if (live || Date.now() - cutAt < 600) return;
-      const edge_ = hintAt(e);
+      const edge_ = hintAt(e, false, true);
       if (edge_ && 'to' in edge_) return void newText('', { spot: edge_ });
       const [x, y] = toWorld(...local(e));
       if (!readOnly) newText('', { at: [Math.round((x - 20) / 8) * 8, Math.round((y - 20) / 8) * 8] });
       return;
     }
     const tile = get(el.dataset.id!);
-    if (!tile || live) return;
+    if (!tile || live || testing || covering || cropping) return;
     if (far()) return show([tile]);
     if (tile.k === 'image' || tile.k === 'file' || tile.k === 'link' || readOnly) openTile(tile);
     else if (tile.k === 'text') editDoc(tile);
@@ -2326,6 +3257,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (far() && !el.closest('.ut-over')) return dragTile(e, el.closest<HTMLElement>('.ut-tile')!);
     const [column, n] = [+el.dataset.col!, +el.dataset.n!];
     const a = local(e);
+    if (e.pointerType === 'touch') { fingers.set(e.pointerId, a); hold(e); }
     let moved = false;
     let to: HTMLElement | null = null;
     e.preventDefault();
@@ -2335,7 +3267,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 5) return;
         moved = true;
         stopTyping();
-        at.fly.innerHTML = chip(get(tile.id)!.cols![column].cards[n]);
+        at.fly.innerHTML = cardFace(get(tile.id)!.cols![column].cards[n]);
         at.fly.style.display = 'block';
       }
       at.fly.style.left = `${b[0] - 90}px`;
@@ -2368,21 +3300,51 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       } else if (!reading) {
         board.cols![column].cards.splice(n, 1);
         const b = local(p);
-        make({ k: 'text', html: `<div>${esc(words)}</div>`, w: 260, hue: board.hue }, { at: toWorld(b[0] - 90, b[1] - 18) });
+        make({ k: 'text', html: clean(fromMarkdown(words)), w: 260, hue: board.hue }, { at: toWorld(b[0] - 90, b[1] - 18) });
         commit();
         toast('Now a note of its own', true);
       }
       markColumn(null);
     });
   }
-  listen(at.size, 'pointerdown', (e: PointerEvent) => {
+  for (const handle of [at.size, at.sizel]) listen(handle, 'dblclick', () => {
+    const tile = only();
+    const el = tile && tileEls.get(tile.id);
+    if (!tile || !el || tile.k !== 'text') return;
+    el.style.width = 'max-content';
+    tile.w = Math.max(160, Math.min(640, Math.ceil(el.offsetWidth / 20) * 20));
+    render();
+    makeRoom(tile);
+    commit();
+  });
+  listen(at.dot, 'pointerdown', (e: PointerEvent) => {
+    const tile = only();
+    if (!tile || e.button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragLink(e, tile);
+  });
+  for (const handle of [at.size, at.sizel]) listen(handle, 'pointerdown', (e: PointerEvent) => {
     const tile = only();
     if (!tile) return;
     e.preventDefault();
     e.stopPropagation();
     const [w, x] = [tile.w, e.clientX];
+    const left = handle === at.sizel;
+    const right = tile.x + w;
+    const step = tile.k === 'text' ? 40 : 8;
+    const least = (one: Tile) => (one.k === 'text' ? 160 : 120);
+    // The border between two joined notes belongs to both: one gets wider, the other narrower.
+    const mate = beside(tile).filter((i) => {
+      const [a, b] = [boxes.get(tile.id)!, boxes.get(i.id)!];
+      return !['table', 'board'].includes(i.k) && Math.abs(left ? b.x + b.w - a.x : a.x + a.w - b.x) < 3 && overlaps({ ...a, x: a.x - 4, w: a.w + 8 }, b);
+    });
+    const other = mate.length === 1 && !e.altKey ? mate[0] : null;
+    const both = other ? w + other.w : 0;
     follow(e, (p) => {
-      tile.w = Math.max(160, Math.min(960, Math.round((w + (p.clientX - x) / view.z) / 40) * 40));
+      tile.w = Math.max(least(tile), Math.min(other ? both - least(other) : 960, Math.round((w + ((left ? -1 : 1) * (p.clientX - x)) / view.z) / step) * step));
+      if (other) other.w = both - tile.w;
+      if (left && !tile.p && !other) tile.x = right - tile.w;
       render();
     }, () => {
       dress(tile);
@@ -2392,45 +3354,164 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   });
 
   /* ---------- pen ---------- */
+  /** Covers a part of the picture, or uncovers one that is pressed. The same box says what to keep when cutting to size. */
+  function dragCover(e: PointerEvent) {
+    const el = (e.target as Element).closest<HTMLElement>('.ut-tile');
+    const tile = get((covering ?? cropping)!);
+    if (!tile) return stopCovering();
+    if (el?.dataset.id !== tile.id) return pan(e);
+    const mask = (e.target as Element).closest<HTMLElement>('.ut-mask')?.dataset.mask;
+    const box = el.querySelector('.ut-pic')!.getBoundingClientRect();
+    const spot = (p: PointerEvent) => [Math.max(0, Math.min(1, (p.clientX - box.left) / box.width)), Math.max(0, Math.min(1, (p.clientY - box.top) / box.height))];
+    const a = spot(e);
+    let made: [number, number, number, number] | null = null;
+    follow(e, (p) => {
+      const b = spot(p);
+      made = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+      const [x, y] = local({ clientX: box.left + made[0] * box.width, clientY: box.top + made[1] * box.height });
+      at.ink.innerHTML = `<rect x="${x}" y="${y}" width="${made[2] * box.width}" height="${made[3] * box.height}" ${cropping ? `fill="${INK}22" stroke="${INK}" stroke-width="2" stroke-dasharray="6 5"` : `fill="${INK}"`} rx="4"/>`;
+    }, () => {
+      at.ink.innerHTML = '';
+      const area = made as Part | null;
+      const big = area && area[2] * box.width > 8 && area[3] * box.height > 8;
+      if (cropping) {
+        if (big) { stopCovering(); void remake(tile, { cut: area }); }
+        return;
+      }
+      if (big) tile.cover = [...(tile.cover ?? []), area.map((n) => Number(n.toFixed(4))) as Part];
+      else if (mask !== undefined) tile.cover = tile.cover!.filter((_, n) => n !== +mask);
+      if (!tile.cover?.length) delete tile.cover;
+      commit();
+    });
+  }
+  function startCovering(tile: Tile, crop = false) {
+    if (crop) cropping = tile.id;
+    else covering = tile.id;
+    selected.clear();
+    at.stage.classList.add('draw');
+    render();
+    show([tile], 1.6);
+    dock();
+  }
+  function stopCovering() {
+    covering = null;
+    cropping = null;
+    at.stage.classList.remove('draw');
+    dock();
+    render();
+  }
+  async function suggestCovers() {
+    const tile = get(covering ?? '');
+    if (!tile || !(options.findWords || tile.said)) return;
+    if (!tile.said) toast('Looking for words…');
+    try {
+      const found = tile.said?.map(([x, y, w, h]): Part => [x, y, w, h]) ?? await options.findWords!(picture(tile));
+      const now = get(tile.id);
+      if (!now) return;
+      const free_ = found.filter(([x, y, w, h]) => !(now.cover ?? []).some((o) => overlaps({ x, y, w, h }, { x: o[0], y: o[1], w: o[2], h: o[3] })));
+      if (!free_.length) return toast('No words found to cover');
+      now.cover = [...(now.cover ?? []), ...free_].slice(0, 60);
+      commit();
+      toast(`${free_.length} covered. Press one to uncover it`, true);
+    } catch {
+      toast('The words could not be read just now');
+    }
+  }
+  function test(on: boolean) {
+    stopTyping();
+    testing = on;
+    selected.clear();
+    pickedLink = null;
+    drawnAs.clear();
+    render();
+    dock();
+  }
+
   function startDrawing() {
     stopTyping();
     selected.clear();
     drawing = { strokes: [] };
+    rubber = false;
     at.stage.classList.add('draw');
     render();
     dock();
   }
-  const path = (points: [number, number][]) => {
-    const n = (v: number) => v.toFixed(1);
-    if (points.length < 2) return `M${n(points[0][0])} ${n(points[0][1])}h.1`;
-    let d = `M${n(points[0][0])} ${n(points[0][1])}`;
-    for (let k = 1; k < points.length - 1; k += 1) d += `Q${n(points[k][0])} ${n(points[k][1])} ${n((points[k][0] + points[k + 1][0]) / 2)} ${n((points[k][1] + points[k + 1][1]) / 2)}`;
-    const end = points[points.length - 1];
-    return `${d}L${n(end[0])} ${n(end[1])}`;
-  };
+  function drawInk(extra?: { points: Point[]; pen: Pen }) {
+    at.ink.innerHTML = drawing ? `<g transform="translate(${view.x} ${view.y}) scale(${view.z})" fill="none" stroke-linecap="round" stroke-linejoin="round">${[...drawing.strokes, ...(extra ? [extra] : [])].map((s) => drawLine(writeLine(toPath(s.points), s.pen))).join('')}</g>` : '';
+  }
+  const canDraw = (tile: Tile | undefined): tile is Tile => tile?.k === 'image' || tile?.k === 'draw';
   function stroke(e: PointerEvent) {
+    if (e.pointerType === 'pen') penSeen = true;
+    if (e.pointerType === 'touch' && penSeen) return pan(e);
+    if (rubber) return rub(e);
     const under = get((e.target as Element).closest<HTMLElement>('.ut-tile')?.dataset.id ?? '');
-    const points: [number, number][] = [toWorld(...local(e))];
-    const draw = (extra: [number, number][][]) => {
-      at.ink.innerHTML = `<g transform="translate(${view.x} ${view.y}) scale(${view.z})" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${[...drawing!.strokes, ...extra].map((s) => `<path d="${path(s)}"/>`).join('')}</g>`;
+    let points: Point[] = [toWorld(...local(e))];
+    let straight = false;
+    let still = 0;
+    // How hard a pen is pressed sets how thick the line is.
+    const press: number[] = [];
+    const mine_ = () => ({ points, pen: press.length ? { ...pen, width: Number((pen.width * (0.55 + (press.reduce((a, b) => a + b, 0) / press.length) * 0.9)).toFixed(1)) } : pen });
+    drawInk(mine_());
+    const waitStill = () => {
+      clearTimeout(still);
+      still = window.setTimeout(() => {
+        const shape = straighten(points);
+        if (!shape || !drawing) return;
+        points = shape;
+        straight = true;
+        drawInk(mine_());
+      }, 550);
     };
-    draw([points]);
     follow(e, (p) => {
-      const next = toWorld(...local(p));
-      const before = points[points.length - 1];
-      if (Math.hypot(next[0] - before[0], next[1] - before[1]) * view.z <= 2) return;
-      points.push(next);
-      draw([points]);
+      if (straight) return;
+      for (const one of p.getCoalescedEvents?.() ?? [p]) {
+        const next = toWorld(...local(one));
+        const before = points[points.length - 1];
+        if (Math.hypot(next[0] - before[0], next[1] - before[1]) * view.z <= 2) continue;
+        points.push(next);
+        if (one.pointerType === 'pen' && one.pressure) press.push(one.pressure);
+        waitStill();
+      }
+      drawInk(mine_());
     }, () => {
+      clearTimeout(still);
       if (!drawing) return;
-      if (under && (under.k === 'image' || under.k === 'draw')) {
-        const box = boxes.get(under.id)!;
-        const k = under.iw! / under.w;
-        under.ink = [...(under.ink ?? []), path(points.map(([x, y]) => [(x - box.x) * k, (y - box.y) * k]))];
+      const made = mine_();
+      if (canDraw(under) && get(under.id)) {
+        const tile = get(under.id)!;
+        const box = boxes.get(tile.id)!;
+        const k = tile.iw! / tile.w;
+        tile.ink = [...(tile.ink ?? []), writeLine(toPath(made.points.map(([x, y]): Point => [(x - box.x) * k, (y - box.y) * k])), { ...made.pen, width: Number((made.pen.width * k).toFixed(1)) })];
         commit();
-      } else drawing.strokes.push(points);
-      draw([]);
+      } else drawing.strokes.push(made);
+      drawInk();
     });
+    waitStill();
+  }
+  /** Takes away every line it touches, new ones and ones already on a picture. */
+  function rub(e: PointerEvent) {
+    let step: 'push' | 'merge' = 'push';
+    const wipe = (p: PointerEvent) => {
+      const spot = toWorld(...local(p));
+      const reach = 9 / view.z;
+      if (drawing) drawing.strokes = drawing.strokes.filter((s) => !touches(writeLine(toPath(s.points), s.pen), spot, reach));
+      drawInk();
+      const tile = items.find((i) => canDraw(i) && i.ink && overlaps(boxes.get(i.id)!, { x: spot[0], y: spot[1], w: 1, h: 1 }));
+      if (!tile) return;
+      const box = boxes.get(tile.id)!;
+      const k = tile.iw! / tile.w;
+      const left = tile.ink!.filter((line) => !touches(line, [(spot[0] - box.x) * k, (spot[1] - box.y) * k], reach * k));
+      if (left.length === tile.ink!.length) return;
+      if (left.length) tile.ink = left;
+      else if (tile.k === 'draw') {
+        remove([tile.id]);
+        return;
+      } else delete tile.ink;
+      commit(step);
+      step = 'merge';
+    };
+    wipe(e);
+    follow(e, wipe, () => undefined);
   }
   function endDrawing() {
     const { strokes } = drawing!;
@@ -2438,24 +3519,350 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     at.stage.classList.remove('draw');
     at.ink.innerHTML = '';
     if (strokes.length) {
-      const all = strokes.flat();
+      const all = strokes.flatMap((s) => s.points);
       const x = Math.min(...all.map((p) => p[0])) - 24;
       const y = Math.min(...all.map((p) => p[1])) - 24;
       const w = Math.max(120, Math.max(...all.map((p) => p[0])) + 24 - x);
       const h = Math.max(80, Math.max(...all.map((p) => p[1])) + 24 - y);
-      make({ k: 'draw', w, iw: w, ar: w / h, cap: '', ink: strokes.map((s) => path(s.map(([a, b]) => [a - x, b - y]))) }, { at: [x, y] });
+      make({ k: 'draw', w, iw: w, ar: w / h, cap: '', ink: strokes.map((s) => writeLine(toPath(s.points.map(([a, b]): Point => [a - x, b - y])), s.pen)) }, { at: [x, y] });
       commit();
     }
     dock();
     render();
   }
 
+  /* ---------- rows, columns and cards ---------- */
+  type Heads = Head[];
+  const headsOf = (tile: Tile): Heads => tile.rows![0].map((_, c) => tile.heads?.[c] ?? {});
+  function setHead(tile: Tile, c: number, what: Partial<Head>) {
+    const heads = headsOf(tile);
+    heads[c] = Object.fromEntries(Object.entries({ ...heads[c], ...what }).filter(([, value]) => value !== undefined)) as Head;
+    if (heads.some((one) => Object.keys(one).length)) tile.heads = heads;
+    else delete tile.heads;
+  }
+  /** Everything that is kept column by column changes together. */
+  function eachRow(tile: Tile, run: <T>(row: T[]) => void) {
+    const heads = headsOf(tile);
+    tile.rows!.forEach((row) => run(row));
+    run(heads);
+    tile.heads = heads.map((one) => one ?? {});
+    if (!tile.heads.some((one) => Object.keys(one).length)) delete tile.heads;
+  }
+  function addColumn(tile: Tile, c: number) {
+    if (tile.only && tile.only.c >= c) tile.only.c += 1;
+    tile.rows!.forEach((row) => row.splice(c, 0, ''));
+    if (tile.heads) tile.heads.splice(c, 0, {});
+  }
+  function moveColumn(tile: Tile, from_: number, to: number) {
+    const order = tile.rows![0].map((_, c) => c);
+    order.splice(to, 0, ...order.splice(from_, 1));
+    if (tile.only) tile.only.c = order.indexOf(tile.only.c);
+    eachRow(tile, (row) => row.splice(0, row.length, ...order.map((c) => row[c])));
+  }
+  function columnMenu(tile: Tile, c: number): Menu {
+    const width = tile.rows![0].length;
+    const head = tile.heads?.[c] ?? {};
+    const then = (run: () => void) => () => { cell = null; run(); changed(tile); };
+    const pick = (label: string, on: boolean, run: () => void): MenuItem => ({ icon: on ? 'done' : 'none', label, run: then(run) });
+    const values = [...new Set(tile.rows!.slice(1).map((_, y) => cellValue(tile.rows!, y + 1, c).trim()).filter(Boolean))].slice(0, 12);
+    return [
+      { icon: 'sort', label: 'Sort', hint: 'Again to turn round', run: then(() => { tile.rows = sortRows(tile.rows!, c, head.kind); }) },
+      ...(values.length > 1 ? [{ icon: 'find' as const, label: 'Show only…', run: () => undefined, more: () => [pick('Everything', !tile.only, () => delete tile.only), ...values.map((v) => pick(v, tile.only?.c === c && tile.only.v === v, () => { tile.only = { c, v }; }))] }] : []),
+      { icon: 'text', label: 'What it holds', run: () => undefined, more: () => ([['Anything', undefined], ['Numbers', 'number'], ['Days', 'date'], ['Ticks', 'tick'], ['A choice', 'choice']] as const).map(([label, kind]) => pick(label, head.kind === kind, () => setHead(tile, c, { kind }))) },
+      { icon: 'plus', label: 'At the foot', run: () => undefined, more: () => ([['Nothing', undefined], ['Total', 'sum'], ['Average', 'mean'], ['Count', 'count']] as const).map(([label, foot]) => pick(label, head.foot === foot, () => setHead(tile, c, { foot }))) },
+      '-',
+      { icon: 'plus', label: 'Add a column after', run: then(() => addColumn(tile, c + 1)) },
+      ...(c ? [{ icon: 'back' as const, label: 'Move left', run: then(() => moveColumn(tile, c, c - 1)) }] : []),
+      ...(c < width - 1 ? [{ icon: 'next' as const, label: 'Move right', run: then(() => moveColumn(tile, c, c + 1)) }] : []),
+      ...(width > 1 ? ['-' as const, { icon: 'bin' as const, label: 'Remove this column', danger: true, run: then(() => { if (tile.only?.c === c) delete tile.only; else if (tile.only && tile.only.c > c) tile.only.c -= 1; eachRow(tile, (row) => row.splice(c, 1)); }) }] : []),
+    ];
+  }
+  function rowMenu(tile: Tile, r: number): Menu {
+    const rows = tile.rows!;
+    const then = (run: () => void) => () => { cell = null; run(); changed(tile); };
+    const move = (to: number) => then(() => rows.splice(to, 0, ...rows.splice(r, 1)));
+    return [
+      { icon: 'plus', label: 'Add a row under it', run: then(() => rows.splice(r + 1, 0, rows[0].map(() => ''))) },
+      ...(r > 1 ? [{ icon: 'up' as const, label: 'Move up', run: move(r - 1) }] : []),
+      ...(r && r < rows.length - 1 ? [{ icon: 'down' as const, label: 'Move down', run: move(r + 1) }] : []),
+      ...(rows.length > 1 ? ['-' as const, { icon: 'bin' as const, label: 'Remove this row', danger: true, run: then(() => rows.splice(r, 1)) }] : []),
+    ];
+  }
+  /** Small handles over the column and beside the row under the pointer. */
+  let gripAt: { id: string; r: number; c: number } | null = null;
+  const hideGrips = () => { [at.gripc, at.gripr].forEach((el) => { el.style.display = 'none'; }); gripAt = null; };
+  function showGrips(e: PointerEvent) {
+    const t = e.target as Element;
+    if (t === at.gripc || t === at.gripr) return;
+    const td = t.closest?.<HTMLElement>('.ut-stage td[data-r]');
+    const tile = td && own(td);
+    if (!td || !tile || readOnly || far() || live || drawing || testing || !settings.hover || (tile.lock && !selected.has(tile.id))) return hideGrips();
+    at.stage.classList.toggle('sizing', Boolean(borderAt(e)));
+    gripAt = { id: tile.id, r: +td.dataset.r!, c: +td.dataset.c! };
+    const [box, table] = [inPage(td.getBoundingClientRect()), inPage(td.closest('table')!.getBoundingClientRect())];
+    Object.assign(at.gripc.style, { display: 'block', left: `${box.x + box.w / 2 - 14}px`, top: `${table.y - 6}px` });
+    Object.assign(at.gripr.style, { display: gripAt.r ? 'block' : 'none', left: `${table.x - 5}px`, top: `${box.y + box.h / 2 - 14}px` });
+  }
+  listen(at.world, 'pointerleave', (e: PointerEvent) => { if (e.relatedTarget !== at.gripc && e.relatedTarget !== at.gripr) hideGrips(); });
+  for (const grip of [at.gripc, at.gripr]) listen(grip, 'pointerdown', (e: PointerEvent) => {
+    const spot = gripAt;
+    const tile = spot && get(spot.id);
+    if (!spot || !tile || e.button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeMenu();
+    const across = grip === at.gripc;
+    const [from_, a] = [across ? spot.c : spot.r, local(e)];
+    let to = from_;
+    let moved = false;
+    follow(e, (p) => {
+      const b = local(p);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 5) moved = true;
+      if (!moved) return;
+      const cells = [...tileEls.get(tile.id)!.querySelectorAll<HTMLElement>(across ? 'td[data-r="0"]' : 'td[data-c="0"]')].filter((el) => across || el.dataset.r !== '0');
+      const over = cells.reduce((best, el) => { const [m, n] = [best, el].map((one) => { const r = inPage(one.getBoundingClientRect()); return Math.abs(across ? r.x + r.w / 2 - b[0] : r.y + r.h / 2 - b[1]); }); return n < m ? el : best; });
+      to = +(across ? over.dataset.c! : over.dataset.r!);
+      const [box, table] = [inPage(over.getBoundingClientRect()), inPage(over.closest('table')!.getBoundingClientRect())];
+      const after = to > from_;
+      at.edge.className = 'ut-edge';
+      Object.assign(at.edge.style, across ? { display: to === from_ ? 'none' : 'block', left: `${box.x + (after ? box.w : 0) - 2}px`, top: `${table.y}px`, width: '4px', height: `${table.h}px` } : { display: to === from_ ? 'none' : 'block', left: `${table.x}px`, top: `${box.y + (after ? box.h : 0) - 2}px`, width: `${table.w}px`, height: '4px' });
+    }, () => {
+      at.edge.style.display = 'none';
+      const box = inPage(grip.getBoundingClientRect());
+      hideGrips();
+      if (!moved) return openMenu(across ? columnMenu(tile, from_) : rowMenu(tile, from_), { x: box.x, y: box.y + box.h + 4, above: box.y - 4 });
+      if (to === from_) return;
+      if (across) moveColumn(tile, from_, to);
+      else tile.rows!.splice(to, 0, ...tile.rows!.splice(from_, 1));
+      changed(tile);
+    });
+  });
+  /** The column whose right border is under the pointer. */
+  function borderAt(e: PointerEvent): { tile: Tile; c: number; w: number } | null {
+    const td = (e.target as Element).closest?.<HTMLElement>('.ut-stage td[data-r]');
+    if (!td || live || far() || e.pointerType === 'touch') return null;
+    const [box, tile, c] = [td.getBoundingClientRect(), own(td)!, +td.dataset.c!];
+    if (box.right - e.clientX < 6) return { tile, c, w: td.offsetWidth };
+    const before = e.clientX - box.left < 4 && td.previousElementSibling as HTMLElement | null;
+    return before ? { tile, c: c - 1, w: before.offsetWidth } : null;
+  }
+  function dragBorder(e: PointerEvent, { tile, c, w }: { tile: Tile; c: number; w: number }) {
+    e.preventDefault();
+    let moved = false;
+    follow(e, (p) => {
+      if (!moved && Math.abs(p.clientX - e.clientX) < 3) return;
+      moved = true;
+      setHead(tile, c, { w: Math.max(50, Math.min(800, Math.round(w + (p.clientX - e.clientX) / view.z))) });
+      render();
+    }, () => {
+      if (!moved) return;
+      makeRoom(tile);
+      commit();
+    });
+  }
+
+  function boardColumnMenu(tile: Tile, x: number): Menu {
+    const col = tile.cols![x];
+    const then = (run: () => void) => () => { run(); changed(tile); };
+    return [
+      { icon: 'pen', label: 'Rename', run: () => field(tileEls.get(tile.id)!.querySelector<HTMLElement>(`[data-ct="${x}"]`), true) },
+      ...HUE_NAMES.map((label, n): MenuItem => ({ label, swatch: n, run: then(() => { if (col.hue === n) delete col.hue; else col.hue = n; }) })),
+      { icon: 'minus', label: 'At most…', hint: col.max ? String(col.max) : '', run: () => undefined, more: () => [
+        { icon: col.max ? 'none' : 'done', label: 'Any number', run: then(() => { delete col.max; }) },
+        ...[1, 2, 3, 5, 8].map((n): MenuItem => ({ icon: col.max === n ? 'done' : 'none', label: n === 1 ? '1 card' : `${n} cards`, run: then(() => { col.max = n; }) })),
+      ] },
+      { icon: 'plus', label: 'Add a column after', run: then(() => tile.cols!.splice(x + 1, 0, { n: 'New column', cards: [] })) },
+      ...(x ? [{ icon: 'back' as const, label: 'Move left', run: then(() => tile.cols!.splice(x - 1, 0, ...tile.cols!.splice(x, 1))) }] : []),
+      ...(tile.cols!.length > 1 ? ['-' as const, { icon: 'bin' as const, label: 'Remove this column', danger: true, run: () => { const n = col.cards.length; tile.cols!.splice(x, 1); changed(tile); if (n) toast(`Removed with its ${n} card${n === 1 ? '' : 's'}`, true); } }] : []),
+    ];
+  }
+  function cardMenu(tile: Tile, x: number, n: number): Menu {
+    const card = tile.cols![x].cards[n];
+    const then = (run: () => void) => () => { run(); changed(tile); };
+    const due = dueIn(cardTitle(card));
+    const bare = due ? bareTask(cardTitle(card), due.raw) : cardTitle(card);
+    return [
+      { icon: 'open', label: 'Open', run: () => openCard(tile, x, n) },
+      ...timerItem(cardTitle(card)),
+      { icon: 'day', label: due ? 'Change its day' : 'Give it a day', run: () => undefined, more: () => [
+        ...(due ? [{ icon: 'minus' as const, label: 'No day', run: then(() => { tile.cols![x].cards[n] = withTitle(card, bare); }) }] : []),
+        ...dayMenu((words_) => { tile.cols![x].cards[n] = withTitle(card, `${bare} ${words_}`); changed(tile); }).slice(0, -1),
+      ] },
+      ...(tile.cols!.length > 1 ? [{ icon: 'go' as const, label: 'Move to', run: () => undefined, more: () => tile.cols!.flatMap((col, to): Menu => (to === x ? [] : [{ icon: 'board', label: col.n || 'Column', run: then(() => { tile.cols![x].cards.splice(n, 1); col.cards.push(card); }) }])) }] : []),
+      { icon: 'pen', label: 'Make it a note', run: () => {
+        tile.cols![x].cards.splice(n, 1);
+        make({ k: 'text', html: clean(fromMarkdown(card)), w: 260, hue: tile.hue });
+        commit();
+      } },
+      '-', { icon: 'bin', label: 'Delete', danger: true, run: () => { tile.cols![x].cards.splice(n, 1); changed(tile); toast('Card deleted', true); } },
+    ];
+  }
+
+  /* ---------- a card, opened ---------- */
+  let carded: { id: string; x: number; n: number; card: string } | null = null;
+  function openCard(tile: Tile, x: number, n: number) {
+    stopTyping();
+    const card = tile.cols![x].cards[n];
+    carded = { id: tile.id, x, n, card };
+    const due = dueIn(cardTitle(card));
+    const { steps, notes } = cardMore(card);
+    const pad = (v: number) => String(v).padStart(2, '0');
+    const step = (s: { text: string; done: boolean }) => `<label class="ut-step"><input type="checkbox"${s.done ? ' checked' : ''} aria-label="Done"><input class="words" value="${esc(s.text)}" placeholder="A step" aria-label="Step" autocomplete="off"></label>`;
+    at.paper.innerHTML = `<textarea class="name" rows="1" aria-label="Card">${esc(due ? bareTask(cardTitle(card), due.raw) : cardTitle(card))}</textarea>
+      <label class="day">${icon('day', 16)}<span>${due ? esc(due.label) : 'Add a day'}</span><input type="date" aria-label="Day" value="${due ? `${due.date.getFullYear()}-${pad(due.date.getMonth() + 1)}-${pad(due.date.getDate())}` : ''}"></label>
+      <div class="steps">${steps.map(step).join('')}</div><button data-sheet="step">${icon('plus', 15)}Add a step</button>
+      <textarea class="notes" rows="3" placeholder="Notes" aria-label="Notes">${esc(notes)}</textarea><div class="end"><button data-sheet="close" class="main">Done</button></div>`;
+    at.sheet.style.display = 'block';
+    at.paper.querySelectorAll('textarea').forEach(tall);
+    if (!coarse) at.paper.querySelector<HTMLElement>('.name')!.focus();
+  }
+  const tall = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
+  function saveCard(step: 'push' | 'merge' = 'push') {
+    const tile = carded && get(carded.id);
+    if (!carded || !tile) return;
+    const { x, n } = carded;
+    // It may have moved while it was open here, on another device.
+    if (tile.cols?.[x]?.cards[n] !== carded.card) return;
+    const paper = at.paper;
+    const due = dueIn(cardTitle(carded.card));
+    const [y, m, d] = paper.querySelector<HTMLInputElement>('.day input')!.value.split('-').map(Number);
+    const when = y ? stamp({ date: new Date(y, m - 1, d), time: due?.time ?? null, minutes: due?.minutes ?? null }) : '';
+    const more: CardMore = {
+      steps: [...paper.querySelectorAll('.ut-step')].map((el) => ({ text: el.querySelector<HTMLInputElement>('.words')!.value, done: el.querySelector<HTMLInputElement>('[type=checkbox]')!.checked })),
+      notes: paper.querySelector<HTMLTextAreaElement>('.notes')!.value,
+    };
+    const next = writeCard([stampAll(paper.querySelector<HTMLTextAreaElement>('.name')!.value.trim()) || 'Untitled', when].filter(Boolean).join(' '), more);
+    if (next === carded.card) return;
+    tile.cols![x].cards[n] = next;
+    carded.card = next;
+    changed(tile, step);
+  }
+  function closeCard() {
+    saveCard();
+    carded = null;
+    at.sheet.style.display = 'none';
+  }
+  const addStep = (after?: Element | null) => {
+    const holder = document.createElement('template');
+    holder.innerHTML = '<label class="ut-step"><input type="checkbox" aria-label="Done"><input class="words" placeholder="A step" aria-label="Step" autocomplete="off"></label>';
+    const made = holder.content.firstElementChild!;
+    if (after) after.after(made);
+    else at.paper.querySelector('.steps')!.append(made);
+    made.querySelector<HTMLInputElement>('.words')!.focus();
+  };
+  listen(at.sheet, 'click', (e: MouseEvent) => {
+    e.stopPropagation();
+    const what = (e.target as Element).closest<HTMLElement>('[data-sheet]')?.dataset.sheet;
+    if (what === 'step') addStep();
+    if (what === 'close' || e.target === at.sheet) closeCard();
+  });
+  listen(at.sheet, 'input', (e: Event) => {
+    if (e.target instanceof HTMLTextAreaElement) tall(e.target);
+    const day = e.target as HTMLInputElement;
+    if (day.type !== 'date') return;
+    const [y, m, d] = day.value.split('-').map(Number);
+    day.previousElementSibling!.textContent = y ? stamp({ date: new Date(y, m - 1, d), time: null, minutes: null }).slice(1) : 'Add a day';
+  });
+  listen(at.sheet, 'keydown', (e: KeyboardEvent) => {
+    const line = (e.target as Element).closest('.ut-step');
+    if (e.key === 'Enter' && line) { e.preventDefault(); addStep(line); }
+    if (e.key === 'Backspace' && line && !(e.target as HTMLInputElement).value && (e.target as Element).classList.contains('words')) {
+      e.preventDefault();
+      const before = line.previousElementSibling?.querySelector<HTMLInputElement>('.words');
+      line.remove();
+      before?.focus();
+    }
+    if (e.key === 'Enter' && (e.target as Element).classList.contains('name')) { e.preventDefault(); closeCard(); }
+  });
+
+  /* ---------- graphs, diagrams and pages of a document ---------- */
+  /** A formula in this note that has a graph. */
+  function graphIn(tile: Tile) {
+    if (tile.k !== 'text') return null;
+    const said = [...toDom(tile.html!).querySelectorAll('.math')].map((el) => el.textContent ?? '');
+    const lines = said.length ? said : linesOf(tile.html!).filter((line) => /^\s*(y|f\(x\))\s*=/i.test(line));
+    return lines.map((line) => (/x/i.test(line) ? readPlot(line) : null)).find(Boolean) ?? null;
+  }
+  listen(at.world, 'input', (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const tile = input.dataset.letter && own(input);
+    if (!tile) return;
+    tile.plot!.v[input.dataset.letter!] = +input.value;
+    input.previousElementSibling!.querySelector('b')!.textContent = input.value;
+    tileEls.get(tile.id)!.querySelector('.ut-plot')!.innerHTML = plotSvg(tile.plot!, Math.round(tile.w), Math.round(tile.w * 0.62));
+  });
+  listen(at.world, 'change', (e: Event) => { if ((e.target as HTMLElement).dataset.letter) commit(); });
+  /** `a -> b` on every line, as notes with arrows between them. */
+  function diagram(tile: Tile) {
+    const names = new Map<string, Set<string>>();
+    const said = new Map<string, string>();
+    for (const line of linesOf(tile.html!)) {
+      const [chain, label] = /->|→/.test(line) ? line.split(/:\s(?!.*(?:->|→))/) : ['', ''];
+      const parts = chain.split(/\s*(?:-+>|→)\s*/).map((one) => one.trim()).filter(Boolean);
+      parts.forEach((one, n) => {
+        if (!names.has(one)) names.set(one, new Set());
+        const next = parts[n + 1];
+        if (!next || next === one) return;
+        names.get(one)!.add(next);
+        if (label) said.set(`${one}\u0000${next}`, label.trim());
+      });
+    }
+    if (names.size < 2) return toast('Write lines like: rain -> river -> sea');
+    // Each one goes a step after whatever points at it. A circle stops counting after a while.
+    const level = new Map([...names.keys()].map((name) => [name, 0]));
+    for (let n = 0; n < names.size; n += 1) for (const [one, nexts] of names) for (const next of nexts) if (level.get(next)! <= level.get(one)! && level.get(one)! < names.size - 1 && n < names.size - 1) level.set(next, level.get(one)! + 1);
+    const steps = [...new Set(level.values())].sort((a, b) => a - b);
+    const box = around(group(tile));
+    const ids = new Map([...names.keys()].map((name) => [name, uid()]));
+    const made: Tile[] = [...names].map(([name, nexts]) => {
+      const step = steps.indexOf(level.get(name)!);
+      const row = [...names.keys()].filter((one) => level.get(one) === level.get(name)).indexOf(name);
+      return { id: ids.get(name)!, k: 'text', x: box.x + box.w + 80 + step * 330, y: box.y + row * 130, w: 200, hue: tile.hue, tone: 1, p: null, at: clock(), html: `<div>${esc(name)}</div>`, ...(nexts.size && { links: [...nexts].map((next): Link => ({ to: ids.get(next)!, dir: 1, ...(said.get(`${name}\u0000${next}`) && { label: said.get(`${name}\u0000${next}`) }) })) }) };
+    });
+    items.push(...made);
+    selected = new Set(made.map((one) => one.id));
+    commit();
+    show([tile, ...made]);
+    toast('Drawn from your lines', true);
+  }
+  /** Words picked on an opened page become a note beside it. */
+  listen(document, 'selectionchange', () => {
+    const selection = getSelection();
+    const on = reading && selection && !selection.isCollapsed && at.page.querySelector('.ut-said')?.contains(selection.anchorNode);
+    if (!on || readOnly) return void (at.quote.style.display = 'none');
+    const box = inPage(selection.getRangeAt(0).getBoundingClientRect());
+    Object.assign(at.quote.style, { display: 'flex', left: `${Math.max(70, Math.min(W() - 90, box.x + box.w / 2))}px`, top: `${Math.min(H() - 60, box.y + box.h + 10)}px` });
+  });
+  listen(at.quote, 'pointerdown', (e: PointerEvent) => e.preventDefault());
+  function noteDown() {
+    const tile = get(reading ?? '');
+    const selection = getSelection();
+    if (!tile || !selection || selection.isCollapsed) return;
+    const all = [...at.page.querySelectorAll('.ut-said span')].filter((el) => selection.containsNode(el, true));
+    const range = selection.getRangeAt(0);
+    const said = all.length > 1 ? all.map((el) => {
+      const part = document.createRange();
+      part.selectNodeContents(el);
+      if (el.contains(range.startContainer)) part.setStart(range.startContainer, range.startOffset);
+      if (el.contains(range.endContainer)) part.setEnd(range.endContainer, range.endOffset);
+      return part.toString().trim();
+    }).join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu, '$1') : selection.toString();
+    selection.removeAllRanges();
+    if (!said.trim()) return;
+    const name = tile.page ? `Page ${tile.page}` : tile.cap || 'Where it is from';
+    const p = kids(tile.id).filter((i) => i.p!.s === 'b').length;
+    make({ k: 'text', w: tile.w, hue: tile.hue, html: `<blockquote>${esc(said.trim())}</blockquote><div>${pageAnchor(options.noteId, name, tile.id)}</div>`, p: { id: tile.id, s: 'b', o: p } });
+    commit();
+    refreshPage();
+    toast('Noted under the page', true);
+  }
+
   /* ---------- controls ---------- */
-  const hideHandles = () => [at.size].forEach((el) => { el.style.display = 'none'; });
+  const hideHandles = () => [at.size, at.sizel, at.dot].forEach((el) => { el.style.display = 'none'; });
   let barDrawn = '';
   function bar() {
     const list = [...selected].flatMap((id) => get(id) ?? []);
-    if (!list.length || reading || drawing || readOnly || live) {
+    if (!list.length || reading || drawing || testing || covering || cropping || readOnly || live) {
       at.bar.style.display = 'none';
       hideHandles();
       return;
@@ -2464,7 +3871,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const one = list.length === 1;
     const button = (act: string, name: IconName, label: string) => `<button data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
     const html = `${HUE_NAMES.map((name, n) => `<button class="ut-dot" data-hue="${n}" aria-label="${name}" aria-pressed="${tile.hue === n}" title="${name}"><i style="--c:${HUES[n][1]}"></i></button>`).join('')}<hr>${
-      one ? button('open', 'open', 'Open') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape')
+      one ? button('open', 'open', 'Open') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape') + (list.length === 2 ? button('link', 'link', 'Link') : '')
     }${button('del', 'bin', 'Delete')}${one ? `<button data-act="more" aria-label="More" title="More" aria-expanded="false">${icon('more', 17)}</button>` : ''}`;
     if (html !== barDrawn) {
       at.bar.innerHTML = html;
@@ -2489,8 +3896,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     at.bar.style.left = `${left}px`;
     at.bar.style.top = `${top}px`;
     if (!one || far()) return hideHandles();
-    if (tile.k === 'table' || tile.k === 'board') at.size.style.display = 'none';
-    else Object.assign(at.size.style, { display: 'block', left: `${x + w - 9}px`, top: `${y}px`, height: `${h}px` });
+    Object.assign(at.dot.style, { display: coarse ? 'none' : 'block', left: `${x + w}px`, top: `${y}px` });
+    if (tile.k === 'table' || tile.k === 'board' || tile.lock) return [at.size, at.sizel].forEach((el) => { el.style.display = 'none'; });
+    Object.assign(at.size.style, { display: 'block', left: `${x + w - 9}px`, top: `${y}px`, height: `${h}px` });
+    Object.assign(at.sizel.style, { display: tile.p?.s === 'r' ? 'none' : 'block', left: `${x - 5}px`, top: `${y}px`, height: `${h}px` });
   }
   function moreMenu(tile: Tile): Menu {
     const spot = cell?.id === tile.id ? cell : null;
@@ -2498,18 +3907,38 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const add = (name: IconName, label: string, act: string, hint?: string) => menu.push({ icon: name, label, hint, run: () => act_(act) });
     if ((tile.k === 'image' || tile.k === 'draw') && !tile.cap) add('text', 'Add a caption', 'cap', 'Enter');
     if (tile.k === 'image' && tile.ocr) add('text', 'Get its text', 'gettext');
-    if (tile.k === 'text' && linesOf(tile.html!).length > 1) {
+    if (tile.k === 'image') {
+      add('cards', tile.cover ? 'Change what is covered' : 'Cover parts to study', 'cover');
+      menu.push({ icon: 'picture', label: 'Change the picture', run: () => undefined, more: () => [
+        { icon: 'crop', label: 'Cut to size', run: () => startCovering(tile, true) },
+        { icon: 'turn', label: 'Turn it', run: () => void remake(tile, { turn: true }) },
+        { icon: 'near', label: 'Clean up a board or page', run: () => void remake(tile, { clear: true }) },
+      ] });
+    }
+    if (tile.k === 'file' && tile.mime === 'application/pdf' && options.readPdf) menu.push({ icon: 'page', label: 'Lay out its pages', run: () => void layPages(tile.id) });
+    if (tile.k === 'plot') {
+      add('zoomOut', 'Show more of it', 'plotOut');
+      add('zoomIn', 'Show less of it', 'plotIn');
+    }
+    if (tile.k === 'text') {
+      add('text', 'Turn into plain words', 'toWords');
+      add('list', 'Turn into a list', 'toList');
+      add('numbers', 'Turn into numbers', 'toNumbers');
       add('tasks', 'Turn into tasks', 'toTasks');
-      add('board', 'Turn into a board', 'toBoard');
+      add('quote', 'Turn into a quote', 'toQuote');
+      add('code', 'Turn into code', 'toCode');
+      add('cards', 'Turn into study cards', 'toCards');
+      if (linesOf(tile.html!).length > 1) add('board', 'Turn into a board', 'toBoard');
+      if (/-&gt;|→/.test(tile.html!)) add('near', 'Turn into a diagram', 'toDiagram');
+      if (graphIn(tile)) add('plot', 'Turn into a graph', 'toGraph');
     }
     if (tile.k === 'table') {
-      add('plus', 'Add a row', 'row');
-      add('plus', 'Add a column', 'column');
-      if (spot) {
-        add('sort', 'Sort by this column', 'sort');
-        add('minus', 'Remove this row', 'dropRow');
-        add('minus', 'Remove this column', 'dropColumn');
+      if (spot) menu.push({ icon: 'columns', label: 'This column', more: () => columnMenu(tile, spot.c), run: () => undefined }, { icon: 'rows', label: 'This row', more: () => rowMenu(tile, spot.r), run: () => undefined });
+      else {
+        add('plus', 'Add a row', 'row');
+        add('plus', 'Add a column', 'column');
       }
+      if (tile.chart || chartSvg(tile.rows!, 420)) add('chart', tile.chart ? 'Show the table' : 'Show as a chart', 'chart');
     }
     if (tile.k === 'board') add('plus', 'Add a column', 'boardColumn');
     if (menu.length) menu.push('-');
@@ -2526,8 +3955,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       case 'open': return openTile(tile);
       case 'del': return remove([...selected]);
       case 'cap': return start(tile);
+      case 'cover': return startCovering(tile);
       case 'related': return openFind('', tile);
       case 'duplicate': return duplicate([tile]);
+      case 'link': return addLink_(...([...selected].map((id) => get(id)!) as [Tile, Tile]));
       case 'joinall': return joinAll([...selected].map((id) => get(id)!));
       case 'gettext': return void newText(clean(fromMarkdown(tile.ocr!)), { join: { to: tile, side: 'r' }, done: true });
       case 'pull': {
@@ -2537,6 +3968,27 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         commit();
         bringIn(tile);
         return toast('Pulled out', true);
+      }
+      case 'lock': {
+        const locked = !group(tile).some((i) => i.lock);
+        group(tile).forEach((i) => { if (locked) i.lock = true; else delete i.lock; });
+        return commit();
+      }
+      case 'toWords':
+      case 'toList':
+      case 'toNumbers':
+      case 'toQuote':
+      case 'toCode':
+      case 'toCards': {
+        const lines = [...toDom(tile.html!).querySelectorAll('div,li,h1,h2,h3,blockquote')].filter((el) => !el.querySelector('div,li') && el.textContent!.trim());
+        const first = lines[0];
+        const titled = lines.length > 1 && /^(DIV|H\d)$/.test(first.tagName) && isTitle(first.textContent!);
+        const rest = titled ? lines.slice(1) : lines;
+        const all = (tag: string) => rest.map((el) => `<${tag}>${el.innerHTML}</${tag}>`).join('');
+        tile.html = clean((titled ? first.outerHTML : '') + (act === 'toList' ? `<ul>${all('li')}</ul>` : act === 'toNumbers' ? `<ol>${all('li')}</ol>` : act === 'toQuote' ? all('blockquote') : act === 'toCode' ? rest.map((el) => `<div><code>${esc(el.textContent)}</code></div>`).join('') : act === 'toCards' ? rest.map((el) => (/::/.test(el.textContent!) ? `<div>${el.innerHTML}</div>` : `<div>${el.innerHTML} :: </div>`)).join('') : all('div')));
+        changed(tile);
+        if (act === 'toCards') editDoc(tile);
+        return;
       }
       case 'toTasks':
       case 'toBoard': {
@@ -2552,40 +4004,56 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         }
         return changed(tile);
       }
+      case 'chart': if (tile.chart) delete tile.chart; else tile.chart = true; break;
+      case 'showAll': delete tile.only; break;
+      case 'plotOut': tile.plot!.r = Math.min(1e6, tile.plot!.r * 2); break;
+      case 'plotIn': tile.plot!.r = Math.max(0.01, tile.plot!.r / 2); break;
+      case 'toGraph': {
+        const plot = graphIn(tile)!;
+        make({ k: 'plot', plot, ar: 1.5, w: 360, hue: tile.hue, p: { id: tile.id, s: 'r', o: 0 } });
+        return commit();
+      }
+      case 'toDiagram': return diagram(tile);
+      case 'copyCode': {
+        const lines = [...toDom(tile.html!).querySelectorAll('div > code:only-child')].map((el) => el.textContent!.replace(/\u00a0/g, ' '));
+        return void navigator.clipboard.writeText(lines.join('\n')).then(() => toast('Code copied'), () => toast('This browser does not allow copying from here'));
+      }
       case 'row': tile.rows!.splice(spot ? spot.r + 1 : tile.rows!.length, 0, tile.rows![0].map(() => '')); break;
-      case 'column': tile.rows!.forEach((row) => row.splice(spot ? spot.c + 1 : row.length, 0, '')); break;
-      case 'dropRow': if (tile.rows!.length > 1) tile.rows!.splice(spot!.r, 1); cell = null; break;
-      case 'dropColumn': if (tile.rows![0].length > 1) tile.rows!.forEach((row) => row.splice(spot!.c, 1)); cell = null; break;
-      case 'sort': tile.rows = sortRows(tile.rows!, spot!.c); break;
+      case 'column': addColumn(tile, spot ? spot.c + 1 : tile.rows![0].length); break;
       case 'boardColumn': tile.cols!.splice(Math.max(1, tile.cols!.length - 1), 0, { n: 'New column', cards: [] }); break;
       default: return;
     }
     changed(tile);
   }
-  for (const el of [at.bar, at.fmt]) listen(el, 'pointerdown', (e: PointerEvent) => e.preventDefault());
+  for (const el of [at.bar, at.fmt, at.lbar]) listen(el, 'pointerdown', (e: PointerEvent) => e.preventDefault());
   let toolsDrawn = '';
   function tools() {
-    const due = studyCards().filter(({ memory }) => isDue(memory)).length;
-    const html = `${studyCards().length && !readOnly ? `<button data-tool="study" title="Study the cards on this page">${icon('cards', 17)}${due ? `${due} to study` : 'Study'}</button><hr>` : ''}${
-      readOnly ? '' : `<button data-tool="tidy" aria-label="Tidy up" title="Tidy up">${icon('tidy', 17)}</button>`}<button data-tool="find" aria-label="Find" title="Find  Ctrl K">${icon('find', 17)}</button><button data-tool="export" aria-label="Export" title="Export" aria-expanded="false">${icon('out', 17)}</button>${
-      readOnly ? '' : `<button data-tool="help" aria-label="Shortcuts" title="Shortcuts" aria-expanded="false">${icon('help', 17)}</button>`}`;
+    const sharing_ = options.share?.() ?? null;
+    const due = Math.min(settings.aDay, studyCards().filter(({ memory }) => isDue(memory)).length);
+    const html = `${studyCards().length && !readOnly ? `<button data-tool="study" title="${due ? `${due} card${due === 1 ? '' : 's'} ready, about ${Math.max(1, Math.round(due / 3))} minute${due < 5 ? '' : 's'}` : 'Study the cards on this page'}">${icon('cards', 17)}${due ? `${due} to study` : 'Study'}</button><hr>` : ''}${
+      readOnly ? '' : `<button data-tool="tidy" aria-label="Tidy up" title="Tidy up">${icon('tidy', 17)}</button>`}<button data-tool="find" aria-label="Find" title="Find  Ctrl K">${icon('find', 17)}</button><button data-tool="export" aria-label="${sharing_ ? `Share or export${sharing_.on ? '. Others can read this' : ''}` : 'Export'}" title="${sharing_ ? (sharing_.on ? 'Others can read this note' : 'Share or export') : 'Export'}" aria-expanded="false">${icon('out', 17)}${sharing_?.on ? 'Shared' : ''}</button>${
+      readOnly ? '' : `<button data-tool="help" aria-label="Shortcuts" title="Shortcuts">${icon('help', 17)}</button>`}`;
     if (html === toolsDrawn) return;
     toolsDrawn = html;
     at.tools.innerHTML = html;
   }
+  /** Colours, thin and thick, a highlighter and a rubber. The colours belong to whichever of the two is in hand. */
+  const penBar = () => `${(pen.marker ? MARKER_COLOURS : PEN_COLOURS).map((colour, n) => `<button class="ut-dot" data-pen="${n}" aria-label="${PEN_NAMES[n]}" title="${PEN_NAMES[n]}" aria-pressed="${!rubber && pen.colour === n}"><i style="--c:${colour}"></i></button>`).join('')}<hr>${
+    [[2.5, 'Thin'], [5, 'Thick']].map(([w, label]) => `<button data-width="${w}" aria-label="${label}" title="${label}" aria-pressed="${pen.width > 3 === +w > 3}"><i class="ut-wide" style="height:${w}px"></i></button>`).join('')}<hr><button data-kind="marker" aria-label="Highlighter" title="Highlighter" aria-pressed="${pen.marker && !rubber}">${icon('mark', 17)}</button><button data-kind="rubber" aria-label="Rubber" title="Rubber" aria-pressed="${rubber}">${icon('rubber', 17)}</button><hr><button data-new="done" class="on">Done</button>`;
   function dock() {
     const all: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['board', 'board', 'Board'], ['table', 'table', 'Table'], ['maths', 'maths', 'Maths'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
     at.dock.style.display = readOnly ? 'none' : 'flex';
-    at.dock.innerHTML = drawing ? '<button data-new="done" class="on">Done drawing</button>' : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
+    at.dock.innerHTML = testing ? `<button data-new="reveal">${icon('open')}<b>Show all</b></button><button data-new="tested" class="on">Done</button>`
+      : covering ? `${options.findWords ? `<button data-new="suggest">${icon('text')}<b>Cover the words</b></button>` : ''}<button data-new="covered" class="on">Done covering</button>`
+      : cropping ? '<span class="ut-say">Drag over what to keep</span><button data-new="covered">Cancel</button>'
+      : drawing ? penBar() : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
   }
-  const helpMenu = (): Menu => {
-    const row = (name: IconName, label: string, hint: string): MenuItem => ({ icon: name, label, hint, run: () => undefined });
-    return [
-      row('pen', 'Start a note', 'Just type'), row('joined', 'Link two things', 'Push together'), row('more', 'What can I do here', 'Right-click'), row('cut', 'Separate or add between', 'Rest on a seam'), row('plus', 'Add one joined', 'Click by an edge'), row('apart', 'Take one out', 'Alt drag'), row('plus', 'Next note, joined', 'Ctrl Enter'),
-      row('list', 'Everything else', '/'), row('day', 'Due day and time', '@fri 3pm 45m'), row('cards', 'Study card', 'Q :: A'), row('mark', 'Highlight', '==text=='),
-      row('maths', 'Formula', '$x^2/2$'), row('table', 'Work out a sum', '12*4.5='), row('near', 'See what is related', 'Space'), row('find', 'Find', 'Ctrl K'),
-    ];
-  };
+  const SHORTCUTS: [string, [string, string][]][] = [
+    ['The page', [['Start a note', coarse ? 'Tap the pen' : 'Just type'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
+    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
+    ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
+    ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],
+  ];
   if (toolbar) {
     listen(at.tools, 'click', (e: MouseEvent) => pressed(e));
     // A press anywhere else in the app closes an open menu too.
@@ -2593,7 +4061,34 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!root.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-expanded]')) closeMenu();
     });
   }
-  listen(root, 'click', (e: MouseEvent) => pressed(e));
+  listen(root, 'click', (e: MouseEvent) => {
+    // Links are followed by the page itself, or a drag that starts on one would open it.
+    const link = (e.target as Element).closest<HTMLAnchorElement>('.ut-doc a');
+    if (link) {
+      e.preventDefault();
+      if (readOnly || (live?.contains(link) && (e.ctrlKey || e.metaKey))) follow_(link);
+    }
+    pressed(e);
+  });
+  /* Resting on a link to a page shows how that page begins. */
+  let peekTimer = 0;
+  listen(root, 'pointerover', (e: PointerEvent) => {
+    const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="undone:page/"]');
+    clearTimeout(peekTimer);
+    if (!link || e.pointerType === 'touch' || (live?.contains(link) && !e.ctrlKey)) return void (at.peek.style.display = 'none');
+    peekTimer = window.setTimeout(() => void (async () => {
+      await loadOthers();
+      const [, id, tile] = (link.getAttribute('href') ?? '').match(PAGE_LINK) ?? [];
+      const page = others?.find((one) => one.id === id);
+      if (!page || !link.isConnected || !link.matches(':hover')) return;
+      const list = tile ? page.tiles.filter((i) => i.id === tile) : [...page.tiles].sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 3);
+      at.peek.innerHTML = `<small>${esc(page.name)}</small>${list.map((i) => { const [first = '', ...more] = tileWords(i).split('\n').filter(Boolean); return `<b>${esc(first.slice(0, 80))}</b>${esc(more.join(' ').slice(0, 160))}`; }).map((html) => `<p>${html}</p>`).join('') || '<p>Nothing on it yet</p>'}`;
+      at.peek.style.display = 'block';
+      const box = inPage(link.getBoundingClientRect());
+      const [w, h] = [at.peek.offsetWidth, at.peek.offsetHeight];
+      Object.assign(at.peek.style, { left: `${Math.max(8, Math.min(W() - w - 8, box.x))}px`, top: `${box.y + box.h + 8 + h > H() ? Math.max(8, box.y - h - 8) : box.y + box.h + 8}px` });
+    })(), 450);
+  });
   function pressed(e: MouseEvent) {
     const button = (e.target as Element).closest<HTMLElement>('button');
     if (!button) return;
@@ -2608,6 +4103,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       stopTyping();
       return act_(d.act);
     }
+    if (d.page) return options.openPage?.(d.page);
+    if (d.pen || d.width || d.kind) {
+      if (d.pen) { pen = { ...pen, colour: +d.pen }; rubber = false; }
+      if (d.width) pen = { ...pen, width: +d.width };
+      if (d.kind === 'marker') { pen = { ...pen, marker: rubber || !pen.marker, colour: 0 }; rubber = false; }
+      if (d.kind === 'rubber') rubber = !rubber;
+      return dock();
+    }
     if (d.z) {
       if (d.z === 'fit') show(items);
       else zoomAt(W() / 2, H() / 2, d.z === 'in' ? 1.3 : 1 / 1.3);
@@ -2621,14 +4124,21 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       else newText('', { spot: now });
       return;
     }
+    if (button === at.lost) return show(items);
+    if (button === at.quote) return noteDown();
+    if (button === at.snip) return cutLink(at.snip.dataset.key!);
+    if (d.line) return lineAct(d.line);
     if (button.classList.contains('ut-x')) return closeOver();
     if (d.tool) {
       stopTyping();
       if (d.tool === 'tidy') tidy();
       if (d.tool === 'find') openFind('');
       if (d.tool === 'study') openStudy();
-      if (d.tool === 'export') dropFrom(button, exportMenu());
-      if (d.tool === 'help') dropFrom(button, helpMenu());
+      if (d.tool === 'export') {
+        const others_ = options.share?.();
+        dropFrom(button, [...(others_ ? [{ icon: 'go' as const, label: others_.on ? 'Change who can read it' : 'Let others read it', run: others_.open }, '-' as const] : []), ...exportMenu()]);
+      }
+      if (d.tool === 'help') openHelp();
       return;
     }
     if (!d.new) return;
@@ -2638,6 +4148,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   function create(kind: string) {
     if (kind === 'done') endDrawing();
+    if (kind === 'tested') test(false);
+    if (kind === 'reveal') at.world.querySelectorAll('.ut-cov, .ut-mask').forEach((el) => el.classList.add('seen'));
+    if (kind === 'covered') stopCovering();
+    if (kind === 'suggest') void suggestCovers();
     if (kind === 'text') newText();
     if (kind === 'tasks') { newText(); style('tasks'); }
     if (kind === 'board') into(newBoard(), '.ut-strip');
@@ -2645,10 +4159,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (kind === 'maths') { newText(); newMaths(); }
     if (kind === 'file') at.file.click();
     if (kind === 'draw') startDrawing();
+    if (kind === 'plot') {
+      const made = make({ k: 'plot', plot: readPlot('x^2')!, ar: 1.5, w: 360 });
+      commit();
+      field(tileEls.get(made.id)!.querySelector<HTMLElement>('.ut-formula'), true);
+    }
   }
 
   /* ---------- a menu for every place ---------- */
-  const THINGS: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['table', 'table', 'Table'], ['board', 'board', 'Board'], ['maths', 'maths', 'Maths'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
+  const THINGS: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['table', 'table', 'Table'], ['board', 'board', 'Board'], ['maths', 'maths', 'Maths'], ['plot', 'plot', 'Graph'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
   let copied: { text: string; ours: string } | null = null;
   async function pasteAt(point: [number, number], spot: Spot | null) {
     const data = new DataTransfer();
@@ -2687,10 +4206,22 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       joinNext = dock_;
       create(kind);
     };
+    const line = t.closest<SVGElement>('[data-link]')?.dataset.link;
+    if (line) {
+      pickedLink = line;
+      drawLinks();
+      return openMenu([
+        { icon: 'text', label: linkOf(line)?.link.label ? 'Change its name' : 'Name this link', hint: 'Double-click', run: () => nameLink(line) },
+        { icon: 'arrow', label: 'Change the arrow', run: () => lineAct('dir') },
+        { icon: 'go', label: 'Go to the other end', run: () => lineAct('go') },
+        '-', { icon: 'cut', label: 'Remove this link', hint: 'Del', run: () => cutLink(line) },
+      ], where);
+    }
     if (spot && 'cut' in spot) {
       return openMenu([
         { icon: 'plus', label: 'Add between', run: () => void newText('', { spot }) },
         { icon: 'swap', label: 'Swap the two', run: () => swap(spot.cut) },
+        ...(spot.cut.every((i) => i.k === 'text') ? [{ icon: 'joined' as const, label: 'Merge into one note', run: () => merge(spot.cut) }] : []),
         { icon: 'cut', label: 'Separate', run: () => cut(spot.cut) },
       ], where);
     }
@@ -2700,8 +4231,21 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         '-', { icon: 'paste', label: 'Paste', run: () => void pasteAt(point, spot) },
       ], where);
     }
+    const card = t.closest<HTMLElement>('.ut-card');
+    const title = t.closest<HTMLElement>('.ut-ct');
+    if (id && get(id) && !far() && selected.size < 2 && (card || title)) {
+      selected = new Set([id]);
+      render();
+      return openMenu(card ? cardMenu(get(id)!, +card.dataset.col!, +card.dataset.n!) : boardColumnMenu(get(id)!, +title!.dataset.ct!), where);
+    }
+    const task = t.closest<HTMLElement>('.tasks li');
+    if (task && id && get(id)?.k === 'text' && !far() && selected.size < 2) {
+      selected = new Set([id]);
+      return openMenu(taskMenu(task), where);
+    }
     if (id && get(id)) {
       if (!selected.has(id)) selected = new Set([id]);
+      pickedLink = null;
       cell = td ? { id, r: +td.dataset.r!, c: +td.dataset.c! } : null;
       render();
       return openMenu(selected.size > 1 ? groupMenu() : noteMenu(get(id)!), where);
@@ -2715,6 +4259,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         { icon: 'tidy' as const, label: 'Tidy up', run: () => void tidy() },
         { icon: 'joined' as const, label: 'Select everything', hint: 'Ctrl A', run: () => { selected = new Set(items.map((i) => i.id)); render(); } },
         { icon: 'fit' as const, label: 'Fit everything', hint: 'Shift 1', run: () => show(items) },
+        ...(studyCards().length ? [{ icon: 'cards' as const, label: 'Test me on the page', run: () => test(true) }] : []),
       ] : []),
     ], where);
   }
@@ -2729,25 +4274,40 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       ...colours(), '-',
       ...(tile.k === 'text' && special.length ? [{ icon: 'heading' as const, label: 'Turn into', more: () => special.map((i) => (i === '-' ? i : { ...i, label: i.label.replace(/^Turn into (an? )?/, '').replace(/^./, (c) => c.toUpperCase()) })), run: () => undefined }] : special),
       ...(special.length && tile.k !== 'text' ? ['-' as const] : []),
-      act('near', 'Find related', 'related', 'Space'),
+      { icon: 'link', label: 'Link to…', run: () => startLinking([tile]) },
       ...(beside(tile).length ? [act('apart', 'Pull out', 'pull')] : []),
+      ...(tile.lesson?.link ? [{ icon: 'play' as const, label: 'Go to the lesson', run: () => location.assign(tile.lesson!.link!) }] : []), '-',
       copyPicked,
       act('copy', 'Duplicate', 'duplicate', 'Ctrl D'),
-      { icon: 'out', label: 'Export this', more: exportMenu, run: () => undefined },
+      { icon: 'more', label: 'More', run: () => undefined, more: () => [
+        act('near', 'Find related', 'related', 'Space'),
+        act('lock', group(tile).some((i) => i.lock) ? 'Unlock' : 'Lock in place', 'lock'),
+        ...(options.address ? [{ icon: 'link' as const, label: 'Copy a link to this', run: () => void copyAddress(tile.id) }] : []),
+        ...sending(() => group(tile)),
+        { icon: 'out', label: 'Export this', more: exportMenu, run: () => undefined },
+      ] },
       '-', { ...act('bin', 'Delete', 'del', 'Del'), danger: true },
     ];
   }
+  /** Moving is for the whole shape: half of a joined thing means little elsewhere. */
+  const sending = (list: () => Tile[]): MenuItem[] => (options.send ? [
+    { icon: 'go', label: 'Move to a page', more: () => toPages(list, true), run: () => undefined },
+    { icon: 'page', label: 'Copy to a page', more: () => toPages(list, false), run: () => undefined },
+  ] : []);
   const groupMenu = (): Menu => [
     { icon: 'joined', label: 'Join into one shape', run: () => act_('joinall') },
+    ...(selected.size === 2 ? [{ icon: 'link' as const, label: 'Link', run: () => { const [a, b] = [...selected].map((one) => get(one)!); addLink_(a, b); } }] : [{ icon: 'link' as const, label: 'Link all to…', run: () => startLinking([...selected].map((one) => get(one)!)) }]),
+    { icon: 'tidy', label: 'Tidy these', run: () => tidy([...selected].map((one) => get(one)!)) },
     ...colours(), '-',
     copyPicked,
     { icon: 'copy', label: 'Duplicate', hint: 'Ctrl D', run: () => duplicate([...selected].map((one) => get(one)!)) },
+    ...sending(() => [...selected].map((one) => get(one)!)),
     { icon: 'out', label: 'Export these', more: exportMenu, run: () => undefined },
     '-', { icon: 'bin', label: 'Delete', hint: 'Del', danger: true, run: () => act_('del') },
   ];
   listen(root, 'contextmenu', (e: PointerEvent) => {
     const t = e.target as Element;
-    if (readOnly || !(t.closest('.ut-stage') || at.size.contains(t) || at.seam.contains(t)) || live?.contains(t) || drawing || overlay()) return;
+    if (readOnly || !(t.closest('.ut-stage') || at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t)) || live?.contains(t) || drawing || testing || covering || cropping || overlay()) return;
     e.preventDefault();
     if (e.pointerType !== 'touch') placeMenu(e); // A held finger has its own timer, the same on every phone.
   });
@@ -2785,11 +4345,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     pasteOnPage(e.dataTransfer, e);
   });
   let toastTimer = 0;
-  function toast(words: string, canUndo = false) {
-    at.toast.innerHTML = `${esc(words)}${canUndo ? '<button>Undo</button>' : '<span></span>'}`;
+  function toast(words: string, then: boolean | { label: string; run: () => void } = false) {
+    const action = then === true ? { label: 'Undo', run: () => void undo() } : then;
+    at.toast.innerHTML = `${esc(words)}${action ? `<button>${esc(action.label)}</button>` : '<span></span>'}`;
     at.toast.style.display = 'flex';
     const button = at.toast.querySelector('button');
-    if (button) button.onclick = (e) => { e.stopPropagation(); undo(); hideToast(); };
+    if (button && action) {
+      button.onpointerdown = (e) => e.preventDefault(); // Keeps the caret where it is.
+      button.onclick = (e) => { e.stopPropagation(); hideToast(); action.run(); };
+    }
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(hideToast, 4500);
   }
@@ -2819,6 +4383,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (live && at.page.contains(live)) return;
     if (tile.k !== 'file') {
       at.page.innerHTML = body(tile);
+      const pic = tile.said && at.page.querySelector('.ut-pic');
+      if (pic) pic.insertAdjacentHTML('beforeend', `<div class="ut-said">${tile.said!.map(([x, y, w, h, words_]) => `<span style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;font-size:${((h / tile.ar!) * 82).toFixed(2)}cqw">${esc(words_)}</span>`).join('')}</div>`);
       return;
     }
     at.page.innerHTML = '';
@@ -2829,11 +4395,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }).catch(() => toast('This file is not on this device'));
   }
   function closeOver() {
+    if (at.sheet.style.display === 'block') return closeCard();
+    at.quote.style.display = 'none';
     stopTyping();
     const tile = reading ? get(reading) : undefined;
     reading = null;
     at.page.innerHTML = '';
     for (const el of [at.find, at.read, at.study]) el.style.display = 'none';
+    if (elsewhere.size) tellElsewhere();
     render();
     if (tile) {
       makeRoom(tile);
@@ -2843,25 +4412,108 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
 
   /* ---------- finding, here and on other pages ---------- */
   let from: Tile | null = null;
-  let others: OtherPage[] | null = null;
+  /** What Find is narrowed to. */
+  const FILTERS: [string, string, (tile: Tile) => boolean][] = [
+    ['picture', 'Pictures', (i) => i.k === 'image' || i.k === 'draw'], ['table', 'Tables', (i) => i.k === 'table'],
+    ['tasks', 'Tasks', (i) => i.k === 'board' || Boolean(i.html?.includes('class="tasks"'))], ['mark', 'Highlights', (i) => Boolean(i.html?.includes('<mark'))],
+    ['link', 'Links', (i) => i.k === 'link' || Boolean(i.html?.includes('<a '))],
+  ];
+  let narrowed: string | null = null;
+  let replacing = false;
+  const RECENT = 'undone_notes_recent_finds';
+  const recentFinds = (): string[] => {
+    try {
+      const kept_ = JSON.parse(localStorage.getItem(RECENT) ?? '[]') as unknown;
+      return Array.isArray(kept_) ? kept_.filter((one): one is string => typeof one === 'string').slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  };
+  const keepFind = () => {
+    const say = query.value.trim();
+    if (say.length < 2) return;
+    try {
+      localStorage.setItem(RECENT, JSON.stringify([say, ...recentFinds().filter((one) => one.toLowerCase() !== say.toLowerCase())].slice(0, 5)));
+    } catch { /* Then it is not remembered. */ }
+  };
+  interface Doing { icon: IconName; label: string; words?: string; hint?: string; run: () => void }
+  /** Everything the page can do, by name. The one home for what is rarely used. */
+  function doings(): Doing[] {
+    const make_ = THINGS.map(([kind, name, label]): Doing => ({ icon: name, label: kind === 'text' ? 'New note' : kind === 'draw' ? 'Draw' : `New ${label.toLowerCase()}`, words: 'add create insert', run: () => { mouse = [W() / 2 - 150, H() * 0.28]; create(kind); } }));
+    return [
+      ...(readOnly ? [] : [...make_, { icon: 'tidy' as const, label: 'Tidy up', words: 'arrange clean', run: () => tidy() }]),
+      { icon: 'fit', label: 'Fit everything', hint: 'Shift 1', words: 'zoom all', run: () => show(items) },
+      ...(studyCards().length && !readOnly ? [{ icon: 'cards' as const, label: 'Study', words: 'revise flashcards learn', run: openStudy }, { icon: 'open' as const, label: 'Test me on the page', words: 'study cover hide recall quiz', run: () => test(true) }] : []),
+      ...exportMenu().flatMap((i): Doing[] => (i === '-' || !items.length ? [] : [{ icon: i.icon ?? 'out', label: `Export: ${i.label}`, words: 'export save download print', run: i.run }])),
+      ...(options.address ? [{ icon: 'link' as const, label: 'Copy a link to this page', words: 'share url', run: () => void copyAddress() }] : []),
+      ...(options.send && items.length ? [{ icon: 'go' as const, label: 'Move everything to another page', words: 'merge pages combine', run: () => openMenu(toPages(() => items, true).slice(2), { x: W() / 2 - 134, y: 90 }) }] : []),
+      ...(readOnly ? [] : [{ icon: 'help' as const, label: 'Shortcuts', words: 'keyboard help keys', run: openHelp }]),
+    ];
+  }
+  /** Replaces words where they are written, never the tags around them. */
+  function replaceAll_(wanted: string, by: string): number {
+    let count = 0;
+    const rule = new RegExp(wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const swap_ = (say: string) => say.replace(rule, () => { count += 1; return by; });
+    for (const tile of items) {
+      if (tile.html) {
+        const dom = toDom(tile.html);
+        const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest('.math')) (walker.currentNode as Text).data = swap_((walker.currentNode as Text).data);
+        tile.html = clean(dom.innerHTML);
+      }
+      if (tile.title) tile.title = swap_(tile.title);
+      if (tile.cap) tile.cap = swap_(tile.cap);
+      if (tile.rows) tile.rows = tile.rows.map((row) => row.map((value) => (value[0] === '=' ? value : swap_(value))));
+      if (tile.cols) tile.cols.forEach((col) => { col.cards = col.cards.map(swap_); });
+    }
+    if (count) commit();
+    return count;
+  }
+  /** Titles and headings, in reading order. */
+  const contents = () => inOrder(items).flat().flatMap((tile) => {
+    const title = tileTitle(tile);
+    const heads = tile.html ? [...toDom(tile.html).querySelectorAll('h1,h2,h3')].map((el) => el.textContent!.trim()).filter((one) => one && one !== title) : [];
+    return title && isTitle(title) ? [{ tile, title, heads }] : [];
+  });
+  let doingNow: Doing[] = [];
   let hits: { tile: Tile; page: OtherPage | null; text: string; score: number }[] = [];
   const words = (tile: Tile) => tileWords(tile) + (tile.ocr ? `\n${tile.ocr}` : '');
   function openFind(text: string, tile: Tile | null = null) {
     closeMenu();
     hideToast();
     from = tile;
+    narrowed = null;
+    replacing = false;
+    helping = false;
     at.find.style.display = 'block';
     query.value = text;
-    query.placeholder = tile ? tileTitle(tile) || 'Related' : 'Find anything';
+    query.placeholder = tile ? tileTitle(tile) || 'Related' : options.pages ? 'Find anything, or do something' : 'Find anything';
     runFind();
     if (tile) at.fm.querySelector('button')?.focus();
     else query.focus();
-    void options.otherPages?.().then((pages) => {
-      others = pages;
-      if (at.find.style.display === 'block') runFind();
-    }).catch(() => undefined);
+    others = null;
+    void loadOthers().then(() => { if (at.find.style.display === 'block' && !helping) runFind(); });
+  }
+  /** Every shortcut, from one list, in the same place and with the same search. */
+  let helping = false;
+  function openHelp() {
+    openFind('');
+    helping = true;
+    query.placeholder = 'Find a shortcut';
+    runFind();
+  }
+  function runHelp() {
+    const say = query.value.trim().toLowerCase();
+    at.fm.innerHTML = '';
+    at.res.innerHTML = SHORTCUTS.map(([title, rows]) => [title, rows.filter((row) => !say || `${title} ${row.join(' ')}`.toLowerCase().includes(say))] as const).filter(([, rows]) => rows.length)
+      .map(([title, rows]) => `<section class="ut-keys"><h2>${title}</h2>${rows.map(([what, how]) => `<div><span>${esc(what)}</span><kbd>${esc(how)}</kbd></div>`).join('')}</section>`).join('') || '<p>Nothing by that name</p>';
   }
   function runFind() {
+    if (helping) {
+      at.more.innerHTML = '';
+      return runHelp();
+    }
     const text = query.value.trim().toLowerCase();
     const all = [...items.map((tile) => ({ tile, page: null as OtherPage | null })), ...(others ?? []).flatMap((page) => page.tiles.map((tile) => ({ tile, page: page as OtherPage | null })))]
       .map((hit) => ({ ...hit, text: words(hit.tile), score: 0 }));
@@ -2883,12 +4535,22 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       })).filter((hit) => hit.score > 1).sort((a, b) => b.score - a.score).slice(0, 24);
       marked = (word) => word.length > 3 && wanted.has(stem(word));
     } else hits = all.sort((a, b) => Number(Boolean(a.page)) - Number(Boolean(b.page)) || b.tile.at - a.tile.at).slice(0, 30);
+    if (narrowed) hits = hits.filter((hit) => FILTERS.find(([key]) => key === narrowed)![2](hit.tile));
     hits = hits.slice(0, 80);
+    doingNow = text && !narrowed ? doings().filter((one) => text.split(/\s+/).every((part) => `${one.label} ${one.words ?? ''}`.toLowerCase().split(' ').some((word) => word.startsWith(part)))).slice(0, 5) : [];
+    const matching_ = text ? pageNames().filter((one) => one.name.toLowerCase().includes(text)).slice(0, 5) : [];
+    doingNow.push(...matching_.map((one): Doing => ({ icon: 'page', label: one.name, hint: 'Page', run: () => options.openPage?.(one.id) })));
 
     const underline = (line: string) => line.split(/([\p{L}\d]+)/u).map((word) => (/[\p{L}\d]/u.test(word) && marked(word) ? `<u>${esc(word)}</u>` : esc(word))).join('');
     const here = hits.filter((hit) => !hit.page).map((hit) => hit.tile.id);
     const count = text ? `${hits.length} found` : from ? `${hits.length - 1} related` : 'Most recent';
     at.fm.innerHTML = `<span>${count}${unread().length && options.readPicture ? `. Still reading ${unread().length} picture${unread().length > 1 ? 's' : ''}` : ''}</span>${(text || from) && here.length > 1 && !readOnly ? '<button>Join these into one shape</button>' : ''}`;
+    const chips = `<div class="ut-chips">${FILTERS.map(([key, label]) => `<button data-narrow="${key}" aria-pressed="${narrowed === key}">${label}</button>`).join('')}</div>`;
+    const recents = !text && !from && recentFinds().length ? `<div class="ut-chips">${icon('clock', 16)}${recentFinds().map((one) => `<button data-again="${esc(one)}">${esc(one)}</button>`).join('')}</div>` : '';
+    const list_ = !text && !from && !narrowed ? contents() : [];
+    const index = list_.length > 2 ? `<nav class="ut-index"><h2>On this page</h2>${list_.map(({ tile, title, heads }) => `<button data-tile="${tile.id}"><b>${esc(title)}</b></button>${heads.map((one) => `<button data-tile="${tile.id}" data-head="${esc(one)}">${esc(one)}</button>`).join('')}`).join('')}</nav>` : '';
+    const swap_ = text.length < 2 || !here.length || readOnly ? '' : !replacing ? `<div class="ut-chips"><button data-replace>Replace…</button></div>` : `<form class="ut-swap"><input aria-label="Replace with" placeholder="Replace “${esc(query.value.trim())}” with…" autocomplete="off"><button>Replace on this page</button></form>`;
+    at.more.innerHTML = `${chips}${recents}${doingNow.length ? `<div class="ut-do">${doingNow.map((one, n) => `<button data-do="${n}">${icon(one.icon)}<span>${esc(one.label)}</span>${one.hint ? `<em>${esc(one.hint)}</em>` : ''}</button>`).join('')}</div>` : ''}${index}${swap_}`;
     const joinThese = at.fm.querySelector('button');
     if (joinThese) joinThese.onclick = () => { closeOver(); joinAll(here.flatMap((id) => get(id) ?? [])); };
     at.res.innerHTML = hits.map(({ tile, page, text: all_ }, n) => {
@@ -2901,37 +4563,96 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }).join('');
   }
   listen(query, 'input', runFind);
+  listen(at.more, 'click', (e: MouseEvent) => {
+    const button = (e.target as Element).closest<HTMLElement>('button');
+    if (!button || button.closest('form')) return;
+    e.stopPropagation();
+    const d = button.dataset;
+    if (d.narrow) {
+      narrowed = narrowed === d.narrow ? null : d.narrow;
+      return runFind();
+    }
+    if (d.replace !== undefined) {
+      replacing = true;
+      runFind();
+      return at.more.querySelector('input')!.focus();
+    }
+    if (d.again) {
+      query.value = d.again;
+      return runFind();
+    }
+    if (d.do) {
+      const doing = doingNow[+d.do];
+      closeOver();
+      return doing.run();
+    }
+    const tile = get(d.tile ?? '');
+    if (!tile) return;
+    closeOver();
+    selected = new Set([tile.id]);
+    render();
+    jump([tile]);
+    if (d.head) {
+      const head = [...tileEls.get(tile.id)!.querySelectorAll<HTMLElement>('h1,h2,h3')].find((el) => el.textContent!.trim() === d.head);
+      if (head && head.offsetTop > 400) openTile(tile);
+    }
+  });
+  listen(at.more, 'submit', (e: SubmitEvent) => {
+    e.preventDefault();
+    const by = (e.target as HTMLFormElement).querySelector('input')!.value;
+    const wanted = query.value.trim();
+    const count = replaceAll_(wanted, by);
+    closeOver();
+    toast(`${count} replaced`, count > 0);
+  });
   listen(query, 'keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); closeOver(); }
-    if (e.key === 'Enter') at.res.querySelector<HTMLElement>('.ut-hit')?.click();
+    if (e.key === 'Enter') {
+      keepFind();
+      (at.more.querySelector<HTMLElement>('[data-do]') ?? at.res.querySelector<HTMLElement>('.ut-hit'))?.click();
+    }
   });
   listen(at.res, 'click', (e: MouseEvent) => {
     const n = (e.target as Element).closest<HTMLElement>('.ut-hit')?.dataset.hit;
     if (n === undefined) return;
     e.stopPropagation();
     const { tile, page } = hits[+n];
+    keepFind();
     closeOver();
-    if (page) return options.openPage?.(page.id);
+    if (page) return options.openPage?.(page.id, tile.id);
     selected = new Set([tile.id]);
     render();
-    show([tile]);
+    jump([tile]);
   });
 
   /* ---------- studying ---------- */
-  type Asked = StudyCard & { tile: Tile; memory: ReturnType<typeof remember> | undefined };
+  type Asked = StudyCard & { tile: Tile; memory: Memory | undefined; page?: OtherPage };
   let cardCache: { key: string; cards: { tile: string; card: StudyCard }[] } = { key: '', cards: [] };
+  const cardsOf = (tile: Tile): StudyCard[] => {
+    if (tile.cover) return tile.cover.map((spot, cover) => ({ key: `cover ${spot.join(' ')}`, question: tile.cap || 'What is hidden here', answer: '', cover }));
+    const all = tile.html && /::|<mark>/.test(tile.html) ? cardsIn(markedLines(tile.html), tileTitle(tile)) : [];
+    return settings.bothWays ? all.flatMap((card) => (card.question.includes('_____') ? [card] : [card, turned(card)])) : all;
+  };
   function studyCards(): Asked[] {
-    const key = items.map((i) => i.html ?? '').join('\u0000');
-    if (cardCache.key !== key) cardCache = { key, cards: items.filter((i) => i.html && /::|<mark>/.test(i.html)).flatMap((tile) => cardsIn(markedLines(tile.html!), tileTitle(tile)).map((card) => ({ tile: tile.id, card }))) };
+    const key = `${settings.bothWays}${items.map((i) => (i.html ?? '') + (i.cover ? JSON.stringify([i.cover, i.cap]) : '')).join('\u0000')}`;
+    if (cardCache.key !== key) cardCache = { key, cards: items.flatMap((tile) => cardsOf(tile).map((card) => ({ tile: tile.id, card }))) };
     return cardCache.cards.flatMap(({ tile, card }) => { const one = get(tile); return one ? { ...card, tile: one, memory: one.sr?.[card.key] } : []; });
   }
   let deck: Asked[] = [];
   let shown = false;
   let learnt = 0;
+  let typedAnswer = '';
+  /** The whole notebook, or only this page. */
+  let wide = false;
+  /** What was remembered of other pages, written there when studying ends. */
+  let elsewhere = new Map<string, Record<string, Record<string, Memory>>>();
+  const nearCards = (): Asked[] => (others ?? []).filter((page) => page.near).flatMap((page) => page.tiles.flatMap((tile) => cardsOf(tile).filter((card) => card.cover === undefined || page.picture?.(tile)).map((card) => ({ ...card, tile, page, memory: tile.sr?.[card.key] }))));
+  const exam = () => options.examOn?.() ?? null;
   function openStudy() {
-    const all = studyCards();
-    const due = all.filter((card) => isDue(card.memory));
-    deck = [...(due.length ? due : all)].map((card) => ({ card, r: Math.random() })).sort((a, b) => a.r - b.r).map(({ card }) => card);
+    if (!others) void loadOthers().then(() => { if (at.study.style.display === 'block' && !learnt && !shown) drawCard(); });
+    const all = [...studyCards(), ...(wide ? nearCards() : [])];
+    const due = today(all, settings.aDay);
+    deck = [...(due.length ? due : all.slice(0, settings.aDay))].map((card) => ({ card, r: Math.random() })).sort((a, b) => a.r - b.r).map(({ card }) => card);
     shown = false;
     learnt = 0;
     selected.clear();
@@ -2942,25 +4663,35 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   function drawCard() {
     const card = deck[0];
     if (!card) {
-      at.card.innerHTML = `<div class="ut-flash" style="--bg:${HUES[2][0]};--fg:#fff">Done for today<em>${learnt} card${learnt === 1 ? '' : 's'} remembered. Each one comes back just before you would forget it.</em></div><div class="ut-grades"><button class="main" data-grade="close">Back to the page</button></div>`;
+      at.card.innerHTML = `<div class="ut-flash" style="--bg:${HUES[2][0]};--fg:#fff">Done for today<em>${learnt} card${learnt === 1 ? '' : 's'} remembered. Each one comes back just before you would forget it${exam() ? ', and all of them before your exam' : ''}.</em></div><div class="ut-grades"><button class="main" data-grade="close">Back to the page</button></div>`;
     } else {
       const { tile } = card;
-      const days = (grade: 'good' | 'easy') => { const n = daysUntil(grade, card.memory); return n === 1 ? 'tomorrow' : `in ${n} days`; };
-      at.card.innerHTML = `<p>${deck.length} left</p><button class="ut-flash" data-grade="show" style="--bg:${HUES[tile.hue][tile.tone]};--fg:${textOn(tile.hue, tile.tone)}"><span>${rich(card.question)}</span>${shown ? `<em>${rich(card.answer)}</em>` : ''}</button><div class="ut-grades">${
-        shown ? `<button data-grade="again">Again</button><button class="main" data-grade="good">Got it, ${days('good')}</button><button data-grade="easy">Easy, ${days('easy')}</button>` : '<button class="main" data-grade="show">Show answer</button>'}</div>`;
+      const days = (grade: 'good' | 'easy') => { const n = daysUntil(grade, card.memory, exam()); return n === 1 ? 'tomorrow' : `in ${n} days`; };
+      const minutes = Math.max(1, Math.round((deck.length * 20) / 60));
+      const pic = card.cover === undefined ? '' : `<div class="ut-pic" style="aspect-ratio:${tile.ar}"><img src="${esc(card.page?.picture ? card.page.picture(tile) : picture(tile))}" alt="">${masks(tile).replace(`data-mask="${card.cover}"`, `data-mask="${card.cover}" data-asked${shown ? '="seen"' : ''}`)}</div>`;
+      const typing_ = settings.typeAnswer && !pic;
+      const right = shown && typing_ && typedAnswer ? sameAnswer(typedAnswer, card.answer) : null;
+      at.card.innerHTML = `<p>${deck.length} left, about ${minutes} minute${minutes === 1 ? '' : 's'}${card.page ? `<br><small>${esc(card.page.name)}</small>` : ''}</p><button class="ut-flash" data-grade="show" style="--bg:${HUES[tile.hue][tile.tone]};--fg:${textOn(tile.hue, tile.tone)}"><span>${rich(card.question)}</span>${pic}${shown && !pic ? `<em>${rich(card.answer)}${right === null ? '' : `<small>${right ? 'You had it right' : `You wrote: ${esc(typedAnswer)}`}</small>`}</em>` : ''}</button>${typing_ && !shown ? '<input class="ut-answer" aria-label="Your answer" placeholder="Type the answer" autocomplete="off" spellcheck="false">' : ''}<div class="ut-grades">${
+        shown ? `<button data-grade="again">Again</button><button class="main" data-grade="good">Got it, ${days('good')}</button><button data-grade="easy">Easy, ${days('easy')}</button>` : '<button class="main" data-grade="show">Show answer</button>'}</div>${shown || learnt ? '' : `<div class="ut-chips">${[['both', 'Both ways', settings.bothWays], ['type', 'Type answers', settings.typeAnswer], ...(nearCards().length ? [['wide', 'Whole notebook', wide]] : [])].map(([key, label, on]) => `<button data-study="${key}" aria-pressed="${on}">${label}</button>`).join('')}</div>`}`;
     }
-    at.card.querySelector<HTMLElement>('.ut-grades .main')?.focus();
+    (at.card.querySelector<HTMLElement>('.ut-answer') ?? at.card.querySelector<HTMLElement>('.ut-grades .main'))?.focus();
   }
   function grade(kind: string) {
     if (kind === 'close') return closeOver();
     if (kind === 'show') {
+      typedAnswer = at.card.querySelector<HTMLInputElement>('.ut-answer')?.value.trim() ?? '';
       shown = true;
       return drawCard();
     }
     const card = deck.shift()!;
     const tile = get(card.tile.id);
-    const memory = remember(card.memory, kind as Grade);
-    if (tile) {
+    const memory = remember(card.memory, kind as Grade, new Date(), exam());
+    if (card.page) {
+      const page = elsewhere.get(card.page.id) ?? {};
+      page[card.tile.id] = { ...page[card.tile.id], [card.key]: memory };
+      elsewhere.set(card.page.id, page);
+      card.tile.sr = { ...card.tile.sr, [card.key]: memory };
+    } else if (tile) {
       tile.sr = { ...tile.sr, [card.key]: memory };
       commit('skip');
     }
@@ -2972,8 +4703,24 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   listen(at.study, 'click', (e: MouseEvent) => {
     const kind = (e.target as Element).closest<HTMLElement>('[data-grade]')?.dataset.grade;
     if (kind) { e.stopPropagation(); grade(kind); }
+    const way = (e.target as Element).closest<HTMLElement>('[data-study]')?.dataset.study;
+    if (!way) return;
+    e.stopPropagation();
+    if (way === 'both') settings.bothWays = !settings.bothWays;
+    if (way === 'type') settings.typeAnswer = !settings.typeAnswer;
+    if (way === 'wide') wide = !wide;
+    keepSettings(settings);
+    openStudy();
   });
+  /** Other pages hear how their cards went once, at the end. */
+  function tellElsewhere() {
+    const all = elsewhere;
+    elsewhere = new Map();
+    if (!options.remember) return;
+    void (async () => { for (const [page, how] of all) await options.remember!(page, how); })().catch(() => toast('Some cards on other pages could not be kept'));
+  }
   function studyKey(e: KeyboardEvent) {
+    if ((e.target as Element).classList?.contains('ut-answer') && e.key !== 'Enter' && e.key !== 'Escape') return e.stopPropagation();
     const kind = e.key === 'Escape' ? 'close' : !deck.length ? (e.key === 'Enter' ? 'close' : '') : !shown ? (e.key === ' ' || e.key === 'Enter' ? 'show' : '') : ({ '1': 'again', '2': 'good', ' ': 'good', Enter: 'good', '3': 'easy' } as Record<string, string>)[e.key];
     if (e.key !== 'Tab') e.stopPropagation();
     if (!kind) return;
@@ -3003,14 +4750,16 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   let toldTasks = '';
   /** Every task here, ticked or not, with the way to tick it. */
-  const eachTask = (run: (text: string, done: boolean, set: (done: boolean) => void) => void) => {
+  const eachTask = (run: (text: string, done: boolean, set: (done: boolean) => void, move: (raw: string, words: string) => void) => void) => {
     for (const tile of items) {
       if (tile.k === 'board') {
         const end = tile.cols!.length - 1;
-        tile.cols!.forEach((col, x) => [...col.cards].forEach((text) => run(text, x === end && x > 0, (done) => {
+        tile.cols!.forEach((col, x) => [...col.cards].forEach((text) => run(cardTitle(text), x === end && x > 0, (done) => {
           if (!end) return;
           col.cards.splice(col.cards.indexOf(text), 1);
           tile.cols![done ? end : 0].cards.push(text);
+        }, (raw, words_) => {
+          col.cards[col.cards.indexOf(text)] = withTitle(text, cardTitle(text).replace(raw, words_));
         })));
       }
       if (tile.k === 'text' && tile.html!.includes('class="tasks"')) {
@@ -3018,6 +4767,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         dom.querySelectorAll('.tasks li').forEach((li) => run(li.textContent!.trim(), li.classList.contains('done'), (done) => {
           li.classList.toggle('done', done);
           tile.html = clean(dom.innerHTML);
+        }, (raw, words_) => {
+          if (redate(li, raw, words_)) tile.html = clean(dom.innerHTML);
         }));
       }
     }
@@ -3029,23 +4780,32 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     eachTask((text, done) => {
       const due = dueIn(text);
       const title = due && bareTask(text, due.raw);
-      if (due && title && !tasks.some((t) => t.title === title)) tasks.push({ title, year: due.date.getFullYear(), month: due.date.getMonth(), day: due.date.getDate(), time: due.time, minutes: due.minutes, done });
+      if (due && title && !tasks.some((t) => t.title === title)) tasks.push({ title, year: due.date.getFullYear(), month: due.date.getMonth(), day: due.date.getDate(), time: due.time, minutes: due.minutes, ...(due.repeat && { repeat: due.repeat }), done });
     });
     const key = JSON.stringify(tasks);
     if (key === toldTasks) return;
     toldTasks = key;
     options.onTasks(tasks);
   }
-  function setTasksDone(wanted: ReadonlyMap<string, boolean>) {
+  /** What the task list changed: ticked, unticked, or moved to a day written `2027-01-04`. */
+  function setTasksDone(wanted: ReadonlyMap<string, boolean | string>) {
     if (readOnly) return;
     if (live) {
       waiting = wanted;
       return;
     }
     let any = false;
-    eachTask((text, done, set) => {
+    eachTask((text, done, set, move) => {
       const due = dueIn(text);
       const want = due && wanted.get(bareTask(text, due.raw));
+      if (due && typeof want === 'string') {
+        const [y, m, d] = want.split('-').map(Number);
+        const date = new Date(y, m - 1, d);
+        if (date.getTime() === due.date.getTime()) return;
+        move(due.raw, stamp({ ...due, date }));
+        any = true;
+        return;
+      }
       if (typeof want !== 'boolean' || want === done) return;
       set(want);
       any = true;
@@ -3133,13 +4893,22 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   });
   const opening = () => { if (items.length && (!hadView || readOnly || !inSight())) show(items); };
   opening();
+  const wantedTile = get(options.goTo?.() ?? '');
+  if (wantedTile) {
+    selected = new Set([wantedTile.id]);
+    render();
+    show([wantedTile]);
+  }
+  // Which pages point here is nice to know, never worth waiting for.
+  const later = window.setTimeout(() => void loadOthers(), 2500);
+  off.signal.addEventListener('abort', () => clearTimeout(later));
   void document.fonts?.ready.then(() => {
     if (off.signal.aborted) return;
     fitted.clear();
     drawnAs.clear();
     if (live) return;
     load();
-    if (!hadView) opening();
+    if (!hadView && !wantedTile) opening();
   });
   const unsubscribe = store.subscribe(({ origin }) => {
     if (applying) return;
@@ -3150,6 +4919,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
 
   return {
     setTasksDone,
+    refreshTools: tools,
     destroy() {
       stopTyping();
       off.abort();

@@ -5,7 +5,7 @@ import { clean, fromMarkdown, inline, linesOf, markedLines, toMarkdown } from '.
 import { cellValue, readTable, sortRows, toCsv } from '../sheet';
 import { cardsIn, isDue, remember } from '../study';
 import { flatten, HUES, readTile, textOn, writeTile, type Tile } from '../tile';
-import { dueIn, readTask, stampAll } from '../when';
+import { dueIn, nextDay, readLine, readTask, repeatLabel, stamp, stampAll } from '../when';
 
 const NOW = new Date(2026, 11, 29, 10); // A Tuesday.
 const day = (date: Date | null) => date && [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
@@ -25,6 +25,34 @@ describe('reading days and times', () => {
   ])('%s', (line, title, date, time, minutes) => {
     const read = readTask(line, NOW);
     expect([read.title, day(read.date), read.time, read.minutes]).toEqual([title, date, time, minutes]);
+  });
+  it.each([
+    ['Water plants every 2 weeks', 'Water plants', '2026-12-29', 'every 2 weeks'],
+    ['Seminar every mon and thu 3pm', 'Seminar', '2026-12-31', 'every Mon, Thu'],
+    ['Stretch daily', 'Stretch', '2026-12-29', 'every day'],
+    ['Stand up every weekday', 'Stand up', '2026-12-29', 'every weekday'],
+    ['Clean 4 Jan every 3 days after done', 'Clean', '2027-1-4', 'every 3 days after done'],
+    ['Ask everybody about every monument', 'Ask everybody about every monument', null, undefined],
+  ])('repeats: %s', (line, title, date, repeat) => {
+    const read = readTask(line, NOW);
+    expect([read.title, day(read.date), read.repeat]).toEqual([title, date, repeat]);
+    if (repeat) expect(repeatLabel(repeat)).toBe(repeat);
+  });
+  it('goes to the next day without piling up missed ones', () => {
+    const next = (repeat: string, last: Date) => day(nextDay(repeat, last, NOW));
+    expect(next('every week', new Date(2026, 11, 1))).toBe('2026-12-29');
+    expect(next('every day', new Date(2026, 11, 29))).toBe('2026-12-30');
+    expect(next('every Mon, Thu', new Date(2026, 11, 28))).toBe('2026-12-31');
+    expect(next('every month', new Date(2027, 0, 31))).toBe('2027-2-28');
+    expect(next('every 3 days after done', new Date(2026, 11, 20))).toBe('2027-1-1');
+  });
+  it('keeps a repeat in a note, and says where the words stood', () => {
+    expect(stampAll('Gym @every mon 6pm 1h', NOW)).toBe('Gym @4 Jan 6pm 1h every Mon');
+    expect(dueIn('Gym @4 Jan 6pm 1h every Mon, Thu now', NOW)).toMatchObject({ raw: '@4 Jan 6pm 1h every Mon, Thu', repeat: 'every Mon, Thu' });
+    expect(stamp({ date: new Date(2027, 0, 4), time: null, minutes: null, repeat: 'every day' })).toBe('@4 Jan every day');
+    const line = 'Read fri 3pm';
+    expect(readLine(line, NOW).marks.map(([a, b]) => line.slice(a, b))).toEqual(['fri', '3pm']);
+    expect(readLine('Call Fri tomorrow', NOW, ['fri']).title).toBe('Call Fri tomorrow');
   });
   it('fixes the day in a note so it does not move every week', () => {
     expect(stampAll('Read @fri 3pm 45m please', NOW)).toBe('Read @1 Jan 3pm 45m please');

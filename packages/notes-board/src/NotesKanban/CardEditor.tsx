@@ -683,7 +683,6 @@ export function CardEditor({
                         ) : field.kind === 'select' ? (
                           <select
                             id={`cf-${field.id}`}
-                            data-composite-input=""
                             value={String(val ?? '')}
                             onChange={(e) => setField(e.target.value || undefined)}
                           >

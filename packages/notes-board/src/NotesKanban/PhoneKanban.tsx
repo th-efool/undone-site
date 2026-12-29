@@ -1001,7 +1001,6 @@ export function PhoneKanban({
                   </span>
                   <input
                     type="search"
-                    data-composite-input=""
                     className={styles.modalSearch}
                     aria-label="Find words in cards"
                     placeholder="Find words in cards…"

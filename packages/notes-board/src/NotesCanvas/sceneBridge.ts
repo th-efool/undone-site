@@ -9,7 +9,8 @@ import {
 } from '@undone/canvas/core';
 import { fromExcalidraw } from '@undone/canvas/import-excalidraw';
 import type { CanvasSceneData } from '../types';
-import { hasTiles, readElements, tileElements } from '../NotesTiles/elements';
+import { writeTile } from '../NotesTiles/tile';
+import { hasTiles, lessonTiles, readElements, tileElements } from '../NotesTiles/elements';
 
 const FONT_TO_EXCALIDRAW: Record<string, number> = {
   hand: 1,
@@ -35,7 +36,13 @@ function rehydrateAssetsFromFiles(doc: CanvasDoc, files?: Record<string, unknown
 /** Tiles come back as tiles, everything else as the drawing it is. */
 function elementsToDoc(elements: readonly unknown[], appState: Record<string, unknown>, files: Record<string, unknown>): CanvasDoc {
   if (!hasTiles(elements)) return fromExcalidraw({ elements, appState, files }).doc;
-  const { objects, assets, rest } = readElements(elements, files);
+  const { objects, assets, rest: others } = readElements(elements, files);
+  const { tiles, rest } = lessonTiles(others);
+  for (const { tile, h, mime } of tiles) {
+    const file = tile.f ? (files[tile.f] as { dataURL?: string; mimeType?: string; assetHash?: string } | undefined) : undefined;
+    objects[tile.id] = writeTile(tile, { w: tile.w, h }, file?.mimeType ?? mime);
+    if (tile.f && file) assets[tile.f] = { id: tile.f, mime: file.mimeType ?? mime ?? 'image/png', ...(file.dataURL?.startsWith('data:') && { dataUrl: file.dataURL }), ...(file.assetHash && { hash: file.assetHash }) } as Asset;
+  }
   const { doc } = fromExcalidraw({ elements: rest, appState, files });
   return { ...doc, objects: { ...doc.objects, ...objects }, assets: { ...doc.assets, ...assets } };
 }

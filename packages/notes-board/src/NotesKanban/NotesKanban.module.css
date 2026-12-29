@@ -2030,6 +2030,39 @@ a.softActionBtn:hover {
   box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px var(--ink);
 }
 
+@media (max-width: 560px) {
+  .labelEditRow:has(.miniHuePicker) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .labelEditRow .miniHuePicker {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    padding: 4px 2px;
+  }
+
+  .labelCreateBar {
+    flex-wrap: wrap;
+  }
+
+  .board .labelCreateBar .inlineInput {
+    flex: 1 1 100%;
+  }
+
+  .labelCreateBar .miniHuePicker {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .board .miniHuePicker button {
+    position: relative;
+    width: 26px;
+    height: 26px;
+  }
+}
+
 .archiveInfo {
   flex: 1;
   min-width: 0;
@@ -3174,7 +3207,6 @@ a.softActionBtn:hover {
   gap: 6px;
   font-size: 12.5px;
   font-weight: 700;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -3198,6 +3230,8 @@ a.softActionBtn:hover {
 }
 
 .board .cfKindSelect {
+  flex: none;
+  width: auto;
   height: 36px;
   padding: 0 10px;
   border-radius: 10px;

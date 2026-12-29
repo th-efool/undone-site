@@ -492,7 +492,7 @@ export function WeekView({
         }
         const way = dx < 0 ? 1 : -1;
         vibrate(6);
-        const out = grid.animate && !reducedMotion()
+        const out = !reducedMotion()
           ? grid.animate(
               [{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: `translate3d(${-way * width}px, 0, 0)` }],
               { duration: Math.max(80, Math.min(180, (width - Math.abs(dx)) / Math.max(0.8, Math.abs(speed)))), fill: 'forwards' },
