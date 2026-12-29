@@ -11,6 +11,8 @@ import {
   McpAuthError,
 } from '@/src/server/infrastructure/mcp/mcpAuth';
 
+import { accessOf, keyScopes, type KeyAccess } from '@/src/modules/cohort/shared/manage';
+
 export { authenticateMcpBearer, hashMcpKey, McpAuthError };
 
 export async function listMcpKeys(userId: string) {
@@ -27,13 +29,16 @@ export async function listMcpKeys(userId: string) {
     effectiveTier: ent.effectiveTier,
     keys: keys.map((k) => ({
       ...k,
+      /** What it opens on live cohorts. Null: nothing. */
+      live: accessOf(k.scopes),
       lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
       createdAt: k.createdAt.toISOString(),
     })),
   };
 }
 
-export async function createMcpKey(userId: string, name: string) {
+/** `live`: a key for running live cohorts instead of one for notes. It opens no notes and no repository. */
+export async function createMcpKey(userId: string, name: string, live?: KeyAccess) {
   const ent = await resolveEntitlementsForUserId(userId);
   if (!ent.limits.mcpCloudAllowed || ent.limits.mcpMaxKeys <= 0) {
     throw new McpAuthError('Upgrade to Pro, Pro+, Elite, or Elite+ to create cloud Notes MCP keys.', 403, 'UPGRADE_REQUIRED');
@@ -50,7 +55,7 @@ export async function createMcpKey(userId: string, name: string) {
       name: name.trim().slice(0, 60) || 'Local Agent',
       keyPrefix,
       keyHash: hashMcpKey(rawSecret),
-      scopes: [...DEFAULT_MCP_SCOPES],
+      scopes: live ? keyScopes(live) : [...DEFAULT_MCP_SCOPES],
     },
   });
   return {
@@ -72,7 +77,7 @@ export async function revokeMcpKey(userId: string, keyId: string) {
 }
 
 export async function issueMcpGitHubLease(authHeader: string | null) {
-  const { userId, entitlements } = await authenticateMcpBearer(authHeader);
+  const { userId, entitlements } = await authenticateMcpBearer(authHeader, 'notes:read');
   if (!(await countTry('mcp-lease', userId, entitlements.limits.mcpLeasesPerHour, 60))) {
     throw new McpAuthError('Hourly MCP lease limit reached.', 429, 'TIER_QUOTA_EXCEEDED');
   }

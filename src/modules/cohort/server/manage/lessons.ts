@@ -10,7 +10,7 @@ import { computeDeterministicChunkVector } from '@/src/modules/cohort-builder/sh
 import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
 import { studioDrafts, studioLessons, type StudioDraft } from '@/src/modules/cohort-builder/shared/studio';
 import { LIMITS, may, type DraftLesson, type DraftPiece, type LessonChange, type LessonKind, type LessonsPage, type Outline } from '@/src/modules/cohort/shared/manage';
-import { applyLessonOp, describeLessons, insertLessons, isAdd, LessonProblem, lessonOps, lessonsOf, type AddOp, type LessonOp } from '@/src/modules/cohort/shared/lessons';
+import { applyLessonOp, describeLessons, insertLessons, isAdd, LessonProblem, lessonOps, lessonsOf, type AddOp, type LessonOp, VIDEO_ADDRESS } from '@/src/modules/cohort/shared/lessons';
 import { listOf, plural } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, type Actor } from './access';
 import { change, markOf, type Tx } from './history';
@@ -21,11 +21,11 @@ const newId = (kind: 's' | 'l') => `${kind}_${randomUUID()}`;
 
 // ---- The live lessons -----------------------------------------------------------------------------------------------
 
-type Row = { seasonId: string; seasonTitle: string; id: string | null; title: string; description: string | null; isPublished: boolean; kind: LessonKind; duration: number | null; pieces: number; words: string | null };
+type Row = { seasonId: string; seasonTitle: string; id: string | null; title: string; description: string | null; isPublished: boolean; kind: LessonKind; duration: number | null; videoId: string | null; pieces: number; words: string | null };
 /** Every season and lesson, without the pieces: their texts stay in Postgres, `words` only says whether one changed. */
 async function readLive(db: Pick<Tx, '$queryRaw'>, cohortId: string): Promise<{ outline: Outline; base: string }> {
   const rows = await db.$queryRaw<Row[]>`
-    SELECT s.id AS "seasonId", s.title AS "seasonTitle", l.id, l.title, l.description, l."isPublished", l."lessonType"::text AS kind, l.duration,
+    SELECT s.id AS "seasonId", s.title AS "seasonTitle", l.id, l.title, l.description, l."isPublished", l."lessonType"::text AS kind, l.duration, l."videoId",
       COALESCE(p.count, 0)::int AS pieces, p.words
     FROM seasons s LEFT JOIN lessons l ON l."seasonId" = s.id
     LEFT JOIN LATERAL (
@@ -37,9 +37,9 @@ async function readLive(db: Pick<Tx, '$queryRaw'>, cohortId: string): Promise<{ 
   for (const row of rows) {
     let season = outline[outline.length - 1];
     if (season?.id !== row.seasonId) outline.push(season = { id: row.seasonId, title: row.seasonTitle, lessons: [] });
-    if (row.id) season.lessons.push({ id: row.id, title: row.title, description: row.description ?? '', hidden: !row.isPublished, kind: row.kind, minutes: Math.max(1, Math.round((row.duration ?? 0) / 60)), pieces: row.pieces });
+    if (row.id) season.lessons.push({ id: row.id, title: row.title, description: row.description ?? '', hidden: !row.isPublished, kind: row.kind, minutes: Math.max(1, Math.round((row.duration ?? 0) / 60)), pieces: row.pieces, videoId: row.videoId });
   }
-  return { outline, base: markOf(rows.map(({ duration: _length, pieces: _count, ...row }) => row)) };
+  return { outline, base: markOf(rows.map(({ duration: _length, pieces: _count, videoId: _video, ...row }) => row)) };
 }
 
 /** Lessons somebody opened or finished. Deleting one would throw that away. */
@@ -83,7 +83,7 @@ export async function readLessons(actor: Actor, cohortId: string): Promise<Lesso
   const by = waits && await prisma.user.findUnique({ where: { id: waits.by }, select: { name: true } });
   const outline = waits ? waits.outline as Outline : live.outline;
   return {
-    outline: outline.map((season) => ({ ...season, lessons: season.lessons.map(({ fresh: _held, ...lesson }) => lesson) })), used, canEdit, chat: community?.chatEnabled ?? false,
+    outline: outline.map((season) => ({ ...season, lessons: season.lessons.map(({ fresh, ...lesson }) => (fresh ? { ...lesson, videoId: fresh.videoId, isNew: true as const } : lesson)) })), used, canEdit, chat: community?.chatEnabled ?? false,
     draft: waits && {
       revision: waits.revision, by: by?.name ?? 'Somebody', at: waits.at.toISOString(), changes: describeLessons(live.outline, outline),
       effects: await effectsOf(cohortId, live.outline, outline), stale: waits.base !== live.base,
@@ -140,7 +140,6 @@ const scored = (text: string, title: string, durationSeconds: number, chunkIndex
   const { vector, isStrictlyLinear, isKeyConcept } = computeDeterministicChunkVector(text, { title, durationSeconds, chunkIndex, totalChunks });
   return { vector, isStrictlyLinear, isKeyConcept };
 };
-const YOUTUBE = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/;
 
 async function makeLessons(actor: Actor, op: AddOp): Promise<DraftLesson[]> {
   if (op.do === 'add-from-studio') {
@@ -161,7 +160,7 @@ async function makeLessons(actor: Actor, op: AddOp): Promise<DraftLesson[]> {
   }
   const id = newId('l');
   if (op.do === 'add-video') {
-    const videoId = YOUTUBE.exec(op.url)?.[1];
+    const videoId = VIDEO_ADDRESS.exec(op.url)?.[1];
     if (!videoId) return refuse('invalid', 'That is not a YouTube address. Copy it from the video’s Share button.');
     const start = op.start ?? 0;
     if (op.end <= start) return refuse('invalid', 'The end has to come after the start.');

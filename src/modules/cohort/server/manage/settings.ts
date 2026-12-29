@@ -8,20 +8,12 @@ import { invalidateCohortMember } from '@/src/server/infrastructure/auth/permiss
 import { appendMessage } from '@/src/server/infrastructure/db/postgres/repositories/chatCards.repo';
 import { hasRestrictedSources } from '@/src/modules/cohort-builder/shared/studio';
 import { tell } from '@/src/modules/social/shared/tell';
-import { DOORS, managePath, type Door, type StatusName } from '@/src/modules/cohort/shared/manage';
+import { DOORS, managePath, type Door, type SettingsPage } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, statusOf, type Actor, type Seat, type Settings } from './access';
 import { change, markOf, refreshCohort, type Tx } from './history';
 
 const DAY = 86_400_000;
-export interface SettingsPage {
-  door: Door; status: StatusName; chat: boolean | null; title: string;
-  /** What going offline, archiving or deleting would take away from people. */
-  counts: { learners: number; lessons: number; events: number };
-  /** Who could take over, and the offer that waits. */
-  heirs: { id: string; name: string; image: string | null }[];
-  offer: { id: string; to: string; until: string } | null;
-}
 
 const doorOf = (visibility: string, link: boolean, invites: number): Door => (visibility === 'PUBLIC' ? 'everybody' : link || invites ? 'invited' : 'nobody');
 const openLink = (row: { inviteCode: string | null; inviteExpiresAt: Date | null }) => !!row.inviteCode && !(row.inviteExpiresAt && row.inviteExpiresAt <= new Date());

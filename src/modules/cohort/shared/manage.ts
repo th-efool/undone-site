@@ -31,6 +31,21 @@ export const KEY_CAN_LINES: Record<KeyCan, { title: string; line: string }> = {
   people: { title: 'Look after people', line: 'Invite, change roles, remove up to five, plan events' },
 };
 
+/** How that is written on the key. A key for all cohorts also reaches the drafts in the studio; one for a single cohort reaches nothing else. */
+const LIVE_SCOPES = { look: 'live:read', edit: 'live:edit', people: 'live:people' } as const satisfies Record<KeyCan, string>;
+export interface KeyAccess { can: KeyCan[]; /** Null: every cohort its person runs. */ cohorts: string[] | null }
+export const keyScopes = ({ can, cohorts }: KeyAccess): string[] => {
+  const all = KEY_CAN.filter((one) => one === 'look' || can.includes(one)).map((one) => LIVE_SCOPES[one]);
+  return [...all, ...(cohorts ? cohorts.map((id) => `cohort:${id}`) : ['cohorts:read', ...(can.includes('edit') ? ['cohorts:write'] : [])])];
+};
+/** Null: a key from before, or one for notes. It never opens a live cohort. */
+export const accessOf = (scopes: readonly string[]): KeyAccess | null => {
+  const can = KEY_CAN.filter((one) => scopes.includes(LIVE_SCOPES[one]));
+  if (!can.length) return null;
+  const cohorts = scopes.filter((scope) => scope.startsWith('cohort:')).map((scope) => scope.slice(7));
+  return { can, cohorts: cohorts.length ? cohorts : null };
+};
+
 export const LIMITS = {
   title: 120, subtitle: 200, description: 5000, topic: 60, language: 40, item: 160, items: 12, tag: 30, tags: 16,
   seasons: 60, lessons: 400, lessonTitle: 200, lessonDescription: 2000, reading: 60_000, piecesPerCall: 200, opsPerCall: 60,
@@ -113,6 +128,9 @@ export interface DraftLesson {
   /** Rewritten pieces of a lesson that is live. */
   edits?: Record<string, { title?: string; text?: string }>;
   fresh?: FreshLesson;
+  videoId?: string | null;
+  /** Only in what the page reads: it is not live yet. */
+  isNew?: true;
   /** From a source that may not be shown to everybody. */
   restricted?: true;
 }
@@ -203,8 +221,19 @@ export const AREA_NAMES: Record<Area, string> = { details: 'Details', lessons: '
 export interface HistoryPage { lines: HistoryLine[]; next: string | null; people: { id: string; name: string }[] }
 
 export interface CohortLine {
-  id: string; title: string; cover: string | null; role: ManagerRole; status: StatusName;
+  id: string; title: string; pictures: string[]; painted: string; role: ManagerRole; status: StatusName;
   joined: number; learning: number; lessons: number; waiting: string | null; waitingTo: string | null;
+}
+/** What stands around every page of one cohort. */
+export type ManageHead = Pick<CohortLine, 'id' | 'title' | 'pictures' | 'painted' | 'role' | 'status'>;
+export interface OverviewPage { id: string; title: string; role: ManagerRole; status: StatusName; numbers: Numbers; next: NextStep[]; latest: HistoryLine[]; requests: RequestLine[] }
+export interface SettingsPage {
+  door: Door; status: StatusName; chat: boolean | null; title: string;
+  /** What going offline, archiving or deleting would take away from people. */
+  counts: { learners: number; lessons: number; events: number };
+  /** Who could take over, and the offer that waits. */
+  heirs: { id: string; name: string; image: string | null }[];
+  offer: { id: string; to: string; until: string } | null;
 }
 export interface Doors { visibility: 'PUBLIC' | 'PRIVATE' | 'INVITE_ONLY'; online: boolean; archived: boolean }
 export const DOORS = { everybody: 'Everybody', invited: 'People with an invite', nobody: 'Nobody new' } as const;

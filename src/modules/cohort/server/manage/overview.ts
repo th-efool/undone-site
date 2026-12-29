@@ -1,11 +1,13 @@
 import 'server-only';
+import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { BoundedMemoryCache } from '@/src/server/infrastructure/cache/boundedMemoryCache';
 import { UserChunkProgress } from '@/src/server/database/mongo/models/UserChunkProgress';
 import { CohortDraft, CohortRequest } from '@/src/server/database/mongo/models/CohortManage';
+import { coverOf } from '@/src/modules/cohort/server/cohort/page';
 import { publishedPieces } from '@/src/modules/cohort/server/progress/pieces';
-import { managePath, may, STATUS_NAMES, type CohortLine, type HistoryLine, type ManagerRole, type NextStep, type Numbers, type RequestLine, type State, type StatusName } from '@/src/modules/cohort/shared/manage';
+import { managePath, may, type CohortLine, type ManageHead, type ManagerRole, type NextStep, type Numbers, type OverviewPage, type State } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { managesNothing, runBy, seat, settingsOf, statusOf, type Actor } from './access';
 import { listHistory } from './history';
@@ -78,9 +80,18 @@ export async function numbersOf(cohortId: string): Promise<Numbers> {
   };
 }
 
-export interface OverviewPage {
-  id: string; title: string; role: ManagerRole; status: StatusName; statusName: string; numbers: Numbers; next: NextStep[]; latest: HistoryLine[]; requests: RequestLine[];
+const face = {
+  id: true, title: true, coverImage: true, categories: true, tags: true, primaryTopic: true,
+  seasons: { orderBy: { order: 'asc' }, select: { _count: { select: { lessons: { where: { isPublished: true } } } }, lessons: { where: { isPublished: true, videoId: { not: null } }, orderBy: { order: 'asc' }, take: 1, select: { videoId: true } } } },
+} satisfies Prisma.CohortSelect;
+const faceOf = (row: Prisma.CohortGetPayload<{ select: typeof face }>) => ({ id: row.id, title: row.title, ...coverOf(row, row.seasons.flatMap((season) => season.lessons)[0]?.videoId ?? null) });
+
+/** Around every page: which cohort this is, and who I am in it. */
+export async function readHead(actor: Actor, cohortId: string): Promise<ManageHead> {
+  const mine = await seat(actor, cohortId, 'look');
+  return { ...faceOf(await prisma.cohort.findUniqueOrThrow({ where: { id: cohortId }, select: face })), role: mine.role, status: statusOf(mine.cohort) };
 }
+
 export async function readOverview(actor: Actor, cohortId: string): Promise<OverviewPage> {
   const mine = await seat(actor, cohortId, 'look');
   const { listRequests } = await import('./requests');
@@ -103,7 +114,7 @@ export async function readOverview(actor: Actor, cohortId: string): Promise<Over
     if (edits && !cohort.subtitle?.trim() && !cohort.description?.trim()) add('about', 'Say what this cohort is about', 'People decide by one good line', 'details');
     else if (edits && !cohort.learningOutcomes.length) add('outcomes', 'Say what people will learn', 'It is the first thing they look for', 'details');
   }
-  return { id: cohortId, title: mine.cohort.title, role: mine.role, status, statusName: STATUS_NAMES[status], numbers, next, latest: history.lines, requests };
+  return { id: cohortId, title: mine.cohort.title, role: mine.role, status, numbers, next, latest: history.lines, requests };
 }
 
 /** Everything I run. */
@@ -112,8 +123,8 @@ export async function listMine(actor: Actor): Promise<CohortLine[]> {
   const cohorts = await prisma.cohort.findMany({
     where: { ...runBy(actor.userId), ...(actor.via === 'claude' && actor.cohorts ? { id: { in: [...actor.cohorts] } } : {}) }, orderBy: { updatedAt: 'desc' }, take: 200,
     select: {
-      id: true, title: true, coverImage: true, creatorId: true, isPublished: true, visibility: true, creationSettings: true, members: { where: { userId: actor.userId }, select: { role: true } },
-      _count: { select: { members: { where: { role: 'EXPLORER' } } } }, seasons: { select: { _count: { select: { lessons: { where: { isPublished: true } } } } } },
+      ...face, creatorId: true, isPublished: true, visibility: true, creationSettings: true, members: { where: { userId: actor.userId }, select: { role: true } },
+      _count: { select: { members: { where: { role: 'EXPLORER' } } } },
     },
   });
   if (!cohorts.length) return [];
@@ -141,6 +152,6 @@ export async function listMine(actor: Actor): Promise<CohortLine[]> {
       : request?.all && may(role, 'edit') ? [`Claude is waiting for your yes on ${plural(request.all, 'thing')}`, managePath(cohort.id, 'claude')] as const
       : waiting.has(cohort.id) && may(role, 'edit') ? ['Lesson changes wait to be published', managePath(cohort.id, 'lessons')] as const
       : !lessons && may(role, 'edit') ? ['Add a first lesson', managePath(cohort.id, 'lessons')] as const : [null, null] as const;
-    return { id: cohort.id, title: cohort.title, cover: cohort.coverImage, role, status, joined: cohort._count.members, learning: new Set(inside.get(cohort.id)?.map((member) => member.userId)).size, lessons, waiting: line, waitingTo: to };
+    return { ...faceOf(cohort), role, status, joined: cohort._count.members, learning: new Set(inside.get(cohort.id)?.map((member) => member.userId)).size, lessons, waiting: line, waitingTo: to };
   });
 }

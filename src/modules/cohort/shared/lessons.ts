@@ -37,6 +37,9 @@ export type AddOp = Extract<LessonOp, { do: 'add-reading' | 'add-video' | 'add-f
 export const lessonOps = z.array(lessonOp).min(1).max(LIMITS.opsPerCall);
 export const isAdd = (op: LessonOp): op is AddOp => op.do === 'add-reading' || op.do === 'add-video' || op.do === 'add-from-studio';
 
+/** Every way a YouTube video is linked to. The id is the first group. */
+export const VIDEO_ADDRESS = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/;
+
 export class LessonProblem extends Error {}
 const wrong = (message: string): never => { throw new LessonProblem(message); };
 const place = (index: number | undefined, length: number) => Math.min(index ?? length, length);

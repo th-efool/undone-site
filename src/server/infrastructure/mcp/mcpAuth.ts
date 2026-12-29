@@ -20,6 +20,8 @@ export function hashMcpKey(rawKey: string): string {
 export function hasMcpScope(scopes: readonly string[], required?: McpScope): boolean {
   if (!required) return true;
   if (scopes.includes(required)) return true;
+  // Keys made for live cohorts say exactly what they open.
+  if (scopes.some((scope) => scope.startsWith('live:'))) return false;
   // Legacy keys minted before Cohort MCP only stored notes:read / notes:write; honor matching read/write capability.
   if (required === 'cohorts:read' && (scopes.includes('notes:read') || scopes.includes('notes:write'))) return true;
   if (required === 'cohorts:write' && scopes.includes('notes:write')) return true;
