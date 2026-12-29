@@ -481,10 +481,16 @@ export const studyroomPolicy = {
     }
   },
 
+  /** Seats a room of this person may have on their plan. */
+  async seatLimit(userId: string, db: Pick<typeof prisma, 'user'> = prisma): Promise<{ most: number; plan: string }> {
+    const { limits } = await resolveEntitlementsForUserId(userId, db);
+    return { most: Math.min(STUDY_ROOM_LIMITS.CAPACITY_MAX, Math.max(STUDY_ROOM_LIMITS.CAPACITY_MIN, limits.studyRoomMaxCapacity)), plan: limits.label };
+  },
+
   /**
-   * Enforces room creation quotas.
+   * Enforces room creation quotas. An `event` is not one of the plan's rooms: it has limits of its own (`EVENT`), and only the ceiling for everybody here.
    */
-  async assertCreationQuota(userId: string, opening = true, db: Pick<typeof prisma, 'user' | 'studyRoom'> = prisma): Promise<void> {
+  async assertCreationQuota(userId: string, opening = true, db: Pick<typeof prisma, 'user' | 'studyRoom'> = prisma, event = false): Promise<void> {
     if (db.user?.findUnique) {
       const userRecord = await db.user.findUnique({
         where: { id: userId },
@@ -505,7 +511,7 @@ export const studyroomPolicy = {
       },
     });
 
-    const ent = await resolveEntitlementsForUserId(userId);
+    const ent = await resolveEntitlementsForUserId(userId, db);
     const maxOpenRooms = Math.min(STUDY_ROOM_LIMITS.MAX_OPEN_STANDALONE_PER_USER, ent.limits.studyRoomMaxOpenStandalone);
     if (opening && openStandaloneCount >= maxOpenRooms) {
       throw new RoomQuotaExceededError(
@@ -519,13 +525,14 @@ export const studyroomPolicy = {
       where: {
         ownerId: userId,
         createdAt: { gte: oneDayAgo },
+        startsAt: event ? { not: null } : null,
       },
     });
 
-    const maxDailyRooms = Math.min(STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER, ent.limits.studyRoomCreationsPerDay);
+    const maxDailyRooms = event ? STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER : Math.min(STUDY_ROOM_LIMITS.MAX_CREATIONS_PER_DAY_PER_USER, ent.limits.studyRoomCreationsPerDay);
     if (recentCreationsCount >= maxDailyRooms) {
       throw new RoomQuotaExceededError(
-        `Your ${ent.limits.label} plan allows up to ${maxDailyRooms} study room creations per 24 hours`
+        event ? `You can plan up to ${maxDailyRooms} in a day` : `Your ${ent.limits.label} plan allows up to ${maxDailyRooms} study room creations per 24 hours`
       );
     }
   },

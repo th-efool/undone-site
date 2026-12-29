@@ -496,7 +496,7 @@ describe('E2E Scenario: Username System, Cross-User Study Room, & Direct Messagi
       description: 'Focusing on distributed systems',
       scopeKind: 'STANDALONE' as const,
       listing: 'PUBLIC' as const,
-      capacity: 10,
+      capacity: 8,
       tags: ['engineering', 'systems'],
       language: 'en',
       publishImmediately: true,
