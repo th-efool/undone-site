@@ -316,14 +316,19 @@
   display: none;
 }
 
-/* Over a page of tiles the bar is part of the page. */
+/* Over a page of tiles or a board the bar is part of the page. */
 .editor:has([data-notes-canvas='tiles']) .bar {
+  --bar-bg: #d3e2e1;
   position: relative;
   z-index: 1;
   border: 0;
-  box-shadow: 0 1px #d3e2e1; /* No hairline where the two meet on scaled screens. */
-  background: #d3e2e1;
+  box-shadow: 0 1px var(--bar-bg); /* No hairline where the two meet on scaled screens. */
+  background: var(--bar-bg);
 }
+
+.editor:has([data-board-bg='#efe6da']) .bar { --bar-bg: #efe6da; }
+.editor:has([data-board-bg='#dcd6e6']) .bar { --bar-bg: #dcd6e6; }
+.editor:has([data-board-bg='#c9d6e4']) .bar { --bar-bg: #c9d6e4; }
 
 .editor:has([data-notes-canvas='tiles']) :is(.iconButton, .title, .titleInput, .state, .state *) {
   color: #241326;

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NotesKanban } from '@/packages/notes-board/src/NotesKanban/NotesKanban';
-import { formatDue, moveCard, restore, type Card } from '@/packages/notes-board/src/NotesKanban/board';
+import { formatDue, moveCard, revertStep, type Card } from '@/packages/notes-board/src/NotesKanban/board';
 
 const columns = [
   { id: 'todo', label: 'To Do' },
@@ -164,16 +164,31 @@ describe('board helpers', () => {
     ).toEqual([1, 'x']);
   });
 
-  it('restores around later additions', () => {
-    expect(
-      restore(
-        ['b', 'new'],
-        [
-          { item: 'a', index: 0 },
-          { item: 'c', index: 2 },
-        ],
-      ),
-    ).toEqual(['a', 'b', 'c', 'new']);
+  it('takes back one step and keeps what changed since', () => {
+    const board = {};
+    const cols = [...columns];
+    const before = { columns: cols, cards: [card(1), card(2), card(3)], board };
+    const after = { ...before, cards: [card(2), card(3)] };
+    const since = { ...after, cards: [card(2, 'todo', { description: 'typed later' }), card(3), card(4)] };
+    const back = revertStep(since, before, after);
+    expect(back.cards.map((c) => c.id)).toEqual([1, 2, 3, 4]);
+    expect(back.cards[1]!.description).toBe('typed later');
+    expect(back.columns).toBe(cols);
+    expect(back.board).toBe(board);
+  });
+
+  it('takes back a move and its place, not another edit of that card', () => {
+    const before = { columns, cards: [card(1), card(2)], board: {} };
+    const after = { ...before, cards: [card(2), card(1, 'done', { doneAt: 'x' })] };
+    const since = { ...after, cards: [card(2), card(1, 'done', { doneAt: 'x', label: 'Renamed' })] };
+    expect(revertStep(since, before, after).cards).toEqual([card(1, 'todo', { label: 'Renamed' }), card(2)]);
+  });
+
+  it('never leaves a card in a column that is gone', () => {
+    const before = { columns, cards: [card(1, 'done')], board: {} };
+    const after = { ...before, cards: [card(1)] };
+    const since = { ...after, columns: [columns[0]!] };
+    expect(revertStep(since, before, after).cards[0]!.column).toBe('todo');
   });
 
   it('reads a due day in local time', () => {

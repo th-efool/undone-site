@@ -19,6 +19,11 @@ export interface McpKanbanColumn {
   title: string;
   order: number;
   color?: string;
+  hue?: 'teal' | 'amber' | 'plum' | 'blue' | 'red' | 'grey';
+  limit?: number;
+  folded?: boolean;
+  finishes?: boolean;
+  [key: string]: unknown;
 }
 
 export interface McpKanbanCard {
@@ -29,9 +34,28 @@ export interface McpKanbanCard {
   order: number;
   priority?: 'low' | 'medium' | 'high' | 'urgent';
   dueDate?: string;
+  deadline?: string;
   tags?: string[];
+  labelIds?: string[];
+  minutes?: number;
+  spentMinutes?: number;
+  plannedAt?: string;
+  doneAt?: string;
+  archivedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface McpKanbanNoteData {
+  columns: McpKanbanColumn[];
+  cards: McpKanbanCard[];
+  labels?: Array<{ id: string; name: string; hue: string }>;
+  background?: string;
+  automations?: Record<string, unknown>;
+  dayLimitMinutes?: number;
+  customFields?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
 }
 
 export interface McpCanvasNoteData {
@@ -56,7 +80,7 @@ export interface McpNoteRecord {
   archived?: boolean;
   contentType: 'canvas' | 'kanban' | 'markdown';
   canvasData?: McpCanvasNoteData;
-  kanbanData?: { columns: McpKanbanColumn[]; cards: McpKanbanCard[] };
+  kanbanData?: McpKanbanNoteData;
   markdownData?: { markdown: string };
 }
 

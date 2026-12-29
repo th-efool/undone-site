@@ -109,16 +109,94 @@ export const canvasNoteDataSchema = z.object({
   assetHashes: z.record(z.string(), z.string()).optional(),
 });
 
+export type KanbanHue = 'teal' | 'amber' | 'plum' | 'blue' | 'red' | 'grey';
+
+export const kanbanHueSchema = z.enum(['teal', 'amber', 'plum', 'blue', 'red', 'grey']);
+
+export interface KanbanLabel {
+  id: string;
+  name: string;
+  hue: KanbanHue;
+}
+
+export const kanbanLabelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(60),
+  hue: kanbanHueSchema,
+});
+
+export type KanbanRepeat = 'daily' | 'weekly' | 'monthly' | 'revision';
+
+export const kanbanRepeatSchema = z.enum(['daily', 'weekly', 'monthly', 'revision']);
+
+export interface KanbanHistoryItem {
+  text: string;
+  at: string;
+}
+
+export const kanbanHistoryItemSchema = z.object({
+  text: z.string(),
+  at: z.string(),
+});
+
+export type KanbanCustomFieldKind = 'text' | 'number' | 'select' | 'checkbox' | 'date';
+
+export const kanbanCustomFieldKindSchema = z.enum(['text', 'number', 'select', 'checkbox', 'date']);
+
+export interface KanbanCustomField {
+  id: string;
+  name: string;
+  kind: KanbanCustomFieldKind;
+  options?: string[];
+  showOnCard?: boolean;
+}
+
+export const kanbanCustomFieldSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  kind: kanbanCustomFieldKindSchema,
+  options: z.array(z.string().max(80)).optional(),
+  showOnCard: z.boolean().optional(),
+});
+
+export interface KanbanAutomations {
+  tickStepsOnDone?: boolean;
+  moveOnTimer?: boolean;
+  doingColumnId?: string;
+  moveQuietCards?: boolean;
+  quietDays?: number;
+  quietColumnId?: string;
+  spacedRevision?: boolean;
+}
+
+export const kanbanAutomationsSchema = z.looseObject({
+  tickStepsOnDone: z.boolean().optional(),
+  moveOnTimer: z.boolean().optional(),
+  doingColumnId: z.string().optional(),
+  moveQuietCards: z.boolean().optional(),
+  quietDays: z.number().int().min(1).max(365).optional(),
+  quietColumnId: z.string().optional(),
+  spacedRevision: z.boolean().optional(),
+});
+
 export interface KanbanColumn {
   id: string;
   title: string;
   order: number;
+  hue?: KanbanHue;
+  limit?: number;
+  folded?: boolean;
+  finishes?: boolean;
 }
 
-export const kanbanColumnSchema = z.object({
+export const kanbanColumnSchema = z.looseObject({
   id: z.string().min(1, 'Column id is required'),
   title: z.string(),
   order: z.number().int(),
+  hue: kanbanHueSchema.optional(),
+  limit: z.number().int().nonnegative().optional(),
+  folded: z.boolean().optional(),
+  finishes: z.boolean().optional(),
 });
 
 export type KanbanPriority = 'low' | 'medium' | 'high' | 'urgent';
@@ -141,6 +219,7 @@ export interface KanbanAttachment {
   size: number;
   hash: string;
   mimeType: string;
+  dataUrl?: string;
 }
 
 export const kanbanAttachmentSchema = z.object({
@@ -150,6 +229,10 @@ export const kanbanAttachmentSchema = z.object({
   hash: z.string(),
   mimeType: z.string(),
 });
+
+export type KanbanCustomFieldValue = string | number | boolean;
+
+export const kanbanCustomFieldValueSchema = z.union([z.string(), z.number(), z.boolean()]);
 
 export interface KanbanCard {
   id: string;
@@ -165,10 +248,24 @@ export interface KanbanCard {
   assetFileIds?: string[];
   checklists?: KanbanChecklistItem[];
   attachments?: KanbanAttachment[];
+  createdAt?: string;
   updatedAt?: string;
+  tags?: string[];
+  labelIds?: string[];
+  minutes?: number;
+  spentMinutes?: number;
+  plannedAt?: string;
+  doneAt?: string;
+  repeat?: KanbanRepeat;
+  revisionStep?: number;
+  returnAt?: string;
+  archivedAt?: string;
+  history?: KanbanHistoryItem[];
+  noteIds?: string[];
+  fields?: Record<string, KanbanCustomFieldValue>;
 }
 
-export const kanbanCardSchema = z.object({
+export const kanbanCardSchema = z.looseObject({
   id: z.string().min(1, 'Card id is required'),
   columnId: z.string().min(1, 'Card columnId is required'),
   title: z.string(),
@@ -182,17 +279,41 @@ export const kanbanCardSchema = z.object({
   assetFileIds: z.array(z.string()).optional(),
   checklists: z.array(kanbanChecklistItemSchema).optional(),
   attachments: z.array(kanbanAttachmentSchema).optional(),
+  createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  labelIds: z.array(z.string()).optional(),
+  minutes: z.number().nonnegative().optional(),
+  spentMinutes: z.number().nonnegative().optional(),
+  plannedAt: z.string().optional(),
+  doneAt: z.string().optional(),
+  repeat: kanbanRepeatSchema.optional(),
+  revisionStep: z.number().int().min(0).max(10).optional(),
+  returnAt: z.string().optional(),
+  archivedAt: z.string().optional(),
+  history: z.array(kanbanHistoryItemSchema).optional(),
+  noteIds: z.array(z.string()).optional(),
+  fields: z.record(z.string(), kanbanCustomFieldValueSchema).optional(),
 });
 
 export interface KanbanNoteData {
   columns: KanbanColumn[];
   cards: KanbanCard[];
+  labels?: KanbanLabel[];
+  background?: string;
+  automations?: KanbanAutomations;
+  dayLimitMinutes?: number;
+  customFields?: KanbanCustomField[];
 }
 
-export const kanbanNoteDataSchema = z.object({
+export const kanbanNoteDataSchema = z.looseObject({
   columns: z.array(kanbanColumnSchema),
   cards: z.array(kanbanCardSchema),
+  labels: z.array(kanbanLabelSchema).optional(),
+  background: z.string().max(40).optional(),
+  automations: kanbanAutomationsSchema.optional(),
+  dayLimitMinutes: z.number().int().min(15).max(1440).optional(),
+  customFields: z.array(kanbanCustomFieldSchema).optional(),
 });
 
 export interface MarkdownNoteData {

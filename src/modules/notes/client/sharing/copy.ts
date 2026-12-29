@@ -9,7 +9,10 @@ type Element = Record<string, unknown>;
 /** The note with its pictures where `address` says they are: on the server for reading, in the note itself for a copy. */
 export function withPictures({ body, pictures }: SharedNoteView, address: (hash: string) => string) {
   const link = (value: unknown) => { const hash = pictureIn(value); return hash ? address(hash) : value; };
-  if (body.kind === 'kanban') return { columns: body.columns, cards: body.cards.map((card) => ({ ...card, cover: link(card.cover) as string | undefined })) };
+  if (body.kind === 'kanban') {
+    const { kind: _kind, columns, cards, ...boardMeta } = body;
+    return { ...boardMeta, columns, cards: cards.map((card) => ({ ...card, cover: link(card.cover) as string | undefined })) };
+  }
   return {
     elements: body.elements.map((element): Element => ({ ...element, link: link(element.link) })),
     files: Object.fromEntries(Object.entries(body.files).map(([id, hash]) => [id, { id, mimeType: pictures[hash] ?? 'image/webp', dataURL: address(hash), created: 0 }])),
@@ -48,7 +51,8 @@ export async function saveCopy(note: SharedNoteView, userId: string | null): Pro
   const id = newId('note');
   const title = shownTitle(note).slice(0, 200);
   if ('cards' in drawn) {
-    const record: KanbanNoteRecord = { id, notebookId, title, order: 0, createdAt: now, updatedAt: now, contentType: 'kanban', kanbanData: { columns: drawn.columns!, cards: drawn.cards! } };
+    const { columns, cards, ...boardMeta } = drawn;
+    const record: KanbanNoteRecord = { id, notebookId, title, order: 0, createdAt: now, updatedAt: now, contentType: 'kanban', kanbanData: { ...boardMeta, columns: columns!, cards: cards! } };
     must(await workspace.apply({ type: 'save_kanban_note', note: record }));
   } else must(await workspace.saveCanvasScene(id, drawn as { elements: Element[]; files: Record<string, unknown>; appState: unknown }, { title, notebookId }));
   return id;

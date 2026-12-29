@@ -30,15 +30,19 @@ async function drawingToMarkdown(noteId: string, userId: string | null): Promise
 }
 
 function boardToMarkdown(note: NoteDocument): string[] {
-  const { columns, cards } = toKanbanNoteData(note.kanbanColumns ?? [], note.kanbanCards);
+  const { columns, cards, labels } = toKanbanNoteData(note.kanbanColumns ?? [], note.kanbanCards, note.kanbanBoard);
+  const labelMap = new Map((labels ?? []).map((l) => [l.id, l.name]));
   return columns.map((column) => {
-    const done = column.title.toLowerCase().includes('done');
+    const done = Boolean(column.finishes || column.title.toLowerCase().includes('done'));
     const lines = cards
-      .filter((card) => card.columnId === column.id)
+      .filter((card) => card.columnId === column.id && !card.archivedAt)
       .flatMap((card) => {
         const due = card.dueDate || card.deadline;
+        const cardLabels = (card.labelIds ?? []).map((id) => labelMap.get(id)).filter(Boolean);
+        const tagSuffix = cardLabels.length ? ` [${cardLabels.join(', ')}]` : '';
+        const lenSuffix = card.minutes ? ` (${card.minutes}m)` : '';
         return [
-          `- [${done ? 'x' : ' '}] ${card.title || 'Untitled card'}${due ? ` (due ${due.slice(0, 10)})` : ''}`,
+          `- [${done ? 'x' : ' '}] ${card.title || 'Untitled card'}${tagSuffix}${lenSuffix}${due ? ` (due ${due.slice(0, 10)})` : ''}`,
           ...(card.description?.trim() ? card.description.trim().split('\n').map((line) => `  ${line}`) : []),
           ...(card.checklists ?? []).map((item) => `  - [${item.completed ? 'x' : ' '}] ${item.text}`),
         ];
