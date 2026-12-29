@@ -62,6 +62,6 @@ describe('POST /api/notes/mcp', () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result?: { tools?: Array<{ name: string }> } };
-    expect(body.result?.tools?.some((t) => t.name === 'compose_canvas_layout')).toBe(true);
+    expect(body.result?.tools?.some((t) => t.name === 'edit_note')).toBe(true);
   });
 });

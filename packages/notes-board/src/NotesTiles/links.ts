@@ -1,5 +1,6 @@
 /** Lines between notes that relate without being joined. Pure geometry, no DOM. */
-import type { Box } from './exporting';
+
+export interface Box { x: number; y: number; w: number; h: number }
 
 export interface Link {
   to: string;

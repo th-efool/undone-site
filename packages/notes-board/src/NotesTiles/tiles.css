@@ -100,7 +100,7 @@
 .far .ut-tile .ut-poster:not(:empty) { display: block; }
 
 /* Links: one thin line behind the notes. */
-.ut-links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ut-links { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; pointer-events: none; }
 .ut-links g { opacity: 0.55; pointer-events: stroke; cursor: pointer; transition: opacity 0.15s; }
 .ut-links g:is(:hover, .on) { opacity: 1; }
 .ut-links g.on path:not(.hit) { stroke-width: 3; }

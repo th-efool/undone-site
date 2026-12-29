@@ -106,6 +106,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.11",
+    "linkedom": "^0.18.15",
     "prettier": "3.9.6",
     "prisma": "^7.9.1",
     "tailwindcss": "^4",

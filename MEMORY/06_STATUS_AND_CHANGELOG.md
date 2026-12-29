@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-27: The friends section on the landing page is one screen instead of a seven-stop story, about what friends do here: nudge each other, keep a goal together, find people on the same thing, read the notes of who finished. Never about sharing pieces.
 - 2026-12-27: On the landing page a bar with "Join Waitlist", "Top" and the menu comes back with any small scroll up, on phones and computers, and stays until you scroll down. Phones no longer show "Sign in" there.
 - 2026-12-27: Landing page stutters less on slow phones: nothing animates off screen any more, the cohort row stops when it is out of sight, and the night sky and best friend scenes only update the parts that move. They look the same.
 - 2026-12-27: SEO pass: false ratings and search data removed from the landing page; public cohorts now get title, description, keywords and share picture from their real lessons (`cohort/server/cohort/cohort-seo-text.ts`); empty cohorts noindex.
@@ -40,6 +39,7 @@
 - 2026-12-29: Notes: double-press inside the edge of a joined note to unstick it and drag it away; shorter notes widen where they are stuck on; widths click into line; Esc puts a drag back.
 - 2026-12-29: The account menu is a card with my scene, streak and last seven days, then Your profile, Settings, Log out; on phones a sheet that follows the finger. Settings has Plan, Family and Claude & AI tools as sections of one page.
 - 2026-12-29: Cohort management at `/cohort/manage`: overview, live lessons with a draft, details, teaching scores, people, roles, email invites, history with undo, archive and delete; the same through 13 Claude tools with keys that say what they may do.
+- 2026-12-29: Undone MCP reworked: 12 notes tools for tiles, boards, tasks and study cards on one safe writer (tasks in the app’s format, no lost edits), tokens for one repository only, and a program the site serves itself for `npx`. Lines between linked notes show again.
 - 2026-12-29: Boards rebuilt: Week and Table views, labels, steps, timer on a card, automations, repeats, templates, Trello import, exports, covers, custom fields, undo of everything, and a phone interface of its own with swipes and sheets. Working together on one board is only planned.
-- 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`, MCP answers in the client’s protocol version.
+- 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`; Settings also shows Codex and VS Code. MCP answers in the client’s protocol version.
 - 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
