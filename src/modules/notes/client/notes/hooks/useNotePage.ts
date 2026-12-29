@@ -27,7 +27,16 @@ export function useNotePage(note: NoteDocument | undefined, notes: readonly Note
     const repository = LocalWorkspace.getLocalWorkspace(owner ?? 'local-user').getRepository();
     return Promise.all(others.map(async (other): Promise<FindablePage> => {
       const name = other.title || 'Untitled note';
-      if (other.contentType === 'kanban') return { id: other.id, name, text: (other.kanbanCards ?? []).map((card) => card.title).join('\n') };
+      if (other.contentType === 'kanban') {
+        return {
+          id: other.id,
+          name,
+          text: (other.kanbanCards ?? [])
+            .filter((card) => !card.archivedAt)
+            .map((card) => [card.label || card.title, card.description].filter(Boolean).join('\n'))
+            .join('\n'),
+        };
+      }
       const record = await repository.getNote(other.id).catch(() => null);
       return record?.contentType === 'canvas' ? { id: other.id, name, scene: { files: {}, ...record.canvasData } as unknown as FindablePage['scene'] } : { id: other.id, name, text: '' };
     }));

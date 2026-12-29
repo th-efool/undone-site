@@ -1,6 +1,6 @@
 import type { NotesStateEntity } from '../models/notes.models';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
-import { toKanbanNoteData } from '../adapters/kanban.adapter';
+import { DEFAULT_BOARD_COLUMNS, toKanbanNoteData } from '../adapters/kanban.adapter';
 import { canvasRepository } from './canvas.repository';
 import type { NotebookRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
 import { canonicalJsonStringify, collectReferencedAssetIds, computeSha256 } from '@/src/modules/notes/shared/personal-workspace/serialization';
@@ -348,16 +348,11 @@ export class NotesRepository {
         }
       } else if (note.contentType === 'kanban') {
         const existingNote = await repo.getNote(note.id);
-        const defaultKanbanColumns = [
-          { id: 'todo', label: 'To Do' },
-          { id: 'inprogress', label: 'In Progress' },
-          { id: 'review', label: 'Review' },
-          { id: 'done', label: 'Done' },
-        ];
+        const existingKanbanData = existingNote?.contentType === 'kanban' ? existingNote.kanbanData : undefined;
         const effectiveCols = (note.kanbanColumns && note.kanbanColumns.length > 0)
           ? note.kanbanColumns
-          : defaultKanbanColumns;
-        const nextKanbanData = toKanbanNoteData(effectiveCols, note.kanbanCards);
+          : DEFAULT_BOARD_COLUMNS;
+        const nextKanbanData = toKanbanNoteData(effectiveCols, note.kanbanCards, note.kanbanBoard, existingKanbanData);
         if (
           existingNote &&
           existingNote.contentType === 'kanban' &&

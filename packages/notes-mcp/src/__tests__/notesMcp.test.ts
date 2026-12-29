@@ -58,6 +58,91 @@ describe('@undone/notes-mcp', () => {
     expect((rpcInit?.result as { serverInfo?: { name?: string } })?.serverInfo?.name).toBe('@undone/notes-mcp');
   });
 
+  it('preserves kanban board metadata, column hues/limits, and card rich fields across manage_kanban_board actions', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'undone-mcp-kanban-'));
+    tempDirs.push(dir);
+    const storage = new LocalDirStorage(dir);
+
+    const nb = (await executeMcpTool(storage, 'manage_notebooks', { action: 'create', title: 'Semester' })) as {
+      notebook: { id: string };
+    };
+    const created = (await executeMcpTool(storage, 'organize_notes', {
+      action: 'create',
+      notebookId: nb.notebook.id,
+      title: 'Coursework',
+      contentType: 'kanban',
+    })) as { note: { id: string } };
+
+    // Seed rich board metadata and rich column/card fields directly into storage
+    const snap = await storage.loadSnapshot();
+    const seeded = snap.notes.find((n) => n.id === created.note.id)!;
+    seeded.kanbanData = {
+      columns: [
+        { id: 'todo', title: 'To do', order: 0, hue: 'blue', limit: 4 },
+        { id: 'doing', title: 'Doing', order: 1, hue: 'amber', limit: 2 },
+        { id: 'done', title: 'Done', order: 2, hue: 'teal', finishes: true },
+      ],
+      cards: [
+        {
+          id: 'c1',
+          columnId: 'todo',
+          title: 'Lab report',
+          order: 0,
+          labelIds: ['lab'],
+          minutes: 90,
+          spentMinutes: 45,
+          plannedAt: '2026-12-30T14:00',
+        },
+      ],
+      labels: [{ id: 'lab', name: 'Lab', hue: 'plum' }],
+      background: '#efe6da',
+      automations: { tickStepsOnDone: true },
+      dayLimitMinutes: 240,
+    };
+    await storage.commitBatch({ commitMessage: 'seed rich board', upsertNotes: [seeded] });
+
+    await executeMcpTool(storage, 'manage_kanban_board', {
+      noteId: created.note.id,
+      action: 'rename_column',
+      columnId: 'doing',
+      title: 'In focus',
+    });
+    await executeMcpTool(storage, 'manage_kanban_board', {
+      noteId: created.note.id,
+      action: 'move_card',
+      cardId: 'c1',
+      targetColumnId: 'doing',
+    });
+    await executeMcpTool(storage, 'manage_kanban_board', {
+      noteId: created.note.id,
+      action: 'update_card',
+      cardId: 'c1',
+      description: 'Updated via MCP',
+    });
+
+    const readBack = (await executeMcpTool(storage, 'read_note', { noteId: created.note.id })) as {
+      kanbanData: Record<string, unknown> & {
+        columns: Array<Record<string, unknown>>;
+        cards: Array<Record<string, unknown>>;
+      };
+    };
+
+    expect(readBack.kanbanData.labels).toEqual([{ id: 'lab', name: 'Lab', hue: 'plum' }]);
+    expect(readBack.kanbanData.background).toBe('#efe6da');
+    expect(readBack.kanbanData.automations).toEqual({ tickStepsOnDone: true });
+    expect(readBack.kanbanData.dayLimitMinutes).toBe(240);
+    expect(readBack.kanbanData.columns[1]).toMatchObject({ id: 'doing', title: 'In focus', hue: 'amber', limit: 2 });
+    expect(readBack.kanbanData.cards[0]).toMatchObject({
+      id: 'c1',
+      columnId: 'doing',
+      description: 'Updated via MCP',
+      labelIds: ['lab'],
+      minutes: 90,
+      spentMinutes: 45,
+      plannedAt: '2026-12-30T14:00',
+    });
+  });
+
   it('exposes all 19 tools and delegates cohort creation tools to CohortMcpAdapter when configured', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'undone-mcp-cohort-'));
     tempDirs.push(dir);

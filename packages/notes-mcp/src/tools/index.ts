@@ -72,6 +72,9 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         notebookId: { type: 'string' },
         title: { type: 'string' },
         contentType: { type: 'string', enum: ['canvas', 'kanban', 'markdown'] },
+        dueDate: { type: 'string' },
+        minutes: { type: 'number' },
+        labelIds: { type: 'array', items: { type: 'string' } },
         tags: { type: 'array', items: { type: 'string' } },
         favorite: { type: 'boolean' },
       },
@@ -131,6 +134,9 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         title: { type: 'string' },
         description: { type: 'string' },
         priority: { type: 'string', enum: ['low', 'medium', 'high', 'urgent'] },
+        dueDate: { type: 'string' },
+        minutes: { type: 'number' },
+        labelIds: { type: 'array', items: { type: 'string' } },
         tags: { type: 'array', items: { type: 'string' } },
       },
     },
@@ -158,7 +164,7 @@ function extractNoteText(note: McpNoteRecord): string {
   if (note.contentType === 'markdown') return note.markdownData?.markdown ?? '';
   if (note.contentType === 'kanban') {
     const cols = note.kanbanData?.columns ?? [];
-    const cards = note.kanbanData?.cards ?? [];
+    const cards = (note.kanbanData?.cards ?? []).filter((k) => !k.archivedAt);
     return cols
       .map((c) => `## ${c.title}\n${cards.filter((k) => k.columnId === c.id).map((k) => `- ${k.title}: ${k.description ?? ''}`).join('\n')}`)
       .join('\n\n');
@@ -323,10 +329,9 @@ export async function executeMcpTool(
           ? {
               kanbanData: {
                 columns: [
-                  { id: 'todo', title: 'To Do', order: 0 },
-                  { id: 'in-progress', title: 'In Progress', order: 1 },
-                  { id: 'review', title: 'Review', order: 2 },
-                  { id: 'done', title: 'Done', order: 3 },
+                  { id: 'todo', title: 'To do', order: 0, hue: 'blue' as const },
+                  { id: 'doing', title: 'Doing', order: 1, hue: 'amber' as const },
+                  { id: 'done', title: 'Done', order: 2, hue: 'teal' as const, finishes: true },
                 ],
                 cards: [],
               },
@@ -490,8 +495,8 @@ export async function executeMcpTool(
     const snap = await storage.loadSnapshot();
     const existing = snap.notes.find((n) => n.id === noteId);
     if (!existing || existing.contentType !== 'kanban') throw new Error(`Kanban note not found: ${noteId}`);
-    const columns = [...(existing.kanbanData?.columns ?? [])];
-    const cards = [...(existing.kanbanData?.cards ?? [])];
+    const columns = (existing.kanbanData?.columns ?? []).map((col) => ({ ...col }));
+    let cards = (existing.kanbanData?.cards ?? []).map((card) => ({ ...card }));
 
     if (action === 'add_column') {
       columns.push({ id: `col_${randomUUID().slice(0, 6)}`, title: z.string().min(1).parse(args.title), order: columns.length });
@@ -502,7 +507,11 @@ export async function executeMcpTool(
     } else if (action === 'delete_column') {
       if (columns.length <= 1) throw new Error('Cannot delete the last column');
       const idx = columns.findIndex((c) => c.id === args.columnId);
-      if (idx >= 0) columns.splice(idx, 1);
+      if (idx >= 0) {
+        const [removed] = columns.splice(idx, 1);
+        columns.forEach((c, i) => { c.order = i; });
+        if (removed) cards = cards.filter((c) => c.columnId !== removed.id);
+      }
     } else if (action === 'add_card') {
       const colId = typeof args.columnId === 'string' ? args.columnId : columns[0]?.id;
       if (!colId) throw new Error('No column available');
@@ -512,6 +521,9 @@ export async function executeMcpTool(
         title: z.string().min(1).parse(args.title),
         ...(typeof args.description === 'string' ? { description: args.description } : {}),
         ...(typeof args.priority === 'string' ? { priority: args.priority as 'low' | 'medium' | 'high' | 'urgent' } : {}),
+        ...(typeof args.dueDate === 'string' ? { dueDate: args.dueDate } : {}),
+        ...(typeof args.minutes === 'number' && args.minutes >= 0 ? { minutes: args.minutes } : {}),
+        ...(Array.isArray(args.labelIds) ? { labelIds: args.labelIds.map(String) } : {}),
         ...(Array.isArray(args.tags) ? { tags: args.tags.map(String) } : {}),
         order: cards.filter((c) => c.columnId === colId).length,
         createdAt: now,
@@ -523,6 +535,9 @@ export async function executeMcpTool(
       if (typeof args.title === 'string') card.title = args.title;
       if (typeof args.description === 'string') card.description = args.description;
       if (typeof args.priority === 'string') card.priority = args.priority as 'low' | 'medium' | 'high' | 'urgent';
+      if (typeof args.dueDate === 'string') card.dueDate = args.dueDate;
+      if (typeof args.minutes === 'number' && args.minutes >= 0) card.minutes = args.minutes;
+      if (Array.isArray(args.labelIds)) card.labelIds = args.labelIds.map(String);
       if (Array.isArray(args.tags)) card.tags = args.tags.map(String);
       card.updatedAt = now;
     } else if (action === 'move_card') {
@@ -537,7 +552,11 @@ export async function executeMcpTool(
       if (idx >= 0) cards.splice(idx, 1);
     }
 
-    const updated: McpNoteRecord = { ...existing, kanbanData: { columns, cards }, updatedAt: now };
+    const updated: McpNoteRecord = {
+      ...existing,
+      kanbanData: { ...(existing.kanbanData ?? {}), columns, cards },
+      updatedAt: now,
+    };
     await storage.commitBatch({ commitMessage: `mcp: kanban ${action} on ${updated.title}`, upsertNotes: [updated] });
     return { ok: true, columnCount: columns.length, cardCount: cards.length };
   }
