@@ -7,7 +7,7 @@ export const PAPERS = ['navy', 'green', 'red', 'yellow', 'blue'] as const;
 
 interface PaperCardProps {
   title: string;
-  /** Where the picture leads. */
+  /** Where a tap anywhere on the card leads. */
   href: string;
   picture: ReactNode;
   /** Counts up through the pile and picks the colour. */
@@ -24,7 +24,8 @@ interface PaperCardProps {
 export function PaperCard({ title, href, picture, index, meta, action, percent }: PaperCardProps) {
   return (
     <article className={styles.card} data-paper={PAPERS[index % PAPERS.length]}>
-      <Link href={href} className={styles.cover} aria-label={`Open ${title}`} prefetch={false} draggable={false}>{picture}</Link>
+      <div className={styles.cover}>{picture}</div>
+      <Link href={href} className={styles.all} aria-label={`Open ${title}`} prefetch={false} draggable={false} />
       <div className={styles.words}>
         <div>
           <h2>{title}</h2>

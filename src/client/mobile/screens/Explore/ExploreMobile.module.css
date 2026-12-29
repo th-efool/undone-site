@@ -65,7 +65,7 @@
 .here[data-spinning] { opacity: 0.35; transform: scale(0.94) translateY(-6px); }
 
 /* Shown whole on a low phone too. */
-.here article > a { width: 100%; max-height: 27dvh; }
+.here article > :first-child { width: 100%; max-height: 27dvh; }
 
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 13.5px; }
 .crowd { display: inline-flex; align-items: center; gap: 6px; }

@@ -27,11 +27,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Home on a phone', () => {
-  it('has what to go on with on top, one tap from playing', () => {
+  it('has what to go on with on top, and leaves watching to the feed', () => {
     show([cohort(1, { lessonsDone: 2, lessonsTotal: 5, progressPercent: 40 }), cohort(2)]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, Ada$/);
     expect(screen.getByText('2 of 5 lessons')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Continue Cohort 1' }).getAttribute('href')).toBe('/play?cohort=c1');
+    expect(screen.getByRole('link', { name: 'Open Cohort 1' }).getAttribute('href')).toBe('/cohort/c1');
+    expect(document.querySelector('a[href*="play?cohort"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     expect(document.querySelector('[data-depth="0"] h2')?.textContent).toBe('Cohort 2');
   });

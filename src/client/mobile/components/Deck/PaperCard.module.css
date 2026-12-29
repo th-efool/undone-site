@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   --paper: #08143d;
   --on: #ffffff;
   overflow: hidden;
@@ -20,7 +21,9 @@
   background: rgb(0 0 0 / 18%);
 }
 
-.cover:focus-visible { outline: 2px solid var(--on); outline-offset: -4px; }
+/* The whole card is one link. */
+.all { position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+.all:focus-visible { outline: 2px solid var(--on); outline-offset: -4px; }
 
 .words {
   display: flex;

@@ -126,11 +126,6 @@ function ContinueCard({ cohort, index }: { cohort: ActiveCohort; index: number }
           <Image className={styles.whole} src={cohort.thumbnail} alt="" fill sizes="(max-width: 768px) 100vw, 480px" priority={index === 0} draggable={false} />
         </>
       )}
-      action={(
-        <Link href={`/play?cohort=${encodeURIComponent(id)}`} className={styles.go} aria-label={`${lessonsDone ? 'Continue' : 'Start'} ${cohort.title}`} draggable={false}>
-          <Play size={24} fill="currentColor" aria-hidden="true" />
-        </Link>
-      )}
     />
   );
 }

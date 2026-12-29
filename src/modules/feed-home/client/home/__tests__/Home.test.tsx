@@ -61,11 +61,11 @@ describe('Home', () => {
 
   it('moves a paused cohort to its own tab, out of the progress section, and back to its place', async () => {
     show({ activeCohorts: [cohort(1), cohort(2), cohort(3)] });
-    expect(screen.getByRole('link', { name: 'Continue Journey c1' }).getAttribute('href')).toBe('/play?cohort=c1');
+    expect(screen.getByRole('link', { name: 'Journey c1' }).getAttribute('href')).toBe('/cohort/c1');
     fireEvent.click(screen.getByRole('button', { name: 'Pause Cohort 1' }));
     await waitFor(() => expect(cards()).toEqual(['Open Cohort 2', 'Open Cohort 3']));
-    expect(screen.queryByRole('link', { name: 'Continue Journey c1' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Continue Journey c2' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Journey c1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Journey c2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Paused 1' }));
     expect(cards()).toEqual(['Open Cohort 1']);
     await waitFor(() => expect((screen.getByRole('button', { name: 'Resume Cohort 1' }) as HTMLButtonElement).disabled).toBe(false));
