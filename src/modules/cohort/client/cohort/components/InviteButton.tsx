@@ -92,8 +92,8 @@ function InviteSheet({ cohortId, publicPath, send, onClose }: { cohortId: string
       {!data && <p className={paper.quiet} role="status">{isError ? <>This didn’t load. <button type="button" className={paper.plain} onClick={() => void refetch()}>Try again</button></> : 'One moment…'}</p>}
       {data && who && <p className={styles.who}><who.Icon aria-hidden="true" />{says}{data.until && ` The link works until ${new Date(data.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`}</p>}
       {path && <button type="button" className={paper.main} onClick={() => void send(path)}><Link2 aria-hidden="true" />{data?.visibility === 'PUBLIC' ? 'Share the link' : 'Share the invite link'}</button>}
-      {data?.runs && data.visibility !== 'PUBLIC' && !path && <button type="button" className={paper.main} disabled={busy} onClick={() => void change('POST')}><Link2 aria-hidden="true" />{data.visibility === 'PRIVATE' ? 'Make an invite link' : 'Make a new link'}</button>}
-      {data && !path && !data.runs && <p className={paper.quiet}>Whoever made this cohort hands out the invites.</p>}
+      {data && (data.visibility === 'PRIVATE' ? data.decides : data.runs) && data.visibility !== 'PUBLIC' && !path && <button type="button" className={paper.main} disabled={busy} onClick={() => void change('POST')}><Link2 aria-hidden="true" />{data.visibility === 'PRIVATE' ? 'Make an invite link' : 'Make a new link'}</button>}
+      {data && !path && !(data.visibility === 'PRIVATE' ? data.decides : data.runs) && <p className={paper.quiet}>Whoever made this cohort hands out the invites.</p>}
       {data && path && data.friends.length > 0 && (
         <ul className={styles.friends}>
           {data.friends.map((friend) => (
@@ -106,7 +106,7 @@ function InviteSheet({ cohortId, publicPath, send, onClose }: { cohortId: string
           ))}
         </ul>
       )}
-      {data?.runs && data.visibility === 'INVITE_ONLY' && path && <button type="button" className={paper.plain} disabled={busy} onClick={() => void change('DELETE')}>Turn the link off. Whoever is in stays in.</button>}
+      {data?.decides && data.visibility === 'INVITE_ONLY' && path && <button type="button" className={paper.plain} disabled={busy} onClick={() => void change('DELETE')}>Turn the link off. Whoever is in stays in.</button>}
     </PaperSheet>
   );
 }

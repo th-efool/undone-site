@@ -164,7 +164,7 @@ export function Lessons() {
       )}
       {open?.kind === 'publish' && draft && <PublishSheet draft={draft} chat={chat} busy={change.isPending} onClose={close} onPublish={(tell) => change.mutate({ area: 'lessons', body: { do: 'publish', revision: draft.revision, tell }, said: 'Published. Everybody sees it now.' }, { onSuccess: close })} />}
       {open?.kind === 'drop' && draft && (
-        <PaperSheet title="Discard these changes?" size="medium" onClose={close} footer={<><button type="button" className={paper.soft} onClick={close}>Keep them</button><button type="button" className={paper.danger} disabled={change.isPending} onClick={() => change.mutate({ area: 'lessons', body: { do: 'drop' }, said: 'Discarded. Nothing was live.' }, { onSuccess: close })}>Discard</button></>}>
+        <PaperSheet title="Discard these changes?" size="medium" onClose={close} footer={<><button type="button" className={paper.soft} onClick={close}>Keep them</button><button type="button" className={paper.danger} disabled={change.isPending} onClick={() => change.mutate({ area: 'lessons', body: { do: 'drop', revision: draft.revision }, said: 'Discarded. Nothing was live.' }, { onSuccess: close })}>Discard</button></>}>
           <p className={paper.lead}>{draft.changes.length > 0 ? `${plural(draft.changes.length, 'change')} by ${draft.by} ${draft.changes.length === 1 ? 'is' : 'are'} gone for good.` : 'The draft is gone for good.'} What learners see stays as it is.</p>
         </PaperSheet>
       )}

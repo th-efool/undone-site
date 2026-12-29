@@ -163,12 +163,16 @@ export async function removePeople(actor: Actor, cohortId: string, userIds: unkn
     const people = await membersOf(tx, mine, picked);
     const kept = people.find((person) => !over(mine, person.id, person.role));
     if (kept) return refuse('not_allowed', kept.id === actor.userId ? 'You can’t remove yourself.' : `You can’t remove ${kept.name ?? 'this person'}: ${kept.role === 'owner' ? 'this is their cohort' : `they are a ${kept.role}`}.`);
-    await tx.cohortRemoval.createMany({ data: people.map((person) => ({ cohortId, userId: person.id })), skipDuplicates: true });
+    if (actor.via === 'claude' && people.some((person) => person.role === 'co-manager')) return refuse('not_allowed', 'A person decides about co-managers, in Undone under People.');
+    // The time says which removal this was, so taking it back never undoes a later one.
+    const at = new Date();
+    await tx.cohortRemoval.deleteMany({ where: { cohortId, userId: { in: people.map((person) => person.id) } } });
+    await tx.cohortRemoval.createMany({ data: people.map((person) => ({ cohortId, userId: person.id, createdAt: at })) });
     await tx.cohortMember.deleteMany({ where: { cohortId, userId: { in: people.map((person) => person.id) } } });
     return {
       entry: {
         area: 'people', what: `removed ${names(people)}`, items: people.length > 1 ? people.map((person) => ({ label: person.name ?? 'Somebody', before: ROLE_NAMES[person.role], after: 'Out' })) : [],
-        undo: { kind: 'removed', people: people.map((person) => ({ id: person.id, role: person.stored, joinedAt: person.joinedAt.toISOString() })) },
+        undo: { kind: 'removed', at: at.toISOString(), people: people.map((person) => ({ id: person.id, role: person.stored, joinedAt: person.joinedAt.toISOString() })) },
       },
       result: { removed: people.map((person) => ({ id: person.id, name: person.name ?? 'Somebody' })) },
     };
@@ -192,8 +196,11 @@ export async function undoRemoved(tx: Tx, mine: Seat, undo: Record<string, unkno
   const cohortId = mine.cohort.id;
   const saved = undo.people as { id: string; role: 'EXPLORER' | 'MODERATOR' | 'CREATOR'; joinedAt: string }[];
   if (saved.some((person) => !over(mine, person.id, roleOf(mine.cohort.creatorId, person.id, person.role)))) return refuse('not_allowed', 'Somebody above you has to take this one back.');
-  // Whoever deleted their account meanwhile stays gone.
-  const alive = new Map((await tx.user.findMany({ where: { id: { in: saved.map((person) => person.id) } }, select: { id: true, name: true } })).map((user) => [user.id, user.name]));
+  if (mine.actor.via === 'claude' && saved.some((person) => person.role === 'CREATOR')) return refuse('not_allowed', 'A person decides about co-managers, in Undone under People.');
+  // Whoever deleted their account, was let back or was removed again meanwhile stays as they are.
+  const out = await tx.cohortRemoval.findMany({ where: { cohortId, userId: { in: saved.map((person) => person.id) }, createdAt: new Date(undo.at as string) }, select: { user: { select: { id: true, name: true } } } });
+  if (!out.length) return refuse('stale', 'That was changed again since.');
+  const alive = new Map(out.map(({ user }) => [user.id, user.name]));
   const people = saved.filter((person) => alive.has(person.id));
   await tx.cohortRemoval.deleteMany({ where: { cohortId, userId: { in: people.map((person) => person.id) } } });
   await tx.cohortMember.createMany({ data: people.map((person) => ({ cohortId, userId: person.id, role: person.role, joinedAt: new Date(person.joinedAt) })), skipDuplicates: true });

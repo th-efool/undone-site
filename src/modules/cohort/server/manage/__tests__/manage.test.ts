@@ -200,10 +200,10 @@ describe('lessons', () => {
     expect(await prisma.lesson.count({ where: { id: 'l3' } })).toBe(1);
   });
   it('notices two people, a stale look, and an empty cohort', async () => {
-    await step([{ do: 'hide-lesson', lessonId: 'l2' }]);
+    const first = await step([{ do: 'hide-lesson', lessonId: 'l2' }]);
     expect(await code(() => step([{ do: 'hide-lesson', lessonId: 'l3' }], 0, 'co1'))).toBe('stale');
-    const { revision } = await step([{ do: 'hide-lesson', lessonId: 'l3' }], 1, 'co1');
-    expect(await code(() => m.publishLessons(web('own'), 'co', { revision: 1 }))).toBe('stale');
+    const { revision } = await step([{ do: 'hide-lesson', lessonId: 'l3' }], first.revision, 'co1');
+    expect(await code(() => m.publishLessons(web('own'), 'co', { revision: first.revision }))).toBe('stale');
     const last = await step([{ do: 'hide-lesson', lessonId: 'l1' }], revision);
     expect(await code(() => m.publishLessons(web('own'), 'co', { revision: last.revision }))).toBe('invalid');
     await prisma.lesson.update({ where: { id: 'l1' }, data: { title: 'Changed elsewhere' } });
@@ -211,6 +211,28 @@ describe('lessons', () => {
     expect((await m.readLessons(web('own'), 'co')).draft?.stale).toBe(true);
     await m.dropDraft(web('own'), 'co');
     expect((await m.readLessons(web('own'), 'co')).draft).toBeNull();
+  });
+  it('never takes a new draft for one that was thrown away', async () => {
+    const { revision } = await step([{ do: 'hide-lesson', lessonId: 'l2' }]);
+    expect(await code(() => m.dropDraft(web('own'), 'co', revision - 1))).toBe('stale');
+    await m.dropDraft(web('co1'), 'co', revision);
+    await new Promise((done) => { setTimeout(done, 5); });
+    await step([{ do: 'hide-lesson', lessonId: 'l3' }], 0, 'co1');
+    expect(await code(() => m.publishLessons(web('own'), 'co', { revision }))).toBe('stale');
+  });
+  it('makes season ids itself, so one used elsewhere stands in nobody’s way', async () => {
+    const { revision } = await step([{ do: 'add-season', title: 'Again', id: 'sx' }, { do: 'add-reading', seasonId: 'sx', title: 'Yeast', text: 'Yeast is alive and it makes the dough rise.' }]);
+    await m.publishLessons(web('own'), 'co', { revision });
+    expect(await live()).toEqual(['Flour: Wheat, Rye', 'Heat: Oven', 'Again: Yeast']);
+    expect((await prisma.season.findUniqueOrThrow({ where: { id: 'sx' } })).cohortId).toBe('elsewhere');
+  });
+  it('does not take back a publish over newer work on its pieces', async () => {
+    const { revision, ids: made } = await step([{ do: 'add-reading', seasonId: 's1', title: 'Yeast', text: 'Yeast is alive and it makes the dough rise.' }]);
+    const { changeId } = await m.publishLessons(web('own'), 'co', { revision });
+    const { changeId: scoring } = await m.editScores(web('own'), 'co', [{ lessonId: made[0], pieceId: `${made[0]}_p1`, rating: 5 }]);
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('stale');
+    await m.undoChange(web('own'), 'co', scoring!);
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('ok');
   });
   it('is never published by Claude, only prepared', async () => {
     const { revision } = await m.stepLessons(claude('own'), 'co', [{ do: 'hide-lesson', lessonId: 'l2' }]);
@@ -301,6 +323,22 @@ describe('people', () => {
     await m.allowBack(web('mod'), 'co', ['lea']);
     expect([await turnedAway(prisma, 'co', 'lea'), (await m.listRemoved(web('mod'), 'co')).map((person) => person.id)]).toEqual([false, ['gone']]);
   });
+  it('takes back that one removal, never a later one or somebody’s own leaving', async () => {
+    const { changeId } = await m.removePeople(web('own'), 'co', ['lea']);
+    await m.allowBack(web('own'), 'co', ['lea']);
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('stale');
+    await prisma.cohortMember.create({ data: { cohortId: 'co', userId: 'lea' } });
+    await new Promise((done) => { setTimeout(done, 5); });
+    await m.removePeople(web('own'), 'co', ['lea']);
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('stale');
+    expect(await prisma.cohortMember.count({ where: { cohortId: 'co', userId: 'lea' } })).toBe(0);
+  });
+  it('keeps co-managers out of Claude’s hands, going and coming back', async () => {
+    expect(await code(() => m.removePeople(claude('own'), 'co', ['co1']))).toBe('not_allowed');
+    const { changeId } = await m.removePeople(web('own'), 'co', ['co1']);
+    expect(await code(() => m.undoChange(claude('own'), 'co', changeId!))).toBe('not_allowed');
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('ok');
+  });
   it('lets only the owner touch co-managers, and nobody touch the owner or themselves', async () => {
     expect([await code(() => m.setRole(web('co1'), 'co', ['co2'], 'learner')), await code(() => m.setRole(web('co1'), 'co', ['own'], 'learner')), await code(() => m.setRole(web('co1'), 'co', ['co1'], 'moderator')), await code(() => m.setRole(web('co1'), 'co', ['lea'], 'co-manager')), await code(() => m.setRole(web('own'), 'co', ['own'], 'learner')), await code(() => m.setRole(claude('own'), 'co', ['co1'], 'learner')), await code(() => m.setRole(web('own'), 'co', ['lea'], 'owner' as never))])
       .toEqual(['not_allowed', 'not_allowed', 'not_allowed', 'not_allowed', 'not_allowed', 'not_allowed', 'invalid']);
@@ -370,6 +408,16 @@ describe('doors, archive, handing over, deleting', () => {
     expect(await code(() => m.setDoor(web('own'), 'co', 'everybody'))).toBe('invalid');
     await prisma.lesson.update({ where: { id: 'l2' }, data: { isPublished: false } });
     expect(await code(() => m.setDoor(web('own'), 'co', 'everybody'))).toBe('ok');
+    const { revision } = await m.stepLessons(web('own'), 'co', [{ do: 'show-lesson', lessonId: 'l2' }]);
+    expect(await code(() => m.publishLessons(web('own'), 'co', { revision }))).toBe('invalid');
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: 'l2' } })).isPublished).toBe(false);
+  });
+  it('does not bring a private source into a public cohort by an undo', async () => {
+    await prisma.lesson.update({ where: { id: 'l2' }, data: { chunks: [piece('p3', 0, { restricted: true })] } });
+    const { revision } = await m.stepLessons(web('own'), 'co', [{ do: 'hide-lesson', lessonId: 'l2' }]);
+    const { changeId } = await m.publishLessons(web('own'), 'co', { revision });
+    await m.setDoor(web('own'), 'co', 'everybody');
+    expect(await code(() => m.undoChange(web('own'), 'co', changeId!))).toBe('invalid');
   });
   it('hands over with a yes from a co-manager only', async () => {
     expect(await code(() => m.offerCohort(web('own'), 'co', 'lea'))).toBe('invalid');
@@ -486,12 +534,12 @@ describe('through Claude', () => {
     expect(await prisma.cohortMember.count({ where: { cohortId: 'co' } })).toBe(8);
   });
   it('closes a question once somebody settled it by hand', async () => {
-    await call('own', 'edit_cohort_lessons', args.edit_cohort_lessons);
+    const { revision } = (await call('own', 'edit_cohort_lessons', args.edit_cohort_lessons)).result as unknown as { revision: number };
     await call('own', 'ask_owner_to_confirm', { cohortId: 'co', what: 'publish-lessons' });
     await call('own', 'ask_owner_to_confirm', { cohortId: 'co', what: 'go-offline' });
     expect((await call('own', 'edit_cohort_lessons', { cohortId: 'co', discardDraft: true, revision: 9 })).code).toBe('stale');
     expect(await m.listRequests(web('own'), 'co')).toHaveLength(2);
-    await m.publishLessons(web('own'), 'co', { revision: 1 });
+    await m.publishLessons(web('own'), 'co', { revision });
     expect((await m.listRequests(web('own'), 'co')).map((line) => line.kind)).toEqual(['go-offline']);
     await m.setOnline(web('own'), 'co', false);
     expect(await m.listRequests(web('own'), 'co')).toHaveLength(0);
@@ -500,7 +548,15 @@ describe('through Claude', () => {
     await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'invite', emails: ['someone.new@x.dev'] });
     const seen = JSON.stringify(await Promise.all([call('own', 'list_cohort_people', args.list_cohort_people), call('own', 'list_cohort_people', { cohortId: 'co', show: 'invites' }), call('own', 'list_cohort_people', { cohortId: 'co', show: 'removed' }), call('own', 'get_cohort_history', args.get_cohort_history)]));
     expect(store.mails).toHaveLength(1);
+    const [invite] = await m.listInvites(web('own'), 'co');
+    const again = await call('own', 'manage_cohort_people', { cohortId: 'co', action: 'resend_invite', inviteId: invite.id });
+    expect(again.result).toEqual({ id: invite.id, sent: true });
     expect(seen).not.toMatch(/someone\.new@x\.dev|lea@x\.dev|\/invite\//);
+  });
+  it('keeps a key for one cohort out of the studio drafts, and does one thing per details call', async () => {
+    const steps = [{ do: 'add-from-studio', workspaceId: 'w', seasonId: 's1', lessonIds: ['x'] }];
+    expect((await call('own', 'edit_cohort_lessons', { cohortId: 'co', steps }, ['look', 'edit'], ['co'])).code).toBe('not_allowed');
+    expect((await call('own', 'edit_cohort_details', { cohortId: 'co', changes: { title: 'Rolls' }, groupChat: false })).code).toBe('invalid');
   });
   it('says what is wrong with the input', async () => {
     expect(await call('own', 'get_cohort_stats', {})).toMatchObject({ ok: false, code: 'invalid' });

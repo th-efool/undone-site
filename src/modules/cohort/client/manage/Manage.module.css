@@ -5,9 +5,9 @@
 .main > section { min-width: 0; }
 :is(.page, .list) :is(h1, h2, h3, p, ul, ol, dl, dd, blockquote) { margin: 0; padding: 0; color: inherit; }
 :is(.page, .list) :is(ul, ol) { list-style: none; }
-:is(.page, .list) :is(button, input, select, textarea) { font: inherit; color: inherit; }
-:is(.page, .list) button { cursor: pointer; }
-:is(.page, .list) button:disabled { cursor: default; opacity: 0.5; }
+:where(.page, .list) :where(button, input, select, textarea) { font: inherit; color: inherit; }
+:where(.page, .list) :where(button) { cursor: pointer; }
+:where(.page, .list) :where(button:disabled) { cursor: default; opacity: 0.5; }
 :is(.page, .list) a { color: inherit; text-decoration: none; }
 :is(.page, .list) :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
 .page small, .list small { font-size: 13px; }

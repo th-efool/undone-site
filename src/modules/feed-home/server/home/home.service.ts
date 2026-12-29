@@ -111,6 +111,7 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
       select: {
         title: true,
         lessons: {
+          where: { isPublished: true },
           orderBy: { order: 'asc' },
           select: {
             id: true,

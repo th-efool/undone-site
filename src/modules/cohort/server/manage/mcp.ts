@@ -72,6 +72,8 @@ const RUN: { [N in Name]: (actor: Actor, input: In<N>, origin: string) => Promis
   },
   edit_cohort_details: async (actor, { cohortId, changes, groupChat, seen, dryRun: dry }) => {
     if (!changes && groupChat === undefined) return refuse('invalid', 'Say what to change, in `changes` or `groupChat`.');
+    // Two changes in one call could end half done.
+    if (changes && groupChat !== undefined) return refuse('invalid', 'Change the details and the group chat in two calls.');
     const details = changes && await editDetails(actor, cohortId, changes, { seen, dryRun: dry });
     const chat = groupChat === undefined ? undefined : await setChat(actor, cohortId, groupChat, { dryRun: dry });
     return { dryRun: dry, ...(details && { changeId: details.changeId, ...details.result }), ...(chat && { groupChat: chat.result.on, groupChatChangeId: chat.changeId }) };
@@ -100,7 +102,9 @@ const RUN: { [N in Name]: (actor: Actor, input: In<N>, origin: string) => Promis
       case 'invite': return inviteByEmail(actor, cohortId, emails, origin, options);
       default:
         if (dry) return refuse('invalid', 'There is no dry run for this. It touches this one invite only.');
-        return action === 'resend_invite' ? resendInvite(actor, cohortId, inviteId, origin) : revokeInvite(actor, cohortId, inviteId);
+        if (action === 'revoke_invite') return revokeInvite(actor, cohortId, inviteId);
+        // The address stays out: the list shows Claude only part of it.
+        return resendInvite(actor, cohortId, inviteId, origin).then(({ id: invite, sent }) => ({ id: invite, sent }));
     }
   },
   manage_cohort_events: async (actor, { cohortId, action, startsAt, minutes, title, eventId }) => {

@@ -206,6 +206,11 @@ export async function materializeLearnerCohort(
     }
     // Upgrade promotion: a private or invite-only cohort can be published
     if (delivery.mode === 'public_publish' && existing.visibility !== 'PUBLIC') {
+      // Lessons put in while it was live are not part of this release.
+      const [{ closed }] = await tx.$queryRaw<{ closed: boolean }[]>`
+        SELECT COALESCE(bool_or(l.chunks @> '[{"restricted": true}]'), false) AS closed
+        FROM lessons l JOIN seasons s ON s.id = l."seasonId" WHERE s."cohortId" = ${existing.id} AND l."isPublished" AND jsonb_typeof(l.chunks) = 'array'`;
+      if (closed) throw new Error('RESTRICTED_LESSONS: Some lessons come from private sources. Hide them before opening this cohort to everybody.');
       await tx.cohort.update({
         where: { id: existing.id },
         data: {
