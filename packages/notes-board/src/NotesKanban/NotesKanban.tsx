@@ -20,7 +20,10 @@ import {
   Clock,
   Columns3,
   Copy,
+  Download,
   Eye,
+  FileSpreadsheet,
+  FileText,
   Filter,
   Flag,
   FolderInput,
@@ -28,6 +31,7 @@ import {
   Keyboard as KeyboardIcon,
   LayoutTemplate,
   ListChecks,
+  ListPlus,
   MoreHorizontal,
   PanelLeftClose,
   Pause,
@@ -38,16 +42,32 @@ import {
   Table2,
   Tag,
   Undo2,
+  Upload,
   X,
   Zap,
 } from 'lucide-react';
 import { AddCardRow, Composer } from './AddCard';
 import { applyCardFinishedRules, evaluatePeriodicBoardRules } from './automations';
-import { AutomationsModal, ArchiveModal, LabelsModal, ShortcutsModal, TemplatesModal } from './BoardDialogs';
+import {
+  AutomationsModal,
+  ArchiveModal,
+  CustomFieldsModal,
+  LabelsModal,
+  ShortcutsModal,
+  TemplatesModal,
+  TrelloImportModal,
+} from './BoardDialogs';
 import { CardEditor, type CalendarLinks, type LinkedNoteOption } from './CardEditor';
 import { CardView } from './CardView';
 import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
 import { FloatingMenu, type MenuAnchor, type MenuEntry } from './FloatingMenu';
+import {
+  boardToCsv,
+  boardToIcs,
+  boardToMarkdown,
+  downloadBlob,
+  exportBoardPicture,
+} from './importExport';
 import { DEFAULT_DISPLAY, KanbanCard, type DisplayOptions } from './KanbanCard';
 import { parseQuickCard, parseQuickCardLines } from './parseQuickCard';
 import { TableView } from './TableView';
@@ -158,9 +178,18 @@ type ActivePopup =
   | { kind: 'priority'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'filter'; anchor: MenuAnchor }
   | { kind: 'display'; anchor: MenuAnchor }
-  | { kind: 'board'; anchor: MenuAnchor };
+  | { kind: 'board'; anchor: MenuAnchor }
+  | { kind: 'export'; anchor: MenuAnchor };
 
-type ActiveModal = 'labels' | 'archive' | 'shortcuts' | 'automations' | 'templates' | null;
+type ActiveModal =
+  | 'labels'
+  | 'archive'
+  | 'shortcuts'
+  | 'automations'
+  | 'templates'
+  | 'trello'
+  | 'customFields'
+  | null;
 
 function anchorBelow(el: Element | null): MenuAnchor {
   if (!el) return { x: 240, y: 80 };
@@ -1613,6 +1642,12 @@ export function NotesKanban({
         },
         {
           kind: 'item',
+          label: `Custom fields${boardMeta.customFields?.length ? ` (${boardMeta.customFields.length})` : ''}`,
+          icon: <ListPlus size={15} aria-hidden="true" />,
+          onSelect: () => setModal('customFields'),
+        },
+        {
+          kind: 'item',
           label: `Archive${archivedCount ? ` (${archivedCount})` : ''}`,
           icon: <Archive size={15} aria-hidden="true" />,
           onSelect: () => setModal('archive'),
@@ -1623,6 +1658,20 @@ export function NotesKanban({
           label: 'Start from a template',
           icon: <LayoutTemplate size={15} aria-hidden="true" />,
           onSelect: () => setModal('templates'),
+        },
+        {
+          kind: 'item',
+          label: 'Bring in from Trello',
+          icon: <Upload size={15} aria-hidden="true" />,
+          onSelect: () => setModal('trello'),
+        },
+        {
+          kind: 'item',
+          label: 'Export',
+          icon: <Download size={15} aria-hidden="true" />,
+          hasSub: true,
+          keepOpen: true,
+          onSelect: () => setPopup({ kind: 'export', anchor: popup.anchor }),
         },
         { kind: 'rule' },
         {
@@ -1649,19 +1698,95 @@ export function NotesKanban({
       ];
     }
 
+    if (popup.kind === 'export') {
+      const boardName = (note?.title || 'Board').trim() || 'Board';
+      const safeBase = boardName.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Board';
+      return [
+        { kind: 'head', label: 'Export board as' },
+        {
+          kind: 'item',
+          label: 'Picture (.png)',
+          icon: <ImageIcon size={15} aria-hidden="true" />,
+          onSelect: () => {
+            void exportBoardPicture(
+              boardName,
+              columnsRef.current,
+              cardsRef.current,
+              boardRef.current.labels ?? [],
+              boardRef.current.background || DEFAULT_BACKGROUND,
+            ).then((ext) => setToast({ message: `Saved ${ext.toUpperCase()} picture` }));
+          },
+        },
+        {
+          kind: 'item',
+          label: 'Table (.csv)',
+          icon: <FileSpreadsheet size={15} aria-hidden="true" />,
+          onSelect: () => {
+            const csv = boardToCsv(
+              columnsRef.current,
+              cardsRef.current,
+              boardRef.current.labels ?? [],
+              boardRef.current.customFields ?? [],
+            );
+            downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${safeBase}.csv`);
+            setToast({ message: 'Saved CSV table' });
+          },
+        },
+        {
+          kind: 'item',
+          label: 'Markdown (.md)',
+          icon: <FileText size={15} aria-hidden="true" />,
+          onSelect: () => {
+            const md = boardToMarkdown(
+              boardName,
+              columnsRef.current,
+              cardsRef.current,
+              boardRef.current.labels ?? [],
+            );
+            downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeBase}.md`);
+            setToast({ message: 'Saved Markdown file' });
+          },
+        },
+        {
+          kind: 'item',
+          label: 'Calendar (.ics)',
+          icon: <Calendar size={15} aria-hidden="true" />,
+          onSelect: () => {
+            const datedCount = cardsRef.current.filter(
+              (c) => !c.archivedAt && (c.plannedAt || dueDay(c)),
+            ).length;
+            if (!datedCount) {
+              setToast({ message: 'No dated or planned cards to put on a calendar yet' });
+              return;
+            }
+            if (host?.calendarLinks?.exportBoardIcs) {
+              host.calendarLinks.exportBoardIcs(cardsRef.current, boardName);
+            } else {
+              const ics = boardToIcs(boardName, columnsRef.current, cardsRef.current);
+              downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), `${safeBase}.ics`);
+            }
+            setToast({ message: `Saved calendar file (${datedCount} events)` });
+          },
+        },
+      ];
+    }
+
     return [];
   }, [
     archiveCards,
     archivedCount,
     boardMeta.background,
+    boardMeta.customFields?.length,
     cards,
     columns,
     commit,
     duplicateCards,
+    host?.calendarLinks,
     host?.focusCardId,
     labels,
     moveBatchToColumn,
     mutateCardsBatch,
+    note?.title,
     popup,
     prefs.display,
     prefs.dueFilter,
@@ -2434,6 +2559,108 @@ export function NotesKanban({
       )}
 
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
+
+      {modal === 'trello' && (
+        <TrelloImportModal
+          hasExistingCards={liveCards.length > 0}
+          onImport={(preview, mode) => {
+            if (mode === 'replace') {
+              commit(
+                {
+                  kanbanColumns: preview.columns,
+                  kanbanCards: preview.cards,
+                  kanbanBoard: {
+                    ...boardRef.current,
+                    labels: preview.labels,
+                    ...(preview.customFields.length ? { customFields: preview.customFields } : {}),
+                  },
+                },
+                `imported Trello board “${preview.boardName}”`,
+              );
+            } else {
+              const curCols = [...columnsRef.current];
+              const colIdRemap = new Map<string, string>();
+              for (const tc of preview.columns) {
+                const match = curCols.find(
+                  (c) => c.label.toLowerCase() === tc.label.toLowerCase(),
+                );
+                if (match) {
+                  colIdRemap.set(tc.id, match.id);
+                } else {
+                  const freshId = curCols.some((c) => c.id === tc.id) ? newId('col') : tc.id;
+                  colIdRemap.set(tc.id, freshId);
+                  curCols.push({ ...tc, id: freshId });
+                }
+              }
+              const remappedCards = preview.cards.map((c) => ({
+                ...c,
+                id: cardsRef.current.some((ex) => String(ex.id) === String(c.id))
+                  ? newId('card')
+                  : c.id,
+                column: colIdRemap.get(c.column) ?? curCols[0]!.id,
+              }));
+              const mergedLabels = [...(boardRef.current.labels ?? [])];
+              for (const l of preview.labels) {
+                if (!mergedLabels.some((ex) => ex.id === l.id)) mergedLabels.push(l);
+              }
+              const mergedCfs = [...(boardRef.current.customFields ?? [])];
+              for (const cf of preview.customFields) {
+                if (!mergedCfs.some((ex) => ex.id === cf.id)) mergedCfs.push(cf);
+              }
+              commit(
+                {
+                  kanbanColumns: curCols,
+                  kanbanCards: [...cardsRef.current, ...remappedCards],
+                  kanbanBoard: {
+                    ...boardRef.current,
+                    labels: mergedLabels,
+                    ...(mergedCfs.length ? { customFields: mergedCfs } : {}),
+                  },
+                },
+                `merged ${preview.cards.length} cards from Trello`,
+              );
+            }
+            setToast({
+              message: `Brought in ${preview.cards.length} cards from “${preview.boardName}”`,
+              action: 'Undo',
+              run: undo,
+            });
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      {modal === 'customFields' && (
+        <CustomFieldsModal
+          fields={boardMeta.customFields ?? []}
+          onChange={(nextFields) =>
+            commit(
+              { kanbanBoard: { ...boardRef.current, customFields: nextFields } },
+              'updated custom fields',
+            )
+          }
+          onDeleteField={(fieldId) => {
+            const removed = (boardMeta.customFields ?? []).find((f) => f.id === fieldId);
+            const nextFields = (boardMeta.customFields ?? []).filter((f) => f.id !== fieldId);
+            commit(
+              {
+                kanbanBoard: {
+                  ...boardRef.current,
+                  customFields: nextFields.length ? nextFields : undefined,
+                },
+                kanbanCards: cardsRef.current.map((c) => {
+                  if (!c.fields || !(fieldId in c.fields)) return c;
+                  const copy = { ...c.fields };
+                  delete copy[fieldId];
+                  return { ...c, fields: Object.keys(copy).length ? copy : undefined };
+                }),
+              },
+              `deleted custom field ${removed?.name ?? ''}`.trim(),
+            );
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       {modal === 'automations' && (
         <AutomationsModal

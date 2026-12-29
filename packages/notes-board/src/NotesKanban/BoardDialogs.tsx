@@ -1,6 +1,6 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import {
   HUES,
   HUE_LIST,
@@ -12,8 +12,11 @@ import {
   type Card,
   type CardId,
   type Column,
+  type CustomFieldDef,
+  type CustomFieldKind,
   type Hue,
 } from './board';
+import { parseTrelloExport, type TrelloImportPreview } from './importExport';
 import { BOARD_TEMPLATES, type BoardTemplate } from './templates';
 import styles from './NotesKanban.module.css';
 
@@ -489,6 +492,294 @@ export function TemplatesModal({
             </button>
           </div>
         ))}
+      </div>
+    </ModalFrame>
+  );
+}
+
+/** Trello JSON Import modal: drop/pick a Trello `.json` export or paste JSON directly, preview stats, and import. */
+export function TrelloImportModal({
+  hasExistingCards,
+  onImport,
+  onClose,
+}: {
+  hasExistingCards: boolean;
+  onImport: (preview: TrelloImportPreview, mode: 'merge' | 'replace') => void;
+  onClose: () => void;
+}) {
+  const [rawJson, setRawJson] = useState('');
+  const [error, setError] = useState('');
+  const [preview, setPreview] = useState<TrelloImportPreview | null>(null);
+  const [mode, setMode] = useState<'merge' | 'replace'>(hasExistingCards ? 'merge' : 'replace');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const inspectJson = (text: string) => {
+    setRawJson(text);
+    if (!text.trim()) {
+      setPreview(null);
+      setError('');
+      return;
+    }
+    try {
+      const parsed = parseTrelloExport(text);
+      setPreview(parsed);
+      setError('');
+    } catch (err) {
+      setPreview(null);
+      setError(err instanceof Error ? err.message : 'Could not read Trello JSON.');
+    }
+  };
+
+  return (
+    <ModalFrame
+      title="Bring in from Trello"
+      subtitle="In Trello, open Menu → Share → Export JSON, then drop the file or paste it below."
+      onClose={onClose}
+    >
+      <div
+        className={styles.dropZone}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={async (e) => {
+          e.preventDefault();
+          const file = e.dataTransfer.files?.[0];
+          if (file) inspectJson(await file.text());
+        }}
+      >
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) inspectJson(await file.text());
+          }}
+        />
+        <button
+          type="button"
+          className={styles.softActionBtn}
+          onClick={() => fileRef.current?.click()}
+        >
+          <Upload size={15} aria-hidden="true" /> Choose Trello .json file
+        </button>
+        <span>or paste JSON below</span>
+      </div>
+
+      <textarea
+        className={styles.importTextarea}
+        data-composite-input=""
+        aria-label="Trello JSON"
+        placeholder='{"name":"My Trello Board","lists":[...],"cards":[...]}'
+        rows={4}
+        value={rawJson}
+        onChange={(e) => inspectJson(e.target.value)}
+      />
+
+      {error && (
+        <p className={styles.importError} role="alert">
+          {error}
+        </p>
+      )}
+
+      {preview && (
+        <div className={styles.importPreviewBox}>
+          <strong>{preview.boardName}</strong>
+          <p>
+            {preview.stats.lists} columns · {preview.stats.openCards} active cards
+            {preview.stats.archivedCards ? ` · ${preview.stats.archivedCards} archived` : ''}
+            {preview.stats.labels ? ` · ${preview.stats.labels} labels` : ''}
+            {preview.stats.checklists ? ` · ${preview.stats.checklists} checklists` : ''}
+            {preview.stats.customFields ? ` · ${preview.stats.customFields} custom fields` : ''}
+          </p>
+          {hasExistingCards && (
+            <div className={styles.importModeRow}>
+              <label>
+                <input
+                  type="radio"
+                  name="trello-mode"
+                  checked={mode === 'merge'}
+                  onChange={() => setMode('merge')}
+                />
+                <span>Add alongside existing cards</span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="trello-mode"
+                  checked={mode === 'replace'}
+                  onChange={() => setMode('replace')}
+                />
+                <span>Replace board (undoable)</span>
+              </label>
+            </div>
+          )}
+          <button
+            type="button"
+            className={styles.done}
+            onClick={() => {
+              onImport(preview, mode);
+              onClose();
+            }}
+          >
+            Bring in {preview.stats.openCards + preview.stats.archivedCards} cards
+          </button>
+        </div>
+      )}
+    </ModalFrame>
+  );
+}
+
+/** Custom Fields manager: add text, number, dropdown, checkbox, or date fields and toggle card-face visibility. */
+export function CustomFieldsModal({
+  fields,
+  onChange,
+  onDeleteField,
+  onClose,
+}: {
+  fields: CustomFieldDef[];
+  onChange: (next: CustomFieldDef[]) => void;
+  onDeleteField: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<CustomFieldKind>('text');
+  const [optionsText, setOptionsText] = useState('');
+  const [showOnCard, setShowOnCard] = useState(true);
+
+  const add = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const options =
+      kind === 'select'
+        ? optionsText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined;
+    onChange([
+      ...fields,
+      {
+        id: newId('cf'),
+        name: trimmed,
+        kind,
+        ...(options?.length ? { options } : {}),
+        showOnCard,
+      },
+    ]);
+    setName('');
+    setOptionsText('');
+  };
+
+  return (
+    <ModalFrame
+      title="Custom fields"
+      subtitle="Add extra fields like Course, Effort, Credits or URL to every card."
+      onClose={onClose}
+    >
+      <div className={styles.labelManagerList}>
+        {fields.length === 0 && (
+          <p className={styles.mutedHint}>No custom fields yet. Add one below.</p>
+        )}
+        {fields.map((f) => (
+          <div key={f.id} className={styles.labelEditRow}>
+            <input
+              type="text"
+              data-composite-input=""
+              className={styles.inlineInput}
+              aria-label={`Custom field ${f.name}`}
+              value={f.name}
+              onChange={(e) =>
+                onChange(
+                  fields.map((item) =>
+                    item.id === f.id ? { ...item, name: e.target.value || item.name } : item,
+                  ),
+                )
+              }
+            />
+            <span className={styles.cfKindTag}>{f.kind}</span>
+            <label className={styles.cfShowToggle}>
+              <input
+                type="checkbox"
+                checked={Boolean(f.showOnCard)}
+                onChange={(e) =>
+                  onChange(
+                    fields.map((item) =>
+                      item.id === f.id ? { ...item, showOnCard: e.target.checked } : item,
+                    ),
+                  )
+                }
+              />
+              <span>On card</span>
+            </label>
+            <button
+              type="button"
+              className={styles.icon}
+              data-danger=""
+              aria-label={`Delete custom field ${f.name}`}
+              onClick={() => onDeleteField(f.id)}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.cfCreateStack}>
+        <div className={styles.cfCreateRow}>
+          <input
+            type="text"
+            data-composite-input=""
+            className={styles.inlineInput}
+            aria-label="New field name"
+            placeholder="Field name (e.g. Course, Credits)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+          <select
+            data-composite-input=""
+            className={styles.cfKindSelect}
+            aria-label="Field type"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as CustomFieldKind)}
+          >
+            <option value="text">Text</option>
+            <option value="number">Number</option>
+            <option value="select">Dropdown</option>
+            <option value="checkbox">Checkbox</option>
+            <option value="date">Date</option>
+          </select>
+        </div>
+        {kind === 'select' && (
+          <input
+            type="text"
+            data-composite-input=""
+            className={styles.inlineInput}
+            aria-label="Dropdown options"
+            placeholder="Options separated by commas (e.g. ME301, MA202, CS101)"
+            value={optionsText}
+            onChange={(e) => setOptionsText(e.target.value)}
+          />
+        )}
+        <div className={styles.cfCreateFoot}>
+          <label className={styles.cfShowToggle}>
+            <input
+              type="checkbox"
+              checked={showOnCard}
+              onChange={(e) => setShowOnCard(e.target.checked)}
+            />
+            <span>Show value on card face</span>
+          </label>
+          <button type="button" className={styles.done} onClick={add}>
+            <Plus size={15} aria-hidden="true" /> Add field
+          </button>
+        </div>
       </div>
     </ModalFrame>
   );

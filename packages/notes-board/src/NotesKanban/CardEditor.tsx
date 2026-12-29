@@ -40,6 +40,7 @@ import {
   type RepeatKind,
 } from './board';
 import { Sheet } from './Sheet';
+import { COVER_PRESETS } from './importExport';
 import styles from './NotesKanban.module.css';
 
 const TYPES = ['Task', 'Audit', 'Research', 'Bug'];
@@ -198,6 +199,7 @@ export function CardEditor({
   const [newStep, setNewStep] = useState('');
   const [previewMd, setPreviewMd] = useState(false);
   const [linkingNote, setLinkingNote] = useState(false);
+  const [pickingCover, setPickingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -768,9 +770,9 @@ export function CardEditor({
                 <button
                   type="button"
                   className={styles.softActionBtn}
-                  onClick={() => coverInputRef.current?.click()}
+                  onClick={() => setPickingCover((v) => !v)}
                 >
-                  <ImageIcon size={14} aria-hidden="true" /> Cover picture
+                  <ImageIcon size={14} aria-hidden="true" /> Cover
                 </button>
 
                 <input
@@ -816,6 +818,36 @@ export function CardEditor({
                   </button>
                 )}
               </div>
+
+              {pickingCover && (
+                <div className={styles.coverPresetBox}>
+                  {COVER_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      className={styles.coverPresetBtn}
+                      aria-label={preset.name}
+                      onClick={() => {
+                        onChange({ cover: preset.dataUrl }, `Set cover: ${preset.name}`);
+                        setPickingCover(false);
+                      }}
+                    >
+                      <img src={preset.dataUrl} alt="" />
+                      <span>{preset.name}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={styles.softActionBtn}
+                    onClick={() => {
+                      setPickingCover(false);
+                      coverInputRef.current?.click();
+                    }}
+                  >
+                    <ImageIcon size={14} aria-hidden="true" /> Upload picture…
+                  </button>
+                </div>
+              )}
 
               {linkingNote && otherNotes.length > 0 && (
                 <div className={styles.notePickerBox}>
