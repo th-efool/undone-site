@@ -83,7 +83,7 @@ function BoardColumns({ note }: { note: NoteDocument }) {
       {(note.kanbanColumns ?? []).slice(0, 4).map((column) => (
         <div key={column.id} className={styles.column}>
           {(note.kanbanCards ?? [])
-            .filter((card) => card.column === column.id)
+            .filter((card) => card.column === column.id && !card.archivedAt)
             .slice(0, 4)
             .map((card) => (
               <span key={card.id} />

@@ -48,16 +48,23 @@ export function cardsDueThisWeek(notes: NoteDocument[]): DueCard[] {
   end.setDate(start.getDate() + 7);
 
   return notes
-    .flatMap((note) =>
-      (note.kanbanCards ?? []).map((card) => ({
-        key: `${note.id}-${card.id}`,
-        noteId: note.id,
-        title: card.label || 'Untitled card',
-        board: note.title,
-        date: new Date(card.dueDate || card.deadline || NaN),
-        done: Boolean(card.column?.toLowerCase().includes('done')),
-      })),
-    )
+    .flatMap((note) => {
+      const doneColumns = new Set(
+        (note.kanbanColumns ?? [])
+          .filter((col) => col.finishes || col.label.toLowerCase().includes('done'))
+          .map((col) => col.id),
+      );
+      return (note.kanbanCards ?? [])
+        .filter((card) => !card.archivedAt)
+        .map((card) => ({
+          key: `${note.id}-${card.id}`,
+          noteId: note.id,
+          title: card.label || card.title || 'Untitled card',
+          board: note.title,
+          date: new Date(card.dueDate || card.deadline || NaN),
+          done: doneColumns.has(card.column) || Boolean(card.column?.toLowerCase().includes('done')),
+        }));
+    })
     .filter((card) => card.date >= start && card.date < end)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 }

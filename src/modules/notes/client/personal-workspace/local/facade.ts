@@ -1081,6 +1081,9 @@ export class LocalWorkspace {
         const board = toBoard(note.kanbanData);
         base.kanbanColumns = board.columns;
         base.kanbanCards = board.cards;
+        if (Object.keys(board.board).length > 0) {
+          base.kanbanBoard = board.board;
+        }
       }
 
       return base;

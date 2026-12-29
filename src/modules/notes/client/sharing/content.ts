@@ -20,15 +20,38 @@ const isPicture = (asset: AssetRecord) => asset.mimeType.startsWith('image/');
 export async function prepare(repository: PersonalWorkspaceRepository, note: NoteRecord, skip: ReadonlySet<string>): Promise<Prepared> {
   const pictures = new Map<string, AssetRecord>();
   if (note.contentType === 'kanban') {
-    const { cleanCards, extractedAssets } = extractAssetsFromKanbanCards(note.kanbanData.cards);
+    const liveCards = note.kanbanData.cards.filter((card) => !card.archivedAt);
+    const { cleanCards, extractedAssets } = extractAssetsFromKanbanCards(liveCards);
     const own = new Map(extractedAssets.map((asset) => [asset.hash, asset]));
     const cards = await Promise.all(cleanCards.map(async (card) => {
       const hash = pictureIn(card.cover);
       const asset = hash && !skip.has(hash) ? own.get(hash) ?? await repository.getAsset(hash) : null;
       if (asset && isPicture(asset)) pictures.set(asset.hash, asset);
-      return { ...card, cover: asset && isPicture(asset) ? card.cover : undefined };
+      const { assetFileIds: _a, attachments: _b, updatedAt: _c, createdAt: _d, history: _e, noteIds: _f, archivedAt: _g, revisionStep: _h, returnAt: _i, ...publicCard } = card;
+      return { ...publicCard, cover: asset && isPicture(asset) ? card.cover : undefined };
     }));
-    return { body: { kind: 'kanban', columns: note.kanbanData.columns, cards }, pictures, left: false };
+    const columns = note.kanbanData.columns.map(({ id, title, order, hue, limit, folded, finishes }) => ({
+      id,
+      title,
+      order,
+      ...(hue !== undefined ? { hue } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+      ...(folded !== undefined ? { folded } : {}),
+      ...(finishes !== undefined ? { finishes } : {}),
+    }));
+    return {
+      body: {
+        kind: 'kanban',
+        columns,
+        cards,
+        ...(note.kanbanData.labels ? { labels: note.kanbanData.labels } : {}),
+        ...(note.kanbanData.background ? { background: note.kanbanData.background } : {}),
+        ...(note.kanbanData.dayLimitMinutes ? { dayLimitMinutes: note.kanbanData.dayLimitMinutes } : {}),
+        ...(note.kanbanData.customFields ? { customFields: note.kanbanData.customFields } : {}),
+      },
+      pictures,
+      left: false,
+    };
   }
   if (note.contentType !== 'canvas') throw new Error('This note can’t be shared.');
 
@@ -165,12 +188,25 @@ async function drawDrawing(body: Extract<Body, { kind: 'canvas' }>, pictures: Ma
   }
 }
 
-function drawBoard({ columns, cards }: Extract<Body, { kind: 'kanban' }>): HTMLCanvasElement | null {
+const COLUMN_FILLS: Record<string, string> = {
+  teal: '#d9eeec',
+  amber: '#fdeecc',
+  plum: '#f7e4eb',
+  blue: '#e3eff7',
+  red: '#fbe1da',
+  grey: '#f1eff2',
+};
+
+function drawBoard({ columns, cards, background }: Extract<Body, { kind: 'kanban' }>): HTMLCanvasElement | null {
   if (!columns.length) return null;
-  const [column, gap, card, top] = [170, 12, 54, 40];
-  const lists = [...columns].sort((a, b) => a.order - b.order).map(({ id, title }) => ({ title, cards: cards.filter(({ columnId }) => columnId === id).sort((a, b) => a.order - b.order) }));
-  const width = lists.length * (column + gap) - gap;
-  const height = top + Math.max(1, ...lists.map((list) => list.cards.length)) * (card + 8) + 4;
+  const [column, gap, card, top, pad] = [170, 12, 54, 40, 12];
+  const lists = [...columns].sort((a, b) => a.order - b.order).map(({ id, title, hue }) => ({
+    title,
+    fill: COLUMN_FILLS[hue ?? 'grey'] ?? '#f1eff2',
+    cards: cards.filter(({ columnId }) => columnId === id).sort((a, b) => a.order - b.order),
+  }));
+  const width = pad * 2 + lists.length * (column + gap) - gap;
+  const height = pad * 2 + top + Math.max(1, ...lists.map((list) => list.cards.length)) * (card + 8) + 4;
   const scale = Math.min(2, PREVIEW_SIDE / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width * scale);
@@ -178,23 +214,23 @@ function drawBoard({ columns, cards }: Extract<Body, { kind: 'kanban' }>): HTMLC
   const pen = canvas.getContext('2d')!;
   pen.scale(scale, scale);
   const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fill(); };
+  box(0, 0, width, height, 0, background || '#d3e2e1');
   const write = (text: string, x: number, y: number, room: number) => {
     let line = text.trim().split('\n')[0].slice(0, 60);
     if (pen.measureText(line).width > room) { while (line && pen.measureText(`${line}…`).width > room) line = line.slice(0, -1); line += '…'; }
     pen.fillText(line, x, y);
   };
   lists.forEach((list, index) => {
-    const x = index * (column + gap);
-    box(x, 0, column, height, 12, '#f1f2fb');
-    pen.fillStyle = '#08143d';
+    const x = pad + index * (column + gap);
+    box(x, pad, column, height - pad * 2, 14, list.fill);
+    pen.fillStyle = '#241326';
     pen.font = '700 14px Manrope, sans-serif';
-    write(list.title, x + 12, 25, column - 24);
+    write(list.title, x + 12, pad + 25, column - 24);
     list.cards.forEach((item, at) => {
-      const y = top + at * (card + 8);
-      box(x + 8, y, column - 16, card, 8, '#dfe1ee');
-      box(x + 9, y + 1, column - 18, card - 2, 7, '#ffffff');
-      pen.fillStyle = '#08143d';
-      pen.font = '500 13px Manrope, sans-serif';
+      const y = pad + top + at * (card + 8);
+      box(x + 8, y, column - 16, card, 10, '#ffffff');
+      pen.fillStyle = '#241326';
+      pen.font = '600 13px Manrope, sans-serif';
       write(item.title, x + 18, y + 31, column - 36);
     });
   });

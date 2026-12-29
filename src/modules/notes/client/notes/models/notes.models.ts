@@ -1,4 +1,5 @@
 import type { NoteCapture, NotebookCapture } from '../../../shared/capture/contracts';
+import type { BoardColumn, KanbanBoardMeta } from '../adapters/kanban.adapter';
 
 export type NotesSort =
   'manual' | 'alphabetical' | 'recentlyEdited' | 'recentlyCreated' | 'oldestFirst' | 'newestFirst';
@@ -24,7 +25,8 @@ export type NoteDocument = {
   learningPathId: string | null;
   revision: number | null;
   kanbanCards?: any[];
-  kanbanColumns?: { id: string; label: string }[];
+  kanbanColumns?: BoardColumn[];
+  kanbanBoard?: KanbanBoardMeta;
   /** Collects things kept from lessons. Read only here: `client/capture/store` writes it. */
   capture?: NoteCapture;
 };

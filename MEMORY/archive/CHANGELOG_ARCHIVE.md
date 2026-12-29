@@ -97,3 +97,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-27: The rooftop night sky tells one thing at a time (`skyAt` in `pile.ts`): the line, each thing as she left it, then each one finished, with time to read both. One `NightSky` for all screens; `HandPile` is gone.
 - 2026-12-27: The long-video section on the landing page now tells how you know your best friend: in bits, out of order, nobody keeping track (`friendAt` in `story.ts`), then the same in the real feed, until the video is finished. The lecture hall and its pictures are gone.
 - 2026-12-27: The rooftop on the landing page is shorter: after the talk, the article, book and guitar are shown and finished together (`turnOf` in `pile.ts`). The tired cat’s wall in the hero is evening blue instead of green.
+- 2026-12-27: Landing: the start of the day story, up to "Too much.", scrolls faster on a computer and the headline gives way sooner on a phone. Everything after it keeps its pace.

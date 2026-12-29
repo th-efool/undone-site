@@ -53,9 +53,9 @@ function Note({ note, me, liveCollab }: { note: SharedNoteView; me: { id: string
   const drawn = useMemo(() => withPictures(note, (hash) => new URL(pictureUrl(note.id, hash), window.location.origin).href), [note]);
   const board = useMemo(() => {
     if (!('cards' in drawn)) return null;
-    const { columns, cards } = toBoard(drawn as Parameters<typeof toBoard>[0]);
-    return { state: { notes: [{ id: note.id, kanbanColumns: columns, kanbanCards: cards }] } };
-  }, [drawn, note.id]);
+    const { columns, cards, board: boardMeta } = toBoard(drawn as Parameters<typeof toBoard>[0]);
+    return { state: { notes: [{ id: note.id, title: shownTitle(note), kanbanColumns: columns, kanbanCards: cards, kanbanBoard: boardMeta }] } };
+  }, [drawn, note]);
   const transport = useMemo(() => (liveCollab && !board ? httpCollabTransport(note.id) : null), [liveCollab, board, note.id]);
   useEffect(() => () => transport?.destroy(), [transport]);
   const collab = useMemo(

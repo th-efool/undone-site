@@ -65,7 +65,13 @@ export function useNotePage(note: NoteDocument | undefined, { state, userId, act
         return Promise.all(others().slice(0, FIND_IN).map(async (other): Promise<FindablePage> => {
           const name = other.title || 'Untitled Note';
           const near = other.notebookId === latest.current.note?.notebookId;
-          if (other.contentType === 'kanban') return { id: other.id, name, near, text: (other.kanbanCards ?? []).map((card) => card.title).join('\n') };
+          if (other.contentType === 'kanban') {
+            const text = (other.kanbanCards ?? [])
+              .filter((card) => !card.archivedAt)
+              .map((card) => [card.label || card.title, card.description].filter(Boolean).join('\n'))
+              .join('\n');
+            return { id: other.id, name, near, text };
+          }
           const record = await repository.getNote(other.id).catch(() => null);
           return record?.contentType === 'canvas' ? { id: other.id, name, near, scene: { files: {}, ...record.canvasData } as unknown as FindablePage['scene'] } : { id: other.id, name, text: '' };
         }));
