@@ -9,7 +9,7 @@ import { may, RIGHTS, type KeyCan, type ManagerRole, type ProblemCode, type Righ
  * the 30 s role cache would let somebody go on managing after they were removed.
  */
 
-/** Whoever acts: a person in the app, or their Claude with a key that opens less than they may do themselves. */
+/** Whoever acts: a person in the app, or their AI tool (`claude`, whichever it is: the name is stored in the history) with a key that opens less than they may do themselves. */
 export type Actor =
   | { userId: string; via: 'web' }
   | { userId: string; via: 'claude'; keyName: string; can: readonly KeyCan[]; /** Null: every cohort they run. */ cohorts: readonly string[] | null };
@@ -62,7 +62,7 @@ export async function seat(actor: Actor, cohortId: string, right: Right = 'look'
   if (!may(role, right)) return refuse('not_allowed', `As a ${role} you can’t ${RIGHTS[right]}.`);
   if (actor.via === 'claude') {
     if (!key) return refuse('not_allowed', 'A person decides this in Undone. Use ask_owner_to_confirm to prepare it for them.');
-    if (!actor.can.includes(key)) return refuse('not_allowed', `This key may not do that. It needs “${key}” access: make a new key under Your Claude.`);
+    if (!actor.can.includes(key)) return refuse('not_allowed', `This key may not do that. It needs “${key}” access: make a new key under Your AI.`);
   }
   return {
     actor, userId: actor.userId, role,

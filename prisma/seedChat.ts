@@ -6,10 +6,14 @@ import { prisma } from '../src/server/infrastructure/db/postgres/client';
 import type { CardLine } from './seedSocial';
 
 const PREFIX = 'dev_chat_';
-const PHOTO = 'public/images/landing/worlds';
+/** Pictures the app itself shows, so they stay. */
+const PHOTOS = {
+  sea: { path: 'public/images/studyrooms/scenes/seaside.webp', width: 2400, height: 1500 }, ruins: { path: 'public/images/studyrooms/scenes/aqueduct.webp', width: 2400, height: 1375 },
+  window: { path: 'public/images/studyrooms/scenes/rainy-window.webp', width: 1820, height: 1024 }, moon: { path: 'public/images/studyrooms/scenes/night-sky.webp', width: 2400, height: 1500 },
+};
 const HOUR = 3_600_000;
 
-type File = { photo: 'sea' | 'egypt' | 'music' | 'space' } | { voice: number };
+type File = { photo: keyof typeof PHOTOS } | { voice: number };
 interface Line {
   who: string; ago: number; text?: string; files?: File[]; poll?: object; service?: { what: string; whom?: string[]; text?: string }; card?: CardLine['card'];
   /** How many lines up the one it answers is. */
@@ -28,13 +32,13 @@ const TALKS: Talk[] = [
     key: 'lena', people: ['maya', 'lena'], kept: { maya: { unread: 3, pinned: true } }, lines: [
       say('lena', 218, 'you will not believe who is on my balcony'), say('maya', 217.9, 'the pigeon'), say('lena', 217.8, 'THE PIGEON'), say('lena', 217.7, 'he brought a friend', { likes: [['😂', 'maya']] }),
       say('maya', 194, 'Did you name them'), say('lena', 193.5, 'Gary and Also Gary'), say('maya', 193.4, 'strong names', { likes: [['❤️', 'lena']] }),
-      say('maya', 146, 'We made it to the sea! Four trains and one very serious sandwich'), { who: 'maya', ago: 145.9, files: [{ photo: 'sea' }, { photo: 'egypt' }], likes: [['😮', 'lena']] },
+      say('maya', 146, 'We made it to the sea! Four trains and one very serious sandwich'), { who: 'maya', ago: 145.9, files: [{ photo: 'sea' }, { photo: 'ruins' }], likes: [['😮', 'lena']] },
       say('lena', 145, 'That is not the sea, that is a postcard'), say('lena', 144.9, 'bring me a rock'), say('maya', 144.5, 'what kind of rock'), say('lena', 144.4, 'surprise me'),
       say('maya', 121, 'I have the rock. It looks a bit like your uncle.', { edited: true, likes: [['😂', 'lena']] }), say('lena', 120.8, 'which uncle', { answers: 1 }), say('maya', 120.7, 'you know which uncle'),
       say('lena', 74, 'What do you put in the lentil thing? Mine tastes of warm water'), say('maya', 73.8, '**Lemon.** At the very end. And more salt than feels polite'), say('lena', 73.7, 'I was afraid you would say lemon'), say('lena', 71, 'ok it was the lemon', { likes: [['🔥', 'maya']] }),
       { who: 'maya', ago: 50, files: [{ voice: 7 }] }, say('lena', 49.8, 'I listened to that three times and I still think you are wrong about geese'), say('maya', 49.7, 'Everyone is wrong about geese, that is their power'),
       say('maya', 26, 'Are you coming on Saturday? Arjun is making the bread'), say('lena', 25.8, 'The good bread or the brave bread'), say('maya', 25.7, 'He said ||there is a fig in it||'), say('lena', 25.6, 'I will be there at noon', { likes: [['❤️', 'maya']] }),
-      say('maya', 5, 'Is it raining at yours'), say('lena', 4.8, 'Sideways'), say('lena', 1.2, 'Gary is back'), { who: 'lena', ago: 1.1, files: [{ photo: 'music' }] }, say('lena', 0.6, 'and he has eaten the basil'),
+      say('maya', 5, 'Is it raining at yours'), say('lena', 4.8, 'Sideways'), say('lena', 1.2, 'Gary is back'), { who: 'lena', ago: 1.1, files: [{ photo: 'window' }] }, say('lena', 0.6, 'and he has eaten the basil'),
     ],
   },
   {
@@ -49,7 +53,7 @@ const TALKS: Talk[] = [
       { who: 'maya', ago: 120, service: { what: 'made', text: 'Night owls' } }, say('maya', 119.9, 'For everybody who is awake when they said they would not be'), say('tom', 119, 'It is ten past nine', { likes: [['😂', 'maya', 'lena']] }),
       say('maya', 100, 'Saturday, noon, my place. Bring a chair if you want to sit on one', { pinned: true, likes: [['👍', 'lena', 'arjun', 'tom']] }), { who: 'maya', ago: 99.9, service: { what: 'pinned', text: 'Saturday, noon, my place. Bring a chair if you want to sit on one' } },
       { who: 'lena', ago: 52, poll: { question: 'What are we watching', options: ['The one with the submarine', 'The one with the dog', 'We talk over it anyway'], hidden: false, many: false, quiz: null, closed: false }, votes: { maya: 1, arjun: 2, tom: 1 } },
-      say('arjun', 51, 'The dog had better be fine at the end'), say('lena', 50.9, 'The dog is always fine', { answers: 1 }), { who: 'tom', ago: 28, files: [{ photo: 'space' }] }, say('tom', 27.9, 'Moon tonight. No reason, it is just there'),
+      say('arjun', 51, 'The dog had better be fine at the end'), say('lena', 50.9, 'The dog is always fine', { answers: 1 }), { who: 'tom', ago: 28, files: [{ photo: 'moon' }] }, say('tom', 27.9, 'Moon tonight. No reason, it is just there'),
       say('arjun', 3, 'I am bringing two breads'), say('tom', 2.5, '@maya do you own a bread knife or should I cycle with one'),
     ],
   },
@@ -118,8 +122,9 @@ export async function seedChat(ids: Record<string, string>, cards: Record<string
       const uploads = await Promise.all(files.map(async (file) => {
         const base = { uploaderId: ids[who], channelId, checksum: '', status: 'READY', createdAt: at(ago) };
         if ('photo' in file) {
-          const bytes = await readFile(`${PHOTO}/${file.photo}.webp`);
-          return { ...base, storageKey: await keep(bytes), filename: `${file.photo}.webp`, mediaType: 'image/webp', byteLength: bytes.length, width: 1920, height: 1080 };
+          const { path, width, height } = PHOTOS[file.photo];
+          const bytes = await readFile(path);
+          return { ...base, storageKey: await keep(bytes), filename: `${file.photo}.webp`, mediaType: 'image/webp', byteLength: bytes.length, width, height };
         }
         const { bytes, wave } = hum(file.voice);
         return { ...base, storageKey: await keep(bytes), filename: 'voice.wav', mediaType: 'audio/wav', byteLength: bytes.length, seconds: file.voice, wave };

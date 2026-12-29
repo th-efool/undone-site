@@ -92,17 +92,18 @@ export function freeEntitlements(userId: string): ResolvedEntitlements {
   };
 }
 
-export async function resolveEntitlementsForUserId(userId: string | null | undefined): Promise<ResolvedEntitlements> {
+/** Inside a transaction pass it as `db`: asking over a second connection while the first one waits can lock both up. */
+export async function resolveEntitlementsForUserId(userId: string | null | undefined, db: Pick<typeof prisma, 'user'> = prisma): Promise<ResolvedEntitlements> {
   if (!userId) return guestEntitlements();
 
   const cached = entitlementCache.get(userId);
   if (cached) return cached;
 
-  if (typeof prisma?.user?.findUnique !== 'function') return freeEntitlements(userId);
+  if (typeof db?.user?.findUnique !== 'function') return freeEntitlements(userId);
 
   let user;
   try {
-    user = await prisma.user.findUnique({
+    user = await db.user.findUnique({
       where: { id: userId },
       select: {
         id: true,

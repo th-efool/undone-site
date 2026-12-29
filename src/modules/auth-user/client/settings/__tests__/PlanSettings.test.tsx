@@ -60,6 +60,8 @@ describe('PlanSettings', () => {
     // Claude Code reads a name right after --env as another variable.
     expect(mcpSetup('code', 'https://www.undone.one', 'k').text).toBe('claude mcp add --env UNDONE_MCP_KEY=k --scope user undone -- npx -y https://www.undone.one/mcp/undone-mcp.tgz');
     expect(JSON.parse(mcpSetup('desktop', 'http://localhost:3000', 'k').text).mcpServers.undone).toEqual({ command: 'npx', args: ['-y', 'http://localhost:3000/mcp/undone-mcp.tgz', '--url', 'http://localhost:3000'], env: { UNDONE_MCP_KEY: 'k' } });
+    expect(mcpSetup('codex', 'https://www.undone.one', 'k').text).toBe('codex mcp add undone --env UNDONE_MCP_KEY=k -- npx -y https://www.undone.one/mcp/undone-mcp.tgz');
+    expect(JSON.parse(mcpSetup('vscode', 'https://www.undone.one', 'k').text).servers.undone.command).toBe('npx');
     expect(mcpSetup('folder', 'https://www.undone.one', 'k').text).not.toContain('"k"');
   });
 });

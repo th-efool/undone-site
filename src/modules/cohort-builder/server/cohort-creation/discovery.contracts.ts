@@ -17,7 +17,8 @@ export function validateGroundedSearch(input: unknown): GroundedSearch {
   if (result.data.attribution && new TextEncoder().encode(result.data.attribution.renderedContent).byteLength > 64 * 1024) {
     throw creationFailure('AI_INVALID_OUTPUT', 'Search attribution exceeds its allowed scope.', false);
   }
-  for (const citation of result.data.citations) {
+  // As they came: parsing takes line breaks out of an address.
+  for (const citation of (input as GroundedSearch).citations) {
     const url = new URL(citation.url);
     if (url.protocol !== 'https:' || url.username || url.password || url.port || /[\u0000-\u0020\u007f\\]/.test(citation.url)) {
       throw creationFailure('AI_INVALID_OUTPUT', 'Search returned an unsupported citation URL. Try again.', false);

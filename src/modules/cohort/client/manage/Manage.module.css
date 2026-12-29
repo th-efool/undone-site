@@ -191,6 +191,7 @@ button.which:hover { background: #f1f2fb; }
 .field > span small { display: block; color: #5a6079; font-size: 13px; font-weight: 500; }
 .field :is(input:not([type='radio']), textarea, select), .pieces :is(input, textarea) { box-sizing: border-box; width: 100%; min-height: 48px; padding: 11px 15px; border: 1.5px solid transparent; border-radius: 14px; background: #fff; color: #08143d; font: 500 16px/1.45 var(--font-manrope-next), system-ui, sans-serif; }
 .box .field :is(input:not([type='radio']), textarea, select) { background: #fbf7f0; }
+.field select.select { padding-right: 40px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2308143d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 15px center / 16px; }
 .field textarea, .pieces textarea { resize: vertical; }
 .field :is(input, textarea, select):focus { border-color: #1f2a8f; outline: none; }
 .field [aria-invalid] { border-color: #b3261e !important; }
@@ -439,3 +440,5 @@ button.which:hover { background: #f1f2fb; }
   .swipe > span button[data-danger] { background: #fbeae7; color: var(--red); }
 }
 @media (prefers-reduced-motion: reduce) { .waiting i, .dock { animation: none; } .card, .next > li > svg, .scored h2 svg { transition: none; } }
+
+.snippet { display: grid; gap: 8px; }

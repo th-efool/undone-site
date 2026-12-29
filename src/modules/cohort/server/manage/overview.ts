@@ -152,7 +152,7 @@ export async function listMine(actor: Actor): Promise<CohortLine[]> {
     const request = asked.get(cohort.id);
     const [line, to] = request?.mine ? ['You are offered this cohort', managePath(cohort.id)] as const
       : status === 'archived' ? [null, null] as const
-      : request?.all && may(role, 'edit') ? [`Claude is waiting for your yes on ${plural(request.all, 'thing')}`, managePath(cohort.id, 'claude')] as const
+      : request?.all && may(role, 'edit') ? [`Your AI is waiting for your yes on ${plural(request.all, 'thing')}`, managePath(cohort.id, 'ai')] as const
       : waiting.has(cohort.id) && may(role, 'edit') ? ['Lesson changes wait to be published', managePath(cohort.id, 'lessons')] as const
       : !lessons && may(role, 'edit') ? ['Add a first lesson', managePath(cohort.id, 'lessons')] as const : [null, null] as const;
     return { ...faceOf(cohort), role, status, joined: cohort._count.members, learning: new Set(inside.get(cohort.id)?.map((member) => member.userId)).size, lessons, waiting: line, waitingTo: to };

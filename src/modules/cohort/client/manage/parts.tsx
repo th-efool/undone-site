@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import clsx from 'clsx';
-import { MoreHorizontal, Undo2 } from 'lucide-react';
+import { Bot, MoreHorizontal, Undo2 } from 'lucide-react';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { Face } from '@/src/modules/social/shared/face/Face';
@@ -11,10 +11,8 @@ import type { HistoryLine, RequestLine } from '@/src/modules/cohort/shared/manag
 import { useChange, useHead } from './useManage';
 import styles from './Manage.module.css';
 
-/** A small burst, for whatever Claude does here. */
-export function ClaudeMark(props: React.SVGProps<SVGSVGElement>) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...props}>{[0, 30, 60, 90, 120, 150].map((turn) => <path key={turn} d="M12 3v18" transform={`rotate(${turn} 12 12)`} />)}</svg>;
-}
+/** Whatever an AI tool does here. */
+export const AiMark = Bot;
 
 /** The first picture that loads, else our painted one. */
 export function Cover({ pictures, painted, className }: { pictures: string[]; painted: string; className?: string }) {
@@ -73,7 +71,7 @@ export function Sure({ title, yes, danger, typed, busy, onYes, onClose, children
   );
 }
 
-/** What Claude prepared, or an offer, with a yes and a no. */
+/** What an AI tool prepared, or an offer, with a yes and a no. */
 export function Requests({ all }: { all: RequestLine[] }) {
   const { title } = useHead();
   const change = useChange<{ done: boolean }>();
@@ -84,12 +82,12 @@ export function Requests({ all }: { all: RequestLine[] }) {
     <ul className={styles.requests}>
       {all.map((one) => (
         <li key={one.id}>
-          <i aria-hidden="true">{one.key ? <ClaudeMark /> : '🤝'}</i>
+          <i aria-hidden="true">{one.key ? <AiMark /> : '🤝'}</i>
           <div>
             <b>{one.title}</b>
             <p>{one.line}</p>
             {one.note && <blockquote>{one.note}</blockquote>}
-            <small>{one.key ? `Prepared by Claude (${one.key}) for ${one.by}` : `From ${one.by}`}, {ago(one.at)}</small>
+            <small>{one.key ? `Prepared by ${one.key} for ${one.by}` : `From ${one.by}`}, {ago(one.at)}</small>
           </div>
           <span>
             <button type="button" className={paper.soft} disabled={change.isPending} onClick={() => answer(one, false)}>No</button>
@@ -108,10 +106,10 @@ export function Changes({ lines, short }: { lines: HistoryLine[]; short?: boolea
   return (
     <ul className={styles.changes}>
       {lines.map((line) => {
-        const text = <span><span><b>{line.via === 'claude' ? `Claude, for ${line.by.name}` : line.by.name}</b> {line.what}</span><small>{ago(line.at)}{line.undo === 'done' && ', taken back'}</small></span>;
+        const text = <span><span><b>{line.via === 'claude' ? `${line.key ?? 'AI'}, for ${line.by.name}` : line.by.name}</b> {line.what}</span><small>{ago(line.at)}{line.undo === 'done' && ', taken back'}</small></span>;
         return (
           <li key={line.id} data-undone={line.undo === 'done' || undefined}>
-            {line.via === 'claude' ? <i className={styles.burst}><ClaudeMark aria-hidden="true" /></i> : <Face person={line.by} />}
+            {line.via === 'claude' ? <i className={styles.burst}><AiMark aria-hidden="true" /></i> : <Face person={line.by} />}
             {!short && line.items.length > 0 ? (
               <details>
                 <summary>{text}</summary>

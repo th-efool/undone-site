@@ -5,6 +5,7 @@ import {
   LIVE_COHORT_INSTRUCTIONS,
   LIVE_COHORT_PROMPTS,
   liveCohortToolsFor,
+  protocolVersionFor,
 } from '@undone/notes-mcp';
 import { countTry } from '@/src/server/infrastructure/rateLimit';
 import { authenticateMcpBearer, hasMcpScope, McpAuthError } from '@/src/server/infrastructure/mcp/mcpAuth';
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
   const id = (body.id as string | number | null | undefined) ?? null;
   const method = String(body.method);
   if (method === 'notifications/initialized' || body.id === undefined) {
-    return new NextResponse(null, { status: 204 });
+    return new NextResponse(null, { status: 202 });
   }
 
   try {
@@ -120,7 +121,7 @@ export async function POST(request: Request) {
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: '2024-11-05',
+            protocolVersion: protocolVersionFor((body.params as { protocolVersion?: unknown } | undefined)?.protocolVersion),
             capabilities: { tools: {}, resources: {}, prompts: {} },
             serverInfo: { name: '@undone/cohort-mcp', version: '0.2.0' },
             ...(access && { instructions: LIVE_COHORT_INSTRUCTIONS }),

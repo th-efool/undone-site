@@ -151,7 +151,7 @@ function ManySheet({ count, busy, onSave, onClose }: { count: number; busy: bool
         <Stars value={rating ?? null} onPick={(value) => setRating(value ?? undefined)} />
         {choice('Key idea', key, setKey, 'Yes', 'No')}
         {choice('Only after the ones before', inOrder, setInOrder, 'Yes', 'No')}
-        <p className={paper.quiet}>For many scores at once, let your Claude do it.</p>
+        <p className={paper.quiet}>For many scores at once, let your AI do it.</p>
       </>}
     </PaperSheet>
   );

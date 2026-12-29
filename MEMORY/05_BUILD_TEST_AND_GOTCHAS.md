@@ -27,6 +27,7 @@
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## Gotchas
+- **Plan limits inside a transaction**: `resolveEntitlementsForUserId(userId, tx)`. Without `tx` it asks over a second connection, which hangs PGlite tests until they time out and can use up the pool.
 - **Shell scripts on Windows**: Node `execSync` uses cmd, so `;` chaining fails. Run separate calls.
 - **Raw queries with nested fragments**: write `prisma.$queryRaw(Prisma.sql`…`)`, never `Prisma.sql`/`join`/`raw`/`empty` inside `prisma.$queryRaw`…``. Turbopack can load the Prisma runtime twice; the fragment is then bound as a value (42601 near $1). Vitest does not show it.
 - **Tests read SQL migrations via relative `new URL('../../…/prisma/sql/…')`**: the path depth depends on where the test file sits. Recount it after moving a test.

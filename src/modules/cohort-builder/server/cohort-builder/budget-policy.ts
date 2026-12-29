@@ -70,7 +70,7 @@ export async function checkUserConcurrency(
   tx: Prisma.TransactionClient,
   params: { userId: string; workspaceId?: string; limit?: number }
 ): Promise<number> {
-  const tierLimit = params.limit === undefined ? (await resolveEntitlementsForUserId(params.userId)).limits.maxConcurrentAiRuns : params.limit;
+  const tierLimit = params.limit === undefined ? (await resolveEntitlementsForUserId(params.userId, tx)).limits.maxConcurrentAiRuns : params.limit;
   const limit = params.limit ?? Math.min(maxUserConcurrentRuns(), Math.max(0, tierLimit));
   if (limit <= 0) {
     throw new UserConcurrencyExceededError('Guest accounts cannot run AI cohort builds. Please sign in.');
@@ -111,7 +111,7 @@ export async function reserveModelTurnBudget(
   const hour = Math.floor(nowMs / 3_600_000);
   const key = `user:${params.userId}:model_turn:${hour}`;
   const expiresAt = new Date((hour + 2) * 3_600_000);
-  const tierTurns = params.limit === undefined ? (await resolveEntitlementsForUserId(params.userId)).limits.aiTurnsPerHour : params.limit;
+  const tierTurns = params.limit === undefined ? (await resolveEntitlementsForUserId(params.userId, tx)).limits.aiTurnsPerHour : params.limit;
   const limit = params.limit ?? Math.min(hourlyUserModelTurns(), Math.max(0, tierTurns));
   if (limit <= 0) {
     throw new UserBudgetExceededError('Sign in with your own account to use AI generation.');
