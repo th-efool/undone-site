@@ -136,7 +136,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   }, [trashed]);
 
   useNotesKeyboardShortcuts({
-    canvasOpen: isCanvas,
+    ownKeys: isCanvas || note?.contentType === 'kanban',
     onNewNote: () => create('canvas'),
     onNewNotebook: () => create('notebook'),
     onShare: () => note && !note.archived && setSharing(note.id),
@@ -296,7 +296,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               onCreate={create}
             />
           ) : note.contentType === 'kanban' ? (
-            <NotesKanban key={note.id} noteId={note.id} notes={notes} />
+            <NotesKanban key={note.id} noteId={note.id} notes={notes} onOpenNote={openNote} />
           ) : canvas.loadFailed ? (
             <div className={styles.loadingScene} role="alert">
               <p>{canvas.canvasState.errorMessage ?? 'This note could not be opened.'}</p>

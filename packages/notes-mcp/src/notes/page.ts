@@ -582,7 +582,7 @@ export function wordsOf(note: NoteRecord): string {
     const ordered = <T extends { order: number }>(all: T[]) => [...all].sort((a, b) => a.order - b.order);
     return ordered(columns).map((column) => [
       `## ${column.title}`,
-      ...ordered(cards.filter((card) => card.columnId === column.id)).map((card) => [
+      ...ordered(cards.filter((card) => card.columnId === column.id && !card.archivedAt)).map((card) => [
         `- ${card.title}${card.dueDate ?? card.deadline ? ` (due ${(card.dueDate ?? card.deadline)!.slice(0, 10)})` : ''}`,
         ...(card.description?.trim() ? card.description.trim().split('\n').map((line) => `  ${line}`) : []),
         ...(card.checklists ?? []).map((item) => `  - [${item.completed ? 'x' : ' '}] ${item.text}`),

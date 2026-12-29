@@ -31,7 +31,7 @@ If Windows can't start `npx`, use `"command": "cmd", "args": ["/c", "npx", …]`
 | `list_notes`, `search_notes`, `read_note` | finding and reading: pages as tiles, boards as lists with cards |
 | `create_note` | a page from Markdown or from tiles (text, table, board, plot, link, area), joined, linked or as a mind map; or a board |
 | `edit_note` | changes single tiles: add, change, append, replace words, join, link, remove, tidy, map |
-| `edit_board` | lists and cards, with due dates, priority and steps |
+| `edit_board` | lists and cards, with due dates, labels, time, repeats, priority and steps; finishing and archiving work as in the app |
 | `organize_notes`, `organize_notebooks` | rename, move, tag, star, copy, archive, trash and bring back |
 | `list_tasks`, `edit_tasks` | tasks with day, time, length and repeats |
 | `list_study_cards`, `grade_study_cards` | what is due today, and how it went |

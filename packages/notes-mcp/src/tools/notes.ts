@@ -4,8 +4,8 @@ import { Page, SIDES, wordsOf, type Content, type FindPage } from '../notes/page
 import { NotesError, type NotebookRecord, type NoteRecord } from '../storage/types';
 import type { View, Workspace } from '../storage/workspace';
 import type { NotesTool } from './index';
-import { card, content, day, id, markdown, newTile, place, side, title } from './schemas';
-import { newBoard } from './boards';
+import { card, list, content, day, id, markdown, newTile, place, side, title } from './schemas';
+import { newBoard, readBoard } from './boards';
 import { checkSeen, KIND, placeOf, put, seenOf, touched, type Place } from './common';
 
 const about = (note: NoteRecord) => ({
@@ -38,7 +38,7 @@ const step = z.discriminatedUnion('do', [
   z.object({ do: z.literal('tidy') }),
   z.object({ do: z.literal('map'), center: id }),
 ]);
-const listOf = z.object({ name: z.string().trim().min(1).max(200), cards: z.array(z.object({ ...card, title: z.string().trim().min(1).max(500) })).max(500).default([]) });
+const listOf = z.object({ name: z.string().trim().min(1).max(200), ...list, cards: z.array(z.object({ ...card, title: z.string().trim().min(1).max(500) })).max(500).default([]) });
 
 const readWords = (note: NoteRecord): string => {
   try {
@@ -113,11 +113,7 @@ export const noteTools: NotesTool[] = [
       const view = await workspace.view();
       const note = await view.note(args.noteId);
       const head = { ...about(note), seen: seenOf(note) };
-      if (note.contentType === 'kanban') {
-        const { columns = [], cards = [] } = note.kanbanData ?? {};
-        const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
-        return { ...head, lists: [...columns].sort(byOrder).map(({ order: _, id: listId, title: name, ...more }) => ({ id: listId, name, ...more, cards: cards.filter((one) => one.columnId === listId).sort(byOrder).map(({ columnId: _c, order: _o, updatedAt: _u, attachments, assetFileIds: _a, history: _h, checklists, ...rest }) => ({ ...rest, ...(checklists?.length && { steps: checklists.map(({ text, completed }) => ({ text, done: completed })) }), ...(Array.isArray(attachments) && attachments.length && { files: (attachments as { name?: string }[]).map((file) => file.name) }) })) })) };
-      }
+      if (note.contentType === 'kanban') return { ...head, ...readBoard(note.kanbanData) };
       if (note.contentType === 'markdown') return { ...head, markdown: wordsOf(note).slice(args.offset, args.offset + 80_000), ...(wordsOf(note).length > args.offset + 80_000 && { nextOffset: args.offset + 80_000 }) };
       const page = new Page(note.canvasData);
       if (page.drawing) return { ...head, drawing: 'A page from before tiles. It can only be changed in Undone.', markdown: page.markdown().slice(0, 80_000) };

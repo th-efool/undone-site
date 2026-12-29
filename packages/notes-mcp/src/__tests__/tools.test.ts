@@ -138,6 +138,31 @@ describe('boards', () => {
     await run('edit_board', { noteId, steps: [{ do: 'remove-list', listId: todo.id, moveCardsTo: done.id }] });
     expect((await run('read_note', { noteId })).lists[0].cards).toHaveLength(3);
   });
+
+  it('finishes, labels and archives cards as the app does', async () => {
+    const { id: noteId } = await make({ lists: [{ name: 'Todo', limit: 4, color: 'blue', cards: [{ title: 'Read', labels: ['Exam'], minutes: 30, repeat: 'weekly', steps: [{ text: 's', done: false }] }, { title: 'Old' }] }, { name: 'Ready', finishes: true }] });
+    const path = `undone/notes/${noteId}.json`;
+    const stored = files.json(path);
+    stored.kanbanData = { ...stored.kanbanData, automations: { tickStepsOnDone: true }, background: '#efe6da' };
+    files.put(path, stored);
+    const [todo, ready] = (await run('read_note', { noteId })).lists;
+    expect(todo).toMatchObject({ limit: 4, color: 'blue', cards: [{ labels: ['Exam'], minutes: 30 }, {}] });
+    const [read, old] = todo.cards;
+    await run('edit_board', { noteId, steps: [{ do: 'move-card', cardId: read.id, listId: ready.id }, { do: 'change-card', cardId: read.id, labels: ['exam', 'Lab'] }, { do: 'remove-card', cardId: old.id }] });
+    let now = files.json(path).kanbanData;
+    const card = (title: string) => now.cards.find((one: { title: string }) => one.title === title);
+    expect(card('Read')).toMatchObject({ doneAt: expect.any(String), returnAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), checklists: [{ completed: true }] });
+    expect(now).toMatchObject({ background: '#efe6da', labels: [{ name: 'Exam' }, { name: 'Lab' }] });
+    expect(card('Old').archivedAt).toBeTruthy();
+    const seen = await run('read_note', { noteId });
+    expect(seen.lists[0].cards).toEqual([]);
+    expect(seen.archived).toEqual([{ id: old.id, title: 'Old' }]);
+    await expect(run('edit_board', { noteId, steps: [{ do: 'change-card', cardId: old.id, title: 'x' }] })).rejects.toThrow('no card');
+    await run('edit_board', { noteId, steps: [{ do: 'restore-card', cardId: old.id }, { do: 'move-card', cardId: read.id, listId: todo.id, at: 0 }] });
+    now = files.json(path).kanbanData;
+    expect(card('Read').doneAt ?? card('Read').returnAt ?? card('Old').archivedAt).toBeUndefined();
+    expect((await run('read_note', { noteId })).lists[0].cards.map((one: { title: string }) => one.title)).toEqual(['Read', 'Old']);
+  });
 });
 
 describe('tasks', () => {

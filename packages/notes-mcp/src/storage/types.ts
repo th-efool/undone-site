@@ -25,7 +25,8 @@ export interface NotebookRecord {
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 
-export interface BoardColumn { id: string; title: string; order: number; [more: string]: unknown }
+export interface BoardLabel { id: string; name: string; hue: string }
+export interface BoardColumn { id: string; title: string; order: number; hue?: string; limit?: number; finishes?: boolean; [more: string]: unknown }
 export interface BoardCard {
   id: string;
   columnId: string;
@@ -36,6 +37,9 @@ export interface BoardCard {
   dueDate?: string;
   deadline?: string;
   checklists?: { id: string; text: string; completed: boolean }[];
+  labelIds?: string[];
+  /** On the board's own archive, out of its lists. */
+  archivedAt?: string;
   updatedAt?: string;
   [more: string]: unknown;
 }
@@ -67,7 +71,7 @@ export interface NoteRecord {
   capture?: unknown;
   contentType: 'canvas' | 'kanban' | 'markdown';
   canvasData?: CanvasData;
-  kanbanData?: { columns: BoardColumn[]; cards: BoardCard[]; [more: string]: unknown };
+  kanbanData?: { columns: BoardColumn[]; cards: BoardCard[]; labels?: BoardLabel[]; [more: string]: unknown };
   markdownData?: { markdown: string };
 }
 

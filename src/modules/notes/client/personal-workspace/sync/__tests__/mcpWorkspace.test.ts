@@ -40,9 +40,12 @@ describe('a workspace written through MCP', () => {
     expect(check().snapshot.notes).toHaveLength(1);
     const { cards } = await run('list_study_cards', { noteId: page.id });
     await run('grade_study_cards', { grades: [{ noteId: page.id, tile: 'a', key: cards[0].key, grade: 'good' }] });
-    const board = await run('create_note', { title: 'Board', notebookId: book.id, lists: [{ name: 'Todo', cards: [{ title: 'c', priority: 'low', dueDate: '2027-01-02', description: 'd', steps: [{ text: 's' }] }] }] });
-    const { lists: [list] } = await run('read_note', { noteId: board.id });
-    await run('edit_board', { noteId: board.id, steps: [{ do: 'change-card', cardId: list.cards[0].id, description: null, dueDate: null }] });
+    const board = await run('create_note', { title: 'Board', notebookId: book.id, lists: [{ name: 'Todo', color: 'amber', limit: 3, cards: [{ title: 'c', labels: ['Lab'], minutes: 45, plannedAt: '2027-01-02T09:30', repeat: 'revision', priority: 'low', dueDate: '2027-01-02', description: 'd', steps: [{ text: 's' }] }] }, { name: 'Done' }] });
+    const { lists: [list, done] } = await run('read_note', { noteId: board.id });
+    await run('edit_board', { noteId: board.id, steps: [{ do: 'change-card', cardId: list.cards[0].id, description: null, dueDate: null }, { do: 'move-card', cardId: list.cards[0].id, listId: done.id }, { do: 'add-card', listId: list.id, title: 'away' }] });
+    const { lists: [{ cards: [away] }] } = await run('read_note', { noteId: board.id });
+    await run('edit_board', { noteId: board.id, steps: [{ do: 'remove-card', cardId: away.id }] });
+    check();
     const { tasks: [task] } = await run('edit_tasks', { steps: [{ do: 'add', title: 'Run', date: '2027-01-04', time: '23:30', minutes: 60, repeat: 'every Mon', steps: [{ text: 'shoes' }], noteId: page.id }] });
     await run('edit_tasks', { steps: [{ do: 'done', taskId: task.id }] });
     await run('organize_notes', { changes: [{ noteId: page.id, copy: true }, { noteId: page.id, place: 'archive' }, { noteId: board.id, place: 'trash' }] });

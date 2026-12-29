@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { kanbanCardSchema, kanbanColumnSchema } from './personal-workspace/contracts';
+import {
+  kanbanChecklistItemSchema,
+  kanbanCustomFieldSchema,
+  kanbanCustomFieldValueSchema,
+  kanbanHueSchema,
+  kanbanLabelSchema,
+  kanbanRepeatSchema,
+} from './personal-workspace/contracts';
 
 /** One request stays under the 4.5 MB our host lets through. */
 export const SHARE_LIMITS = { contentBytes: 4_300_000, pictureBytes: 4_000_000, pictureSide: 1600, pictures: 60, noteBytes: 40_000_000, previewBytes: 150_000, page: 24, notes: 500 } as const;
@@ -27,7 +34,37 @@ const elementSchema = z.looseObject({
   text: z.string().optional(), originalText: z.string().optional(), fileId: z.string().max(200).nullish(), isDeleted: z.boolean().optional(),
 }).transform(({ link, customData: _customData, tile, ...element }) => ({ ...element, ...withoutStudy(tile), link: element.type === 'embeddable' && pictureIn(link) ? (link as string) : webLink(link) }));
 
-const cardSchema = kanbanCardSchema.omit({ assetFileIds: true, attachments: true, updatedAt: true }).transform((card) => ({ ...card, cover: pictureIn(card.cover) ? card.cover : undefined }));
+const sharedColumnSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  order: z.number().int(),
+  hue: kanbanHueSchema.optional(),
+  limit: z.number().int().nonnegative().optional(),
+  folded: z.boolean().optional(),
+  finishes: z.boolean().optional(),
+});
+
+const cardSchema = z.object({
+  id: z.string().min(1),
+  columnId: z.string().min(1),
+  title: z.string(),
+  description: z.string().optional(),
+  order: z.number().int(),
+  cover: z.string().optional(),
+  priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
+  type: z.string().optional(),
+  deadline: z.string().optional(),
+  dueDate: z.string().optional(),
+  checklists: z.array(kanbanChecklistItemSchema).optional(),
+  tags: z.array(z.string()).optional(),
+  labelIds: z.array(z.string()).optional(),
+  minutes: z.number().nonnegative().optional(),
+  spentMinutes: z.number().nonnegative().optional(),
+  plannedAt: z.string().optional(),
+  doneAt: z.string().optional(),
+  repeat: kanbanRepeatSchema.optional(),
+  fields: z.record(z.string(), kanbanCustomFieldValueSchema).optional(),
+}).transform((card) => ({ ...card, cover: pictureIn(card.cover) ? card.cover : undefined }));
 
 /** What others read of a note. Nothing that was erased, and no address a page of ours should not open. */
 export const sharedBodySchema = z.discriminatedUnion('kind', [
@@ -38,7 +75,15 @@ export const sharedBodySchema = z.discriminatedUnion('kind', [
     /** Which picture an image on the page shows. */
     files: z.record(z.string().max(200), z.string().regex(PICTURE_HASH)),
   }),
-  z.object({ kind: z.literal('kanban'), columns: z.array(kanbanColumnSchema), cards: z.array(cardSchema) }),
+  z.object({
+    kind: z.literal('kanban'),
+    columns: z.array(sharedColumnSchema),
+    cards: z.array(cardSchema),
+    labels: z.array(kanbanLabelSchema).optional(),
+    background: z.string().max(40).optional(),
+    dayLimitMinutes: z.number().int().min(15).max(1440).optional(),
+    customFields: z.array(kanbanCustomFieldSchema).optional(),
+  }),
 ]);
 export type SharedBody = z.output<typeof sharedBodySchema>;
 

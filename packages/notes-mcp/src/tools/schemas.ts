@@ -45,5 +45,14 @@ export const card = {
   description: z.string().max(20_000).nullable().optional(),
   priority: priority.nullable().optional(),
   dueDate: day.nullable().optional().describe('Like 2027-01-04. Null takes it away.'),
+  minutes: z.number().int().min(0).max(10_000).nullable().optional().describe('How long it should take.'),
+  plannedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).nullable().optional().describe('When to work on it, like 2027-01-04T14:00. The week view shows it there.'),
+  repeat: z.enum(['daily', 'weekly', 'monthly', 'revision']).nullable().optional().describe('Comes back after it is finished. revision: after 1, 3, 7 and 21 days.'),
+  labels: z.array(z.string().trim().min(1).max(60)).max(20).optional().describe('Names. New ones are made. Replaces all of them.'),
   steps: z.array(z.object({ text: z.string().max(500), done: z.boolean().default(false) })).max(100).optional().describe('The checklist. Replaces all of it.'),
+};
+export const list = {
+  color: z.enum(['teal', 'amber', 'plum', 'blue', 'red', 'grey']).optional(),
+  limit: z.number().int().min(1).max(999).nullable().optional().describe('The most cards it should hold.'),
+  finishes: z.boolean().optional().describe('Cards that arrive here are done. A list named Done does so by itself.'),
 };

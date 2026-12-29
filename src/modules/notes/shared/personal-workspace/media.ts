@@ -203,6 +203,9 @@ export function extractAssetsFromKanbanCards(cards: KanbanCard[]): {
   const cleanCards = cards.map((card) => {
     let cover = card.cover;
     const assetFileIds = card.assetFileIds ? [...card.assetFileIds] : [];
+    const rememberHash = (hash: string) => {
+      if (hash && !assetFileIds.includes(hash)) assetFileIds.push(hash);
+    };
 
     if (typeof cover === 'string' && cover.startsWith('data:')) {
       const asset = createAssetRecord(cover);
@@ -211,9 +214,7 @@ export function extractAssetsFromKanbanCards(cards: KanbanCard[]): {
         extractedAssets.push(asset);
       }
       cover = `asset://${asset.hash}`;
-      if (!assetFileIds.includes(asset.hash)) {
-        assetFileIds.push(asset.hash);
-      }
+      rememberHash(asset.hash);
     } else if (cover && typeof cover === 'object' && typeof (cover as Record<string, unknown>).dataUrl === 'string') {
       const rawDataUrl = (cover as Record<string, unknown>).dataUrl as string;
       const asset = createAssetRecord(rawDataUrl);
@@ -222,14 +223,43 @@ export function extractAssetsFromKanbanCards(cards: KanbanCard[]): {
         extractedAssets.push(asset);
       }
       cover = `asset://${asset.hash}`;
-      if (!assetFileIds.includes(asset.hash)) {
-        assetFileIds.push(asset.hash);
-      }
+      rememberHash(asset.hash);
+    } else if (typeof cover === 'string') {
+      const existingCoverHash = /^asset:\/\/([0-9a-f]{64})$/.exec(cover)?.[1];
+      if (existingCoverHash) rememberHash(existingCoverHash);
+    }
+
+    let attachments = card.attachments;
+    if (Array.isArray(card.attachments) && card.attachments.length > 0) {
+      attachments = card.attachments.map((att) => {
+        const raw = att as unknown as Record<string, unknown>;
+        if (typeof raw.dataUrl === 'string' && raw.dataUrl.startsWith('data:')) {
+          const asset = createAssetRecord(raw.dataUrl, (att.mimeType as AssetMimeType) || 'application/octet-stream');
+          if (!assetHashMap.has(asset.hash)) {
+            assetHashMap.set(asset.hash, asset);
+            extractedAssets.push(asset);
+          }
+          rememberHash(asset.hash);
+          return {
+            id: att.id,
+            name: att.name,
+            size: asset.byteLength,
+            hash: asset.hash,
+            mimeType: asset.mimeType,
+          };
+        }
+        if (typeof att.hash === 'string' && /^[0-9a-f]{64}$/.test(att.hash)) {
+          rememberHash(att.hash);
+        }
+        const { dataUrl: _drop, ...cleanAtt } = raw;
+        return cleanAtt as unknown as typeof att;
+      });
     }
 
     return {
       ...card,
       cover,
+      ...(attachments !== undefined ? { attachments } : {}),
       assetFileIds: assetFileIds.length > 0 ? assetFileIds : undefined,
     };
   });
