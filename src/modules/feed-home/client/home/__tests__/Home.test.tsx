@@ -33,7 +33,7 @@ const cards = () => screen.queryAllByRole('link', { name: /^Open (Cohort|Paused|
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ rooms: [], prefs: {} })));
+  vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => String(url).includes('/api/social/me') ? new Response(null, { status: 404 }) : Response.json({ rooms: [], prefs: {} })));
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
