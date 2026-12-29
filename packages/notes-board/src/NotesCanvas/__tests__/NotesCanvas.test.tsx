@@ -138,7 +138,7 @@ describe('NotesCanvas (@undone/canvas)', () => {
   it('inserts Undone blocks, emits v2 doc in onSceneChange, and applies incoming updates', () => {
     const onSceneChange = vi.fn();
     const { container, rerender } = render(
-      <NotesCanvas noteId="n-edit" initialScene={null} onSceneChange={onSceneChange} />,
+      <NotesCanvas noteId="n-edit" forLessons initialScene={null} onSceneChange={onSceneChange} />,
     );
 
     fireEvent.click(screen.getByText('+ Markdown'));
@@ -151,6 +151,7 @@ describe('NotesCanvas (@undone/canvas)', () => {
     rerender(
       <NotesCanvas
         noteId="n-edit"
+        forLessons
         initialScene={null}
         onSceneChange={onSceneChange}
         incoming={{
@@ -169,7 +170,7 @@ describe('NotesCanvas (@undone/canvas)', () => {
 
   it('hides block insert bar and toolbar in isReadOnly mode', () => {
     const { container } = render(
-      <NotesCanvas noteId="n-ro" initialScene={null} onSceneChange={vi.fn()} isReadOnly />,
+      <NotesCanvas noteId="n-ro" forLessons initialScene={null} onSceneChange={vi.fn()} isReadOnly />,
     );
     expect(screen.queryByText('+ Note Card')).toBeNull();
     expect(container.querySelector('[data-canvas-toolbar="true"]')).toBeNull();

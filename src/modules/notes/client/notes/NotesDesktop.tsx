@@ -11,6 +11,7 @@ import { WorkspaceSyncControl } from './components/WorkspaceSyncControl';
 import { sortItems } from './adapters/notes.adapter';
 import { ConfirmDialog, NameDialog } from './desktop/Dialogs';
 import { CreateMenu, NotebookMenu, NoteMenu } from './desktop/ItemMenu';
+import { FocusPill } from './desktop/FocusPill';
 import { Library } from './desktop/Library';
 import { menuAt, type MenuAt } from './desktop/Menu';
 import { Sidebar } from './desktop/Sidebar';
@@ -19,6 +20,7 @@ import { CaptureSettingsDialog } from '../../shared/capture/CaptureSettingsDialo
 import { tidyUp, useArranged } from './hooks/useArranged';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
 import { useCanvasScene } from './hooks/useCanvasScene';
+import { useNotePage } from './hooks/useNotePage';
 import type { UseNotesResult } from './hooks/useNotes';
 import { isShared, useSharing } from '../sharing/noteSharing';
 import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
@@ -54,6 +56,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const { tasks } = useUnifiedTasks();
   const searchRef = useRef<HTMLInputElement>(null);
   const sidebarOpen = useSyncExternalStore(onStorage, readSidebar, () => true);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -147,6 +150,8 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const canvas = useCanvasScene(canvasId, notes.userId);
   useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
 
+  const page = useNotePage(note, state?.notes, notes.userId, openNote, toolbar);
+
   const openMenu = (kind: OpenMenu['kind']) => (id: string, at: MenuAt) => setMenu({ kind, id, at });
   const closeMenu = () => setMenu(null);
   const menuNote = menu?.kind === 'note' ? findNote(menu.id) : undefined;
@@ -235,6 +240,9 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
             )}
           </div>
           <div className={styles.actions}>
+            <FocusPill onOpen={() => setTasksOpen(true)} />
+            {/* The open page puts Find, Export and the rest here. */}
+            <div ref={setToolbar} className={styles.pageTools} />
             {/* Mounted for the whole visit: it also runs the GitHub sync. */}
             {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl
@@ -307,6 +315,8 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               initialScene={canvas.initialScene}
               onSceneChange={canvas.handleSceneChange}
               incoming={canvas.incoming}
+              forLessons={Boolean(note.capture)}
+              page={page}
             />
           )}
         </div>

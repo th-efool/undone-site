@@ -58,6 +58,8 @@ export function useCanvasPreview(note: NoteDocument | undefined, active: boolean
 export interface NotesView {
   list: { filter: 'notebook' | 'favorites' | 'archived'; notebookId: string | null } | null;
   noteId: string | null;
+  /** Phones only: the task list, under an open note. */
+  tasks?: boolean;
 }
 
 export type NotesList = NonNullable<NotesView['list']>;

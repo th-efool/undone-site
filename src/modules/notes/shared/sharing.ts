@@ -14,10 +14,18 @@ export const pictureIn = (link: unknown): string | null => (typeof link === 'str
 export const DRAWN = ['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'image', 'embeddable', 'frame', 'magicframe'] as const;
 const webLink = (link: unknown) => (typeof link === 'string' && /^(https?:\/\/|mailto:)/i.test(link) ? link : null);
 
+/** A note goes out whole, but not how well its owner knows the study cards in it. The reader checks the rest. */
+function withoutStudy(tile: unknown) {
+  if (!tile || typeof tile !== 'object') return {};
+  const shown: Record<string, unknown> = { ...tile };
+  delete shown.sr;
+  return { tile: shown };
+}
+
 const elementSchema = z.looseObject({
   id: z.string().max(100), type: z.enum(DRAWN), x: z.number(), y: z.number(), width: z.number(), height: z.number(),
   text: z.string().optional(), originalText: z.string().optional(), fileId: z.string().max(200).nullish(), isDeleted: z.boolean().optional(),
-}).transform(({ link, customData: _customData, ...element }) => ({ ...element, link: element.type === 'embeddable' && pictureIn(link) ? (link as string) : webLink(link) }));
+}).transform(({ link, customData: _customData, tile, ...element }) => ({ ...element, ...withoutStudy(tile), link: element.type === 'embeddable' && pictureIn(link) ? (link as string) : webLink(link) }));
 
 const cardSchema = kanbanCardSchema.omit({ assetFileIds: true, attachments: true, updatedAt: true }).transform((card) => ({ ...card, cover: pictureIn(card.cover) ? card.cover : undefined }));
 

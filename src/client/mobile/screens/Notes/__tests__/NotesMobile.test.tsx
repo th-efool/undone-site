@@ -57,6 +57,33 @@ describe('NotesMobile', () => {
     expect(screen.getByRole('heading', { name: 'Research' })).toBeDefined();
   });
 
+  it('opens tasks as a screen of its own, and back leads home', async () => {
+    document.title = 'Notes';
+    render(<NotesMobile model={model().value} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    const field = screen.getByRole('textbox', { name: 'New task' });
+    fireEvent.change(field, { target: { value: 'Read chapter 7 tomorrow 4pm 50m' } });
+    fireEvent.submit(field);
+    expect(screen.getByText('4pm, 50m')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a timer for “Read chapter 7”' }));
+    expect(screen.getByRole('timer').textContent).toBe('50:00');
+
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New task' })).toBeNull());
+
+    // The timer goes along into a note, and leads to the tasks and back again.
+    fireEvent.click(screen.getByRole('button', { name: /Paper plan/ }));
+    fireEvent.click(screen.getByRole('button', { name: /left for “Read chapter 7”/ }));
+    expect(screen.getByRole('textbox', { name: 'New task' })).toBeDefined();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Paper plan' })).toBeDefined());
+
+    expect(document.title).toContain('Read chapter 7');
+    act(() => window.history.back());
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop the timer' }));
+    expect(document.title).toBe('Notes');
+  });
+
   it('leaves out Continue writing when there is no note', () => {
     render(<NotesMobile model={model([]).value} />);
     expect(screen.queryByText('Continue writing')).toBeNull();

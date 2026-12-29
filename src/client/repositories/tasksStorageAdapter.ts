@@ -15,6 +15,10 @@ export interface UnifiedTask {
   noteId?: string;
   /** Focus rounds finished on it in a study room. */
   rounds?: number;
+  /** How long it should take, also when it has no start time. */
+  minutes?: number;
+  /** For a task written on a notes page: whether that page last showed it as done. */
+  pageDone?: boolean;
   createdAt: number;
 }
 
@@ -531,8 +535,8 @@ function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
   try {
     const { LocalWorkspace } = require('@/src/modules/notes/client/personal-workspace/local/facade');
     const workspace = LocalWorkspace.getLocalWorkspace(userId);
+    // `dateStr` is for showing and has no year, so the day itself is what goes into the backup.
     const dateStr =
-      task.dateStr ||
       `${task.year}-${String(task.month + 1).padStart(2, '0')}-${String(task.day).padStart(2, '0')}`;
     const schedTask = {
       id: task.id,
@@ -542,6 +546,10 @@ function syncTaskToLocalWorkspace(task: UnifiedTask, userId: string | null) {
       noteId: task.noteId,
       category: task.category,
       color: task.color,
+      startTime: task.timeStr,
+      endTime: task.endTimeStr,
+      minutes: task.minutes,
+      rounds: task.rounds,
       createdAt: new Date(task.createdAt).toISOString(),
       updatedAt: new Date().toISOString(),
     };

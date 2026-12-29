@@ -19,6 +19,11 @@ export interface SceneElement {
   points?: [number, number][];
   text?: string;
   fontSize?: number;
+  backgroundColor?: string;
+  strokeColor?: string;
+  /** Part of a page of tiles, which keep their colours. */
+  tile?: unknown;
+  tileOf?: string;
 }
 
 function Shape({ element: e }: { element: SceneElement }) {
@@ -33,7 +38,7 @@ function Shape({ element: e }: { element: SceneElement }) {
   if (e.type === 'text') {
     const size = e.fontSize ?? 20;
     return (
-      <text x={e.x} y={e.y + size} fontSize={size}>
+      <text x={e.x} y={e.y + size} fontSize={size} style={e.tileOf ? { fill: e.strokeColor, fontFamily: 'inherit', fontWeight: 700 } : undefined}>
         {(e.text ?? '').split('\n').map((line, index) => (
           <tspan key={index} x={e.x} dy={index ? size * 1.25 : 0}>
             {line}
@@ -42,6 +47,7 @@ function Shape({ element: e }: { element: SceneElement }) {
       </text>
     );
   }
+  if (e.tile) return <rect x={e.x} y={e.y} width={e.width} height={e.height} rx={8} style={{ fill: e.backgroundColor, stroke: 'none' }} />;
   return <rect x={e.x} y={e.y} width={e.width} height={e.height} rx={4} className={e.type === 'image' ? styles.picture : undefined} />;
 }
 
@@ -104,7 +110,7 @@ export function NotePreview({
   const v2Svg = parsedV2?.ok ? docToThumbnailSvg(parsedV2.doc) : '';
 
   return (
-    <div className={clsx(styles.paper, className)} aria-hidden="true">
+    <div className={clsx(styles.paper, elements.some((e) => e.tile) && styles.tiles, className)} aria-hidden="true">
       {note.contentType === 'kanban' ? (
         <BoardColumns note={note} />
       ) : v2Svg ? (

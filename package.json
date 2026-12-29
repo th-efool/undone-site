@@ -74,6 +74,7 @@
     "interaction-builder": "file:./packages/interaction-builder",
     "jose": "^6.2.9",
     "jsdom": "26.1.0",
+    "katex": "^0.16.11",
     "lightningcss": "^1.29.1",
     "lucide-react": "^1.28.0",
     "mongodb": "^7.5.0",
@@ -88,6 +89,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "server-only": "0.0.1",
+    "tesseract.js": "^5.1.1",
     "tsx": "^4.23.12",
     "workflow": "^5.2.0",
     "zod": "^4.4.3"

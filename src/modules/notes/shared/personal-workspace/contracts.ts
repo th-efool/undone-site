@@ -285,6 +285,12 @@ export interface ScheduleTaskRecord {
   color?: string;
   priority?: KanbanPriority;
   reminderAt?: string;
+  /** As the task list shows them: `3:00 PM`. */
+  startTime?: string;
+  endTime?: string;
+  minutes?: number;
+  /** Focus rounds finished on it. */
+  rounds?: number;
   order?: number;
   createdAt: string;
   updatedAt: string;
@@ -301,6 +307,10 @@ export const scheduleTaskRecordSchema = z.object({
   color: z.string().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
   reminderAt: z.string().optional(),
+  startTime: z.string().optional(),
+  endTime: z.string().optional(),
+  minutes: z.number().optional(),
+  rounds: z.number().optional(),
   order: z.number().int().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
