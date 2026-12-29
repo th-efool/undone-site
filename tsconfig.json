@@ -29,8 +29,7 @@
       "@undone/canvas/collab": ["./packages/canvas/dist/collab/index.js"],
       "@undone/notes-board": ["./packages/notes-board/dist/index.d.ts"],
       "@undone/notes-board/canvas": ["./packages/notes-board/dist/canvas.d.ts"],
-      "@undone/notes-board/kanban": ["./packages/notes-board/dist/kanban.d.ts"],
-      "@undone/notes-mcp": ["./packages/notes-mcp/dist/index.js"]
+      "@undone/notes-board/kanban": ["./packages/notes-board/dist/kanban.d.ts"]
     }
   },
   "include": [

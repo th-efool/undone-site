@@ -624,7 +624,7 @@ export function CardEditor({
                   </label>
                 </div>
               )}
-              {betterGuess && (
+              {Boolean(betterGuess) && (
                 <p className={styles.paceHint}>
                   <span>
                     Your cards usually take {Number(pace!.toFixed(1))} times your guess.

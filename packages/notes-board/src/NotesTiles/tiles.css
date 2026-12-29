@@ -20,7 +20,8 @@
 /* Tiles */
 .ut-tile { position: absolute; overflow: hidden; background: var(--bg); color: var(--fg); }
 .ut-tile.sel { outline: 2.5px solid var(--ink); outline-offset: 0; z-index: 5; }
-.ut-tile.drag { z-index: 9; opacity: 0.92; }
+.ut-tile.drag { z-index: 9; opacity: 0.94; cursor: grabbing; }
+.ut-tile { transition: opacity 0.15s, translate 0.16s ease-out; }
 .ut-tile.rim::after { content: ''; position: absolute; inset: 7px; border: 1.5px dashed currentColor; border-radius: 13px; opacity: 0.5; pointer-events: none; }
 .ut-tile.loose { outline: 2px dashed var(--ink); outline-offset: 3px; z-index: 9; cursor: grab; transform: scale(0.96) rotate(-0.8deg); animation: ut-unstick 0.34s ease-out; }
 .ut-tile.loose * { cursor: grab; }
@@ -100,13 +101,12 @@
 .far .ut-tile .ut-poster:not(:empty) { display: block; }
 
 /* Links: one thin line behind the notes. */
-.ut-links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ut-links { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; pointer-events: none; }
 .ut-links g { opacity: 0.55; pointer-events: stroke; cursor: pointer; transition: opacity 0.15s; }
 .ut-links g:is(:hover, .on) { opacity: 1; }
 .ut-links g.on path:not(.hit) { stroke-width: 3; }
 .ut-links text { font: 700 14px/1 var(--font-manrope, Manrope), Manrope, sans-serif; fill: var(--ink, #241326); stroke: var(--mist, #d3e2e1); stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; pointer-events: auto; }
 .far .ut-links text { display: none; }
-.ut-tile { transition: opacity 0.15s; }
 .ut-world.linked :is(.ut-tile:not(.kin, .sel, .drag), .ut-fil:not(.kin)) { opacity: 0.45; }
 .ut-tile.target { outline: 3px solid var(--ink); }
 .ut-stage.linking .ut-tile { cursor: pointer; }
@@ -257,7 +257,15 @@
 .ut-inbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .ut-inbar hr { display: none; }
 .ut-dock { left: 50%; bottom: 14px; transform: translateX(-50%); }
-.ut-dock button { height: 38px; padding: 0 12px; }
+.ut-dock button { height: 38px; padding: 0 12px; touch-action: none; }
+.ut :is(.ut-dock, .ut-bin), .ut-inbar { user-select: none; -webkit-user-select: none; }
+/* While something is held, the bar is a bin. */
+.ut-bin { position: absolute; left: 50%; bottom: 14px; z-index: 40; display: none; align-items: center; gap: 8px; height: 50px; padding: 0 22px; border-radius: 25px; background: #fff; color: #a92a1c; font-size: 15px; pointer-events: none; transform: translateX(-50%); transition: transform 0.18s cubic-bezier(0.3, 1.45, 0.5, 1), background 0.12s, color 0.12s; }
+.ut.binning .ut-bin { display: flex; }
+.ut.binning .ut-dock { visibility: hidden; }
+.ut-bin.over { background: #a92a1c; color: #fff; transform: translateX(-50%) scale(1.14); }
+.ut-doc li.ticked::before { animation: ut-tick 0.3s ease-out; }
+@keyframes ut-tick { 35% { transform: scale(0.72); } 70% { transform: scale(1.18); } }
 .ut-zoom { right: 14px; bottom: 14px; }
 .ut-bar, .ut-fmt { display: none; border-radius: 14px; padding: 3px; }
 .ut-bar button, .ut-fmt button { height: 32px; min-width: 32px; border-radius: 11px; padding: 0 7px; }
@@ -278,7 +286,7 @@
 .ut-world.ease .ut-tile { transition: left 0.18s ease-out, top 0.18s ease-out, border-radius 0.18s ease-out; }
 .ut-world.ease .ut-fil { opacity: 0; }
 .ut-world.ease .ut-tile.drag { transition: none; }
-@media (prefers-reduced-motion: reduce) { .ut-world.ease .ut-tile { transition: none; } .ut-tile:is(.loose, .land) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ut-world.ease .ut-tile { transition: none; } .ut-tile:is(.loose, .land), .ut-doc li.ticked::before { animation: none; } .ut-tile, .ut-bin { transition: none; } }
 .ut-edge { position: absolute; background: var(--ink); border-radius: 4px; display: none; z-index: 18; pointer-events: none; }
 .ut-edge.dash { background: none; border-radius: 0; border: 0 dashed var(--ink); }
 .ut-edge.dash.over { border-top-width: 2px; }
@@ -350,6 +358,7 @@
 .ut.narrow .ut-dock button span { display: none; }
 .ut.phone .ut-zoom { bottom: 70px; }
 .ut.phone .ut-toast { bottom: 124px; }
+.ut.binning .ut-toast { bottom: 84px; }
 .ut.phone .ut-page .ut-doc { padding: 28px 24px; }
 .ut.phone .ut-bar { max-width: calc(100% - 16px); overflow: auto; }
 .ut.phone .ut-hello b { font-size: 27px; line-height: 34px; }

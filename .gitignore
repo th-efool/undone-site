@@ -79,6 +79,8 @@ phasewise.md
 
 # package build outputs
 packages/notes-board/dist/
+packages/notes-mcp/dist/
+/public/mcp/
 
 # scratch and generated
 /generated/

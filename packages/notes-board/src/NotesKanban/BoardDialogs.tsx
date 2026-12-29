@@ -142,7 +142,7 @@ export function LabelsModal({
               ))}
             </div>
             <label className={styles.examDay} title="Exam day">
-              <span>{examIn(label) ? `Exam ${examIn(label)}` : 'Exam day'}</span>
+              <span>{examIn(label) ? `Exam ${/^\d/.test(examIn(label)) ? 'in ' : ''}${examIn(label)}` : 'Exam day'}</span>
               <input
                 type="date"
                 aria-label={`Exam day for ${label.name}`}
@@ -321,6 +321,10 @@ const SHORTCUTS: [string, string][] = [
   ['Not now, until a day', 'H'],
   ['Pick all cards in between', 'Shift click'],
   ['Walk the cards', 'Arrows'],
+  ['Send to the next column', 'Throw it there'],
+  ['Put away', 'Drag to Archive below'],
+  ['Put back while dragging', 'Esc'],
+  ['Move along the board', 'Drag empty space'],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {

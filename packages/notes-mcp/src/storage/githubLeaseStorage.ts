@@ -1,18 +1,7 @@
-import { mergeCanvasDocs } from '@undone/canvas/collab';
-import { parseCanvasDoc } from '@undone/canvas/core';
-import {
-  canonicalStringify,
-  sha256Hex,
-  type McpManifest,
-  type McpNotebookRecord,
-  type McpNoteRecord,
-  type McpScheduleTask,
-  type NotesStorageAdapter,
-  type WorkspaceMutationBatch,
-  type WorkspaceSnapshot,
-} from './types.js';
+import { NotesError, type RepoFiles, type Version } from './types';
 
-interface LeasePayload {
+/** Leave to read and write one repository for a while. */
+export interface Lease {
   token: string;
   repoFullName: string;
   defaultBranch: string;
@@ -20,269 +9,163 @@ interface LeasePayload {
   expiresAt: string;
 }
 
-export class GitHubLeaseStorage implements NotesStorageAdapter {
-  private lease: LeasePayload | null = null;
-  private blobCache = new Map<string, string>();
+class GitHubFault extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
 
-  constructor(
-    private readonly baseUrl: string,
-    private readonly mcpKey: string,
-  ) {}
+/** Blobs never change, so what was read once is kept. Shared by all requests of a server, hence the repository in the key. */
+const kept = new Map<string, string>();
+let keptSize = 0;
+const MOST = 32 * 1024 * 1024;
+function keep(key: string, text: string) {
+  if (text.length > MOST / 8 || kept.has(key)) return;
+  kept.set(key, text);
+  keptSize += text.length;
+  for (const [old, value] of kept) {
+    if (keptSize <= MOST) break;
+    kept.delete(old);
+    keptSize -= value.length;
+  }
+}
 
-  private async getLease(): Promise<LeasePayload> {
-    const now = Date.now();
-    if (this.lease && new Date(this.lease.expiresAt).getTime() - now > 120_000) {
-      return this.lease;
-    }
-    const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/notes/mcp/lease`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.mcpKey}`,
-        'Content-Type': 'application/json',
-      },
-    });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(err.error || `Failed to obtain MCP workspace lease (${res.status})`);
-    }
-    this.lease = (await res.json()) as LeasePayload;
+async function inTurns<T>(items: readonly T[], most: number, run: (item: T) => Promise<void>) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: Math.min(most, queue.length) }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await run(item);
+  }));
+}
+
+const branchPath = (branch: string) => branch.split('/').map(encodeURIComponent).join('/');
+
+/** Asks Undone for leave to work on the repository that belongs to a key. */
+export function leaseFrom(site: string, key: string): () => Promise<Lease> {
+  return async () => {
+    const answer = await fetch(`${site.replace(/\/$/, '')}/api/notes/mcp/lease`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) })
+      .catch(() => { throw new NotesError(`Undone can't be reached at ${site}. Check the connection and try again.`); });
+    const body = (await answer.json().catch(() => ({}))) as Partial<Lease> & { error?: string };
+    if (!answer.ok || !body.token) throw new NotesError(body.error || `Undone didn't open the notes (${answer.status}).`);
+    return body as Lease;
+  };
+}
+
+/** The notes repository on GitHub. Every change is one commit, made only on top of the version it was based on. */
+export class GitHubFiles implements RepoFiles {
+  private lease: Promise<Lease> | null = null;
+  constructor(private readonly ask: () => Promise<Lease>, private readonly api = 'https://api.github.com') {}
+
+  private async leave(): Promise<Lease> {
+    const now = this.lease && (await this.lease.catch(() => null));
+    if (now && Date.parse(now.expiresAt) - Date.now() > 120_000) return now;
+    this.lease = this.ask();
     return this.lease;
   }
 
-  private async gh<T>(lease: LeasePayload, apiPath: string, init: RequestInit = {}): Promise<T> {
-    const res = await fetch(`https://api.github.com/repos/${lease.repoFullName}${apiPath}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${lease.token}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json',
-        ...(init.headers ?? {}),
-      },
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      const err = new Error(`GitHub API ${res.status}: ${text}`) as Error & { status?: number };
-      err.status = res.status;
-      throw err;
+  private async call<T>(path: string, body?: { method: string; json: unknown }, again = true): Promise<T> {
+    const { token, repoFullName } = await this.leave();
+    const answer = await fetch(`${this.api}${path.replace('{repo}', `/repos/${repoFullName}`)}`, {
+      method: body?.method ?? 'GET',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'undone-notes-mcp', ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { body: JSON.stringify(body.json) }),
+      signal: AbortSignal.timeout(30_000),
+    }).catch(() => { throw new NotesError('GitHub can\'t be reached, so nothing was read or saved. Try again in a moment.'); });
+    if (answer.ok) return (await answer.json()) as T;
+    if (answer.status === 401 && again) {
+      this.lease = null;
+      return this.call(path, body, false);
     }
-    return (await res.json()) as T;
+    const { message = '' } = (await answer.json().catch(() => ({}))) as { message?: string };
+    if (answer.status === 429 || (answer.status === 403 && /rate limit/i.test(message))) throw new NotesError('GitHub asks to slow down. Try again in a few minutes.');
+    if (answer.status === 401 || answer.status === 403) throw new NotesError('Undone may no longer open the notes repository. Connect GitHub again in Undone Notes.');
+    throw new GitHubFault(answer.status, `GitHub answered ${answer.status}${message ? `: ${message.slice(0, 200)}` : ''}`);
   }
 
-  private async readBlobText(lease: LeasePayload, sha: string): Promise<string> {
-    const cached = this.blobCache.get(sha);
-    if (cached !== undefined) return cached;
-    const blob = await this.gh<{ content: string; encoding: string }>(lease, `/git/blobs/${sha}`);
-    const decoded =
-      blob.encoding === 'base64'
-        ? Buffer.from(blob.content.replaceAll('\n', ''), 'base64').toString('utf8')
-        : blob.content;
-    if (this.blobCache.size > 1000) this.blobCache.clear();
-    this.blobCache.set(sha, decoded);
-    return decoded;
-  }
+  owner = async () => (await this.leave()).workspaceId;
 
-  async loadSnapshot(): Promise<WorkspaceSnapshot> {
-    const lease = await this.getLease();
-    let headSha: string | null = null;
+  async open(): Promise<Version> {
+    const { defaultBranch, repoFullName } = await this.leave();
+    let head: string | null;
     try {
-      const ref = await this.gh<{ object: { sha: string } }>(lease, `/git/ref/heads/${encodeURIComponent(lease.defaultBranch)}`);
-      headSha = ref.object.sha;
-    } catch (err) {
-      if ((err as { status?: number }).status === 404 || (err as { status?: number }).status === 409) {
-        headSha = null;
-      } else {
-        throw err;
-      }
+      head = (await this.call<{ object: { sha: string } }>(`{repo}/git/ref/heads/${branchPath(defaultBranch)}`)).object.sha;
+    } catch (error) {
+      // 409: a repository without a single commit.
+      if (!(error instanceof GitHubFault) || (error.status !== 404 && error.status !== 409)) throw error;
+      head = null;
     }
+    if (!head) return { id: null, has: () => false, read: async (files) => files.map(() => null) };
 
-    if (!headSha) {
-      return {
-        workspaceId: lease.workspaceId,
-        commitSha: null,
-        manifest: { manifestVersion: 1, workspaceId: lease.workspaceId, notebooks: [], notes: [], assets: [], schedules: [] },
-        notebooks: [],
-        notes: [],
-        schedules: [],
-      };
-    }
-
-    const commit = await this.gh<{ tree: { sha: string } }>(lease, `/git/commits/${headSha}`);
-    const tree = await this.gh<{ tree: Array<{ path: string; sha: string; type: string }> }>(
-      lease,
-      `/git/trees/${commit.tree.sha}?recursive=1`,
-    );
-
-    const byPath = new Map(tree.tree.filter((t) => t.type === 'blob').map((t) => [t.path, t.sha]));
-    const manifestSha = byPath.get('undone/manifest.json');
-    const manifest: McpManifest = manifestSha
-      ? (JSON.parse(await this.readBlobText(lease, manifestSha)) as McpManifest)
-      : { manifestVersion: 1, workspaceId: lease.workspaceId, notebooks: [], notes: [], assets: [], schedules: [] };
-
-    const notebooks = (
-      await Promise.all(
-        manifest.notebooks.map(async (e) => {
-          const sha = byPath.get(e.path);
-          return sha ? (JSON.parse(await this.readBlobText(lease, sha)) as McpNotebookRecord) : null;
-        }),
-      )
-    ).filter((x): x is McpNotebookRecord => Boolean(x));
-
-    const notes = (
-      await Promise.all(
-        manifest.notes.map(async (e) => {
-          const sha = byPath.get(e.path);
-          return sha ? (JSON.parse(await this.readBlobText(lease, sha)) as McpNoteRecord) : null;
-        }),
-      )
-    ).filter((x): x is McpNoteRecord => Boolean(x));
-
-    const schedules = (
-      await Promise.all(
-        (manifest.schedules ?? []).map(async (e) => {
-          const sha = byPath.get(e.path);
-          return sha ? (JSON.parse(await this.readBlobText(lease, sha)) as McpScheduleTask) : null;
-        }),
-      )
-    ).filter((x): x is McpScheduleTask => Boolean(x));
-
-    return { workspaceId: manifest.workspaceId, commitSha: headSha, manifest, notebooks, notes, schedules };
+    const { tree } = await this.call<{ tree: { sha: string } }>(`{repo}/git/commits/${head}`);
+    const list = await this.call<{ truncated?: boolean; tree: { path: string; sha: string; type: string }[] }>(`{repo}/git/trees/${tree.sha}?recursive=1`);
+    if (list.truncated) throw new NotesError('The notes repository holds too many files to be read this way.');
+    const shas = new Map(list.tree.filter(({ type }) => type === 'blob').map(({ path, sha }) => [path, sha]));
+    return { id: head, has: (file) => shas.has(file), read: (files) => this.blobs(repoFullName, files.map((file) => shas.get(file) ?? null)) };
   }
 
-  async commitBatch(batch: WorkspaceMutationBatch): Promise<{ commitSha: string; snapshot: WorkspaceSnapshot }> {
-    const lease = await this.getLease();
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await this.loadSnapshot();
-      const nbMap = new Map(current.notebooks.map((n) => [n.id, n]));
-      const noteMap = new Map(current.notes.map((n) => [n.id, n]));
-      const schedMap = new Map(current.schedules.map((s) => [s.id, s]));
-
-      const treeEntries: Array<{ path: string; mode: '100644'; type: 'blob'; content?: string; sha?: null }> = [];
-
-      for (const id of batch.deleteNotebookIds ?? []) {
-        nbMap.delete(id);
-        treeEntries.push({ path: `undone/notebooks/${id}.json`, mode: '100644', type: 'blob', sha: null });
-      }
-      for (const id of batch.deleteNoteIds ?? []) {
-        noteMap.delete(id);
-        treeEntries.push({ path: `undone/notes/${id}.json`, mode: '100644', type: 'blob', sha: null });
-      }
-      for (const id of batch.deleteScheduleIds ?? []) {
-        schedMap.delete(id);
-        treeEntries.push({ path: `undone/schedules/${id}.json`, mode: '100644', type: 'blob', sha: null });
-      }
-
-      for (const nb of batch.upsertNotebooks ?? []) {
-        nbMap.set(nb.id, nb);
-        treeEntries.push({ path: `undone/notebooks/${nb.id}.json`, mode: '100644', type: 'blob', content: JSON.stringify(nb, null, 2) });
-      }
-      for (const note of batch.upsertNotes ?? []) {
-        const existing = noteMap.get(note.id);
-        let finalNote = note;
-        if (
-          attempt > 0 &&
-          existing?.contentType === 'canvas' &&
-          note.contentType === 'canvas' &&
-          existing.canvasData?.doc &&
-          note.canvasData?.doc
-        ) {
-          const rParsed = parseCanvasDoc(existing.canvasData.doc);
-          const lParsed = parseCanvasDoc(note.canvasData.doc);
-          if (rParsed.ok && lParsed.ok) {
-            const merged = mergeCanvasDocs(rParsed.doc, lParsed.doc, rParsed.doc);
-            finalNote = { ...note, canvasData: { ...note.canvasData, doc: merged.doc, schemaVersion: 2 } };
-          }
-        }
-        noteMap.set(finalNote.id, finalNote);
-        treeEntries.push({
-          path: `undone/notes/${finalNote.id}.json`,
-          mode: '100644',
-          type: 'blob',
-          content: JSON.stringify(finalNote, null, 2),
+  /** Many at once with one question, and the big ones, which that leaves out, one by one. */
+  private async blobs(repo: string, shas: readonly (string | null)[]): Promise<(string | null)[]> {
+    const got = new Map<string, string>();
+    const missing = [...new Set(shas)].filter((sha): sha is string => {
+      const text = sha ? kept.get(`${repo}:${sha}`) : undefined;
+      if (sha && text !== undefined) got.set(sha, text);
+      return Boolean(sha) && text === undefined;
+    });
+    const take = (sha: string, text: string) => {
+      got.set(sha, text);
+      keep(`${repo}:${sha}`, text);
+    };
+    if (missing.length > 4) {
+      const [owner, name] = repo.split('/');
+      const groups = Array.from({ length: Math.ceil(missing.length / 60) }, (_, n) => missing.slice(n * 60, n * 60 + 60));
+      await inTurns(groups, 3, async (group) => {
+        const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${group.map((sha, n) => `b${n}:object(oid:"${sha}"){...on Blob{text isTruncated}}`).join('')}}}`;
+        const answer = await this.call<{ data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> } }>('/graphql', { method: 'POST', json: { query, variables: { owner, name } } }).catch((error: unknown) => {
+          if (error instanceof NotesError) throw error;
+          return null;
         });
-      }
-      for (const sched of batch.upsertSchedules ?? []) {
-        schedMap.set(sched.id, sched);
-        treeEntries.push({ path: `undone/schedules/${sched.id}.json`, mode: '100644', type: 'blob', content: JSON.stringify(sched, null, 2) });
-      }
-
-      const nextManifest: McpManifest = {
-        manifestVersion: 1,
-        workspaceId: current.workspaceId,
-        notebooks: [...nbMap.values()]
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .map((n) => ({ id: n.id, path: `undone/notebooks/${n.id}.json`, hash: sha256Hex(canonicalStringify(n)) })),
-        notes: [...noteMap.values()]
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .map((n) => ({
-            id: n.id,
-            path: `undone/notes/${n.id}.json`,
-            hash: sha256Hex(canonicalStringify(n)),
-            contentType: n.contentType,
-          })),
-        assets: current.manifest.assets,
-        schedules: [...schedMap.values()]
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .map((s) => ({ id: s.id, path: `undone/schedules/${s.id}.json`, hash: sha256Hex(canonicalStringify(s)) })),
-      };
-      treeEntries.push({
-        path: 'undone/manifest.json',
-        mode: '100644',
-        type: 'blob',
-        content: JSON.stringify(nextManifest, null, 2),
+        group.forEach((sha, n) => {
+          const blob = answer?.data?.repository?.[`b${n}`];
+          if (typeof blob?.text === 'string' && !blob.isTruncated) take(sha, blob.text);
+        });
       });
+    }
+    await inTurns(missing.filter((sha) => !got.has(sha)), 8, async (sha) => {
+      const { content } = await this.call<{ content: string }>(`{repo}/git/blobs/${sha}`);
+      take(sha, Buffer.from(content, 'base64').toString('utf8'));
+    });
+    return shas.map((sha) => (sha ? got.get(sha) ?? null : null));
+  }
 
-      const baseCommit = current.commitSha
-        ? await this.gh<{ tree: { sha: string } }>(lease, `/git/commits/${current.commitSha}`)
-        : null;
-
-      const createdTree = await this.gh<{ sha: string }>(lease, '/git/trees', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...(baseCommit ? { base_tree: baseCommit.tree.sha } : {}),
-          tree: treeEntries,
-        }),
-      });
-
-      const createdCommit = await this.gh<{ sha: string }>(lease, '/git/commits', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: batch.commitMessage,
-          tree: createdTree.sha,
-          parents: current.commitSha ? [current.commitSha] : [],
-        }),
-      });
-
+  async commit(version: Version, files: ReadonlyMap<string, string | null>, message: string): Promise<boolean> {
+    const { defaultBranch, repoFullName } = await this.leave();
+    let head = version.id;
+    if (!head) {
+      // GitHub takes no trees or commits before there is a first file.
       try {
-        if (current.commitSha) {
-          await this.gh(lease, `/git/refs/heads/${encodeURIComponent(lease.defaultBranch)}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ sha: createdCommit.sha, force: false }),
-          });
-        } else {
-          await this.gh(lease, '/git/refs', {
-            method: 'POST',
-            body: JSON.stringify({ ref: `refs/heads/${lease.defaultBranch}`, sha: createdCommit.sha }),
-          });
-        }
-        return {
-          commitSha: createdCommit.sha,
-          snapshot: {
-            workspaceId: nextManifest.workspaceId,
-            commitSha: createdCommit.sha,
-            manifest: nextManifest,
-            notebooks: [...nbMap.values()],
-            notes: [...noteMap.values()],
-            schedules: [...schedMap.values()],
-          },
-        };
-      } catch (err) {
-        if ((err as { status?: number }).status === 422 && attempt < 2) {
-          continue;
-        }
-        throw err;
+        const made = await this.call<{ commit: { sha: string } }>('{repo}/contents/README.md', {
+          method: 'PUT', json: { message: 'Start the notes repository', branch: defaultBranch, content: Buffer.from(`# ${repoFullName.split('/')[1]}\n\nPersonal workspace synchronized by Undone.\n`).toString('base64') },
+        });
+        head = made.commit.sha;
+      } catch (error) {
+        if (error instanceof GitHubFault && (error.status === 409 || error.status === 422)) return false;
+        throw error;
       }
     }
-    throw new Error('Failed to commit MCP changes after 3 optimistic CAS retries.');
+    const { tree: base } = await this.call<{ tree: { sha: string } }>(`{repo}/git/commits/${head}`);
+    const entries: { path: string; mode: '100644'; type: 'blob'; content?: string; sha?: null }[] = [];
+    for (const [path, text] of files) {
+      // GitHub refuses to remove what isn't there.
+      if (text === null && !(await version.has(path))) continue;
+      entries.push({ path, mode: '100644', type: 'blob', ...(text === null ? { sha: null } : { content: text }) });
+    }
+    const tree = await this.call<{ sha: string }>('{repo}/git/trees', { method: 'POST', json: { base_tree: base.sha, tree: entries } });
+    const commit = await this.call<{ sha: string }>('{repo}/git/commits', { method: 'POST', json: { message, tree: tree.sha, parents: [head] } });
+    try {
+      await this.call(`{repo}/git/refs/heads/${branchPath(defaultBranch)}`, { method: 'PATCH', json: { sha: commit.sha, force: false } });
+      return true;
+    } catch (error) {
+      if (error instanceof GitHubFault && (error.status === 409 || error.status === 422)) return false;
+      throw error;
+    }
   }
 }

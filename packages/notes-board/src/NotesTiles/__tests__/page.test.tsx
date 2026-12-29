@@ -142,6 +142,30 @@ describe('a page of tiles', () => {
       expect(b().classList.contains('loose')).toBe(false);
     });
 
+    it('shakes one note loose, and the rest goes back where it was', () => {
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }), text('c', { p: { id: 'b', s: 'r', o: 0 } }));
+      page.mouse('pointerdown', 450, 50, page.container.querySelector('[data-id="b"]')!);
+      for (let n = 1; n <= 7; n += 1) page.mouse('pointermove', 450 + (n % 2) * 90, 60, window);
+      page.mouse('pointermove', 450, 650, window);
+      page.mouse('pointerup', 450, 650, window);
+      const [a, b, c] = page.spots();
+      expect([a, c]).toEqual([[0, 0], [300, 0]]);
+      expect(b[1]).toBeGreaterThan(400);
+    });
+
+    it('deletes what is dropped on the bin, and Undo brings it back', () => {
+      const page = open(text('a'), text('b', { x: 500 }));
+      vi.spyOn(page.el('bin'), 'getBoundingClientRect').mockReturnValue({ left: 500, right: 700, top: 700, bottom: 760, width: 200, height: 60 } as DOMRect);
+      page.mouse('pointerdown', 600, 50, page.container.querySelector('[data-id="b"]')!);
+      const over = (type: string) => window.dispatchEvent(Object.defineProperty(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 730 }), 'pointerId', { value: 1 }));
+      over('pointermove');
+      over('pointermove');
+      over('pointerup');
+      expect(page.spots()).toHaveLength(1);
+      (page.container.querySelector('.ut-toast button') as HTMLElement).click();
+      expect(page.spots()).toHaveLength(2);
+    });
+
     it('lines its side up with the note it is stacked on while its width changes', () => {
       const page = open(text('a'), text('b', { w: 200, p: { id: 'a', s: 'b', o: 0 } }));
       const b = page.container.querySelector('[data-id="b"]') as HTMLElement;

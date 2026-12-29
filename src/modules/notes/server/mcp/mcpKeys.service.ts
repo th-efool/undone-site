@@ -3,10 +3,12 @@ import { randomBytes } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { getGitHubAppCredentials, getInstallationToken } from '@/src/app/api/personal-workspace/github/app/config';
+import { PUBLIC_REPO_MESSAGE } from '@/src/app/api/personal-workspace/github/vault';
 import { countTry } from '@/src/server/infrastructure/rateLimit';
 import {
   authenticateMcpBearer,
   DEFAULT_MCP_SCOPES,
+  hasMcpScope,
   hashMcpKey,
   McpAuthError,
 } from '@/src/server/infrastructure/mcp/mcpAuth';
@@ -76,20 +78,27 @@ export async function revokeMcpKey(userId: string, keyId: string) {
   return { ok: true };
 }
 
+/** Leave to work on the one notes repository for up to an hour. Only to read it, unless the key may write notes. */
 export async function issueMcpGitHubLease(authHeader: string | null) {
-  const { userId, entitlements } = await authenticateMcpBearer(authHeader, 'notes:read');
-  if (!(await countTry('mcp-lease', userId, entitlements.limits.mcpLeasesPerHour, 60))) {
+  const auth = await authenticateMcpBearer(authHeader, 'notes:read');
+  if (!(await countTry('mcp-lease', auth.userId, auth.entitlements.limits.mcpLeasesPerHour, 60))) {
     throw new McpAuthError('Hourly MCP lease limit reached.', 429, 'TIER_QUOTA_EXCEEDED');
   }
+  return leaseForMcp(auth);
+}
+
+/** The same for the hosted server, which counts its calls itself. */
+export async function leaseForMcp({ userId, scopes }: { userId: string; scopes: string[] }) {
   const conn = await prisma.personalWorkspaceGitHubConnection.findUnique({ where: { userId } });
   if (!conn || conn.disconnectedAt) {
     throw new McpAuthError('Connect your private GitHub repository in /notes before using cloud MCP.', 400, 'GITHUB_NOT_CONNECTED');
   }
+  if (!conn.isPrivate) throw new McpAuthError(PUBLIC_REPO_MESSAGE, 403, 'GITHUB_REPO_PUBLIC');
   const creds = getGitHubAppCredentials();
   if (!creds) {
     throw new McpAuthError('GitHub App credentials are not configured on this server.', 503, 'GITHUB_UNAVAILABLE');
   }
-  const minted = await getInstallationToken(conn.installationId, creds);
+  const minted = await getInstallationToken(conn.installationId, creds, false, { repoFullName: conn.repoFullName, write: hasMcpScope(scopes, 'notes:write') });
   if (!minted) {
     throw new McpAuthError('Could not mint GitHub installation token.', 503, 'GITHUB_UNAVAILABLE');
   }
