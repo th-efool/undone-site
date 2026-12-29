@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from 'react';
 import { tasksStorageAdapter, type UnifiedTask } from '@/src/client/repositories/tasksStorageAdapter';
 import { pomodoroStorageAdapter } from '@/src/client/repositories/pomodoroStorageAdapter';
-import { lengthOf } from './taskTime';
+import { notify } from './reminders';
+import { dayFields, dayKey, lengthOf } from './taskTime';
 
 /** One timer for the whole app. It keeps the moment it ends, so a closed or sleeping tab loses no time. */
 export interface Focus {
@@ -62,12 +63,28 @@ function finish() {
   if (task) tasksStorageAdapter.updateTask(task.id, { rounds: (task.rounds ?? 0) + 1 });
   pomodoroStorageAdapter.incrementPhaseStreak('focus');
   if (pomodoroStorageAdapter.getPomodoroData().settings.chimeEnabled) chime();
-  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    try {
-      new Notification('Time is up', { body: focus.title });
-    } catch { /* Phones only allow this from a service worker. */ }
-  }
+  addMinutes(Math.round(focus.total / 60_000));
+  void notify('Time is up', focus.title, 'focus');
 }
+
+const DAYS_KEY = 'undone_focus_days';
+const readDays = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(DAYS_KEY) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+};
+function addMinutes(minutes: number) {
+  const days = readDays();
+  const today = dayKey(dayFields(new Date()));
+  days[today] = (days[today] ?? 0) + minutes;
+  try {
+    localStorage.setItem(DAYS_KEY, JSON.stringify(Object.fromEntries(Object.entries(days).sort().slice(-60))));
+  } catch { /* Then today shows less than it was. */ }
+}
+/** Minutes of finished rounds on a day. */
+export const focusedOn = (date: Date): number => readDays()[dayKey(dayFields(date))] ?? 0;
 
 function chime() {
   if (!sound) return;
@@ -86,7 +103,7 @@ function chime() {
 
 export const focusTimer = {
   /** The length of the task, or a focus round as set in the study rooms. */
-  start(task: UnifiedTask) {
+  start(task: Pick<UnifiedTask, 'id' | 'title'> & Partial<UnifiedTask>) {
     const minutes = lengthOf(task) ?? pomodoroStorageAdapter.getPomodoroData().settings.focusMinutes;
     const total = minutes * 60_000;
     // Browsers only allow sound and notifications that a press asked for.

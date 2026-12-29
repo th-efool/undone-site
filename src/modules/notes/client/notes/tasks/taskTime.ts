@@ -1,7 +1,7 @@
-import { clockLabel, lengthLabel, readTask, type When } from '@/packages/notes-board/src/NotesTiles/when';
+import { clockLabel, lengthLabel, readLine, readTask, type When } from '@/packages/notes-board/src/NotesTiles/when';
 import type { UnifiedTask } from '@/src/client/repositories/tasksStorageAdapter';
 
-export { clockLabel, lengthLabel, readTask };
+export { clockLabel, lengthLabel, readLine, readTask };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -18,7 +18,7 @@ export function fromStored(time?: string): string | null {
 
 const minutesIn = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-export function lengthOf(task: UnifiedTask): number | null {
+export function lengthOf(task: Partial<UnifiedTask>): number | null {
   if (task.minutes) return task.minutes;
   const [from, to] = [fromStored(task.timeStr), fromStored(task.endTimeStr)];
   return from && to ? (minutesIn(to) - minutesIn(from) + 1440) % 1440 || null : null;
@@ -35,6 +35,8 @@ export function timeFields(time: string | null, minutes: number | null): Pick<Un
 }
 
 export const dateOf = (task: Pick<UnifiedTask, 'year' | 'month' | 'day'>) => new Date(task.year, task.month, task.day);
+/** `2027-01-04` */
+export const dayKey = (task: Pick<UnifiedTask, 'year' | 'month' | 'day'>) => `${task.year}-${pad(task.month + 1)}-${pad(task.day)}`;
 export const dayFields = (date: Date) => ({ year: date.getFullYear(), month: date.getMonth(), day: date.getDate() });
 
 /** Earliest first; on one day, those without a time last. */

@@ -178,12 +178,12 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
     session.requestSync();
 
     const ctrl = canvasRef.current?.getController();
-    let lastSelectionKey = ctrl ? ctrl.getState().selection.join(',') : '';
+    let lastSelectionKey = ctrl ? [...ctrl.getState().selection].join(',') : '';
     const unsubCtrl = ctrl?.subscribe((viewState) => {
-      const nextKey = viewState.selection.join(',');
+      const nextKey = [...viewState.selection].join(',');
       if (nextKey !== lastSelectionKey) {
         lastSelectionKey = nextKey;
-        session.updatePresence({ selection: viewState.selection });
+        session.updatePresence({ selection: [...viewState.selection] });
       }
     });
 

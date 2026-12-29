@@ -20,6 +20,7 @@ const EMPTY = {
   notebook: ['Nothing here yet', 'Start a note or a board for this notebook.'],
   favorites: ['No favorites yet', 'Right-click a note or notebook to add it here.'],
   archived: ['Trash is empty', 'Notes you move to trash wait here until you restore or delete them.'],
+  away: ['Archive is empty', 'Put notes you are finished with here. Search still finds them.'],
 };
 
 interface NoteCardProps {

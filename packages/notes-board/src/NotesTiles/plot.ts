@@ -66,7 +66,7 @@ export function plotSvg(plot: Plot, w: number, h: number): string {
   let last: number | null = null;
   for (const [x, y] of values) {
     // Off the paper, or across a gap: the line stops and starts again.
-    const jump = y === null || Math.abs(y - low) > (high - low) * 6 || (last !== null && Math.abs(y - last) > (high - low) * 1.5);
+    const jump: boolean = y === null || Math.abs(y - low) > (high - low) * 6 || (last !== null && Math.abs(y - last) > (high - low) * 1.5);
     if (y !== null && Math.abs(y - low) <= (high - low) * 6) d += `${jump || last === null ? 'M' : 'L'}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`;
     last = jump && y === null ? null : y;
   }

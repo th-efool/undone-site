@@ -3,6 +3,7 @@
 import { useState, type DragEvent, type MouseEvent, type RefObject } from 'react';
 import clsx from 'clsx';
 import {
+  Archive,
   ChevronRight,
   Files,
   Kanban,
@@ -16,7 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { sortItems } from '../adapters/notes.adapter';
+import { isAway, sortItems } from '../adapters/notes.adapter';
 import type { UseNotesResult } from '../hooks/useNotes';
 import type { NotesList, NotesView } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
@@ -38,6 +39,7 @@ export const NoteIcon = ({ note, size = 16 }: { note: NoteDocument; size?: numbe
 
 const COLLECTIONS = [
   { filter: 'favorites', label: 'Favorites', Icon: Star },
+  { filter: 'away', label: 'Archive', Icon: Archive },
   { filter: 'archived', label: 'Trash', Icon: Trash2 },
 ] as const;
 
@@ -78,6 +80,8 @@ export function Sidebar({
 
   const notebooks = sortItems((notes.state?.notebooks ?? []).filter((item) => !item.archived), 'manual');
   const allNotes = (notes.state?.notes ?? []).filter((note) => !note.archived);
+  const listed = notebooks.filter((item) => !item.away);
+  const anyAway = [...notebooks, ...allNotes].some((item) => item.away);
   const openedNote = allNotes.find((note) => note.id === view.noteId);
   const activeNotebookId = openedNote?.notebookId ?? view.list?.notebookId ?? null;
   const searching = query.trim() !== '';
@@ -131,7 +135,7 @@ export function Sidebar({
     const active = notebook.id === activeNotebookId;
     const expanded = !searching && (toggled[notebook.id] ?? active);
     const own = sortItems(
-      allNotes.filter((note) => note.notebookId === notebook.id),
+      allNotes.filter((note) => note.notebookId === notebook.id && (notebook.away || !isAway(notes.state!, note))),
       'manual',
     );
     const openList = () => onOpenList({ filter: 'notebook', notebookId: notebook.id });
@@ -262,7 +266,7 @@ export function Sidebar({
                   <span className={styles.name}>All notes</span>
                 </button>
               </li>
-              {COLLECTIONS.map(({ filter, label, Icon }) => {
+              {COLLECTIONS.filter(({ filter }) => filter !== 'away' || anyAway || view.list?.filter === 'away').map(({ filter, label, Icon }) => {
                 const active = !view.noteId && view.list?.filter === filter;
                 return (
                   <li key={filter} className={styles.row} data-active={active || undefined}>
@@ -279,10 +283,10 @@ export function Sidebar({
                 );
               })}
             </ul>
-            {notebooks.length > 0 && (
+            {listed.length > 0 && (
               <>
                 <h3>Notebooks</h3>
-                <ul>{notebooks.map(notebookRow)}</ul>
+                <ul>{listed.map(notebookRow)}</ul>
               </>
             )}
           </>

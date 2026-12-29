@@ -3,8 +3,11 @@ import type { CanvasSceneData, FindablePage, PageLink } from '@undone/notes-boar
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import type { NoteDocument } from '../models/notes.models';
+import { readPdf } from '../readPdf';
 import { findWords, readPicture } from '../readPicture';
 import { canvasRepository } from '../repositories/canvas.repository';
+import { tasksStorageAdapter } from '@/src/client/repositories/tasksStorageAdapter';
+import { focusTimer } from '../tasks/focusTimer';
 import { takePageTasks, ticksFor } from '../tasks/pageTasks';
 import type { UseNotesResult } from './useNotes';
 
@@ -40,9 +43,14 @@ export function useNotePage(note: NoteDocument | undefined, { state, userId, act
   });
 
   const ticks = JSON.stringify([...ticksFor(noteId, tasks)]);
-  const tasksDone = useMemo(() => new Map(JSON.parse(ticks) as [string, boolean][]), [ticks]);
+  const tasksDone = useMemo(() => new Map(JSON.parse(ticks) as [string, boolean | string][]), [ticks]);
 
   const onTasks = useCallback<NonNullable<PageLink['onTasks']>>((found) => takePageTasks(noteId, found, owner), [noteId, owner]);
+
+  const focusOn = useCallback<NonNullable<PageLink['focusOn']>>((title, minutes) => {
+    const id = `page:${noteId}:${title.toLowerCase()}`;
+    focusTimer.start(tasksStorageAdapter.getTasks(owner).find((task) => task.id === id) ?? { id, title, minutes: minutes ?? undefined });
+  }, [noteId, owner]);
 
   const between = useMemo(() => {
     const others = () =>
@@ -94,7 +102,7 @@ export function useNotePage(note: NoteDocument | undefined, { state, userId, act
 
   return useMemo(
     // eslint-disable-next-line react-hooks/refs -- `between` holds functions that read the ref when they are called, never while rendering.
-    () => ({ name: note?.title, onTasks, tasksDone, readPicture, findWords, examOn, toolbar, ...between }),
-    [note?.title, examOn, onTasks, tasksDone, between, toolbar],
+    () => ({ name: note?.title, onTasks, focusOn, tasksDone, readPicture, findWords, readPdf, examOn, toolbar, ...between }),
+    [note?.title, examOn, onTasks, focusOn, tasksDone, between, toolbar],
   );
 }

@@ -6,6 +6,8 @@ export interface When {
   /** 24 hour `HH:MM`. */
   time: string | null;
   minutes: number | null;
+  /** How it comes back, in the words of `repeatLabel`. */
+  repeat?: string;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -17,6 +19,9 @@ const DAY =
   `|\\d{1,2}(?:st|nd|rd|th)? ${MONTH}|${MONTH} \\d{1,2}(?:st|nd|rd|th)?|in \\d{1,2} (?:days?|weeks?)`;
 const CLOCK = '(?:at )?(\\d{1,2})(?::(\\d{2}))? ?(am|pm)\\b|(?:at )?([01]?\\d|2[0-3]):([0-5]\\d)\\b|noon\\b|midnight\\b';
 const LENGTH = '(?:for )?(\\d+(?:\\.\\d+)?) ?(?:h|hrs?|hours?)(?: ?(\\d{1,2}) ?(?:m|mins?|minutes?)?)?\\b|(?:for )?(\\d{1,3}) ?(?:m|mins?|minutes?)\\b';
+
+const WEEKDAY = '(?:sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|nesday|r|rs|rsday|urday)?';
+const REPEAT = `(?:every (?:weekday|(?:other |\\d{1,2} )?(?:day|week|month)s?|${WEEKDAY}(?:(?:, ?| and |, and )${WEEKDAY})*)|daily|weekly|monthly)(?: after (?:done|finishing|i finish))?`;
 
 const midnight = (now: Date, days = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -57,20 +62,72 @@ function readClock(m: RegExpMatchArray): string | null {
   return `${pad(Number(m[4]))}:${m[5]}`;
 }
 
+export interface Rule { n: number; unit: 'day' | 'week' | 'month'; days: number[]; after: boolean }
+export function readRepeat(words: string): Rule | null {
+  const w = words.toLowerCase().replace(/^@/, '');
+  const after = / after /.test(w);
+  const bare = w.replace(/ after .*/, '');
+  if (!new RegExp(`^${REPEAT}$`, 'i').test(w)) return null;
+  if (bare === 'every weekday') return { n: 1, unit: 'week', days: [1, 2, 3, 4, 5], after };
+  const step = bare.match(/^every (other |\d+ )?(day|week|month)s?$/);
+  if (step) return { n: step[1] === 'other ' ? 2 : Math.max(1, Number(step[1] ?? 1)), unit: step[2] as Rule['unit'], days: [], after };
+  if (!bare.startsWith('every ')) return { n: 1, unit: bare === 'daily' ? 'day' : bare === 'weekly' ? 'week' : 'month', days: [], after };
+  const days = [...new Set([...bare.slice(6).matchAll(new RegExp(`(?<![a-z])${WEEKDAY}`, 'g'))].map(([day]) => DAYS.indexOf(day.slice(0, 3))))];
+  return { n: 1, unit: 'week', days: days.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)), after };
+}
+const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
+/** One way to write each repeat: `every Mon, Thu`, `every 2 weeks`, `every 3 days after done`. */
+export function repeatLabel(words: string): string | null {
+  const rule = readRepeat(words);
+  if (!rule) return null;
+  const days = rule.days.join() === '1,2,3,4,5' ? 'weekday' : rule.days.map((day) => capital(DAYS[day])).join(', ');
+  return `every ${days || (rule.n > 1 ? `${rule.n} ${rule.unit}s` : rule.unit)}${rule.after ? ' after done' : ''}`;
+}
+/** The day it comes back. Counted on from its last day, or from today when it is counted from finishing it. Missed ones are skipped. */
+export function nextDay(repeat: string, last: Date, now = new Date()): Date | null {
+  const rule = readRepeat(repeat);
+  if (!rule) return null;
+  const today = midnight(now);
+  const from = rule.after ? today : midnight(last);
+  const step = (count: number) => {
+    if (rule.days.length || rule.unit === 'day') return midnight(from, count * (rule.days.length ? 1 : rule.n));
+    if (rule.unit === 'week') return midnight(from, count * rule.n * 7);
+    const month = new Date(from.getFullYear(), from.getMonth() + count * rule.n, 1);
+    return new Date(month.getFullYear(), month.getMonth(), Math.min(from.getDate(), new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()));
+  };
+  for (let count = 1; count < 5000; count++) {
+    const day = step(count);
+    if (day >= today && (!rule.days.length || rule.days.includes(day.getDay()))) return day;
+  }
+  return null;
+}
+
 /** Takes the first day, time and length out of a line and gives back the rest. */
 export function readTask(line: string, now = new Date()): When & { title: string } {
+  const { title, date, time, minutes, repeat } = readLine(line, now);
+  return { title, date, time, minutes, ...(repeat && { repeat }) };
+}
+
+/** The same, with where in the line the words stood. Those in `leave` stay words. */
+export function readLine(line: string, now = new Date(), leave: readonly string[] = []): When & { title: string; marks: [number, number][] } {
+  const marks: [number, number][] = [];
   let rest = ` ${line} `;
   const take = (pattern: string): RegExpMatchArray | null => {
     const found = rest.match(new RegExp(`(?<=\\s)@?(?:on |by )?(?:${pattern})(?=[\\s,.!?])`, 'i'));
-    return found;
+    return found && leave.includes(found[0].trim().toLowerCase()) ? null : found;
   };
   const cut = (m: RegExpMatchArray) => {
-    rest = `${rest.slice(0, m.index)} ${rest.slice(m.index! + m[0].length)}`;
+    // The same length, so what is found next still says where it was.
+    rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index! + m[0].length);
+    marks.push([m.index! - 1, m.index! - 1 + m[0].length]);
   };
   let date: Date | null = null;
   let time: string | null = null;
   let minutes: number | null = null;
 
+  const again = take(REPEAT);
+  const repeat = again ? repeatLabel(again[0].trim()) : null;
+  if (again && repeat) cut(again);
   const day = take(DAY);
   if (day) {
     date = readDay(day[0].trim().replace(/^@/, '').replace(/^(on|by) /i, ''), now);
@@ -87,8 +144,12 @@ export function readTask(line: string, now = new Date()): When & { title: string
     if (minutes > 0 && minutes <= 720) cut(length);
     else minutes = null;
   }
+  if (repeat && !date) {
+    const rule = readRepeat(repeat)!;
+    date = rule.days.length ? nextDay(repeat, midnight(now, -1), now) : midnight(now);
+  }
   if (time && !date) date = midnight(now);
-  return { title: rest.replace(/\s+/g, ' ').trim(), date, time, minutes };
+  return { title: rest.replace(/\s+/g, ' ').trim(), date, time, minutes, ...(repeat && { repeat }), marks: marks.sort((a, b) => a[0] - b[0]) };
 }
 
 export function clockLabel(time: string): string {
@@ -100,13 +161,13 @@ export const lengthLabel = (minutes: number) =>
   minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
 
 /** What a note keeps: `@2 Jan 3pm 45m`. A day that is typed as "fri" must not move every week. */
-export const stamp = ({ date, time, minutes }: When): string =>
+export const stamp = ({ date, time, minutes, repeat }: When): string =>
   date
-    ? `@${[`${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`, time && clockLabel(time), minutes && lengthLabel(minutes).replace(' ', '')].filter(Boolean).join(' ')}`
+    ? `@${[`${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`, time && clockLabel(time), minutes && lengthLabel(minutes).replace(' ', ''), repeat].filter(Boolean).join(' ')}`
     : '';
 
 /** `@` then a day, with an optional time and length after it. */
-const MARK = new RegExp(`(?<=^|[\\s>])@(?:${DAY})(?: (?:${CLOCK}))?(?: (?:${LENGTH}))?(?![\\w])`, 'gi');
+const MARK = new RegExp(`(?<=^|[\\s>])@(?:${REPEAT}|${DAY})(?: (?:${CLOCK}))?(?: (?:${LENGTH}))?(?: (?:${REPEAT}))?(?![\\w])`, 'gi');
 
 export const stampAll = (text: string, now = new Date()): string =>
   text.replace(MARK, (raw) => stamp(readTask(raw, now)) || raw);
@@ -121,10 +182,10 @@ export interface Due extends When {
 export function dueIn(text: string, now = new Date()): Due | null {
   const raw = text.match(new RegExp(MARK.source, 'i'))?.[0];
   if (!raw) return null;
-  const { date, time, minutes } = readTask(raw, now);
+  const { date, time, minutes, repeat } = readTask(raw, now);
   if (!date) return null;
   const end = new Date(date);
   if (time) end.setHours(Number(time.slice(0, 2)), Number(time.slice(3)) + (minutes ?? 0));
   else end.setHours(23, 59);
-  return { date, time, minutes, raw, label: stamp({ date, time, minutes }).slice(1), late: end < now };
+  return { date, time, minutes, ...(repeat && { repeat }), raw, label: stamp({ date, time, minutes, repeat }).slice(1), late: end < now };
 }

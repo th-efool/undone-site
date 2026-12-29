@@ -37,9 +37,15 @@ const isRecent = (item: { updatedAt: string }) =>
 const notebookFor = (state: NotesStateEntity, note: NoteDocument) =>
   state.notebooks.find((book) => book.id === note.notebookId);
 
+/** Put in the Archive, itself or with its notebook. Search still finds it. */
+export const isAway = (state: NotesStateEntity, item: NoteDocument | NotebookEntity) =>
+  Boolean(item.away || ('notebookId' in item && notebookFor(state, item)?.away));
+
 export function matchesFilter(state: NotesStateEntity, item: NoteDocument | NotebookEntity): boolean {
   if (state.filter === 'archived') return Boolean(item.archived);
   if (item.archived) return false;
+  if (state.filter === 'away') return Boolean(item.away);
+  if (isAway(state, item)) return false;
   if (state.filter === 'all') return true;
   if (state.filter === 'favorites')
     return Boolean(item.favorite || ('notebookId' in item && Boolean(notebookFor(state, item)?.favorite)));
@@ -78,9 +84,10 @@ export function toNotebookItems(
     }));
 }
 
-/** A notebook that collects lessons lists them in the order of the cohort, or as they were watched. Everything else: last edited first. */
+/** A notebook that collects lessons lists them in the order of the cohort, or as they were watched. Everything else: favorites, then last edited first. */
 export function sortForList(notes: NoteDocument[], notebook?: NotebookEntity): NoteDocument[] {
-  const recent = sortItems(notes, 'recentlyEdited');
+  const byEdit = sortItems(notes, 'recentlyEdited');
+  const recent = [...byEdit.filter((note) => note.favorite), ...byEdit.filter((note) => !note.favorite)];
   if (!notebook?.capture) return recent;
   const watched = notebook.capture.settings.groupOrder === 'watched';
   const lessons = sortItems(notes.filter((note) => note.capture?.keys.length), 'oldestFirst');
@@ -92,5 +99,6 @@ export const filterLabels: Record<NotesFilter, string> = {
   all: 'All notes',
   favorites: 'Favorites',
   recent: 'Recently edited',
-  archived: 'Archive',
+  archived: 'Trash',
+  away: 'Archive',
 };

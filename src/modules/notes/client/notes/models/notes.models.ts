@@ -2,7 +2,7 @@ import type { NoteCapture, NotebookCapture } from '../../../shared/capture/contr
 
 export type NotesSort =
   'manual' | 'alphabetical' | 'recentlyEdited' | 'recentlyCreated' | 'oldestFirst' | 'newestFirst';
-export type NotesFilter = 'all' | 'favorites' | 'recent' | 'archived';
+export type NotesFilter = 'all' | 'favorites' | 'recent' | 'archived' | 'away';
 
 export type NoteDocument = {
   id: string;
@@ -11,7 +11,10 @@ export type NoteDocument = {
   ownerId: string | null;
   tags: string[];
   favorite: boolean;
+  /** In the Trash. */
   archived: boolean;
+  /** In the Archive: finished with, but kept. */
+  away?: boolean;
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +44,9 @@ export type NotebookEntity = {
   capture?: NotebookCapture;
   /** The day these notes are studied for, as `YYYY-MM-DD`. */
   examOn?: string;
+  away?: boolean;
+  /** The notebook it is inside of. One level: a notebook with others inside is never inside one. */
+  parentId?: string;
 };
 
 export type NotesStateEntity = {

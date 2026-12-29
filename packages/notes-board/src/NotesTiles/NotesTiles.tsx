@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Asset, CanvasObject, CanvasStore } from '@undone/canvas/core';
 import type { CanvasSceneData } from '../types';
 import { canvasDocToScene, sceneToCanvasDoc } from '../NotesCanvas/sceneBridge';
-import { mountTiles, type OtherPage, type PageName, type PageTask, type TilesHandle } from './engine';
+import { mountTiles, type OtherPage, type PageName, type PageTask, type PdfPage, type TilesHandle } from './engine';
 import { escapeHtml } from './richtext';
 import type { Memory } from './study';
 import { readTile, type Tile } from './tile';
@@ -26,7 +26,9 @@ export interface PageLink {
   name?: string;
   onTasks?: (tasks: PageTask[]) => void;
   /** Tasks ticked in the app's own list, by title. */
-  tasksDone?: ReadonlyMap<string, boolean>;
+  tasksDone?: ReadonlyMap<string, boolean | string>;
+  /** Starts the app's timer for a task written here. */
+  focusOn?: (title: string, minutes: number | null) => void;
   otherPages?: () => Promise<FindablePage[]>;
   openPage?: (id: string, tile?: string) => void;
   /** The other pages that notes can be linked and sent to. */
@@ -37,10 +39,14 @@ export interface PageLink {
   address?: (tile?: string) => string;
   goTo?: () => string | null;
   readPicture?: (dataUrl: string) => Promise<string>;
+  /** The pages of a PDF as pictures with their words. */
+  readPdf?: (file: Blob, most: number, onPage: (page: PdfPage) => Promise<void>) => Promise<number>;
   /** Where the words in a picture stand, as parts of its width and height. */
   findWords?: (dataUrl: string) => Promise<[number, number, number, number][]>;
   /** The day this notebook is studied for, as `YYYY-MM-DD`. */
   examOn?: string | null;
+  /** Letting other people read this page. */
+  share?: { on: boolean; open: () => void };
   /** Where in the app's bar the page puts its own tools. */
   toolbar?: HTMLElement | null;
 }
@@ -105,8 +111,10 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
     pageRef.current = page;
   });
   const reads = Boolean(page?.readPicture);
+  const pdfs = Boolean(page?.readPdf);
   const finds = Boolean(page?.findWords);
   const tells = Boolean(page?.onTasks);
+  const times = Boolean(page?.focusOn);
   const toolbar = page?.toolbar;
   const links = Boolean(page?.pages && page.newPage && page.readPage && page.writePage && page.address);
 
@@ -118,8 +126,11 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
       readOnly: isReadOnly,
       name: () => pageRef.current?.name?.trim() || 'Untitled note',
       onTasks: tells ? (tasks) => pageRef.current?.onTasks?.(tasks) : undefined,
+      focusOn: times ? (title, minutes) => pageRef.current?.focusOn?.(title, minutes) : undefined,
       readPicture: reads ? (dataUrl) => pageRef.current!.readPicture!(dataUrl) : undefined,
       findWords: finds ? (dataUrl) => pageRef.current!.findWords!(dataUrl) : undefined,
+      readPdf: pdfs ? (file, most, onPage) => pageRef.current!.readPdf!(file, most, onPage) : undefined,
+      share: () => pageRef.current?.share ?? null,
       examOn: () => pageRef.current?.examOn ?? null,
       otherPages: async () => ((await pageRef.current?.otherPages?.()) ?? []).map(toOtherPage),
       openPage: (id, tile) => pageRef.current?.openPage?.(id, tile),
@@ -141,7 +152,10 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
       handleRef.current = null;
       handle.destroy();
     };
-  }, [store, noteId, isReadOnly, reads, finds, tells, links, toolbar]);
+  }, [store, noteId, isReadOnly, reads, finds, pdfs, tells, times, links, toolbar]);
+
+  const shared = page?.share?.on;
+  useEffect(() => handleRef.current?.refreshTools(), [shared, store]);
 
   const tasksDone = page?.tasksDone;
   useEffect(() => {

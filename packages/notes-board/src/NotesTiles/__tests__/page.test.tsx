@@ -165,13 +165,13 @@ describe('a page of tiles', () => {
       page.mouse('contextmenu', 100, 600);
       expect(page.menu()).toEqual(['Write here', 'Add', 'Paste', 'Tidy up', 'Select everything', 'Fit everything']);
       page.pick('Add');
-      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Draw']);
+      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Draw']);
       page.pick('Add');
       page.pick('Select everything');
       page.mouse('contextmenu', 100, 50, tile);
       expect(page.menu()[0]).toBe('Join into one shape');
       page.mouse('contextmenu', -10, 50);
-      expect(page.menu()).toEqual(['Write', 'Tasks', 'Table', 'Board', 'Maths', 'Picture or file', 'Paste']);
+      expect(page.menu()).toEqual(['Write', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Paste']);
       page.pick('Table');
       expect(page.spots()).toContainEqual([-300, 0]);
       page.mouse('contextmenu', 300, 50, page.el('size'));

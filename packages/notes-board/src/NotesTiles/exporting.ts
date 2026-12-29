@@ -3,8 +3,11 @@ import katex from 'katex';
 import 'katex/contrib/mhchem';
 import { toTex } from './maths';
 import { escapeHtml, isTitle, toDom } from './richtext';
-import { cellValue } from './sheet';
-import { INK, tileMarkdown, tileTitle, type Tile } from './tile';
+import { cardMore, cardTitle } from './cards';
+import { drawLine } from './pen';
+import { chartSvg, plotSvg } from './plot';
+import { cellValue, footRow } from './sheet';
+import { HUES, INK, tileMarkdown, tileTitle, type Tile } from './tile';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -27,7 +30,7 @@ export const withMaths = (html: string) =>
   html.replace(/<span class="math">([^<]*)<\/span>/g, (_, source) => mathHtml(toDom(source).textContent ?? ''));
 
 export const inkSvg = (paths: readonly string[], box: string, width = 4) =>
-  `<svg viewBox="${box}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths.map((d) => `<path d="${escapeHtml(d)}"/>`).join('')}</svg>`;
+  `<svg viewBox="${box}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths.map((line) => drawLine(line, 1, width)).join('')}</svg>`;
 
 export function download(blob: Blob, name: string) {
   const link = document.createElement('a');
@@ -159,9 +162,14 @@ export function toHtml(groups: readonly Tile[][], full: boolean, picture: (tile:
         return full ? withMaths(body.innerHTML) : body.innerHTML;
       }
       case 'table':
-        return `<h2>${say(tile.title ?? '')}</h2><table>${tile.rows!.map((row, y) => `<tr>${row.map((_, x) => `<${y ? 'td' : 'th'}>${say(cellValue(tile.rows!, y, x))}</${y ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+        return `<h2>${say(tile.title ?? '')}</h2><table>${tile.rows!.map((row, y) => `<tr>${row.map((_, x) => `<${y ? 'td' : 'th'}>${say(cellValue(tile.rows!, y, x))}</${y ? 'td' : 'th'}>`).join('')}</tr>`).join('')}${footRow(tile.rows!, tile.heads).map((row) => `<tr>${row.map((cell) => `<td><b>${say(cell)}</b></td>`).join('')}</tr>`).join('')}</table>${full && tile.chart ? `<figure class="sk" style="--deep:${HUES[tile.hue][0]};--bg:#fff">${chartSvg(tile.rows!, 420) ?? ''}</figure>` : ''}`;
+      case 'plot':
+        return full ? `<figure class="sk">${plotSvg(tile.plot!, 480, 300)}<figcaption>${mathHtml(tileTitle(tile))}</figcaption></figure>` : `<p>${say(tileTitle(tile))}</p>`;
       case 'board':
-        return `<h2>${say(tile.title ?? '')}</h2>${tile.cols!.map((col) => `<h3>${say(col.n)}</h3><ul>${col.cards.map((card) => `<li>${say(card)}</li>`).join('')}</ul>`).join('')}`;
+        return `<h2>${say(tile.title ?? '')}</h2>${tile.cols!.map((col) => `<h3>${say(col.n)}</h3><ul>${col.cards.map((card) => {
+          const { steps, notes } = cardMore(card);
+          return `<li>${say(cardTitle(card))}${steps.length ? `<ul>${steps.map((one) => `<li>${one.done ? '☑' : '☐'} ${say(one.text)}</li>`).join('')}</ul>` : ''}${notes ? `<br>${say(notes).replace(/\n/g, '<br>')}` : ''}</li>`;
+        }).join('')}</ul>`).join('')}`;
       case 'link':
         return `<p><a href="${say(tile.url ?? '')}">${say(tile.cap || tile.url || '')}</a></p>`;
       case 'file':

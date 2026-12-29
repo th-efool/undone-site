@@ -736,6 +736,7 @@ export class LocalWorkspace {
       favorite: existingNote?.favorite ?? false,
       shared: existingNote?.shared ?? false,
       archived: meta?.archived ?? existingNote?.archived ?? false,
+      ...(existingNote?.away && { away: true }),
       ...(capture && { capture }),
       contentType: 'canvas',
       canvasData,
@@ -1049,6 +1050,8 @@ export class LocalWorkspace {
       updatedAt: nb.updatedAt ?? nb.createdAt ?? new Date().toISOString(),
       order: nb.order ?? 0,
       ...(nb.examOn && { examOn: nb.examOn }),
+      ...(nb.away && { away: true }),
+      ...(nb.parentId && { parentId: nb.parentId }),
       ...(nb.capture && { capture: nb.capture }),
     }));
 
@@ -1062,6 +1065,7 @@ export class LocalWorkspace {
         tags: note.tags ?? [],
         favorite: Boolean(note.favorite),
         archived: Boolean(note.archived),
+        ...(note.away && { away: true }),
         order: note.order ?? 0,
         createdAt: note.createdAt,
         updatedAt: note.updatedAt,
