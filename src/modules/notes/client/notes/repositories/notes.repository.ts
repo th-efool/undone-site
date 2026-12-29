@@ -37,6 +37,7 @@ function isNotebookUnchanged(
     (existing.description ?? '') === (incoming.description ?? '') &&
     existing.color === incoming.color &&
     existing.icon === incoming.icon &&
+    (existing.examOn ?? '') === (incoming.examOn ?? '') &&
     Boolean(existing.favorite) === Boolean(incoming.favorite) &&
     Boolean(existing.archived) === Boolean(incoming.archived) &&
     Boolean(existing.collapsed) === Boolean(incoming.collapsed) &&
@@ -298,6 +299,7 @@ export class NotesRepository {
         archived: nb.archived ?? false,
         collapsed: nb.collapsed ?? false,
         order: nb.order ?? 0,
+        ...(nb.examOn && { examOn: nb.examOn }),
         createdAt: nb.createdAt,
         updatedAt: resolveMonotonicUpdatedAt(existingNb?.updatedAt as string | undefined, nb.updatedAt),
         // The stored one is the newer: only `client/capture/store` changes it. A notebook brought back has none stored.

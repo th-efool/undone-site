@@ -1,6 +1,7 @@
 /** What one thing on the page is, and how it is stored in the canvas document. Synced data is checked on the way in. */
 import type { BlockObject, CanvasObject, MediaObject } from '@undone/canvas/core';
 import { cellValue, type Rows } from './sheet';
+import { readLinks, type Link } from './links';
 import type { Memory } from './study';
 import { clean, linesOf, toMarkdown } from './richtext';
 
@@ -47,6 +48,12 @@ export interface Tile {
   ocr?: string;
   /** How each study card in it is remembered. */
   sr?: Record<string, Memory>;
+  /** Stays where it is until it is unlocked. */
+  lock?: boolean;
+  /** Parts of a picture that are hidden when studying: x, y, width, height, as parts of the whole. */
+  cover?: [number, number, number, number][];
+  /** Notes it relates to without being joined. */
+  links?: Link[];
 }
 
 const text = (value: unknown, max = 20_000) => (typeof value === 'string' ? value.slice(0, max) : '');
@@ -84,6 +91,9 @@ export function readTile(object: CanvasObject): Tile | null {
     p: p && typeof p.id === 'string' && ['r', 'l', 'b', 't'].includes(p.s) ? { id: p.id, s: p.s, o: number(p.o, 0) } : null,
     at: number(raw.at, 0),
   };
+  if (raw.lock === true) tile.lock = true;
+  const links = readLinks(raw.links, object.id);
+  if (links) tile.links = links;
   if (k === 'text') tile.html = clean(text(raw.html, 400_000));
   if (k === 'table') {
     const rows = list(raw.rows).map((row) => list(row).map((cell) => text(cell)));
@@ -104,6 +114,10 @@ export function readTile(object: CanvasObject): Tile | null {
     tile.iw = between(raw.iw, 1, 20_000, tile.w);
     const ink = list(raw.ink).filter((path): path is string => typeof path === 'string' && /^[MLQh\d\s.,-]+$/.test(path));
     if (ink.length) tile.ink = ink;
+  }
+  if (k === 'image') {
+    const cover = list(raw.cover).filter((one): one is [number, number, number, number] => Array.isArray(one) && one.length === 4 && one.every((n) => typeof n === 'number' && n >= 0 && n <= 1)).slice(0, 60);
+    if (cover.length) tile.cover = cover;
   }
   if (k === 'image' && object.type === 'media') tile.f = object.assetId;
   if (k === 'image' && raw.ocr !== undefined) tile.ocr = text(raw.ocr);

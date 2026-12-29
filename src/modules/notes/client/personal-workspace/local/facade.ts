@@ -1048,6 +1048,7 @@ export class LocalWorkspace {
       createdAt: nb.createdAt ?? new Date().toISOString(),
       updatedAt: nb.updatedAt ?? nb.createdAt ?? new Date().toISOString(),
       order: nb.order ?? 0,
+      ...(nb.examOn && { examOn: nb.examOn }),
       ...(nb.capture && { capture: nb.capture }),
     }));
 

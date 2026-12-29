@@ -1,9 +1,10 @@
 /** Getting things off the page: a picture, a poster, a printed document, Markdown. */
 import katex from 'katex';
+import 'katex/contrib/mhchem';
 import { toTex } from './maths';
 import { escapeHtml, isTitle, toDom } from './richtext';
 import { cellValue } from './sheet';
-import { INK, tileMarkdown, type Tile } from './tile';
+import { INK, tileMarkdown, tileTitle, type Tile } from './tile';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -85,6 +86,12 @@ export async function toPicture(root: HTMLElement, world: HTMLElement, ids: Read
   for (const node of world.children as HTMLCollectionOf<HTMLElement>) {
     const id = node.dataset.id;
     if (id && !ids.has(id)) continue;
+    if (node.matches('.ut-links')) {
+      const lines = node.cloneNode(true) as HTMLElement;
+      lines.querySelectorAll<SVGElement>('[data-link]').forEach((line) => { if (!line.dataset.link!.split('|').every((end) => ids.has(end))) line.remove(); });
+      holder.append(lines);
+      continue;
+    }
     if (!id) {
       const [x, y] = [parseFloat(node.style.left), parseFloat(node.style.top)];
       if (![...ids].some((one) => { const b = boxes.get(one)!; return x < b.x + b.w + 2 && b.x < x + 16 && y < b.y + b.h + 2 && b.y < y + 16; })) continue;
@@ -116,6 +123,23 @@ export async function toPicture(root: HTMLElement, world: HTMLElement, ids: Read
   canvas.height = h * scale;
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Too large'))), 'image/png'));
+}
+
+/** The notes each one is linked to, by name, whichever end the link was drawn from. */
+function relatedNames(groups: readonly Tile[][]): Map<string, string[]> {
+  const all = new Map(groups.flat().map((tile) => [tile.id, tile]));
+  const names = new Map<string, string[]>();
+  const add = (tile: Tile, other: Tile, label?: string) => {
+    const name = tileTitle(other);
+    if (name) names.set(tile.id, [...(names.get(tile.id) ?? []), label ? `${name} (${label})` : name]);
+  };
+  for (const tile of all.values()) for (const link of tile.links ?? []) {
+    const other = all.get(link.to);
+    if (!other) continue;
+    add(tile, other, link.label);
+    add(other, tile, link.label);
+  }
+  return names;
 }
 
 /** Everything as one document, group by group. `full` has pictures and typeset maths, for print; otherwise it is for pasting. */
@@ -151,11 +175,13 @@ export function toHtml(groups: readonly Tile[][], full: boolean, picture: (tile:
       }
     }
   };
-  return groups.map((group) => `<section>${group.map((tile, index) => part(tile, index === 0)).join('')}</section>`).join('');
+  const names = relatedNames(groups);
+  const related = (tile: Tile) => (names.has(tile.id) ? `<p><i>Related: ${say(names.get(tile.id)!.join(', '))}</i></p>` : '');
+  return groups.map((group) => `<section>${group.map((tile, index) => part(tile, index === 0) + related(tile)).join('')}</section>`).join('');
 }
 
-export const groupsToMarkdown = (name: string, groups: readonly Tile[][]) =>
-  `# ${name}\n\n${groups.map((group) => group.map(tileMarkdown).filter(Boolean).join('\n\n')).join('\n\n---\n\n')}\n`;
+export const groupsToMarkdown = (name: string, groups: readonly Tile[][], names = relatedNames(groups)) =>
+  `# ${name}\n\n${groups.map((group) => group.map((tile) => [tileMarkdown(tile), names.has(tile.id) ? `Related: ${names.get(tile.id)!.join(', ')}` : ''].filter(Boolean).join('\n\n')).filter(Boolean).join('\n\n')).join('\n\n---\n\n')}\n`;
 
 export async function printPage(name: string, html: string) {
   const page = document.createElement('div');

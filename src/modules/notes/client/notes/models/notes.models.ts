@@ -39,6 +39,8 @@ export type NotebookEntity = {
   updatedAt: string;
   order: number;
   capture?: NotebookCapture;
+  /** The day these notes are studied for, as `YYYY-MM-DD`. */
+  examOn?: string;
 };
 
 export type NotesStateEntity = {

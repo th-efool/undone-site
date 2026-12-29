@@ -150,7 +150,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const canvas = useCanvasScene(canvasId, notes.userId);
   useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
 
-  const page = useNotePage(note, state?.notes, notes.userId, openNote, toolbar);
+  const page = useNotePage(note, notes, openNote, toolbar);
 
   const openMenu = (kind: OpenMenu['kind']) => (id: string, at: MenuAt) => setMenu({ kind, id, at });
   const closeMenu = () => setMenu(null);

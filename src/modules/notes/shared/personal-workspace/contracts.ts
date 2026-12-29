@@ -57,6 +57,8 @@ export interface NotebookRecord {
   updatedAt?: string;
   /** Set on a notebook that keeps things from lessons. */
   capture?: NotebookCapture;
+  /** The day these notes are studied for, as `YYYY-MM-DD`. */
+  examOn?: string;
 }
 
 export const notebookRecordSchema = z.object({
@@ -73,6 +75,7 @@ export const notebookRecordSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   capture: notebookCaptureSchema.optional(),
+  examOn: z.string().optional(),
 });
 
 // ============================================================================
