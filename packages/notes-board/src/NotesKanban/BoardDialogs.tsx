@@ -5,13 +5,16 @@ import {
   HUES,
   HUE_LIST,
   hueStyle,
+  isFinishingColumn,
   newId,
+  type BoardAutomations,
   type BoardLabel,
   type Card,
   type CardId,
   type Column,
   type Hue,
 } from './board';
+import { BOARD_TEMPLATES, type BoardTemplate } from './templates';
 import styles from './NotesKanban.module.css';
 
 function ModalFrame({
@@ -295,6 +298,195 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
           <div key={action} className={styles.shortcutRow}>
             <span>{action}</span>
             <kbd>{key}</kbd>
+          </div>
+        ))}
+      </div>
+    </ModalFrame>
+  );
+}
+
+/** Real Automations dialog: plain sentences with working switches and configurable thresholds. */
+export function AutomationsModal({
+  automations,
+  columns,
+  onChange,
+  onClose,
+}: {
+  automations: BoardAutomations;
+  columns: Column[];
+  onChange: (next: BoardAutomations) => void;
+  onClose: () => void;
+}) {
+  const finishCol = columns.find((c) => isFinishingColumn(c))?.label ?? 'Done';
+  const openCols = columns.filter((c) => !isFinishingColumn(c));
+  const doingCol =
+    openCols.find((c) => c.id === automations.doingColumnId) ??
+    openCols.find((c) => c.id === 'doing' || /\b(doing|progress|focus)\b/i.test(c.label)) ??
+    openCols[0];
+  const quietDays = automations.quietDays ?? 14;
+  const moveOnTimer = automations.moveOnTimer !== false;
+
+  const cycleQuietDays = () => {
+    const steps = [7, 14, 21, 30];
+    const next = steps[(steps.indexOf(quietDays) + 1) % steps.length] ?? 14;
+    onChange({ ...automations, quietDays: next });
+  };
+
+  return (
+    <ModalFrame
+      title="Automations"
+      subtitle="Turn on what helps. Plain rules, nothing hidden."
+      onClose={onClose}
+    >
+      <div className={styles.rulesList}>
+        <div className={styles.ruleRow}>
+          <span>
+            When a card arrives in <strong>{finishCol}</strong>, tick every step
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(automations.tickStepsOnDone)}
+            aria-label="Tick every step when done"
+            className={styles.ruleSwitch}
+            data-on={automations.tickStepsOnDone || undefined}
+            onClick={() =>
+              onChange({ ...automations, tickStepsOnDone: !automations.tickStepsOnDone })
+            }
+          />
+        </div>
+
+        <div className={styles.ruleRow}>
+          <span>
+            When I start the timer, move the card to{' '}
+            {openCols.length > 1 ? (
+              <button
+                type="button"
+                className={styles.ruleInlineBtn}
+                onClick={() => {
+                  const curIdx = openCols.findIndex((c) => c.id === doingCol?.id);
+                  const nextCol = openCols[(curIdx + 1) % openCols.length];
+                  if (nextCol) onChange({ ...automations, doingColumnId: nextCol.id });
+                }}
+              >
+                {doingCol?.label ?? 'Doing'}
+              </button>
+            ) : (
+              <strong>{doingCol?.label ?? 'Doing'}</strong>
+            )}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={moveOnTimer}
+            aria-label="Move card when timer starts"
+            className={styles.ruleSwitch}
+            data-on={moveOnTimer || undefined}
+            onClick={() => onChange({ ...automations, moveOnTimer: !moveOnTimer })}
+          />
+        </div>
+
+        <div className={styles.ruleRow}>
+          <span>
+            When a card is{' '}
+            <button type="button" className={styles.ruleInlineBtn} onClick={cycleQuietDays}>
+              {quietDays} days
+            </button>{' '}
+            quiet, move it to <strong>Ideas</strong>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(automations.moveQuietCards)}
+            aria-label="Move quiet cards to Ideas"
+            className={styles.ruleSwitch}
+            data-on={automations.moveQuietCards || undefined}
+            onClick={() =>
+              onChange({ ...automations, moveQuietCards: !automations.moveQuietCards })
+            }
+          />
+        </div>
+
+        <div className={styles.ruleRow}>
+          <span>
+            When a card is done, bring it back to revise after <strong>1, 3, 7 and 21 days</strong>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(automations.spacedRevision)}
+            aria-label="Bring finished cards back for revision after 1, 3, 7 and 21 days"
+            className={styles.ruleSwitch}
+            data-on={automations.spacedRevision || undefined}
+            onClick={() =>
+              onChange({ ...automations, spacedRevision: !automations.spacedRevision })
+            }
+          />
+        </div>
+      </div>
+    </ModalFrame>
+  );
+}
+
+/** Starter Templates dialog: applies real columns, labels, automations, and optional starter cards. */
+export function TemplatesModal({
+  hasExistingCards,
+  onApply,
+  onClose,
+}: {
+  hasExistingCards: boolean;
+  onApply: (template: BoardTemplate, includeSamples: boolean) => void;
+  onClose: () => void;
+}) {
+  const [includeSamples, setIncludeSamples] = useState(!hasExistingCards);
+
+  return (
+    <ModalFrame
+      title="Start from a template"
+      subtitle={
+        hasExistingCards
+          ? 'Your existing cards stay safe and can be undone with Ctrl+Z.'
+          : 'Pick a layout for your course, project, paper or exam plan.'
+      }
+      onClose={onClose}
+    >
+      <label className={styles.templateSampleToggle}>
+        <input
+          type="checkbox"
+          checked={includeSamples}
+          onChange={(e) => setIncludeSamples(e.target.checked)}
+        />
+        <span>Include example cards</span>
+      </label>
+
+      <div className={styles.templateList}>
+        {BOARD_TEMPLATES.map((tpl) => (
+          <div key={tpl.id} className={styles.templateCard}>
+            <div className={styles.templateInfo}>
+              <strong>{tpl.name}</strong>
+              <p>{tpl.summary}</p>
+              <div className={styles.templateColsPreview}>
+                {tpl.columns.map((c) => (
+                  <span
+                    key={c.id}
+                    className={styles.labelChip}
+                    style={hueStyle(c.hue) as React.CSSProperties}
+                  >
+                    {c.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              className={styles.done}
+              onClick={() => {
+                onApply(tpl, includeSamples);
+                onClose();
+              }}
+            >
+              Use
+            </button>
           </div>
         ))}
       </div>

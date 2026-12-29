@@ -2657,3 +2657,364 @@ a.softActionBtn:hover {
   font-weight: 800;
   white-space: nowrap;
 }
+
+
+/* ── Phase 4: Table View, Phone List View, Swimlane Rows, Automations & Templates ── */
+.tableWrap {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 20px 20px;
+  overflow: auto;
+}
+
+.board[data-panel] .tableWrap {
+  padding-right: 432px;
+}
+
+.boardTable {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 18px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.boardTable th,
+.boardTable td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.boardTable th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.board .boardTable th button {
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.board .boardTable th button:hover {
+  color: var(--ink);
+}
+
+.boardTable tbody tr {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.boardTable tbody tr[data-deferred],
+.phoneListRow[data-deferred] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 44px;
+}
+
+.boardTable tbody tr:hover {
+  background: rgba(36, 19, 38, 0.035);
+}
+
+.boardTable tbody tr[data-selected] {
+  background: #f3ebf5;
+}
+
+.boardTable tbody tr[data-done] .tableTitleCell b,
+.phoneListRow[data-done] .phoneListTitle {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.tableTitleCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tableTitleCell b {
+  font-weight: 700;
+}
+
+.tableColPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--col-bg, var(--soft));
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tableLabelsCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.overdueText {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+/* Phone List View */
+.phoneListView {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.phoneSortBar {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.board .phoneSortBar button {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.board .phoneSortBar button[data-active] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.phoneListScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 14px 18px;
+  overflow-y: auto;
+}
+
+.phoneListRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(36, 19, 38, 0.05);
+}
+
+.board .phoneListMain {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.phoneListTitle {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.phoneListSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Swimlane Rows */
+.lanesTrack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.board[data-panel] .lanesTrack {
+  padding-right: 432px;
+}
+
+.lanesStickyHeads {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  padding: 6px 0 6px;
+  background: var(--bg);
+}
+
+.lanesStickyHeads .column {
+  border-radius: 14px;
+}
+
+.laneSection {
+  width: max-content;
+  margin-bottom: 14px;
+}
+
+.laneTitle {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 6px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.laneCellsRow {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.laneCell {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 286px;
+  min-height: 58px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--col-bg, #f4f2f5);
+}
+
+.laneCell[data-target] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* Automations & Templates Modals */
+.rulesList {
+  display: flex;
+  flex-direction: column;
+}
+
+.ruleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.board .ruleInlineBtn {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.board .ruleSwitch {
+  position: relative;
+  width: 40px;
+  height: 23px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background-color 150ms;
+}
+
+.board .ruleSwitch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 150ms;
+}
+
+.board .ruleSwitch[data-on] {
+  background: var(--teal);
+}
+
+.board .ruleSwitch[data-on]::after {
+  transform: translateX(17px);
+}
+
+.templateSampleToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.templateList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.templateCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+
+.templateInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.templateInfo strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.templateInfo p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.templateColsPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}

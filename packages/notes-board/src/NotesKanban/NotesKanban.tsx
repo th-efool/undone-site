@@ -26,25 +26,32 @@ import {
   FolderInput,
   Image as ImageIcon,
   Keyboard as KeyboardIcon,
+  LayoutTemplate,
   ListChecks,
   MoreHorizontal,
   PanelLeftClose,
   Pause,
   Play,
   Plus,
+  Rows3,
   SlidersHorizontal,
+  Table2,
   Tag,
   Undo2,
   X,
+  Zap,
 } from 'lucide-react';
 import { AddCardRow, Composer } from './AddCard';
-import { ArchiveModal, LabelsModal, ShortcutsModal } from './BoardDialogs';
+import { applyCardFinishedRules, evaluatePeriodicBoardRules } from './automations';
+import { AutomationsModal, ArchiveModal, LabelsModal, ShortcutsModal, TemplatesModal } from './BoardDialogs';
 import { CardEditor, type CalendarLinks, type LinkedNoteOption } from './CardEditor';
 import { CardView } from './CardView';
 import { ColumnMenu, ColumnName, ColumnSheet, type ColumnActions } from './ColumnControls';
 import { FloatingMenu, type MenuAnchor, type MenuEntry } from './FloatingMenu';
 import { DEFAULT_DISPLAY, KanbanCard, type DisplayOptions } from './KanbanCard';
 import { parseQuickCard, parseQuickCardLines } from './parseQuickCard';
+import { TableView } from './TableView';
+import { applyBoardTemplate } from './templates';
 import { WeekView, formatHourFloat, parsePlannedAt } from './WeekView';
 import {
   BACKGROUNDS,
@@ -97,10 +104,12 @@ const MAX_UNDO = 40;
 const PREFS_PREFIX = 'undone_kanban_prefs_v1:';
 
 type DueFilter = '' | 'late' | 'week' | 'none';
-export type BoardViewMode = 'board' | 'week';
+export type BoardViewMode = 'board' | 'week' | 'table';
+export type LaneMode = '' | 'label' | 'priority';
 
 interface BrowserPrefs {
   view: BoardViewMode;
+  lane: LaneMode;
   display: DisplayOptions;
   query: string;
   dueFilter: DueFilter;
@@ -113,7 +122,8 @@ function loadPrefs(noteId: string): BrowserPrefs {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<BrowserPrefs>;
       return {
-        view: parsed.view === 'week' ? 'week' : 'board',
+        view: parsed.view === 'week' || parsed.view === 'table' ? parsed.view : 'board',
+        lane: parsed.lane === 'label' || parsed.lane === 'priority' ? parsed.lane : '',
         display: { ...DEFAULT_DISPLAY, ...(parsed.display ?? {}) },
         query: typeof parsed.query === 'string' ? parsed.query : '',
         dueFilter: parsed.dueFilter === 'late' || parsed.dueFilter === 'week' || parsed.dueFilter === 'none' ? parsed.dueFilter : '',
@@ -123,7 +133,7 @@ function loadPrefs(noteId: string): BrowserPrefs {
   } catch {
     // Private mode or disabled storage
   }
-  return { view: 'board', display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
+  return { view: 'board', lane: '', display: { ...DEFAULT_DISPLAY }, query: '', dueFilter: '', labelFilter: [] };
 }
 
 interface Snapshot {
@@ -150,7 +160,7 @@ type ActivePopup =
   | { kind: 'display'; anchor: MenuAnchor }
   | { kind: 'board'; anchor: MenuAnchor };
 
-type ActiveModal = 'labels' | 'archive' | 'shortcuts' | null;
+type ActiveModal = 'labels' | 'archive' | 'shortcuts' | 'automations' | 'templates' | null;
 
 function anchorBelow(el: Element | null): MenuAnchor {
   if (!el) return { x: 240, y: 80 };
@@ -506,25 +516,70 @@ export function NotesKanban({
     [commit, undo],
   );
 
-  const place = (id: CardId, column: string, before: CardId | null = null) => {
+  // Run periodic automations (due repeats/spaced revision returns & quiet-card moves) on open and rule changes
+  useEffect(() => {
+    if (isReadOnly) return;
+    const result = evaluatePeriodicBoardRules(
+      columnsRef.current,
+      cardsRef.current,
+      boardRef.current.automations,
+    );
+    if (!result.changed) return;
+    commit(
+      {
+        kanbanColumns: result.columns,
+        kanbanCards: result.cards,
+      },
+      result.summary,
+    );
+    setToast({ message: result.summary, action: 'Undo', run: undo });
+  }, [
+    isReadOnly,
+    boardMeta.automations?.moveQuietCards,
+    boardMeta.automations?.quietDays,
+    boardMeta.automations?.quietColumnId,
+    boardMeta.automations?.spacedRevision,
+    commit,
+    undo,
+  ]);
+
+  const place = (id: CardId, column: string, before: CardId | null = null, laneValue?: string) => {
     const prevCard = cardsRef.current.find((c) => c.id === id);
     const next = moveCard(cardsRef.current, id, column, before);
-    if (next === cardsRef.current) return;
+    if (next === cardsRef.current && laneValue === undefined) return;
     const destCol = columnsRef.current.find((item) => item.id === column);
     const finished = isFinishingColumn(destCol);
-    const now = new Date().toISOString();
-    const withMeta =
-      prevCard && prevCard.column !== column
-        ? next.map((c) =>
-            c.id === id
-              ? {
-                  ...c,
-                  doneAt: finished ? c.doneAt ?? now : undefined,
-                  history: appendHistory(c, `Moved to ${destCol?.label ?? column}`, now),
-                }
-              : c,
-          )
-        : next;
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const applyLaneField = (c: Card): Card => {
+      if (laneValue === undefined) return c;
+      if (prefs.lane === 'priority') {
+        const nextPri = laneValue === 'urgent' || laneValue === 'high' ? laneValue : 'medium';
+        return { ...c, priority: nextPri };
+      }
+      if (prefs.lane === 'label') {
+        const cur = (c.labelIds ?? []).filter((x) => x !== laneValue);
+        return { ...c, labelIds: laneValue ? [laneValue, ...cur] : [] };
+      }
+      return c;
+    };
+    const withMeta = next.map((c) => {
+      if (c.id !== id) return c;
+      let updated = applyLaneField(c);
+      if (prevCard && prevCard.column !== column) {
+        if (finished) {
+          updated = applyCardFinishedRules(updated, boardRef.current.automations, nowDate);
+        } else {
+          updated = {
+            ...updated,
+            doneAt: undefined,
+            returnAt: undefined,
+            history: appendHistory(updated, `Moved to ${destCol?.label ?? column}`, now),
+          };
+        }
+      }
+      return updated;
+    });
     commit(
       { kanbanCards: withMeta },
       prevCard && prevCard.column !== column ? `moved to ${destCol?.label ?? column}` : 'moved card',
@@ -544,16 +599,18 @@ export function NotesKanban({
       }
       const destCol = columnsRef.current.find((c) => c.id === targetColId);
       const finished = isFinishingColumn(destCol);
-      const now = new Date().toISOString();
-      const moved = moveCards(cardsRef.current, ids, targetColId, null).map((c) =>
-        ids.some((x) => String(x) === String(c.id))
-          ? {
-              ...c,
-              doneAt: finished ? c.doneAt ?? now : undefined,
-              history: appendHistory(c, `Moved to ${destCol?.label ?? targetColId}`, now),
-            }
-          : c,
-      );
+      const nowDate = new Date();
+      const now = nowDate.toISOString();
+      const moved = moveCards(cardsRef.current, ids, targetColId, null).map((c) => {
+        if (!ids.some((x) => String(x) === String(c.id))) return c;
+        if (finished) return applyCardFinishedRules(c, boardRef.current.automations, nowDate);
+        return {
+          ...c,
+          doneAt: undefined,
+          returnAt: undefined,
+          history: appendHistory(c, `Moved to ${destCol?.label ?? targetColId}`, now),
+        };
+      });
       const msg = `${ids.length} cards moved to ${destCol?.label ?? targetColId}`;
       commit({ kanbanCards: moved }, msg);
       setToast({ message: msg, action: 'Undo', run: undo });
@@ -626,11 +683,18 @@ export function NotesKanban({
         return;
       }
       host?.onStartFocus?.(card);
-      const doingCol = columnsRef.current.find(
-        (c) => c.id === 'doing' || /\b(doing|progress|focus)\b/i.test(c.label),
-      );
-      if (doingCol && card.column !== doingCol.id) {
-        place(card.id, doingCol.id);
+      const autos = boardRef.current.automations;
+      if (autos?.moveOnTimer !== false) {
+        const doingCol =
+          (autos?.doingColumnId
+            ? columnsRef.current.find((c) => c.id === autos.doingColumnId)
+            : undefined) ??
+          columnsRef.current.find(
+            (c) => c.id === 'doing' || /\b(doing|progress|focus)\b/i.test(c.label),
+          );
+        if (doingCol && card.column !== doingCol.id) {
+          place(card.id, doingCol.id);
+        }
       }
       setToast({
         message: `${formatLength(card.minutes || 25)} timer started on “${(card.label ?? 'Card').slice(0, 24)}”`,
@@ -748,7 +812,7 @@ export function NotesKanban({
     phone,
     selectedIds,
     showColumn,
-    onDrop: ({ id, ids, column, before }) => {
+    onDrop: ({ id, ids, column, lane, before }) => {
       const real = (text: string | null) =>
         cardsRef.current.find((card) => String(card.id) === text)?.id ?? null;
       landedRef.current = id;
@@ -756,10 +820,12 @@ export function NotesKanban({
         const realIds = ids.map((item) => real(item)).filter((v): v is CardId => v !== null);
         const destCol = columnsRef.current.find((c) => c.id === column);
         const finished = isFinishingColumn(destCol);
-        const now = new Date().toISOString();
+        const nowDate = new Date();
         const next = moveCards(cardsRef.current, realIds, column, real(before)).map((c) =>
           realIds.some((x) => String(x) === String(c.id))
-            ? { ...c, doneAt: finished ? c.doneAt ?? now : undefined }
+            ? finished
+              ? applyCardFinishedRules(c, boardRef.current.automations, nowDate)
+              : { ...c, doneAt: undefined, returnAt: undefined }
             : c,
         );
         if (next !== cardsRef.current) {
@@ -768,7 +834,7 @@ export function NotesKanban({
         return;
       }
       const primaryId = real(id);
-      if (primaryId !== null) place(primaryId, column, real(before));
+      if (primaryId !== null) place(primaryId, column, real(before), lane);
     },
     onColumnDrop: (dragId, overId) => {
       const next = moveColumnTo(columnsRef.current, dragId, overId);
@@ -1474,6 +1540,26 @@ export function NotesKanban({
     if (popup.kind === 'display') {
       const currentBg = boardMeta.background || DEFAULT_BACKGROUND;
       return [
+        { kind: 'head', label: 'Rows' },
+        ...(
+          [
+            ['', 'None'],
+            ['label', 'By label'],
+            ['priority', 'By priority'],
+          ] as const
+        ).map(([laneVal, label]) => ({
+          kind: 'item' as const,
+          label,
+          icon: <Rows3 size={15} aria-hidden="true" />,
+          checked: prefs.lane === laneVal,
+          keepOpen: true,
+          onSelect: () =>
+            setPrefs((p) => ({
+              ...p,
+              lane: laneVal,
+              view: laneVal ? 'board' : p.view,
+            })),
+        })),
         { kind: 'head', label: 'Show on cards' },
         ...(
           [
@@ -1515,6 +1601,12 @@ export function NotesKanban({
       return [
         {
           kind: 'item',
+          label: 'Automations',
+          icon: <Zap size={15} aria-hidden="true" />,
+          onSelect: () => setModal('automations'),
+        },
+        {
+          kind: 'item',
           label: `Labels${labels.length ? ` (${labels.length})` : ''}`,
           icon: <Tag size={15} aria-hidden="true" />,
           onSelect: () => setModal('labels'),
@@ -1524,6 +1616,13 @@ export function NotesKanban({
           label: `Archive${archivedCount ? ` (${archivedCount})` : ''}`,
           icon: <Archive size={15} aria-hidden="true" />,
           onSelect: () => setModal('archive'),
+        },
+        { kind: 'rule' },
+        {
+          kind: 'item',
+          label: 'Start from a template',
+          icon: <LayoutTemplate size={15} aria-hidden="true" />,
+          onSelect: () => setModal('templates'),
         },
         { kind: 'rule' },
         {
@@ -1567,6 +1666,7 @@ export function NotesKanban({
     prefs.display,
     prefs.dueFilter,
     prefs.labelFilter,
+    prefs.lane,
     prefs.query,
     selectedIds,
     toggleFocusOnCard,
@@ -1739,6 +1839,14 @@ export function NotesKanban({
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>Week</span>
               </button>
+              <button
+                type="button"
+                aria-pressed={prefs.view === 'table'}
+                onClick={() => setPrefs((p) => ({ ...p, view: 'table' }))}
+              >
+                <Table2 size={15} aria-hidden="true" />
+                <span>Table</span>
+              </button>
             </div>
             <span className={styles.spacer} />
             {activeFocusCard && (
@@ -1778,6 +1886,7 @@ export function NotesKanban({
               ref={displayBtnRef}
               type="button"
               className={styles.barBtn}
+              data-active={Boolean(prefs.lane) || undefined}
               title="Display  V"
               onClick={() => setPopup({ kind: 'display', anchor: anchorBelow(displayBtnRef.current) })}
             >
@@ -1875,6 +1984,132 @@ export function NotesKanban({
           onOpenCard={handleCardClick}
           onCardMenu={isReadOnly ? undefined : handleCardMenu}
         />
+      ) : prefs.view === 'table' ? (
+        <TableView
+          cards={visibleCards}
+          columns={columns}
+          labelsMap={labelsMap}
+          customFields={boardMeta.customFields}
+          selectedIds={selectedIds}
+          hasFinishingCol={hasFinishingCol}
+          phone={phone}
+          isReadOnly={isReadOnly}
+          onOpenCard={handleCardClick}
+          onToggleDone={isReadOnly ? undefined : toggleCardDone}
+          onCardMenu={isReadOnly ? undefined : handleCardMenu}
+        />
+      ) : !phone && prefs.lane ? (
+        <div ref={trackRef} className={styles.lanesTrack}>
+          <div className={styles.lanesStickyHeads}>
+            {columns
+              .filter((c) => !isFolded(c))
+              .map((column, index) => {
+                const hue = columnHue(column, index);
+                const count = visibleCards.filter((c) => c.column === column.id).length;
+                return (
+                  <div
+                    key={column.id}
+                    className={styles.column}
+                    style={hueStyle(hue) as CSSProperties}
+                  >
+                    <header className={styles.columnHeader}>
+                      <i className={styles.hueDot} aria-hidden="true" />
+                      <h3>
+                        <span>{column.label}</span>
+                        {count > 0 && <span className={styles.colCount}>{count}</span>}
+                      </h3>
+                    </header>
+                  </div>
+                );
+              })}
+          </div>
+          {(prefs.lane === 'priority'
+            ? [
+                { key: 'urgent', title: 'Urgent', test: (c: Card) => c.priority === 'urgent' },
+                { key: 'high', title: 'High', test: (c: Card) => c.priority === 'high' },
+                {
+                  key: 'medium',
+                  title: 'Everything else',
+                  test: (c: Card) => c.priority !== 'urgent' && c.priority !== 'high',
+                },
+              ]
+            : [
+                ...labels.map((l) => ({
+                  key: l.id,
+                  title: l.name,
+                  test: (c: Card) => c.labelIds?.[0] === l.id,
+                })),
+                {
+                  key: '',
+                  title: 'No label',
+                  test: (c: Card) => !c.labelIds?.length,
+                },
+              ]
+          )
+            .filter((lane) => visibleCards.some(lane.test))
+            .map((lane) => {
+              const laneCards = visibleCards.filter(lane.test);
+              return (
+                <section key={lane.key || '__none'} className={styles.laneSection} aria-label={lane.title}>
+                  <h3 className={styles.laneTitle}>
+                    <span>{lane.title}</span>
+                    <span className={styles.colCount}>{laneCards.length}</span>
+                  </h3>
+                  <div className={styles.laneCellsRow}>
+                    {columns
+                      .filter((c) => !isFolded(c))
+                      .map((column, colIdx) => {
+                        const hue = columnHue(column, colIdx);
+                        const finished = isFinishingColumn(column);
+                        const cellCards = laneCards.filter((c) => c.column === column.id);
+                        const isTarget =
+                          drop?.column === column.id && drop?.lane === lane.key;
+                        return (
+                          <ul
+                            key={column.id}
+                            className={styles.laneCell}
+                            style={hueStyle(hue) as CSSProperties}
+                            data-column={column.id}
+                            data-lane={lane.key}
+                            data-list=""
+                            data-target={isTarget || undefined}
+                          >
+                            {cellCards.map((card, cardIdx) => (
+                              <Fragment key={card.id}>
+                                {isTarget && drop?.before === String(card.id) && slot}
+                                <KanbanCard
+                                  card={card}
+                                  index={cardIdx}
+                                  open={openCard?.id === card.id}
+                                  selected={selectedIds.has(String(card.id))}
+                                  lifted={Boolean(drop?.ids.includes(String(card.id)))}
+                                  finished={finished}
+                                  focusActive={Boolean(
+                                    host?.focusCardId && String(host.focusCardId) === String(card.id),
+                                  )}
+                                  canTick={!isReadOnly && hasFinishingCol}
+                                  labelsMap={labelsMap}
+                                  customFields={boardMeta.customFields}
+                                  display={prefs.display}
+                                  resolveCoverUrl={host?.resolveAssetUrl}
+                                  onOpen={handleCardClick}
+                                  onToggleDone={isReadOnly ? undefined : toggleCardDone}
+                                  onMenu={isReadOnly ? undefined : handleCardMenu}
+                                  onHover={isReadOnly ? undefined : handleCardHover}
+                                  onPointerDown={isReadOnly ? undefined : startDrag}
+                                  onKeyDown={isReadOnly ? undefined : onCardKeyDown}
+                                />
+                              </Fragment>
+                            ))}
+                            {isTarget && drop?.before === null && slot}
+                          </ul>
+                        );
+                      })}
+                  </div>
+                </section>
+              );
+            })}
+        </div>
       ) : (
       <div
         ref={trackRef}
@@ -2199,6 +2434,54 @@ export function NotesKanban({
       )}
 
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
+
+      {modal === 'automations' && (
+        <AutomationsModal
+          automations={boardMeta.automations ?? {}}
+          columns={columns}
+          onChange={(nextAutos) => {
+            commit(
+              { kanbanBoard: { ...boardRef.current, automations: nextAutos } },
+              'updated automations',
+            );
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      {modal === 'templates' && (
+        <TemplatesModal
+          hasExistingCards={liveCards.length > 0}
+          onApply={(tpl, includeSamples) => {
+            const applied = applyBoardTemplate(
+              tpl,
+              cardsRef.current,
+              boardRef.current.labels ?? [],
+              includeSamples,
+            );
+            commit(
+              {
+                kanbanColumns: applied.columns,
+                kanbanCards: applied.cards,
+                kanbanBoard: {
+                  ...boardRef.current,
+                  labels: applied.labels,
+                  ...(applied.automations
+                    ? { automations: { ...boardRef.current.automations, ...applied.automations } }
+                    : {}),
+                },
+              },
+              `applied ${tpl.name} template`,
+            );
+            setToast({
+              message: `Applied “${tpl.name}”`,
+              action: 'Undo',
+              run: undo,
+            });
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       {openCard && editing && isReadOnly && (
         <CardView
