@@ -11,7 +11,8 @@
 
 .navigation {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   align-items: center;
   height: 100%;
 }

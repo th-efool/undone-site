@@ -30,8 +30,9 @@
 }
 
 @media (max-width: 768px) {
-  /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
-  .home { visibility: visible; min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
+  /* The shell hides its server HTML on phones until the phone screen is known. While it loads both look alike. */
+  .home[role='status'] { visibility: visible; }
+  .home { min-height: 100dvh; margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom))); padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom)); }
   .pageGrid { gap: 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 32px; }
   .leftCol > * + * { margin-top: 14px; }
   .leftCol > section { margin-top: 26px; }

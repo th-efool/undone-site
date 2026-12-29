@@ -22,6 +22,11 @@
       "import": "./dist/kanban.js",
       "default": "./dist/kanban.js"
     },
+    "./feel": {
+      "types": "./dist/feel.d.ts",
+      "import": "./dist/feel.js",
+      "default": "./dist/feel.js"
+    },
     "./index.css": "./dist/index.css"
   },
   "scripts": {

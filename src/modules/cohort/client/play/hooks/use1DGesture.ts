@@ -38,6 +38,8 @@ export function use1DGesture({
 }: GestureOptions) {
   const [dragDeltaX, setDragDeltaX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  /** How fast the last drag was let go, in px per ms. */
+  const [throwSpeed, setThrowSpeed] = useState(0);
   const [isLongPressing, setIsLongPressing] = useState(false);
 
   const startXRef = useRef<number | null>(null);
@@ -185,6 +187,7 @@ const isInteractiveElement = (target: HTMLElement | null): boolean => {
 
       // Handle horizontal swipe completion or snap back
       if (wasHorizontal) {
+        setThrowSpeed(performance.now() - lastTimeRef.current < 60 ? Math.abs(velocity) : 0);
         // Responsive threshold: 60px or 12% width (min 40px) or fling velocity (0.30 px/ms)
         const distanceThreshold = Math.max(40, Math.min(70, containerWidth * 0.12));
         const velocityThreshold = 0.30; // px/ms
@@ -357,6 +360,7 @@ const isInteractiveElement = (target: HTMLElement | null): boolean => {
   return {
     isDragging,
     dragDeltaX,
+    throwSpeed,
     isLongPressing,
     gestureProps: {
       onPointerDown: handlePointerDown,

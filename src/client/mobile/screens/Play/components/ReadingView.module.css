@@ -8,6 +8,12 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* touch-action speaks of the screen, so a page on its side scrolls the other way. */
+.view[data-turned],
+.view[data-turned] .scroll {
+  touch-action: pan-x pinch-zoom;
+}
+
 .view[data-reading-theme='dark'] {
   --r-title: #f5f1ea;
   --r-body: #ebe6dc;
@@ -26,7 +32,7 @@
   position: absolute;
   z-index: 5;
   inset: 0 0 auto;
-  height: calc(18px + env(safe-area-inset-top, 0px));
+  height: calc(18px + var(--st));
   background: linear-gradient(var(--r-bg) 70%, transparent);
   content: '';
 }
@@ -34,7 +40,7 @@
 .progress {
   position: absolute;
   z-index: 21;
-  top: calc(6px + env(safe-area-inset-top, 0px));
+  top: calc(6px + var(--st));
   right: 16px;
   left: 16px;
   height: 3px;
@@ -57,13 +63,13 @@
 
 .scroll {
   height: 100%;
-  padding: calc(84px + env(safe-area-inset-top, 0px)) 24px calc(120px + env(safe-area-inset-bottom, 0px));
+  padding: calc(84px + var(--st)) 24px calc(120px + var(--sb));
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
   scroll-padding: 96px 0 140px;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 130px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 40px));
-  mask-image: linear-gradient(#000 calc(100% - 130px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 40px));
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 130px - var(--sb)), transparent calc(100% - 40px));
+  mask-image: linear-gradient(#000 calc(100% - 130px - var(--sb)), transparent calc(100% - 40px));
 }
 
 .scroll:focus-visible {
@@ -86,35 +92,18 @@
   animation: turnPrev 260ms ease-out both;
 }
 
-/* The article brings its own title; the section line belongs right under it. */
 .column > div {
   display: contents;
   overflow-wrap: break-word;
 }
 
 .column h1 {
-  order: -2;
-  margin: 0;
+  margin: 0 0 20px;
   font-family: var(--font-playfair-display), Georgia, serif;
   font-size: calc(32px * var(--r-scale, 1));
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.12;
-}
-
-.meta {
-  display: flex;
-  order: -1;
-  gap: 0.55em;
-  margin: 12px 0 22px;
-  color: var(--r-muted);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.meta span + span::before {
-  margin-right: 0.55em;
-  content: '\00b7';
 }
 
 .column p[data-block],
@@ -172,7 +161,7 @@
   position: absolute;
   z-index: 20;
   right: 20px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(16px + var(--sb));
   left: 20px;
   display: flex;
   align-items: center;

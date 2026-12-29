@@ -2,11 +2,9 @@
 
 import React from 'react';
 import type { UsePlaybackResult } from '../../hooks/usePlayback';
-import { Tv, Sparkles, Video, BookOpen } from 'lucide-react';
-import { resolveMediaSource } from '../../utils/mediaSource';
-import { extractFitScores } from '../../utils/fitScore';
-import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
-import { readingTitle } from '../ReadingSurface';
+import { Tv } from 'lucide-react';
+import { playMeta } from '../../utils/playMeta';
+import { SourceIcon } from './SourceIcon';
 import styles from './PlayHeader.module.css';
 
 interface PlayHeaderProps {
@@ -15,54 +13,17 @@ interface PlayHeaderProps {
 }
 
 export function PlayHeader({ playback }: PlayHeaderProps) {
-  const { currentIndex, feedItems, lesson, activeItem, goToIndex } = playback;
+  const { currentIndex, feedItems, activeItem, goToIndex } = playback;
   if (!activeItem) return null;
   const isFieldLoading = Boolean(playback.feedLoading);
-
-  // Resolve media source accurately - never label all sources YouTube
-  const mediaSource = resolveMediaSource(activeItem);
-  const cohortProvider = activeItem?.cohortProvider;
-
-  let provider = cohortProvider;
-  if (!provider) {
-    if (mediaSource.isYouTube) provider = 'YouTube';
-    else if (mediaSource.isDirectVideo) provider = 'Video';
-    else if (mediaSource.isReading) provider = 'Reading';
-    else provider = 'Course Media';
-  }
-  const isYouTube = mediaSource.isYouTube;
-  const fitScores = extractFitScores(activeItem);
-
-  // Calculate circular course progress percentage from actually completed chunks
-  // Feed position is NOT course completion; distinguish playback/cursor progress from true completion
-  const totalItemsCount = feedItems.length;
-  const completedCount = feedItems.filter((item) =>
-    playback.isChunkCompleted ? playback.isChunkCompleted(item.chunkId) : false
-  ).length;
-  const courseProgressPercent = totalItemsCount > 0
-    ? Math.min(100, Math.round((completedCount / totalItemsCount) * 100))
-    : 0;
+  const {
+    title: headerTitle, provider, kind, fit: fitScores, chunkInfo, timeRange, episodeCode, episodeLabel, percent: courseProgressPercent,
+  } = playMeta(playback);
 
   // Circular ring SVG constants (r = 18, circumference = 2 * π * 18 ≈ 113.1)
   const radius = 18;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (courseProgressPercent / 100) * circumference;
-
-  // Time range string: chunk-relative "00:00 - 04:00"
-  const isReadingItem = Boolean(activeItem.content) && !mediaSource.isYouTube && !mediaSource.isDirectVideo;
-  const timeRange = isReadingItem
-    ? `${readingMinutes(activeItem.content!.text)} min read`
-    : `${lesson?.startTime || '00:00'} - ${lesson?.endTime || '03:00'}`;
-  const chunkInfo = `${isReadingItem ? 'Section' : 'Chunk'} ${lesson?.currentChunk || 1} of ${lesson?.totalChunks || 1}`;
-  const headerTitle = isReadingItem ? readingTitle(activeItem) : lesson.title;
-
-  // Season and Episode labels (honest metadata - omit unsupported counts rather than inventing them)
-  const currentVideo = lesson?.currentVideo;
-  const totalVideos = lesson?.totalVideos;
-  const seasonNum = lesson?.seasonOrder || 1;
-  const hasEpisode = Boolean(currentVideo && totalVideos && totalVideos > 0);
-  const episodeCode = hasEpisode ? `S${seasonNum}:E${currentVideo}` : `S${seasonNum}`;
-  const episodeLabel = activeItem?.cohortTitle || lesson?.cohortTitle || '';
 
   // Top capsule window (calibrated sliding window of up to 8 capsules to prevent layout overflow)
   const totalCapsules = Math.max(feedItems.length, isFieldLoading ? 4 : 1);
@@ -106,17 +67,7 @@ export function PlayHeader({ playback }: PlayHeaderProps) {
           </h1>
           <div className={styles.subtitleRow}>
             <span className={styles.providerBadge}>
-              {isYouTube ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ color: '#EF4444' }}>
-                  <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/>
-                </svg>
-              ) : mediaSource.isReading ? (
-                <BookOpen size={13} aria-hidden="true" style={{ color: '#A78BFA' }} />
-              ) : mediaSource.isDirectVideo ? (
-                <Video size={13} aria-hidden="true" style={{ color: '#5430FF' }} />
-              ) : (
-                <Sparkles size={13} aria-hidden="true" style={{ color: '#5430FF' }} />
-              )}
+              <SourceIcon kind={kind} />
               <span>{provider}</span>
             </span>
             <span className={styles.dotSeparator}>•</span>

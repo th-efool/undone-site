@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
+import { across, spot, useTurned } from '../utils/frame';
 import { clock } from '../utils/time';
 import styles from './TimelineScrubber.module.css';
 
@@ -20,14 +21,15 @@ const clamp = (percent: number) => Math.min(100, Math.max(0, percent));
 export const TimelineScrubber = React.memo(function TimelineScrubber({
   progress, totalSeconds, disabled = false, onSeek, onSkip,
 }: TimelineScrubberProps) {
+  const turned = useTurned();
   const trackRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const percent = clamp(drag ?? progress);
   const time = clock((percent / 100) * totalSeconds);
 
-  const percentAt = (clientX: number) => {
-    const rect = trackRef.current!.getBoundingClientRect();
-    return rect.width ? clamp(((clientX - rect.left) / rect.width) * 100) : 0;
+  const percentAt = (event: React.PointerEvent) => {
+    const { left, width } = across(turned, trackRef.current!);
+    return width ? clamp(((spot(turned, event).x - left) / width) * 100) : 0;
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -48,10 +50,7 @@ export const TimelineScrubber = React.memo(function TimelineScrubber({
 
   return (
     <div className={styles.timeline}>
-      <div className={styles.times}>
-        <span>{time}</span>
-        <span>{clock(totalSeconds)}</span>
-      </div>
+      <span>{time}</span>
       <div
         ref={trackRef}
         className={`${styles.hitArea} ${drag !== null ? styles.dragging : ''}`}
@@ -68,12 +67,12 @@ export const TimelineScrubber = React.memo(function TimelineScrubber({
           if (disabled || e.button !== 0) return;
           try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* pointer already released */ }
           triggerHaptic('light');
-          setDrag(percentAt(e.clientX));
+          setDrag(percentAt(e));
         }}
-        onPointerMove={(e) => { if (drag !== null) setDrag(percentAt(e.clientX)); }}
+        onPointerMove={(e) => { if (drag !== null) setDrag(percentAt(e)); }}
         onPointerUp={(e) => {
           if (drag === null) return;
-          onSeek(percentAt(e.clientX));
+          onSeek(percentAt(e));
           setDrag(null);
         }}
         onPointerCancel={() => setDrag(null)}
@@ -85,6 +84,7 @@ export const TimelineScrubber = React.memo(function TimelineScrubber({
           </div>
         </div>
       </div>
+      <span>{clock(totalSeconds)}</span>
     </div>
   );
 });

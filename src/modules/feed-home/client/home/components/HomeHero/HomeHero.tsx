@@ -7,7 +7,7 @@ import styles from './HomeHero.module.css';
 
 const emptySubscribe = () => () => {};
 
-function getGreeting() {
+export function greetingNow() {
   const hour = new Date().getHours();
   if (hour < 5 || hour >= 17) return 'Good evening';
   return hour < 12 ? 'Good morning' : 'Good afternoon';
@@ -15,7 +15,7 @@ function getGreeting() {
 
 export function HomeHero({ userName, onCustomise }: { userName?: string; onCustomise?: () => void }) {
   // The server does not know the learner's local time, so the greeting settles after hydration.
-  const greeting = useSyncExternalStore(emptySubscribe, getGreeting, () => 'Hello');
+  const greeting = useSyncExternalStore(emptySubscribe, greetingNow, () => 'Hello');
   const firstName = userName?.trim().split(/\s+/)[0];
 
   return (

@@ -1,0 +1,90 @@
+.shade {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  background: rgb(8 20 61 / calc(50% * (1 - var(--gone, 0))));
+  animation: fade 0.2s ease;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 1101;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  max-width: 600px;
+  max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px));
+  margin: 0 auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: 28px 28px 0 0;
+  background: #fbf7f0;
+  color: #08143d;
+  font: 500 16px/1.4 var(--font-manrope-next), system-ui, sans-serif;
+  outline: none;
+  scrollbar-width: none;
+  transform: translateY(var(--pull, 0));
+  transition: transform 0.36s cubic-bezier(0.2, 1.1, 0.35, 1);
+  animation: up 0.4s cubic-bezier(0.2, 1.05, 0.35, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Colour below the sheet, for when it comes up a little too far. */
+.sheet::after {
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 -60px;
+  height: 60px;
+  background: #fbf7f0;
+  content: '';
+}
+
+.sheet[data-tall] { min-height: 66dvh; }
+.sheet[data-pulling] { transition: none; }
+
+.head {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 10px 8px 20px;
+  background: linear-gradient(#fbf7f0 80%, transparent);
+}
+
+.head::before {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 5px;
+  background: rgb(8 20 61 / 18%);
+  content: '';
+}
+
+.sheet .title {
+  margin: 0;
+  color: inherit;
+  font: 600 25px/1.2 var(--font-playfair-display), Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: inherit;
+}
+
+.close:focus-visible { outline: 2px solid #1f2a8f; outline-offset: -3px; }
+
+.body { padding: 0 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .shade, .sheet { animation: none; transition: none; } }

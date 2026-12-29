@@ -1,0 +1,147 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom)));
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 84px);
+  background: #fbf7f0;
+  color: #08143d;
+  font-family: var(--font-manrope-next), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.top h1 {
+  margin: 0;
+  color: inherit;
+  font: 600 27px/1.15 var(--font-playfair-display), Georgia, serif;
+  letter-spacing: -0.015em;
+}
+
+.top h1 em { color: #1f2a8f; }
+.top p { min-height: 20px; margin: 2px 0 0; color: #5a6079; font-size: 14px; font-weight: 600; line-height: 20px; }
+
+.go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding-left: 4px;
+  border-radius: 50%;
+  background: var(--on);
+  color: var(--paper); /* both from the paper card */
+  transition: transform 180ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.go:active { transform: scale(0.88); }
+
+/* The whole picture, on a soft copy of itself where it is not as wide as the card. */
+.whole { object-fit: contain; }
+.behind { object-fit: cover; filter: blur(22px); opacity: 0.45; transform: scale(1.2); }
+
+.nothing {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 20px;
+  border-radius: 28px;
+  background: #1f2a8f;
+  color: #ffffff;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+
+.nothing strong { display: block; margin-bottom: 4px; font: 600 25px/1.15 var(--font-playfair-display), Georgia, serif; }
+
+/* One row that slides, right up to the edges of the screen. */
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -18px;
+  padding: 0 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  transition: transform 180ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.chips button:active { transform: scale(0.93); }
+
+/* The hill and the board lie next to each other: a flick goes from one to the other. */
+.progress { margin: 0 -18px; }
+
+.progress > div {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 18px;
+  overflow-x: auto;
+  scroll-padding: 0 18px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.progress > div > * {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100% - 22px);
+  min-height: 400px;
+  scroll-snap-align: start;
+}
+
+/* The sheet already says it. */
+.titled > section > h2,
+.titled > section > header h2 { display: none; }
+
+.ask {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+  left: 0;
+  padding: 18px 18px 12px;
+  background: linear-gradient(transparent, #fbf7f0 62%);
+  pointer-events: none;
+}
+
+.ask button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 52px;
+  padding: 0 7px 0 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 6px 22px rgb(8 20 61 / 13%);
+  color: #5a6079;
+  font-size: 16px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+
+.ask span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #1f2a8f; color: #ffffff; }
+
+.page a:focus-visible,
+.page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
