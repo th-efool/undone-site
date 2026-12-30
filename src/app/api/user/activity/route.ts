@@ -16,7 +16,7 @@ const activityEventSchema = z.object({
     .record(z.string(), z.unknown())
     .refine((val) => JSON.stringify(val).length <= MAX_METADATA_BYTES, 'Metadata too large')
     .optional(),
-  timestamp: z.union([z.number().finite(), z.string().max(64)]).optional(),
+  timestamp: z.number().finite().optional(),
 });
 
 const batchSchema = z.object({
@@ -54,9 +54,25 @@ export async function POST(req: Request) {
 
     // Handle batch events format
     if ('events' in body && (body as { events?: unknown }).events !== undefined) {
+      const rawEvents = (body as { events?: unknown }).events;
+      if (!Array.isArray(rawEvents) || rawEvents.length === 0) {
+        return NextResponse.json(
+          { error: 'events field must be a non-empty array' },
+          { status: 400 }
+        );
+      }
+      if (rawEvents.length > MAX_EVENTS_PER_REQUEST) {
+        return NextResponse.json(
+          { error: `events field must contain at most ${MAX_EVENTS_PER_REQUEST} items` },
+          { status: 400 }
+        );
+      }
       const parsedBatch = batchSchema.safeParse(body);
       if (!parsedBatch.success) {
-        return NextResponse.json({ error: 'Invalid activity events payload' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Each event is missing required eventType or entityId string or exceeds size limits' },
+          { status: 400 }
+        );
       }
 
       for (const ev of parsedBatch.data.events) {

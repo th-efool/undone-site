@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { bytesOf } from '@/src/app/api/notes/shared/respond';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { countTry } from '@/src/server/infrastructure/rateLimit';
@@ -54,9 +55,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let asset;
   try {
-    const body = (await req.json()) as { asset?: unknown };
+    const rawBytes = await bytesOf(req, 10 * 1024 * 1024);
+    const body = JSON.parse(rawBytes.toString('utf8')) as { asset?: unknown };
     asset = validateAssetRecord(body?.asset, { isChunked: true });
   } catch (err) {
+    if (err instanceof Error && err.message.includes('too large')) {
+      return NextResponse.json({ ok: false, error: 'Asset payload too large' }, { status: 413 });
+    }
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Invalid asset' },
       { status: 400 },

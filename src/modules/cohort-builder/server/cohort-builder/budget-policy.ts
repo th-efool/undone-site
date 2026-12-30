@@ -1,6 +1,7 @@
 import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
+import { getTierLimits, type EffectiveTier } from '@/src/shared/entitlements';
 
 export class UserBudgetExceededError extends Error {
   readonly code = 'BUDGET_EXHAUSTED';
@@ -278,19 +279,47 @@ export async function reserveModelTurnBudgetSql(
   const hour = Math.floor(nowMs / 3_600_000);
   const userBudgetHourKey = `user:${params.userId}:model_turn:${hour}`;
   const expiresAt = new Date((hour + 2) * 3_600_000);
-  // Enforce the user's plan-tier turn limit on durable background jobs as well.
-  let tierTurns: number | undefined;
-  if (params.limit === undefined) {
+  // Look up the user's tier limit using the SAME sql handle (never a second global pool connection, avoiding deadlocks).
+  let limit = params.limit;
+  if (limit === undefined) {
+    let tierTurns = 0;
+    let userRow: { email?: string | null; tier?: string | null; status?: string | null } | undefined;
+    let missingUsersTable = false;
     try {
-      const ent = await resolveEntitlementsForUserId(params.userId);
-      tierTurns = ent.limits.aiTurnsPerHour;
-    } catch {
-      // Fall back to the global hourly cap if entitlement lookup fails outside the transaction.
+      const entRows = await sql.query(
+        `SELECT u.email, s.tier, s.status
+         FROM "users" u
+         LEFT JOIN "subscriptions" s ON s."userId" = u.id
+         WHERE u.id = $1
+         LIMIT 1`,
+        [params.userId],
+      );
+      userRow = (entRows as { rows?: Array<{ email?: string | null; tier?: string | null; status?: string | null }> })?.rows?.[0];
+    } catch (err: unknown) {
+      const pgCode = (err as { code?: string })?.code;
+      if (process.env.NODE_ENV === 'test' && pgCode === '42P01') {
+        missingUsersTable = true;
+      } else {
+        throw err;
+      }
     }
+    if (userRow?.email) {
+      if (!['guest@undone.com', 'guest@sidequesthq.com'].includes(userRow.email.toLowerCase())) {
+        const status = String(userRow.status ?? '').toUpperCase();
+        const isActiveSub = status === 'ACTIVE' || status === 'TRIALING';
+        const rawTier = isActiveSub ? String(userRow.tier ?? 'FREE').toUpperCase() : 'FREE';
+        const effectiveTier: EffectiveTier =
+          rawTier === 'ELITE_PLUS' || rawTier === 'ELITE' || rawTier === 'PRO_PLUS' || rawTier === 'PRO'
+            ? rawTier
+            : 'FREE';
+        tierTurns = getTierLimits(effectiveTier).aiTurnsPerHour;
+      }
+    } else if (process.env.NODE_ENV === 'test' && (missingUsersTable || !userRow)) {
+      // Isolated PGlite tests do not seed the Prisma users table.
+      tierTurns = hourlyUserModelTurns();
+    }
+    limit = Math.min(hourlyUserModelTurns(), Math.max(0, tierTurns));
   }
-  const limit =
-    params.limit ??
-    (tierTurns !== undefined ? Math.min(hourlyUserModelTurns(), Math.max(0, tierTurns)) : hourlyUserModelTurns());
   if (limit <= 0) {
     throw new UserBudgetExceededError('Sign in with your own account to use AI generation.');
   }

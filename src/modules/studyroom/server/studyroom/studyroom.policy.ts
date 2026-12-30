@@ -1,6 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
 import 'server-only';
-import { timingSafeEqual } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
@@ -538,6 +537,8 @@ export const studyroomPolicy = {
   },
 };
 
+import { safeSecretEqual } from '@/src/server/infrastructure/auth/safeEqual';
+
 export interface RoomAccessOptions {
   /** Invite code presented with the request (PRIVATE rooms). */
   inviteCode?: string | null;
@@ -545,9 +546,7 @@ export interface RoomAccessOptions {
 
 export function inviteCodeMatches(room: Pick<RoomEntity, 'inviteCode'>, inviteCode?: string | null): boolean {
   if (!inviteCode || !room.inviteCode) return false;
-  const a = Buffer.from(inviteCode);
-  const b = Buffer.from(room.inviteCode);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return safeSecretEqual(inviteCode, room.inviteCode);
 }
 
 /** Owner, delegated controller, cohort governor, durable admission, or a matching invite code. */

@@ -101,7 +101,7 @@ export class VectorScoringService {
       });
 
       const safeTitle = String(metadata?.title || 'Unknown Lesson').replace(/</g, '&lt;').slice(0, 300);
-      const safeTranscript = cleanedText.slice(0, 24000).replace(/<\/transcript>/gi, '');
+      const safeTranscript = cleanedText.slice(0, 24000).replace(/</g, '&lt;');
 
       const prompt = `Analyze this transcript segment and output a 12D Pedagogical Vector and linearity classification.
 

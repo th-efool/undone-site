@@ -20,9 +20,9 @@ const WorkflowInputSchema = z.object({
         chunkId: z.string().min(1).max(160),
         text: z.string().min(1).max(100_000),
         title: z.string().max(300).optional(),
-        startSeconds: z.number().finite().min(0).optional(),
-        endSeconds: z.number().finite().min(0).optional(),
-        duration: z.number().finite().min(0).optional(),
+        startSeconds: z.number().finite().min(0).max(86_400).optional(),
+        endSeconds: z.number().finite().min(0).max(86_400).optional(),
+        duration: z.number().finite().min(0).max(86_400).optional(),
       }),
     )
     .max(500),
@@ -55,20 +55,26 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   let size = 0;
   let aborted = false;
   const chunks: Buffer[] = [];
+  req.on('error', () => {
+    aborted = true;
+  });
   req.on('data', (chunk: Buffer) => {
     if (aborted) return;
     size += chunk.length;
     if (size > MAX_BODY_BYTES) {
       aborted = true;
-      res.writeHead(413, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Payload too large' }));
-      req.destroy();
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
+        res.end(JSON.stringify({ error: 'Payload too large' }), () => req.destroy());
+      } else {
+        req.destroy();
+      }
       return;
     }
     chunks.push(chunk);
   });
   req.on('end', async () => {
-    if (aborted) return;
+    if (aborted || res.writableEnded || res.destroyed) return;
     try {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let parsedJson: unknown;
@@ -91,12 +97,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       console.log('[Worker] Starting workflow for cohort:', input.cohortId);
       const result = await runCohortVectorizationWorkflow(input);
       console.log('[Worker] Done:', input.cohortId, 'chunks:', result.chunksProcessed);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(result));
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      }
     } catch (err: unknown) {
       console.error('[Worker] Failed:', err instanceof Error ? err.message : String(err));
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Workflow execution failed' }));
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Workflow execution failed' }));
+      }
     }
   });
 }
@@ -108,6 +118,9 @@ async function main() {
   await connectToMongoDB();
   console.log('[Worker] MongoDB connected');
   const server = http.createServer(handleRequest);
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
   server.listen(PORT, WORKER_HOST, () => {
     console.log(`[Worker] Listening on ${WORKER_HOST}:${PORT}`);
   });

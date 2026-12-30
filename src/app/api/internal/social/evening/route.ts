@@ -1,5 +1,5 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { safeSecretEqual } from '@/src/server/infrastructure/auth/safeEqual';
 import { remindEverybody } from '@/src/modules/social/server/evening';
 import { roomGovernanceService } from '@/src/modules/studyroom/server/studyroom/room-governance.service';
 
@@ -8,9 +8,9 @@ export const maxDuration = 60;
 
 /** Called by the daily cron in vercel.json, which sends CRON_SECRET by itself. */
 export async function GET(request: Request) {
-  const given = Buffer.from(request.headers.get('authorization') ?? '');
-  const wanted = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`);
-  if (!process.env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted)) {
+  const secret = process.env.CRON_SECRET;
+  const authHeader = request.headers.get('authorization');
+  if (!secret || !safeSecretEqual(authHeader, `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   // The one daily job there is also closes rooms that were left and that nobody took over.

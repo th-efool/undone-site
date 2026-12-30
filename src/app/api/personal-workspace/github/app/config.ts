@@ -216,11 +216,16 @@ export function getAppOAuthRedirectUri(req: NextRequest, preferredPath?: string)
     return process.env.GITHUB_APP_OAUTH_REDIRECT_URI.trim();
   }
   const rawProto = req.headers.get('x-forwarded-proto');
-  let proto = rawProto ? rawProto.split(',')[0].trim() : req.nextUrl.protocol.replace(':', '');
+  const candidateProto = rawProto ? rawProto.split(',')[0].trim().toLowerCase() : req.nextUrl.protocol.replace(':', '').toLowerCase();
+  let proto = candidateProto === 'http' || candidateProto === 'https' ? candidateProto : 'https';
   const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || req.nextUrl.host;
   const host = rawHost ? rawHost.split(',')[0].trim() : 'localhost:3000';
 
-  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const isLocal =
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:');
   if (process.env.NODE_ENV === 'production' && !isLocal) {
     proto = 'https';
   }
@@ -446,8 +451,9 @@ export async function getInstallationToken(
   only?: { repoFullName: string; write: boolean },
 ): Promise<{ token: string; expiresAt: string } | null> {
   if (!/^\d+$/.test(installationId)) return null;
-  const repoName = only?.repoFullName.split('/')[1];
-  if (only && (!repoName || repoName.includes('/'))) return null;
+  const parts = only?.repoFullName.split('/');
+  const repoName = parts && parts.length === 2 && parts[0] && parts[1] ? parts[1] : null;
+  if (only && !repoName) return null;
   const cacheKey = only ? `${installationId}:${only.repoFullName}:${only.write ? 'write' : 'read'}` : installationId;
   const cached = installationTokenCache.get(cacheKey);
   if (!forceRefresh && cached && cached.expiresAt > Date.now() + 5 * 60 * 1000) {
@@ -593,7 +599,7 @@ function safeJsonForScript(value: unknown): string {
 function safeHttpsUrl(value: string): string {
   try {
     const parsed = new URL(value);
-    if (parsed.protocol === 'https:') return parsed.toString();
+    if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') return parsed.toString();
   } catch {
     // Fall through to safe fallback
   }

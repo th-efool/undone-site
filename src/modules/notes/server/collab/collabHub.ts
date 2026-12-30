@@ -43,6 +43,8 @@ function getOrCreateRoom(shareId: string): CollabRoom {
   return created;
 }
 
+const MAX_LISTENERS_PER_ROOM = 50;
+
 export const collabHub = {
   publish(shareId: string, envelope: CollabEnvelope): CollabRoomEvent {
     const room = getOrCreateRoom(shareId);
@@ -88,8 +90,11 @@ export const collabHub = {
     };
   },
 
-  subscribe(shareId: string, listener: (event: CollabRoomEvent) => void): () => void {
+  subscribe(shareId: string, listener: (event: CollabRoomEvent) => void): (() => void) | null {
     const room = getOrCreateRoom(shareId);
+    if (room.listeners.size >= MAX_LISTENERS_PER_ROOM) {
+      return null;
+    }
     room.listeners.add(listener);
     return () => {
       room.listeners.delete(listener);

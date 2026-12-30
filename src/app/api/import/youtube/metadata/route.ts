@@ -165,6 +165,7 @@ export async function GET(request: NextRequest) {
                   (v: { videoId?: string; title: string }): v is { videoId: string; title: string } =>
                     Boolean(
                       v.videoId &&
+                        /^[A-Za-z0-9_-]{11}$/.test(v.videoId) &&
                         v.title &&
                         !v.title.includes('Private video') &&
                         !v.title.includes('Deleted video') &&

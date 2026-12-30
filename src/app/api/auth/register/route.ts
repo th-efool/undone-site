@@ -23,9 +23,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 8 || password.length > MAX_PASSWORD_LENGTH) {
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return NextResponse.json(
-        { error: `Password must be between 8 and ${MAX_PASSWORD_LENGTH} characters long.` },
+        { error: 'Password must be at least 8 characters long.' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return NextResponse.json(
+        { error: `Password must be at most ${MAX_PASSWORD_LENGTH} characters long.` },
         { status: 400 }
       );
     }

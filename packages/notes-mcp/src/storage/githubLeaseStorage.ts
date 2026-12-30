@@ -114,9 +114,9 @@ export class GitHubFiles implements RepoFiles {
       got.set(sha, text);
       keep(`${repo}:${sha}`, text);
     };
-    if (missing.length > 4) {
+  const validMissing = missing.filter((sha) => /^[0-9a-f]{40}$/i.test(sha));
+    if (validMissing.length > 4) {
       const [owner, name] = repo.split('/');
-      const validMissing = missing.filter((sha) => /^[0-9a-f]{40}$/i.test(sha));
       const groups = Array.from({ length: Math.ceil(validMissing.length / 60) }, (_, n) => validMissing.slice(n * 60, n * 60 + 60));
       await inTurns(groups, 3, async (group) => {
         const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${group.map((sha, n) => `b${n}:object(oid:"${sha}"){...on Blob{text isTruncated}}`).join('')}}}`;
@@ -130,7 +130,7 @@ export class GitHubFiles implements RepoFiles {
         });
       });
     }
-    await inTurns(missing.filter((sha) => !got.has(sha)), 8, async (sha) => {
+    await inTurns(validMissing.filter((sha) => !got.has(sha)), 8, async (sha) => {
       const { content } = await this.call<{ content: string }>(`{repo}/git/blobs/${sha}`);
       take(sha, Buffer.from(content, 'base64').toString('utf8'));
     });

@@ -106,10 +106,11 @@ export async function GET(req: NextRequest) {
         : idObj?.videoId;
 
       if (!rawId || typeof rawId !== 'string') continue;
+      if (isPlaylist ? !/^[A-Za-z0-9_-]{10,64}$/.test(rawId) : !/^[A-Za-z0-9_-]{11}$/.test(rawId)) continue;
 
       const url = isPlaylist
-        ? `https://www.youtube.com/playlist?list=${rawId}`
-        : `https://www.youtube.com/watch?v=${rawId}`;
+        ? `https://www.youtube.com/playlist?list=${encodeURIComponent(rawId)}`
+        : `https://www.youtube.com/watch?v=${encodeURIComponent(rawId)}`;
 
       if (seenUrls.has(url)) continue;
 

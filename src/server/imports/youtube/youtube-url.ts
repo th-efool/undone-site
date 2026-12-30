@@ -3,6 +3,11 @@ import { createYoutubeImportError, type YoutubeImportError } from './youtube-err
 const PLAYLIST_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
+function isYouTubeHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com';
+}
+
 export function extractPlaylistId(input?: string | null): string {
   const trimmed = input?.trim() || '';
   if (!trimmed) {
@@ -34,13 +39,14 @@ export function extractVideoId(input?: string | null): string | null {
 
   try {
     const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
     const vParam = parsed.searchParams.get('v')?.trim();
-    if (vParam && VIDEO_ID_RE.test(vParam)) return vParam;
-    if (parsed.hostname?.includes('youtu.be')) {
+    if (isYouTubeHost(host) && vParam && VIDEO_ID_RE.test(vParam)) return vParam;
+    if (host === 'youtu.be' || host === 'www.youtu.be') {
       const seg = parsed.pathname?.slice(1).split('/')[0]?.split('?')[0]?.trim();
       if (seg && VIDEO_ID_RE.test(seg)) return seg;
     }
-    if (parsed.pathname?.startsWith('/shorts/')) {
+    if (isYouTubeHost(host) && parsed.pathname?.startsWith('/shorts/')) {
       const seg = parsed.pathname.slice('/shorts/'.length).split('/')[0]?.split('?')[0]?.trim();
       if (seg && VIDEO_ID_RE.test(seg)) return seg;
     }

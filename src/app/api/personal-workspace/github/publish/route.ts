@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { bytesOf } from '@/src/app/api/notes/shared/respond';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import {
   GitHubGitDataClient,
@@ -103,8 +104,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let body: PublishRequestBody;
   try {
-    body = (await req.json()) as PublishRequestBody;
-  } catch {
+    const rawBytes = await bytesOf(req, MAX_PUBLICATION_GROUP_BYTES);
+    body = JSON.parse(rawBytes.toString('utf8')) as PublishRequestBody;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('too large')) {
+      return NextResponse.json({ error: 'Publish request body is too large' }, { status: 413 });
+    }
     return NextResponse.json(
       { error: 'Invalid JSON request body' },
       { status: 400 }
@@ -125,11 +130,30 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const SAFE_RECORD_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+  const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']);
   const notebooks = body.state.notebooks || [];
   const notes = body.state.notes || [];
   const assets = body.state.assets || [];
+  for (const nb of notebooks) {
+    if (!nb || typeof nb.id !== 'string' || !SAFE_RECORD_ID_RE.test(nb.id)) {
+      return NextResponse.json({ error: 'Invalid notebook identifier' }, { status: 400 });
+    }
+  }
+  for (const note of notes) {
+    if (!note || typeof note.id !== 'string' || !SAFE_RECORD_ID_RE.test(note.id)) {
+      return NextResponse.json({ error: 'Invalid note identifier' }, { status: 400 });
+    }
+  }
   const assetRefs = (body.assetRefs || []).filter(
-    (ref) => ref && typeof ref.id === 'string' && /^[0-9a-f]{64}$/.test(ref.hash) && /^[0-9a-f]{40}$/.test(ref.gitSha),
+    (ref) =>
+      ref &&
+      typeof ref.id === 'string' &&
+      SAFE_RECORD_ID_RE.test(ref.id) &&
+      typeof ref.mimeType === 'string' &&
+      ALLOWED_MIME_TYPES.has(ref.mimeType) &&
+      /^[0-9a-f]{64}$/.test(ref.hash) &&
+      /^[0-9a-f]{40}$/.test(ref.gitSha),
   );
   try {
     let assetBytes = 0;

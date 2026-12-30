@@ -140,7 +140,7 @@ export class VercelMaterialObservation implements MaterialObservation {
     let correction: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       callerSignal.throwIfAborted();
-      const signal = AbortSignal.any([callerSignal, AbortSignal.timeout(120_000)]);
+      const signal = AbortSignal.any([callerSignal, AbortSignal.timeout(8_000)]);
       signal.throwIfAborted();
       devLogger.info('VideoObservation', `Calling model (${this.model.modelId}) for video ${video.videoId} "${video.title}" (attempt ${attempt + 1}/2, duration: ${video.durationSeconds}s)`);
       // Reservation errors retain their original lease/budget meaning for the durable worker.

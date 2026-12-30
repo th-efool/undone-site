@@ -7,11 +7,22 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_PREVIEW_BYTES = 512 * 1024; // 512 KB
-const BLOCK_TAGS = new Set(['script', 'style', 'noscript', 'svg']);
+const BLOCK_TAGS = new Set(['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'math', 'object', 'embed', 'noframes', 'noembed']);
+const SELF_CLOSING_BLOCKS = new Set(['svg', 'embed']);
 
-/** Linear-time stripper for non-content blocks to prevent ReDoS on unclosed opening tags. */
+/** ASCII-only lowercasing preserving 1:1 code-unit length so slice indices never desync on Unicode chars like 'İ'. */
+function toAsciiLower(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    out += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : input[i];
+  }
+  return out;
+}
+
+/** Linear-time stripper for non-content blocks with exact length-preserving matching. */
 function stripNonContentBlocks(html: string): string {
-  const lower = html.toLowerCase();
+  const lower = toAsciiLower(html);
   const out: string[] = [];
   let i = 0;
   while (i < html.length) {
@@ -21,6 +32,11 @@ function stripNonContentBlocks(html: string): string {
       break;
     }
     out.push(html.slice(i, lt));
+    if (lower.startsWith('<!--', lt)) {
+      const commentEnd = lower.indexOf('-->', lt + 4);
+      i = commentEnd === -1 ? html.length : commentEnd + 3;
+      continue;
+    }
     let j = lt + 1;
     while (j < lower.length) {
       const ch = lower.charCodeAt(j);
@@ -32,7 +48,7 @@ function stripNonContentBlocks(html: string): string {
     if (BLOCK_TAGS.has(tag) && (nextCh === '>' || nextCh === '/' || /\s/.test(nextCh))) {
       const openEnd = lower.indexOf('>', j);
       if (openEnd === -1) break;
-      if (lower[openEnd - 1] === '/') {
+      if (SELF_CLOSING_BLOCKS.has(tag) && lower[openEnd - 1] === '/') {
         i = openEnd + 1;
         continue;
       }
@@ -40,7 +56,7 @@ function stripNonContentBlocks(html: string): string {
       let closePos = lower.indexOf(closeMarker, openEnd + 1);
       while (closePos !== -1) {
         const afterClose = lower[closePos + closeMarker.length] ?? '';
-        if (afterClose === '>' || /\s/.test(afterClose)) {
+        if (afterClose === '>' || afterClose === '/' || /\s/.test(afterClose)) {
           const closeEnd = lower.indexOf('>', closePos + closeMarker.length);
           i = closeEnd === -1 ? html.length : closeEnd + 1;
           break;
@@ -54,6 +70,21 @@ function stripNonContentBlocks(html: string): string {
     }
   }
   return out.join('');
+}
+
+/** Linear-time `<title>` extractor (avoids quadratic regex backtracking on unclosed tags). */
+function extractTitleLinear(html: string, fallback: string): string {
+  const lower = toAsciiLower(html);
+  const start = lower.indexOf('<title');
+  if (start === -1) return fallback;
+  const after = lower[start + 6] ?? '';
+  if (after !== '>' && !/\s/.test(after)) return fallback;
+  const openEnd = lower.indexOf('>', start + 6);
+  if (openEnd === -1) return fallback;
+  const close = lower.indexOf('</title', openEnd + 1);
+  if (close === -1) return fallback;
+  const inner = html.slice(openEnd + 1, close).replace(/[\r\n\t]+/g, ' ').trim();
+  return inner ? inner.slice(0, 300) : fallback;
 }
 
 export async function GET(request: NextRequest) {
@@ -90,20 +121,20 @@ export async function GET(request: NextRequest) {
       let totalBytes = 0;
 
       for await (const chunk of webRes.bytes) {
-        chunks.push(Buffer.from(chunk));
-        totalBytes += chunk.byteLength;
+        const buf = Buffer.from(chunk);
+        const remaining = MAX_PREVIEW_BYTES - totalBytes;
+        if (remaining <= 0) break;
+        const slice = buf.byteLength > remaining ? buf.subarray(0, remaining) : buf;
+        chunks.push(slice);
+        totalBytes += slice.byteLength;
         if (totalBytes >= MAX_PREVIEW_BYTES) break;
       }
 
       // Strip heavy non-content blocks in linear time so unclosed tags cannot stall the event loop.
       const rawHtml = stripNonContentBlocks(Buffer.concat(chunks).toString('utf8'));
 
-      // Extract title from HTML tag if present
-      let title = targetUrl.hostname;
-      const titleMatch = rawHtml.match(/<title[^>]*>([^<]+)<\/title>/i);
-      if (titleMatch?.[1]) {
-        title = titleMatch[1].replace(/[\r\n\t]+/g, ' ').trim();
-      }
+      // Extract title linearly so repeated unclosed `<title` tags cannot trigger ReDoS.
+      const title = extractTitleLinear(rawHtml, targetUrl.hostname);
 
       const mediaType = webRes.mediaType || 'text/html';
 

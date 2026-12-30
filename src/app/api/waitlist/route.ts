@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { addressOf } from '@/src/server/infrastructure/rateLimit';
 import { join, mayJoin } from '@/src/modules/landing/server/waitlist';
 import { readSignup } from '@/src/modules/landing/shared/waitlist';
 
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
   const signup = readSignup(body);
   if (!signup) return NextResponse.json({ error: 'Check your email and number.' }, { status: 400 });
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+    const ip = addressOf(req) ?? 'unknown';
     if (!(await mayJoin(ip))) return NextResponse.json({ error: 'Too many tries from here. Give it an hour.' }, { status: 429 });
     await join(signup);
     return NextResponse.json({ ok: true });

@@ -3,6 +3,7 @@ import { findPieces, pieceKey } from '@/src/modules/cohort/server/progress/piece
 import { clampWatched, watchedFields, withinTime } from '@/src/modules/cohort/server/progress/watched';
 import type { DayStep, Ended } from '@/src/modules/social/shared/contracts';
 import { NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { recordLearning } from '@/src/modules/social/server/activity';
@@ -91,6 +92,9 @@ const batchPayloadSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const session = await auth();
     const userId = session?.user?.id;
 
