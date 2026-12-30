@@ -32,7 +32,7 @@ export function PeopleWidget({ participants, viewer, now, roomSlug, roomRevision
   const can = viewer.capabilities;
   return (
     <Widget
-      title={participants.length === 1 ? 'Just you so far' : `${participants.length} people here`} onClose={onClose}
+      id="people" title={participants.length === 1 ? 'Just you so far' : `${participants.length} people here`} onClose={onClose}
       footer={onInvite && (
         <button type="button" className={styles.invite} onClick={onInvite}><UserPlus size={16} strokeWidth={1.9} aria-hidden="true" />Copy invite link</button>
       )}

@@ -28,7 +28,7 @@
   cursor: default;
 }
 
-.list {
+.task {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -37,24 +37,73 @@
   list-style: none;
 }
 
-.list li {
+/* It keeps its looks while it is carried, away from the list. */
+.task {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #f6f5f2;
+  font-size: 14px;
+  list-style: none;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+.row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 42px;
   padding: 0 6px 0 10px;
-  border-radius: 12px;
 }
 
-.list li:hover {
+.task[data-side] .row {
+  border-radius: 12px;
+  background: #24252d;
+}
+
+/* What letting go does, under the row. */
+.under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(246, 245, 242, 0.7);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+}
+
+.under[data-for='left'] {
+  justify-content: flex-end;
+}
+
+.task[data-side='right'] [data-for='right'],
+.task[data-side='left'] [data-for='left'] {
+  opacity: 1;
+}
+
+.task[data-far] .under {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.task.task[aria-hidden='true'] {
+  background: #2a2b34;
+}
+
+.task:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-.list li[data-on] {
+.task[data-on] {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.list button {
+.task button {
   border: 0;
   background: none;
   color: inherit;
@@ -62,7 +111,7 @@
   cursor: pointer;
 }
 
-.list .check {
+.task .check {
   display: grid;
   flex: none;
   place-items: center;
@@ -73,13 +122,13 @@
   border-radius: 7px;
 }
 
-.list .check[aria-checked='true'] {
+.task .check[aria-checked='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
 }
 
-.list .title {
+.task .title {
   flex: 1;
   min-width: 0;
   padding: 10px 4px;
@@ -87,7 +136,7 @@
   overflow-wrap: anywhere;
 }
 
-.list li[data-done] .title {
+.task[data-done] .title {
   color: rgba(246, 245, 242, 0.5);
   text-decoration: line-through;
   cursor: default;
@@ -102,7 +151,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.list .remove {
+.task .remove {
   display: grid;
   flex: none;
   place-items: center;
@@ -113,8 +162,8 @@
   opacity: 0;
 }
 
-.list li:hover .remove,
-.list .remove:focus-visible {
+.task:hover .remove,
+.task .remove:focus-visible {
   opacity: 1;
 }
 
@@ -129,7 +178,7 @@
 }
 
 @media (hover: none) {
-  .list .remove {
+  .task .remove {
     width: 40px;
     height: 40px;
     opacity: 1;

@@ -1,5 +1,5 @@
 /* A window in the night: lit when somebody is in. */
-.card { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.card { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; user-select: none; }
 
 .art {
   position: relative;

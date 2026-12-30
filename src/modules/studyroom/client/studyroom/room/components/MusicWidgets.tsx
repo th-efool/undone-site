@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AudioLines, CloudLightning, CloudRain, Coffee, Flame, Plus, Trees, Volume2, VolumeX, Waves, Wind } from 'lucide-react';
+import { squash } from '@/src/client/feel/bursts';
 import type { MusicSource } from '../../types';
 import type { RoomLook } from '../../hooks/useRoomLook';
 import { AMBIENT_PRESETS } from '../../data/ambientCatalog';
@@ -54,13 +55,13 @@ function LinkForm({ label, onAdd }: { label: string; onAdd: (source: MusicSource
 export function MusicWidget({ look, open, onClose }: PanelProps) {
   const spotify = look.music?.provider === 'spotify' ? look.music : null;
   return (
-    <Widget title="Music" open={open} onClose={onClose} footer={<LinkForm label="Paste a Spotify link" onAdd={look.setMusic} />}>
+    <Widget id="music" title="Music" open={open} onClose={onClose} footer={<LinkForm label="Paste a Spotify link" onAdd={look.setMusic} />}>
       <div className={styles.sounds} role="group" aria-label="Sounds">
         {AMBIENT_PRESETS.map(({ id, label, icon }) => {
           const Icon = ICONS[icon];
           const on = look.soundOn && look.sound === id;
           return (
-            <button key={id} type="button" aria-pressed={on} onClick={() => look.setSound(on ? null : id)}>
+            <button key={id} type="button" aria-pressed={on} onClick={(event) => { squash(event.currentTarget); look.setSound(on ? null : id); }}>
               <Icon size={19} strokeWidth={1.7} aria-hidden="true" />
               {label.replace(' ambience', '')}
             </button>
@@ -92,7 +93,7 @@ function Stations({ stations, look, label }: { stations: readonly { label: strin
 export function VideoWidget({ look, open, onClose }: PanelProps) {
   const video = look.music?.provider === 'youtube' ? look.music : null;
   return (
-    <Widget title="YouTube" open={open} onClose={onClose} wide footer={<LinkForm label="Paste a YouTube link" onAdd={look.setMusic} />}>
+    <Widget id="video" title="YouTube" open={open} onClose={onClose} wide footer={<LinkForm label="Paste a YouTube link" onAdd={look.setMusic} />}>
       {video && <Player key={video.embedUrl} source={video} playing={look.musicOn} onPlaying={look.setMusicOn} />}
       <Stations stations={VIDEO_STATIONS} look={look} label="Stations" />
       <ForEveryone look={look} />

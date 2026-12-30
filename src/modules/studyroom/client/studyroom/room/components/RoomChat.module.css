@@ -74,6 +74,11 @@
   overflow-wrap: anywhere;
 }
 
+.body[data-gesture] {
+  font-size: 30px;
+  line-height: 1.3;
+}
+
 .body[data-pending] {
   opacity: 0.55;
 }
@@ -136,6 +141,24 @@
   background: none;
   color: #6d6a64;
   cursor: default;
+}
+
+.composer .wave {
+  background: none;
+  font-size: 21px;
+}
+
+.composer .wave:hover span {
+  animation: wave 700ms ease-in-out;
+}
+
+@keyframes wave {
+  25%, 75% { rotate: 18deg; }
+  50% { rotate: -12deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer .wave:hover span { animation: none; }
 }
 
 @media (max-width: 768px) {

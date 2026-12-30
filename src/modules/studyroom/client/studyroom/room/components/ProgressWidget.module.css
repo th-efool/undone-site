@@ -24,6 +24,10 @@
   height: 46px;
   border: 2px solid var(--accent);
   border-radius: 50%;
+  background: #1c1d24;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
   font-size: 18px;
 }
 

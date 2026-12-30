@@ -11,6 +11,21 @@
   background: #0b0c10;
   color: #f6f5f2;
   letter-spacing: normal;
+  touch-action: pan-y pinch-zoom;
+}
+
+.room[data-wall] [data-takes] {
+  outline-color: var(--accent) !important;
+}
+
+/* Only the scene and the clock. */
+.room > :is(.top, .banner, .left, .right, .dock) {
+  transition: opacity 260ms ease, visibility 260ms;
+}
+
+.room[data-bare] > :is(.top, .banner, .left, .right, .dock) {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .room :is(button, a, input):focus-visible {
@@ -20,7 +35,7 @@
 
 .top {
   position: absolute;
-  z-index: 3;
+  z-index: 20;
   inset: calc(env(safe-area-inset-top, 0px) + 14px) var(--edge) auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -63,6 +78,17 @@
   display: flex;
 }
 
+.faces > * {
+  display: block;
+  line-height: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.faces > [data-up] {
+  z-index: 2;
+}
+
 .faces > * + * {
   margin-left: -7px;
 }
@@ -85,7 +111,7 @@
 
 .banner {
   position: absolute;
-  z-index: 4;
+  z-index: 21;
   top: 68px;
   left: 50%;
   display: flex;
@@ -119,16 +145,15 @@
 
 .clock {
   position: absolute;
-  z-index: 2;
   top: 24px;
   left: var(--edge);
 }
 
-/* Panels fill a column from the top and start another one next to it when it is full. */
+/* They make no layers of their own, so that any panel can lie on any other.
+   Panels fill a column from the top and start another one next to it when it is full. */
 .left,
 .right {
   position: absolute;
-  z-index: 2;
   bottom: var(--dock);
   display: flex;
   flex-direction: column;
@@ -152,7 +177,7 @@
 
 .dock {
   position: absolute;
-  z-index: 5;
+  z-index: 22;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   left: 50%;
   display: flex;
@@ -187,6 +212,29 @@
   line-height: 1;
   cursor: pointer;
   transition: background 140ms ease;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.dock button > svg {
+  transition: translate 220ms cubic-bezier(0.3, 1.45, 0.5, 1), scale 220ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+@media (hover: hover) {
+  .dock button:hover > svg {
+    translate: 0 -3px;
+    scale: 1.14;
+  }
+}
+
+.dock button:active > svg {
+  translate: 0 1px;
+  scale: 0.9;
+}
+
+/* A panel is held over it. */
+.dock[data-takes] {
+  background: rgba(40, 41, 50, 0.92);
 }
 
 .dock button:hover {
@@ -252,6 +300,52 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
+  touch-action: none;
+}
+
+/* It breathes while something is on. */
+.dock .play[data-plays]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--accent);
+  opacity: 0;
+  animation: breathe 3.2s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes breathe {
+  0% { scale: 1; opacity: 0.55; }
+  70%, 100% { scale: 1.34; opacity: 0; }
+}
+
+.volume {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 46px;
+  padding: 12px 0 10px;
+  border-radius: 23px;
+  background: rgba(17, 18, 23, 0.92);
+  color: #f6f5f2;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.dock .volume i {
+  position: static;
+  width: 8px;
+  height: 110px;
+  border-radius: 4px;
+  background: linear-gradient(to top, var(--accent) var(--volume), rgba(255, 255, 255, 0.16) var(--volume));
 }
 
 .dock .play:hover {
@@ -329,6 +423,8 @@
   .dock button {
     flex: 1;
     min-width: 0;
+    padding: 0;
+    font-size: 11.5px;
   }
 
   .dock [data-starts] {
@@ -364,5 +460,16 @@
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock button > svg,
+  .room > :is(.top, .banner, .left, .right, .dock) {
+    transition: none;
+  }
+
+  .dock .play[data-plays]::after {
+    animation: none;
   }
 }

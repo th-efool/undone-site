@@ -103,6 +103,15 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - Ten minutes seated calls `recordPresence` (social): today's photo, and an evening beside each friend there.
 - Wallpapers in `public/images/studyrooms/scenes`: David Revoy (CC BY 4.0, credit shown in the Scene panel) and karem adem (Unsplash). Keep the credit.
 
+## A room that can be handled (2026-12-30, tests: `client/studyroom/__tests__/roomFeel.test.tsx`; tried with mouse and touch, two people live)
+- Every gesture is a second way next to a button, and stands still under reduced motion. Helpers: `src/client/feel/` (`MEMORY/03`).
+- Panels (`hooks/useFloating.ts`, `hooks/usePanels.ts`, `room/components/Widget.tsx`): on a computer dragged and thrown by the header, line up with the room, the dock and each other, the last touched on top, places in `localStorage['studyroom:spots']`. Double-click or More → "Put the panels back" sends them home. Dropped on the dock they close; an icon pulled out of the dock brings its panel along. The limits are those of `[data-wall]`, not of the window: the site's bar stands beside it. `.left`, `.right` and `.clock` have no `z-index` on purpose. On phones and narrow windows one panel shows, pulled down to close.
+- Timer (`TimerRing.tsx`): before a round starts its end is a dial, once round is an hour; it writes the same setting as the gear. It is a `slider` for keys.
+- Tasks (`room/carryTask.ts`): with the mouse onto the timer (picks it, starts an idle clock of one's own, never the one for everybody), onto a day, Tomorrow, Remove. With a finger right is done, left is tomorrow.
+- Scene (`RoomBackground.tsx`): pushed sideways for the next, a thumb hung on the wall opens where it lands. It goes through `look.setScene`, so "Change it for everyone" counts. Double-click, or a tap on a phone, leaves only the scene. The scenes beside it load small after 2.5 s.
+- Play button: pushed up or down, or the wheel, is the volume. Chat: a message of one emoji blooms at that person's face for everybody in the room (`data-face`), also with the chat closed.
+- Lobby: islands and clouds hang on a string (`utils/tug.ts`), on phones the room lists are swiped.
+
 ## Nobody is moved without a yes (2026-12-26, tests: `server/studyroom/__tests__/consent.test.ts`)
 - Link-only rooms: the slug is the key (`generateSecretSlug`), new on creation, when a room turns UNLISTED, and on a reset in the settings. Because a slug can change while people are inside, the client asks by room id (`roomKey` in `RoomScreen`) and only shows the slug.
 - Blocks: `NOT_FOUND` between a person and the owner (list, view, join, renewal). Two others who blocked each other are left out of each other's roster and faces on the server, and of the chat in the client (`hiddenUserIds`). Whoever may remove people sees everybody.

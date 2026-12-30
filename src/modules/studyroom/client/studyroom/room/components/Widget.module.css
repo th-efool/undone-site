@@ -1,4 +1,5 @@
 .widget {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -12,13 +13,28 @@
   color: #f6f5f2;
   font-size: 14px;
   line-height: 1.45;
-  transform: translate(var(--x, 0), var(--y, 0));
-  animation: appear 200ms ease-out;
+  transition: box-shadow 200ms ease, opacity 160ms ease, scale 160ms ease;
   pointer-events: auto;
 }
 
 .widget[hidden] {
   display: none;
+}
+
+/* In somebody's hand. */
+.widget[data-held] {
+  box-shadow: 0 34px 80px rgba(0, 0, 0, 0.5);
+  scale: 1.015;
+}
+
+.widget[data-held] iframe {
+  pointer-events: none;
+}
+
+/* Over the dock: let go and it is put away. */
+.widget[data-away] {
+  scale: 0.8;
+  opacity: 0.6;
 }
 
 .wide {
@@ -96,21 +112,36 @@
   padding: 0 14px 14px;
 }
 
-@keyframes appear {
-  from { opacity: 0; }
-}
-
 @media (max-width: 768px) {
   .widget,
   .wide {
     width: 100%;
     max-height: 100%;
     background: rgba(17, 18, 23, 0.86);
-    transform: none;
+  }
+
+  /* Moved on a wide window that became narrow. */
+  .widget {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+  }
+
+  /* It can be pulled down. */
+  .widget::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.22);
   }
 
   .header {
-    height: 50px;
+    height: 54px;
+    padding-top: 6px;
     cursor: default;
     touch-action: auto;
   }
@@ -123,6 +154,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .widget {
-    animation: none;
+    transition: none;
   }
 }

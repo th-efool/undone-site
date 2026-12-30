@@ -35,6 +35,7 @@ export function useTodo(finishedRounds: number) {
 
   return {
     list, focused, toggle: toggleTask, remove: removeTask,
+    plan: (id: string, day: Date) => updateTask(id, onDay(day)),
     focus: (id: string) => setFocusId(id === focusId ? null : id),
     add: (title: string) => {
       const task = addTask({ title, category: 'General', ...onDay(new Date()), tone: 'blue', status: 'pending' });
