@@ -39,6 +39,8 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 - Tests run on PGlite with the real Prisma client (`chat/__tests__/database.ts`): `npx vitest run src/modules/messaging/server/chat src/app/api/chat`.
 
 ### How the page is handled (`src/modules/messaging/client/chat/`)
+- Dual theme (`src/modules/social/shared/social-theme.css`): `/social` is unlocked from Tier-1 `ROUTE_THEME_CONFIG` so `useTheme()` switches between Warm Oat & Mulberry Café (`light`) and Midnight Lounge (`dark`) across the shell, Today, rooms, floating Info Drawer, and `body[data-social-mist]` portals (`PaperMenu`/`PaperSheet`).
+- UX features: `ChatList` auto-folds empty unpinned groups into `Quiet rooms · N`; `Results` and `Finder` (`⌘F`) provide 1-tap facet chips (`Links`, `Pins`, `Polls`, `Files`); `Bubble` renders zero-fetch Link Artefact Cards and hover quick-reactions (`❤️ 👍 🔥`); `Talk` jump-to-bottom stops at the unread bar first.
 - What a lifted chat or message can be put on is decided in `list/loadRow.ts` and `room/loadMessage.ts`, with the same permissions as the menus. A guest lifts nothing.
 - Mouse: a chat onto a friend starts a group, onto a group invites, onto the page opens; a message onto the writing line answers, onto a chat sends it on (with Undo). On words the mouse has to rest first, so they can still be selected.
 - Fingers: a row to the right is read or unread, to the left archived; a message to the right answers; hold for the menu and keep moving to carry; two taps are a heart; the chat pushed right goes back, pulled left shows what it is about. The list stays laid out under an open chat, so it keeps its place.

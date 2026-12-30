@@ -113,3 +113,5 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
 - 2026-12-30: `/studyroom` shows the always-open rooms as rows: the name on its view, the people, the time ahead (`components/Rounds`); the islands and their pictures are gone. Every list, tab and filter stayed.
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
+
+- 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
