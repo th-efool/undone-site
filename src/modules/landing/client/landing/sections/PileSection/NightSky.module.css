@@ -104,7 +104,7 @@
   .her { top: 73%; }
   .minutes { top: calc(73% - 58 * var(--u)); }
   .things li { --ms: 0.4; }
-  .things li[data-thing='talk'] { --sx: 0; --sy: 62; --rx: -84; --ry: 118; --my: 222; }
+  .things li[data-thing='talk'] { --sx: -138; --sy: 62; --rx: -84; --ry: 118; --my: 222; }
   .things li[data-thing='article'] { --sx: -46; --sy: 64; --rx: 84; --ry: 118; --mx: -122; --my: 156; }
   .things li[data-thing='book'] { --sx: 46; --sy: 64; --rx: -84; --ry: 226; --mx: -122; --my: 274; }
   .things li[data-thing='guitar'] { --sx: 138; --sy: 64; --rx: 84; --ry: 226; --mx: -122; --my: 392; }

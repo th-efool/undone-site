@@ -30,7 +30,9 @@
 .stage { position: absolute; top: calc(50% - 450 * var(--u)); left: calc(50% + 236 * var(--u)); width: 0; height: calc(900 * var(--u)); perspective: calc(1500 * var(--u)); perspective-origin: 0 72%; }
 .halo { position: absolute; top: calc(140 * var(--u)); left: calc(-290 * var(--u)); width: calc(580 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: rgb(255 255 255 / 20%); transition: opacity 0.6s; }
 .section[data-phase='open'] .halo { opacity: 0.35; }
-.world { --tilt: 77deg; position: absolute; top: calc(640 * var(--u)); left: 0; width: 0; height: 0; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.5, 0, 0.1, 1); }
+.world { --tilt: 77deg; position: absolute; top: calc(640 * var(--u)); left: 0; width: 0; height: 0; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.5, 0, 0.1, 1); cursor: grab; touch-action: pan-y; }
+.world[data-dragging] { cursor: grabbing; }
+.world [data-picked] b { cursor: pointer; }
 /* She makes room for what comes on. */
 .section[data-phase='open'] .world { transform: translateY(calc(66 * var(--u))) scale3d(0.64, 0.64, 0.64); }
 .rug { position: absolute; top: calc(574 * var(--u)); left: calc(-320 * var(--u)); width: calc(640 * var(--u)); height: calc(132 * var(--u)); border-radius: 50%; background: rgb(11 22 64 / 13%); transition: transform 0.9s cubic-bezier(0.5, 0, 0.1, 1); }

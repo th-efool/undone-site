@@ -155,7 +155,7 @@
 .before::after { position: absolute; inset: 0 0 auto; height: calc(236 * var(--u)); background: linear-gradient(#0e2a4a 76%, transparent); opacity: 0; transition: opacity 0.4s; content: ''; }
 .stage:is([data-beat='long'], [data-beat='bits']) .before::after { opacity: 1; }
 .before .words { z-index: 2; }
-.onward { position: absolute; bottom: calc(18 * var(--u)); left: 50%; display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin-left: calc(-23 * var(--u)); border-radius: 50%; background: var(--mustard); color: var(--ink); opacity: 0; transition: opacity 0.3s; }
+.onward { position: absolute; bottom: calc(18 * var(--u)); left: 50%; display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin-left: calc(-23 * var(--u)); padding: 0; border: 0; border-radius: 50%; background: var(--mustard); color: var(--ink); opacity: 0; cursor: pointer; transition: opacity 0.3s; }
 .onward[data-on] { opacity: 1; }
 .stage[data-awake] .onward svg { animation: nod 1.6s ease-in-out infinite; }
 @keyframes nod { 50% { transform: translateY(5px); } }

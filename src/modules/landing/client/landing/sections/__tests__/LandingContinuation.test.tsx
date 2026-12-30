@@ -143,5 +143,19 @@ describe('Landing sections after the film', () => {
     expect(panelOf(first).getAttribute('aria-hidden')).toBe('true');
     expect(second.getAttribute('aria-expanded')).toBe('true');
     expect(panelOf(second).getAttribute('aria-hidden')).toBe('false');
+
+    second.focus();
+    fireEvent.keyDown(second, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('peeks a neighbour window goal when clicked', () => {
+    const { container } = render(<NeighboursSection />);
+    const win = container.querySelector<HTMLElement>('[data-space="true"]')!;
+    expect(win.hasAttribute('data-peek')).toBe(false);
+    fireEvent.click(win);
+    expect(win.hasAttribute('data-peek')).toBe(true);
+    fireEvent.click(win);
+    expect(win.hasAttribute('data-peek')).toBe(false);
   });
 });
