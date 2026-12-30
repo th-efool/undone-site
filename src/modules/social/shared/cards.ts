@@ -99,7 +99,7 @@ export interface TodayPerson extends Around {
   streak: number;
   inAt: string | null;
   here: boolean;
-  /** "did today at 8:01", "not up yet", their excuse, "studying in The Library". */
+  /** "up since 8:01", "not up yet", their excuse, "studying in The Library". */
   line: string;
   excuse: string | null;
   /** Null for me. */

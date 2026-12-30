@@ -20,7 +20,7 @@ export function MomentView({ moment, data, onPick, onClose }: { moment: Moment; 
         <aside className={styles.banner} role="status">
           {who.length > 0 && <span className={styles.few} aria-hidden="true">{who.slice(0, 3).map(({ id, look, mood }) => <Creature key={id} look={look} mood={mood} />)}</span>}
           <p><b>{title}</b>{body && <small>{body}</small>}</p>
-          <button type="button" className={button.button} data-size="small" onClick={() => onPick('main')}>{main.label}</button>
+          <button type="button" className={button.button} data-size="small" data-kind="white" onClick={() => onPick('main')}>{main.label}</button>
           <button type="button" className={styles.close} aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
         </aside>
       </div>

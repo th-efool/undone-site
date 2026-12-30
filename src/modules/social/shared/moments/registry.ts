@@ -60,7 +60,7 @@ export const KINDS: readonly Kind[] = [
       const thing = wear && WEAR_NAMES[wear].toLowerCase();
       return [{
         key: String(grade), grade, prop: { grade }, confetti: true, who: [{ id: me.id, look, mood: 'happy' }],
-        say: [[`Grade ${numeral(grade)}: ${gradeName(grade)}`, `A new frame for your page${thing ? `, and something to wear: ${thing}` : ''}.`], [`You’re at grade ${numeral(grade)} now`, `${gradeName(grade)}. ${thing ? `This came with it: ${thing}.` : 'Your page has a new frame.'}`]],
+        say: [[`Grade ${numeral(grade)}: ${gradeName(grade)}`, `A new frame for your page${thing ? `, and something to wear: ${thing}` : ''}.`], [`You’re at grade ${numeral(grade)} now`, `${gradeName(grade)}. ${thing ? `New to wear: ${thing}.` : 'Your page has a new frame.'}`]],
         main: wear ? { label: 'Wear it', deed: { do: 'act', actions: [{ action: 'look', look }] } } : { label: 'See my grade', deed: { do: 'open', sheet: 'grades' } },
         other: { label: wear ? 'Keep it for later' : 'Nice' },
       }];
@@ -94,8 +94,8 @@ export const KINDS: readonly Kind[] = [
       const [{ item, big, n }] = items;
       const names = items.map(({ item: { person } }) => person.name);
       return [{
-        key: item.id, confetti: true, who: items.map(({ item: { person: { id }, look } }) => ({ id, look, mood: 'happy' as const })),
-        say: items.length === 1 ? big.says(item.person.name, n) : [['Good news from your friends', 'They’d like it if you noticed.'], [`${names.length} friends pulled something off`, 'One tap, and they know you saw.']],
+        key: item.id, covers: items.slice(1).map((one) => one.item.id), confetti: true, who: items.map(({ item: { person: { id }, look } }) => ({ id, look, mood: 'happy' as const })),
+        say: items.length === 1 ? big.says(item.person.name, n) : [['Good news from your friends', `${listOf(names)} would like it if you noticed.`], [`${names.length} friends pulled something off`, `${listOf(names)}. One tap, and they know you saw.`]],
         ...(items.length > 1 && { list: items.map(({ item: { person }, words }) => ({ id: person.id, name: person.name, words })) }),
         main: { label: items.length === 1 ? `High five ${names[0]}` : 'High five all of them', deed: { do: 'act', actions: items.map(({ item: { person } }) => ({ action: 'cheer', userId: person.id })), say: `${listOf(names)} ${names.length > 1 ? 'have' : 'has'} your high five.` } },
       }];
@@ -224,8 +224,8 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'our-word', family: 'friends', slot: 'banner', base: 40, again: 30, asks: true,
-    find: (scene) => scene.data.people.slice(1).filter(({ bracelet }) => bracelet!.beads.length >= 5 && !bracelet!.word).map((person) => ({
-      key: person.id, who: [one(person, moodOf(person))], say: [[`No word on your bracelet with ${person.name} yet`, 'Eight letters, yours to pick.']], main: { label: 'Pick a word', deed: { do: 'open', sheet: 'bracelet', id: person.id } },
+    find: (scene) => scene.data.people.slice(1).filter(({ bracelet }) => bracelet!.beads.length >= 5 && !bracelet!.word).slice(0, 1).map((person) => ({
+      who: [one(person, moodOf(person))], say: [[`No word on your bracelet with ${person.name} yet`, 'Eight letters, yours to pick.']], main: { label: 'Pick a word', deed: { do: 'open', sheet: 'bracelet', id: person.id } },
     })),
   },
 ];

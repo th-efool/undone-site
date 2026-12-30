@@ -19,7 +19,7 @@ export function Shelf({ friends, onPick, onAsk }: { friends: TodayFriend[]; onPi
       <ul className={styles.shelf}>
         {friends.map((friend) => (
           <li key={friend.id}>
-            <button type="button" aria-haspopup="menu" onClick={(event) => onPick(friend, event.currentTarget)} onContextMenu={(event) => event.preventDefault()}
+            <button type="button" className={styles.friend} aria-haspopup="menu" onClick={(event) => onPick(friend, event.currentTarget)} onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { if (!friend.private) lift(event, { goal: (under) => { const el = under.closest<HTMLElement>(STAGE); return el && { el, says: `Ask ${friend.name}`, run: () => onAsk(friend), here: true }; } }); }}>
               <Creature look={friend.look} mood={friend.private ? 'awake' : moodOf(friend)} />
               <b>{friend.name}</b>

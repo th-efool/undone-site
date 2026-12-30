@@ -26,7 +26,7 @@ export function GradesSheet({ look, rank, name, xp, onCreature, onClose }: { loo
   return (
     <PaperSheet title={name ? `${name} is at grade ${numeral(grade)}` : `Grade ${numeral(grade)}, ${gradeName(grade)}`} onClose={onClose} footer={onCreature && <button type="button" className={paper.main} onClick={onCreature}>Dress your creature</button>}>
       {xp !== undefined && <GradeBar xp={xp} />}
-      <p className={paper.lead}>{name ? 'Grades grow with every day of learning, and never go back.' : 'You get XP for doing your day, for studying next to a friend, for high fives and for promises you keep. The first three days of each week count double. A grade never goes back.'}</p>
+      <p className={paper.lead}>{name ? 'Grades grow with every day of learning, and never go back.' : 'You get XP for doing your day, for studying next to a friend, for high fives and for promises you keep. The first three days of each week bring extra. A grade never goes back.'}</p>
       <ol className={styles.grades}>
         {ALL_GRADES.map((one) => {
           const wears = wearsAt(one);

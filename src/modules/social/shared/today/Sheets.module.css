@@ -45,6 +45,7 @@
 .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; padding: 0; color: #4f567a; font-size: 14px; list-style: none; }
 .key li { display: flex; align-items: center; gap: 6px; }
 .old { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 14.5px; }
+.rank { color: #5a6079 !important; font-size: 15px; text-align: center; }
 .does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 @keyframes pop { from { transform: scale(0.86, 1.1); } }

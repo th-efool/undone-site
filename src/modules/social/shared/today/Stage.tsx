@@ -26,7 +26,7 @@ export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onNa
   const pick = (event: React.PointerEvent<HTMLElement>, person: TodayPerson) => {
     const mine = person.id === me.id;
     lift(event, {
-      zones: mine || me.guest ? [] : [{ key: 'off', label: 'Take off the stage', icon: UserMinus, danger: true, run: () => onOff(person) }],
+      zones: mine || me.guest ? [] : [{ key: 'off', label: 'Off the stage', icon: UserMinus, danger: true, run: () => onOff(person) }],
       goal: (under) => {
         const el = personUnder(under);
         const other = people.find(({ id }) => id === el?.dataset.person);

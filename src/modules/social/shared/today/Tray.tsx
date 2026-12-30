@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
 import { listOf } from '../stage';
 import button from '../people-ui/Button.module.css';
 import { LATER_MS } from './useLater';
@@ -21,7 +22,7 @@ export function Tray({ tray, names, line, more, go, hint, onMore, onUndo }: {
       <p role="status">
         {tray?.kind === 'nudge' ? <><b>Nudging {listOf(names)}.</b> {line ? `“${line}”` : 'Each gets a line of their own.'}</> : tray?.kind === 'off' ? <><b>{tray.name} goes back to your friends.</b> Your bracelet stays, and nobody is told.</> : tray?.kind === 'said' ? tray.text : hint}
       </p>
-      {tray?.kind === 'nudge' && more && <button type="button" className={button.button} data-size="small" data-kind="white" onClick={onMore}>Another line</button>}
+      {tray?.kind === 'nudge' && more && <button type="button" className={button.button} data-size="small" data-kind="white" aria-label="Another line" title="Another line" onClick={onMore}><RefreshCw aria-hidden="true" /><span>Another line</span></button>}
       {waits && <button type="button" className={button.button} data-size="small" onClick={onUndo}>Undo</button>}
       {!waits && go && <Link href={go.href} className={button.button} data-kind="blue">{go.label}</Link>}
       {waits && <i key={tray.kind === 'nudge' ? tray.ids.join() + tray.turn : tray.id} className={styles.time} style={{ animationDuration: `${LATER_MS}ms` }} aria-hidden="true" />}

@@ -30,7 +30,7 @@ const KEPT_DAYS = 3;
 const POKES = 12;
 const FRESH = { timezone: 'UTC', xp: 0, goal: 3, streak: 0, longestStreak: 0, lastDoneDay: null, restores: 0, learningSince: null, seenAt: null, hereAt: null, look: null, privacy: null };
 
-const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', timeZone }).toLowerCase();
+const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', timeZone }).toLowerCase().replace(/\s/g, '\u00a0');
 
 /** The front of /social: me and my partners, the friends around them, and my groups. */
 export async function loadToday(userId: string, timeZone?: string, sent: string | null = null): Promise<Today> {
@@ -110,7 +110,7 @@ export async function loadToday(userId: string, timeZone?: string, sent: string 
       const excuse = nudge?.excuse ?? null;
       return {
         ...around(user, one), streak: one.streak, inAt: one.doneAt?.toISOString() ?? null, here: one.here, excuse, nudged: !!nudge, bracelet: bracelets.get(user.id)!, lines: one.done || one.room || nudge ? [] : linesFor(toPerson(user), one),
-        line: one.room ? `studying in ${one.room.title}` : one.done ? (one.doneAt ? `did today at ${clockTime(one.doneAt, profile.timezone)}` : 'did today') : excuse ? `“${excuse}”` : isMissing(one.away) ? `away for ${one.away} days` : 'not up yet',
+        line: one.room ? `studying in ${one.room.title}` : one.done ? (one.doneAt ? `up since ${clockTime(one.doneAt, profile.timezone)}` : 'did today') : excuse ? `“${excuse}”` : isMissing(one.away) ? `away for ${one.away} days` : 'not up yet',
       };
     }),
   ];

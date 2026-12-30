@@ -33,6 +33,8 @@ export interface Found {
   list?: { id: string; name: string; words: string }[];
   prop?: { bracelet: string } | { grade: Grade };
   confetti?: true;
+  /** Whom else it covers, by `key`: they count as said too. */
+  covers?: string[];
   /** Seeing it means having been told about this grade. */
   grade?: Grade;
 }
@@ -120,11 +122,11 @@ export function pick(scene: Scene, kinds: readonly Kind[] = KINDS): Moment | nul
 }
 
 /** What to remember after it was shown, taken up or sent away. */
-export function after(memory: Memory, { key, slot, family, w, grade }: Moment, how: 'shown' | 'took' | 'closed', now: number, today: string): Memory {
+export function after(memory: Memory, { id, key, slot, family, w, grade, covers = [] }: Moment, how: 'shown' | 'took' | 'closed', now: number, today: string): Memory {
   const last = memory.said[key];
   if (how === 'shown') {
     return {
-      ...memory, said: { ...memory.said, [key]: { at: now, no: last?.no ?? 0, w } }, grade: grade ? Math.max(memory.grade, grade) as Memory['grade'] : memory.grade,
+      ...memory, said: { ...memory.said, ...Object.fromEntries(covers.map((one) => [`${id}:${one}`, { at: now, no: 0, w }])), [key]: { at: now, no: last?.no ?? 0, w } }, grade: grade ? Math.max(memory.grade, grade) as Memory['grade'] : memory.grade,
       ...(slot === 'full' && { full: now, day: today, fulls: memory.day === today ? memory.fulls + 1 : 1 }),
     };
   }

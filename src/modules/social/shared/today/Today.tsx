@@ -202,7 +202,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
 
   const go = company ? { label: `Join ${company.name}`, href: `/studyroom/${company.room!.slug}` } : !me.done && !mine.room ? { label: 'Study 10 minutes', href: `/studyroom/${busiest.slug}` } : null;
   const asleep = people.some((one) => one.lines.length > 0);
-  const hint = alone ? 'Ten minutes of studying wakes your creature up.' : asleep && !me.guest ? 'Tap whoever’s asleep to nudge them. Tap a name to see your bracelet.' : people.length < 2 ? 'Drag a friend up here, or press Add, to see each other’s days.' : me.done ? 'You did your day. Tap somebody who’s up for a high five.' : 'Ten minutes, and you’re up too.';
+  const hint = alone ? 'Ten minutes of studying wakes your creature up.' : asleep && !me.guest ? 'Tap whoever’s asleep to nudge them. Names open bracelets.' : people.length < 2 ? 'Drag a friend up here, or press Add, to see each other’s days.' : me.done ? 'You did your day. Tap somebody who’s up for a high five.' : 'Ten minutes, and you’re up too.';
   const bracelet = open?.kind === 'bracelet' && data.people.find(({ id }) => id === open.id);
   const greet = open?.kind === 'hello' ? [...data.people, ...friends].filter(({ id, lines: theirs }) => open.ids.includes(id) && theirs.length) : [];
 

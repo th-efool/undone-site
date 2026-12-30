@@ -52,7 +52,7 @@ export function BraceletSheet({ friend, me, them, bracelet, onWord, onMessage, o
       {finished > 0 && (
         <div className={styles.old}><b>{finished} finished</b>{closed.map((kinds, index) => <Bracelet key={index} beads={kinds.map((kind) => ({ kind }))} word="" mine={me.look.color} theirs={them.look.color} size={56} />)}</div>
       )}
-      {them.rank && <p className={paper.quiet}>{friend.name} is at grade {numeral(them.rank.grade)}: {gradeName(them.rank.grade)}.</p>}
+      {them.rank && <p className={styles.rank}>{friend.name} is at grade {numeral(them.rank.grade)}: {gradeName(them.rank.grade)}.</p>}
       <div className={styles.does}>
         {onMessage && <button type="button" className={paper.soft} onClick={onMessage}>Message</button>}
         <Link href={pageOf(friend)} className={paper.soft}>See their page</Link>

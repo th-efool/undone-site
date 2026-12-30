@@ -1,8 +1,9 @@
 import type { SocialCard } from '../cards';
 
-const KINDS: readonly string[] = ['nudge', 'cheer', 'present', 'claim', 'promise', 'outfit', 'together', 'event'] satisfies SocialCard['card'][];
+/** Written so that a new card cannot be forgotten here. */
+const KINDS: Record<SocialCard['card'], true> = { nudge: true, cheer: true, present: true, claim: true, promise: true, bracelet: true, outfit: true, together: true, event: true };
 /** A card this version of the page can draw. */
-export const isCard = (card: unknown): card is SocialCard => KINDS.includes((card as { card?: string } | null)?.card ?? '');
+export const isCard = (card: unknown): card is SocialCard => Object.hasOwn(KINDS, (card as { card?: string } | null)?.card ?? '');
 
 export type Answer = 'coming' | 'excuse' | 'open' | 'get-in' | 'true' | 'nonsense' | 'accept' | 'not-now' | 'take-back';
 /** What somebody may press on a card. `mine`: they sent it. */

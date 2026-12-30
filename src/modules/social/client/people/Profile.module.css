@@ -17,7 +17,7 @@
 .figure { --u: 2.1px; margin-bottom: 62px; }
 .figure { cursor: grab; transform-origin: 50% 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .figure[data-up] { cursor: grabbing; }
-.framed { --frame: min(330px, 74vw); --ground: #dfeaf6; }
+.framed { --frame: min(330px, 60vw); --ground: #dfeaf6; }
 .figure:has(.framed) { margin-bottom: 0; }
 .scene:has(.framed) { background: #dfeaf6; place-items: center; }
 .rank { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 10px 0 0 -4px; padding: 3px 14px 3px 4px; border: 0; border-radius: 99px; background: #ffe7b0; font-size: 15px !important; font-weight: 700 !important; }

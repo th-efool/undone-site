@@ -70,6 +70,7 @@ describe('what the page brings up', () => {
     const both = pick(scene({}, { feed }))!;
     expect(both.list?.map(({ name }) => name)).toEqual(['Maya', 'Lena']);
     expect(both.main.deed).toMatchObject({ do: 'act', actions: [{ action: 'cheer', userId: 'Maya' }, { action: 'cheer', userId: 'Lena' }] });
+    expect(pick(scene({}, { feed, memory: after(calm, both, 'shown', now, today) }))).toBeNull();
     expect(pick(scene({}, { feed: [party('Kai', 'STREAK', 7)] }))).toBeNull();
     expect(pick(scene({}, { feed: [feed[0]], memory: after(calm, pick(scene({}, { feed: [feed[0]] }))!, 'shown', now, today) }))).toBeNull();
   });
