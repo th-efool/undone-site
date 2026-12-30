@@ -575,7 +575,7 @@ export function SyncStatusBadge({
                 className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
-                Workspace & GitHub settings
+                Cloud Sync settings
               </button>
             )}
             {onSyncNow && (

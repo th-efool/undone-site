@@ -17,12 +17,16 @@ describe('ConnectGitHubModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('offers only the GitHub App connect button when not connected', () => {
+  it('offers Cloud Sync options with GitHub App connect button when not connected', () => {
     render(<ConnectGitHubModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText('Connect GitHub')).toBeDefined();
+    expect(screen.getByText('Cloud Sync')).toBeDefined();
     expect(screen.getByTestId('btn-oauth-connect')).toBeDefined();
+    expect(screen.getByTestId('cloud-provider-google-drive')).toBeDefined();
+    expect(screen.getByTestId('cloud-provider-onedrive')).toBeDefined();
+    expect(screen.getByTestId('cloud-provider-dropbox')).toBeDefined();
+    expect(screen.getByTestId('cloud-provider-box')).toBeDefined();
     expect(screen.getByLabelText('Close dialog')).toBeDefined();
     expect(screen.queryByLabelText(/Personal Access Token/i)).toBeNull();
   });

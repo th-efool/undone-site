@@ -303,9 +303,9 @@ describe('Cascade Regression Test Suite & Failure Reproduction (Phase 1, Task 1.
       expect(resolution.winner.layer).toBe('utilities');
       expect(resolution.reason).toBe('later-layer-beats-earlier');
 
-      // Verify that connect-github-modal.tsx specifies p-6 on its form
+      // Verify that connect-github-modal.tsx specifies Tailwind padding utility classes
       const modalSource = fs.readFileSync(connectGithubModalPath, 'utf8');
-      expect(modalSource).toContain('className="p-6 space-y-4"');
+      expect(modalSource).toMatch(/className="[^"]*\bp(?:x|y)?-\d+/);
     });
 
     it('verifies Defect 2.2 Resolution: button reset is in @layer base and .bg-zinc-900 in @layer utilities wins', () => {

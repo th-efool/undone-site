@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Cloud, Loader2 } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
-import { ConnectGitHubModal, Github } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
+import { ConnectGitHubModal } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import type { SyncCoordinator } from '@/src/modules/notes/client/personal-workspace/sync/coordinator';
 import { runWorkspaceSync } from '@/src/modules/notes/client/personal-workspace/sync/run';
@@ -354,7 +354,7 @@ export function WorkspaceSyncControl({
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* 1. Connect GitHub Button: shown only when not connected */}
+      {/* 1. Cloud Sync Button: shown only when GitHub is not connected */}
       {!isConnected && (
         <div className="inline-flex items-center rounded-[10px] hover:bg-[#f5f1ea]/6 transition-colors">
           <button
@@ -362,7 +362,7 @@ export function WorkspaceSyncControl({
             onClick={() => setIsModalOpen(true)}
             disabled={isOAuthLoading}
             className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] font-medium transition-all cursor-pointer disabled:opacity-60"
-            title="Keep your notes in GitHub too, or download a backup"
+            title="Cloud Sync — GitHub, Google Drive, OneDrive, Dropbox, Box, or a local folder"
             data-testid="connect-github-btn"
           >
             {isOAuthLoading ? (
@@ -372,8 +372,8 @@ export function WorkspaceSyncControl({
               </>
             ) : (
               <>
-                <Github className="w-3.5 h-3.5 shrink-0" />
-                <span>Connect GitHub</span>
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+                <span>Cloud Sync</span>
               </>
             )}
           </button>
@@ -418,28 +418,28 @@ export function WorkspaceSyncControl({
         </div>
       )}
 
-      {/* Critical Cloud / Local Storage Error Toast */}
+      {/* Critical Cloud / Local Storage Error Toast (matches light paper Cloud Sync style) */}
       {cloudAlert && cloudAlert.severity === 'critical' && (
         <div
           role="alert"
           data-testid="global-cloud-alert"
-          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[#2a1214] border border-[#ff8b80]/45 text-[#ffd4cf] text-[13px] shadow-2xl flex items-start gap-2.5 max-w-sm"
+          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-white border border-[#fecaca] text-[#7f1d1d] text-[13px] shadow-[0_14px_36px_rgba(17,22,28,0.18)] flex items-start gap-2.5 max-w-sm"
         >
           <div className="flex-1 space-y-1">
-            <p className="font-semibold text-[#ff8b80]">{cloudAlert.title}</p>
+            <p className="font-bold text-[#991b1b]">{cloudAlert.title}</p>
             <p className="text-xs leading-snug opacity-90">{cloudAlert.message}</p>
             <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="text-xs font-semibold underline cursor-pointer"
+                className="text-xs font-bold underline underline-offset-2 text-[#18141c] cursor-pointer"
               >
-                Open storage
+                Open Cloud Sync
               </button>
               <button
                 type="button"
                 onClick={() => void handleExportRecovery()}
-                className="text-xs underline opacity-85 hover:opacity-100 cursor-pointer"
+                className="text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
               >
                 Download backup
               </button>
@@ -448,7 +448,7 @@ export function WorkspaceSyncControl({
           <button
             type="button"
             onClick={() => setCloudAlert(null)}
-            className="p-1 text-[#ff8b80] hover:text-[#f5f1ea] cursor-pointer"
+            className="p-1 text-[#991b1b] hover:text-[#18141c] cursor-pointer"
             aria-label="Dismiss storage alert"
           >
             ×
