@@ -8,9 +8,9 @@ import type { Company } from './look';
 import type { SocialAction } from './contracts';
 
 /** Asks something under /api/social; what went wrong comes back in words the page may show. */
-export async function askSocial<T>(path: string, body?: object, keepalive = false): Promise<T> {
+export async function askSocial<T>(path: string, body?: object, keepalive = false, headers: Record<string, string> = {}): Promise<T> {
   const response = await fetch(apiUrl(`/api/social${path}`), {
-    credentials: 'include', keepalive, signal: AbortSignal.timeout(20_000), ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    credentials: 'include', keepalive, signal: AbortSignal.timeout(20_000), headers: { ...(body && { 'Content-Type': 'application/json' }), ...headers }, ...(body && { method: 'POST', body: JSON.stringify(body) }),
   }).catch(() => { throw new Error('You seem to be offline.'); });
   const answer = await response.json().catch(() => null);
   if (!response.ok) throw new Error(answer?.error ?? 'That didn’t work. Try again.');

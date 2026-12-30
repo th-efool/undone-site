@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { ArrowLeft, Check, Flame, Hand, HeartHandshake, Link2, MessageCircle, Search, Undo2, UserPlus, UserRound, X } from 'lucide-react';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { CarryTray } from '@/src/client/feel/carry';
@@ -16,19 +16,26 @@ import { useOpenRooms } from '@/src/modules/studyroom/shared/studyroom/useOpenRo
 import type { Feed as FeedPage, Today as Data, TodayFriend, TodayPerson } from '../cards';
 import type { SocialAction } from '../contracts';
 import { shareStage } from '../creature/share';
+import type { Deed } from '../moments/engine';
+import { MomentView } from '../moments/MomentView';
+import { recall, remember } from '../moments/store';
+import { useMoment } from '../moments/useMoment';
+import { gradeName, numeral } from '../grades';
 import { pageOf } from '../people-ui/api';
 import button from '../people-ui/Button.module.css';
 import { allOf, headline, listOf } from '../stage';
-import { askSocial, useAct, useSend } from '../useSocial';
+import { useAct, useSend } from '../useSocial';
 import { useShareLink } from '../useShareLink';
 import { Bracelets, Groups, Shelf } from './Around';
 import { Bones } from './Bones';
 import { BraceletSheet } from './BraceletSheet';
 import { CreatureSheet } from './CreatureSheet';
 import { Feed, feedQuery } from './Feed';
+import { GradesSheet } from './GradesSheet';
 import { HelloSheet } from './HelloSheet';
 import { MySheet } from './MySheet';
 import { PartnerSheet } from './PartnerSheet';
+import { useAskForPush } from './PushOffer';
 import { Stage } from './Stage';
 import { StudyRooms } from './StudyDoors';
 import { Tray, type TrayState } from './Tray';
@@ -40,10 +47,8 @@ import { linesFor, touchOf } from './who';
 import styles from './Today.module.css';
 
 type Props = { onOpenPerson: (userId: string) => void; onOpenChat: (chatId: string) => void; onBack?: () => void };
-type Open = { kind: 'streak' | 'creature' } | { kind: 'partner'; asked?: boolean } | { kind: 'hello'; ids: string[]; asked?: boolean } | { kind: 'bracelet'; id: string } | { kind: 'friend'; at: HTMLElement; friend: TodayFriend } | null;
+type Open = { kind: 'streak' | 'creature' | 'partner' | 'grades' } | { kind: 'hello'; ids: string[] } | { kind: 'bracelet'; id: string } | { kind: 'friend'; at: HTMLElement; friend: TodayFriend } | null;
 const NOBODY: string[] = [];
-/** So long after the page came, so that nothing jumps at somebody who is still arriving. */
-const SOON = 1400;
 
 /** The front of the social page: me and my partners, what we make together, and the friends around us. */
 export function Today(props: Props) {
@@ -154,18 +159,38 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
     { label: 'See their page', icon: UserRound, onPick: () => router.push(pageOf(friend)) },
   ];
 
-  // What the page brings up by itself: at most one thing a day, and it waits longer each time it was sent away.
-  const { prompt } = data;
-  useEffect(() => {
-    if (!prompt) return;
-    const timer = window.setTimeout(() => {
-      setOpen((now) => now ?? (prompt.kind === 'partner' ? { kind: 'partner', asked: true } : { kind: 'hello', ids: prompt.ids, asked: true }));
-      void askSocial('', { action: 'prompted', prompt: prompt.kind, did: false } satisfies SocialAction).catch(() => undefined);
-    }, SOON);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each kind, however often the page looks again
-  }, [prompt?.kind]);
-  const took = (kind: 'partner' | 'missing') => void askSocial('', { action: 'prompted', prompt: kind, did: true } satisfies SocialAction).catch(() => undefined);
+  // What the page brings up by itself (`moments/`), and what its buttons do: only what the page can do anyway.
+  const { data: feed } = useInfiniteQuery(feedQuery);
+  const { moment, end } = useMoment(data, feed?.pages[0]?.items, open !== null || tray !== null || !!mine.room);
+  const invite = useShareLink(me.code);
+  const askForPush = useAskForPush();
+  const [rare, setRare] = useState<boolean | null>(null);
+  const cheered = (id: string) => client.setQueryData<InfiniteData<FeedPage>>(feedQuery.queryKey, (now) => now && { ...now, pages: now.pages.map((page) => ({ ...page, items: page.items.map((one) => (one.person.id === id && one.cheer === 'yes' ? { ...one, cheer: 'sent' as const } : one)) })) });
+  const run = (deed: Deed) => {
+    switch (deed.do) {
+      case 'act':
+        for (const action of deed.actions) {
+          if (action.action === 'cheer') { cheered(action.userId); mark(action.userId, { cheered: true }); hop(figureOf(action.userId)); hop(figureOf(me.id)); }
+          if (action.action === 'look') mark(me.id, { look: action.look });
+          if (action.action === 'nudge') mark(action.userId, { nudged: true, lines: [] });
+          if (action.action === 'partner' && !action.on) mark(action.userId, { state: 'none' });
+        }
+        if (deed.actions.length) void send(deed.actions, deed.say);
+        return;
+      case 'go': router.push(deed.href); return;
+      case 'chat': onOpenPerson(deed.userId); return;
+      case 'share': void share(); return;
+      case 'invite': void invite(); return;
+      case 'push': void askForPush(); return;
+      case 'open': setOpen(deed.sheet === 'hello' ? { kind: 'hello', ids: deed.ids } : deed.sheet === 'bracelet' ? { kind: 'bracelet', id: deed.id } : { kind: deed.sheet });
+    }
+  };
+  const answer = (which: 'main' | 'other') => {
+    const deed = moment?.[which]?.deed;
+    end(which === 'main' || deed ? 'took' : 'closed');
+    if (deed) run(deed);
+  };
+
 
   const share = async () => {
     try {
@@ -192,6 +217,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
             <button type="button" className={styles.streak} data-off={me.streak === 0 || undefined} onClick={() => setOpen({ kind: 'streak' })} aria-label={me.lost ? `Your ${me.lost.streak} days are waiting` : me.streak ? `${me.streak} days in a row. Your streak and goal` : 'Your streak and goal'}>
               <Flame aria-hidden="true" />{me.lost ? `Get ${me.lost.streak} back` : me.streak || 'Goal'}
             </button>
+            {!me.guest && mine.rank && <button type="button" className={styles.grade} onClick={() => setOpen({ kind: 'grades' })} aria-label={`Grade ${numeral(mine.rank.grade)}, ${gradeName(mine.rank.grade)}. What the grades bring`}><b>{numeral(mine.rank.grade)}</b><span>{gradeName(mine.rank.grade)}</span></button>}
             {!alone && <Link href="/people" className={styles.add}><UserPlus aria-hidden="true" /><span>Find friends</span></Link>}
           </div>
         </header>
@@ -215,18 +241,19 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
             <StudyRooms />
           </div>
           <Feed guest={me.guest} onOpen={(item) => router.push(pageOf(item.person))} onCheer={(item, at) => {
-            client.setQueryData<InfiniteData<FeedPage>>(feedQuery.queryKey, (now) => now && { ...now, pages: now.pages.map((page) => ({ ...page, items: page.items.map((one) => (one.person.id === item.person.id && one.cheer === 'yes' ? { ...one, cheer: 'sent' as const } : one)) })) });
+            cheered(item.person.id);
             void highFive(item.person.id, item.person.name, at);
           }} />
         </div>
       </div>
       <CarryTray />
+      {moment && <MomentView moment={moment} data={data} onPick={answer} onClose={() => end('closed')} />}
 
-      {open?.kind === 'streak' && <MySheet me={me} act={act} busy={busy} onClose={close} />}
-      {open?.kind === 'creature' && <CreatureSheet look={mine.look} fresh={!me.dressed} busy={busy || me.guest} onClose={close} onSave={async (look) => { mark(me.id, { look }); close(); await act({ action: 'look', look }, true); hop(figureOf(me.id)); }} />}
-      {open?.kind === 'partner' && <PartnerSheet friends={friends} taken={data.people.length - 1 + waiting.filter(({ state }) => state === 'asked').length} asked={open.asked} onClose={close} onAsk={(chosen) => { if (open.asked) took('partner'); close(); void ask(chosen); }} />}
+      {open?.kind === 'streak' && <MySheet me={me} act={act} busy={busy} rare={rare ?? recall(me.id, me.memory).rare.on} onRare={(on) => { setRare(on); remember(me.id, (memory) => ({ ...memory, rare: { on, at: Date.now() } })); }} onClose={close} />}
+      {open?.kind === 'grades' && mine.rank && <GradesSheet look={mine.look} rank={mine.rank} xp={me.xp} onCreature={() => setOpen({ kind: 'creature' })} onClose={close} />}
+      {open?.kind === 'creature' && <CreatureSheet look={mine.look} wears={me.wears} frames={mine.rank?.grade === 7} fresh={!me.dressed} busy={busy || me.guest} onClose={close} onSave={async (look) => { mark(me.id, { look }); close(); await act({ action: 'look', look }, true); hop(figureOf(me.id)); }} />}
+      {open?.kind === 'partner' && <PartnerSheet friends={friends} taken={data.people.length - 1 + waiting.filter(({ state }) => state === 'asked').length} onClose={close} onAsk={(chosen) => { close(); void ask(chosen); }} />}
       {greet.length > 0 && open?.kind === 'hello' && <HelloSheet friends={greet} onClose={close} onSend={(to) => {
-        if (open.asked) took('missing');
         close();
         to.forEach(({ id }) => mark(id, { nudged: true, lines: [] }));
         void send(to.map(({ id, line }) => ({ action: 'nudge', userId: id, line })), 'Your hello is on its way.');

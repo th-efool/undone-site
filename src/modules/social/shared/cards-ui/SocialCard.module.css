@@ -41,3 +41,6 @@
   .peek { --u: 0.68px; }
 }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } .wrapped g { transition: none; } }
+
+.made { --u: 0.44px; position: relative; display: grid; margin-top: 12px; place-items: center; }
+.made > span { position: absolute; display: flex; align-items: flex-end; }

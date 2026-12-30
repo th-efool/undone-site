@@ -1,6 +1,7 @@
 import type { Person } from './contracts';
 import type { PartnerState } from './partners';
 import type { Bracelet } from './bracelet';
+import type { Rank } from './grades';
 import type { Look } from './look';
 
 /** How I stand to somebody. Two people who follow each other are friends. */
@@ -28,7 +29,7 @@ export const DEFAULT_PRIVACY: Privacy = { about: 'everyone', days: 'followers', 
 export const PART_LABELS: Record<Part, { title: string; line: string }> = {
   about: { title: 'Ask me about', line: 'The three things you like talking about' },
   days: { title: 'My last four weeks', line: 'The days you did, and your streak. Without friends you can have no partners. “Friends” or “Only me” also keeps your learning time out of a cohort’s Hall of Fame' },
-  badges: { title: 'Badges', line: 'What you have collected' },
+  badges: { title: 'Badges and grade', line: 'What you have collected, and how far you are' },
   people: { title: 'Followers and following', line: 'The lists, not the numbers. “Only me” also hides the friends you share with somebody' },
   here: { title: 'When I’m here', line: 'The green dot and “last here”' },
 };
@@ -73,6 +74,8 @@ export interface PersonProfile {
   person: Person & { fullName: string };
   bio: string | null;
   look: Look;
+  /** Null when it is theirs to keep, with the badges. */
+  rank: Rank | null;
   tie: Tie;
   followsMe: boolean;
   /** They asked to follow me and wait for an answer. */
@@ -86,6 +89,8 @@ export interface PersonProfile {
   mutual: { people: Person[]; total: number };
   /** Null when it is theirs to keep, or when there is nothing (`hidden` tells which). */
   here: { now: boolean; last: string | null } | null;
+  /** Only on my own page. */
+  xp: number | null;
   askMe: string[] | null;
   /** Four weeks, oldest first, always starting on a Monday: 28 marks. */
   days: { marks: { day: string; mark: DayMark }[]; streak: number; longest: number } | null;
@@ -101,7 +106,7 @@ export interface PersonProfile {
   hidden: Part[];
 }
 /** GET /api/people/card/[id]: what rests on a name or a face anywhere. */
-export type PersonCard = Pick<PersonProfile, 'person' | 'bio' | 'look' | 'tie' | 'followsMe' | 'asksMe' | 'message' | 'open' | 'mutual' | 'here'>;
+export type PersonCard = Pick<PersonProfile, 'person' | 'bio' | 'look' | 'rank' | 'tie' | 'followsMe' | 'asksMe' | 'message' | 'open' | 'mutual' | 'here'>;
 /** GET /api/social/me: my own account card. */
 export interface MyCard {
   person: Person & { fullName: string };

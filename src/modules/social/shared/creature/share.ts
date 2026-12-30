@@ -8,12 +8,18 @@ const W = 1600;
 const H = 1000;
 const FLOOR = 250;
 const SIDE = 70;
+/** Room beside and above a creature for what it wears. */
+const EDGE = 20;
+const HAT = 48;
 
 /** Everybody on the stage as one picture, drawn here in the browser and never stored, handed to the phone's share sheet or saved. */
 export async function shareStage(names: string[], caption: string): Promise<'shared' | 'saved'> {
   const bodies = await Promise.all([...document.querySelectorAll<SVGSVGElement>('[data-stage] [data-person] > svg')].map((svg) => {
     const copy = svg.cloneNode(true) as SVGSVGElement;
-    const { width, height } = svg.viewBox.baseVal;
+    // Hats and cups stick out of the body, and a picture of its own cuts at its edges.
+    const own = svg.viewBox.baseVal;
+    const [width, height] = [own.width + EDGE * 2, own.height + HAT + 4];
+    copy.setAttribute('viewBox', `${own.x - EDGE} ${own.y - HAT} ${width} ${height}`);
     // Twice as large, so that it stays sharp.
     copy.setAttribute('width', String(width * 2));
     copy.setAttribute('height', String(height * 2));

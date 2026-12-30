@@ -99,7 +99,7 @@ describe('the follow button', () => {
 });
 
 const profile = (more: Partial<PersonProfile> = {}): PersonProfile => ({
-  person: sam, bio: null, look: { shape: 'bean', color: 'green' }, tie: 'none', followsMe: false, asksMe: false, message: 'ask', open: false,
+  person: sam, bio: null, look: { shape: 'bean', color: 'green' }, rank: null, xp: null, tie: 'none', followsMe: false, asksMe: false, message: 'ask', open: false,
   counts: { followers: 3, following: 2, friends: 1 }, mutual: { people: [], total: 0 }, here: null, askMe: null, days: null, badges: null, us: null, hidden: [], ...more,
 });
 

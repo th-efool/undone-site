@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import clsx from 'clsx';
 import { COLOURS, type Look, type Shape } from '../look';
+import { Wear } from './Wear';
 import styles from './Creature.module.css';
 
 export const INK = '#0b1445';
@@ -43,6 +44,7 @@ export function Creature({ look, mood = 'awake', outline, plus, className }: { l
             <g fill="#fff" opacity="0.36"><ellipse cx="-34" cy="13" rx="8" ry="5" /><ellipse cx="34" cy="13" rx="8" ry="5" /></g>
             <Expression mood={mood} />
           </g>
+          {look.wear && <Wear kind={look.wear} shape={look.shape} middle={middle} eyes={eyes} />}
         </g>
       )}
       {mood === 'read' && !outline && (

@@ -6,7 +6,9 @@ import type { DayStep, Ended } from '@/src/modules/social/shared/contracts';
 import { GEMS, dayIn, piecesLeft } from '@/src/modules/social/shared/rules';
 import { checkBadgesLater } from './badges';
 import { countDay, openDay, showUp, thank } from './days';
-import { addGems, pair } from './people';
+import { closeBraceletsLater } from './closing';
+import { addGems, bookXp, lockProfile, pair } from './people';
+import { gradeName, numeral } from '@/src/modules/social/shared/grades';
 
 /** How many pieces a cohort has, as far as learners can see it. */
 export const piecesIn = async (cohortId: string) => (await publishedPieces(cohortId)).reduce((sum, { ids }) => sum + ids.length, 0);
@@ -41,7 +43,7 @@ export async function recordLearning({ userId, timeZone, pieces, seconds, cohort
   const { step } = counted;
   const thanks = await thank(counted);
   const { streak } = step.keep;
-  const message = step.wonBack
+  const message = counted.grade ? `That was grade ${numeral(counted.grade)}: ${gradeName(counted.grade)}. See what came with it on Social.` : step.wonBack
     ? `Your ${step.wonBack}-day streak is back.`
     : step.justDone
       ? `Today counts. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
@@ -61,5 +63,10 @@ export async function recordPresence(userId: string, from: Date, to: Date): Prom
   });
   if (!friends.length) return;
   await prisma.sideBySide.createMany({ data: friends.map(({ lowId, highId, low }) => ({ lowId, highId, day: dayIn(low.socialProfile?.timezone ?? 'UTC', to) })), skipDuplicates: true });
+  // One person at a time, so that two who sit together cannot block each other.
+  for (const id of [userId, ...friends.map(({ lowId, highId }) => (lowId === userId ? highId : lowId))]) {
+    await prisma.$transaction(async (tx) => { const { timezone } = await lockProfile(tx, id); await bookXp(tx, id, 'beside', dayIn(timezone, to)); });
+  }
+  closeBraceletsLater(userId);
   checkBadgesLater(...friends.flatMap(({ lowId, highId }) => [lowId, highId]));
 }

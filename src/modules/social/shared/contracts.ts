@@ -1,5 +1,4 @@
 import type { Company, Look } from './look';
-import type { PromptKind } from './partners';
 
 export interface Person {
   id: string;
@@ -50,8 +49,6 @@ export type SocialAction =
   | { action: 'partner'; userId: string; on: boolean }
   /** What stands on our bracelet. */
   | { action: 'word'; userId: string; word: string }
-  /** A popup of /social was shown; `did`: they took it up. */
-  | { action: 'prompted'; prompt: PromptKind; did: boolean }
   | { action: 'leave'; userId: string; item: Company | null; text: string }
   | { action: 'open'; parcelId: string }
   | { action: 'tease'; userId: string; claim: number }

@@ -1,10 +1,12 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import type { Ended } from '@/src/modules/social/shared/contracts';
-import { GEMS, dayIn, learn, minuteIn, settle, type Day, type Keep, type Step } from '@/src/modules/social/shared/rules';
+import { GEMS, addDays, dayIn, learn, minuteIn, settle, type Day, type Keep, type Step } from '@/src/modules/social/shared/rules';
+import { EARLY_DAYS, mondayOf, xpOfDay, type Grade } from '@/src/modules/social/shared/grades';
 import { checkBadgesLater } from './badges';
+import { closeBraceletsLater } from './closing';
 import { changeBetween, readyPresents, refreshPromise } from './cards';
-import { addGems, addMoments, firstName, lockProfile, personSelect, tell, type Moment, type Tx } from './people';
+import { addGems, addMoments, addXp, bookXp, firstName, lockProfile, personSelect, tell, type Moment, type Tx } from './people';
 
 const keepOf = ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra }: Keep): Keep =>
   ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra });
@@ -49,6 +51,8 @@ export interface Counted {
   kept: string[];
   /** What came to its end just now, for the first time. */
   ended: Ended | null;
+  /** The grade they reached with it. */
+  grade: Grade | null;
 }
 
 /** Adds to an open day: the streak, gems, promises and moments. `thank` follows once the transaction is through. */
@@ -64,6 +68,10 @@ export async function countDay(tx: Tx, userId: string, { profile, today, day: wa
   });
   await markRestored(tx, userId, step.restoredDays, goal);
   await addGems(tx, userId, step.gems);
+  // The first days of a week count double. Only the step that finishes a day has to know; otherwise the same bonus is in both and cancels out.
+  const monday = mondayOf(today);
+  const early = step.justDone && await tx.activityDay.count({ where: { userId, done: true, day: { gte: monday, lte: addDays(monday, 6), not: today } } }) < EARLY_DAYS;
+  const grade = await addXp(tx, userId, xpOfDay(step.day, early) - xpOfDay(was, early));
 
   const moments: Moment[] = [];
   if (step.milestone) moments.push({ kind: 'STREAK', key: `STREAK:${step.milestone}:${today}`, data: { days: step.milestone } });
@@ -82,7 +90,7 @@ export async function countDay(tx: Tx, userId: string, { profile, today, day: wa
     ? await tx.nudge.updateManyAndReturn({ where: { toId: userId, day: today, kind: 'NUDGE', answeredAt: null }, data: { answeredAt: now }, select: { id: true, fromId: true } })
     : [];
   await addGems(tx, userId, nudges.map(({ id }) => ({ reason: 'nudge', ref: id, amount: GEMS.nudge })));
-  return { userId, step, nudges, ended, ...await countPledges(tx, { userId, today, finished: did.finished, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
+  return { userId, step, nudges, ended, grade, ...await countPledges(tx, { userId, today, finished: did.finished, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
 }
 
 /** Sitting in a study room for this long makes the day count. */
@@ -132,13 +140,18 @@ export async function thank({ userId, step, nudges, moved, kept }: Counted): Pro
   if (step.justDone) {
     checkBadgesLater(userId, ...nudges.map(({ fromId }) => fromId));
     await readyPresents(userId);
+    closeBraceletsLater(userId);
   }
   const ways = new Map<string, string>();
   for (const pledgeId of moved) ways.set(pledgeId, await refreshPromise(pledgeId));
   if (!nudges.length && !kept.length) return null;
   const me = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: personSelect });
   for (const { id, fromId } of nudges) {
-    await prisma.$transaction(async (tx) => { await lockProfile(tx, fromId); await addGems(tx, fromId, [{ reason: 'nudge', ref: id, amount: GEMS.nudge }]); });
+    await prisma.$transaction(async (tx) => {
+      const { timezone } = await lockProfile(tx, fromId);
+      await addGems(tx, fromId, [{ reason: 'nudge', ref: id, amount: GEMS.nudge }]);
+      await bookXp(tx, fromId, 'brought', dayIn(timezone));
+    });
     const ref = await changeBetween(fromId, userId, { card: 'nudge', id, came: true });
     await tell(fromId, { type: 'nudge_worked', actorId: userId, title: `${firstName(me)} did today`, body: 'Your nudge did that.', ref });
   }
@@ -149,6 +162,7 @@ export async function thank({ userId, step, nudges, moved, kept }: Counted): Pro
       await prisma.$transaction(async (tx) => {
         await lockProfile(tx, user.id);
         await addGems(tx, user.id, [{ reason: 'pledge', ref: pledgeId, amount: GEMS.pledge }]);
+        await bookXp(tx, user.id, 'pledge', pledgeId);
         await addMoments(tx, user.id, [{ kind: 'PLEDGE', key: `PLEDGE:${pledgeId}`, data: { pledgeId, friendId: other?.id ?? null } }]);
       });
       await tell(user.id, { type: 'pledge_kept', actorId: other?.id, title: 'You two did it', body: 'Both of you, all the way to the end.', ref: ways.get(pledgeId) });

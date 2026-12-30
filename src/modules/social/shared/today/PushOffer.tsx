@@ -9,20 +9,13 @@ import styles from './PushOffer.module.css';
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const LATER = 'undone_push_later';
 
-/** Offers to deliver nudges when the site is closed. Shown once, only where the browser can and nobody said no. */
-export function PushOffer() {
-  const toast = useToast();
-  const [offered, setOffered] = useState(false);
-  useEffect(() => {
-    if (!KEY || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-    if (Notification.permission !== 'default' || localStorage.getItem(LATER)) return;
-    const later = window.setTimeout(() => setOffered(true), 0);
-    return () => window.clearTimeout(later);
-  }, []);
-  if (!offered) return null;
+/** The browser can, and nobody decided yet. */
+export const canAskForPush = () => !!KEY && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'default' && !localStorage.getItem(LATER);
 
-  const accept = async () => {
-    setOffered(false);
+/** Asks the browser, and tells us where to send them. */
+export function useAskForPush() {
+  const toast = useToast();
+  return async () => {
     try {
       if (await Notification.requestPermission() !== 'granted') return;
       const worker = await navigator.serviceWorker.register('/push-sw.js');
@@ -37,10 +30,22 @@ export function PushOffer() {
       toast.error('This browser wouldn’t let us. Nudges still wait for you here.');
     }
   };
+}
+
+/** Offers to deliver nudges when the site is closed. Shown once, only where the browser can and nobody said no. */
+export function PushOffer() {
+  const ask = useAskForPush();
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (!canAskForPush()) return;
+    const later = window.setTimeout(() => setOffered(true), 0);
+    return () => window.clearTimeout(later);
+  }, []);
+  if (!offered) return null;
   return (
     <div className={styles.push}>
       <p>Get your friends’ nudges when Undone is closed?</p>
-      <button type="button" className={button.button} data-size="small" onClick={accept}>Yes</button>
+      <button type="button" className={button.button} data-size="small" onClick={() => { setOffered(false); void ask(); }}>Yes</button>
       <button type="button" className={button.button} data-size="small" data-kind="soft" onClick={() => { localStorage.setItem(LATER, '1'); setOffered(false); }}>No</button>
     </div>
   );

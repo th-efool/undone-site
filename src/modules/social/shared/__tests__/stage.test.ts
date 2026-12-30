@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BEADS, beadsOf, cleanWord, wear, type Bead } from '../bracelet';
 import { COLOUR_NAMES, COMPANY, SHAPES, readLook, thingOf } from '../look';
-import { duePrompt, partnerState, promptShown, readPrompts, type Prompts } from '../partners';
+import { partnerState } from '../partners';
 import { addDays } from '../rules';
 import { belongs, headline } from '../stage';
 
@@ -71,18 +71,5 @@ describe('partners', () => {
     expect(partnerState(row('me', 'them'), 'them')).toBe('none');
     expect(partnerState(row('me'), 'them')).toBe('asking');
     expect(partnerState(row('me', null, new Date()), 'them')).toBe('partner');
-  });
-  it('are asked about rarely, less each time, and never twice on one day', () => {
-    const both = { partner: true, missing: true };
-    expect(duePrompt({}, today, both)).toBe('partner');
-    expect(duePrompt({}, today, { partner: false, missing: false })).toBeNull();
-    const once = promptShown({}, 'partner', today);
-    expect(duePrompt(once, today, both)).toBeNull();
-    expect(duePrompt(once, addDays(today, 1), both)).toBe('missing');
-    expect([2, 3].map((days) => duePrompt(once, addDays(today, days), { partner: true, missing: false }))).toEqual([null, 'partner']);
-    const twice: Prompts = promptShown(once, 'partner', addDays(today, 3));
-    expect([9, 10].map((days) => duePrompt(twice, addDays(today, days), { partner: true, missing: false }))).toEqual([null, 'partner']);
-    expect(promptShown(once, 'partner', today, true)).toEqual({ partner: { on: today, times: 0 } });
-    expect(readPrompts({ partner: { on: 3 }, other: 1 })).toEqual({});
   });
 });

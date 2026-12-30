@@ -15,6 +15,9 @@ import { useToast } from '@/src/client/hooks/useToast';
 import { badgeOf } from '@/src/modules/social/shared/badges';
 import { Face } from '@/src/modules/social/shared/face/Face';
 import { Creature } from '@/src/modules/social/shared/creature/Creature';
+import { Frame } from '@/src/modules/social/shared/creature/Frame';
+import { gradeName, numeral } from '@/src/modules/social/shared/grades';
+import { GradeBar, GradesSheet } from '@/src/modules/social/shared/today/GradesSheet';
 import type { ListKind, MyProfileSettings, PersonProfile, SeenAs } from '@/src/modules/social/shared/people';
 import { pageOf, peopleApi, personQuery } from '@/src/modules/social/shared/people-ui/api';
 import button from '@/src/modules/social/shared/people-ui/Button.module.css';
@@ -34,7 +37,7 @@ import { AskSheet, BioSheet, NameSheet, UsernameSheet } from './WordsSheets';
 import styles from './Profile.module.css';
 
 type Open =
-  | { kind: 'photo' | 'name' | 'username' | 'bio' | 'ask' | 'privacy' | 'creature' | 'block' | 'report' }
+  | { kind: 'photo' | 'name' | 'username' | 'bio' | 'ask' | 'privacy' | 'creature' | 'grades' | 'block' | 'report' }
   | { kind: 'people'; list: ListKind }
   | { kind: 'badges'; badge?: string }
   | null;
@@ -101,7 +104,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           </div>
         )}
         <Postcard
-          profile={profile} onPeople={hidden.includes('people') ? undefined : (list) => setOpen({ kind: 'people', list })}
+          profile={profile} onGrade={() => setOpen({ kind: 'grades' })} onPeople={hidden.includes('people') ? undefined : (list) => setOpen({ kind: 'people', list })}
           acts={now.tie === 'me' ? <span className={styles.acts}><button type="button" className={button.button} onClick={() => void signOut({ redirectTo: creationSignInUrl('/u') })}>Make an account</button></span> : (
             // Through somebody else's eyes the buttons are only there to be seen.
             <span className={styles.acts} inert={!!as}>
@@ -126,6 +129,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           ]}
         />
       )}
+      {open?.kind === 'grades' && profile.rank && <GradesSheet look={profile.look} rank={profile.rank} name={profile.tie === 'me' ? undefined : person.name} xp={profile.xp ?? undefined} onClose={close} />}
       {open?.kind === 'people' && <PeopleSheet person={person} start={open.list} counts={profile.counts} onClose={close} />}
       {open?.kind === 'badges' && profile.badges && <Collection badges={profile.badges} name={person.name} start={open.badge} onClose={close} />}
       {open?.kind === 'block' && <BlockSheet name={person.name} onBlock={() => void change('block')} onClose={close} />}
@@ -165,7 +169,7 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
           </div>
         )}
         <Postcard
-          profile={profile} onPeople={(list) => setOpen({ kind: 'people', list })}
+          profile={profile} onGrade={() => setOpen({ kind: 'grades' })} onPeople={(list) => setOpen({ kind: 'people', list })}
           photo={<button type="button" aria-label="Change your photo" onClick={() => setOpen({ kind: 'photo' })}><Camera aria-hidden="true" /></button>}
           name={(children) => <button {...edit('name', `${person.fullName}. Change your name`)}>{children}<Pencil aria-hidden="true" /></button>}
           handle={<button {...edit('username', 'Change your username', !person.username)}>{person.username ? `@${person.username}` : 'Pick a username'}<Pencil aria-hidden="true" /></button>}
@@ -189,7 +193,8 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
       {open?.kind === 'bio' && <BioSheet value={bio ?? ''} onSave={(text) => saved({ bio: text })} {...words} />}
       {open?.kind === 'ask' && <AskSheet value={askMe ?? []} onSave={(things) => saved({ askMe: things })} {...words} />}
       {open?.kind === 'privacy' && <PrivacySheet settings={settings} onChange={(patch) => void save(patch)} onLook={(as) => router.push(`${pageOf(person)}?as=${as}`)} onClose={close} />}
-      {open?.kind === 'creature' && <MyCreature look={profile.look} onSaved={reload} onClose={close} />}
+      {open?.kind === 'creature' && <MyCreature look={profile.look} rank={profile.rank} onSaved={reload} onClose={close} />}
+      {open?.kind === 'grades' && profile.rank && <GradesSheet look={profile.look} rank={profile.rank} name={profile.tie === 'me' ? undefined : person.name} xp={profile.xp ?? undefined} onClose={close} />}
       {open?.kind === 'people' && <PeopleSheet person={person} start={open.list} counts={profile.counts} onClose={close} />}
       {open?.kind === 'badges' && badges && <Collection badges={badges} name={person.name} start={open.badge} onPin={(pinned) => void save({ pinned })} onClose={close} />}
     </main>
@@ -216,8 +221,8 @@ function useNewBadge(badges: PersonProfile['badges'], onShow: (badge?: string) =
 }
 
 /** The top of the page: their creature, and who they are. My own page puts buttons where the words are. */
-function Postcard({ profile: { person, look, bio, counts, mutual, here, days }, onPeople, acts, photo, name, handle, bio: ownBio }: {
-  profile: PersonProfile; onPeople?: (list: ListKind) => void; acts: React.ReactNode; photo?: React.ReactNode; name?: (children: React.ReactNode) => React.ReactNode; handle?: React.ReactNode; bio?: React.ReactNode;
+function Postcard({ profile: { person, look, rank, xp, bio, counts, mutual, here, days }, onPeople, onGrade, acts, photo, name, handle, bio: ownBio }: {
+  profile: PersonProfile; onPeople?: (list: ListKind) => void; onGrade: () => void; acts: React.ReactNode; photo?: React.ReactNode; name?: (children: React.ReactNode) => React.ReactNode; handle?: React.ReactNode; bio?: React.ReactNode;
 }) {
   const words = person.fullName.split(' ');
   const last = words.pop();
@@ -231,11 +236,13 @@ function Postcard({ profile: { person, look, bio, counts, mutual, here, days }, 
   const awake = days?.marks.filter(({ mark }) => mark !== 'ahead').at(-1)?.mark === 'in';
   return (
     <section className={styles.card}>
-      <div className={styles.scene} aria-hidden="true"><span className={styles.figure} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)}><Creature look={look} mood={awake ? 'happy' : 'awake'} /></span></div>
+      <div className={styles.scene} aria-hidden="true"><span className={styles.figure} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)}>{rank ? <Frame look={look} rank={rank} mood={awake ? 'happy' : 'awake'} className={styles.framed} /> : <Creature look={look} mood={awake ? 'happy' : 'awake'} />}</span></div>
       <div className={styles.who}>
         <span className={styles.photo}><Face person={person} />{photo}</span>
         <h1>{name ? name(title) : title}</h1>
         <p className={styles.sub}>{handle ?? (person.username && `@${person.username}`)}<Here here={here} after={!!handle || !!person.username} /></p>
+        {rank && <button type="button" className={styles.rank} onClick={onGrade} aria-label={`Grade ${numeral(rank.grade)}, ${gradeName(rank.grade)}. What the grades are`}><b>{numeral(rank.grade)}</b>{gradeName(rank.grade)}</button>}
+        {xp !== null && <div className={styles.xp}><GradeBar xp={xp} /></div>}
         {(ownBio || bio) && <p className={styles.bio}>{ownBio ?? bio}</p>}
         <div className={styles.counts}>{number('followers', counts.followers === 1 ? 'follower' : 'followers')}{number('following', 'following')}{number('friends', counts.friends === 1 ? 'friend' : 'friends')}</div>
         {acts}

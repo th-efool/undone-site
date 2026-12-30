@@ -27,3 +27,4 @@
 
 @media (prefers-reduced-motion: reduce) { .rescue > svg { transition: none; } }
 .own { width: 100%; box-sizing: border-box; padding: 16px 18px; border: 0; border-radius: 18px; background: #fff; color: #08143d; font-size: 17px; line-height: 1.45; resize: none; }
+.goals[data-two] { grid-template-columns: repeat(2, 1fr); }

@@ -5,18 +5,21 @@
 .head h1 { flex: 1; min-width: 0; margin: 0; color: inherit; font: 600 37px/1.1 var(--font-playfair-display), serif; font-variant-numeric: lining-nums; letter-spacing: -0.015em; text-wrap: balance; }
 .head em { color: #1f2a8f; font-style: italic; }
 .tools { display: flex; flex: none; gap: 10px; }
-.tools > button:not(.streak) { min-height: 42px; }
+.tools > button:not(.streak, .grade) { min-height: 42px; }
 .streak, .add, .back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; height: 42px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 99px; background: #fff; color: #08143d !important; font: 700 15px/1 var(--font-manrope-next), system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: background 0.15s; }
 .streak { background: #ffe7b0; }
 .streak svg { width: 18px; height: 18px; fill: #f08a24; stroke: #f08a24; }
 .streak[data-off] { background: #fff; }
 .streak[data-off] svg { fill: none; stroke: #5a6079; }
+.grade { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 7px; border: 0; border-radius: 99px; background: #fff; color: #08143d; font: 700 15px/1 var(--font-manrope-next), system-ui, sans-serif; cursor: pointer; transition: background 0.15s; }
+.grade b { display: grid; min-width: 28px; height: 28px; box-sizing: border-box; padding: 0 7px; border-radius: 99px; background: #08143d; color: #fff; font-size: 13.5px; place-items: center; }
+.grade:hover { background: #ffe7b0; }
 .streak:hover { background: #ffd475; }
 .add:hover, .back:hover { background: #ffe7b0; }
 .add svg { width: 18px; height: 18px; }
 .back { width: 44px; height: 44px; padding: 0; }
 .back svg { width: 20px; height: 20px; }
-.streak:focus-visible, .add:focus-visible, .back:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.streak:focus-visible, .grade:focus-visible, .add:focus-visible, .back:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
 
 .below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 0.42fr); align-items: start; gap: 14px; }
 .main { display: grid; min-width: 0; gap: 14px; }
@@ -45,6 +48,8 @@
   .add { width: 44px; height: 44px; padding: 0; }
   .add span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
   .streak { height: 44px; }
+  .grade { height: 44px; padding-right: 7px; }
+  .grade span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
   .alone { padding: 18px 18px 20px; }
   .alone > :is(a, button) { flex: 1; }
 }

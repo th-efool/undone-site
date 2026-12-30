@@ -9,6 +9,8 @@ import { ArrowUp } from 'lucide-react';
 import { ago } from '../ago';
 import { Face } from '../face/Face';
 import { Creature } from '../creature/Creature';
+import { Frame } from '../creature/Frame';
+import { gradeName, numeral } from '../grades';
 import type { PersonCard as Card } from '../people';
 import { cardQuery, pageOf, writeTo } from './api';
 import { FollowButton } from './FollowButton';
@@ -85,9 +87,10 @@ function Inside({ person, onLeave }: { person: Known; onLeave: () => void }) {
   return (
     <>
       <span className={styles.scene}>
-        {data && <Creature look={data.look} outline={data.tie === 'blocked'} />}
+        {data && (data.rank && data.tie !== 'blocked' ? <Frame look={data.look} rank={data.rank} /> : <Creature look={data.look} outline={data.tie === 'blocked'} />)}
       </span>
       <Link href={pageOf(person)} className={styles.name} onClick={onLeave}>{data?.person.fullName ?? person.name}</Link>
+      {data?.rank && data.tie !== 'blocked' && <p className={styles.rank}>Grade {numeral(data.rank.grade)}, {gradeName(data.rank.grade)}</p>}
       {data ? <Facts profile={data} onLeave={onLeave} /> : error ? <p>{error.message}</p> : <><div className={styles.wait} /><div className={styles.wait} /></>}
     </>
   );

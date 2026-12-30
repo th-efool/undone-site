@@ -13,8 +13,8 @@ import styles from './Sheets.module.css';
 const MANY = 7;
 const about = ({ room, away, shared }: TodayFriend) => (room ? `Studying in ${room.title} now` : shared > 1 ? `${shared} days you both did already` : away ? `Away for ${away} days` : 'Your bracelet starts with the first day you both do');
 
-/** Who I would like next to me. Several at once. `asked`: the page brought it up by itself. */
-export function PartnerSheet({ friends, taken, asked, onAsk, onClose }: { friends: TodayFriend[]; /** Places in use. */ taken: number; asked?: boolean; onAsk: (chosen: TodayFriend[]) => void; onClose: () => void }) {
+/** Who I would like next to me. Several at once. */
+export function PartnerSheet({ friends, taken, onAsk, onClose }: { friends: TodayFriend[]; /** Places in use. */ taken: number; onAsk: (chosen: TodayFriend[]) => void; onClose: () => void }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const free = friends.filter((one) => one.state === 'none' && !one.private);
@@ -22,11 +22,8 @@ export function PartnerSheet({ friends, taken, asked, onAsk, onClose }: { friend
   const room = MAX_PARTNERS - taken - chosen.length;
   const picked = free.filter(({ id }) => chosen.includes(id));
   return (
-    <PaperSheet title={asked ? 'Who do you want next to you?' : 'Add a partner'} onClose={onClose} footer={free.length > 0 && (
-      <>
-        {asked && <button type="button" className={paper.plain} onClick={onClose}>Not now</button>}
-        <button type="button" className={paper.main} disabled={!picked.length} onClick={() => onAsk(picked)}>{picked.length ? `Ask ${listOf(picked.map(({ name }) => name))}` : 'Ask them'}</button>
-      </>
+    <PaperSheet title="Who do you want next to you?" onClose={onClose} footer={free.length > 0 && (
+      <button type="button" className={paper.main} disabled={!picked.length} onClick={() => onAsk(picked)}>{picked.length ? `Ask ${listOf(picked.map(({ name }) => name))}` : 'Ask them'}</button>
     )}>
       <p className={paper.lead}>Partners see each other’s days, may nudge each other, and make a bracelet together. It starts once they say yes.</p>
       {free.length > MANY && <input className={styles.search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a friend" aria-label="Find a friend" />}

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { SocialCard, TodayPerson } from '../cards';
 import { answersOf, isCard } from '../cards-ui/answers';
 import { socialAttachItems } from '../cards-ui/SocialAttach';
+import { EMPTY } from '../moments/memory';
 import { inWords, linesFor, studyingNow, touchOf } from '../today/who';
 
-const person = (id: string, more: Partial<TodayPerson> = {}): TodayPerson => ({ id, name: id, username: id, image: null, look: { shape: 'bean', color: 'teal' }, streak: 0, in: false, inAt: null, here: false, line: 'not up yet', excuse: null, nudged: false, cheered: false, lines: ['Hey'], room: null, away: null, bracelet: null, ...more });
-const me = { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'x', dressed: true, week: [], restores: 0, extra: 0, lost: null };
+const person = (id: string, more: Partial<TodayPerson> = {}): TodayPerson => ({ id, name: id, username: id, image: null, look: { shape: 'bean', color: 'teal' }, streak: 0, in: false, inAt: null, here: false, line: 'not up yet', excuse: null, nudged: false, cheered: false, lines: ['Hey'], room: null, away: null, bracelet: null, rank: null, ...more });
+const me = { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'x', dressed: true, week: [], restores: 0, extra: 0, xp: 0, wears: [], memory: EMPTY, lost: null };
 
 describe('what touching somebody does', () => {
   const today = (people: TodayPerson[], guest = false) => ({ people, me: { ...me, guest } });

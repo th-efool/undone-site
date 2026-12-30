@@ -3,6 +3,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
 import type { GroupToday, Today } from '../cards';
+import { memoryHeader } from '../moments/store';
 import type { MyCard } from '../people';
 import { askSocial } from '../useSocial';
 
@@ -13,7 +14,7 @@ const SOCIAL = 'social';
 const MINUTE = 60_000;
 
 export const todayQuery = queryOptions({
-  queryKey: [SOCIAL, 'today'], queryFn: () => askSocial<Today>('/today'), staleTime: MINUTE / 2, refetchOnMount: true, refetchOnWindowFocus: true,
+  queryKey: [SOCIAL, 'today'], queryFn: () => askSocial<Today>('/today', undefined, false, memoryHeader()), staleTime: MINUTE / 2, refetchOnMount: true, refetchOnWindowFocus: true,
 });
 /** Me, for the account card. Asked for when somebody reaches for it, not on every page. */
 export const myCardQuery = queryOptions({

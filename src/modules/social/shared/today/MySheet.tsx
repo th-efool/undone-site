@@ -16,7 +16,7 @@ const pieces = (count: number) => `${count} piece${count === 1 ? '' : 's'}`;
 export const streakTitle = (streak: number) => (streak > 1 ? `${streak} days in a row` : streak === 1 ? 'Day one' : 'Your first day starts here');
 
 /** My streak, how to get it back, and how much a day asks of me. */
-export function MySheet({ me, act, busy, onClose }: { me: Today['me']; act: Act; busy: boolean; onClose: () => void }) {
+export function MySheet({ me, act, busy, rare, onRare, onClose }: { me: Today['me']; /** They asked this page to say less by itself. */ rare: boolean; onRare: (on: boolean) => void; act: Act; busy: boolean; onClose: () => void }) {
   const [rescuing, setRescuing] = useState(false);
   const { lost } = me;
   const rescue = async () => { const back = await act({ action: 'rescue' }); if (back) onClose(); return back; };
@@ -48,6 +48,14 @@ export function MySheet({ me, act, busy, onClose }: { me: Today['me']; act: Act;
           {GOALS.map((goal) => <button key={goal} type="button" aria-pressed={me.goal === goal} disabled={busy} onClick={() => act({ action: 'goal', goal })}><b>{pieces(goal)}</b><small>or {goal * 5} minutes</small></button>)}
         </div>
       </section>
+      {!me.guest && (
+        <section>
+          <h3 className={styles.small}>This page brings things up</h3>
+          <div className={styles.goals} data-two>
+            {([[false, 'Now and then', 'News, friends, tips'], [true, 'Rarely', 'Only the big things']] as const).map(([on, label, line]) => <button key={label} type="button" aria-pressed={rare === on} onClick={() => onRare(on)}><b>{label}</b><small>{line}</small></button>)}
+          </div>
+        </section>
+      )}
       {!me.guest && <PushOffer />}
     </PaperSheet>
   );

@@ -26,3 +26,7 @@
 .wait + .wait { width: 100%; height: 46px; margin-top: 16px; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+
+.scene > span { --frame: 112px; --ground: #dfeaf6; margin-bottom: 10px; }
+.scene:has(> span) { background: #dfeaf6; }
+.rank { margin: 2px 0 0; color: #5a6079; font-size: 14px; font-weight: 600; }

@@ -1,3 +1,4 @@
+import { numeral, type Grade } from './grades';
 import { MISSING_DAYS } from './partners';
 
 /**
@@ -90,8 +91,20 @@ const STREAK_CHEERS: readonly string[] = [
   'Day {streak}. I’m running out of ways to be impressed.',
 ];
 
-/** What a cheer says. */
-export function cheerLine(streakDays: number, seed: number): string {
+const BIG_CHEERS: Readonly<Record<string, readonly string[]>> = {
+  GRADE: ['Grade {n}. Knew it.', 'Look at you, grade {n}. Do I have to stand up now?', 'Grade {n}! I’d like to say I saw it coming. I did.'],
+  STREAK: ['{n} days. That’s not a streak, that’s a personality.', '{n} days in a row. I’m genuinely impressed, and it annoys me.'],
+  WON_BACK: ['You went back for it. Of course you did.', '{n} days, back where they belong.'],
+  BRACELET: ['A whole bracelet. That’s a lot of days.', 'Finished a bracelet? Show me.'],
+  FINISHED: ['You finished a whole course. Who does that? You do.', 'All of it, to the end. I’m proud of you.'],
+};
+
+/** What a cheer says. `big`: something they pulled off lately. */
+export function cheerLine(streakDays: number, seed: number, big?: { kind: string; data: unknown }): string {
+  if (big && BIG_CHEERS[big.kind]) {
+    const { grade, days } = (big.data ?? {}) as { grade?: Grade; days?: number };
+    return BIG_CHEERS[big.kind][seed % BIG_CHEERS[big.kind].length].replace('{n}', grade ? numeral(grade) : String(days ?? ''));
+  }
   const lines = streakDays >= 3 ? [...STREAK_CHEERS, ...CHEERS] : CHEERS;
   return lines[seed % lines.length].replace('{streak}', String(streakDays));
 }

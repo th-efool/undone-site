@@ -6,6 +6,7 @@ import {
   LIMITS, PARTS, SEEN_AS, maySee, readFindable, readPrivacy,
   type DayMark, type ListKind, type MyProfilePatch, type MyProfileSettings, type Part, type PeopleList, type PeoplePage, type PersonCard, type PersonProfile, type PersonRow, type SeenAs, type Tie,
 } from '@/src/modules/social/shared/people';
+import { rankOf } from '@/src/modules/social/shared/grades';
 import { readLook } from '@/src/modules/social/shared/look';
 import { partnerState } from '@/src/modules/social/shared/partners';
 import { addDays, dayIn, daysBetween, streakNow } from '@/src/modules/social/shared/rules';
@@ -102,7 +103,7 @@ async function cardOf(userId: string, owner: Someone, standing: Standing): Promi
   const [message, mutuals] = await Promise.all([messageTo(userId, owner, standing), tie === 'blocked' ? null : mutualsWith(userId, [owner.id])]);
   const profile = owner.socialProfile;
   return {
-    person: toFull(owner), bio: owner.bio, look: readLook(profile?.look, owner.id), tie, followsMe, asksMe, message, open: profile?.open ?? false,
+    person: toFull(owner), bio: owner.bio, look: readLook(profile?.look, owner.id), rank: maySee(tie, readPrivacy(profile?.privacy).badges) ? rankOf(profile?.xp ?? 0) : null, tie, followsMe, asksMe, message, open: profile?.open ?? false,
     mutual: mutuals?.get(owner.id) ?? NOBODY, here: maySee(tie, readPrivacy(profile?.privacy).here) ? hereOf(profile) : null,
   };
 }
@@ -136,8 +137,8 @@ export async function loadProfile(userId: string, username: string, as?: SeenAs)
   ]);
   return {
     ...card,
-    ...(pretend && { tie, followsMe: tie === 'friends', message: tie === 'friends' ? 'open' as const : 'ask' as const, here: sees('here') ? card.here : null }),
-    counts, days, badges, askMe: sees('about') && profile?.askMe.length ? profile.askMe : null,
+    ...(pretend && { tie, followsMe: tie === 'friends', message: tie === 'friends' ? 'open' as const : 'ask' as const, here: sees('here') ? card.here : null, rank: sees('badges') ? card.rank : null }),
+    xp: tie === 'me' ? profile?.xp ?? 0 : null, counts, days, badges, askMe: sees('about') && profile?.askMe.length ? profile.askMe : null,
     us,
     hidden: PARTS.filter((part) => !sees(part)),
   };

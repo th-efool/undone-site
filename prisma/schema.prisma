@@ -1561,6 +1561,8 @@ model SocialProfile {
   goal          Int       @default(3)
   /// Collected quietly. Only ever shown where they can bring back a streak.
   gems          Int       @default(0)
+  /// What their grade is worked out from (`social/shared/grades.ts`). Only ever grows.
+  xp            Int       @default(0)
   restores      Int       @default(1)
   /// Pieces past the goal, on the way to the next restore.
   extra         Int       @default(0)
@@ -1575,9 +1577,9 @@ model SocialProfile {
   learningSince DateTime?
   seenAt        DateTime?
   learningWith  String?
-  /// Their creature: shape and colour (`social/shared/look.ts`).
+  /// Their creature: shape, colour and what it wears (`social/shared/look.ts`).
   look          Json?
-  /// When /social last asked them something in a popup, and how often (`social/shared/partners.ts`).
+  /// What /social brought up by itself and how that was taken, so that every device knows (`social/shared/moments/memory.ts`).
   prompts       Json?
   /// Anyone may follow without asking first.
   open          Boolean   @default(false)

@@ -10,6 +10,7 @@ import { dayText, timeText } from '@/src/modules/studyroom/shared/events/times';
 import { WENT, type SocialCard } from '../cards';
 import { CLAIMS } from '../claims';
 import type { SocialAction } from '../contracts';
+import { Bracelet } from '../bracelet/Bracelet';
 import { Creature, Row } from '../creature/Creature';
 import { THINGS, readLook, thingOf, type Company, type Look } from '../look';
 import { EXCUSES } from '../nudges';
@@ -74,10 +75,23 @@ function Drawn({ card: now, author, ...about }: Props<Between['card']> & Pick<Ca
     case 'present': return <Present card={now} {...about} />;
     case 'claim': return <Claim card={now} {...about} />;
     case 'promise': return <PromiseCard card={now} {...about} />;
+    case 'bracelet': return <Finished card={now} {...about} />;
     // Only in old chats: once friends chose clothes for each other.
     case 'outfit': return <Frame tone="yellow" kicker={mine ? `You dressed ${about.friend.name}` : `${author.name} dressed you`} title="A new outfit for a day" />;
     case 'together': return <Side clock={now} me={about.meId} />;
   }
+}
+
+/** The bracelet two friends finished, as it was that day. */
+function Finished({ card: { count, word, beads }, meId, friend, chatId }: Props<'bracelet'>) {
+  const { data } = useQuery(chatTodayQuery(chatId));
+  const mine = data?.people.find(({ id }) => id === meId)?.look ?? readLook(null, meId);
+  const theirs = friend.look ?? readLook(null, friend.id);
+  return (
+    <Frame tone="sky" kicker={count > 1 ? `Your ${count}${['th', 'st', 'nd', 'rd'][count % 100 > 10 && count % 100 < 14 ? 0 : count % 10] ?? 'th'} bracelet` : 'Your first bracelet'} title="Finished, bead by bead">
+      <span className={styles.made}><Bracelet beads={beads.map((kind) => ({ kind }))} word={word} mine={mine.color} theirs={theirs.color} size={176} /><span><Creature look={mine} mood="happy" /><Creature look={theirs} mood="happy" /></span></span>
+    </Frame>
+  );
 }
 
 /** Two friends who studied next to each other, from when that was a clock in the chat. Nobody is told that somebody left, so an empty one shows everybody. */

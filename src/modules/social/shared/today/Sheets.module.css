@@ -8,6 +8,17 @@
 .colours button { width: 44px; height: 44px; padding: 0; border: 5px solid #fbf7f0; border-radius: 50%; }
 .colours [aria-pressed='true'] { box-shadow: 0 0 0 3px #1f2a8f; }
 
+.wears { --u: 0.4px; display: flex; gap: 6px; margin: 0 -4px; padding: 0 4px 6px; overflow-x: auto; scrollbar-width: thin; }
+.wears button { display: grid; flex: 0 0 88px; height: 118px; box-sizing: border-box; padding: 26px 4px 8px; border: 0; border-radius: 18px; background: #fff; align-content: space-between; justify-items: center; }
+.wears button:hover { background: #f4f6fc; }
+.wears [aria-pressed='true'] { background: #dfe6fa !important; }
+.wears [data-far] { background: #f3eee4; }
+.wears [data-far] svg { filter: grayscale(1); opacity: 0.45; }
+.wears small { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.frames { display: flex; flex-wrap: wrap; gap: 4px; }
+.frames button { --frame: 54px; display: grid; width: 66px; height: 66px; padding: 0; border: 0; border-radius: 18px; background: none; place-items: center; }
+.frames [aria-pressed='true'] { background: #dfe6fa; --ground: #dfe6fa; }
+
 .search { box-sizing: border-box; width: 100%; height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: #fff; color: inherit; font-size: 16px !important; }
 .list { --u: 0.4px; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list button { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 74px; padding: 8px 16px 8px 12px; border: 0; border-radius: 20px; background: #fff; text-align: left; }

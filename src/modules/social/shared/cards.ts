@@ -1,7 +1,9 @@
 import type { Place as Scene } from '@/src/modules/messaging/shared/chat';
-import type { Bracelet } from './bracelet';
+import type { BeadKind, Bracelet } from './bracelet';
+import type { Rank } from './grades';
+import type { Memory } from './moments/memory';
 import type { GemOffer, Person } from './contracts';
-import type { Company, Look } from './look';
+import type { Company, Look, Wear } from './look';
 import type { PartnerState } from './partners';
 
 /**
@@ -16,6 +18,8 @@ export type SocialCard =
   | { card: 'present'; id: string; ready: boolean; opened: boolean; item: Company | null; text: string | null }
   | { card: 'claim'; id: string; text: string; result: { right: boolean; truth: boolean; why: string } | null }
   | { card: 'promise'; id: string; title: string; status: 'PROPOSED' | 'ACTIVE' | 'KEPT' | 'ENDED'; days: number; endsAt: string | null; sides: { userId: string; done: number; target: number }[] }
+  /** A finished bracelet: its beads in order, and which one it is of these two. */
+  | { card: 'bracelet'; id: string; count: number; word: string; beads: BeadKind[] }
   /** From when friends dressed each other. No longer sent. */
   | { card: 'outfit'; id: string; outfit: string }
   | { card: 'together'; id: string; minutes: number; place: Scene; startedAt: string; endsAt: string; over: boolean; seats: Seat[] }
@@ -53,8 +57,12 @@ export interface Today {
   friends: TodayFriend[];
   news?: News[];
   groups: GroupToday[];
-  /** What the page may ask today in a popup. For `missing`: whom to say hello to. */
-  prompt: { kind: 'partner' } | { kind: 'missing'; ids: string[] } | null;
+  /** Between me and friends, for what the page brings up by itself (`moments/`): presents that open now, promises, and who poked or cheered me lately. */
+  presents: { id: string; from: Named }[];
+  promises: { id: string; with: Named; /** A time, never a course. */ title: string; state: 'asked' | 'active' | 'kept'; toGo: number; daysLeft: number; mineToday: boolean }[];
+  toMe: { id: string; from: Named; kind: 'NUDGE' | 'CHEER'; line: string; answered: boolean; at: string }[];
+  /** Badges I have not seen yet. */
+  badges: { key: string; tier: number }[];
   me: {
     id: string; streak: number; longest: number; goal: number; left: number; done: boolean; guest: boolean; code: string;
     /** Oldest day first, today last. */
@@ -63,11 +71,20 @@ export interface Today {
     dressed: boolean;
     /** Missed days that are covered, and what I did towards the next one. */
     restores: number; extra: number;
+    /** Only I see the number. */
+    xp: number;
+    /** What my creature may wear. */
+    wears: Wear[];
+    /** What this page brought up already, as other devices know it. */
+    memory: Memory;
     lost: { streak: number; piecesLeft: number; covered: boolean; gems: GemOffer | null } | null;
   };
 }
+type Named = Pick<Person, 'id' | 'name'>;
 interface Around extends Person {
   look: Look;
+  /** How far they are. Null when that is theirs to keep. */
+  rank: Rank | null;
   in: boolean;
   /** The study room they sit in, when it is one I may see. */
   room: { slug: string; title: string } | null;
@@ -96,5 +113,5 @@ export interface TodayFriend extends Around {
   shared: number;
 }
 /** GET /api/social/feed?before=: what friends pulled off, one line per person and day. */
-export interface FeedItem { id: string; person: Person; look: Look; at: string; words: string[]; cheer: 'yes' | 'sent' | 'no' }
+export interface FeedItem { id: string; person: Person; look: Look; at: string; words: string[]; /** The same, for whoever has to choose from it. */ what: { kind: string; n?: number }[]; cheer: 'yes' | 'sent' | 'no' }
 export interface Feed { items: FeedItem[]; next: string | null }

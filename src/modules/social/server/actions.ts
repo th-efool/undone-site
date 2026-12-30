@@ -12,9 +12,10 @@ import { OPENS_MS, changeBetween, pledgeTitle, postBetween, promiseCard, refresh
 import { markRestored, openDay } from './days';
 import { accept, befriendByLink, decline, follow, part } from './follows';
 import { readNotes, seedOf } from './load';
-import { CHEER_DAYS, FEED_KINDS } from './feed';
-import { setPartner, setPrompted, setWord } from './partners';
-import { SocialError, called, firstName, friendOf, lockProfile, personSelect, settled, tell } from './people';
+import { CHEER_DAYS, FEED_KINDS, isBig } from './feed';
+import { setPartner, setWord } from './partners';
+import { wearsFor } from './wears';
+import { SocialError, bookXp, called, firstName, friendOf, lockProfile, personSelect, settled, tell } from './people';
 import { mergeUserPreferences } from '@/src/shared/preferences/contracts';
 import { loadToday } from './today';
 
@@ -44,7 +45,6 @@ export async function act(userId: string, input: SocialAction): Promise<{ messag
     case 'look': return setLook(userId, input.look);
     case 'partner': return setPartner(userId, input.userId, input.on);
     case 'word': return setWord(userId, input.userId, input.word);
-    case 'prompted': return setPrompted(userId, input.prompt, input.did);
     case 'leave': return leave(userId, input);
     case 'open': return open(userId, input.parcelId);
     case 'tease': return tease(userId, input);
@@ -118,13 +118,23 @@ async function cheer(userId: string, friendId: string) {
   // For today, or for something the feed tells of.
   if (!friend.in && !(await prisma.socialEvent.count({ where: { userId: friendId, kind: { in: FEED_KINDS }, createdAt: { gt: new Date(Date.now() - CHEER_DAYS * 86_400_000) } } }))
     && !(await prisma.badge.count({ where: { userId: friendId, earnedAt: { gt: new Date(Date.now() - CHEER_DAYS * 86_400_000) } } }))) throw new SocialError(`${friend.name} isn’t done for today yet.`, 409);
+  const lately = await prisma.socialEvent.findMany({ where: { userId: friendId, kind: { in: FEED_KINDS }, createdAt: { gt: new Date(Date.now() - CHEER_DAYS * 86_400_000) } }, orderBy: { createdAt: 'desc' } });
+  const big = lately.find(({ kind, data }) => isBig(kind, data));
   const sent = await prisma.$transaction(async (tx) => {
     const { timezone } = await lockProfile(tx, friendId);
     const day = dayIn(timezone);
-    const line = cheerLine(friend.streak, seedOf(userId, friendId, day));
-    const [row] = await tx.nudge.createManyAndReturn({ data: [{ kind: 'CHEER', fromId: userId, toId: friendId, day, text: line }], skipDuplicates: true, select: { id: true } });
-    return row && { line, ref: await postBetween(tx, userId, friendId, line, { card: 'cheer', id: row.id, line }) };
+    const line = cheerLine(friend.streak, seedOf(userId, friendId, day), big && { kind: big.kind, data: big.data });
+    const where = { kind: 'CHEER', fromId: userId, toId: friendId, day };
+    const [row] = await tx.nudge.createManyAndReturn({ data: [{ ...where, text: line }], skipDuplicates: true, select: { id: true } });
+    if (row) {
+      await bookXp(tx, friendId, 'got', day);
+      return { line, ref: await postBetween(tx, userId, friendId, line, { card: 'cheer', id: row.id, line }) };
+    }
+    // One a day. But a high five from the morning is not one for what they pulled off in the evening, so then it counts anew.
+    const { count } = big ? await tx.nudge.updateMany({ where: { ...where, createdAt: { lt: big.createdAt } }, data: { text: line, createdAt: new Date() } }) : { count: 0 };
+    return count ? { line, ref: await postBetween(tx, userId, friendId, line, { card: 'cheer', id: `${friendId}:${big!.id}`, line }) } : null;
   });
+  if (sent) await prisma.$transaction(async (tx) => { const { timezone } = await lockProfile(tx, userId); await bookXp(tx, userId, 'gave', dayIn(timezone)); });
   if (sent) await tell(friendId, { type: 'cheer', actorId: userId, title: `${await nameOf(userId)} is cheering for you`, body: sent.line, ref: sent.ref });
   return { message: `${friend.name} will see it.` };
 }
@@ -266,8 +276,10 @@ async function setGoal(userId: string, goal: number) {
 /** My creature. */
 async function setLook(userId: string, look: Look) {
   await prisma.$transaction(async (tx) => {
-    await lockProfile(tx, userId);
-    await tx.socialProfile.update({ where: { userId }, data: { look: { ...readLook(look, userId) } } });
+    const { xp, look: before } = await lockProfile(tx, userId);
+    const next = readLook(look, userId);
+    if (next.wear && next.wear !== readLook(before, userId).wear && !(await wearsFor(tx, userId, xp)).includes(next.wear)) throw new SocialError('That isn’t yours yet.', 403);
+    await tx.socialProfile.update({ where: { userId }, data: { look: { ...next } } });
   });
   return {};
 }

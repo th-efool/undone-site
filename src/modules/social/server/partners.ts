@@ -1,9 +1,8 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { cleanWord } from '@/src/modules/social/shared/bracelet';
-import { MAX_PARTNERS, QUIET_NO_DAYS, partnerState, promptShown, readPrompts, type PromptKind } from '@/src/modules/social/shared/partners';
+import { MAX_PARTNERS, QUIET_NO_DAYS, partnerState } from '@/src/modules/social/shared/partners';
 import { maySee, readPrivacy } from '@/src/modules/social/shared/people';
-import { dayIn } from '@/src/modules/social/shared/rules';
 import { SocialError, firstName, friendOf, lockProfile, pair, personSelect, settled, tell, type Tx } from './people';
 
 const DAY_MS = 86_400_000;
@@ -67,14 +66,5 @@ async function roomFor(tx: Tx, userId: string, full: string, partnersOnly = fals
 export async function setWord(userId: string, friendId: string, word: string) {
   await friendOf(userId, friendId);
   await prisma.friendship.update({ where: { lowId_highId: pair(userId, friendId) }, data: { word: cleanWord(word) || null } });
-  return {};
-}
-
-/** A popup was shown, so it keeps quiet for a while. */
-export async function setPrompted(userId: string, kind: PromptKind, did: boolean) {
-  await prisma.$transaction(async (tx) => {
-    const { prompts, timezone } = await lockProfile(tx, userId);
-    await tx.socialProfile.update({ where: { userId }, data: { prompts: { ...promptShown(readPrompts(prompts), kind, dayIn(timezone), did) } } });
-  });
   return {};
 }

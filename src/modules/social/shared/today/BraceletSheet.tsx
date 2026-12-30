@@ -7,11 +7,12 @@ import { BEADS, WORD_LENGTH, cleanWord, type Bead, type Bracelet as Beads, type 
 import { Bracelet, OneBead } from '../bracelet/Bracelet';
 import type { Person } from '../contracts';
 import { Creature, moodOf } from '../creature/Creature';
+import { gradeName, numeral, type Rank } from '../grades';
 import type { Look } from '../look';
 import { pageOf } from '../people-ui/api';
 import styles from './Sheets.module.css';
 
-export interface Side { name: string; look: Look; in: boolean; room?: unknown; excuse?: string | null }
+export interface Side { name: string; look: Look; rank?: Rank | null; in: boolean; room?: unknown; excuse?: string | null }
 const KINDS: [BeadKind, string][] = [['dot', 'you both did your day'], ['flower', 'and one gave a high five'], ['star', 'you studied side by side'], ['heart', 'you kept a promise']];
 const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const wasThat = ({ kind, by }: Bead, name: string) => ({ dot: 'You both did your day.', flower: by === 'me' ? `You gave ${name} a high five.` : `${name} gave you a high five.`, star: 'You studied side by side.', heart: 'You kept a promise.' })[kind];
@@ -51,6 +52,7 @@ export function BraceletSheet({ friend, me, them, bracelet, onWord, onMessage, o
       {finished > 0 && (
         <div className={styles.old}><b>{finished} finished</b>{closed.map((kinds, index) => <Bracelet key={index} beads={kinds.map((kind) => ({ kind }))} word="" mine={me.look.color} theirs={them.look.color} size={56} />)}</div>
       )}
+      {them.rank && <p className={paper.quiet}>{friend.name} is at grade {numeral(them.rank.grade)}: {gradeName(them.rank.grade)}.</p>}
       <div className={styles.does}>
         {onMessage && <button type="button" className={paper.soft} onClick={onMessage}>Message</button>}
         <Link href={pageOf(friend)} className={paper.soft}>See their page</Link>

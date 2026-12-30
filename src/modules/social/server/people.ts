@@ -1,9 +1,11 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
+import { after } from 'next/server';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { sendPush } from '@/src/server/infrastructure/push/webPush';
 import type { Person } from '@/src/modules/social/shared/contracts';
+import { XP, gradeOf, type Grade, type XpReason } from '@/src/modules/social/shared/grades';
 import { isTimeZone } from '@/src/modules/social/shared/rules';
 
 export type Tx = Prisma.TransactionClient;
@@ -57,6 +59,35 @@ export async function addGems(tx: Tx, userId: string, entries: { reason: string;
   const total = booked.reduce((sum, { amount }) => sum + amount, 0);
   if (total) await tx.socialProfile.update({ where: { userId }, data: { gems: { increment: total } } });
   return total;
+}
+
+/**
+ * Adds XP to somebody whose profile the caller holds (`lockProfile`), one person at a time. A new grade becomes a moment, which their page and
+ * their friends' feed tell of; the answer is that grade, or null.
+ */
+export async function addXp(tx: Tx, userId: string, amount: number): Promise<Grade | null> {
+  if (amount <= 0) return null;
+  const { xp } = await tx.socialProfile.update({ where: { userId }, data: { xp: { increment: amount } }, select: { xp: true } });
+  const grade = gradeOf(xp);
+  if (grade === gradeOf(xp - amount)) return null;
+  await addMoments(tx, userId, [{ kind: 'GRADE', key: `GRADE:${grade}`, data: { grade } }]);
+  return grade;
+}
+/** XP for something with a friend, once per reason and `ref`: with a day as `ref` that is once a day. It lies next to the gems, worth none. */
+export async function bookXp(tx: Tx, userId: string, reason: XpReason, ref: string): Promise<Grade | null> {
+  const { count } = await tx.gemEntry.createMany({ data: [{ userId, reason: `xp-${reason}`, ref, amount: 0 }], skipDuplicates: true });
+  return count ? addXp(tx, userId, XP[reason]) : null;
+}
+
+/** Runs once the answer is on its way, so that no action waits for it or fails because of it. */
+export function later(what: string, work: () => Promise<unknown>) {
+  const run = () => work().then(() => undefined, (error) => console.error(`[social] ${what} failed`, error));
+  try {
+    after(run);
+  } catch {
+    // Outside a request (the evening cron, scripts) there is no answer to wait for.
+    void run();
+  }
 }
 
 export type Moment = { kind: string; key: string; data?: Prisma.InputJsonObject };
