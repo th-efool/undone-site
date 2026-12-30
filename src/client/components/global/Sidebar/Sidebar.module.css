@@ -100,26 +100,26 @@
   transform: translateY(-50%) translateX(-24px) !important;
 }
 
-/* Dedicated OLED dark sidebar styling for dark-themed routes (e.g. /message) */
+/* Dedicated deep obsidian dark sidebar styling for dark-themed routes */
 .darkSidebar {
-  background: #000000 !important;
-  border-right: none !important;
+  background: var(--ud-color-background, #07080a) !important;
+  border-right: 1px solid rgba(244, 241, 236, 0.055) !important;
 }
 
 .darkSidebar :global(button),
 .darkSidebar :global(a) {
-  color: #94a3b8 !important;
+  color: #9a968e !important;
 }
 
 .darkSidebar :global(button:hover),
 .darkSidebar :global(a:hover) {
-  color: #f8fafc !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  color: #eceae4 !important;
+  background: rgba(244, 241, 236, 0.07) !important;
 }
 
 .darkSidebar :global(.active) {
-  color: #818cf8 !important;
-  background: rgba(99, 102, 241, 0.2) !important;
+  color: #c7cbff !important;
+  background: rgba(99, 102, 241, 0.18) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

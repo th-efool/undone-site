@@ -33,7 +33,7 @@
 }
 
 .darkShell {
-  background: #000000 !important;
+  background: var(--ud-color-background, #07080a) !important;
 }
 
 @media (max-width: 768px) {

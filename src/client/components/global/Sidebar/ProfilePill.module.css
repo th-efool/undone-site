@@ -4,7 +4,7 @@
 .avatar { width: 40px; height: 40px; font-size: 19px; transition: box-shadow 0.16s ease-out; }
 .pill:hover .avatar { box-shadow: 0 0 0 2px var(--ud-color-background, #fbf7f0), 0 0 0 4px rgb(127 134 165 / 45%); }
 .pill[data-state='open'] .avatar { box-shadow: 0 0 0 2px var(--ud-color-background, #fbf7f0), 0 0 0 4px #1f2a8f; }
-:global([data-theme='dark']) .pill[data-state='open'] .avatar { box-shadow: 0 0 0 2px #000, 0 0 0 4px #ffd475; }
+:global([data-theme='dark']) .pill[data-state='open'] .avatar { box-shadow: 0 0 0 2px #07080a, 0 0 0 4px #ebb055; }
 .pill:focus-visible { outline: 2px solid #5a6fe0; outline-offset: 0; }
 
 .card {
@@ -15,8 +15,8 @@
 }
 .card[data-state='closed'] { animation: shut 0.12s ease-in forwards; }
 .card[data-look='dark'] {
-  --account-paper: #17191f; --account-ink: #f5f1ea; --account-soft: #a9abb5; --account-panel: #22252d; --account-empty: rgb(255 255 255 / 16%); --account-accent: #f5f1ea; --account-hover: #292c36; --account-leave: #ff9d90; --account-leave-hover: #3a2526;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 9%), 0 18px 50px rgb(0 0 0 / 70%); color-scheme: dark;
+  --account-paper: #101218; --account-ink: #eceae4; --account-soft: #9a968e; --account-panel: #171a22; --account-empty: rgb(244 241 236 / 14%); --account-accent: #ebb082; --account-hover: #1d212b; --account-leave: #f2796b; --account-leave-hover: #2f1b1d;
+  box-shadow: 0 0 0 1px rgb(244 241 236 / 8%), 0 20px 56px rgb(0 0 0 / 76%); color-scheme: dark;
 }
 .scene { height: 124px; }
 .who { padding: 0 20px; }

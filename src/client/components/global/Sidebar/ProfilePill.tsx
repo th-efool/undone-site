@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as Popover from '@radix-ui/react-popover';
-import { ArrowRight, LogOut, Presentation, Settings, UserRound } from 'lucide-react';
-import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { ArrowRight, LogOut, Moon, Presentation, Settings, Sun, UserRound } from 'lucide-react';
+import { getRoutePolicy, getRouteTheme } from '@/src/client/config/routeThemeConfig';
 import { useTheme } from '@/src/client/hooks/useTheme';
 import { AccountFace, AccountScene, AccountToday } from '../Account/AccountParts';
 import { useAccount } from '../Account/useAccount';
@@ -24,8 +24,9 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
 /** My face at the foot of the rail, and the account card that opens beside it. */
 export function ProfilePill() {
   const pathname = usePathname();
-  const { theme, mounted } = useTheme();
+  const { theme, toggleTheme, mounted } = useTheme();
   const look = mounted ? theme : getRouteTheme(pathname);
+  const canToggleTheme = mounted && !getRoutePolicy(pathname);
   const [open, setOpen] = useState(false);
   const account = useAccount(open);
   const { mine, name, handle, loading, leaving } = account;
@@ -62,6 +63,12 @@ export function ProfilePill() {
               <div className={styles.items}>
                 {mine && <Link href="/u" data-pick="" className={styles.item} onClick={close}><UserRound aria-hidden="true" />Your profile</Link>}
                 {account.card?.runs && <Link href="/cohort/manage" data-pick="" className={styles.item} onClick={close}><Presentation aria-hidden="true" />Cohorts you run</Link>}
+                {canToggleTheme && (
+                  <button type="button" data-pick="" className={styles.item} onClick={toggleTheme}>
+                    {look === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                    {look === 'dark' ? 'Light mode' : 'Dark mode'}
+                  </button>
+                )}
                 <Link href="/settings" data-pick="" className={styles.item} onClick={close}><Settings aria-hidden="true" />Settings</Link>
                 {mine && <button type="button" data-pick="" data-leave="" className={styles.item} disabled={leaving || loading} onClick={account.logOut}><LogOut aria-hidden="true" />{leaving ? 'Logging out…' : 'Log out'}</button>}
               </div>

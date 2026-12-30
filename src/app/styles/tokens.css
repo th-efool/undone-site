@@ -650,52 +650,52 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Canonical Semantic Overrides in Dark Mode */
-  --ud-color-brand: #4f46e5;
+  /* Canonical Semantic Overrides in Dark Mode (Balanced Obsidian — Linear/GitHub inspired) */
+  --ud-color-brand: #6366f1;
   --ud-color-brand-hover: #818cf8;
-  --ud-color-brand-soft: rgba(79, 70, 229, 0.2);
-  --ud-color-brand-subtle: rgba(79, 70, 229, 0.1);
-  --ud-color-brand-rgb: 79 70 229;
+  --ud-color-brand-soft: rgba(99, 102, 241, 0.18);
+  --ud-color-brand-subtle: rgba(99, 102, 241, 0.1);
+  --ud-color-brand-rgb: 99 102 241;
 
-  --ud-color-accent: #f59e0b;
-  --ud-color-accent-hover: #fbbf24;
-  --ud-color-accent-soft: rgba(245, 158, 11, 0.2);
-  --ud-color-accent-subtle: rgba(245, 158, 11, 0.1);
-  --ud-color-accent-rgb: 245 158 11;
+  --ud-color-accent: #ebb055;
+  --ud-color-accent-hover: #f2c374;
+  --ud-color-accent-soft: rgba(235, 176, 85, 0.18);
+  --ud-color-accent-subtle: rgba(235, 176, 85, 0.1);
+  --ud-color-accent-rgb: 235 176 85;
 
-  --ud-color-background: #000000;
-  --ud-color-background-elevated: #18181b;
-  --ud-color-surface: #000000;
-  --ud-color-surface-rgb: 0 0 0;
-  --ud-color-surface-secondary: #09090b;
-  --ud-color-surface-tertiary: #18181b;
-  --ud-color-surface-elevated: #18181b;
-  --ud-color-surface-hover: #27272a;
+  --ud-color-background: #07080a;
+  --ud-color-background-elevated: #101218;
+  --ud-color-surface: #0b0d12;
+  --ud-color-surface-rgb: 11 13 18;
+  --ud-color-surface-secondary: #101218;
+  --ud-color-surface-tertiary: #161922;
+  --ud-color-surface-elevated: #161922;
+  --ud-color-surface-hover: #1d212b;
 
-  --ud-color-text-primary: #ffffff;
-  --ud-color-text-secondary: #a1a1aa;
-  --ud-color-text-muted: #71717a;
-  --ud-color-text-disabled: #52525b;
-  --ud-color-text-inverse: #000000;
+  --ud-color-text-primary: #eceae4;
+  --ud-color-text-secondary: #a19f98;
+  --ud-color-text-muted: #8b8982;
+  --ud-color-text-disabled: #5e5d58;
+  --ud-color-text-inverse: #07080a;
 
-  --ud-color-border: #27272a;
-  --ud-color-border-hover: #3f3f46;
-  --ud-color-border-focus: #4f46e5;
-  --ud-color-border-subtle: #18181b;
+  --ud-color-border: rgba(244, 241, 236, 0.085);
+  --ud-color-border-hover: rgba(244, 241, 236, 0.16);
+  --ud-color-border-focus: #818cf8;
+  --ud-color-border-subtle: rgba(244, 241, 236, 0.055);
 
-  --ud-color-success: #22c55e;
-  --ud-color-success-bg: rgba(34, 197, 94, 0.15);
-  --ud-color-warning: #f59e0b;
-  --ud-color-warning-bg: rgba(245, 158, 11, 0.15);
-  --ud-color-error: #ef4444;
-  --ud-color-error-bg: rgba(239, 68, 68, 0.15);
-  --ud-color-info: #3b82f6;
-  --ud-color-info-bg: rgba(59, 130, 246, 0.15);
+  --ud-color-success: #3fb97c;
+  --ud-color-success-bg: rgba(63, 185, 124, 0.14);
+  --ud-color-warning: #ebb055;
+  --ud-color-warning-bg: rgba(235, 176, 85, 0.14);
+  --ud-color-error: #f2796b;
+  --ud-color-error-bg: rgba(242, 121, 107, 0.14);
+  --ud-color-info: #6ea8fe;
+  --ud-color-info-bg: rgba(110, 168, 254, 0.14);
 
-  --ud-glass-light: rgba(0, 0, 0, 0.72);
-  --ud-glass-medium: rgba(0, 0, 0, 0.82);
-  --ud-glass-dark: rgba(15, 23, 42, 0.75);
-  --ud-glass-border: rgba(255, 255, 255, 0.12);
+  --ud-glass-light: rgba(11, 13, 18, 0.78);
+  --ud-glass-medium: rgba(11, 13, 18, 0.88);
+  --ud-glass-dark: rgba(7, 8, 10, 0.85);
+  --ud-glass-border: rgba(244, 241, 236, 0.09);
 
   /* Fallback direct legacy dark definitions for backward compatibility */
   --color-background: var(--ud-color-background);
