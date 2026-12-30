@@ -31,7 +31,22 @@ const BASELINE_STUDY_ROOMS = [
   },
 ];
 
+function isLocalDatabaseUrl(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return ['localhost', '127.0.0.1', '::1', 'host.docker.internal'].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 async function purgeAndSeed() {
+  if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DB_PURGE !== '1' || !isLocalDatabaseUrl(process.env.DATABASE_URL)) {
+    throw new Error(
+      'Refusing to run destructive purge-and-seed: requires non-production NODE_ENV, local DATABASE_URL, and ALLOW_DB_PURGE=1.',
+    );
+  }
   console.log('--- PURGING ALL OLD USERS, COHORTS, AND ASSOCIATED TABLES ---');
   
   // Truncate tables with CASCADE to safely clean all dependencies

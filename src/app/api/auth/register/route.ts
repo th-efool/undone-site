@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
 import { addressOf, countTry } from '@/src/server/infrastructure/rateLimit';
 import { usernameService, validateUsername } from '@/src/modules/auth-user/server/user/username.service';
-import { hashPassword } from '@/src/server/infrastructure/auth/password';
+import { hashPassword, MAX_PASSWORD_LENGTH } from '@/src/server/infrastructure/auth/password';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,16 +16,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { name, email, username, password } = body ?? {};
 
-    if (!email || typeof email !== 'string' || !isValidEmail(email.trim())) {
+    if (!email || typeof email !== 'string' || email.trim().length > 254 || !isValidEmail(email.trim())) {
       return NextResponse.json(
         { error: 'A valid email address is required.' },
         { status: 400 }
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 8) {
+    if (!password || typeof password !== 'string' || password.length < 8 || password.length > MAX_PASSWORD_LENGTH) {
       return NextResponse.json(
-        { error: 'Password must be at least 8 characters long.' },
+        { error: `Password must be between 8 and ${MAX_PASSWORD_LENGTH} characters long.` },
         { status: 400 }
       );
     }
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     const user = await userRepo.create({
       email: cleanEmail,
       username: cleanUsername,
-      name: name && typeof name === 'string' && name.trim() ? name.trim() : cleanUsername,
+      name: name && typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : cleanUsername,
       passwordHash,
     });
 

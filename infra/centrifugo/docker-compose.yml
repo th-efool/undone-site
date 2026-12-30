@@ -9,12 +9,12 @@ services:
     volumes:
       - ./centrifugo.config.json:/centrifugo/config.json:ro
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=${CENTRIFUGO_TOKEN_HMAC_SECRET_KEY:-replace_with_random_32_character_secret_for_jwt}
-      - CENTRIFUGO_HTTP_API_KEY=${CENTRIFUGO_API_KEY:-replace_with_random_server_api_key}
-      - CENTRIFUGO_CHANNEL_PROXY_SUBSCRIBE_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}"}
-      - CENTRIFUGO_CHANNEL_PROXY_SUB_REFRESH_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:-replace_with_random_proxy_callback_static_key}"}
+      - CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=${CENTRIFUGO_TOKEN_HMAC_SECRET_KEY:?CENTRIFUGO_TOKEN_HMAC_SECRET_KEY must be set}
+      - CENTRIFUGO_HTTP_API_KEY=${CENTRIFUGO_API_KEY:?CENTRIFUGO_API_KEY must be set}
+      - CENTRIFUGO_CHANNEL_PROXY_SUBSCRIBE_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:?CENTRIFUGO_PROXY_STATIC_KEY must be set}"}
+      - CENTRIFUGO_CHANNEL_PROXY_SUB_REFRESH_HTTP_STATIC_HEADERS={"X-Centrifugo-Proxy-Key":"${CENTRIFUGO_PROXY_STATIC_KEY:?CENTRIFUGO_PROXY_STATIC_KEY must be set}"}
       - CENTRIFUGO_CHANNEL_PROXY_SUBSCRIBE_ENDPOINT=${CENTRIFUGO_PROXY_URL:-http://host.docker.internal:3000}/api/internal/realtime/subscribe
       - CENTRIFUGO_CHANNEL_PROXY_SUB_REFRESH_ENDPOINT=${CENTRIFUGO_PROXY_URL:-http://host.docker.internal:3000}/api/internal/realtime/sub-refresh
     healthcheck:

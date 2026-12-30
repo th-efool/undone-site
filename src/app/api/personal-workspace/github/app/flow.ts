@@ -142,7 +142,10 @@ export async function connectChosenRepo(state: SignedIn, picked: string, appCred
       ? page(renderAppErrorHtml('github_unavailable', UNAVAILABLE), 503)
       : page(renderAppErrorHtml('repository_not_allowed', 'You can only keep your notes in a private repository of your own. Start Connect GitHub again.'), 403);
   }
-  const token = await getInstallationToken(choice.installation.id, appCredentials);
+  const token = await getInstallationToken(choice.installation.id, appCredentials, false, {
+    repoFullName: choice.repo.fullName,
+    write: true,
+  });
   if (!token) return page(renderAppErrorHtml('token_exchange_failed', 'Could not create a GitHub installation token. Start Connect GitHub again.'), 502);
   try {
     return await finishGitHubAppConnection(state.userId, state.githubUser, choice.installation, choice.repo, token, state.stateNonce);

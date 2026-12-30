@@ -13,13 +13,14 @@ const DEFAULT_LIFETIME_SECONDS = 300; // 5 minutes
 
 function getSigningSecret(): Uint8Array {
   const secret = process.env.CENTRIFUGO_TOKEN_HMAC_SECRET_KEY;
+  const isStrictEnv = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'preview';
   if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
+    if (isStrictEnv) {
       throw new Error('CENTRIFUGO_TOKEN_HMAC_SECRET_KEY is required in production');
     }
     return new TextEncoder().encode('undone_dev_secret_key_minimum_32_characters_long');
   }
-  if (secret.length < 32 && process.env.NODE_ENV === 'production') {
+  if (secret.length < 32 && isStrictEnv) {
     throw new Error('CENTRIFUGO_TOKEN_HMAC_SECRET_KEY must be at least 32 characters in production');
   }
   return new TextEncoder().encode(secret);

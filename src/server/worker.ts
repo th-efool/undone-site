@@ -1,9 +1,40 @@
 ﻿import http from 'http';
+import { z } from 'zod';
+import { safeSecretEqual } from './infrastructure/auth/safeEqual';
 import { connectToMongoDB } from './infrastructure/db/mongodb/client';
 import { runCohortVectorizationWorkflow, WorkflowInput } from './infrastructure/workflows/cohortVectorizationWorkflow';
 
 const PORT = Number(process.env.PORT) || 4001;
+const WORKER_HOST = process.env.WORKER_HOST || '127.0.0.1';
 const WORKER_SECRET = process.env.WORKER_SECRET || '';
+const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB
+
+const WorkflowInputSchema = z.object({
+  cohortId: z.string().min(1).max(128),
+  lessonId: z.string().min(1).max(128).optional(),
+  fullTranscript: z.string().min(1).max(500_000),
+  chunks: z
+    .array(
+      z.object({
+        chunkIndex: z.number().int().min(0).max(10_000),
+        chunkId: z.string().min(1).max(160),
+        text: z.string().min(1).max(100_000),
+        title: z.string().max(300).optional(),
+        startSeconds: z.number().finite().min(0).optional(),
+        endSeconds: z.number().finite().min(0).optional(),
+        duration: z.number().finite().min(0).optional(),
+      }),
+    )
+    .max(500),
+});
+
+function isAuthorized(req: http.IncomingMessage): boolean {
+  if (!WORKER_SECRET) return false;
+  const auth = req.headers['authorization'];
+  const header = Array.isArray(auth) ? auth[0] : auth;
+  if (!header || !header.startsWith('Bearer ')) return false;
+  return safeSecretEqual(header.slice(7), WORKER_SECRET);
+}
 
 async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse) {
   if (req.method !== 'POST' || req.url !== '/run') {
@@ -11,37 +42,74 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     return;
   }
 
-  const auth = req.headers['authorization'] || '';
-  if (WORKER_SECRET && auth !== ('Bearer ' + WORKER_SECRET)) {
+  if (!WORKER_SECRET) {
+    res.writeHead(503).end('Worker authentication not configured');
+    return;
+  }
+
+  if (!isAuthorized(req)) {
     res.writeHead(401).end('Unauthorized');
     return;
   }
 
-  let body = '';
-  req.on('data', (chunk) => { body += chunk; });
+  let size = 0;
+  let aborted = false;
+  const chunks: Buffer[] = [];
+  req.on('data', (chunk: Buffer) => {
+    if (aborted) return;
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      aborted = true;
+      res.writeHead(413, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Payload too large' }));
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
   req.on('end', async () => {
+    if (aborted) return;
     try {
-      const input: WorkflowInput = JSON.parse(body);
-      console.log('[Worker] Starting workflow for cohort: ' + input.cohortId);
+      const rawBody = Buffer.concat(chunks).toString('utf8');
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawBody);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+        return;
+      }
+
+      const parsed = WorkflowInputSchema.safeParse(parsedJson);
+      if (!parsed.success) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid workflow payload' }));
+        return;
+      }
+
+      const input: WorkflowInput = parsed.data;
+      console.log('[Worker] Starting workflow for cohort:', input.cohortId);
       const result = await runCohortVectorizationWorkflow(input);
-      console.log('[Worker] Done: ' + input.cohortId + ' chunks: ' + result.chunksProcessed);
+      console.log('[Worker] Done:', input.cohortId, 'chunks:', result.chunksProcessed);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.error('[Worker] Failed:', message);
+      console.error('[Worker] Failed:', err instanceof Error ? err.message : String(err));
       res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: message }));
+      res.end(JSON.stringify({ error: 'Workflow execution failed' }));
     }
   });
 }
 
 async function main() {
+  if (!WORKER_SECRET) {
+    throw new Error('WORKER_SECRET must be set before starting the worker');
+  }
   await connectToMongoDB();
   console.log('[Worker] MongoDB connected');
   const server = http.createServer(handleRequest);
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log('[Worker] Listening on port ' + PORT);
+  server.listen(PORT, WORKER_HOST, () => {
+    console.log(`[Worker] Listening on ${WORKER_HOST}:${PORT}`);
   });
 }
 
