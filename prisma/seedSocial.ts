@@ -12,38 +12,39 @@ const ZONE = 'Asia/Kolkata';
 const HOUR = 3_600_000;
 const GOAL = 3;
 /** `last`: days since the last one that counted; null for never. `now`: here for this many minutes. */
-type Evening = { streak: number; last: number | null; pieces: number; now?: number; gems?: number; restores?: number; extra?: number };
+type Evening = { xp: number; streak: number; last: number | null; pieces: number; now?: number; gems?: number; restores?: number; extra?: number };
 
 const EVENINGS: Record<string, Evening> = {
   // The guest did today already; Tom has not.
-  guest: { streak: 6, last: 0, pieces: 4, gems: 95, restores: 1, extra: 3 },
-  tom: { streak: 6, last: 1, pieces: 1, gems: 135, restores: 1, extra: 2 },
-  maya: { streak: 23, last: 0, pieces: 12, now: 12, gems: 210, restores: 2 },
-  arjun: { streak: 14, last: 2, pieces: 0, gems: 40 },
-  lena: { streak: 11, last: 1, pieces: 2, now: 3, gems: 60, restores: 1 },
-  nora: { streak: 0, last: 5, pieces: 0 },
-  kai: { streak: 41, last: 0, pieces: 9, gems: 380, restores: 2 },
-  ines: { streak: 2, last: 0, pieces: 3 },
-  sam: { streak: 0, last: null, pieces: 0 },
+  guest: { xp: 310, streak: 6, last: 0, pieces: 4, gems: 95, restores: 1, extra: 3 },
+  tom: { xp: 262, streak: 6, last: 1, pieces: 1, gems: 135, restores: 1, extra: 2 },
+  maya: { xp: 905, streak: 23, last: 0, pieces: 12, now: 12, gems: 210, restores: 2 },
+  arjun: { xp: 640, streak: 14, last: 2, pieces: 0, gems: 40 },
+  lena: { xp: 420, streak: 11, last: 1, pieces: 2, now: 3, gems: 60, restores: 1 },
+  nora: { xp: 90, streak: 0, last: 5, pieces: 0 },
+  kai: { xp: 12_300, streak: 41, last: 0, pieces: 9, gems: 380, restores: 2 },
+  ines: { xp: 60, streak: 2, last: 0, pieces: 3 },
+  sam: { xp: 25, streak: 2, last: 9, pieces: 0 },
 };
 /** Everybody's creature. */
 const LOOKS: Record<string, Look> = {
-  guest: { shape: 'round', color: 'blue' }, tom: { shape: 'hill', color: 'green' }, maya: { shape: 'bean', color: 'coral' }, arjun: { shape: 'box', color: 'teal' }, lena: { shape: 'ear', color: 'violet' },
-  nora: { shape: 'tall', color: 'pink' }, kai: { shape: 'drop', color: 'amber' }, ines: { shape: 'round', color: 'coral' }, sam: { shape: 'bean', color: 'green' },
+  guest: { shape: 'round', color: 'blue' }, tom: { shape: 'hill', color: 'green' }, maya: { shape: 'bean', color: 'coral', wear: 'cap' }, arjun: { shape: 'box', color: 'teal' }, lena: { shape: 'ear', color: 'violet', wear: 'glasses' },
+  nora: { shape: 'tall', color: 'pink' }, kai: { shape: 'drop', color: 'amber', wear: 'bobble' }, ines: { shape: 'round', color: 'coral' }, sam: { shape: 'bean', color: 'green' },
 };
 const FRIENDS: [string, string][] = [
   ...['maya', 'arjun', 'lena', 'nora', 'kai', 'ines'].flatMap((key): [string, string][] => [['guest', key], ['tom', key]]),
-  ['maya', 'arjun'], ['maya', 'lena'], ['kai', 'lena'], ['kai', 'nora'],
+  // Nobody has seen Sam for a while.
+  ['guest', 'sam'], ['tom', 'sam'], ['maya', 'arjun'], ['maya', 'lena'], ['kai', 'lena'], ['kai', 'nora'],
 ];
 
 /** Whose days they see and who nudge each other. Ines has asked, Nora keeps her days to herself. */
-const partnered = (a: string, b: string) => b !== 'ines' && b !== 'nora' && a !== 'kai';
+const partnered = (a: string, b: string) => b !== 'ines' && b !== 'nora' && b !== 'sam' && a !== 'kai';
 const WORDS: Record<string, string> = { 'guest maya': 'CHAI', 'tom maya': 'CHAI', 'tom kai': 'HONK' };
 
 /** Follows that are not friendships: accepted, or still waiting for a yes. */
 const FOLLOWS: [from: string, to: string, accepted: boolean][] = [
   ['arjun', 'kai', true], ['ines', 'kai', true], ['sam', 'lena', true], ['nora', 'arjun', true],
-  ['sam', 'tom', false], ['nora', 'maya', false], ['ines', 'lena', false],
+  ['sam', 'maya', false], ['nora', 'maya', false], ['ines', 'lena', false],
 ];
 /** What each of them set up on their page; whatever is missing stays as it comes. `here`: hours since the last sign of life. */
 const PAGES: Record<string, { open?: boolean; privacy?: Partial<Privacy>; askMe?: string[]; here?: number; badges?: [key: string, tier: number][] }> = {
@@ -55,7 +56,7 @@ const PAGES: Record<string, { open?: boolean; privacy?: Partial<Privacy>; askMe?
   nora: { here: 30, privacy: { about: 'friends', days: 'me', badges: 'me', people: 'me', here: 'me' }, askMe: ['night buses'] },
   kai: { here: 1, open: true, askMe: ['geese', 'getting up early', 'geese again'], privacy: { days: 'everyone', people: 'everyone' }, badges: [['on-a-roll', 2], ['not-even-sunday', 2], ['left-you-something', 1], ['worth-a-nudge', 2]] },
   ines: { here: 8, askMe: ['tiny kitchens'], privacy: { people: 'friends' }, badges: [['good-as-my-word', 1]] },
-  sam: {},
+  sam: { here: 218 },
 };
 const EVENINGS_TOGETHER: [string, string, number[]][] = [['maya', 'arjun', [2, 5, 9]], ['maya', 'lena', [1, 3]], ['tom', 'lena', [1, 4, 6]], ['kai', 'lena', [4]]];
 
@@ -82,16 +83,17 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string):
   await prisma.notification.deleteMany({ where: { ...mine, scopeType: 'social' } });
   for (const table of [prisma.socialEvent, prisma.activityDay, prisma.gemEntry, prisma.badge, prisma.socialProfile] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where: mine });
 
-  for (const [key, { streak, last, pieces, now: on, gems = 0, restores = 0, extra = 0 }] of Object.entries(EVENINGS)) {
+  for (const [key, { xp, streak, last, pieces, now: on, gems = 0, restores = 0, extra = 0 }] of Object.entries(EVENINGS)) {
     const userId = ids[key];
     const { open = false, privacy = {}, askMe = [], here, badges = [] } = PAGES[key];
     await prisma.socialProfile.create({
       data: {
-        userId, look: { ...LOOKS[key] }, timezone: ZONE, friendCode: `dev-${key}`, goal: GOAL, gems, restores, extra, streak, longestStreak: Math.max(streak, 9),
+        userId, look: { ...LOOKS[key] }, timezone: ZONE, friendCode: `dev-${key}`, goal: GOAL, xp, gems, restores, extra, streak, longestStreak: Math.max(streak, 9),
         lastDoneDay: last === null ? null : addDays(today, -last),
         open, privacy, askMe, pinnedBadges: badges.slice(0, 3).map(([badge]) => badge), hereAt: here === undefined ? null : ago(here),
         // Signs of life from the future, so that they are still learning when somebody looks.
         ...(on && { learningSince: new Date(now - on * 60_000), seenAt: new Date(now + 3 * HOUR) }),
+        ...(!on && here !== undefined && { seenAt: ago(here) }),
       },
     });
     await prisma.badge.createMany({ data: badges.map(([badge, tier], index) => ({ userId, key: badge, tier, earnedAt: ago(48 + index * 100), seenAt: ago(24) })) });
@@ -147,7 +149,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string):
   }
 
   const moments: [string, string, object, number][] = [
-    ['maya', 'BIG_DAY', { minutes: 40 }, 3], ['ines', 'FINISHED', {}, 20], ['arjun', 'STREAK', { days: 14 }, 50], ['tom', 'WON_BACK', { days: 5 }, 30],
+    ['maya', 'BIG_DAY', { minutes: 40 }, 3], ['maya', 'GRADE', { grade: 4 }, 3], ['ines', 'FINISHED', {}, 20], ['arjun', 'STREAK', { days: 14 }, 50], ['tom', 'WON_BACK', { days: 5 }, 30],
     ['lena', 'PLEDGE', { friendId: ids.maya }, 74], ['kai', 'STREAK', { days: 30 }, 264], ['guest', 'STREAK', { days: 3 }, 30],
     ['guest', 'BIG_DAY', { minutes: 55 }, 80], ['nora', 'PLEDGE', { friendId: ids.lena }, 300],
   ];
@@ -181,6 +183,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string):
   const withLena = await clock('maya', 25, 'beach', 24, [['maya', 'the drawer with the cables', 'DONE'], ['lena', 'that email', 'DONE']]);
   await clock('kai', 50, 'night', 0.1, [['kai', 'the tax thing'], ['nora', 'socks, all of them']]);
 
+  for (const key of ['guest', 'tom']) await prisma.nudge.create({ data: { kind: 'CHEER', fromId: ids.lena, toId: ids[key], day: addDays(today, -1), createdAt: ago(16), text: 'Look at you, showing up like that.' } });
   const nudge = { text: 'I did mine and now I’m unbearable about it. Come and join me.', excuse: EXCUSES[0] };
   const { id: nudgeId } = await prisma.nudge.create({ data: { fromId: ids.maya, toId: ids.arjun, day: today, createdAt: ago(2), ...nudge } });
   const present = await parcel('LEFT', 'maya', 'lena', today, { item: 'lemon', text: 'For the lentil thing.', createdAt: ago(3) });
