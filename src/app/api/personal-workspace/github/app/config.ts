@@ -1,6 +1,6 @@
 import fs from 'fs';
 import crypto from 'node:crypto';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 /** Prefix of the per-flow state cookie. Each connect attempt gets its own cookie keyed by nonce. */
 export const GITHUB_APP_INSTALLATION_COOKIE_NAME = 'undone_gh_state';
@@ -606,22 +606,35 @@ function safeHttpsUrl(value: string): string {
   return 'https://github.com/settings/installations';
 }
 
-export const GITHUB_APP_HTML_HEADERS: Record<string, string> = {
-  'Content-Type': 'text/html; charset=utf-8',
-  'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy':
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-};
+export function createGitHubAppHtmlHeaders(nonce?: string): Record<string, string> {
+  const scriptSrc = nonce ? `'nonce-${nonce}'` : "'none'";
+  return {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy':
+      `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+  };
+}
+
+export const GITHUB_APP_HTML_HEADERS: Record<string, string> = createGitHubAppHtmlHeaders();
+
+export function githubAppHtmlResponse(render: (nonce: string) => string, status = 200): NextResponse {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  return new NextResponse(render(nonce), {
+    status,
+    headers: createGitHubAppHtmlHeaders(nonce),
+  });
+}
 
 export function renderAppSuccessHtml(data: {
   repoFullName: string;
   defaultBranch: string;
   installationId: string;
   isPrivate?: boolean;
-}): string {
+}, nonce?: string): string {
   const safeRepo = escapeHtml(data.repoFullName);
   const payload = safeJsonForScript({
     type: 'UNDONE_GITHUB_AUTH_SUCCESS',
@@ -655,7 +668,7 @@ export function renderAppSuccessHtml(data: {
       <div><span class="repo-badge">${safeRepo}</span></div>
       <p style="margin-top: 1rem; font-size: 0.75rem; color: #71717a;">This window will close automatically...</p>
     </div>
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       (function() {
         var payload = ${payload};
         ${CONNECT_RESULT_NOTIFY_JS}
@@ -699,7 +712,7 @@ export function renderAppChooseRepoHtml(data: { choices: { installationId: strin
 </html>`;
 }
 
-export function renderAppErrorHtml(error: string, description?: string): string {
+export function renderAppErrorHtml(error: string, description?: string, nonce?: string): string {
   const cleanError = String(error || 'github_error').slice(0, 120);
   const cleanDesc = String(description || 'GitHub App installation failed.').slice(0, 400);
   const payload = safeJsonForScript({
@@ -727,7 +740,7 @@ export function renderAppErrorHtml(error: string, description?: string): string 
       <p style="margin-top:1rem;font-size:0.75rem;color:#71717a">Error: ${escapeHtml(cleanError)}</p>
       <p style="margin-top:1.25rem"><a href="/notes" style="color:#a78bfa">Back to notes</a></p>
     </div>
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       (function() {
         var payload = ${payload};
         ${CONNECT_RESULT_NOTIFY_JS}
@@ -745,7 +758,7 @@ export function renderAppExistingInstallationAccessHtml(data: {
   manageUrl: string;
   stateNonce: string;
   notice?: string;
-}): string {
+}, nonce?: string): string {
   const safeLogin = escapeHtml(data.accountLogin);
   const safeManageUrl = escapeHtml(safeHttpsUrl(data.manageUrl));
   const safeNotice = escapeHtml(data.notice || '');
@@ -805,7 +818,7 @@ export function renderAppExistingInstallationAccessHtml(data: {
       <div id="status-msg" class="status-msg">${safeNotice}</div>
     </div>
 
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       var isChecking = false;
       var resumeUrlJson = ${resumeUrlJson};
       var resumeUrlHtml = ${resumeUrlHtml};

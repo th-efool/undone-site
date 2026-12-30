@@ -6,7 +6,7 @@ import {
   getGitHubAppCredentials,
   getGitHubUserIdentity,
   getInstallationUrl,
-  GITHUB_APP_HTML_HEADERS,
+  githubAppHtmlResponse,
   renderAppErrorHtml,
 } from '../../config';
 import { askWhichRepo, clearAppFlowCookie, handleResumeInstallation, readAppFlowState, setAppFlowCookie } from '../../flow';
@@ -15,10 +15,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const params = req.nextUrl.searchParams;
   const stateNonce = params.get('state');
   const errorResponse = (error: string, description: string): NextResponse => {
-    const response = new NextResponse(renderAppErrorHtml(error, description), {
-      status: 400,
-      headers: GITHUB_APP_HTML_HEADERS,
-    });
+    const response = githubAppHtmlResponse((nonce) => renderAppErrorHtml(error, description, nonce), 400);
     clearAppFlowCookie(response, stateNonce);
     return response;
   };

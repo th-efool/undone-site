@@ -15,7 +15,8 @@ import {
   getUserInstallationRepos,
   getInstallationToken,
   getUserAppInstallations,
-  GITHUB_APP_HTML_HEADERS,
+  githubAppHtmlResponse,
+  createGitHubAppHtmlHeaders,
 } from './config';
 import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity } from './config';
 
@@ -54,14 +55,18 @@ export async function finishGitHubAppConnection(
     update: { disconnectedAt: null, ...connection },
   });
 
-  const response = new NextResponse(
-    renderAppSuccessHtml({
-      repoFullName: repo.fullName,
-      defaultBranch: repo.defaultBranch,
-      installationId: installation.id,
-      isPrivate: repo.isPrivate,
-    }),
-    { status: 200, headers: GITHUB_APP_HTML_HEADERS },
+  const response = githubAppHtmlResponse(
+    (nonce) =>
+      renderAppSuccessHtml(
+        {
+          repoFullName: repo.fullName,
+          defaultBranch: repo.defaultBranch,
+          installationId: installation.id,
+          isPrivate: repo.isPrivate,
+        },
+        nonce,
+      ),
+    200,
   );
   clearAppFlowCookie(response, stateNonce);
   await setVaultCookie(response, userId, {
@@ -77,7 +82,8 @@ export async function finishGitHubAppConnection(
   return response;
 }
 
-const page = (html: string, status = 200) => new NextResponse(html, { status, headers: GITHUB_APP_HTML_HEADERS });
+const page = (html: string, status = 200) => new NextResponse(html, { status, headers: createGitHubAppHtmlHeaders() });
+const scriptPage = (render: (nonce: string) => string, status = 200) => githubAppHtmlResponse(render, status);
 type SignedIn = AppFlowState & Required<Pick<AppFlowState, 'githubAccessToken' | 'githubUser'>>;
 export const isSignedIn = (state: AppFlowState): state is SignedIn => Boolean(state.githubAccessToken && state.githubUser);
 
@@ -114,21 +120,21 @@ export async function askWhichRepo(state: SignedIn, appCredentials: GitHubAppCre
   if (!found || found.failed) {
     return json
       ? NextResponse.json({ success: false, error: 'github_unavailable', message: UNAVAILABLE }, { status: 503 })
-      : page(renderAppErrorHtml('github_unavailable', UNAVAILABLE), 503);
+      : scriptPage((nonce) => renderAppErrorHtml('github_unavailable', UNAVAILABLE, nonce), 503);
   }
   if (!found.installations.length) return null;
 
   const notice = 'No private repository yet. Select one on GitHub and click Save.';
   if (json) return NextResponse.json({ success: false, error: 'no_repositories', message: notice });
   const installation = found.installations.find((one) => one.accountId === state.githubUser.id) ?? found.installations[0];
-  const response = page(renderAppExistingInstallationAccessHtml({
+  const response = scriptPage((nonce) => renderAppExistingInstallationAccessHtml({
     installationId: installation.id,
     accountLogin: installation.accountLogin,
     accountType: installation.accountType,
     manageUrl: getManageInstallationUrl(installation.id, installation.accountLogin, installation.accountType),
     stateNonce: state.stateNonce,
     notice,
-  }));
+  }, nonce));
   await setAppFlowCookie(response, state);
   return response;
 }
@@ -139,19 +145,19 @@ export async function connectChosenRepo(state: SignedIn, picked: string, appCred
   const choice = found?.choices.find(({ installation, repo }) => `${installation.id}/${repo.fullName}` === picked);
   if (!choice) {
     return !found || found.failed
-      ? page(renderAppErrorHtml('github_unavailable', UNAVAILABLE), 503)
-      : page(renderAppErrorHtml('repository_not_allowed', 'You can only keep your notes in a private repository of your own. Start Connect GitHub again.'), 403);
+      ? scriptPage((nonce) => renderAppErrorHtml('github_unavailable', UNAVAILABLE, nonce), 503)
+      : scriptPage((nonce) => renderAppErrorHtml('repository_not_allowed', 'You can only keep your notes in a private repository of your own. Start Connect GitHub again.', nonce), 403);
   }
   const token = await getInstallationToken(choice.installation.id, appCredentials, false, {
     repoFullName: choice.repo.fullName,
     write: true,
   });
-  if (!token) return page(renderAppErrorHtml('token_exchange_failed', 'Could not create a GitHub installation token. Start Connect GitHub again.'), 502);
+  if (!token) return scriptPage((nonce) => renderAppErrorHtml('token_exchange_failed', 'Could not create a GitHub installation token. Start Connect GitHub again.', nonce), 502);
   try {
     return await finishGitHubAppConnection(state.userId, state.githubUser, choice.installation, choice.repo, token, state.stateNonce);
   } catch (error) {
     console.error('[github-app] Failed to save the connection', error);
-    return page(renderAppErrorHtml('connection_storage_failed', 'GitHub is connected, but Undone could not save this connection. Try again.'), 500);
+    return scriptPage((nonce) => renderAppErrorHtml('connection_storage_failed', 'GitHub is connected, but Undone could not save this connection. Try again.', nonce), 500);
   }
 }
 
@@ -162,7 +168,7 @@ export async function handleResumeInstallation(req: NextRequest, state: AppFlowS
   if (answer) return answer;
   const message = 'GitHub session expired. Please connect again.';
   if (json) return NextResponse.json({ success: false, error: 'session_expired', message }, { status: 401 });
-  const response = page(renderAppErrorHtml('session_expired', message), 401);
+  const response = scriptPage((nonce) => renderAppErrorHtml('session_expired', message, nonce), 401);
   clearAppFlowCookie(response, state.stateNonce);
   return response;
 }

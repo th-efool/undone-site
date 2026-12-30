@@ -1,4 +1,5 @@
 import { hasRoomAccess } from '@/src/modules/studyroom/server/studyroom/room-access';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
@@ -52,6 +53,9 @@ export async function POST(
   { params }: { params: Promise<{ roomSlug: string }> }
 ) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

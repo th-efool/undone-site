@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
 import { roomGovernanceService } from '@/src/modules/studyroom/server/studyroom/room-governance.service';
@@ -7,10 +8,13 @@ import { StudyRoomError } from '@/src/modules/studyroom/shared/studyroom/contrac
 export const dynamic = 'force-dynamic';
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ roomSlug: string; userId: string }> }
 ) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized', code: 'ROOM_UNAUTHORIZED' }, { status: 401 });

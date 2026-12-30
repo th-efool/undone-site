@@ -5,17 +5,14 @@ import {
   getAppOAuthRedirectUri,
   getGitHubAppCredentials,
   getGitHubUserIdentity,
-  GITHUB_APP_HTML_HEADERS,
+  githubAppHtmlResponse,
   renderAppErrorHtml,
 } from '../config';
 import { askWhichRepo, clearAppFlowCookie, handleResumeInstallation, isSignedIn, readAppFlowState } from '../flow';
 import { GET as oauthCallback } from '../oauth/callback/route';
 
 function errorResponse(error: string, description: string, stateNonce?: string | null): NextResponse {
-  const response = new NextResponse(renderAppErrorHtml(error, description), {
-    status: 400,
-    headers: GITHUB_APP_HTML_HEADERS,
-  });
+  const response = githubAppHtmlResponse((nonce) => renderAppErrorHtml(error, description, nonce), 400);
   clearAppFlowCookie(response, stateNonce);
   return response;
 }

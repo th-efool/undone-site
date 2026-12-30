@@ -1,12 +1,18 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { notificationService } from '@/src/modules/messaging/server/notifications/notification.service';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST() {
+export async function POST(req?: NextRequest) {
   try {
+    if (req) {
+      const originCheck = validateMutationOrigin(req);
+      if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+    }
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
