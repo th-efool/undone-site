@@ -5,7 +5,7 @@
   box-sizing: border-box;
   min-height: 100dvh;
   margin-bottom: calc(-1 * (var(--bottom-nav-height) + var(--safe-area-bottom)));
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 84px);
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 24px);
   background: #fbf7f0;
   color: #08143d;
   font-family: var(--font-manrope-next), system-ui, sans-serif;
@@ -21,30 +21,20 @@
 .top h1 {
   margin: 0;
   color: inherit;
-  font: 600 27px/1.15 var(--font-playfair-display), Georgia, serif;
-  letter-spacing: -0.015em;
+  font: 700 16px/1.3 var(--font-manrope-next), system-ui, sans-serif;
 }
 
-.top h1 em { color: #1f2a8f; }
-.top p { min-height: 20px; margin: 2px 0 0; color: #5a6079; font-size: 14px; font-weight: 600; line-height: 20px; }
+.top p { min-height: 20px; margin: 2px 0 0; color: #5a6079; font-size: 13.5px; font-weight: 500; line-height: 20px; }
 
-/* The whole picture, on a soft copy of itself where it is not as wide as the card. */
-.whole { object-fit: contain; }
-.behind { object-fit: cover; filter: blur(22px); opacity: 0.45; transform: scale(1.2); }
+.ask { display: grid; gap: 14px; }
 
-.nothing {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 20px;
-  border-radius: 28px;
-  background: #1f2a8f;
-  color: #ffffff;
-  font-size: 15.5px;
-  line-height: 1.4;
+.headline {
+  margin: 4px 0 0;
+  font: 600 38px/1.08 var(--font-playfair-display), Georgia, serif;
+  letter-spacing: -0.02em;
 }
 
-.nothing strong { display: block; margin-bottom: 4px; font: 600 25px/1.15 var(--font-playfair-display), Georgia, serif; }
+.headline em { color: #1f2a8f; }
 
 /* One row that slides, right up to the edges of the screen. */
 .chips {
@@ -98,35 +88,6 @@
 /* The sheet already says it. */
 .titled > section > h2,
 .titled > section > header h2 { display: none; }
-
-.ask {
-  position: fixed;
-  z-index: 40;
-  right: 0;
-  bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
-  left: 0;
-  padding: 18px 18px 12px;
-  background: linear-gradient(transparent, #fbf7f0 62%);
-  pointer-events: none;
-}
-
-.ask button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 52px;
-  padding: 0 7px 0 20px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 6px 22px rgb(8 20 61 / 13%);
-  color: #5a6079;
-  font-size: 16px;
-  font-weight: 500;
-  pointer-events: auto;
-}
-
-.ask span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #1f2a8f; color: #ffffff; }
 
 .page a:focus-visible,
 .page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }

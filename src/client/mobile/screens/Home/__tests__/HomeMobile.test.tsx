@@ -27,14 +27,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Home on a phone', () => {
-  it('has what to go on with on top, and leaves watching to the feed', () => {
-    show([cohort(1, { lessonsDone: 2, lessonsTotal: 5, progressPercent: 40 }), cohort(2)]);
+  it('asks what to learn first, and never puts followed cohorts on the page', () => {
+    show([cohort(1), cohort(2)]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, Ada$/);
-    expect(screen.getByText('2 of 5 lessons')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Open Cohort 1' }).getAttribute('href')).toBe('/cohort/c1');
+    expect(within(screen.getByRole('region', { name: 'Learn something new' })).getAllByRole('textbox').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Cohort 1')).toBeNull();
     expect(document.querySelector('a[href*="play?cohort"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
-    expect(document.querySelector('[data-depth="0"] h2')?.textContent).toBe('Cohort 2');
   });
 
   it('keeps the long list in a sheet', () => {
@@ -45,12 +43,5 @@ describe('Home on a phone', () => {
     expect(within(sheet).getByRole('link', { name: 'Open Cohort 2' })).toBeDefined();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('asks what to learn, and sends a learner without cohorts to Explore', () => {
-    show([]);
-    expect(screen.getByRole('link', { name: /Where to first/ }).getAttribute('href')).toBe('/explore');
-    fireEvent.click(screen.getByRole('button', { name: 'What do you want to learn?' }));
-    expect(within(screen.getByRole('dialog')).getAllByRole('textbox').length).toBeGreaterThan(0);
   });
 });

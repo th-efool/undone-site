@@ -16,12 +16,10 @@ interface PaperCardProps {
   meta: ReactNode;
   /** Sits right of the words, at the thumb. */
   action?: ReactNode;
-  /** 0 to 100. */
-  percent?: number;
 }
 
 /** A cohort as a card to hold: the whole picture on top, big words on coloured paper below. */
-export function PaperCard({ title, href, picture, index, meta, action, percent }: PaperCardProps) {
+export function PaperCard({ title, href, picture, index, meta, action }: PaperCardProps) {
   return (
     <article className={styles.card} data-paper={PAPERS[index % PAPERS.length]}>
       <div className={styles.cover}>{picture}</div>
@@ -33,7 +31,6 @@ export function PaperCard({ title, href, picture, index, meta, action, percent }
         </div>
         {action}
       </div>
-      {percent !== undefined && <span className={styles.bar} role="progressbar" aria-label={`Progress for ${title}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${percent}%` }} /></span>}
     </article>
   );
 }
