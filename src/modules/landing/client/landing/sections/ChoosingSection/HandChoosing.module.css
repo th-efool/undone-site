@@ -7,7 +7,7 @@
 .section h2 em { display: block; color: #8c2a14; }
 
 .frame { position: relative; }
-.rail { display: flex; height: 100svh; min-height: 560px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.rail { display: flex; height: 100svh; min-height: 560px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
 .rail::-webkit-scrollbar { display: none; }
 .page { --w: max(100vw, 56.25svh, 315px); position: relative; flex: none; width: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; background: #f7c88b; }
 .page[data-moment='rotten'] { background: #231f2c; color: #fbf3e2; }
@@ -26,7 +26,7 @@
 .play:active { transform: scale(0.9); }
 .page[data-played] .play { visibility: hidden; opacity: 0; transform: scale(0.6); }
 
-.card { position: absolute; z-index: 2; right: calc(14 * var(--u)); bottom: calc(18 * var(--u)); left: calc(14 * var(--u)); padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(16 * var(--u)); border-radius: calc(30 * var(--u)); background: #fffaf0; color: #0b1640; box-shadow: 0 calc(20 * var(--u)) calc(50 * var(--u)) rgb(5 10 40 / 38%); visibility: hidden; opacity: 0; transform: translateY(40%) scale(0.3); transform-origin: 50% 78%; touch-action: pan-y; }
+.card { position: absolute; z-index: 2; right: calc(14 * var(--u)); bottom: calc(18 * var(--u)); left: calc(14 * var(--u)); padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(16 * var(--u)); border-radius: calc(30 * var(--u)); background: #fffaf0; color: #0b1640; box-shadow: 0 calc(20 * var(--u)) calc(50 * var(--u)) rgb(5 10 40 / 38%); visibility: hidden; opacity: 0; transform: translateY(40%) scale(0.3); transform-origin: 50% 78%; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
 .dismiss { position: absolute; z-index: 4; top: calc(-14 * var(--u)); right: calc(12 * var(--u)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid #0b1640; border-radius: 50%; background: #fffaf0; color: #0b1640; cursor: pointer; box-shadow: 0 4px 12px rgb(5 10 40 / 22%); }
 .dismiss:focus-visible { outline: 3px solid #5430ff; outline-offset: 2px; }
 .page[data-played] .card { visibility: visible; opacity: 1; transform: none; transition: transform 0.8s cubic-bezier(0.2, 1.15, 0.3, 1), opacity 0.2s; }

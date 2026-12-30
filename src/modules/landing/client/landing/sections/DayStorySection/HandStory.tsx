@@ -113,9 +113,9 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   // A sideways swipe turns the page too, because that is what a thumb tries on a feed.
   const swipe = {
     onPointerDown: (event: PointerEvent) => {
-      if (event.clientX < 20 || event.clientX > window.innerWidth - 20) return;
+      if (event.clientX < 22 || event.clientX > window.innerWidth - 22) return;
       pace.current.goal = -1;
-      flickThrough(event, viewRef.current, (by) => goTo(now + by));
+      flickThrough(event, viewRef.current, (by) => goTo(now + by), { canPrev: now > 0, canNext: now < END });
     },
   };
 

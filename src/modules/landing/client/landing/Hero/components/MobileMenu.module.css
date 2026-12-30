@@ -32,6 +32,9 @@
     color: #08143d;
     overflow-y: auto;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    -webkit-touch-callout: none;
+    user-select: none;
   }
   .sheet[open] { animation: rise 240ms cubic-bezier(0.22, 1, 0.36, 1); }
   .sheet::backdrop { background: rgba(8, 20, 61, 0.45); }

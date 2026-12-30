@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, CircleHelp, Expand, Play, Volume2 } from 'lucide-react';
+import { Check, ChevronRight, CircleHelp, Expand, Pause, Play, Volume2 } from 'lucide-react';
+import { hop, squash, wobble } from '@/src/client/feel/bursts';
+import { flickThrough } from '@/src/client/feel/flickThrough';
+import { sparks } from '@undone/notes-board/feel';
 import styles from './StoryScene.module.css';
 
 /* The scene is drawn on a fixed 960×440 board and scaled to its column, so every part keeps its place. */
@@ -123,10 +126,25 @@ const Arrow = ({ left }: { left: number }) => (
   </svg>
 );
 
+const SPEEDS = ['1x', '1.25x', '1.5x', '2x'] as const;
+
 export function StoryScene() {
   const box = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [at, setAt] = useState(2);
+  const [paused, setPaused] = useState(false);
+  const [speedIdx, setSpeedIdx] = useState(0);
+  const [day, setDay] = useState(12);
+  const manualTimer = useRef(0);
+  const manualPaused = useRef(false);
+
+  const selectEpisode = (next: number) => {
+    window.clearTimeout(manualTimer.current);
+    manualPaused.current = true;
+    manualTimer.current = window.setTimeout(() => { manualPaused.current = false; }, 8000);
+    setAt(((next % FEED.length) + FEED.length) % FEED.length);
+  };
 
   useEffect(() => {
     const el = box.current;
@@ -138,9 +156,15 @@ export function StoryScene() {
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = window.setInterval(() => setAt(v => (v + 1) % FEED.length), 3200);
-    return () => window.clearInterval(t);
-  }, []);
+    const t = window.setInterval(() => {
+      if (paused || manualPaused.current) return;
+      setAt((v) => (v + 1) % FEED.length);
+    }, 3200);
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(manualTimer.current);
+    };
+  }, [paused]);
 
   return (
     <div ref={box} className={styles.frame} style={{ height: 440 * scale }} aria-hidden="true">
@@ -153,12 +177,12 @@ export function StoryScene() {
         </svg>
         <span className={styles.dashes} style={{ left: 108, top: 8, transform: 'rotate(-24deg)' }} />
 
-        <div className={styles.book}>
+        <div className={styles.book} onClick={(e) => wobble(e.currentTarget)}>
           <b>Atomic Hobbits</b>
           <i>tiny changes, second breakfasts</i>
           <small>James Clearly</small>
         </div>
-        <div className={styles.podcast}>
+        <div className={styles.podcast} onClick={(e) => wobble(e.currentTarget)}>
           <svg className={styles.podArt} viewBox="0 0 40 40"><rect width="40" height="40" rx="7" fill="#1c1c22" /><circle cx="20" cy="16" r="7" fill="none" stroke="#f0c23c" strokeWidth="2.6" /><path d="M20 23 v8 M14 31 h12" stroke="#f0c23c" strokeWidth="2.6" strokeLinecap="round" /></svg>
           <span><b>The Huberman Flab</b><small>Podcast · 3 h 10 min</small></span>
         </div>
@@ -169,8 +193,16 @@ export function StoryScene() {
         <div className={styles.playlist}>
           <span className={styles.tape} />
           <div className={styles.ytBrand}><span className={styles.ytLogo} />YouTube</div>
-          {PLAYLIST.map(v => (
-            <div key={v.title} className={styles.row}>
+          {PLAYLIST.map((v, idx) => (
+            <div
+              key={v.title}
+              className={styles.row}
+              data-active={idx === at || undefined}
+              onClick={(e) => {
+                squash(e.currentTarget);
+                selectEpisode(idx);
+              }}
+            >
               <span className={styles.rowThumb}><ThumbArt art={v.art} /><em>{v.time}</em></span>
               <span className={styles.rowText}><b>{v.title}</b><small>{v.meta}</small></span>
             </div>
@@ -187,7 +219,7 @@ export function StoryScene() {
           <span className={styles.notch} />
           <div className={styles.screen}>
             <div className={styles.pills}>
-              {FEED.map((m, k) => <i key={m.title} data-state={k === at ? 'now' : k < at ? 'done' : undefined} />)}
+              {FEED.map((m, k) => <i key={m.title} data-state={k === at ? 'now' : k < at ? 'done' : undefined} onClick={() => selectEpisode(k)} />)}
             </div>
             <div className={styles.feedHead}>
               <span className={styles.feedTitle}>
@@ -199,17 +231,29 @@ export function StoryScene() {
                 <b>S1 E{at + 1}</b>
               </span>
             </div>
-            <div className={styles.stage}>
+            <div
+              ref={stageRef}
+              className={styles.stage}
+              onPointerDown={(e) => flickThrough(e, stageRef.current, (by) => selectEpisode(at + by))}
+            >
               {FEED.map((m, k) => {
                 const off = k - at;
                 if (Math.abs(off) > 1) return null;
                 return (
-                  <div key={m.title} className={styles.node} data-off={off}>
+                  <div
+                    key={m.title}
+                    className={styles.node}
+                    data-off={off}
+                    onClick={() => {
+                      if (off === 0) setPaused((p) => !p);
+                      else selectEpisode(k);
+                    }}
+                  >
                     <ThumbArt art={m.art} />
                     {off === 0 ? (
                       <>
-                        <span className={styles.playBtn}><Play size={10} fill="currentColor" /></span>
-                        <span className={styles.scrub}><i /></span>
+                        <span className={styles.playBtn}>{paused ? <Play size={10} fill="currentColor" /> : <Pause size={9} fill="currentColor" />}</span>
+                        <span className={styles.scrub} data-paused={paused || undefined}><i /></span>
                       </>
                     ) : (
                       <span className={styles.peekBadge}><Play size={5} fill="currentColor" />{off < 0 ? 'Previous' : 'Up next'}</span>
@@ -222,8 +266,8 @@ export function StoryScene() {
               <i><Expand size={7} /></i>
               <i><Volume2 size={7} /></i>
               <i data-done=""><Check size={7} strokeWidth={3} /></i>
-              <i><ChevronRight size={8} /></i>
-              <i className={styles.speed}>1x</i>
+              <i onClick={(e) => { hop(e.currentTarget); selectEpisode(at + 1); }}><ChevronRight size={8} /></i>
+              <i className={styles.speed} onClick={(e) => { hop(e.currentTarget); setSpeedIdx((s) => (s + 1) % SPEEDS.length); }}>{SPEEDS[speedIdx]}</i>
               <i><CircleHelp size={7} /></i>
             </div>
           </div>
@@ -237,15 +281,30 @@ export function StoryScene() {
         <span className={styles.dashes} style={{ left: 736, top: 108, transform: 'rotate(-62deg)' }} />
         <div className={styles.circle}>
           {FRIENDS.map((p, k) => (
-            <span key={p.bg} className={styles.friend} data-k={k}><Friend p={p} /></span>
+            <span key={p.bg} className={styles.friend} data-k={k} onClick={(e) => hop(e.currentTarget)}><Friend p={p} /></span>
           ))}
-          <svg className={styles.flame} viewBox="0 0 80 80">
+          <svg
+            className={styles.flame}
+            viewBox="0 0 80 80"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              sparks(r.left + r.width / 2, r.top + r.height / 2, ['#f0c23c', '#f2672a']);
+              setDay((d) => (d === 12 ? 13 : 12));
+            }}
+          >
             <path d="M40 4 v8 M14 16 l6 6 M66 16 l-6 6 M4 44 h8 M68 44 h8 M14 70 l6 -5 M66 70 l-6 -5" stroke="#f0c23c" strokeWidth="2.4" strokeLinecap="round" />
             <path d="M40 18 C52 32 60 40 58 54 C56 66 48 72 40 72 C30 72 22 64 22 54 C22 44 30 40 32 30 C36 38 38 40 40 42 C42 34 42 26 40 18Z" fill="#f2672a" />
             <path d="M40 44 C46 52 50 56 48 62 C46 68 42 70 40 70 C36 70 32 66 32 61 C32 55 36 52 38 48 C39 51 40 50 40 44Z" fill="#f7b33c" />
           </svg>
         </div>
-        <span className={styles.day}>Day 12</span>
+        <span
+          className={styles.day}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            sparks(r.left + r.width / 2, r.top + r.height / 2, ['#f0c23c', '#4a6fd3']);
+            setDay((d) => (d === 12 ? 13 : 12));
+          }}
+        >Day {day}</span>
         <svg className={styles.heart} viewBox="0 0 30 26"><path d="M15 24 C4 16 2 10 4 6 C7 1 13 2 15 8 C17 2 23 1 26 6 C28 10 26 16 15 24Z" fill="none" stroke="#1f2a8f" strokeWidth="2" strokeLinejoin="round" /></svg>
       </div>
     </div>
