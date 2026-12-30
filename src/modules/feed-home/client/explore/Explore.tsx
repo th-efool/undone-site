@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, X } from 'lucide-react';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import type { ExploreCatalog } from '@/src/modules/feed-home/shared/explore/contracts';
 import { useExplore } from './hooks/useExplore';
 import { useNow } from './hooks/useNow';
@@ -61,6 +62,7 @@ export function Explore({ initial, loading = false }: { initial?: ExploreCatalog
 
   return (
     <main className={styles.page} data-asking={asking || undefined}>
+      <LoadingScreen />
       <div className={styles.top}>
         {!asking && (
           <h2 className={styles.headline}>

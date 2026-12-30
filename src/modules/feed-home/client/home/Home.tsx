@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import { UpcomingEvents } from '@/src/client/components/global/UpcomingEvents';
 import { useUserPreferences } from '@/src/shared/preferences/useUserPreferences';
 import { ActiveCohorts } from './components/ActiveCohorts/ActiveCohorts';
@@ -45,6 +46,7 @@ export function Home(props: {
 
   return (
     <div className={styles.home}>
+      <LoadingScreen />
       <div className={styles.pageGrid}>
         <main className={styles.leftCol}>
           <HomeHero userName={props.userName} onCustomise={() => setCustomiseOpen(true)} />

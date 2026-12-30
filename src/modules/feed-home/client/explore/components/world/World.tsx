@@ -70,8 +70,8 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
   return (
     <div className={styles.stage}>
       <div className={styles.sky}>
-        <img className={styles.cloudA} src={`${ART}o-cloud2.webp`} alt="" /><img className={styles.cloudB} src={`${ART}o-cloud1.webp`} alt="" />
-        <img className={styles.balloon} src={`${ART}o-balloon.webp`} alt="" />
+        <img data-essential className={styles.cloudA} src={`${ART}o-cloud2.webp`} alt="" /><img data-essential className={styles.cloudB} src={`${ART}o-cloud1.webp`} alt="" />
+        <img data-essential className={styles.balloon} src={`${ART}o-balloon.webp`} alt="" />
         <div
           ref={world} className={styles.world}
           onPointerDown={(event) => { Object.assign(motion.current, { dragX: event.clientX, travelled: 0, speed: 0 }); }}
@@ -79,7 +79,7 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
           onPointerEnter={() => { motion.current.hover = true; }}
           onPointerLeave={() => { motion.current.hover = false; }}
         >
-          <img className={styles.disc} src={`${ART}globe.webp`} alt="" draggable={false} fetchPriority="high" />
+          <img data-essential className={styles.disc} src={`${ART}globe.webp`} alt="" draggable={false} fetchPriority="high" />
           {places.map(({ topic, count }, index) => (
             <div key={topic.id} className={styles.place} style={{ transform: `rotate(${(slot(index) * 360) / places.length}deg)` }}>
               <button
@@ -88,7 +88,7 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
                 onClick={() => { if (motion.current.travelled <= 6) onPick(topic); }}
               >
                 <span className={styles.label}>{topic.label}</span>
-                <img src={topic.landmark} alt="" draggable={false} style={{ '--tilt': `${(index % 3) - 1}deg` } as CSSProperties} />
+                <img data-essential={index < 5 || undefined} src={topic.landmark} alt="" draggable={false} style={{ '--tilt': `${(index % 3) - 1}deg` } as CSSProperties} />
               </button>
             </div>
           ))}

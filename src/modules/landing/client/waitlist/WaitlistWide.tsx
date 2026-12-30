@@ -18,11 +18,11 @@ const SPARKS = Array.from({ length: 22 }, (_, i) => ({
 export function WaitlistWide({ signup }: { signup: Signup }) {
   const { step, buzz, shared, title, isIn, warmth, idle, stirring, invite, reach } = signup;
   return (
-    <main id="main-content" className={styles.night} data-step={step} data-warmth={warmth} data-stirring={stirring || undefined}>
+    <main id="main-content" data-essential className={styles.night} data-step={step} data-warmth={warmth} data-stirring={stirring || undefined}>
       <div className={styles.glow} aria-hidden="true" />
 
       <Link href="/" className={styles.brand}>
-        <Image src="/undone-logo-dark.svg" alt="" width={59} height={59} priority />
+        <Image data-essential src="/undone-logo-dark.svg" alt="" width={59} height={59} priority />
         <span>UNDONE</span>
       </Link>
 
@@ -45,12 +45,12 @@ export function WaitlistWide({ signup }: { signup: Signup }) {
 
       <div className={styles.scene} aria-hidden="true">
         <div className={styles.bed}>
-          <img loading="lazy" src="/images/waitlist/asleep.webp" alt="" />
+          <img data-essential loading="lazy" src="/images/waitlist/asleep.webp" alt="" />
           <img loading="lazy" src="/images/waitlist/awake.webp" alt="" fetchPriority="low" />
           <span className={styles.zzz}><i>z</i><i>z</i><i>z</i></span>
         </div>
-        <img loading="lazy" className={styles.table} src="/images/waitlist/table.webp" alt="" />
-        <img loading="lazy" className={`${styles.burst} ${styles.asleep}`} src="/images/waitlist/burst.webp" alt="" />
+        <img data-essential loading="lazy" className={styles.table} src="/images/waitlist/table.webp" alt="" />
+        <img data-essential loading="lazy" className={`${styles.burst} ${styles.asleep}`} src="/images/waitlist/burst.webp" alt="" />
         <img loading="lazy" className={`${styles.burst} ${styles.dormant}`} src="/images/waitlist/burst.webp" alt="" />
         <div className={styles.burst}><img loading="lazy" src="/images/waitlist/burst.webp" alt="" /></div>
         <div className={styles.sparks}>{SPARKS.map((spark, i) => <i key={i} style={spark} />)}</div>
@@ -58,7 +58,7 @@ export function WaitlistWide({ signup }: { signup: Signup }) {
         <div className={styles.phone} key={idle ? `buzz-${buzz}` : undefined}>
           <div className={styles.glass}>
             <b>2:47</b><small>Thursday</small>
-            {(isIn || stirring) && <p><strong>{PIECE}</strong>3 good minutes</p>}
+            {(isIn || stirring) && <p data-essential><strong>{PIECE}</strong>3 good minutes</p>}
           </div>
         </div>
         <div className={styles.cards}>

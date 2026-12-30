@@ -96,6 +96,7 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - Guests share one account, so each tab takes a seat of its own (`guestSeats`, a lease with tab `guest:<tab>`), only in always-open rooms. Head counts come from warm leases (`peopleIn`), not `onlineCount`.
 - "Start your own" (`startOwnRoom`) opens "<Name>'s room" with no form; everything is changed from inside. Only cohort rooms use `CreateRoomModal`.
 - The list (`StudyRoomScreen`) is on paper like Explore, so `/studyroom` is light and `/studyroom/<room>` dark (`routeThemeConfig`). Each always-open room is a drawn island (`components/Island`, art in `public/images/studyrooms/islands`) whose clock shows the real time and the rest of the round; a new open room needs its drawing and clock position in `ART`. Rooms people opened are windows (`RoomCard`), lit when somebody is in.
+- `LoadingScreen` covers the list until the fonts and the islands are in (`data-essential` in `components/Island`); clouds and people's rooms may arrive later.
 - `room/RoomStage`: wallpaper, clock, panels (`room/components/*Widget`), one dock. `usePanels` remembers open panels; a phone shows one (768px). `useRoomRound` keeps my timer on the room's round until I touch it.
 - `useRoomLook`: scene and sound are mine unless a host switches on "Change it for everyone".
 - Hand-over and helpers: People panel, dots next to a name; the other person has to accept.

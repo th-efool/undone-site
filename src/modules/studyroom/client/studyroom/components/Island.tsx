@@ -46,7 +46,7 @@ export function Island({ room, people, now }: { room: OpenRoom; people?: OpenRoo
   return (
     <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.island} style={{ '--w': w / h } as React.CSSProperties} data-lit={inside > 0 || undefined} data-testid={`open-room-${room.slug}`}>
       <span className={styles.art}>
-        <Image src={`/images/studyrooms/islands/${room.slug}.webp`} alt="" width={w} height={h} priority sizes="(max-width: 768px) 56vw, 380px" onLoad={() => setDrawn(true)} />
+        <Image data-essential src={`/images/studyrooms/islands/${room.slug}.webp`} alt="" width={w} height={h} priority sizes="(max-width: 768px) 56vw, 380px" onLoad={() => setDrawn(true)} />
         {drawn && <span className={styles.face} style={{ left: `${x}%`, top: `${y}%`, width: `${size}%` }}><RoundClock round={round} now={now} /></span>}
       </span>
       <span className={styles.text}>

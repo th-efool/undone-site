@@ -31,7 +31,7 @@ export function WaitlistPhone({ signup }: { signup: Signup }) {
       <div className={styles.sky} aria-hidden="true">{STARS.map((star, i) => <i key={i} style={star} />)}</div>
 
       <Link href="/" className={styles.brand}>
-        <Image src="/undone-logo-dark.svg" alt="" width={59} height={59} priority />
+        <Image data-essential src="/undone-logo-dark.svg" alt="" width={59} height={59} priority />
         <span>UNDONE</span>
       </Link>
 
@@ -51,26 +51,26 @@ export function WaitlistPhone({ signup }: { signup: Signup }) {
 
       <div className={styles.world} aria-hidden="true">
         <img className={styles.whale} src={`${ART}whale.webp`} alt="" loading="lazy" />
-        <div className={styles.swell} />
+        <div data-essential className={styles.swell} />
         <div className={styles.bob}>
           <div className={styles.bed} key={idle ? `bed-${buzz}` : 'bed'}>
-            <img src="/images/waitlist/asleep.webp" alt="" loading="lazy" />
+            <img data-essential src="/images/waitlist/asleep.webp" alt="" loading="lazy" />
             <img src="/images/waitlist/awake.webp" alt="" loading="lazy" />
             <span className={styles.zzz}><i>z</i><i>z</i><i>z</i></span>
           </div>
         </div>
         <div className={styles.sea}>
-          <img src={`${ART}sea.webp`} alt="" loading="lazy" />
+          <img data-essential src={`${ART}sea.webp`} alt="" loading="lazy" />
           <img src={`${ART}sea.webp`} alt="" loading="lazy" />
         </div>
-        <div className={styles.swim}><img src={`${ART}whale.webp`} alt="" loading="lazy" /></div>
+        <div className={styles.swim}><img data-essential src={`${ART}whale.webp`} alt="" loading="lazy" /></div>
         {isIn && [0, 1, 2].map((n) => <img key={n} className={styles.gull} src="/images/waitlist/gull.webp" alt="" />)}
       </div>
 
       <div className={styles.buzzes} aria-hidden="true">
         {!isIn && (stirring || !idle ? (
           <div key={art} className={`${styles.buzz} ${styles.good}`}>
-            <img src={`${ART}${art}.webp`} alt="" />
+            <img data-essential src={`${ART}${art}.webp`} alt="" />
             <p><small>Undone<i>now</i></small><b>{piece}</b>{time}</p>
           </div>
         ) : (

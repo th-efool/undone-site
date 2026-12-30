@@ -58,8 +58,8 @@ function Sky({ night, weather }: { night?: boolean; weather: Weather | null }) {
         </>
       ) : (
         <>
-          <Image className={styles.cloudRight} src={`${WORLD}/o-cloud1.webp`} alt="" width={112} height={72} unoptimized />
-          <Image className={styles.cloudLeft} src={`${WORLD}/o-cloud2.webp`} alt="" width={128} height={72} unoptimized />
+          <Image data-essential className={styles.cloudRight} src={`${WORLD}/o-cloud1.webp`} alt="" width={112} height={72} unoptimized />
+          <Image data-essential className={styles.cloudLeft} src={`${WORLD}/o-cloud2.webp`} alt="" width={128} height={72} unoptimized />
         </>
       )}
       {weather === 'sun' && <i className={styles.sun} />}
@@ -143,7 +143,7 @@ export function ProgressHero({ progress, hasCohorts, look: givenLook }: Progress
             })}
           >
             {look.scene === 'lighthouse' && <i className={styles.beam} />}
-            <Image className={styles.art} src={`${WORLD}/${scene.art}.webp`} alt="" width={scene.size[0]} height={scene.size[1]} unoptimized />
+            <Image data-essential className={styles.art} src={`${WORLD}/${scene.art}.webp`} alt="" width={scene.size[0]} height={scene.size[1]} unoptimized />
             {scene.rising?.signs.map((sign, index) => (
               <span
                 key={index}

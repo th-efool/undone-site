@@ -5,6 +5,7 @@
   --grey: #5f6275;
   --serif: var(--font-playfair-display), Georgia, serif;
   --hand: var(--font-caveat-next), cursive;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;

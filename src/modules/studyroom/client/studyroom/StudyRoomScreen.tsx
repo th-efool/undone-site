@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Search, X } from 'lucide-react';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import { Island } from './components/Island';
@@ -179,6 +180,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
 
   return (
     <div className={styles.container}>
+      <LoadingScreen />
       <header className={styles.header}>
         <h1 className={styles.title}>
           Find your{' '}
