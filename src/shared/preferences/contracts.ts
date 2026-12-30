@@ -19,17 +19,13 @@ export interface FeedPreferences {
   mutedSources: string[];
 }
 
-export type HomeTab = 'active' | 'paused' | 'finished';
 export type SceneStyle = 'seasonal' | 'balloon' | 'fox' | 'lighthouse' | 'rocket' | 'minimal';
 export type DailyGoalPieces = 1 | 3 | 5;
 
 export interface HomePreferences {
   showProgressHero: boolean;
-  showJourneys: boolean;
   showCohorts: boolean;
   showStudyRooms: boolean;
-  compactCards: boolean;
-  defaultTab: HomeTab;
   sceneStyle: SceneStyle;
   dailyGoalPieces: DailyGoalPieces;
 }
@@ -103,11 +99,8 @@ export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
 
 export const DEFAULT_HOME_PREFERENCES: HomePreferences = {
   showProgressHero: true,
-  showJourneys: true,
   showCohorts: true,
   showStudyRooms: true,
-  compactCards: false,
-  defaultTab: 'active',
   sceneStyle: 'seasonal',
   dailyGoalPieces: 3,
 };
@@ -217,11 +210,8 @@ export const feedPreferencesPatchSchema = z.object({
 
 export const homePreferencesPatchSchema = z.object({
   showProgressHero: z.boolean().optional(),
-  showJourneys: z.boolean().optional(),
   showCohorts: z.boolean().optional(),
   showStudyRooms: z.boolean().optional(),
-  compactCards: z.boolean().optional(),
-  defaultTab: z.enum(['active', 'paused', 'finished']).optional(),
   sceneStyle: z.enum(['seasonal', 'balloon', 'fox', 'lighthouse', 'rocket', 'minimal']).optional(),
   dailyGoalPieces: z.union([z.literal(1), z.literal(3), z.literal(5)]).optional(),
 });

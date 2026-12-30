@@ -128,6 +128,28 @@ describe('who may do what', () => {
     const list = async (actor: Actor) => (await m.listMine(actor)).map((cohort) => `${cohort.id}:${cohort.role}`);
     expect([await list(web('own')), await list(web('mod')), await list(web('lea')), await list(web('guest')), await list(claude('own', ['look'], []))]).toEqual([['co:owner'], ['co:moderator'], [], [], []]);
   });
+  it('says something waits only to whoever may decide it', async () => {
+    const waits = async () => Promise.all(['own', 'co1', 'mod'].map(async (who) => (await m.listMine(web(who)))[0].waiting));
+    const one = 'Your AI is waiting for your yes on 1 thing';
+    const ask = (kind: string) => db.request.create({ _id: kind, cohortId: 'co', kind, data: {}, by: 'own', key: 'Laptop', forUser: null, at: new Date(), until: new Date(Date.now() + 60_000), state: 'open' });
+    await ask('archive');
+    expect(await waits()).toEqual([one, null, null]);
+    db.request.rows.length = 0;
+    await ask('remove-people');
+    expect(await waits()).toEqual([one, one, one]);
+  });
+  it('counts somebody who learns in two cohorts once', async () => {
+    await prisma.cohort.create({ data: { id: 'two', title: 'Cake', creatorId: 'own', isPublished: true, visibility: 'PUBLIC', members: { create: [{ userId: 'lea' }] } } });
+    for (const cohortId of ['co', 'two']) await learned('lea', 'x', `p-${cohortId}`, 1, 'COMPLETED', cohortId);
+    expect((await m.readMine(web('own'))).learning).toBe(1);
+  });
+  it('asks for the first people only while nobody can come in', async () => {
+    await prisma.cohort.create({ data: { id: 'new', title: 'New', creatorId: 'out', isPublished: true, visibility: 'PRIVATE', seasons: { create: { title: 'S', order: 1, lessons: { create: { title: 'L', order: 1, isPublished: true } } } } } });
+    const waits = async () => (await m.listMine(web('out')))[0].waiting;
+    expect(await waits()).toBe('Invite the first people');
+    await prisma.cohort.update({ where: { id: 'new' }, data: { inviteCode: 'abc', visibility: 'INVITE_ONLY' } });
+    expect(await waits()).toBeNull();
+  });
 });
 
 describe('details', () => {

@@ -48,7 +48,7 @@ describe('/api/preferences', () => {
     isGuestMock.mockReturnValue(true);
     const req = new NextRequest('http://localhost/api/preferences', {
       method: 'PATCH',
-      body: JSON.stringify({ home: { compactCards: true } }),
+      body: JSON.stringify({ home: { showStudyRooms: false } }),
     });
     const res = await PATCH(req);
     expect(res.status).toBe(403);

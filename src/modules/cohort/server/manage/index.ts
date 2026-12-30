@@ -7,7 +7,7 @@ export { editDetails, readDetails } from './details';
 export { dropDraft, publishLessons, readLesson, readLessons, readStudio, stepLessons } from './lessons';
 export { editScores, readScores } from './scores';
 export { allowBack, exportPeople, inviteByEmail, listInvites, listPeople, listRemoved, removePeople, resendInvite, revokeInvite, setRole } from './people';
-export { listMine, readHead, readOverview } from './overview';
+export { listMine, readMine, readHead, readOverview } from './overview';
 export { deleteCohort, offerCohort, readSettings, setArchived, setChat, setDoor, setOnline } from './settings';
 export { askPerson, ASK_KINDS, decide, listRequests } from './requests';
 export { undoChange } from './undo';

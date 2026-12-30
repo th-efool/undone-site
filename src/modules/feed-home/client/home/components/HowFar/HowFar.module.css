@@ -1,0 +1,76 @@
+.heading { margin: 0 0 14px; color: #08143d; font-family: var(--font-playfair-display), serif; font-size: 27px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+
+/* The same sky and ground as /social. */
+.stage { --around: 336px; --u: 0.62px; --k: 1; --wide: 84px; position: relative; border-radius: 26px; background: linear-gradient(#dfeaf6 0 calc(100% - 104px), #c3d6ea 0); color: #0b1445; font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.ground { display: flex; align-items: flex-end; justify-content: space-evenly; box-sizing: border-box; min-height: calc(var(--tallest) * var(--k) * 1px + var(--around)); margin: 0; padding: 24px 14px 12px; list-style: none; }
+.ground[data-few] { justify-content: center; gap: 64px; }
+.ground li { display: grid; flex: 0 1 128px; min-width: 0; justify-items: center; gap: 10px; }
+.place { position: relative; }
+.tower { position: relative; display: grid; padding: 0; border: 0; border-radius: 20px; background: none; color: inherit; cursor: pointer; justify-items: center; }
+.stage :is(button, a):focus-visible { outline: 2px solid #1f2a8f; outline-offset: 4px; }
+
+.blocks { display: grid; width: var(--wide); justify-items: center; transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); transform-origin: 50% 100%; }
+.tower:active .blocks { transform: scale(1.03, 0.96); }
+.block { width: calc(var(--wide) - 8px); height: calc(var(--tall) * var(--k) * 1px); border-radius: min(9px, calc(var(--tall) * 0.45px)); background: var(--colour); translate: var(--off) 0; }
+.block[data-light] { background: color-mix(in srgb, var(--colour) 72%, #fff); }
+.cover { width: var(--wide); height: var(--wide); border-radius: 18px; object-fit: cover; object-position: 50% 35%; }
+.free { width: calc(var(--wide) - 10px); height: 26px; box-sizing: border-box; margin-bottom: 4px; border: 2.5px dashed rgb(11 20 69 / 45%); border-radius: 10px; }
+.blocks[data-asleep] { filter: saturate(0.35); opacity: 0.62; }
+
+/* Me, on top. */
+.me { position: relative; z-index: 2; display: grid; justify-items: center; margin-bottom: -4px; }
+.body { display: block; }
+.says { width: max-content; max-width: 220px; margin-bottom: 12px; padding: 8px 14px; border-radius: 14px; background: #0b1445; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; text-wrap: balance; }
+.me { width: var(--wide); }
+.says { position: relative; justify-self: center; margin-inline: -80px; }
+.says small { display: block; color: #b9c4ea; font-size: 12.5px; font-weight: 600; }
+.says::after { position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: #0b1445; border-bottom: 0; content: ''; }
+.badge { position: absolute; right: -15px; bottom: -8px; display: grid; width: 44px; height: 44px; padding: 5px; border: 0; background: none; color: #0b1445; cursor: pointer; place-items: center; }
+.badge::before { position: absolute; border-radius: 50%; background: #fff; content: ''; inset: 5px; transition: scale 0.2s; }
+/* For somebody with a mouse the others show theirs when pointed at; a finger steps on the tower first. */
+.badge[data-quiet] { opacity: 0; transition: opacity 0.15s; }
+.badge[data-quiet]:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { li:hover .badge[data-quiet] { opacity: 1; } }
+@media (hover: none) { .badge[data-quiet] { display: none; } }
+.badge[data-go]::before { background: #ffd475; }
+.badge:hover::before { scale: 1.12; }
+.badge svg { position: relative; width: 16px; height: 16px; }
+.badge[data-go] svg { fill: currentcolor; }
+.flag { width: 30px; height: 30px; margin: 0 0 -3px 18px; fill: #f0805e; stroke: #0b1445; }
+.zzz { margin-left: 40px; font: 600 23px/1 var(--font-playfair-display), serif; }
+.zzz b { position: relative; top: -11px; left: 2px; font-size: 17px; font-weight: 600; }
+
+.name { display: grid; width: 100%; height: 82px; box-sizing: border-box; padding: 2px 4px; border-radius: 12px; align-content: start; color: inherit; text-align: center; text-decoration: none; }
+.name b { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.name small { font-size: 13.5px; font-weight: 700; letter-spacing: 0; }
+.name span { display: -webkit-box; overflow: hidden; color: #1f2c5c; font-size: 13.5px; font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+a.name:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.rest { display: grid; width: 72px; height: 72px; padding: 0; border: 2.5px dashed #0b1445; border-radius: 50%; background: rgb(255 255 255 / 35%); color: inherit; cursor: pointer; font: 800 20px/1 var(--font-manrope-next), system-ui, sans-serif; place-items: center; }
+.rest:hover { background: rgb(255 255 255 / 75%); }
+.stage .ground[data-empty] { min-height: 250px; padding-bottom: 24px; }
+.find { margin-top: 8px; white-space: nowrap; padding: 13px 22px; border-radius: 999px; background: #0b1445; color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; }
+.refused { margin: 0; padding: 0 20px 14px; color: #8f1d17; font-size: 14px; font-weight: 600; text-align: center; }
+
+.stage[data-phone] { --around: 300px; --u: 0.5px; --k: 0.82; --wide: 64px; }
+.stage[data-phone] .ground { padding: 22px 6px 10px; }
+.stage[data-phone] .ground[data-few] { gap: 18px; }
+.stage[data-phone] .ground li { flex: 1 1 0; max-width: 104px; }
+.stage[data-phone] .says { max-width: 176px; }
+.stage[data-phone] .cover { border-radius: 15px; }
+.stage[data-phone] .rest { width: 58px; height: 58px; font-size: 17px; }
+.stage[data-phone] .name { padding-inline: 0; height: 96px; }
+.stage[data-phone] .name small { display: block; margin-bottom: 4px; line-height: 1; }
+.stage[data-phone] .name span { font-size: 13px; -webkit-line-clamp: 3; }
+/* What is said at the edge stays inside the picture. */
+li[data-side='start'] .says { justify-self: start; margin-inline: 0 -120px; }
+li[data-side='start'] .says::after { left: calc(var(--wide) / 2); }
+li[data-side='end'] .says { justify-self: end; margin-inline: -120px 0; }
+li[data-side='end'] .says::after { right: calc(var(--wide) / 2 - 6px); left: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .block { animation: drop 0.36s calc(var(--i) * 45ms) cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+  .says { animation: say 0.25s 0.12s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-26px); } }
+@keyframes say { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .blocks { transition: none; } }

@@ -1,0 +1,32 @@
+.group { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; gap: 8px; }
+.group + .group { margin-top: 4px; }
+.group legend { margin-bottom: 8px; padding: 0; color: #08143d; font-size: 14.5px; font-weight: 700; }
+
+/* One look for everything that is chosen here: navy. */
+.pick { display: flex; gap: 6px; }
+.pick label { position: relative; display: flex; flex: 1; cursor: pointer; }
+.pick input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.pick span { display: grid; flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 4px 2px; border-radius: 13px; background: #fff; color: #4a5170; font-size: 13.5px; font-weight: 600; line-height: 1.2; text-align: center; place-items: center; transition: background 0.15s, color 0.15s, scale 0.2s cubic-bezier(0.3, 1.45, 0.5, 1); }
+.pick[data-many] span { min-height: 50px; }
+.pick label:hover span { background: #eef0f8; }
+.pick label:active span { scale: 0.94; }
+.pick input:checked + span { background: #08143d; color: #fff; }
+.pick input:focus-visible + span { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+
+.acts { display: grid; grid-template-columns: auto auto 1fr 1fr; gap: 6px; }
+.act { min-height: 44px; padding: 0 12px; border: 1.5px solid #cdd1e2; border-radius: 13px; background: none; color: #08143d; font-size: 13.5px !important; font-weight: 700 !important; white-space: nowrap; justify-self: stretch; }
+.act:not(:disabled):hover { border-color: #08143d; }
+.act[data-main] { border-color: #08143d; background: #08143d; color: #fff !important; }
+.act[data-danger] { border-color: #b3261e; background: #b3261e; color: #fff !important; }
+.date { display: flex; flex-wrap: wrap; gap: 6px; }
+.date input { flex: 1 1 150px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #cdd1e2; border-radius: 13px; background: #fff; color: #08143d; font-size: 16px !important; }
+
+.end { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #e6e2da; gap: 8px; font-size: 14px; }
+.end p { flex: 1 1 100%; font-weight: 600; }
+.end > span { margin-left: auto; color: #5a6079; font-size: 13.5px; }
+.end > span[data-error] { color: #a3271c; font-weight: 600; }
+.leave, .end a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border: 0; background: none; color: #a3271c !important; font-size: 14px !important; font-weight: 700 !important; gap: 7px; }
+.end a { margin-left: 10px; color: #1f2a8f !important; text-decoration: none; }
+.leave:hover, .end a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.end svg { width: 17px; height: 17px; }
+@media (max-width: 420px) { .acts { grid-template-columns: 1fr 1fr; } }

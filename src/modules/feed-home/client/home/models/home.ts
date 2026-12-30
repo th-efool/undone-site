@@ -48,6 +48,7 @@ export interface ActiveCohort {
   resumeLabel?: string;
   frequency?: 'Very Often' | 'Often' | 'Sometimes' | 'Rarely' | 'Very Rarely';
   orderStyle?: 'Sequential' | 'Semantic Randomize' | 'Randomize';
+  learned?: Learned;
   /** When the learner last learned from this cohort. */
   lastLearnedAt?: string;
 }
@@ -67,24 +68,17 @@ export interface CompletedCourse {
   thumbnail: string;
   completedLabel: string;
   progressPercent: number;
+  learned?: Learned;
 }
 
-export interface JourneySeason {
-  label: string;
-  title: string;
-  done: number;
-  total: number;
-  state: 'finished' | 'open' | 'next';
-  lessons?: Array<{ title: string; done: boolean; pieces?: { done: number; total: number } }>;
-  moreLessons?: number;
-}
-
-export interface CohortJourney {
-  id: string;
-  title: string;
-  thumbnail: string;
-  seasons: JourneySeason[];
-  moreSeasons: number;
+/** What somebody learned in one cohort. */
+export interface Learned {
+  pieces: number;
+  seconds: number;
+  /** The season they learned from last, when it has a name worth saying. */
+  season?: string;
+  /** The latest finished pieces by name, newest first. */
+  recent: Array<{ title: string; lesson: string; at: string }>;
 }
 
 export interface HomeProgress {
@@ -98,7 +92,6 @@ export interface HomeProgress {
   now: string;
   /** Share of everything learned by each evenly spaced moment since the start, 0 to 1. */
   hill: number[];
-  journeys: CohortJourney[];
 }
 
 export interface PauseOption {

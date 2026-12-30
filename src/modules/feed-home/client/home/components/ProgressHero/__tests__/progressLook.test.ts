@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HomeProgress } from '../../../models';
 import { SCENES, pickLook } from '../progressLook';
 
-const progress: HomeProgress = { seconds: 4000, days: 9, lessons: 4, pieces: 12, startedAt: '2026-11-25T10:00:00Z', lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [1], journeys: [] };
+const progress: HomeProgress = { seconds: 4000, days: 9, lessons: 4, pieces: 12, startedAt: '2026-11-25T10:00:00Z', lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [1] };
 const look = (now: string, extra: Partial<HomeProgress> = {}, count = 12, boardFull = false) =>
   pickLook({ ...progress, now, ...extra }, { count, isLong: true, boardFull });
 const hours = (index: number) => new Date(Date.UTC(2026, 11, 1) + index * 3 * 3_600_000).toISOString();

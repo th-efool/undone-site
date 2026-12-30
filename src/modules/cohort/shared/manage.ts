@@ -228,6 +228,29 @@ export interface CohortLine {
   id: string; title: string; pictures: string[]; painted: string; role: ManagerRole; status: StatusName;
   joined: number; learning: number; lessons: number; waiting: string | null; waitingTo: string | null;
 }
+export interface Mine {
+  cohorts: CohortLine[];
+  /** Different people who learned in any of them in the last seven days. */
+  learning: number;
+}
+/** From how many people on a number may stand on Home: fewer would point at somebody. */
+export const ENOUGH = 5;
+/** What Home says about the cohorts somebody runs. */
+export interface HomeDoor {
+  /** Archived ones are not among them. */
+  runs: string[];
+  needs: number;
+  /** The only thing that waits. With more of them the list says which. */
+  one: { title: string; line: string; to: string } | null;
+  /** 0 when they are too few to be told. */
+  learning: number;
+}
+export function doorOf({ cohorts, learning }: Mine): HomeDoor {
+  const open = cohorts.filter((cohort) => cohort.status !== 'archived' || cohort.waiting);
+  const needs = open.filter((cohort) => cohort.waiting && cohort.waitingTo);
+  const [first] = needs;
+  return { runs: open.map((cohort) => cohort.id), needs: needs.length, one: needs.length === 1 ? { title: first.title, line: first.waiting!, to: first.waitingTo! } : null, learning: learning >= ENOUGH ? learning : 0 };
+}
 /** What stands around every page of one cohort. */
 export type ManageHead = Pick<CohortLine, 'id' | 'title' | 'pictures' | 'painted' | 'role' | 'status'>;
 export interface OverviewPage { id: string; title: string; role: ManagerRole; status: StatusName; numbers: Numbers; next: NextStep[]; latest: HistoryLine[]; requests: RequestLine[] }
@@ -242,6 +265,11 @@ export interface SettingsPage {
 export interface Doors { visibility: 'PUBLIC' | 'PRIVATE' | 'INVITE_ONLY'; online: boolean; archived: boolean }
 export const DOORS = { everybody: 'Everybody', invited: 'People with an invite', nobody: 'Nobody new' } as const;
 export type Door = keyof typeof DOORS;
+
+/** Who may say yes to what an AI tool prepared. An offer (`own`) is for one person. */
+export const DECIDES: Record<Exclude<RequestKind, 'own'>, Right> = {
+  'publish-lessons': 'edit', 'open-to-everybody': 'run', 'go-offline': 'run', 'go-online': 'run', archive: 'own', delete: 'own', 'hand-over': 'own', 'remove-people': 'people',
+};
 
 // ---- Asked by an AI tool, decided by a person ---------------------------------------------------------------------------
 

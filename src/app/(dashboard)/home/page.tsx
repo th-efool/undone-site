@@ -6,6 +6,8 @@ import { Home } from '@/src/modules/feed-home/client/home';
 import { HomeLoading } from '@/src/modules/feed-home/client/home/HomeLoading';
 import { redirect } from 'next/navigation';
 import { loadHomeForUser } from '@/src/modules/feed-home/server/home/home.service';
+import { readMine } from '@/src/modules/cohort/server/manage';
+import { doorOf, type HomeDoor } from '@/src/modules/cohort/shared/manage';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
 
 export const metadata: Metadata = {
@@ -26,8 +28,15 @@ export const metadata: Metadata = {
   },
 };
 
+/** Home never waits long for this, and never fails with it. */
+async function readDoor(userId: string): Promise<HomeDoor | null> {
+  const late = new Promise<null>((done) => { setTimeout(done, 1200, null); });
+  const door = readMine({ userId, via: 'web' }).then(doorOf).catch((error: unknown) => { console.error('[home] the cohorts they run did not load', error); return null; });
+  return Promise.race([door, late]);
+}
+
 async function HomeCohortsLoader({ userId, guest, userName }: { userId: string; guest: boolean; userName?: string }) {
-  const { activeCohorts, recentlyCompleted, continueLater, progress } = await loadHomeForUser(userId, guest);
+  const [{ activeCohorts, recentlyCompleted, continueLater, progress }, door] = await Promise.all([loadHomeForUser(userId, guest), guest ? undefined : readDoor(userId)]);
   return (
     <Home
       activeCohorts={activeCohorts}
@@ -35,6 +44,7 @@ async function HomeCohortsLoader({ userId, guest, userName }: { userId: string; 
       continueLater={continueLater}
       progress={progress}
       userName={userName}
+      door={door}
     />
   );
 }

@@ -11,7 +11,7 @@ describe('shared preferences contracts', () => {
   it('merges partial and malformed records safely with defaults', () => {
     const merged = mergeUserPreferences({
       feed: { preset: 'deep', dailyGoalMinutes: 45 },
-      home: { sceneStyle: 'fox', compactCards: true },
+      home: { sceneStyle: 'fox', showStudyRooms: false },
       invalidKey: 123,
     });
 
@@ -19,7 +19,7 @@ describe('shared preferences contracts', () => {
     expect(merged.feed.dailyGoalMinutes).toBe(45);
     expect(merged.feed.activeChannel).toBe(DEFAULT_USER_PREFERENCES.feed.activeChannel);
     expect(merged.home.sceneStyle).toBe('fox');
-    expect(merged.home.compactCards).toBe(true);
+    expect(merged.home.showStudyRooms).toBe(false);
     expect(merged.social).toEqual(DEFAULT_USER_PREFERENCES.social);
   });
 

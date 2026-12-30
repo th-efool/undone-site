@@ -227,7 +227,7 @@ describe('home.service - completion projection and loading (FH-02)', () => {
       expect(result.recentlyCompleted[0].completedLabel).toBe('Completed');
     });
 
-    it('sends only active cohorts to the progress section and counts all finished lessons', async () => {
+    it('says what was learned in every cohort and counts all finished lessons', async () => {
       const seasons = (id: string) => [{ title: 'Season 1: Start', lessons: [{ id: `${id}-l1`, title: 'One', chunks: [{ id: `${id}-c1` }] }, { id: `${id}-l2`, title: 'Two', chunks: [{ id: `${id}-c2` }] }] }];
       f.cohortMemberFindMany.mockResolvedValue(['active', 'paused', 'untouched'].map((id) => ({ userId: 'u1', cohortId: id, cohort: { id, title: id, seasons: seasons(id) } })));
       f.userCohortConfigFind.mockResolvedValue([{ cohortId: 'paused', isPaused: true }]);
@@ -238,7 +238,7 @@ describe('home.service - completion projection and loading (FH-02)', () => {
 
       const { progress, activeCohorts } = await loadHomeForUser('u1');
       expect(progress).toMatchObject({ lessons: 2, pieces: 2, seconds: 120, days: 1 });
-      expect(progress.journeys.map((journey) => [journey.id, journey.seasons[0].title])).toEqual([['active', 'Start']]);
+      expect(activeCohorts.map((cohort) => [cohort.id, cohort.learned?.pieces ?? 0])).toEqual(expect.arrayContaining([['active', 1], ['untouched', 0]]));
       expect(activeCohorts.find((cohort) => cohort.id === 'active')?.lastLearnedAt).toBe(completedAt.toISOString());
     });
 
