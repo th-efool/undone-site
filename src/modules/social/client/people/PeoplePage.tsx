@@ -11,6 +11,7 @@ import { pictureOf } from '@/src/modules/social/shared/look';
 import type { PeoplePage as Data, PersonRow } from '@/src/modules/social/shared/people';
 import { pageOf, peopleApi } from '@/src/modules/social/shared/people-ui/api';
 import button from '@/src/modules/social/shared/people-ui/Button.module.css';
+import { cheer } from '@/src/client/feel/bursts';
 import { PersonLine } from '@/src/modules/social/shared/people-ui/PersonLine';
 import type { TieState } from '@/src/modules/social/shared/people-ui/ties';
 import { useTie } from '@/src/modules/social/shared/people-ui/useTie';
@@ -160,7 +161,7 @@ function Asking({ row }: { row: PersonRow }) {
   return (
     <PersonLine row={now.tie === 'following' ? { ...row, why: 'You follow them. They want to be friends' } : row}>
       <div className={styles.answers}>
-        <button type="button" className={button.button} data-size="small" onClick={() => void act('accept', true)}>Be friends</button>
+        <button type="button" className={button.button} data-size="small" onClick={(event) => { cheer(event.currentTarget); void act('accept', true); }}>Be friends</button>
         {/* When I follow them already, letting them follow makes us friends: one question, one yes. */}
         {now.tie !== 'following' && <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void act('accept')}>Just let them follow</button>}
         <button type="button" className={button.button} data-kind="bare" data-size="small" aria-label={`No to ${row.person.name}`} onClick={() => void act('decline')}>No</button>

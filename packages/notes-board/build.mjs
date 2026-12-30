@@ -85,6 +85,13 @@ await esbuild.build({
   outfile: 'dist/kanban.js',
 });
 
+// The feel of things (speed, swing, coasting), also used by Play, Home and Explore
+await esbuild.build({
+  ...commonOptions,
+  entryPoints: ['src/feel.ts'],
+  outfile: 'dist/feel.js',
+});
+
 // 3. Output dist/index.js re-exporting both for backwards compatibility
 fs.writeFileSync('dist/index.js', `export * from './canvas.js';\nexport * from './kanban.js';\n`, 'utf8');
 

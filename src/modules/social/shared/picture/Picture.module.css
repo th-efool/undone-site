@@ -8,6 +8,10 @@ button.person { cursor: pointer; pointer-events: none; }
 button.person .body { pointer-events: auto; }
 button.person .body, button.person .thing { transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
 button.person:hover .body, button.person:focus-visible .body { transform: translateY(-1.5%); }
+.person[data-up] { z-index: 50; cursor: grabbing; }
+.person[data-up] .body { pointer-events: none; transform: none !important; }
+.person[data-up]::before { opacity: 0; }
+.person { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 button.person:focus-visible { outline: none !important; }
 button.person:focus-visible .body { filter: drop-shadow(0 0 3px #1f2a8f) drop-shadow(0 0 3px #1f2a8f); }
 

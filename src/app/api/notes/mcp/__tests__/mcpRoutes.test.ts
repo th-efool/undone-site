@@ -29,6 +29,7 @@ describe('POST /api/notes/mcp', () => {
     mockAuthBearer.mockResolvedValueOnce({
       keyId: 'k_1',
       userId: 'u_pro',
+      scopes: ['notes:read', 'notes:write', 'cohorts:read', 'cohorts:write'],
       entitlements: { effectiveTier: 'PRO', limits: TIER_LIMITS.PRO },
     });
 
@@ -48,6 +49,7 @@ describe('POST /api/notes/mcp', () => {
     mockAuthBearer.mockResolvedValueOnce({
       keyId: 'k_2',
       userId: 'u_elite',
+      scopes: ['notes:read', 'notes:write', 'cohorts:read', 'cohorts:write'],
       entitlements: { effectiveTier: 'ELITE', limits: TIER_LIMITS.ELITE },
     });
 
@@ -60,6 +62,6 @@ describe('POST /api/notes/mcp', () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result?: { tools?: Array<{ name: string }> } };
-    expect(body.result?.tools?.some((t) => t.name === 'compose_canvas_layout')).toBe(true);
+    expect(body.result?.tools?.some((t) => t.name === 'edit_note')).toBe(true);
   });
 });

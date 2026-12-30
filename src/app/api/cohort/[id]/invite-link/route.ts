@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ id: string }> };
 type Run = (userId: string, cohortId: string) => ReturnType<typeof getAudience>;
 
-/** GET: who can get in, and which friends to ask. POST: open the link. DELETE: close it; both for whoever runs the cohort. */
+/** GET: who can get in, and which friends to ask. POST: open the link. DELETE: close it; both for the owner and co-managers; a moderator may renew one that ended. */
 const handle = (run: Run, mutates: boolean) => async (request: Request, { params }: Context) => {
   if (mutates) {
     const origin = validateMutationOrigin(request);
@@ -20,7 +20,7 @@ const handle = (run: Run, mutates: boolean) => async (request: Request, { params
   try {
     const { id } = await params;
     const audience = await run(user.id, id);
-    if (audience && user.guest) Object.assign(audience, { code: null, runs: false });
+    if (audience && user.guest) Object.assign(audience, { code: null, runs: false, decides: false });
     return audience
       ? NextResponse.json({ ...audience, friends: await friendsAround(user.id, id) }, { headers: { 'Cache-Control': 'private, no-store' } })
       : NextResponse.json({ error: 'Only the person who made this cohort can invite.' }, { status: 403 });

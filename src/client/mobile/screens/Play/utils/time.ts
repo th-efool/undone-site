@@ -11,11 +11,3 @@ export function clock(seconds: number): string {
 export function clockToSeconds(value: string): number {
   return value.split(':').reduce((sum, part) => sum * 60 + (Number(part) || 0), 0);
 }
-
-/** 160 -> "2 min 40" */
-export function spokenDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  if (total < 60) return `${total} sec`;
-  const rest = total % 60;
-  return `${Math.floor(total / 60)} min${rest ? ` ${rest}` : ''}`;
-}

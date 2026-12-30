@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Check, Search, X } from 'lucide-react';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 import type { ActiveCohort, CompletedCourse, LearningSchedule } from '../../models';
+import { SaveRefused } from '../../hooks/useHome';
 import { SubscribedCohortCard, isPausedNow } from './SubscribedCohortCard';
+import { useCardDrag } from './useCardDrag';
 import cardStyles from './SubscribedCohortCard.module.css';
 import styles from './ActiveCohorts.module.css';
 
@@ -65,6 +67,21 @@ export function ActiveCohorts({
   const shownLearning = isFinished ? [] : visible(learning);
   const shownFinished = isFinished ? visible(finished) : [];
 
+  // A card can be picked up and dropped on the other tab: that pauses it, or goes on with it.
+  const otherTab = useRef<HTMLButtonElement>(null);
+  const [refused, setRefused] = useState('');
+  const drag = useCardDrag({
+    target: () => otherTab.current,
+    disabled: mutationPending || isFinished,
+    onDrop: async (index) => {
+      const cohort = shownLearning[index];
+      if (!cohort) return;
+      setRefused('');
+      try { await (tab === 'paused' ? onResume(idOf(cohort)) : onPause(idOf(cohort))); }
+      catch (error) { setRefused(error instanceof SaveRefused ? error.message : 'Could not save this change. Please try again.'); }
+    },
+  });
+
   const changeTab = (next: typeof tab) => {
     setTab(next);
     setShowAll(false);
@@ -78,9 +95,10 @@ export function ActiveCohorts({
         <h2 id="your-cohorts">Your cohorts</h2>
         <div className={styles.tabs}>
           {([['active', 'Active'], ['paused', 'Paused'], ['finished', 'Finished']] as const).map(([id, name]) => (
-            <button key={id} type="button" aria-pressed={tab === id} onClick={() => changeTab(id)}>{name} <span>{counts[id]}</span></button>
+            <button key={id} ref={id === (tab === 'paused' ? 'active' : 'paused') ? otherTab : undefined} type="button" aria-pressed={tab === id} onClick={() => changeTab(id)}>{name} <span>{counts[id]}</span></button>
           ))}
         </div>
+        {refused && <span role="alert" className={styles.refused}>{refused}</span>}
         {mutationPending && <span role="status" className="sr-only">Saving changes…</span>}
         {total > ROW && (
           <div className={styles.tools}>
@@ -114,7 +132,7 @@ export function ActiveCohorts({
       ) : shownLearning.length + shownFinished.length === 0 ? (
         <p className={styles.empty}>No matching cohorts found.</p>
       ) : (
-        <div className={styles.grid}>
+        <div className={styles.grid} {...drag}>
           {shownLearning.map((cohort) => (
             <SubscribedCohortCard
               key={idOf(cohort)}

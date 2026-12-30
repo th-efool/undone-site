@@ -328,18 +328,21 @@ describe('studyroomPolicy', () => {
       await expect(studyroomPolicy.assertCreationQuota('user-1')).rejects.toThrow(RoomQuotaExceededError);
     });
 
-    it('rejects creation when user has created 10 rooms in 24 hours', async () => {
+    it('rejects creation when the plan’s rooms for a day are used up, but not an event', async () => {
+      vi.mocked(prisma.studyRoom.count).mockResolvedValueOnce(0).mockResolvedValueOnce(2);
+      await expect(studyroomPolicy.assertCreationQuota('user-1', false, prisma, true)).resolves.not.toThrow();
+
       vi.mocked(prisma.studyRoom.count)
-        .mockResolvedValueOnce(1) // open standalone: 1 < 3
-        .mockResolvedValueOnce(10); // 10 in 24h
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(2);
 
       await expect(studyroomPolicy.assertCreationQuota('user-1')).rejects.toThrow(RoomQuotaExceededError);
     });
 
     it('allows creation when within quota thresholds', async () => {
       vi.mocked(prisma.studyRoom.count)
-        .mockResolvedValueOnce(1)
-        .mockResolvedValueOnce(3);
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
 
       await expect(studyroomPolicy.assertCreationQuota('user-1')).resolves.not.toThrow();
     });

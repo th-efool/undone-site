@@ -25,22 +25,28 @@ export function TopBar() {
     let last = window.scrollY;
     // The first screen has a header of its own.
     const atTop = () => window.scrollY < 80;
-    const turn = (up: boolean) => setShown(up && !atTop());
+    const blocked = () =>
+      document.documentElement.hasAttribute('data-page-held') || Boolean(document.querySelector('dialog[open]'));
+    const turn = (up: boolean) => setShown(up && !atTop() && !blocked());
 
-    const down = ({ touches }: TouchEvent) => { from = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null; };
+    const down = ({ touches }: TouchEvent) => {
+      if (blocked()) { from = null; return; }
+      from = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+    };
     const move = ({ touches }: TouchEvent) => {
-      if (!from || touches.length !== 1) return;
+      if (!from || touches.length !== 1 || blocked()) return;
       const [x, y] = [touches[0].clientX - from.x, touches[0].clientY - from.y];
       if (Math.abs(y) < MEANT || Math.abs(x) > Math.abs(y)) return;
       turn(y > 0);
       from = { x: touches[0].clientX, y: touches[0].clientY };
     };
     const wheel = ({ deltaY, ctrlKey }: WheelEvent) => {
-      if (ctrlKey || !deltaY) return;
+      if (ctrlKey || !deltaY || blocked()) return;
       pushed = Math.sign(pushed) === Math.sign(deltaY) ? pushed + deltaY : deltaY;
       if (Math.abs(pushed) >= MEANT) turn(pushed < 0);
     };
     const key = ({ key: name }: KeyboardEvent) => {
+      if (blocked()) return;
       if (['ArrowUp', 'PageUp'].includes(name)) turn(true);
       if (['ArrowDown', 'PageDown', 'End'].includes(name)) turn(false);
     };
@@ -67,7 +73,7 @@ export function TopBar() {
 
   return (
     <div className={styles.bar} data-shown={shown || undefined} inert={!shown}>
-      <Link href="/" className={styles.brand} aria-label="Undone"><Image src="/undone-logo-transparent.svg" alt="" width={34} height={34} /><b>UNDONE</b></Link>
+      <Link href={session ? '/home' : '/'} className={styles.brand} aria-label="Undone"><Image src="/undone-logo-transparent.svg" alt="" width={34} height={34} /><b>UNDONE</b></Link>
       {/* At once: the way back is as long as the way here. */}
       <button type="button" className={styles.up} onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}><ArrowUp aria-hidden="true" />Top</button>
       <Link href={session ? '/home' : '/waitlist'} className={styles.start}>{session ? 'My Quests' : 'Join Waitlist'}</Link>

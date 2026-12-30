@@ -11,6 +11,8 @@ import { createRoom } from '../utils/createRoom';
 import { parseTags } from '../utils/parseTags';
 import { STUDY_ROOM_LIMITS, type RoomListing } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { openUpgradePrompt } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
+import { play } from '@undone/notes-board/feel';
+import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
 import { Sheet } from './Sheet';
 import ui from './ui.module.css';
 import styles from './CreateRoomModal.module.css';
@@ -36,7 +38,10 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
   const [showMore, setShowMore] = useState(false);
   const [cohortId, setCohortId] = useState('');
   const [description, setDescription] = useState('');
-  const [capacity, setCapacity] = useState(String(STUDY_ROOM_LIMITS.CAPACITY_DEFAULT));
+  const [mostSeats, setMostSeats] = useState<number>(STUDY_ROOM_LIMITS.CAPACITY_MAX);
+  /** Null until somebody picks a number: then the room gets what the plan has. */
+  const [chosenSeats, setCapacity] = useState<string | null>(null);
+  const capacity = chosenSeats ?? String(Math.min(STUDY_ROOM_LIMITS.CAPACITY_DEFAULT, mostSeats));
   const [language, setLanguage] = useState('en');
   const [tagsInput, setTagsInput] = useState('');
 
@@ -46,12 +51,28 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
 
   const scene = getBackground(sceneId);
 
+  // With a finger the picture is pushed aside for the next one.
+  const picture = useRef<HTMLSpanElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  const at = SCENE_BACKGROUNDS.findIndex(({ id }) => id === sceneId);
+  const step = (by: number) => {
+    setSceneId(SCENE_BACKGROUNDS[(at + by + SCENE_BACKGROUNDS.length) % SCENE_BACKGROUNDS.length].id);
+    play(picture.current, [{ translate: `${by * 60}% 0` }, { translate: '0 0' }], 280);
+  };
+  const swipe = useSideSwipe({ left: { run: () => step(1) }, right: { run: () => step(-1) } });
+  useEffect(() => {
+    const [row, thumb] = [thumbs.current, thumbs.current?.children[at] as HTMLElement | undefined];
+    row?.scrollTo?.({ left: thumb!.offsetLeft - (row.clientWidth - thumb!.offsetWidth) / 2, behavior: 'smooth' });
+  }, [at]);
+
   useEffect(() => {
     let ignore = false;
     fetch('/api/studyroom/cohorts')
       .then((res) => (res.ok ? res.json() : { cohorts: [] }))
       .then((data) => {
-        if (!ignore) setCohorts(data.cohorts || []);
+        if (ignore) return;
+        setCohorts(data.cohorts || []);
+        if (data.seats) setMostSeats(data.seats);
       })
       .catch(() => {});
     return () => {
@@ -63,9 +84,9 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
     setErrorMessage(null);
 
     const seats = Number(capacity);
-    if (!Number.isInteger(seats) || seats < STUDY_ROOM_LIMITS.CAPACITY_MIN || seats > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
+    if (!Number.isInteger(seats) || seats < STUDY_ROOM_LIMITS.CAPACITY_MIN || seats > mostSeats) {
       setShowMore(true);
-      setErrorMessage(`Seats must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}.`);
+      setErrorMessage(`Seats must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${mostSeats}.`);
       return;
     }
 
@@ -75,7 +96,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
       scopeKind: cohortId ? ('COHORT' as const) : ('STANDALONE' as const),
       cohortId: cohortId || undefined,
       listing,
-      capacity: seats,
+      capacity: chosenSeats === null ? undefined : seats,
       tags: parseTags(tagsInput),
       language,
       visualPresetId: sceneId,
@@ -125,8 +146,8 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
         }}
       >
         {/* The name is written straight onto the room it belongs to. */}
-        <label className={styles.preview}>
-          {scene.image && <Image key={scene.id} src={scene.image} alt="" fill sizes="480px" />}
+        <label className={styles.preview} {...swipe}>
+          <span ref={picture} className={styles.picture} data-slide>{scene.image && <Image key={scene.id} src={scene.image} alt="" fill sizes="480px" />}</span>
           <span className={ui.srOnly}>Room name</span>
           <input
             type="text"
@@ -140,7 +161,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
           <span className={styles.previewHint}>Name it, or keep this one</span>
         </label>
 
-        <div className={styles.scenes} role="radiogroup" aria-label="Scene">
+        <div ref={thumbs} className={styles.scenes} role="radiogroup" aria-label="Scene">
           {SCENE_BACKGROUNDS.map((bg) => (
             <button
               key={bg.id}
@@ -214,7 +235,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
                   type="number"
                   inputMode="numeric"
                   min={STUDY_ROOM_LIMITS.CAPACITY_MIN}
-                  max={STUDY_ROOM_LIMITS.CAPACITY_MAX}
+                  max={mostSeats}
                   className={ui.input}
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}

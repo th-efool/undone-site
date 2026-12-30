@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 interface NotesShortcuts {
-  /** The drawing editor has its own letter keys (N, O and S are its tools), so ours are off there. */
-  canvasOpen: boolean;
+  /** Pages and boards have their own letter keys (N adds a card on a board), so ours are off there. */
+  ownKeys: boolean;
   onNewNote: () => void;
   onNewNotebook: () => void;
   onShare: () => void;
@@ -14,7 +14,7 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || Boolean(target.closest('input, textarea, select, dialog, [role="dialog"]')));
 
-/** `/` search, `[` sidebar, and outside a drawing: N note, Shift+N notebook, O share. */
+/** `/` search, `[` sidebar, and outside an open page or board: N note, Shift+N notebook, O share. */
 export function useNotesKeyboardShortcuts(shortcuts: NotesShortcuts) {
   const latestRef = useRef(shortcuts);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function useNotesKeyboardShortcuts(shortcuts: NotesShortcuts) {
       const run = {
         '/': now.onSearch,
         '[': now.onToggleSidebar,
-        ...(now.canvasOpen ? {} : { n: now.onNewNote, N: now.onNewNotebook, o: now.onShare }),
+        ...(now.ownKeys ? {} : { n: now.onNewNote, N: now.onNewNotebook, o: now.onShare }),
       }[event.key];
       if (!run) return;
       event.preventDefault();

@@ -1,5 +1,7 @@
 .story { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px clamp(24px, 4vw, 72px); color: #08143d; }
-.brand { position: absolute; top: 28px; left: 40px; font: 600 30px/1 var(--font-caveat), cursive; color: #08143d; border-bottom: 3px solid #1f2a8f; border-radius: 0 0 40% 0; padding-bottom: 2px; }
+.brand { position: absolute; top: 28px; left: 40px; font: 600 30px/1 var(--font-caveat), cursive; color: #08143d; border-bottom: 3px solid #1f2a8f; border-radius: 0 0 40% 0; padding-bottom: 2px; text-decoration: none; transition: opacity 0.15s ease, transform 0.15s ease; }
+.brand:hover { opacity: 0.8; }
+.brand:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 4px; border-radius: 4px; }
 .motto { position: absolute; top: 24px; right: 28px; margin: 0; transform: rotate(-6deg); font: 500 20px/1.15 var(--font-caveat), cursive; color: #0b1a52; text-align: right; }
 .motto em { font-style: normal; }
 .headline { margin: 0; font: 500 clamp(42px, 4.6vw, 72px)/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.02em; text-align: center; }
@@ -24,18 +26,26 @@
   .sub { font-size: 15px; max-width: 30ch; }
 }
 
-/* Phones: etched collage, wordmark, then the motto as the headline. The art gives way first on short screens. */
+/* Phones: etched collage, wordmark, then the motto as the headline. Using svh keeps keyboard open from jumping layout. */
 @media (max-width: 768px) {
   .story { padding: 12px 0 0; }
-  .art { width: auto; max-width: 100%; height: clamp(88px, calc(100dvh - 664px), 216px); margin: 0; }
+  .art { width: auto; max-width: 100%; height: clamp(80px, calc(100svh - 672px), 196px); margin: 0; }
   .brand { position: static; margin-top: 10px; border: 0; padding: 0; font: 700 28px/1.2 var(--font-playfair-display), Georgia, serif; }
   .brand::after { content: ''; display: inline-block; width: 13px; height: 13px; margin-left: 4px; background: currentColor; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
   .motto { position: static; display: block; margin: 6px 0 14px; transform: none; font: 500 clamp(32px, 9.4vw, 40px)/1.08 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.015em; color: #08143d; text-align: center; }
   .motto em { font-style: italic; color: #1f2a8f; }
   .headline { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .sub { display: none; }
-
-  [data-theme='dark'] .brand,
-  [data-theme='dark'] .motto { color: #fff; }
-  [data-theme='dark'] .motto em { color: #a5b4fc; }
 }
+
+[data-theme='dark'] .story,
+[data-theme='dark'] .brand,
+[data-theme='dark'] .motto,
+[data-theme='dark'] .headline,
+[data-theme='dark'] .steps li { color: #f8fafc; }
+[data-theme='dark'] .brand { border-bottom-color: #a5b4fc; }
+[data-theme='dark'] .brand:focus-visible { outline-color: #a5b4fc; }
+[data-theme='dark'] .motto em,
+[data-theme='dark'] .headline em { color: #a5b4fc; }
+[data-theme='dark'] .sub { color: #c9cede; }
+[data-theme='dark'] .num { border-color: #a5b4fc; color: #f8fafc; }

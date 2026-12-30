@@ -1,0 +1,23 @@
+.holder { position: fixed; z-index: 1300; top: 0; left: 0; width: max-content; pointer-events: none; will-change: transform; }
+.holder * { pointer-events: none !important; }
+.ghost { margin: 0 !important; background-color: #fff; box-shadow: 0 18px 40px rgb(8 20 61 / 28%) !important; pointer-events: none; }
+.tray { position: fixed; z-index: 1290; display: flex; box-sizing: border-box; justify-content: center; gap: 10px; padding: 0 12px; pointer-events: none; }
+.tray[data-side='bottom'] { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.tray[data-side='top'] { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+.zone { display: flex; align-items: center; justify-content: center; gap: 9px; box-sizing: border-box; height: 56px; padding: 0 22px; border-radius: 99px; background: #08143d; color: #fff; font: 700 15px/1.2 var(--font-manrope-next), system-ui, sans-serif; white-space: nowrap; pointer-events: auto; transition: transform 0.2s cubic-bezier(0.3, 1.45, 0.5, 1), background 0.12s; animation: come 0.26s cubic-bezier(0.3, 1.35, 0.5, 1) backwards; }
+.zone:nth-child(2) { animation-delay: 0.03s; }
+.zone:nth-child(3) { animation-delay: 0.06s; }
+.zone:nth-child(4) { animation-delay: 0.09s; }
+.zone svg { flex: none; width: 19px; height: 19px; }
+.zone[data-over] { background: #1f2a8f; transform: scale(1.14); }
+.zone[data-danger][data-over] { background: #b3261e; }
+.says { position: fixed; z-index: 1310; top: 0; left: 0; margin: 0; pointer-events: none; padding: 9px 18px; border-radius: 99px; background: #ffd475; color: #08143d; font: 700 15px/1.3 var(--font-manrope-next), system-ui, sans-serif; white-space: nowrap; }
+.says[hidden] { display: none; }
+@keyframes come { from { opacity: 0; transform: translateY(14px) scale(0.8); } }
+:global([data-carried]) { opacity: 0.32; transition: opacity 0.15s; }
+:global([data-takes]) { outline: 3px solid #1f2a8f !important; outline-offset: -3px; }
+.zone:global([data-takes]) { outline: none !important; }
+:global(html[data-carrying]), :global(html[data-carrying] *) { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.tray[data-small] { gap: 8px; }
+.tray[data-small] .zone { flex: 1 1 0; flex-direction: column; gap: 4px; max-width: 104px; height: 68px; padding: 0 6px; border-radius: 22px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .zone { transition: none; animation: none; } }

@@ -96,7 +96,7 @@ it('puts a large file together from its parts, and takes no nonsense', async () 
   await no(cut(1), 404);
   expect(await cut(1, { upload })).toMatchObject({ id: upload, bytes: all.length, type: 'image/png' });
   expect(Buffer.from(await (await get(who.maya, upload)).arrayBuffer()).equals(all)).toBe(true);
-  await no(up({ size: 26_000_000, parts: 7 }), 413, /25 MB/);
+  await no(up({ size: 11_000_000, parts: 3 }), 413, /Free plan allows files up to 10 MB/);
   await no(up({ size: 0 }, Buffer.alloc(0)), 400, /empty/);
   await no(up({ size: 5 }), 400);
 });

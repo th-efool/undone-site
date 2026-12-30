@@ -8,6 +8,13 @@
 .tabs button:hover:not([aria-pressed='true']) { background: rgba(8, 20, 61, 0.06); }
 .tabs button[aria-pressed='true'] { background: #08143d; color: #fff; }
 
+/* A card is in the hand, and this is where it can go. */
+.tabs button { transition: transform 0.2s cubic-bezier(0.3, 1.45, 0.5, 1), background 0.2s, color 0.2s; }
+.tabs button[data-wanted] { outline: 2px dashed #1f2a8f; outline-offset: 2px; color: #1f2a8f; }
+.tabs button[data-near] { background: #1f2a8f; color: #fff; outline-style: solid; transform: scale(1.14); }
+.refused { color: #b93822; font-size: 13.5px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .tabs button { transition: none; } }
+
 .tools { display: flex; margin-left: auto; }
 .searchButton { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -10px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .searchButton:hover { background: rgba(8, 20, 61, 0.06); }

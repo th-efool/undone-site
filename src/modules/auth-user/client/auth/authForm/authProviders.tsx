@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { signIn } from 'next-auth/react';
+import { buzz } from '@/src/client/feel/still';
 import styles from './authProviders.module.css';
 
 type Provider = {
@@ -36,22 +38,29 @@ const PROVIDERS: Provider[] = [
 /** Google and Apple are not configured yet: show them, honestly marked, and keep them off. */
 const SOON = new Set(['google', 'apple']);
 
-export function AuthProviders({ returnTo = '/home', disabled = false }: { returnTo?: string; disabled?: boolean }) {
+export function AuthProviders({ returnTo = '/home', disabled = false, onStart }: { returnTo?: string; disabled?: boolean; onStart?: () => void }) {
+  const [loadingId, setLoadingId] = useState<string | null>(null);
   return (
     <div className={styles.providers}>
       {PROVIDERS.map((provider) => {
         const soon = SOON.has(provider.id);
+        const isLoading = loadingId === provider.id;
         return (
           <button
             key={provider.id}
             type="button"
             className={styles.provider}
             data-soon={soon || undefined}
-            onClick={() => signIn(provider.id, { redirectTo: returnTo })}
+            onClick={() => {
+              buzz(8);
+              setLoadingId(provider.id);
+              onStart?.();
+              signIn(provider.id, { redirectTo: returnTo });
+            }}
             disabled={disabled || soon}
             aria-label={soon ? `Continue with ${provider.name} (coming soon)` : `Continue with ${provider.name}`}
           >
-            <Image src={provider.icon} alt="" width={24} height={24} />
+            {isLoading ? <span className={styles.spinner} aria-hidden="true" /> : <Image src={provider.icon} alt="" width={24} height={24} />}
             <span>
               <span className={styles.prefix}>Continue with </span>
               {provider.name}

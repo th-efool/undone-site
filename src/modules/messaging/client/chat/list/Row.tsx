@@ -1,13 +1,19 @@
 'use client';
 
-import { memo } from 'react';
-import { AtSign, BellOff, Check, CheckCheck, Pin } from 'lucide-react';
+import { memo, useRef } from 'react';
+import { Archive, ArchiveRestore, AtSign, BellOff, Check, CheckCheck, Mail, MailOpen, Pin } from 'lucide-react';
+import { carryFrom } from '@/src/client/feel/carry';
+import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
 import { SOCIAL_PATH, type ChatRow, type FreshFriend } from '../../../shared/chat';
 import { ChatFace } from '../ChatFace';
 import { chatStore, useChats } from '../store';
 import { useLongPress } from '../useLongPress';
 import { useChatUi } from '../ui';
+import { archive, useSay } from '../does';
 import { useOpenPerson } from '../useOpenPerson';
+import { useTell } from '../useTell';
+import { isUnread } from './order';
+import { loadRow } from './loadRow';
 import { and, inShort, isGroup, rowTime } from '../words';
 import styles from './List.module.css';
 
@@ -26,15 +32,31 @@ export const Row = memo(function Row({ id, stop }: { id: string; stop: boolean }
   const open = useChats((state) => state.openId === id);
   const me = useChats((state) => state.me?.id);
   const { menu } = useChatUi();
-  const press = useLongPress((at) => menu({ kind: 'chat', at, chat }));
+  const ui = useChatUi();
+  const say = useSay();
+  const tell = useTell();
+  const guest = useChats((state) => state.guest);
+  const row = useRef<HTMLAnchorElement>(null);
+  const load = () => { menu(null); return loadRow(chat, row.current!, { ui, say, tell }); };
+  const press = useLongPress((at) => menu({ kind: 'chat', at, chat }), load);
+  const unread = !!chat && isUnread(chat);
+  const swipe = useSideSwipe(guest || !chat ? {} : {
+    right: { run: () => void tell(chatStore.mine(id, unread ? { readSeq: Number.MAX_SAFE_INTEGER, markedUnread: false } : { markedUnread: true })) },
+    left: { away: true, run: () => void archive(chat, say) },
+  });
   if (!chat) return null;
   const { last } = chat;
   const muted = !!chat.mutedUntil;
   const count = chat.unread || (chat.markedUnread ? 1 : 0);
   return (
-    <li>
+    <li className={styles.item} data-line={id} {...swipe} onDragStart={(event) => event.preventDefault()}>
+      <span className={styles.behind} aria-hidden="true">
+        <span>{unread ? <MailOpen /> : <Mail />}{unread ? 'Read' : 'Unread'}</span>
+        <span>{chat.archived ? 'Take out' : 'Archive'}{chat.archived ? <ArchiveRestore /> : <Archive />}</span>
+      </span>
       <a
-        href={`${SOCIAL_PATH}?chat=${id}`} className={styles.row} data-row={id} tabIndex={stop ? 0 : -1} aria-current={open || undefined} draggable={false} {...press}
+        ref={row} data-slide href={`${SOCIAL_PATH}?chat=${id}`} className={styles.row} data-row={id} tabIndex={stop ? 0 : -1} aria-current={open || undefined} draggable={false} {...press}
+        onPointerDown={(event) => { press.onPointerDown(event); carryFrom(event, load); }}
         onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); chatStore.open(id); }}
       >
         <ChatFace chat={chat} />
@@ -61,7 +83,7 @@ export function FreshRow({ friend: { person, since }, stop }: { friend: FreshFri
   const openPerson = useOpenPerson(useChatUi().show);
   const guest = useChats((state) => state.guest);
   return (
-    <li>
+    <li data-line={person.id}>
       <a href={`${SOCIAL_PATH}?to=${person.id}`} className={styles.row} data-row={person.id} data-new={!guest || undefined} tabIndex={stop ? 0 : -1} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); openPerson(person.id); }}>
         <ChatFace chat={{ id: person.id, kind: 'DIRECT', image: null, faces: [], person: { ...person, friend: true, blocked: false } }} />
         <span className={styles.words}>

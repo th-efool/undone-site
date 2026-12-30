@@ -1,0 +1,83 @@
+/* A row that is pushed along when there are many. */
+.friends {
+  display: flex;
+  gap: 4px;
+  margin: 0 -18px;
+  padding: 2px 12px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.friends button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 68px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--fg, #f6f5f2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.friends button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
+}
+
+.friends button:disabled {
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
+  cursor: default;
+}
+
+.face {
+  --face: 44px;
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+.friends button:disabled .face {
+  opacity: 0.55;
+}
+
+/* Runs out while there is time to take it back. */
+[data-state='going'] .face::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--left), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  animation: out 4s linear forwards;
+}
+
+@property --left {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@keyframes out {
+  to { --left: 0%; }
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-state='going'] .face::after {
+    animation: none;
+  }
+}

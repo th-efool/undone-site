@@ -13,11 +13,4 @@ describe('Wave 6.1: Independent Application Surfaces Token Unification', () => {
     expect(css).toContain('var(--ud-color-surface');
     expect(css).toContain('var(--ud-color-border-subtle');
   });
-
-  it('verifies Home.module.css uses canonical background token', () => {
-    const cssPath = path.resolve(rootDir, 'src/modules/feed-home/client/home/Home.module.css');
-    const css = fs.readFileSync(cssPath, 'utf8');
-
-    expect(css).toContain('var(--ud-color-background');
-  });
 });

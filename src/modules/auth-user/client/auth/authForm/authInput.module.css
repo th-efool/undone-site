@@ -103,8 +103,10 @@
   color: #6B7280;
 }
 
-.input:focus {
-  outline: none;
+.field .input:focus,
+.field .input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .select {
@@ -131,14 +133,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
   border: none;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
   color: #8E867A;
-  padding: 4px;
+  padding: 0;
   flex-shrink: 0;
-  transition: color 0.2s ease;
+  transition: color 0.2s ease, transform 0.12s ease;
 }
+.toggle:active { transform: scale(0.92); }
+.toggle:focus-visible { outline: 2px solid #1F299D; outline-offset: 2px; }
 
 .toggle:hover {
   color: #0E1738;
@@ -164,7 +172,7 @@
   .input::placeholder { color: #5d6479; }
   /* An empty password box names itself; dots would read as already filled in. */
   .contentWrapper { position: relative; }
-  .contentWrapper:has([autocomplete='current-password']:placeholder-shown) .label { left: 0; width: auto; height: auto; margin: 0; clip: auto; font-size: 16px; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; color: #5d6479; pointer-events: none; }
+  .contentWrapper:has([autocomplete='current-password']:placeholder-shown) .label { top: 50%; left: 0; transform: translateY(-50%); width: auto; height: auto; margin: 0; clip: auto; font-size: 16px; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; color: #5d6479; pointer-events: none; }
   [data-theme='dark'] .contentWrapper:has([autocomplete='current-password']:placeholder-shown) .label { color: #a3aabf; }
   .toggle { width: 44px; height: 44px; margin-right: -12px; }
 

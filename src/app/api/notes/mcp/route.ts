@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import {
-  GitHubLeaseStorage,
+  GitHubFiles,
   handleJsonRpcMessage,
+  NotesError,
+  Workspace,
   type CohortMcpAdapter,
   type JsonRpcRequest,
 } from '@undone/notes-mcp';
@@ -12,11 +14,19 @@ import {
   executeCohortMcpOperation,
   isCohortMcpWriteTool,
 } from '@/src/modules/cohort-builder/server/mcp/cohortMcp.service';
+import { isLiveTool, runLiveTool } from '@/src/modules/cohort/server/manage/mcp';
+import { accessOf } from '@/src/modules/cohort/shared/manage';
+import { leaseForMcp } from '@/src/modules/notes/server/mcp/mcpKeys.service';
+import { siteOrigin } from '@/src/server/infrastructure/mcp/siteOrigin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_MCP_BODY_BYTES = 1_048_576;
+
+/** Nothing is ever sent without being asked, and there are no sessions to end. Clients expect to be told so. */
+const notHere = () => NextResponse.json({ error: 'Send JSON-RPC requests with POST.' }, { status: 405, headers: { Allow: 'POST' } });
+export { notHere as GET, notHere as DELETE };
 
 export async function POST(request: Request) {
   const len = Number(request.headers.get('content-length') ?? '0');
@@ -62,12 +72,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 });
   }
 
-  const origin = new URL(request.url).origin;
-  const authHeader = request.headers.get('authorization') ?? '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const storage = new GitHubLeaseStorage(origin, bearer);
+  const workspace = new Workspace(new GitHubFiles(() => leaseForMcp(authCtx).catch((error: unknown) => {
+    throw error instanceof McpAuthError ? new NotesError(error.message) : error;
+  })));
+  const notes = { read: hasMcpScope(authCtx.scopes, 'notes:read'), write: hasMcpScope(authCtx.scopes, 'notes:write') };
+  const access = accessOf(authCtx.scopes);
   const cohortAdapter: CohortMcpAdapter = {
+    live: Boolean(access),
     callTool: async (name, args) => {
+      if (isLiveTool(name)) {
+        const done = await runLiveTool({ userId: authCtx.userId, keyName: authCtx.keyName, access }, name, args, siteOrigin(request));
+        if (!done.ok) throw new Error(done.error);
+        return done.result;
+      }
       const requiredScope = isCohortMcpWriteTool(name, args) ? 'cohorts:write' : 'cohorts:read';
       if (!hasMcpScope(authCtx.scopes, requiredScope)) {
         throw new McpAuthError(`MCP key is missing required scope: ${requiredScope}.`, 403, 'INSUFFICIENT_SCOPE');
@@ -77,7 +94,7 @@ export async function POST(request: Request) {
     getConstraints: () => COHORT_MCP_CONSTRAINTS,
   };
 
-  const response = await handleJsonRpcMessage(storage, rpcReq, { cohortAdapter });
-  if (!response) return new NextResponse(null, { status: 204 });
+  const response = await handleJsonRpcMessage(workspace, rpcReq, { notes, ...((access || hasMcpScope(authCtx.scopes, 'cohorts:read')) && { cohortAdapter }) });
+  if (!response) return new NextResponse(null, { status: 202 });
   return NextResponse.json(response, { headers: { 'Cache-Control': 'private, no-store' } });
 }

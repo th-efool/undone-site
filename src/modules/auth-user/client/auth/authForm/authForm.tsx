@@ -1,11 +1,15 @@
 'use client';
 
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
-import { useRef, useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { safeReturnTo } from '@/src/modules/auth-user/shared/auth/returnTo';
+import { wobble } from '@/src/client/feel/bursts';
+import { flickThrough } from '@/src/client/feel/flickThrough';
+import { buzz } from '@/src/client/feel/still';
+import { triggerHaptic } from '@/src/client/utils/haptics';
 import styles from './authForm.module.css';
 import { AuthProviders } from './authProviders';
 import { AuthDivider } from './authDivider';
@@ -26,18 +30,34 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
   const [signUpPassword, setSignUpPassword] = useState('');
 
   const [pending, setPending] = useState(false);
+  const [pendingKind, setPendingKind] = useState<'form' | 'guest' | 'oauth' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const actionFailure = error && /unavailable|network error/i.test(error) ? error : null;
   useFailureToast(actionFailure, actionFailure ?? 'Sign-in is unavailable. Your form is kept; please retry.', 'Auth');
   const signingIn = useRef(false);
+  const formRef = useRef<HTMLElement>(null);
+  const fieldsWrapRef = useRef<HTMLDivElement>(null);
+  const signUpPassRef = useRef<HTMLInputElement>(null);
+  const loginPassRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const isSignUp = activeTab === 'signup';
+
+  const fail = (message: string) => {
+    setError(message);
+    setPending(false);
+    setPendingKind(null);
+    signingIn.current = false;
+    triggerHaptic('warning');
+    if (formRef.current) wobble(formRef.current);
+  };
 
   const guestSignIn = async () => {
     if (signingIn.current) return;
     signingIn.current = true;
     setPending(true);
+    setPendingKind('guest');
     setError(null);
+    triggerHaptic('light');
     try {
       const result = await signIn('credentials', {
         email: 'guest@undone.com',
@@ -45,20 +65,17 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
         redirectTo: safeReturnTo(returnTo),
       });
       if (!result?.ok || result.error) {
-        setError(
+        fail(
           result?.code === 'unavailable'
             ? 'Sign-in is unavailable right now: our account service is not responding. Please try again in a few minutes.'
             : 'Guest sign-in could not create a saved account. Try again or use GitHub or Slack.',
         );
-        setPending(false);
-        signingIn.current = false;
         return;
       }
+      triggerHaptic('success');
       router.replace(safeReturnTo(returnTo));
     } catch {
-      setError('Sign-in is unavailable. Please retry.');
-      setPending(false);
-      signingIn.current = false;
+      fail('Sign-in is unavailable. Please retry.');
     }
   };
 
@@ -67,7 +84,9 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
     if (signingIn.current || !identifier.trim() || !password) return;
     signingIn.current = true;
     setPending(true);
+    setPendingKind('form');
     setError(null);
+    triggerHaptic('light');
     try {
       const result = await signIn('credentials', {
         email: identifier.trim(),
@@ -76,20 +95,17 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
         redirectTo: safeReturnTo(returnTo),
       });
       if (!result?.ok || result.error) {
-        setError(
+        fail(
           result?.code === 'too_many'
             ? 'Too many tries. Wait 15 minutes, then try again.'
             : 'Invalid email/username or password. Please check your credentials and try again.',
         );
-        setPending(false);
-        signingIn.current = false;
         return;
       }
+      triggerHaptic('success');
       router.replace(safeReturnTo(returnTo));
     } catch {
-      setError('Sign-in is unavailable. Please retry.');
-      setPending(false);
-      signingIn.current = false;
+      fail('Sign-in is unavailable. Please retry.');
     }
   };
 
@@ -99,18 +115,20 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setError('A valid email address is required.');
+      fail('A valid email address is required.');
       return;
     }
 
     if (!signUpPassword || signUpPassword.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      fail('Password must be at least 8 characters long.');
       return;
     }
 
     signingIn.current = true;
     setPending(true);
+    setPendingKind('form');
     setError(null);
+    triggerHaptic('light');
 
     try {
       const res = await fetch('/api/auth/register', {
@@ -125,9 +143,7 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setError(data?.error || 'Failed to create account. Please check your information and try again.');
-        setPending(false);
-        signingIn.current = false;
+        fail(data?.error || 'Failed to create account. Please check your information and try again.');
         return;
       }
 
@@ -143,98 +159,150 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
       if (!signInResult?.ok || signInResult.error) {
         setActiveTab('login');
         setIdentifier(authIdentifier);
-        setError('Account created! Please log in with your password.');
-        setPending(false);
-        signingIn.current = false;
+        fail('Account created! Please log in with your password.');
         return;
       }
 
+      triggerHaptic('success');
       router.replace(safeReturnTo(returnTo));
     } catch {
-      setError('Registration failed due to a network error. Please try again.');
-      setPending(false);
-      signingIn.current = false;
+      fail('Registration failed due to a network error. Please try again.');
     }
   };
 
-  const switchTab = () => {
-    setActiveTab(isSignUp ? 'login' : 'signup');
+  const switchMode = (next: 'signup' | 'login') => {
+    if (next === activeTab || pending) return;
+    buzz(8);
+    if (next === 'login' && email.trim() && !identifier.trim()) setIdentifier(email.trim());
+    if (next === 'signup' && identifier.trim() && !email.trim()) setEmail(identifier.trim());
+    setActiveTab(next);
     setError(null);
   };
 
+  const switchTab = () => switchMode(isSignUp ? 'login' : 'signup');
+
+  const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = isSignUp ? 'login' : 'signup';
+    switchMode(next);
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    tabs[next === 'signup' ? 0 : 1]?.focus();
+  };
+
+  const remain = Math.max(0, 8 - signUpPassword.length);
+
   return (
-    <aside className={styles.form}>
+    <aside ref={formRef} className={styles.form}>
       <h1 className={styles.title}>{isSignUp ? 'Create your account' : 'Welcome back'}</h1>
 
+      <div className={styles.modeTabs} role="tablist" aria-label="Account mode" data-mode={activeTab} onKeyDown={onTabKeyDown}>
+        <span className={styles.modeThumb} aria-hidden="true" />
+        <button type="button" role="tab" aria-selected={isSignUp} tabIndex={isSignUp ? 0 : -1} disabled={pending} onClick={() => switchMode('signup')}>
+          Create account
+        </button>
+        <button type="button" role="tab" aria-selected={!isSignUp} tabIndex={!isSignUp ? 0 : -1} disabled={pending} onClick={() => switchMode('login')}>
+          Log in
+        </button>
+      </div>
+
       <section className={styles.oauth}>
-        <AuthProviders returnTo={safeReturnTo(returnTo)} disabled={pending} />
+        <AuthProviders returnTo={safeReturnTo(returnTo)} disabled={pending} onStart={() => { setPending(true); setPendingKind('oauth'); }} />
       </section>
 
       <section className={styles.divider}>
         <AuthDivider />
       </section>
 
-      {isSignUp ? (
-        <form onSubmit={handleSignUp} className={styles.fields}>
-          <AuthInput
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            placeholder="you@email.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={pending}
-          />
-          <AuthInput
-            label="Password"
-            type="password"
-            name="new-password"
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-            value={signUpPassword}
-            onChange={(e) => setSignUpPassword(e.target.value)}
-            disabled={pending}
-          />
-          <AuthButton
-            disabled={pending || !email.trim() || !signUpPassword || signUpPassword.length < 8}
-            loading={pending}
-          >
-            Start learning <ArrowRight size={18} aria-hidden="true" />
-          </AuthButton>
-        </form>
-      ) : (
-        <form onSubmit={handleCredentialsSignIn} className={styles.fields}>
-          <AuthInput
-            label="Email or Username"
-            type="text"
-            name="username"
-            autoComplete="username"
-            inputMode="email"
-            placeholder="Email or username"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            disabled={pending}
-          />
-          <AuthInput
-            label="Password"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={pending}
-          />
-          <AuthButton disabled={pending || !identifier.trim() || !password} loading={pending}>
-            Log in <ArrowRight size={18} aria-hidden="true" />
-          </AuthButton>
-        </form>
-      )}
+      <div
+        ref={fieldsWrapRef}
+        className={styles.fieldsWrap}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'touch' || pending) return;
+          const target = e.target as HTMLElement;
+          if (target instanceof HTMLInputElement && target.value && document.activeElement === target) return;
+          flickThrough(e, fieldsWrapRef.current, (by) => {
+            if (by > 0 && isSignUp) switchMode('login');
+            else if (by < 0 && !isSignUp) switchMode('signup');
+          }, { canPrev: !isSignUp, canNext: isSignUp });
+        }}
+      >
+        {isSignUp ? (
+          <form onSubmit={handleSignUp} className={styles.fields}>
+            <AuthInput
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              enterKeyHint="next"
+              placeholder="you@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onEnterNext={() => signUpPassRef.current?.focus()}
+              disabled={pending}
+            />
+            <AuthInput
+              inputRef={signUpPassRef}
+              label="Password"
+              type="password"
+              name="new-password"
+              autoComplete="new-password"
+              enterKeyHint="done"
+              placeholder="At least 8 characters"
+              value={signUpPassword}
+              onChange={(e) => setSignUpPassword(e.target.value)}
+              disabled={pending}
+            />
+            {signUpPassword.length > 0 && (
+              <p className={styles.hint} data-ready={remain === 0 || undefined} aria-live="polite">
+                {remain > 0 ? `${remain} more character${remain === 1 ? '' : 's'} needed` : '8+ characters ready'}
+              </p>
+            )}
+            <AuthButton
+              disabled={pending || !email.trim() || !signUpPassword || signUpPassword.length < 8}
+              loading={pending && pendingKind === 'form'}
+            >
+              Start learning <ArrowRight size={18} aria-hidden="true" />
+            </AuthButton>
+          </form>
+        ) : (
+          <form onSubmit={handleCredentialsSignIn} className={styles.fields}>
+            <AuthInput
+              label="Email or Username"
+              type="text"
+              name="username"
+              autoComplete="username"
+              inputMode="email"
+              enterKeyHint="next"
+              placeholder="Email or username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              onEnterNext={() => loginPassRef.current?.focus()}
+              disabled={pending}
+            />
+            <AuthInput
+              inputRef={loginPassRef}
+              label="Password"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              enterKeyHint="done"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={pending}
+            />
+            <AuthButton disabled={pending || !identifier.trim() || !password} loading={pending && pendingKind === 'form'}>
+              Log in <ArrowRight size={18} aria-hidden="true" />
+            </AuthButton>
+          </form>
+        )}
+      </div>
 
       {guests && (
         <button type="button" className={styles.guest} disabled={pending} onClick={guestSignIn}>
+          {pending && pendingKind === 'guest' && <span className={styles.guestSpin} aria-hidden="true" />}
           Continue as guest
         </button>
       )}
@@ -248,7 +316,7 @@ export function AuthForm({ returnTo = '/home', guests = true }: { returnTo?: str
 
       <p className={styles.footerText}>
         {isSignUp ? 'Already have an account?' : 'New to Undone?'}{' '}
-        <button type="button" className={styles.footerLink} onClick={switchTab}>
+        <button type="button" className={styles.footerLink} disabled={pending} onClick={switchTab}>
           {isSignUp ? 'Log in' : 'Create an account'}
         </button>
       </p>

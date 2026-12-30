@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import Link from 'next/link';
 import styles from './AuthStory.module.css';
 import { StoryScene } from './StoryScene';
 
@@ -12,7 +13,7 @@ const STEPS = [
 export function AuthStory() {
   return (
     <div className={styles.story}>
-      <span className={styles.brand}>Undone</span>
+      <Link href="/" className={styles.brand}>Undone</Link>
       <p className={styles.motto} aria-hidden="true">Small moments.<br /><em>Big progress.</em></p>
       <h2 className={styles.headline}>
         <em>Finish</em> what you start.

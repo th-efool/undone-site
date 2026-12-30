@@ -49,6 +49,10 @@
 - Photos: GridFS bucket `people_photos`, a square JPEG or WebP of 64 to 1024 px, at most 600 KB, cropped in the browser. The address never changes, so it is cached for good; a new photo has a new address.
 - Raw SQL with a piece in it goes in whole; see "Raw queries with nested fragments" in `MEMORY/05_BUILD_TEST_AND_GOTCHAS.md`.
 
+## What can be held
+- Figures (Today, profile, side panel, wardrobe) can be picked up and drop back to their place; it changes nothing and tells nobody. In the wardrobe, pushing the figure aside is the next outfit and a tile can be dropped on it; nothing is saved before “That’s me”.
+- Badges on my own page are put in order by dragging (`ProfileParts.tsx#frontOrder`). Only the first `LIMITS.pinned` have an order of their own, so further back means off the front.
+
 ## Reaching people
 - `people.ts#tell` writes a notification (`scopeType: 'social'`) and sends web push. The menu dot reads `/api/social/pulse`: unread chats, follow requests, group invitations and offers, people at the door of my groups, and unread notes.
 - `GET /api/social/today` brings `news`: notes that nothing on the page shows. `shared/today/useNews.ts` says them as toasts and only then marks them read (`read` with their ids). Everything else is read by opening the page.

@@ -3,7 +3,6 @@ import { lockRooms, lockUser } from './room-access';
 import { randomUUID } from 'crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
-import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { inviteCodeMatches, studyroomPolicy, type RoomEntity } from './studyroom.policy';
 import { forgetRemovals, generateInviteCode, generateSecretSlug, normalizeListing } from './room-invite.service';
 import { emitRoomChange } from './room-change';
@@ -54,7 +53,7 @@ export const roomManagementService = {
       scopeKind,
       cohortId,
       listing = 'LISTED',
-      capacity = STUDY_ROOM_LIMITS.CAPACITY_DEFAULT,
+      capacity: asked,
       rules,
       tags = [],
       language = 'en',
@@ -135,12 +134,11 @@ export const roomManagementService = {
       }
     }
 
-    const ent = await resolveEntitlementsForUserId(userId);
-    const maxCap = Math.min(STUDY_ROOM_LIMITS.CAPACITY_MAX, Math.max(STUDY_ROOM_LIMITS.CAPACITY_MIN, ent.limits.studyRoomMaxCapacity));
-    if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > maxCap) {
-      throw new RoomValidationError(
-        `Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${maxCap} on your ${ent.limits.label} plan`
-      );
+    const { most, plan } = await studyroomPolicy.seatLimit(userId, tx);
+    // An event asks for room for everybody, and a room may leave it open: both get what the plan has.
+    const capacity = event || asked === undefined ? Math.min(asked ?? STUDY_ROOM_LIMITS.CAPACITY_DEFAULT, most) : asked;
+    if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > most) {
+      throw new RoomValidationError(`Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${most} on your ${plan} plan`);
     }
 
     // 3. Quota and Scope Checks
@@ -149,7 +147,7 @@ export const roomManagementService = {
         (effectiveScopeKind === 'STANDALONE' && cohortId)) {
       throw new RoomValidationError('Invalid room scope');
     }
-    await studyroomPolicy.assertCreationQuota(userId, effectiveScopeKind === 'STANDALONE' && publishImmediately, tx);
+    await studyroomPolicy.assertCreationQuota(userId, effectiveScopeKind === 'STANDALONE' && publishImmediately, tx, !!event);
     if (effectiveScopeKind === 'COHORT') {
       if (!cohortId) {
         throw new RoomValidationError('Cohort ID is required for cohort-scoped room');
@@ -329,6 +327,11 @@ export const roomManagementService = {
     if (capacity !== undefined) {
       if (capacity < STUDY_ROOM_LIMITS.CAPACITY_MIN || capacity > STUDY_ROOM_LIMITS.CAPACITY_MAX) {
         throw new RoomValidationError(`Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${STUDY_ROOM_LIMITS.CAPACITY_MAX}`);
+      }
+      // A room keeps the seats it has when a plan ends; only more of them ask for the plan.
+      if (capacity > room.capacity) {
+        const { most, plan } = await studyroomPolicy.seatLimit(room.ownerId ?? userId);
+        if (capacity > most) throw new RoomValidationError(`Capacity must be between ${STUDY_ROOM_LIMITS.CAPACITY_MIN} and ${most} on ${room.ownerId && room.ownerId !== userId ? 'the owner’s' : 'your'} ${plan} plan`);
       }
     }
 

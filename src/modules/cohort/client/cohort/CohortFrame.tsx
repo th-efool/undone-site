@@ -4,12 +4,13 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LogOut, MessageCircle, MoreHorizontal, Pause, Play, UserPlus } from 'lucide-react';
+import { LogOut, MessageCircle, MoreHorizontal, Pause, Play, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { Frame } from '@/src/client/components/ui/Frame/Frame';
 import { PaperMenu } from '@/src/client/components/ui/PaperMenu';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { useToast } from '@/src/client/hooks/useToast';
 import { cohortChatPath } from '@/src/modules/messaging/shared/chat';
+import { managePath } from '@/src/modules/cohort/shared/manage';
 import { type CohortPage, type CohortViewer } from '@/src/modules/cohort/shared/page';
 import { apiUrl } from '@/src/shared/api/apiUrl';
 import { InviteButton } from './components/InviteButton';
@@ -52,6 +53,7 @@ export function CohortFrame({ cohort, children }: { cohort: CohortHead; children
           {visitor && <JoinCohortButton cohortId={cohort.id} isLoggedIn={isLoggedIn} className={styles.join} label="Join" />}
           {inside?.chat && <Link className={styles.button} href={cohortChatPath(cohort.id)}><MessageCircle aria-hidden="true" />Chat</Link>}
           {inside && <InviteButton cohortId={cohort.id} title={cohort.title} isLoggedIn={!inside.guest} className={styles.button}><UserPlus aria-hidden="true" />Invite</InviteButton>}
+          {inside && !inside.guest && (viewer!.isCreator || viewer!.role === 'CREATOR' || viewer!.role === 'MODERATOR') && <Link className={styles.button} href={managePath(cohort.id)}><SlidersHorizontal aria-hidden="true" />Manage</Link>}
           {viewer?.enrolled && inside && !inside.guest && <More cohortId={cohort.id} viewer={viewer} />}
         </div>
       </header>

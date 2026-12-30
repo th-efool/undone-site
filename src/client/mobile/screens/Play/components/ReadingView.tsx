@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Headphones, MoreHorizontal, Pause } from 'lucide-react';
+import { ChevronRight, Headphones, Pause } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
-import { readingMinutes } from '@/src/modules/cohort-builder/shared/cohort-builder/reading-format';
 import type { UsePlaybackResult } from '@/src/modules/cohort/client/play/hooks/usePlayback';
 import { useReadAloud } from '@/src/modules/cohort/client/play/hooks/useReadAloud';
 import { READING_SCALES, type ReadingPrefs } from '@/src/modules/cohort/client/play/hooks/useReadingPrefs';
 import { ReadingArticle, articleBlocks, readingTitle } from '@/src/modules/cohort/client/play/components/ReadingSurface';
 import { useMomentGestures } from '../hooks/useMomentGestures';
+import { useTurned } from '../utils/frame';
+import { channelOf } from './ChannelView';
 import { PrimaryAction, type PrimaryActionProps } from './PrimaryAction';
 import styles from './ReadingView.module.css';
 
@@ -19,14 +20,13 @@ interface ReadingViewProps {
   chromeHidden: boolean;
   onChromeHidden: (hidden: boolean) => void;
   onOpenAppearance: () => void;
-  onOpenTools: () => void;
+  onOpenChannels: () => void;
 }
 
 export function ReadingView({
-  playback, prefs, primary, chromeHidden, onChromeHidden, onOpenAppearance, onOpenTools,
+  playback, prefs, primary, chromeHidden, onChromeHidden, onOpenAppearance, onOpenChannels,
 }: ReadingViewProps) {
   const item = playback.activeItem;
-  const { lesson } = playback;
   const title = readingTitle(item);
   const blocks = useMemo(() => articleBlocks(item, title), [item, title]);
   const speech = useReadAloud(blocks, item.chunkId);
@@ -71,11 +71,14 @@ export function ReadingView({
     if (direction === 'next') playback.nextChunk();
     else playback.previousChunk();
   };
-  const gestures = useMomentGestures({ horizontalOnly: true, onNext: () => go('next'), onPrev: () => go('prev') });
+  const gestures = useMomentGestures({ horizontalOnly: true, onThrow: (way) => go(way > 0 ? 'next' : 'prev') });
+  const turned = useTurned();
+  const { label: channel, Icon: ChannelIcon } = channelOf(playback.activeChannel);
 
   return (
     <div
       className={styles.view}
+      data-turned={turned || undefined}
       data-reading-theme={prefs.theme}
       style={{ ['--r-scale' as string]: READING_SCALES[prefs.size] }}
       {...gestures}
@@ -84,10 +87,6 @@ export function ReadingView({
 
       <article ref={scrollRef} className={styles.scroll} data-reading-scroll="" tabIndex={0} onScroll={onScroll} aria-label="Lesson reading">
         <div key={item.chunkId} className={`${styles.column} ${turn ? styles[turn] : ''}`}>
-          <p className={styles.meta}>
-            <span>Section {lesson.currentChunk} of {lesson.totalChunks}</span>
-            <span>{readingMinutes(item.content?.text ?? '')} min read</span>
-          </p>
           <ReadingArticle item={item} title={title} blocks={blocks} speakingIndex={speech.index} />
         </div>
         {nextItem && (
@@ -116,8 +115,8 @@ export function ReadingView({
         ) : (
           <button type="button" className={`${styles.tool} ${styles.appearance}`} onClick={onOpenAppearance} aria-haspopup="dialog" aria-label="Text size and theme">Aa</button>
         )}
-        <button type="button" className={styles.tool} onClick={onOpenTools} aria-haspopup="dialog" aria-label="Playback tools and options">
-          <MoreHorizontal size={22} aria-hidden="true" />
+        <button type="button" className={styles.tool} onClick={onOpenChannels} aria-haspopup="dialog" aria-label={`Channel: ${channel}`}>
+          <ChannelIcon size={19} strokeWidth={1.9} />
         </button>
         <PrimaryAction {...primary} />
       </div>

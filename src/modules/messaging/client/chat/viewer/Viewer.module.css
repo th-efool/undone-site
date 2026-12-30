@@ -5,6 +5,10 @@
 .stage p { color: rgb(255 255 255 / 80%); font-size: 16px; font-weight: 600; }
 .shot { grid-area: 1 / 1; display: block; width: auto; max-width: calc(100vw - 176px); height: auto; max-height: calc(100dvh - 164px); border-radius: 10px; transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .stage[data-moving] .shot { transition: none; }
+.stage { transition: background 0.22s; }
+.stage[data-moving] { transition: none; }
+.stage[data-leaving] { background: transparent; pointer-events: none; }
+.viewer:has([data-leaving]) :is(.top, .caption, .zoom, .side) { opacity: 0; }
 video.shot { cursor: auto; }
 .wait { grid-area: 1 / 1; width: 34px; height: 34px; border: 3px solid rgb(255 255 255 / 25%); border-top-color: #ffd475; border-radius: 50%; animation: spin 0.8s linear infinite; }
 

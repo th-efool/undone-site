@@ -5,7 +5,8 @@
 .section .ask { margin: 0 0 10px; color: #a43a22; font: 700 clamp(28px, 2.6vw, 38px)/1.1 var(--font-caveat-next), cursive; }
 .section .closing { margin: 0; color: inherit; font: 500 clamp(38px, 4.8vw, 70px)/1.05 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.025em; text-wrap: balance; }
 .closing em { display: block; color: #1f2a8f; }
-.cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; margin-top: clamp(22px, 2.4vw, 34px); padding: 18px 28px; border: 3px solid #0b1640; border-radius: 99px; background: #eeb33b; color: #0b1640; font-weight: 800; font-size: clamp(17px, 1.3vw, 19px); text-decoration: none; box-shadow: 0 6px 0 #0b1640; transition: transform 0.15s ease, box-shadow 0.15s ease; }.section .free { margin: 18px 0 0; color: #3f4966; font-weight: 600; font-size: 16px; }
+.cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; margin-top: clamp(22px, 2.4vw, 34px); padding: 18px 28px; border: 3px solid #0b1640; border-radius: 99px; background: #eeb33b; color: #0b1640; font-weight: 800; font-size: clamp(17px, 1.3vw, 19px); text-decoration: none; box-shadow: 0 6px 0 #0b1640; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.section .free { margin: 18px 0 0; color: #3f4966; font-weight: 600; font-size: 16px; }
 .cta svg { width: 22px; height: 22px; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
 .cta:hover { transform: translateY(2px); box-shadow: 0 4px 0 #0b1640; }
 .cta:hover svg { transform: translateX(5px); }

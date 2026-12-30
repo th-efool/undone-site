@@ -7,6 +7,8 @@ export interface OpenRoom {
   title: string;
   line: string;
   sceneId: string;
+  /** The place drawn for inside the room, by day and in the evening. */
+  place: string;
   soundId: string | null;
   focusMinutes: number;
   breakMinutes: number;
@@ -15,11 +17,11 @@ export interface OpenRoom {
 }
 
 export const OPEN_ROOMS: readonly OpenRoom[] = [
-  { slug: 'lake-lodge', title: 'Lake Lodge', line: 'Long quiet rounds', sceneId: 'lake-lodge', soundId: null, focusMinutes: 50, breakMinutes: 10, offsetMinutes: 0 },
-  { slug: 'harbour', title: 'The Harbour', line: 'Short rounds by the sea', sceneId: 'seaside', soundId: 'ocean-waves', focusMinutes: 25, breakMinutes: 5, offsetMinutes: 0 },
-  { slug: 'rainy-town', title: 'Rainy Town', line: 'Short rounds in the rain', sceneId: 'rainy-window', soundId: 'rain', focusMinutes: 25, breakMinutes: 5, offsetMinutes: 15 },
-  { slug: 'snow-cabin', title: 'Snow Cabin', line: 'Warm and unhurried', sceneId: 'cozy-fireplace', soundId: 'fireplace', focusMinutes: 40, breakMinutes: 10, offsetMinutes: 25 },
-  { slug: 'night-shift', title: 'Night Shift', line: 'Deep work, any hour', sceneId: 'night-sky', soundId: 'brown-noise', focusMinutes: 50, breakMinutes: 10, offsetMinutes: 30 },
+  { slug: 'lake-lodge', title: 'Lake Lodge', line: 'Long quiet rounds', sceneId: 'lake-lodge', place: 'lake', soundId: null, focusMinutes: 50, breakMinutes: 10, offsetMinutes: 0 },
+  { slug: 'harbour', title: 'The Harbour', line: 'Short rounds by the sea', sceneId: 'seaside', place: 'harbour', soundId: 'ocean-waves', focusMinutes: 25, breakMinutes: 5, offsetMinutes: 0 },
+  { slug: 'rainy-town', title: 'Rainy Town', line: 'Short rounds in the rain', sceneId: 'rainy-window', place: 'town', soundId: 'rain', focusMinutes: 25, breakMinutes: 5, offsetMinutes: 15 },
+  { slug: 'snow-cabin', title: 'Snow Cabin', line: 'Warm and unhurried', sceneId: 'cozy-fireplace', place: 'cabin', soundId: 'fireplace', focusMinutes: 40, breakMinutes: 10, offsetMinutes: 25 },
+  { slug: 'night-shift', title: 'Night Shift', line: 'Deep work, any hour', sceneId: 'night-sky', place: 'hill', soundId: 'brown-noise', focusMinutes: 50, breakMinutes: 10, offsetMinutes: 30 },
 ];
 
 /** An always-open room has no owner; a room somebody made under the same address is just their room. */

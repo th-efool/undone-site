@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { carryFrom } from '@/src/client/feel/carry';
 import type { BackgroundId } from '../../types';
 import { SCENE_BACKGROUNDS, SOLID_BACKGROUNDS } from '../../data/backgroundCatalog';
 import ui from '../../components/ui.module.css';
@@ -13,12 +14,26 @@ export interface ScenePanelProps {
 }
 
 export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
+  /** Dropped anywhere on the wall, it opens from there. */
+  const hang = (id: BackgroundId) => (event: React.PointerEvent<HTMLElement>) => {
+    const el = event.currentTarget.querySelector<HTMLElement>('span') ?? event.currentTarget;
+    carryFrom(event, () => ({ el, most: 200, goal: (under) => (under.matches('[data-wall]') ? { el: under as HTMLElement, says: 'Hang it here', here: true, run: () => onSelect(id) } : null) }));
+  };
   const credit = SCENE_BACKGROUNDS.find(({ id }) => id === backgroundId)?.credit;
+  const drawn = SCENE_BACKGROUNDS.filter(({ tone }) => tone);
+  const groups = [
+    { name: 'By day', scenes: drawn.filter(({ tone }) => tone === 'day') },
+    { name: 'In the evening', scenes: drawn.filter(({ tone }) => tone === 'dusk') },
+    { name: 'Paintings', scenes: SCENE_BACKGROUNDS.filter(({ tone }) => !tone) },
+  ];
   return (
     <div role="radiogroup" aria-label="Scene" className={styles.picker}>
+      {groups.map(({ name, scenes }) => (
+        <React.Fragment key={name}>
+      <h3 className={ui.heading}>{name}</h3>
       <div className={styles.scenes}>
-        {SCENE_BACKGROUNDS.map(({ id, label, image }) => (
-          <button key={id} type="button" role="radio" aria-checked={id === backgroundId} onClick={() => onSelect(id)}>
+        {scenes.map(({ id, label, image }) => (
+          <button key={id} type="button" role="radio" aria-checked={id === backgroundId} onPointerDown={hang(id)} onDragStart={(event) => event.preventDefault()} onClick={() => onSelect(id)}>
             <span className={styles.thumb}>
               <Image src={image!} alt="" fill sizes="180px" />
             </span>
@@ -26,6 +41,8 @@ export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
           </button>
         ))}
       </div>
+        </React.Fragment>
+      ))}
       {credit && (
         <p className={styles.credit}>
           Art by <a href={credit.source} target="_blank" rel="noreferrer">{credit.by}</a>, <a href={credit.href} target="_blank" rel="noreferrer">{credit.licence}</a>{credit.cropped && ', cropped'}
@@ -42,6 +59,7 @@ export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
             aria-label={label}
             title={label}
             style={{ background: gradient }}
+            onPointerDown={hang(id)}
             onClick={() => onSelect(id)}
           />
         ))}

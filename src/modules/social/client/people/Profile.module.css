@@ -15,6 +15,9 @@
 .card { display: grid; grid-template-columns: 1.12fr 1fr; min-height: 452px; overflow: hidden; border-radius: 26px; background: #fff; }
 .scene { position: relative; overflow: hidden; container-type: size; background: #f6dc9b 47% 100% / cover; }
 .figure { position: absolute; bottom: 4%; left: 50%; height: min(91%, 160cqw); aspect-ratio: 460 / 850; transform: translateX(-50%); --thing: 86%; }
+.figure { cursor: grab; transform-origin: 50% 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.figure[data-up] { cursor: grabbing; }
+.figure[data-up]::before { opacity: 0; }
 .figure[data-with] { left: 46%; }
 .figure::before { position: absolute; bottom: -1%; left: 50%; width: 62%; height: 5%; border-radius: 50%; background: rgb(8 20 61 / 18%); content: ''; filter: blur(6px); transform: translateX(-50%); }
 .who { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding: 34px 48px; }
@@ -94,6 +97,7 @@
 .together h2 { margin: 8px 0 14px; }
 .together ul { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .together ul::-webkit-scrollbar { display: none; }
+.together li img { pointer-events: none; }
 .together li { flex: 0 0 min(280px, 72vw); scroll-snap-align: start; }
 .together li button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 22px; background: #fff; text-align: left; outline-offset: -3px !important; }
 .together li button > div { aspect-ratio: 16 / 10; }

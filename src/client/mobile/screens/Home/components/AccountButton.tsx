@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronRight, LogOut, Settings, UserRound, X } from 'lucide-react';
+import { ChevronRight, LogOut, Presentation, Settings, UserRound, X } from 'lucide-react';
 import { AccountFace, AccountScene, AccountToday } from '@/src/client/components/global/Account/AccountParts';
 import { useAccount } from '@/src/client/components/global/Account/useAccount';
-import { usePullDown } from './usePullDown';
+import { usePullDown } from '@/src/client/mobile/components/PullSheet/usePullDown';
 import styles from './AccountButton.module.css';
 
 /** The account on phones: my face at the top of Home, and a sheet that comes up from the bottom. Computers have `ProfilePill`. */
@@ -42,6 +42,7 @@ export function AccountButton() {
               )}
             <div className={styles.items}>
               {mine && <Link href="/u" className={styles.item} onClick={close}><UserRound aria-hidden="true" /><span>Your profile</span><ChevronRight aria-hidden="true" /></Link>}
+              {account.card?.runs && <Link href="/cohort/manage" className={styles.item} onClick={close}><Presentation aria-hidden="true" /><span>Cohorts you run</span><ChevronRight aria-hidden="true" /></Link>}
               <Link href="/settings" className={styles.item} onClick={close}><Settings aria-hidden="true" /><span>Settings</span><ChevronRight aria-hidden="true" /></Link>
             </div>
             {mine && <button type="button" className={styles.leave} disabled={leaving || loading} onClick={account.logOut}><LogOut aria-hidden="true" />{leaving ? 'Logging out…' : 'Log out'}</button>}

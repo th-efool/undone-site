@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ConeSlider } from './ConeSlider';
+import { sparks } from '@undone/notes-board/feel';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import styles from './PlayDock.module.css';
 
@@ -85,9 +86,13 @@ export function PlayDock({
 
   const effectiveVol = muted ? 0 : volume;
 
-  const handleComplete = () => {
+  const handleComplete = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (completionPending) return;
     triggerHaptic('success');
+    if (!isCompleted) {
+      const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+      sparks(left + width / 2, top + height / 2, ['#7a5cff', '#f5f1ea', '#ffd477']);
+    }
     onCompleteChunk();
   };
 

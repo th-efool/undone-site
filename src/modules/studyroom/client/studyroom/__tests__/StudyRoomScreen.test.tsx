@@ -3,6 +3,8 @@ import React from 'react';
 import { screen, within, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import StudyRoomScreen from '../StudyRoomScreen';
+import { nextStart, roundsOf } from '../components/Rounds';
+import { OPEN_ROOMS } from '../../../shared/studyroom/openRooms';
 import type { StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { renderWithClient as render } from './withClient';
 
@@ -143,5 +145,20 @@ describe('StudyRoomScreen', () => {
     fireEvent.error(card.querySelector('img')!);
     expect(card.querySelector('img')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Library' })).toBeTruthy();
+  });
+});
+
+describe('the rounds of the always-open rooms', () => {
+  const now = Date.UTC(2026, 11, 30, 10, 10);
+  it('leave a break between two of them', () => {
+    const rounds = roundsOf(OPEN_ROOMS[1], now);
+    expect(rounds.length).toBeGreaterThan(5);
+    rounds.slice(1).forEach((round, index) => expect(round.startedAt - rounds[index].endsAt).toBe(OPEN_ROOMS[1].breakMinutes * 60_000));
+  });
+  it('say which room starts afresh first', () => {
+    const { room, at } = nextStart(now);
+    expect(at).toBeGreaterThan(now);
+    for (const other of OPEN_ROOMS) expect(roundsOf(other, now).find(({ startedAt }) => startedAt > now)!.startedAt).toBeGreaterThanOrEqual(at);
+    expect(OPEN_ROOMS).toContain(room);
   });
 });

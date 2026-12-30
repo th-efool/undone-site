@@ -3,7 +3,7 @@ import { signOut } from 'next-auth/react';
 import { ToastContext, type ToastItem } from '@/src/client/components/global/Toast/ToastProvider';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { apiUrl } from '@/src/shared/api/apiUrl';
-import { SOCIAL_PATH, type ChatPerson, type ChatRow } from '../../shared/chat';
+import { SOCIAL_PATH, type ChatMessage, type ChatPerson, type ChatRow } from '../../shared/chat';
 import { ChatError, chatApi } from './api';
 import { chatStore, type ChatState } from './store';
 import { and, clock } from './words';
@@ -97,4 +97,10 @@ export async function copy(text: string, said: string, say: ReturnType<typeof us
   } catch {
     say(`Copy it yourself: ${text}`, undefined, 'error');
   }
+}
+/** Sends messages on to somebody they were dropped on. A drop can miss, so it only goes when nobody took it back. */
+export function sendOn(messages: ChatMessage[], to: ChatRow, say: ReturnType<typeof useSay>) {
+  const body = { action: 'forward' as const, messageIds: messages.map(({ id }) => id), chatIds: [to.id], clientId: crypto.randomUUID() };
+  const stop = softly(() => chatStore.act(body).catch((error) => say(why(error), undefined, 'error')), '/act', body);
+  say(to.kind === 'SAVED' ? 'It goes into your notes.' : `It goes to ${to.person?.name ?? to.title}.`, { label: 'Undo', onPick: stop });
 }

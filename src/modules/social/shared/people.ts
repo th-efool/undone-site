@@ -111,6 +111,8 @@ export interface MyCard {
   today: { pieces: number; minutes: number; left: number; done: boolean };
   /** Seven days, today last. `kept`: missed, but covered by a restore. */
   week: { day: string; state: 'done' | 'kept' | 'off' }[];
+  /** Runs a cohort, alone or with others. */
+  runs?: boolean;
 }
 /** GET /api/people/[username]/list?kind=&cursor= */
 export const LISTS = ['followers', 'following', 'friends'] as const;

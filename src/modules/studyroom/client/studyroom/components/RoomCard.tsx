@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { noDrag, tug } from '../utils/tug';
 import { getBackground } from '../data/backgroundCatalog';
 import styles from './RoomCard.module.css';
+
+/** More seats than this are only a number. */
+const SEATS = 10;
 
 export interface RoomCardProps {
   room: StudyRoomCardDTO;
@@ -27,6 +31,7 @@ function roomNote(room: StudyRoomCardDTO): string | null {
 }
 
 export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
+  const pane = useRef<HTMLElement>(null);
   const [imageFailed, setImageFailed] = useState(false);
 
   const background = getBackground(room.visualPresetId || 'lake-lodge');
@@ -36,20 +41,20 @@ export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
   const note = roomNote(room);
 
   return (
-    <article className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
+    <article ref={pane} onPointerDown={(event) => { if (event.pointerType === 'mouse') tug(event, pane.current); }} onDragStart={noDrag} className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
       <div className={styles.art} style={{ background: background.gradient }}>
-        {image && !imageFailed && <Image src={image} alt="" fill sizes="(max-width: 768px) 45vw, 260px" onError={() => setImageFailed(true)} />}
+        {image && !imageFailed && <Image src={image} alt="" fill sizes="104px" onError={() => setImageFailed(true)} />}
       </div>
-      <span className={styles.sill} />
       {note && <span className={styles.note}>{note}</span>}
       <div className={styles.text}>
         <h3 className={styles.title}>
           <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.link}>{room.title}</Link>
         </h3>
-        <div className={styles.meta}>
+        {ownerName && <span className={styles.owner}>{ownerName}</span>}
+        {room.scopeKind === 'COHORT' && <span className={styles.owner}>{room.cohortTitle || 'Cohort'}</span>}
+        <div className={styles.seats}>
+          {room.capacity <= SEATS && <span className={styles.dots} aria-hidden="true">{Array.from({ length: room.capacity }, (_, seat) => <i key={seat} data-taken={(isLive && seat < room.onlineCount) || undefined} />)}</span>}
           <span>{isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}</span>
-          {ownerName && <span className={styles.owner}>{ownerName}</span>}
-          {room.scopeKind === 'COHORT' && <span className={styles.owner}>{room.cohortTitle || 'Cohort'}</span>}
         </div>
       </div>
     </article>

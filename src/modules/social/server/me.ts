@@ -13,9 +13,10 @@ export async function loadMyCard(userId: string, timeZone?: string): Promise<MyC
     prisma.$transaction((tx) => openDay(tx, userId, timeZone)),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: personSelect }),
   ]);
-  const [days, picked] = await Promise.all([
+  const [days, picked, runs] = await Promise.all([
     prisma.activityDay.findMany({ where: { userId, day: { gt: addDays(today, -WEEK), lte: today } }, select: { day: true, done: true, restored: true } }),
     prisma.parcel.findFirst({ where: { kind: 'OUTFIT', toId: userId, day: today }, orderBy: { createdAt: 'desc' }, select: { item: true } }),
+    prisma.cohort.findFirst({ where: { OR: [{ creatorId: userId }, { members: { some: { userId, role: { in: ['CREATOR', 'MODERATOR'] } } } }] }, select: { id: true } }),
   ]);
   return {
     person: toFull(user),
@@ -27,5 +28,6 @@ export async function loadMyCard(userId: string, timeZone?: string): Promise<MyC
       const row = days.find((one) => one.day === date);
       return { day: date, state: row?.done ? 'done' : row?.restored ? 'kept' : 'off' };
     }),
+    runs: !!runs,
   };
 }

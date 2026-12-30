@@ -97,7 +97,7 @@
   .now { margin-top: calc(14 * var(--u)); }
   .copy .ask { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .moods { align-items: center; gap: calc(16 * var(--u)); padding-left: calc(3 * var(--u)); }
-  .moods button:not(.pause) { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
+  .moods button:not(.pause) { width: calc(54 * var(--u)); height: calc(54 * var(--u)); min-width: 50px; min-height: 50px; }
   .moods .pause { margin-left: auto; }
   .moods button:not(.pause) > svg { inset: calc(-5 * var(--u)); width: calc(100% + 10 * var(--u)); height: calc(100% + 10 * var(--u)); }
   .moods .pause svg { width: 17px; height: 17px; }

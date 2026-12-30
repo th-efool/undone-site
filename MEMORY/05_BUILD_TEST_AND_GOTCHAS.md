@@ -27,7 +27,9 @@
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## Gotchas
+- **Plan limits inside a transaction**: `resolveEntitlementsForUserId(userId, tx)`. Without `tx` it asks over a second connection, which hangs PGlite tests until they time out and can use up the pool.
 - **Shell scripts on Windows**: Node `execSync` uses cmd, so `;` chaining fails. Run separate calls.
 - **Raw queries with nested fragments**: write `prisma.$queryRaw(Prisma.sql`…`)`, never `Prisma.sql`/`join`/`raw`/`empty` inside `prisma.$queryRaw`…``. Turbopack can load the Prisma runtime twice; the fragment is then bound as a value (42601 near $1). Vitest does not show it.
 - **Tests read SQL migrations via relative `new URL('../../…/prisma/sql/…')`**: the path depth depends on where the test file sits. Recount it after moving a test.
+- **`tsconfig.json` `paths` are bundled, not only typechecked**: Turbopack follows them. Leave the extension off (`dist/canvas`): tsc takes the `.d.ts`, Turbopack the `.js`. A `.d.ts` there builds without a warning and the import is `undefined` (React #306/#130); a `.js` makes tsc read the bundle itself.
 - **Heavy dirs**: `research/`, `motion-studio*/`, `generated/`, archives. Excluded via `.rgignore`, `.claudeignore`, and `.claude/settings.json` deny rules; never scan them.

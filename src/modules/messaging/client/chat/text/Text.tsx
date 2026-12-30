@@ -34,5 +34,5 @@ export const Text = memo(function Text({ text, mentions, me }: { text: string; m
       }
     }
   });
-  return <span className={styles.text} data-big={onlyEmoji(text) || undefined}>{draw(parse(text))}</span>;
+  return <span className={styles.text} data-text data-big={onlyEmoji(text) || undefined}>{draw(parse(text))}</span>;
 });

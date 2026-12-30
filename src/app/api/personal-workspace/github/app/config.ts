@@ -417,14 +417,16 @@ async function httpsRequest<T>(
 
 /**
  * Exchanges a GitHub App installation ID for an Installation Access Token.
- * This token has fine-grained access only to the repositories the user selected.
+ * It opens every repository the user selected; with `only`, that one alone. Always limit a token that leaves this server.
  */
 export async function getInstallationToken(
   installationId: string,
   credentials: GitHubAppCredentials,
   forceRefresh = false,
+  only?: { repoFullName: string; write: boolean },
 ): Promise<{ token: string; expiresAt: string } | null> {
-  const cached = installationTokenCache.get(installationId);
+  const cacheKey = only ? `${installationId}:${only.repoFullName}:${only.write ? 'write' : 'read'}` : installationId;
+  const cached = installationTokenCache.get(cacheKey);
   if (!forceRefresh && cached && cached.expiresAt > Date.now() + 5 * 60 * 1000) {
     return { token: cached.token, expiresAt: new Date(cached.expiresAt).toISOString() };
   }
@@ -439,11 +441,12 @@ export async function getInstallationToken(
         Authorization: `Bearer ${jwt}`,
         Accept: 'application/vnd.github+json',
         'User-Agent': 'undone-notes-app',
+        ...(only && { 'Content-Type': 'application/json' }),
       },
-    });
+    }, only && JSON.stringify({ repositories: [only.repoFullName.split('/')[1]], permissions: { contents: only.write ? 'write' : 'read' } }));
 
     if (status >= 200 && status < 300 && data?.token && data?.expires_at) {
-      installationTokenCache.set(installationId, {
+      installationTokenCache.set(cacheKey, {
         token: data.token,
         expiresAt: Date.parse(data.expires_at),
       });

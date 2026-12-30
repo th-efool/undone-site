@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { carryFrom } from '@/src/client/feel/carry';
+import { useMousePan } from '@/src/client/feel/useMousePan';
+import { LIMITS } from '@/src/modules/social/shared/people';
 import { BADGES, badgeOf } from '@/src/modules/social/shared/badges';
 import { pictureOf } from '@/src/modules/social/shared/look';
 import type { PersonProfile } from '@/src/modules/social/shared/people';
@@ -22,21 +25,35 @@ export const wonFor = (key: string, tier: number) => {
   return badge && needed ? `${needed} ${badge.unit[needed === 1 ? 0 : 1]}` : '';
 };
 
-/** Five of them: pinned first, then the newest. Fewer than five, and the next ones stand there in pencil. */
-export function Badges({ badges, onOpen }: { badges: NonNullable<PersonProfile['badges']>; onOpen: (key?: string) => void }) {
+/** Five of them: pinned first, then the newest. Fewer than five, and the next ones stand there in pencil. With `onPin` they can be pulled into another order. */
+export function Badges({ badges, onOpen, onPin }: { badges: NonNullable<PersonProfile['badges']>; onOpen: (key?: string) => void; onPin?: (keys: string[]) => void }) {
   const got = badges.got.slice(0, SHOWN);
   const next = BADGES.filter(({ key }) => !badges.got.some((one) => one.key === key)).slice(0, SHOWN - got.length);
   return (
     <section className={styles.block} aria-labelledby="badges">
       <header><h2 id="badges">Badges</h2><button type="button" className={styles.more} onClick={() => onOpen()}>{badges.got.length ? `All ${badges.got.length}` : 'See them all'}</button></header>
       <ul className={styles.badges}>
-        {got.map(({ key, tier }) => <li key={key}><button type="button" onClick={() => onOpen(key)}><BadgePicture badge={key} got /><b>{badgeOf(key)?.name}</b><small>{wonFor(key, tier)}</small></button></li>)}
+        {got.map(({ key, tier }) => <li key={key}><button type="button" data-badge={key} onDragStart={(event) => event.preventDefault()} onPointerDown={onPin && ((event) => { const el = event.currentTarget; carryFrom(event, () => ({ el, goal: (under) => { const other = under.closest<HTMLElement>('[data-badge]'); const next = other && frontOrder(got.map((one) => one.key), badges.pinned, key, other.dataset.badge!); return next ? { el: other, says: 'Stand here', run: () => onPin(next) } : null; } }), { touch: true }); })} onClick={() => onOpen(key)}><BadgePicture badge={key} got /><b>{badgeOf(key)?.name}</b><small>{wonFor(key, tier)}</small></button></li>)}
         {next.map(({ key, name, ...badge }) => (
           <li key={key}><button type="button" onClick={() => onOpen(key)}><BadgePicture badge={key} got={false} /><b>{'surprise' in badge ? 'A surprise' : name}</b><small>{'surprise' in badge ? 'Nobody will tell you' : 'Not yet'}</small></button></li>
         ))}
       </ul>
     </section>
   );
+}
+
+/**
+ * Who stands at the front after `key` was dropped on `other`. Only the first few can be kept in order, so a drop further back takes it off the front.
+ * Null when that changes nothing.
+ */
+export function frontOrder(shown: string[], pinned: string[], key: string, other: string): string[] | null {
+  const to = shown.indexOf(other);
+  if (key === other || to < 0) return null;
+  const rest = shown.filter((one) => one !== key);
+  rest.splice(to, 0, key);
+  // Everybody up to where it stands now has to be kept there too, or it would not stay.
+  const front = to < LIMITS.pinned ? rest.slice(0, Math.max(to + 1, Math.min(pinned.length, LIMITS.pinned))) : pinned.filter((one) => one !== key);
+  return front.join() === pinned.join() ? null : front;
 }
 
 const MARKS = { in: 'in the photo', kept: 'a day off, saved', out: 'not in', ahead: 'still to come' } as const;
@@ -89,11 +106,13 @@ export function Us({ us, name }: { us: NonNullable<PersonProfile['us']>; name: s
 /** The days we were in the picture together. */
 export function Together({ photos, me }: { photos: NonNullable<PersonProfile['photos']>; me: string }) {
   const [open, setOpen] = useState<(typeof photos)[number] | null>(null);
+  const row = useRef<HTMLUListElement>(null);
+  useMousePan(row);
   const titleOf = (day: string) => dateOf(day, { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <section className={styles.together} aria-labelledby="together">
       <h2 id="together">In the same photo</h2>
-      <ul>
+      <ul ref={row}>
         {photos.map((photo) => (
           <li key={photo.day}>
             <button type="button" onClick={() => setOpen(photo)}>

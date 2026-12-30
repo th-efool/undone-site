@@ -14,7 +14,7 @@ const slot = (index: number) => (index % 2 ? (index + 1) / 2 : -index / 2);
 
 export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topic: Topic) => void }) {
   const world = useRef<HTMLDivElement>(null);
-  const motion = useRef({ angle: 0, speed: 0, dragX: null as number | null, travelled: 0, hover: false });
+  const motion = useRef({ angle: 0, speed: 0, dragX: null as number | null, travelled: 0, hover: false, lean: 0 });
 
   const places = useMemo(() => {
     const lit = litTopics(cohorts);
@@ -29,6 +29,7 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
     let frame = 0;
     let last = 0;
     let elapsed = 0;
+    const gap = 360 / places.length;
     // Phones show fewer places at once, so the globe drifts less there.
     const reach = window.matchMedia('(max-width: 768px)').matches ? 0.005 : 0.02;
     const tick = (time: number) => {
@@ -36,11 +37,16 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
       const step = last ? Math.min(3, (time - last) / 16.7) : 1;
       last = time;
       elapsed += step * 16.7;
+      state.lean += ((Math.max(-14, Math.min(14, -state.speed * 9)) - state.lean) * 0.16) * step;
+      world.current?.style.setProperty('--lean', `${state.lean.toFixed(2)}deg`);
+      if (state.dragX !== null) state.speed *= 0.8 ** step; // A pointer that rests has no speed left to throw with.
       if (state.dragX === null && world.current) {
         // Drifts back and forth, so the places that have cohorts stay in view.
         const drift = state.hover ? 0 : Math.cos(elapsed / 9000) * reach;
         state.angle += (state.speed + drift) * step;
-        state.speed *= 0.95 ** step;
+        state.speed *= 0.965 ** step;
+        // Nearly at rest after a throw: it comes to lie with a place on top.
+        if (Math.abs(state.speed) > 0.004 && Math.abs(state.speed) < 0.16) state.speed += (Math.round(state.angle / gap) * gap - state.angle) * 0.004 * step;
         world.current.style.transform = `rotate(${state.angle}deg)`;
       }
       frame = requestAnimationFrame(tick);
@@ -52,7 +58,7 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
     });
     if (world.current) observer.observe(world.current);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, []);
+  }, [places.length]);
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const state = motion.current;
@@ -61,8 +67,9 @@ export function World({ cohorts, onPick }: { cohorts: MapCohort[]; onPick: (topi
     state.dragX = event.clientX;
     state.travelled += Math.abs(dx);
     if (state.travelled > 6 && !event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
-    state.speed = (dx / event.currentTarget.offsetWidth) * 115;
-    state.angle += state.speed;
+    const turn = (dx / event.currentTarget.offsetWidth) * 115;
+    state.speed = state.speed * 0.4 + turn * 0.6;
+    state.angle += turn;
     event.currentTarget.style.transform = `rotate(${state.angle}deg)`;
   };
   const release = () => { motion.current.dragX = null; };

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
+import { DEFAULT_BOARD_COLUMNS } from '../adapters/kanban.adapter';
 import type { CanvasDocument } from '../models/canvas.models';
 import type {
   NoteDocument,
@@ -326,12 +327,7 @@ export function useNotes() {
           revision: null,
           ...(isKanban
             ? {
-                kanbanColumns: [
-                  { id: 'todo', label: 'To Do' },
-                  { id: 'inprogress', label: 'In Progress' },
-                  { id: 'review', label: 'Review' },
-                  { id: 'done', label: 'Done' },
-                ],
+                kanbanColumns: DEFAULT_BOARD_COLUMNS.map((col) => ({ ...col })),
                 kanbanCards: [],
               }
             : {}),

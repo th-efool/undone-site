@@ -122,11 +122,12 @@ describe('roomManagementService', () => {
           title: 'Math Study Group',
           scopeKind: 'STANDALONE',
           description: 'Focus room for calculus',
-          capacity: 25,
         },
         'user-owner'
       );
 
+      // Nobody picked a number: the room gets what the plan has, here Free.
+      expect(prisma.studyRoom.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ capacity: 8 }) }));
       expect(result.id).toBe('room-123');
       expect(result.slug).toBe('math-study-group');
       expect(prisma.channel.create).toHaveBeenCalledWith({
@@ -236,7 +237,7 @@ describe('roomManagementService', () => {
         description: 'New Description',
         ownerId: 'user-owner',
         status: 'OPEN',
-        capacity: 40,
+        capacity: 20,
         revision: 3,
         onlineCount: 5,
         cohortId: null,
@@ -252,7 +253,7 @@ describe('roomManagementService', () => {
         {
           title: 'Updated Room Name',
           description: 'New Description',
-          capacity: 40,
+          capacity: 20,
           expectedRevision: 2,
         },
         'user-owner'
@@ -260,6 +261,8 @@ describe('roomManagementService', () => {
 
       expect(updated.id).toBe('room-123');
       expect(updated.revision).toBe(3);
+      // It may keep or give up seats from a better plan, not add more than the plan has now.
+      await expect(roomManagementService.updateRoomSettings('room-123', { capacity: 40, expectedRevision: 2 }, 'user-owner')).rejects.toThrow(/between 2 and 8/);
       expect(prisma.roomAuditLog.create).toHaveBeenCalled();
     });
 

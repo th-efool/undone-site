@@ -4,12 +4,13 @@ import 'katex/contrib/mhchem';
 import { toTex } from './maths';
 import { escapeHtml, isTitle, toDom } from './richtext';
 import { cardMore, cardTitle } from './cards';
+import type { Box } from './links';
 import { drawLine } from './pen';
 import { chartSvg, plotSvg } from './plot';
 import { cellValue, footRow } from './sheet';
 import { HUES, INK, tileMarkdown, tileTitle, type Tile } from './tile';
 
-export interface Box { x: number; y: number; w: number; h: number }
+export type { Box };
 
 const typeset = new Map<string, string>();
 export function mathHtml(source: string): string {

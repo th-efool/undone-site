@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { Load } from '@/src/client/feel/carry';
 import type { MenuSpot } from '@/src/client/components/ui/PaperMenu';
 import type { Shown } from '../store';
 
@@ -11,6 +12,8 @@ export interface RoomActs {
   vote: (message: Shown, options: number[]) => void;
   view: (message: Shown, fileId: string) => void;
   menu: (message: Shown, at: MenuSpot) => void;
+  /** Lifts a message: onto the writing line to answer it, onto somebody in the list to send it on. */
+  lift: (message: Shown, el: HTMLElement) => Load | null;
   reply: (message: Shown) => void;
   retry: (message: Shown) => void;
   drop: (message: Shown) => void;

@@ -17,6 +17,8 @@ import { chatStore, useChats } from '../store';
 import { useChatUi } from '../ui';
 import { useLongPress } from '../useLongPress';
 import { useTell } from '../useTell';
+import { hop } from '@/src/client/feel/bursts';
+import { usePickUp } from '@/src/client/feel/usePickUp';
 import { isGroup, lastHere, people } from '../words';
 import { Shelves } from './Shelves';
 import styles from './Panel.module.css';
@@ -54,13 +56,14 @@ function Always({ chat, few }: { chat: ChatRow; few?: boolean }) {
 function Somebody({ chat }: { chat: ChatRow }) {
   const guest = useChats((state) => state.guest);
   const person = chat.person!;
+  const pickUp = usePickUp();
   const { data } = useQuery(personQuery(person.id));
   const now = data?.here ?? (person.here || person.lastHere ? { now: person.here, last: person.lastHere } : null);
   return (
     <>
       <div className={styles.card} style={{ backgroundImage: data && `url(${placeOf(data.look.place)})` }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-        {data && <img src={pictureOf(data.look, person.blocked)} alt="" />}
+        {data && <img src={pictureOf(data.look, person.blocked)} alt="" draggable={false} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)} onContextMenu={(event) => event.preventDefault()} />}
       </div>
       <h2><Link href={pageOf(person)}>{data?.person.fullName ?? person.fullName}</Link></h2>
       <p className={styles.sub}>{person.username && `@${person.username}`}{chat.person!.here ? <Here here={{ now: true, last: null }} after={!!person.username} /> : <Here here={now} after={!!person.username} />}</p>

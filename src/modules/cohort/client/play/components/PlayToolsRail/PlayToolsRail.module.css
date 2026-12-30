@@ -37,7 +37,15 @@
   background: transparent;
   color: #c9c5bd;
   cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
+  transition: background 140ms ease, color 140ms ease, transform 260ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.toolButton:active:not(:disabled) {
+  transform: scale(0.84);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolButton { transition: none; }
 }
 
 .toolButton:hover:not(:disabled) {

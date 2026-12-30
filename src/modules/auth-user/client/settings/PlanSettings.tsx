@@ -10,6 +10,7 @@ import {
   type TierLimits,
 } from '@/src/shared/entitlements';
 import styles from './PlanSettings.module.css';
+import { MCP_APPS, mcpSetup, type McpApp } from './mcpSetup';
 
 const neverChanges = () => () => {};
 
@@ -69,7 +70,8 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
   const [familyNameDraft, setFamilyNameDraft] = useState('');
   const [mcpKeyName, setMcpKeyName] = useState('Antigravity / Claude Desktop');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [mcpClientPreset, setMcpClientPreset] = useState<'claude' | 'antigravity' | 'offline' | 'local_node' | 'http'>('claude');
+  const [mcpApp, setMcpApp] = useState<McpApp>('code');
+  const [copied, setCopied] = useState('');
 
   const loadAll = useCallback(async () => {
     const bRes = await fetch('/api/billing/status');
@@ -203,59 +205,7 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
   };
 
   const origin = useSyncExternalStore(neverChanges, () => window.location.origin, () => 'https://www.undone.one');
-  const sampleKey = createdSecret ?? 'undone_mcp_YOUR_KEY_HERE';
-  const configSnippet =
-    mcpClientPreset === 'offline'
-      ? JSON.stringify(
-          {
-            mcpServers: {
-              'undone-notes-local': {
-                command: 'npx',
-                args: ['-y', '@undone/notes-mcp', '--dir', '/path/to/your/undone-notes-repo'],
-              },
-            },
-          },
-          null,
-          2,
-        )
-      : mcpClientPreset === 'local_node'
-        ? JSON.stringify(
-            {
-              mcpServers: {
-                'undone-local-cli': {
-                  command: 'node',
-                  args: ['./packages/notes-mcp/dist/cli.js', '--key', sampleKey],
-                },
-              },
-            },
-            null,
-            2,
-          )
-        : mcpClientPreset === 'http'
-        ? JSON.stringify(
-            {
-              mcpServers: {
-                'undone-notes-http': {
-                  url: `${origin}/api/notes/mcp`,
-                  headers: { Authorization: `Bearer ${sampleKey}` },
-                },
-              },
-            },
-            null,
-            2,
-          )
-        : JSON.stringify(
-            {
-              mcpServers: {
-                'undone-notes': {
-                  command: 'npx',
-                  args: ['-y', '@undone/notes-mcp', '--key', sampleKey, '--url', origin],
-                },
-              },
-            },
-            null,
-            2,
-          );
+  const { line, text: setup } = mcpSetup(mcpApp, origin, createdSecret ?? 'undone_mcp_YOUR_KEY');
 
   return (
     <div className={styles.plans}>
@@ -480,7 +430,7 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
             <ul className={styles.featureList}>
               <li>Free: a folder of notes on your computer</li>
               <li>Pro and up: your notes and cohorts on Undone, with a key</li>
-              <li>Elite: also from the web, with nothing to install</li>
+              <li>Elite: also with nothing to install</li>
             </ul>
 
             {mcp?.allowed ? (
@@ -536,28 +486,21 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
           </div>
 
           <div className={styles.sectionCard}>
-            <h4>Client Configuration Snippet</h4>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('claude')}>
-                Claude Desktop / Cursor (--key)
-              </button>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('antigravity')}>
-                Antigravity (--key)
-              </button>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('offline')}>
-                Offline Local Folder (--dir, Free)
-              </button>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('local_node')}>
-                Local Repo CLI (Node, no npm needed)
-              </button>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setMcpClientPreset('http')}>
-                Hosted HTTP (Elite)
-              </button>
+            <h4>Set it up</h4>
+            <div role="group" aria-label="Where you use it" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              {(Object.keys(MCP_APPS) as McpApp[]).map((app) => (
+                <button key={app} type="button" className={app === mcpApp ? styles.primaryBtn : styles.secondaryBtn} aria-pressed={app === mcpApp} onClick={() => setMcpApp(app)}>
+                  {MCP_APPS[app]}
+                </button>
+              ))}
             </div>
-            <pre className={styles.codeBlock}>{configSnippet}</pre>
+            <p className={styles.subtitle} style={{ marginBottom: 10 }}>{line}</p>
+            <pre className={styles.codeBlock} tabIndex={0}>{setup}</pre>
+            <button type="button" className={styles.secondaryBtn} style={{ marginTop: 10 }} onClick={() => navigator.clipboard.writeText(setup).then(() => setCopied(setup), () => setError('This browser doesn’t let us copy. Select the text yourself.'))}>
+              {copied === setup ? 'Copied' : 'Copy'}
+            </button>
             <p className={styles.subtitle} style={{ marginTop: 10 }}>
-              Tip: Combine local folder access and cloud sync with hybrid flags:{' '}
-              <code>--dir &lt;folder&gt; --key &lt;key&gt;</code>.
+              Then ask for something: “Make a mind map of my note on cells”, “Quiz me on what is due today”.{mcpApp !== 'folder' && ' Every change is a commit in your notes repository, so you can always go back.'}
             </p>
           </div>
         </section>

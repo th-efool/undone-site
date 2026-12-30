@@ -70,7 +70,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
     playback.setPlaybackSpeed(preLongPressSpeedRef.current || 1.0);
   }, [playback]);
 
-  const { gestureProps, dragDeltaX, isDragging } = use1DGesture({
+  const { gestureProps, dragDeltaX, isDragging, throwSpeed } = use1DGesture({
     onNext: playback.nextChunk,
     onPrev: playback.previousChunk,
     onTogglePlay: playback.togglePlayback,
@@ -148,6 +148,7 @@ export function PlayDesktop({ playback }: PlayDesktopProps) {
             playback={playback}
             dragDeltaX={dragDeltaX}
             isDragging={isDragging}
+            throwSpeed={throwSpeed}
           />
           {playback.feedLoading && (
             <div

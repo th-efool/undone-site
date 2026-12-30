@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
+import { flickThrough } from '@/src/client/feel/flickThrough';
 import { holdPage } from '../../pace/hold';
 import { CHANNEL_ICONS, KIND_ICONS } from './FeedPlayer';
 import { BEATS, PHONE, beatAt, pieceBeat, restOf } from './beats';
@@ -49,7 +50,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
   const [awake, setAwake] = useState(false);
   /** `on` is the beat shown, `to` the one the scroll is at, `goal` one that was asked for by name. */
   const pace = useRef({ on: 0, to: 0, goal: -1, since: 0, timer: 0, here: false, look: FIRST_LOOK });
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
 
   const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
   const follow = useCallback(function step() {
@@ -111,15 +112,11 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
 
   // A sideways swipe turns the page too, because that is what a thumb tries on a feed.
   const swipe = {
-    onPointerDown: (event: PointerEvent) => { pace.current.goal = -1; touch.current = { x: event.clientX, y: event.clientY }; },
-    onPointerUp: (event: PointerEvent) => {
-      const from = touch.current;
-      touch.current = null;
-      if (!from) return;
-      const [x, y] = [event.clientX - from.x, event.clientY - from.y];
-      if (Math.abs(x) > 44 && Math.abs(x) > Math.abs(y) * 1.5) goTo(now + (x < 0 ? 1 : -1));
+    onPointerDown: (event: PointerEvent) => {
+      if (event.clientX < 22 || event.clientX > window.innerWidth - 22) return;
+      pace.current.goal = -1;
+      flickThrough(event, viewRef.current, (by) => goTo(now + by), { canPrev: now > 0, canNext: now < END });
     },
-    onPointerCancel: () => { touch.current = null; },
   };
 
   const beat = BEATS[now];
@@ -131,7 +128,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
       {BEATS.map((_, index) => <span key={index} data-stop="" className={styles.anchor} style={{ '--rest': index } as CSSProperties} aria-hidden="true" />)}
       <span id="player-showcase" className={styles.anchor} style={{ '--rest': pieceBeat(1) } as CSSProperties} aria-hidden="true" />
       <div className={styles.stage} data-beat={beat.kind} data-brief={brief || undefined} data-awake={awake || undefined} {...swipe}>
-        <motion.div className={styles.view} style={{ scale: lean }}>
+        <motion.div ref={viewRef} className={styles.view} style={{ scale: lean }}>
 
         {MOMENTS.map((moment, index) => (
           <div key={moment.id} className={styles.place} data-place={moment.id} data-on={scene === index + 1 || undefined}>
@@ -179,7 +176,7 @@ export function HandStory({ id = 'how-it-works', className }: DayStorySectionPro
           <div className={styles.words} data-on={beat.kind === 'bits' || undefined}>
             <p className={styles.line}>Undone breaks it up. <em>Now each bit takes minutes.</em></p>
           </div>
-          <span className={styles.onward} data-on={beat.kind === 'pile' || undefined}><ArrowDown aria-hidden="true" /></span>
+          <button type="button" className={styles.onward} data-on={beat.kind === 'pile' || undefined} aria-label="Continue story" tabIndex={beat.kind === 'pile' ? 0 : -1} onClick={() => { triggerHaptic('light'); goTo(1); }}><ArrowDown aria-hidden="true" /></button>
         </div>
 
         {/* A wish, then two taps as in the real player: the button that names the channel, and the channel that says what she wished for. */}

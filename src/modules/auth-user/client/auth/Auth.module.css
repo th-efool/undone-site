@@ -55,7 +55,7 @@
 }
 
 @media (max-width: 768px) {
-  .auth { align-content: center; background: #fbf7f0; }
+  .auth { min-height: 100svh; align-content: start; background: #fbf7f0; }
   .panel { padding: 14px 24px calc(10px + env(safe-area-inset-bottom)); max-width: 460px; }
 }
 

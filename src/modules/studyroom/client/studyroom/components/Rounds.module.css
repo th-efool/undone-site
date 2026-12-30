@@ -1,0 +1,114 @@
+.next { min-height: 24px; margin: 0 0 18px; font-size: 16px; }
+.next a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
+
+/* One minute is this wide. Now is a line, and a little of what has just been fades out before it. */
+.board {
+  --minute: clamp(5px, 0.56vw, 9px);
+  --now: calc(9 * var(--minute));
+  --name: 330px;
+  --people: 206px;
+  position: relative;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.board[data-pulled] { cursor: grabbing; }
+.scale, .lane { display: grid; grid-template-columns: var(--name) var(--people) minmax(0, 1fr); }
+.track { position: relative; min-width: 0; overflow: clip; mask-image: linear-gradient(to right, transparent, #000 calc(var(--now) * 0.7)); }
+.track > [data-slides] { position: absolute; inset: 0 auto 0 var(--now); display: block; transform: translateX(var(--pull, 0px)); }
+
+.scale { height: 28px; font-size: 13px; font-weight: 600; }
+.scale .track { grid-column: 3; }
+.scale b { position: absolute; top: 0; font-weight: 800; translate: -50% 0; }
+.scale span { position: absolute; top: 0; opacity: 0.76; white-space: nowrap; translate: -50% 0; }
+.scale [data-close] { visibility: hidden; }
+
+.lane {
+  --tile: #7cc4bf;
+  align-items: center;
+  margin: 0 -12px;
+  padding: 10px 0 10px 12px;
+  border-radius: 24px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Every other room lies on a lighter band, so that a name, its people and its time read as one. */
+.lane:nth-child(even) { background: rgb(255 255 255 / 0.26); }
+.lane:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.lane[data-place='harbour'] { --tile: #f29a86; }
+.lane[data-place='town'] { --tile: #8fbbd9; }
+.lane[data-place='cabin'] { --tile: #f5b758; }
+.lane[data-place='hill'] { --tile: #d597b4; }
+
+/* The room's own view lies behind its name: calm under the words, the place itself at the other end. */
+.name {
+  --sky: var(--tile);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 92px;
+  padding: 0 18px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--sky);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.name[data-tone='dusk'] { color: #fff; }
+.name > :not(img) { position: relative; z-index: 1; }
+.name img { left: auto !important; width: 58% !important; object-fit: cover; object-position: 50% 62%; mask-image: linear-gradient(to right, transparent, #000 45%); transition: scale 500ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lane:hover .name img { scale: 1.05; }
+.name strong { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+.name svg { flex: none; opacity: 0.6; transition: translate 160ms ease; }
+.lane:hover .name svg { opacity: 1; translate: 4px 0; }
+.name small { font-size: 13px; }
+
+.people { padding-left: 18px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.people > span { display: flex; gap: 3px; }
+.people em { font-style: normal; }
+
+/* The round that is on is strong; the next ones wait their turn. */
+/* As high as the whole band, so that the line runs on from room to room. */
+.lane .track { height: 112px; margin: -10px 0; }
+.lane .track::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--now) - 1px); width: 2px; background: var(--ink); transform: translateX(var(--pull, 0px)); }
+.lane i {
+  position: absolute;
+  top: 34px;
+  bottom: 34px;
+  overflow: hidden;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tile) 42%, #dbe7e5);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.lane i[data-now] { background: var(--tile); }
+
+@media (max-width: 768px) {
+  .board { --minute: 3.6px; }
+  /* The blocks carry their own times. */
+  .scale { height: 0; visibility: hidden; }
+  .lane { grid-template: 'name people' 60px 'track track' 26px / minmax(0, 1fr) 124px; gap: 7px 12px; margin: 0 -16px; padding: 11px 16px 12px; border-radius: 0; }
+  .name { grid-area: name; height: 60px; padding: 0 14px; border-radius: 14px; font-size: 14px; line-height: 1.3; }
+  .name strong { font-size: 17px; }
+  .name img { width: 50% !important; }
+  .name small { display: none; }
+  .people { grid-area: people; padding: 0; gap: 6px; font-size: 13px; }
+  .people > span { gap: 2px; zoom: 0.67; }
+  .lane .track { grid-area: track; height: 36px; margin: -5px -16px; }
+  .lane i { top: 5px; bottom: 5px; padding: 0 8px; border-radius: 9px; font-size: 12px; line-height: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name img { transition: none; }
+  .lane:hover .name img { scale: none; }
+}

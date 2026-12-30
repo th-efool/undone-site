@@ -30,7 +30,7 @@ export function Dialogs({ dialog, onClose }: { dialog: ChatDialog; onClose: () =
     case 'account': return <Account userId={dialog.userId} text={dialog.text} onClose={onClose} />;
     case 'new-group': return <NewGroup people={dialog.people} onClose={onClose} />;
     case 'group': return <Group chat={dialog.chat} onClose={onClose} />;
-    case 'add': return <Add chat={dialog.chat} onClose={onClose} />;
+    case 'add': return <Add chat={dialog.chat} people={dialog.people} onClose={onClose} />;
     case 'link': return <LinkSheet chat={dialog.chat} onClose={onClose} />;
     case 'join': return <Join code={dialog.code} onClose={onClose} />;
     case 'mute': return <Mute chat={dialog.chat} onClose={onClose} />;

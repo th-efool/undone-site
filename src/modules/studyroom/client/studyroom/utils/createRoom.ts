@@ -1,5 +1,5 @@
 import type { CreateRoomInput, CreateRoomResponse, StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import { SCENE_SOUNDS } from '../data/backgroundCatalog';
+import { SCENE_SOUNDS, sceneNow } from '../data/backgroundCatalog';
 import type { BackgroundId } from '../types';
 
 /** Creates a room whose live scene and sound match the scene picked for it. */
@@ -39,6 +39,6 @@ export async function startOwnRoom(myName: string | null | undefined): Promise<s
   const { rooms = [] }: { rooms?: StudyRoomCardDTO[] } = await res.json();
   const mine = rooms.find((room) => room.title === title && room.status === 'OPEN' && room.scopeKind === 'STANDALONE');
   if (mine) return mine.slug;
-  const { slug } = await createRoom({ requestId: crypto.randomUUID(), title, scopeKind: 'STANDALONE', listing: 'LISTED', visualPresetId: 'forest', publishImmediately: true });
+  const { slug } = await createRoom({ requestId: crypto.randomUUID(), title, scopeKind: 'STANDALONE', listing: 'LISTED', visualPresetId: sceneNow('hill'), publishImmediately: true });
   return slug;
 }

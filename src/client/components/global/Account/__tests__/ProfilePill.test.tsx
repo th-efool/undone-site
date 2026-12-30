@@ -32,6 +32,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe('the account card', () => {
+  it('leads whoever runs a cohort to running it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ...card, runs: true })));
+    show();
+    fireEvent.click(trigger());
+    expect((await screen.findByRole('link', { name: 'Cohorts you run' })).getAttribute('href')).toBe('/cohort/manage');
+  });
   it('has three clear ways on, and none of the old doubles', async () => {
     show();
     fireEvent.click(trigger());

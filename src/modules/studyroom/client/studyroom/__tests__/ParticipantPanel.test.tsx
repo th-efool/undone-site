@@ -180,7 +180,7 @@ describe('ParticipantPanel component', () => {
 
     render(<ParticipantPanel participants={participants} now={baseNow} />);
 
-    expect(screen.getByText('Here since just now')).toBeTruthy();
+    expect(screen.getByText('Just came in')).toBeTruthy();
     expect(screen.getByText('Here 15m')).toBeTruthy();
     expect(screen.getByText('Here 2h 10m')).toBeTruthy();
   });

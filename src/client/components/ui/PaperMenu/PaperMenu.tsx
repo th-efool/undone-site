@@ -3,15 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
+import { usePullAway } from '@/src/client/feel/usePullAway';
 import styles from './PaperMenu.module.css';
 
 export type MenuItem = { label: string; icon?: LucideIcon; onPick: () => void; danger?: boolean; note?: string; disabled?: boolean } | 'line';
 /** Where it opens: at the pointer, or under an element. */
 export type MenuSpot = { x: number; y: number } | HTMLElement;
 
-/** The small white menu of the cream pages. On phones it comes up from the bottom. `top` holds something above the items, such as reactions. */
+/** The small white menu of the cream pages. On phones it comes up from the bottom and can be pulled back down. `top` holds something above the items, such as reactions. */
 export function PaperMenu({ at, items, top, label, onClose }: { at: MenuSpot; items: (MenuItem | false | null | undefined)[]; top?: React.ReactNode; label: string; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const pulled = usePullAway(onClose);
+  const [both] = useState(() => (menu: HTMLDivElement | null) => { box.current = menu; return pulled(menu); });
   const [place, setPlace] = useState<{ left: number; top: number; from: string } | null>(null);
 
   useLayoutEffect(() => {
@@ -56,7 +59,7 @@ export function PaperMenu({ at, items, top, label, onClose }: { at: MenuSpot; it
   return createPortal(
     <>
       <div className={styles.shade} aria-hidden="true" />
-      <div ref={box} role="menu" aria-label={label} tabIndex={-1} className={styles.menu} style={place ? { left: place.left, top: place.top, transformOrigin: place.from } : { visibility: 'hidden', left: 0, top: 0 }} onKeyDown={keys} onContextMenu={(event) => event.preventDefault()}>
+      <div ref={both} role="menu" aria-label={label} tabIndex={-1} className={styles.menu} style={place ? { left: place.left, top: place.top, transformOrigin: place.from } : { visibility: 'hidden', left: 0, top: 0 }} onKeyDown={keys} onContextMenu={(event) => event.preventDefault()}>
         {top}
         {items.filter(Boolean).map((item, index) => item === 'line' ? <hr key={index} /> : item && (
           <button key={item.label} type="button" role="menuitem" data-danger={item.danger || undefined} disabled={item.disabled} onClick={() => { onClose(); item.onPick(); }}>

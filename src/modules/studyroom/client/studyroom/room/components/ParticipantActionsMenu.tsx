@@ -55,7 +55,7 @@ export function ParticipantActionsMenu({
   onRosterMutated,
 }: ParticipantActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [askBan, setAskBan] = useState(false);
+  const [asking, setAsking] = useState<'remove' | 'ban' | null>(null);
   const [loadingAction, setLoadingAction] = useState<ActionKey | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -198,23 +198,29 @@ export function ParticipantActionsMenu({
           )}
 
           {show.remove && (
-            <button type="button" role="menuitem" className={styles.danger} onClick={() => void removeUser()} disabled={busy}>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setIsOpen(false); setAsking('remove'); }} disabled={busy}>
               Remove
             </button>
           )}
 
           {show.ban && (
-            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setIsOpen(false); setAskBan(true); }} disabled={busy}>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setIsOpen(false); setAsking('ban'); }} disabled={busy}>
               Ban
             </button>
           )}
         </div>
       )}
 
-      {askBan && (
+      {asking === 'remove' && (
+        <ConfirmDialog
+          title={`Remove ${targetName}?`} text="They leave the room now and can try to come back after a while." action="Remove" danger
+          onConfirm={() => void removeUser()} onClose={() => setAsking(null)}
+        />
+      )}
+      {asking === 'ban' && (
         <ConfirmDialog
           title={`Ban ${targetName}?`} text="They leave the room now and cannot come back until the ban is lifted." action="Ban" danger
-          onConfirm={() => void banUser()} onClose={() => setAskBan(false)}
+          onConfirm={() => void banUser()} onClose={() => setAsking(null)}
         />
       )}
     </div>

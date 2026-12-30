@@ -1,19 +1,16 @@
 .widget {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 300px;
-  max-height: min(620px, 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  width: 320px;
+  max-height: min(620px, 100%, calc(100dvh - var(--dock, 148px) - 72px));
   border-radius: 20px;
-  background: rgba(17, 18, 23, 0.74);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(22px) saturate(1.3);
-  color: #f6f5f2;
+  background: var(--tile);
+  color: var(--fg, #f6f5f2);
   font-size: 14px;
   line-height: 1.45;
-  transform: translate(var(--x, 0), var(--y, 0));
-  animation: appear 200ms ease-out;
+  transition: box-shadow 200ms ease, opacity 900ms ease, scale 160ms ease;
   pointer-events: auto;
 }
 
@@ -21,8 +18,25 @@
   display: none;
 }
 
+/* In somebody's hand. */
+.widget[data-held] {
+  box-shadow: 0 18px 44px rgba(20, 14, 24, 0.24);
+  border-radius: 20px !important;
+  scale: 1.015;
+}
+
+.widget[data-held] iframe {
+  pointer-events: none;
+}
+
+/* Over the dock: let go and it is put away. */
+.widget[data-away] {
+  scale: 0.8;
+  opacity: 0.6;
+}
+
 .wide {
-  width: 340px;
+  width: 320px;
 }
 
 .header {
@@ -45,11 +59,11 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  color: rgba(246, 245, 242, 0.72);
+  color: var(--fg);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .icon {
@@ -61,14 +75,14 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: rgba(246, 245, 242, 0.6);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   cursor: pointer;
 }
 
 .icon:hover,
 .icon[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+  color: var(--fg, #f6f5f2);
 }
 
 .count {
@@ -87,7 +101,7 @@
   padding: 2px 18px 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-color: color-mix(in srgb, var(--fg, #f6f5f2) 20%, transparent) transparent;
   scrollbar-width: thin;
 }
 
@@ -96,21 +110,36 @@
   padding: 0 14px 14px;
 }
 
-@keyframes appear {
-  from { opacity: 0; }
-}
-
 @media (max-width: 768px) {
   .widget,
   .wide {
     width: 100%;
     max-height: 100%;
-    background: rgba(17, 18, 23, 0.86);
-    transform: none;
+    border-radius: 20px !important;
+  }
+
+  /* Moved on a wide window that became narrow. */
+  .widget {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+  }
+
+  /* It can be pulled down. */
+  .widget::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--fg, #f6f5f2) 22%, transparent);
   }
 
   .header {
-    height: 50px;
+    height: 54px;
+    padding-top: 6px;
     cursor: default;
     touch-action: auto;
   }
@@ -121,8 +150,24 @@
   }
 }
 
+@media (max-height: 500px) {
+  .header {
+    height: 40px;
+    padding-top: 4px;
+  }
+
+  .icon {
+    height: 36px;
+  }
+
+  .body {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .widget {
-    animation: none;
+    transition: none;
   }
 }

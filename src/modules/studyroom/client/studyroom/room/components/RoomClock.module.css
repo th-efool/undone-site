@@ -1,9 +1,12 @@
 .clock {
+  position: relative;
   flex: none;
   width: 300px;
-  color: #fff;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+  color: var(--fg);
   pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
 }
 
 .clock p {
@@ -22,7 +25,7 @@
 }
 
 .clock small {
-  color: var(--accent);
+  opacity: 0.72;
   font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -54,7 +57,15 @@
   opacity: 1;
 }
 
+/* On a phone it belongs to the scene behind it. */
 @media (max-width: 768px) {
+  .clock {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    pointer-events: none;
+  }
+
   .clock time {
     font-size: 56px;
   }

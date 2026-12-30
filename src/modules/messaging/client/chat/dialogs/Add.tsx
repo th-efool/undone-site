@@ -8,11 +8,11 @@ import { people } from '../words';
 import { PeoplePicker, Popup, useTask } from './parts';
 
 /** More people for a group. */
-export function Add({ chat, onClose }: { chat: ChatRow; onClose: () => void }) {
+export function Add({ chat, people: start = [], onClose }: { chat: ChatRow; people?: ChatPerson[]; onClose: () => void }) {
   const task = useTask();
   const say = useSay();
   const members = useChats((state) => state.details[chat.id]?.members);
-  const [picked, setPicked] = useState<ChatPerson[]>([]);
+  const [picked, setPicked] = useState<ChatPerson[]>(start);
   useEffect(() => { void chatStore.loadDetails(chat.id); }, [chat.id]);
   const inside = useMemo(() => new Set(members?.map(({ person }) => person.id)), [members]);
   return (

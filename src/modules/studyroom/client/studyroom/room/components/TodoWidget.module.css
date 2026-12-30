@@ -23,12 +23,12 @@
 }
 
 .add button:disabled {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(246, 245, 242, 0.5);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   cursor: default;
 }
 
-.list {
+.task {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -37,24 +37,73 @@
   list-style: none;
 }
 
-.list li {
+/* It keeps its looks while it is carried, away from the list. */
+.task {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  color: var(--fg, #f6f5f2);
+  font-size: 14px;
+  list-style: none;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+.row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 42px;
   padding: 0 6px 0 10px;
+}
+
+.task[data-side] .row {
   border-radius: 12px;
+  background: var(--tile, #24252d);
 }
 
-.list li:hover {
-  background: rgba(255, 255, 255, 0.05);
+/* What letting go does, under the row. */
+.under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 5%, transparent);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
 }
 
-.list li[data-on] {
-  background: rgba(255, 255, 255, 0.1);
+.under[data-for='left'] {
+  justify-content: flex-end;
 }
 
-.list button {
+.task[data-side='right'] [data-for='right'],
+.task[data-side='left'] [data-for='left'] {
+  opacity: 1;
+}
+
+.task[data-far] .under {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.task.task[aria-hidden='true'] {
+  background: var(--tile, #2a2b34);
+}
+
+.task:hover {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 5%, transparent);
+}
+
+.task[data-on] {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+}
+
+.task button {
   border: 0;
   background: none;
   color: inherit;
@@ -62,24 +111,24 @@
   cursor: pointer;
 }
 
-.list .check {
+.task .check {
   display: grid;
   flex: none;
   place-items: center;
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1.5px solid rgba(246, 245, 242, 0.45);
+  border: 1.5px solid color-mix(in srgb, var(--fg, #f6f5f2) 45%, transparent);
   border-radius: 7px;
 }
 
-.list .check[aria-checked='true'] {
+.task .check[aria-checked='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
 }
 
-.list .title {
+.task .title {
   flex: 1;
   min-width: 0;
   padding: 10px 4px;
@@ -87,8 +136,8 @@
   overflow-wrap: anywhere;
 }
 
-.list li[data-done] .title {
-  color: rgba(246, 245, 242, 0.5);
+.task[data-done] .title {
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   text-decoration: line-through;
   cursor: default;
 }
@@ -102,19 +151,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-.list .remove {
+.task .remove {
   display: grid;
   flex: none;
   place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  color: rgba(246, 245, 242, 0.5);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   opacity: 0;
 }
 
-.list li:hover .remove,
-.list .remove:focus-visible {
+.task:hover .remove,
+.task .remove:focus-visible {
   opacity: 1;
 }
 
@@ -123,13 +172,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: rgba(246, 245, 242, 0.75);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
   cursor: pointer;
 }
 
 @media (hover: none) {
-  .list .remove {
+  .task .remove {
     width: 40px;
     height: 40px;
     opacity: 1;

@@ -813,3 +813,82 @@
     animation: none;
   }
 }
+
+/* The phone player always lies sideways, whatever the screen says: next to its tools, never on top of the whole video. */
+:global([data-player-frame]) .tray {
+  top: calc(10px + var(--st));
+  right: calc(var(--rail) + var(--sr) + 10px);
+  bottom: auto;
+  left: auto;
+  z-index: 45;
+  align-items: flex-end;
+  width: min(360px, 52cqw);
+}
+
+:global([data-player-frame]) .card {
+  width: 100%;
+  border-radius: 20px;
+}
+
+:global([data-player-frame]) .record {
+  border-radius: 999px;
+}
+
+:global([data-player-frame]) .write textarea {
+  min-height: 60px;
+  max-height: 30cqh;
+  padding: 14px 18px 4px;
+}
+
+:global([data-player-frame]) .done > img {
+  height: 104px;
+}
+
+:global([data-player-frame]) .targets {
+  max-height: 34cqh;
+}
+
+:global([data-player-frame]) .scrim {
+  display: none;
+}
+
+:global([data-player-frame]) .saved {
+  top: 0;
+  right: calc(var(--rail) + var(--sr));
+  bottom: 0;
+  left: auto;
+  width: var(--panel-width);
+  max-height: none;
+  padding: calc(8px + var(--st)) 8px calc(10px + var(--sb));
+  border-radius: 24px 0 0 24px;
+  background: #15161b;
+  animation-name: beside;
+}
+
+:global([data-player-frame]) .saved::before {
+  display: none;
+}
+
+:global([data-player-frame]) .saved header {
+  touch-action: auto;
+}
+
+:global([data-player-frame]) .keepQuote {
+  top: auto;
+  bottom: calc(76px + var(--sb));
+  left: 50%;
+}
+
+/* Written with the phone upright: right under the video, above the keyboard. */
+:global([data-player-frame][data-writing]) .tray {
+  top: calc(56.25cqw + var(--st) + 12px);
+  right: 12px;
+  left: 12px;
+  width: auto;
+}
+
+@keyframes beside {
+  from {
+    transform: translateX(100%);
+  }
+}

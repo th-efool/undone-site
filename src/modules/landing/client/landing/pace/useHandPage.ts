@@ -38,6 +38,7 @@ export function useHandPage() {
   // whole throw as the finger leaves. So while a finger is down only the stops next to it exist: there is no further to go.
   // While a story is still playing its scene there is nothing further down at all: that swipe finishes the scene.
   useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(pointer: coarse)').matches) return;
     let away: HTMLElement[] = [];
     let held = false;
     let timer = 0;
@@ -49,6 +50,7 @@ export function useHandPage() {
       if (!held && away.length) timer = window.setTimeout(restore, 180);
     };
     const grab = (event: TouchEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog[open], [data-scroller]')) return;
       window.clearTimeout(timer);
       restore();
       held = true;
@@ -73,6 +75,7 @@ export function useHandPage() {
       if (y >= 0 || Math.abs(x) > -y) { start = null; return; }
       if (event.cancelable) event.preventDefault();
       story.finish();
+      start = null;
     };
     const release = (event: TouchEvent) => { if (!event.touches.length) { held = false; settle(); } };
     // A tap may be on a link to somewhere far away.

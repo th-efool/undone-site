@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { CarryTray } from '@/src/client/feel/carry';
+import { useDragAway } from '@/src/client/feel/useDragAway';
 import { SocialAttachSheets } from '@/src/modules/social/shared/cards-ui/SocialAttach';
 import { Today } from '@/src/modules/social/shared/today/Today';
 import { SOCIAL_PATH, type ChatMessage } from '../../shared/chat';
@@ -74,6 +76,13 @@ export function ChatPage() {
   }), [change]);
   const ui = useMemo<ChatUi>(() => ({ ...does, ...now, panel }), [does, now, panel]);
 
+  // On phones the open page lies on the list: a finger pushes it off, or pulls in what there is to know about this chat.
+  const pane = useRef<HTMLElement>(null);
+  const beside = useRef<HTMLDivElement>(null);
+  const hasPanel = !!chat && panel;
+  useDragAway(pane, { on: phone && !!(openId || today) && !hasPanel, skip: '[data-hold], [data-write]', root: page, onAway: () => (openId ? chatStore.open(null) : window.history.back()), onLeft: openId ? () => does.setPanel(true) : undefined });
+  useDragAway(beside, { on: narrow && hasPanel, onAway: () => does.setPanel(false) });
+
   // One thing closes at a time: what lies on top first, the chat last.
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -107,14 +116,33 @@ export function ChatPage() {
     return () => { window.removeEventListener('keydown', keys, true); window.removeEventListener('keydown', after); };
   }, [dialog, menu, ui, openId, narrow, panel]);
 
+  /** Files over somebody in the list are for them. */
+  const under = useRef<HTMLElement | null>(null);
+  const over = (row: HTMLElement | null) => { if (row === under.current) return; under.current?.removeAttribute('data-takes'); row?.setAttribute('data-takes', ''); under.current = row; };
+  const rowOf = (event: React.DragEvent) => { const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]'); return row && chatStore.get().chats[row.dataset.row!]?.canWrite && !chatStore.get().guest ? row : null; };
   const drag = {
-    onDragOver: (event: React.DragEvent) => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); event.dataTransfer.dropEffect = chat?.canWrite ? 'copy' : 'none'; if (!dropping && !dialog) setDropping(true); },
-    onDragLeave: (event: React.DragEvent) => { if (!event.relatedTarget) setDropping(false); },
+    onDragOver: (event: React.DragEvent) => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      const row = dialog ? null : rowOf(event);
+      over(row);
+      event.dataTransfer.dropEffect = row || chat?.canWrite ? 'copy' : 'none';
+      if (dropping === !!row && !dialog) setDropping(!row);
+    },
+    onDragLeave: (event: React.DragEvent) => { if (!event.relatedTarget) { setDropping(false); over(null); } },
     onDrop: (event: React.DragEvent) => {
       if (!event.dataTransfer.types.includes('Files')) return;
       event.preventDefault();
       setDropping(false);
       const files = [...event.dataTransfer.files];
+      const row = dialog ? null : rowOf(event);
+      over(null);
+      if (row && files.length) {
+        const to = chatStore.get().chats[row.dataset.row!];
+        chatStore.open(to.id);
+        show({ kind: 'files', chat: to, files, text: to.draft ?? '', replyTo: null });
+        return;
+      }
       if (files.length && chat?.canWrite && !dialog) show({ kind: 'files', chat, files, text: chat.draft ?? '', replyTo: ui.replyTo });
     },
   };
@@ -125,19 +153,20 @@ export function ChatPage() {
 
   return (
     <ChatUiContext.Provider value={ui}>
-      <div ref={page} className={styles.page} data-pane={openId ? 'chat' : today ? 'today' : undefined} data-panel={(openId && panel) || undefined} {...drag}>
+      <div ref={page} className={styles.page} data-pane={openId ? 'chat' : today ? 'today' : undefined} data-panel={(openId && panel) || undefined} data-carry-root {...drag}>
         <div className={styles.list}><ChatList field={field} today={<TodayRow open={!openId && !phone} onOpen={openToday} />} /></div>
-        <main className={styles.pane}>
+        <main ref={pane} className={styles.pane} data-pane-of={openId ?? undefined}>
           {openId ? <Room key={openId} id={openId} insert={insert} dropping={dropping} /> : (!phone || today) && <div className={styles.today}><Today onOpenPerson={openPerson} onOpenChat={(id) => chatStore.open(id)} onBack={phone ? () => window.history.back() : undefined} /></div>}
         </main>
         {chat && panel && (
           <>
             {narrow && <div className={styles.shade} onClick={() => ui.setPanel(false)} />}
-            <div className={styles.panel}><Panel key={chat.id} chat={chat} onClose={() => ui.setPanel(false)} /></div>
+            <div ref={beside} className={styles.panel} data-about={chat.id}><Panel key={chat.id} chat={chat} onClose={() => ui.setPanel(false)} /></div>
           </>
         )}
       </div>
       {menu && <Menus key={JSON.stringify([menu.kind, menu.chat.id])} menu={menu} onClose={() => setMenu(null)} />}
+      <CarryTray />
       <SocialAttachSheets />
       {dialog && <Dialogs dialog={dialog} onClose={() => show(null)} />}
     </ChatUiContext.Provider>

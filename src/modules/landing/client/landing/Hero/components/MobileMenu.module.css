@@ -32,11 +32,15 @@
     color: #08143d;
     overflow-y: auto;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    -webkit-touch-callout: none;
+    user-select: none;
   }
   .sheet[open] { animation: rise 240ms cubic-bezier(0.22, 1, 0.36, 1); }
   .sheet::backdrop { background: rgba(8, 20, 61, 0.45); }
 
-  .panel { padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-manrope-next), sans-serif; }
+  .panel { padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-manrope-next), sans-serif; touch-action: none; }
+  @media (max-height: 520px) { .panel { touch-action: pan-y; } }
   .handle { display: block; width: 40px; height: 4px; margin: 0 auto 6px; border-radius: 4px; background: #d8cfbe; }
   .top { display: flex; align-items: center; justify-content: space-between; }
   .title { font: 600 26px/1.2 var(--font-playfair-display), Georgia, serif; }

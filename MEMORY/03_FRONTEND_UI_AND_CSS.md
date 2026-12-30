@@ -49,6 +49,13 @@ Legacy variable names (e.g. `--color-surface-elevated`, `--radius-full`, `--gray
 `--radius-full: var(--ud-radius-pill);`
 Never create reverse aliases or circular dependencies.
 
+## Things that can be held (`src/client/feel/`)
+- Springs, sparks and speeds come from `@undone/notes-board/feel`; `src/client/feel` adds what pages do with them. All of it stands still under reduced motion (`still()`).
+- `carry.tsx`: lift something and put it on something else. A `Load` says what it can be put on (`goal`, with the words shown at the pointer) and which round `zones` come up. The page draws one `<CarryTray/>`; Esc puts it back; `here` lets it go in where it is dropped. It is always a second way: the same thing is in a menu or a button.
+- Fingers: `useSideSwipe` (rows), `useDragAway` (a page pushed off like turning back), `usePullAway` (sheets and menus, already in `PaperSheet`, `PaperMenu` and the study room `Sheet`; `shade: false` when nothing lies behind). Mouse: `useMousePan`. Both: `usePickUp`, `useSpin`, `flickThrough`, `pullOff`.
+- A finger's click comes after `pointerup` and lands on whatever is there by then: call `swallowClick()` when a hold or a double tap changed the page. A sideways drag has to `preventDefault` its `touchmove`, or the browser turns a page back too.
+- Refs of what is inside a sheet or a dialog are not set when the effect runs: hooks for those return a callback ref.
+
 ## Shared UI Primitives (`src/client/components/ui/`)
 - `Button`: Polymorphic (`as="button" | "a"`), supports `primary`, `secondary`, `ghost`, `destructive` (with legacy `danger` alias). Slots `leftIcon`, `rightIcon`, and `loading` spinner with `aria-busy`.
 - `Heading`: Heading level 1-6 with `uiRole="ui-title"` for calm modal headers (`1.25rem` / `20px`), `uiRole="display"` for marketing titles, and standard section/card roles.
@@ -60,17 +67,19 @@ Never create reverse aliases or circular dependencies.
 ## Mobile Layer (phones, <=768px or the Capacitor app)
 - `useExperience()` picks the screen; server and hydration use `'desktop'`, and `DashboardShell.module.css` hides that desktop HTML on phones until hydration. A sideways phone on `/play` stays `'mobile'` so the video is not remounted.
 - Screens live in `src/client/mobile/screens/<Page>/`; study rooms, cohort creation, landing and auth keep phone rules in their own module.
+- Phone pieces to reuse, in `src/client/mobile/components/`: `Deck` (throw cards sideways under the pile; `PaperCard`), `PullSheet` (pulled down to close, `usePullDown`). Speed, swing, springs and sparks come from `@undone/notes-board/feel`, which stays still under reduced motion.
+- Browser checks of `/play`: use pixel density 1 or Chrome's `--force-device-scale-factor`. A simulated density shrinks the YouTube frame into the corner, which no real phone does.
 - `MobileNav`: icons only (names in `aria-label`), 44px raised Play; height `--ud-height-bottom-nav` (50px). No bar on `isImmersiveRoute` (`/play`, a live study room) or while `body[data-mobile-nav='hidden']` is set (open chat, note editor).
 - Light pages: paper #fbf7f0, ink #08143d, royal #1f2a8f. Dark pages: #08090c, panels #15171d, cream #f5f1ea. Playfair headings, 14px minimum body, 44px targets. Dark-page accent is the cream itself (Play, send, own chat bubbles), never blue.
 - `StatusPage` is the shared not-found and error screen (`src/app/not-found.tsx`, home and notes `error.tsx`).
 
 ## Loading Screen (art-heavy pages)
-- `src/client/components/global/LoadingScreen/`: a sheet in the page's colour (`--curtain`, `--curtain-ink`) that draws the Undone mark, no spinner, bar or percentage. Put it first in a positioned page element and mark what the first view looks broken without with `data-essential` (an `img` or a CSS background). It lifts when those and the fonts are in, after 6 s at the latest; CSS alone clears it at 9 s. Used by `/waitlist`, `/explore`, `/home`, `/studyroom` and `/auth`; `/` has its own curtain.
+- `src/client/components/global/LoadingScreen/`: a sheet in the page's colour (`--curtain`, `--curtain-ink`) that draws the Undone mark, no spinner, bar or percentage. Put it first in a positioned page element and mark what the first view looks broken without with `data-essential` (an `img` or a CSS background). It lifts when those and the fonts are in, after 6 s at the latest; CSS alone clears it at 9 s. Used by `/waitlist`, `/explore`, `/home` (phones and computers) and `/auth`; `/` has its own curtain.
 
 ## Account Card and Settings
 - The account has two shells over one hook: `Sidebar/ProfilePill` (card beside the rail) and `mobile/screens/Home/components/AccountButton` (sheet that follows the finger, `usePullDown`). Both use `src/client/components/global/Account/` (`useAccount`, `AccountFace`, `AccountScene`, `AccountToday`). Data: `GET /api/social/me`, asked for when somebody reaches for the button.
 - Three ways on: Your profile, Settings, Log out. A guest gets "Sign up or log in" and Settings. While the session loads nobody is shown as a guest. Finding people belongs to Social and the command palette, email to Settings → Account.
-- `/settings/<section>` is one page (`src/client/screens/settings`); ids and older `?tab=` links live in its `sections.ts`. Without a section it opens Account. Plan, Family and Claude & AI tools are drawn by `auth-user/client/settings/PlanSettings`.
+- `/settings/<section>` is one page (`src/client/screens/settings`); ids and older `?tab=` links live in its `sections.ts`. Without a section it opens Account. Plan, Family and AI tools are drawn by `auth-user/client/settings/PlanSettings`.
 
 ## Theme Precedence & Portal Encapsulation
 1. Route theme overrides are configured in `routeThemeConfig.ts`. Dark routes (e.g. `/notes`, `/cohort/play`) define dark mode surfaces; the landing page, Home, Explore and Body doubling are always light. Unmapped routes default to light; a saved `undone_theme` preference still overrides that default. Keep `src/app/layout.tsx`'s pre-hydration script and the resolver aligned.

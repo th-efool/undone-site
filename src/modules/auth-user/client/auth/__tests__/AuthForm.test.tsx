@@ -188,4 +188,23 @@ describe('honest authentication actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     expect(screen.getByRole('button', { name: /Start learning/ })).toBeTruthy();
   });
+
+  it('switches modes via the top tablist, carries email over, and shows live password hint', () => {
+    render(<AuthForm returnTo="/home" />);
+    const emailInput = screen.getByPlaceholderText('you@email.com') as HTMLInputElement;
+    const passInput = screen.getByPlaceholderText('At least 8 characters') as HTMLInputElement;
+
+    fireEvent.change(emailInput, { target: { value: 'maya@undone.dev' } });
+    fireEvent.change(passInput, { target: { value: '12345' } });
+    expect(screen.getByText('3 more characters needed')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passInput.type).toBe('text');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Log in' }));
+    expect((screen.getByPlaceholderText('Email or username') as HTMLInputElement).value).toBe('maya@undone.dev');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    expect((screen.getByPlaceholderText('you@email.com') as HTMLInputElement).value).toBe('maya@undone.dev');
+  });
 });

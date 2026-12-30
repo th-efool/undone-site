@@ -1,5 +1,8 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
+import { squash } from '@/src/client/feel/bursts';
+import { flickThrough } from '@/src/client/feel/flickThrough';
+import { buzz } from '@/src/client/feel/still';
 import { Lesson, Rails, ReadDock, WatchDock } from './FeedPlayer';
 import { MOODS, SOURCES, type ClipId } from './moods';
 import { PLAY_MS, type Act } from './useStory';
@@ -56,23 +59,53 @@ function fly(root: HTMLElement, film: HTMLElement, slot: HTMLElement, pieces: nu
   const inStrip = { transform: at(k, 0), clipPath: clip };
   const lifted = { transform: at(k * 1.45, s.h * 0.28), clipPath: clip };
   const playing = { transform: 'translate(0px, 0px) scale(1)', clipPath: `inset(0px 0px 0px 0px round ${getComputedStyle(film).borderRadius})` };
-  film.animate(home
+  return film.animate(home
     ? [{ ...playing, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }, { ...lifted, offset: 0.78, easing: 'ease-in' }, inStrip]
     : [{ ...inStrip, easing: 'ease-out' }, { ...lifted, offset: 0.34, easing: 'cubic-bezier(0.6, 0, 0.15, 1)' }, playing],
   { duration: home ? 460 : 720, fill: home ? 'forwards' : 'none' });
 }
 
 /** The four things, the cut, and the feed, which looks the way /play looks. `act` says how far the story is, `at` whose turn it is. */
-export function FeedPreview({ act, at, wait }: { act: Act; at?: number; wait: boolean }) {
+export function FeedPreview({
+  act,
+  at,
+  wait,
+  paused = false,
+  onPickMood,
+  onStepMood,
+  onToggle,
+}: {
+  act: Act;
+  at?: number;
+  wait: boolean;
+  paused?: boolean;
+  onPickMood?: (index: number) => void;
+  onStepMood?: (by: number) => void;
+  onToggle?: () => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const flyAnim = useRef<Animation | null>(null);
   const mood = at === undefined ? undefined : MOODS[at];
   const finished = act === 'sum' || act === 'whole' || act === 'clear' || act === 'open';
 
   useLayoutEffect(() => {
     if (at === undefined || (act !== 'pick' && act !== 'back') || !root.current) return;
     const film = root.current.querySelector<HTMLElement>('[data-film]'), slot = root.current.querySelector<HTMLElement>('[data-out]');
-    if (film && slot) fly(root.current, film, slot, SOURCES[MOODS[at].source].pieces, act === 'back');
-  }, [act, at]);
+    if (film && slot) {
+      flyAnim.current?.cancel();
+      const anim = fly(root.current, film, slot, SOURCES[MOODS[at].source].pieces, act === 'back') ?? null;
+      flyAnim.current = anim;
+      if (paused) anim?.pause();
+    }
+  }, [act, at, paused]);
+
+  useEffect(() => {
+    const anim = flyAnim.current;
+    if (!anim || anim.playState === 'finished') return;
+    if (paused) anim.pause();
+    else anim.play();
+  }, [paused]);
 
   return (
     <div
@@ -81,8 +114,20 @@ export function FeedPreview({ act, at, wait }: { act: Act; at?: number; wait: bo
       aria-label={`An example. A playlist, a video, an article and a PDF are cut into short pieces.${mood ? ` Playing now, ${mood.lesson.minutes} minutes: ${mood.lesson.title}, from ${SOURCES[mood.source].title}.` : ''}`}
     >
       <div className={styles.sources}>
-        {SOURCES.map(({ kind, size, title, pieces, clip }, c) => (
-          <div key={kind} className={styles.source} style={vars({ '--c': c, '--col': c % 2, '--line': c >> 1, '--n': pieces })}>
+        {SOURCES.map(({ kind, size, title, pieces, clip }, c) => {
+          const moodIdx = MOODS.findIndex(({ source }) => source === c);
+          return (
+          <div
+            key={kind}
+            className={styles.source}
+            style={vars({ '--c': c, '--col': c % 2, '--line': c >> 1, '--n': pieces })}
+            onClick={(e) => {
+              if (moodIdx < 0) return;
+              squash(e.currentTarget);
+              buzz(8);
+              onPickMood?.(moodIdx);
+            }}
+          >
             <div className={styles.strip}>
               {Array.from({ length: pieces }, (_, i) => {
                 const turn = MOODS.findIndex(({ source, piece }) => source === c && piece === i);
@@ -99,11 +144,23 @@ export function FeedPreview({ act, at, wait }: { act: Act; at?: number; wait: bo
             </div>
             <span className={styles.finished}><Check />Finished</span>
           </div>
-        ))}
+          );
+        })}
       </div>
       <b className={styles.blade} />
 
-      <div className={styles.player}>
+      <div
+        ref={playerRef}
+        className={styles.player}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'touch' || !onStepMood) return;
+          flickThrough(e, playerRef.current, onStepMood);
+        }}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('button, a')) return;
+          onToggle?.();
+        }}
+      >
         <div className={styles.sides}><span className={styles.neighbour} data-clip="bridge" /><span className={styles.neighbour} data-clip="coffee" /></div>
         <Rails />
         {mood && <Playing key={mood.id} {...mood} />}

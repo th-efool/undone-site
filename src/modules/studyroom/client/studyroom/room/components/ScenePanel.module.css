@@ -19,7 +19,7 @@
   border: 0;
   border-radius: 14px;
   background: none;
-  color: #9a978f;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font: inherit;
   font-size: 14px;
   text-align: left;
@@ -28,7 +28,7 @@
 
 .scenes button:hover,
 .scenes button[aria-checked='true'] {
-  color: #f5f1ea;
+  color: var(--fg, #f6f5f2);
 }
 
 .thumb {
@@ -47,7 +47,7 @@
 
 .scenes button[aria-checked='true'] .thumb,
 .solids button[aria-checked='true'] {
-  box-shadow: 0 0 0 2px #17171a, 0 0 0 4px #f5f1ea;
+  box-shadow: 0 0 0 2px var(--tile, #17171a), 0 0 0 4px var(--fg, #f6f5f2);
 }
 
 .solids {
@@ -59,14 +59,14 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(245, 241, 234, 0.16);
+  border: 1px solid color-mix(in srgb, var(--fg, #f6f5f2) 16%, transparent);
   border-radius: 50%;
   cursor: pointer;
 }
 
 .credit {
   margin: 10px 0 0;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
 }
 
