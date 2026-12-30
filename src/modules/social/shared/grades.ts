@@ -43,7 +43,7 @@ export const rankOf = (xp: number): Rank => ({ grade: gradeOf(xp), berries: berr
 export const EARNED: Readonly<Record<Wear, { grade: Grade } | { by: 'bracelet' | 'evenings' | 'promise'; how: string }>> = {
   glasses: { grade: 2 }, bobble: { grade: 2 }, cap: { grade: 3 }, phones: { grade: 4 }, scarf: { grade: 5 }, straw: { grade: 6 }, wreath: { grade: 7 },
   ribbon: { by: 'bracelet', how: 'Comes with your first finished bracelet' },
-  daisy: { by: 'evenings', how: 'Comes after ten evenings in a study room with a friend' },
+  daisy: { by: 'evenings', how: 'Comes after ten days in a study room with a friend' },
   crown: { by: 'promise', how: 'Comes with the first promise you keep with a friend' },
 };
 export type Feats = Record<'bracelet' | 'evenings' | 'promise', boolean>;

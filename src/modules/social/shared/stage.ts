@@ -19,8 +19,8 @@ export function headline(people: readonly { id: string; name: string; in: boolea
   if (people.length < 2) return ['It’s quiet', 'in here'];
   const [studying, up, missing] = [people.filter(({ room }) => room), people.filter((one) => one.in), people.filter((one) => !one.in)];
   if (studying.length) return [listOf(say(studying)), `${are(studying)} studying`];
-  if (!missing.length) return people.length === 2 ? [listOf(say(people)), 'both did today'] : ['Everybody', 'did today'];
-  if (!up.length) return ['Nobody’s', 'up yet'];
-  if (missing.length === 1 && people.length > 2) return missing[0].id === me ? ['Everybody’s up', 'but you'] : ['Everybody’s up but', missing[0].name];
-  return [listOf(say(up)), `${are(up)} up`];
+  if (!missing.length) return people.length === 2 ? [`${listOf(say(people))} are`, 'both done'] : ['Everybody’s', 'done today'];
+  if (!up.length) return ['Nobody’s', 'done yet'];
+  if (missing.length === 1 && people.length > 2) return missing[0].id === me ? ['Everybody’s done', 'but you'] : ['Everybody’s done but', missing[0].name];
+  return [listOf(say(up)), `${are(up)} done today`];
 }

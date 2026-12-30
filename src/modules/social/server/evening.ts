@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { reminder } from '@/src/modules/social/shared/nudges';
-import { addDays, dayIn, hourIn, piecesLeft, streakNow } from '@/src/modules/social/shared/rules';
+import { addDays, dayIn, hourIn, minutesLeft, streakNow } from '@/src/modules/social/shared/rules';
 import { seedOf } from './load';
 import { firstName, personSelect, tell } from './people';
 
@@ -50,7 +50,7 @@ export async function remindEverybody(now = new Date()): Promise<number> {
     if (!friend && streak < 2) return;
     await tell(userId, {
       type: 'reminder', ref: today, title: 'Today isn’t over yet',
-      body: reminder({ streak, left: piecesLeft(day), friend: friend ? firstName(friend) : null }, seedOf(userId, today)),
+      body: reminder({ streak, minutes: minutesLeft(day), friend: friend ? firstName(friend) : null }, seedOf(userId, today)),
     });
     sent += 1;
   };

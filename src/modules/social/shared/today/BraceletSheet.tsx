@@ -13,9 +13,9 @@ import { pageOf } from '../people-ui/api';
 import styles from './Sheets.module.css';
 
 export interface Side { name: string; look: Look; rank?: Rank | null; in: boolean; room?: unknown; excuse?: string | null }
-const KINDS: [BeadKind, string][] = [['dot', 'Both did the day'], ['flower', 'High five'], ['star', 'Side by side'], ['heart', 'Promise kept']];
-const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const wasThat = ({ kind, by }: Bead, name: string) => ({ dot: 'You both did your day.', flower: by === 'me' ? `You gave ${name} a high five.` : `${name} gave you a high five.`, star: 'You studied side by side.', heart: 'You kept a promise.' })[kind];
+const KINDS: [BeadKind, string][] = [['dot', 'Both done'], ['flower', 'High five'], ['star', 'Side by side'], ['heart', 'Promise kept']];
+const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const wasThat = ({ kind, by }: Bead, name: string) => ({ dot: 'You were both done that day.', flower: by === 'me' ? `You gave ${name} a high five.` : `${name} gave you a high five.`, star: 'You studied side by side.', heart: 'You kept a promise.' })[kind];
 export const halfOf = (me: { in: boolean }, them: { in: boolean }) => (me.in === them.in ? null : me.in ? 'me' as const : 'them' as const);
 export const beadsLeft = ({ beads }: Pick<Beads, 'beads'>) => BEADS - beads.length;
 

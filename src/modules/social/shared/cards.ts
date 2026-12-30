@@ -64,7 +64,7 @@ export interface Today {
   /** Badges I have not seen yet. */
   badges: { key: string; tier: number }[];
   me: {
-    id: string; streak: number; longest: number; goal: number; left: number; done: boolean; guest: boolean; code: string;
+    id: string; streak: number; longest: number; goal: number; /** Minutes until today counts. */ minutes: number; done: boolean; guest: boolean; code: string;
     /** Oldest day first, today last. */
     week: ('done' | 'kept' | 'off')[];
     /** I picked my creature myself. */
@@ -99,7 +99,7 @@ export interface TodayPerson extends Around {
   streak: number;
   inAt: string | null;
   here: boolean;
-  /** "up since 8:01", "not up yet", their excuse, "studying in The Library". */
+  /** "done at 08:01", "not done yet", their excuse, "studying in The Library". */
   line: string;
   excuse: string | null;
   /** Null for me. */

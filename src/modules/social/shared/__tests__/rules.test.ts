@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayIn, isTimeZone, learn, settle, streakNow, winBack, winBackPrice, type Day, type Keep } from '../rules';
+import { dayIn, isTimeZone, learn, settle, streakNow, winBack, winBackPrice, type Day, type Keep, minutesLeft } from '../rules';
 
 const keep = (over: Partial<Keep> = {}): Keep => ({
   streak: 0, longestStreak: 0, lastDoneDay: null, lostStreak: 0, lostDays: 0, lostOn: null, restores: 0, extra: 0, ...over,
@@ -123,4 +123,8 @@ describe('days belong to the learner', () => {
     expect(streakNow({ streak: 5, lastDoneDay: '2026-12-21', restores: 0 }, TODAY)).toBe(0);
     expect(streakNow({ streak: 5, lastDoneDay: '2026-12-21', restores: 1 }, TODAY)).toBe(5);
   });
+});
+
+it('says how many minutes a day still takes: the nearer of enough pieces and enough time', () => {
+  expect([day(), day({ pieces: 2 }), day({ pieces: 1, seconds: 720 }), day({ seconds: 899 }), day({ pieces: 1, done: true })].map(minutesLeft)).toEqual([15, 5, 3, 1, 0]);
 });

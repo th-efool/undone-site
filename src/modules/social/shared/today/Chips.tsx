@@ -1,7 +1,7 @@
-import { Check, CalendarDays, CircleDashed, Eye, Flame, GraduationCap, Hand, HandHeart, Heart, Play, Shield, Shirt, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { Award, Check, CalendarDays, CircleDashed, Eye, Flame, GraduationCap, Hand, HandHeart, Heart, Play, Pointer, Shield, Shirt, Users, type LucideIcon } from 'lucide-react';
 import styles from './Chips.module.css';
 
-const ICONS = { check: Check, day: CalendarDays, eye: Eye, flame: Flame, bead: CircleDashed, course: GraduationCap, hand: Hand, promise: HandHeart, heart: Heart, play: Play, shield: Shield, wear: Shirt, frame: Sparkles, side: Users } satisfies Record<string, LucideIcon>;
+const ICONS = { check: Check, day: CalendarDays, eye: Eye, flame: Flame, bead: CircleDashed, course: GraduationCap, hand: Hand, promise: HandHeart, heart: Heart, play: Play, shield: Shield, wear: Shirt, frame: Award, nudge: Pointer, side: Users } satisfies Record<string, LucideIcon>;
 /** A fact in a word or two. `figure` is the part to see first. */
 export interface Chip { icon: keyof typeof ICONS; figure?: string; text: string }
 
@@ -11,4 +11,4 @@ export function Chips({ chips }: { chips: readonly Chip[] }) {
 }
 
 /** What partners get out of it: the same three things wherever it is offered. */
-export const PARTNER_CHIPS: readonly Chip[] = [{ icon: 'eye', text: 'See their day' }, { icon: 'hand', text: 'Nudge' }, { icon: 'bead', text: 'Bracelet' }];
+export const PARTNER_CHIPS: readonly Chip[] = [{ icon: 'eye', text: 'See their day' }, { icon: 'nudge', text: 'Nudge' }, { icon: 'bead', text: 'Bracelet' }];

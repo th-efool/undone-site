@@ -6,7 +6,7 @@ import { EMPTY } from '../moments/memory';
 import { inWords, linesFor, studyingNow, touchOf } from '../today/who';
 
 const person = (id: string, more: Partial<TodayPerson> = {}): TodayPerson => ({ id, name: id, username: id, image: null, look: { shape: 'bean', color: 'teal' }, streak: 0, in: false, inAt: null, here: false, line: 'not up yet', excuse: null, nudged: false, cheered: false, lines: ['Hey'], room: null, away: null, bracelet: null, rank: null, ...more });
-const me = { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'x', dressed: true, week: [], restores: 0, extra: 0, xp: 0, wears: [], memory: EMPTY, lost: null };
+const me = { id: 'me', streak: 0, longest: 0, goal: 3, minutes: 3, done: false, guest: false, code: 'x', dressed: true, week: [], restores: 0, extra: 0, xp: 0, wears: [], memory: EMPTY, lost: null };
 
 describe('what touching somebody does', () => {
   const today = (people: TodayPerson[], guest = false) => ({ people, me: { ...me, guest } });
@@ -28,7 +28,7 @@ describe('what touching somebody does', () => {
   it('says one line to several only when it fits all of them', () => {
     expect(linesFor([person('a', { lines: ['x', 'y'] }), person('b', { lines: ['y', 'z'] })])).toEqual(['y']);
     expect(linesFor([person('a', { lines: ['x'] }), person('b', { lines: ['z'] })])).toEqual([]);
-    expect([inWords(0, 3), inWords(1, 3), inWords(2, 2), inWords(3, 3)]).toEqual(['Nobody’s up yet', '1 of 3 is up', 'Both of you did today', 'All 3 did today']);
+    expect([inWords(0, 3), inWords(1, 3), inWords(2, 2), inWords(3, 3)]).toEqual(['Nobody’s done yet', '1 of 3 done today', 'Both done today', 'All 3 done today']);
   });
 });
 

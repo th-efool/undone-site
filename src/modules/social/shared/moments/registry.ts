@@ -83,7 +83,7 @@ export const KINDS: readonly Kind[] = [
       return [{
         rush: scene.hour >= 18 ? 10 : 0, who: [mine(scene, 'peek')],
         say: [[`Save your ${lost.streak} days`], [`${lost.streak} days, still yours`]], chips: [{ icon: 'play', figure: String(lost.piecesLeft), text: `piece${lost.piecesLeft === 1 ? '' : 's'} today` }],
-        main: { label: 'Start now', deed: { do: 'go', href: '/play' } }, other: lost.covered ? { label: 'Bring them back', deed: { do: 'act', actions: [{ action: 'rescue' }] } } : undefined,
+        main: { label: 'Start learning', deed: { do: 'go', href: '/play' } }, other: lost.covered ? { label: 'Bring them back', deed: { do: 'act', actions: [{ action: 'rescue' }] } } : undefined,
       }];
     },
   },
@@ -154,7 +154,7 @@ export const KINDS: readonly Kind[] = [
   {
     id: 'promise-tight', family: 'study', slot: 'banner', base: 66, again: 1,
     find: (scene) => scene.data.promises.filter(({ state, mineToday, toGo, daysLeft }) => state === 'active' && !mineToday && toGo > 0 && daysLeft <= toGo + 1).map(({ id, with: { name, id: friend }, toGo, daysLeft }) => ({
-      key: id, rush: scene.hour >= 18 ? 10 : 0, who: looks(scene, friend, 'awake'), say: [[`Today counts for you and ${name}`, `${toGo} to do, ${days(daysLeft)} left`]], main: { label: 'Start now', deed: { do: 'go', href: '/play' } },
+      key: id, rush: scene.hour >= 18 ? 10 : 0, who: looks(scene, friend, 'awake'), say: [[`Today counts for you and ${name}`, `${toGo} to do, ${days(daysLeft)} left`]], main: { label: 'Start learning', deed: { do: 'go', href: '/play' } },
     })),
   },
   {
@@ -165,7 +165,7 @@ export const KINDS: readonly Kind[] = [
       if (left < 1 || left > 2 || (me.done && !person.lines.length)) return [];
       return [{
         key: person.id, who: [one(person, moodOf(person))], say: [[left === 1 ? `Last bead with ${person.name}` : `2 beads to go with ${person.name}`]] as const,
-        main: me.done ? { label: `Nudge ${person.name}`, deed: { do: 'act' as const, actions: [{ action: 'nudge' as const, userId: person.id, line: person.lines[0] }], say: `${person.name} has your nudge.` } } : { label: 'Start now', deed: { do: 'go' as const, href: '/play' } },
+        main: me.done ? { label: `Nudge ${person.name}`, deed: { do: 'act' as const, actions: [{ action: 'nudge' as const, userId: person.id, line: person.lines[0] }], say: `${person.name} has your nudge.` } } : { label: 'Start learning', deed: { do: 'go' as const, href: '/play' } },
       }];
     }),
   },

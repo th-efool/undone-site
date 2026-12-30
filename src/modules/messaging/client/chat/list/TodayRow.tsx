@@ -17,9 +17,9 @@ function wordsOf(today: Today): string {
   if (group) return `${together(group.people, today.me.id)} ${are(group.people)} in ${group.room!.title}`;
   if (today.friends.some(({ state }) => state === 'asking')) return 'Somebody wants to be partners';
   if (today.people.length < 2) return 'There’s room next to you';
-  if (up.length === today.people.length) return 'Everybody did today';
-  if (!up.length) return 'Nobody’s up yet';
-  return up.length > 2 ? `${up.length} are up` : `${together(up, today.me.id)} ${are(up)} up`;
+  if (up.length === today.people.length) return 'Everybody’s done today';
+  if (!up.length) return 'Nobody’s done yet';
+  return up.length > 2 ? `${up.length} are done today` : `${together(up, today.me.id)} ${are(up)} done today`;
 }
 
 /** Always the first row: me and my partners today. */

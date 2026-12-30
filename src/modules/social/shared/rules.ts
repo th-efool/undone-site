@@ -73,6 +73,8 @@ export const minuteIn = (timeZone: string, now = new Date()) => {
 
 export const isDone = ({ pieces, seconds, goal }: Omit<Day, 'done'>) => pieces >= goal || seconds >= goal * SECONDS_PER_PIECE;
 export const piecesLeft = (day: Day) => (day.done ? 0 : Math.max(1, day.goal - day.pieces));
+/** Minutes of learning until the day counts, at most: it takes either enough pieces or enough time, and the nearer one says how long. */
+export const minutesLeft = (day: Day) => (day.done ? 0 : Math.max(1, Math.ceil(Math.min(piecesLeft(day) * SECONDS_PER_PIECE, day.goal * SECONDS_PER_PIECE - day.seconds) / 60)));
 
 const daysAfter = (day: string, count: number) => Array.from({ length: count }, (_, index) => addDays(day, index + 1));
 

@@ -23,6 +23,7 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 - Creatures, frames and things to wear are drawn in code (`shared/creature/`); a new one works for all seven shapes through `ANCHORS`.
 - Only partners can be nudged; a friend who has been away can get one hello a week. Tapping somebody does the one thing that makes sense now, their name opens the bracelet. Anything done by dragging also has a button.
 - Nobody reads an explanation. A figure, a name or a picture first, then `today/Chips` (icon and a word or two). Sentences only for what a friend said.
+- Words and icons hold at any hour: somebody is "done today", never "up" (no suns, no mornings, no evenings). A button says what it opens. A finger is a nudge, a hand a high five. Clock times are written as in the chat list (20:14).
 - XP numbers are only for their owner. Others see the grade, and only if they may see badges.
 - Anything the page brings up by itself is one entry in `shared/moments/registry.ts`. Never build a pop-up of its own, a timer or a request for one.
 - Gems are never on the page. They come up only inside `today/Rescue`, two taps in, when they can help right then.
