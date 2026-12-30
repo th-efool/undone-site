@@ -115,3 +115,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
 
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
+- 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
