@@ -8,7 +8,7 @@ import { buzz, holdPage, keepStill, swallowClick } from './still';
 import styles from './carry.module.css';
 
 /** Somewhere a carried thing can go, with what happens there in a few words. */
-export interface Goal { el: HTMLElement; says: string; run: () => void }
+export interface Goal { el: HTMLElement; says: string; run: () => void; /** It goes in right where it is let go, not in the middle. */ here?: boolean }
 /** A round place that only stands there while something is carried. */
 export interface Zone { key: string; label: string; icon: LucideIcon; danger?: boolean; run: () => void }
 export interface Load {
@@ -156,8 +156,8 @@ export function carry(start: { x: number; y: number; pointerId: number; touch: b
     if (!to) return back();
     const at = to.el.getBoundingClientRect();
     clean();
-    fly(`translate3d(${at.left + at.width / 2}px, ${at.top + at.height / 2}px, 0) scale(0.05)`, 0.2, 200);
-    if (!still()) to.el.animate?.([{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], { duration: 260, easing: 'ease-out', delay: 110 });
+    fly(`translate3d(${to.here ? x : at.left + at.width / 2}px, ${to.here ? y : at.top + at.height / 2}px, 0) scale(0.05)`, 0.2, 200);
+    if (!still() && !to.here) to.el.animate?.([{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], { duration: 260, easing: 'ease-out', delay: 110 });
     if (start.touch) buzz(8);
     to.run();
   }

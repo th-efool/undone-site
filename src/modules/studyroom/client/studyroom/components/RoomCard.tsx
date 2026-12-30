@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { StudyRoomCardDTO } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { noDrag, tug } from '../utils/tug';
 import { getBackground } from '../data/backgroundCatalog';
 import styles from './RoomCard.module.css';
 
@@ -27,6 +28,7 @@ function roomNote(room: StudyRoomCardDTO): string | null {
 }
 
 export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
+  const pane = useRef<HTMLElement>(null);
   const [imageFailed, setImageFailed] = useState(false);
 
   const background = getBackground(room.visualPresetId || 'lake-lodge');
@@ -36,7 +38,7 @@ export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
   const note = roomNote(room);
 
   return (
-    <article className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
+    <article ref={pane} onPointerDown={(event) => { if (event.pointerType === 'mouse') tug(event, pane.current); }} onDragStart={noDrag} className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
       <div className={styles.art} style={{ background: background.gradient }}>
         {image && !imageFailed && <Image src={image} alt="" fill sizes="(max-width: 768px) 45vw, 260px" onError={() => setImageFailed(true)} />}
       </div>

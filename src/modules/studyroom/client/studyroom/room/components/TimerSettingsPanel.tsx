@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import type { PomodoroSettings, PomodoroStatus } from '../../types';
 import { SETTING_LIMITS } from '../../utils/pomodoroReducer';
+import { HoldButton } from '../../components/HoldButton';
 import ui from '../../components/ui.module.css';
 import styles from './TimerSettingsPanel.module.css';
 
@@ -141,9 +142,9 @@ function SettingStepper({ settingKey, label, name, step, value, onChange }: Sett
         )}
       </span>
       <div className={styles.stepper}>
-        <button type="button" aria-label={`Less: ${name}`} disabled={value <= min} onClick={() => save((Math.ceil(value / step) - 1) * step)}>
+        <HoldButton aria-label={`Less: ${name}`} disabled={value <= min} onStep={() => save((Math.ceil(value / step) - 1) * step)}>
           <Minus size={18} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        </HoldButton>
         <input
           type="text"
           inputMode="numeric"
@@ -156,9 +157,9 @@ function SettingStepper({ settingKey, label, name, step, value, onChange }: Sett
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
         />
-        <button type="button" aria-label={`More: ${name}`} disabled={value >= max} onClick={() => save((Math.floor(value / step) + 1) * step)}>
+        <HoldButton aria-label={`More: ${name}`} disabled={value >= max} onStep={() => save((Math.floor(value / step) + 1) * step)}>
           <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        </HoldButton>
       </div>
     </div>
   );

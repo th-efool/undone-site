@@ -1,7 +1,7 @@
 'use client';
 
 import { reportSiteFailure } from '@/src/client/feedback/site-failures';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -15,6 +15,9 @@ import { LANGUAGES } from './data/languages';
 import { useNow } from './hooks/useNow';
 import { useOpenRooms } from '@/src/modules/studyroom/shared/studyroom/useOpenRooms';
 import { startOwnRoom } from './utils/createRoom';
+import { tug } from './utils/tug';
+import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
+import { play } from '@undone/notes-board/feel';
 import ui from './components/ui.module.css';
 import styles from './StudyRoomScreen.module.css';
 
@@ -165,6 +168,20 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
     setActiveTab(tab);
   };
 
+  // On a phone the windows are pushed aside for the next kind of rooms.
+  const windows = useRef<HTMLDivElement>(null);
+  const at = TABS.findIndex(({ id }) => id === activeTab);
+  const goTo = (by: number) => {
+    selectTab(TABS[at + by].id);
+    play(windows.current, [{ translate: `${by * 70}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], 300);
+  };
+  const swipe = useSideSwipe({ left: TABS[at + 1] && { run: () => goTo(1) }, right: TABS[at - 1] && { run: () => goTo(-1) } });
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const [row, tab] = [tabs.current, tabs.current?.children[at] as HTMLElement | undefined];
+    row?.scrollTo?.({ left: tab!.offsetLeft - (row.clientWidth - tab!.offsetWidth) / 2, behavior: 'smooth' });
+  }, [at]);
+
   const toggleSearch = () => {
     if (searchOpen) {
       setSearchQuery('');
@@ -199,6 +216,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
       </header>
 
       <section className={styles.open} aria-label="Always open">
+        {[styles.cloud, `${styles.cloud} ${styles.small}`].map((name) => <span key={name} className={name} onPointerDown={(event) => tug(event, event.currentTarget)} aria-hidden="true" />)}
         {OPEN_ROOMS.map((room) => (
           <Island key={room.slug} room={room} people={openRooms.find(({ slug }) => slug === room.slug)} now={now} />
         ))}
@@ -209,7 +227,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
       <h2 id="other-rooms">Whose <em>light is on?</em></h2>
 
       <div className={styles.browse}>
-        <div className={styles.tabs} role="tablist" aria-label="Study room categories">
+        <div ref={tabs} className={styles.tabs} role="tablist" aria-label="Study room categories">
           {TABS.map(({ id, label }) => (
             <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)}>
               {label}
@@ -267,6 +285,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         </div>
       )}
 
+      <div className={styles.windows} {...swipe}><div ref={windows} data-slide>
       {isLoading && rooms.length === 0 ? (
         <p className={styles.message} aria-busy="true">
           Looking for open rooms
@@ -304,6 +323,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
           Open a room for a cohort
         </button>
       )}
+      </div></div>
 
       </section>
 

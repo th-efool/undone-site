@@ -6,26 +6,44 @@
   z-index: 1;
 }
 
+.strip,
 .layer {
   position: absolute;
   inset: 0;
-  transition: opacity 0.4s ease-in-out;
+}
+
+.layer {
+  overflow: hidden;
+}
+
+/* The name of the scene that comes. */
+.label {
+  position: absolute;
+  z-index: 1;
+  bottom: 50%;
+  padding: 9px 20px;
+  border-radius: 20px;
+  background: rgba(17, 18, 23, 0.78);
+  color: #f6f5f2;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.label[data-side='1'] {
+  left: 24px;
+}
+
+.label[data-side='-1'] {
+  right: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .layer,
   .image,
+  .sharp,
   .extraScrim {
     transition: none;
   }
-}
-
-.layerActive {
-  opacity: 1;
-}
-
-.layerFadingOut {
-  opacity: 0;
 }
 
 .gradientBase {
@@ -40,6 +58,16 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  transition: opacity 0.3s ease-out;
+}
+
+.early {
+  filter: blur(6px);
+  scale: 1.02;
+}
+
+.sharp {
+  opacity: 0;
   transition: opacity 0.3s ease-out;
 }
 

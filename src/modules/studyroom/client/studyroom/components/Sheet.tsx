@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useId, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import React, { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { usePullAway } from '@/src/client/feel/usePullAway';
 import styles from './Sheet.module.css';
 
-const DISMISS_DISTANCE_PX = 90;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe';
 
 /** Keeps a full-screen layer inside the visible area while the on-screen keyboard is open. */
@@ -31,38 +31,6 @@ function useVisualViewport(ref: RefObject<HTMLElement | null>, active: boolean) 
       viewport.removeEventListener('scroll', sync);
     };
   }, [ref, active]);
-}
-
-/** Drag handle of a phone sheet. Must be the first child of the panel. Hidden above 768px. */
-function SheetHandle({ onClose }: { onClose: () => void }) {
-  const startY = useRef<number | null>(null);
-
-  const drag = (e: PointerEvent<HTMLDivElement>) => {
-    if (startY.current === null) return;
-    e.currentTarget.parentElement!.style.transform = `translateY(${Math.max(0, e.clientY - startY.current)}px)`;
-  };
-
-  const release = (e: PointerEvent<HTMLDivElement>) => {
-    if (startY.current === null) return;
-    const distance = e.clientY - startY.current;
-    startY.current = null;
-    e.currentTarget.parentElement!.style.transform = '';
-    if (e.type === 'pointerup' && distance > DISMISS_DISTANCE_PX) onClose();
-  };
-
-  return (
-    <div
-      className={styles.handle}
-      aria-hidden="true"
-      onPointerDown={(e) => {
-        startY.current = e.clientY;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={drag}
-      onPointerUp={release}
-      onPointerCancel={release}
-    />
-  );
 }
 
 export interface SheetProps {
@@ -97,6 +65,7 @@ export function Sheet({
   const layerRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
+  const pulled = usePullAway(onClose);
   const isDialog = variant === 'dialog';
   useVisualViewport(layerRef, open);
 
@@ -140,12 +109,13 @@ export function Sheet({
     >
       <button type="button" className={styles.scrim} tabIndex={-1} aria-label="Close panel" onClick={onClose} />
       <section
+        ref={pulled}
         role="dialog"
         aria-modal={isDialog || undefined}
         aria-labelledby={titleId}
         className={`${styles.panel} ${tall ? styles.tall : ''}`}
       >
-        <SheetHandle onClose={onClose} />
+        <div className={styles.handle} aria-hidden="true" />
         <header className={styles.header}>
           <h2 id={titleId} ref={headingRef} tabIndex={-1} className={styles.title}>
             {title}

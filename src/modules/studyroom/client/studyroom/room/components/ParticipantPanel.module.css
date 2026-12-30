@@ -33,7 +33,23 @@
   font-size: 15px;
 }
 
-.name span {
+.who {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.who:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.name > span:first-child,
+.who {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

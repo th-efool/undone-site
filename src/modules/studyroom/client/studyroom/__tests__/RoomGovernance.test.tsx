@@ -171,6 +171,11 @@ describe('Phase 5: Roles, Governance & Sharing UI', () => {
       await act(async () => {
         fireEvent.click(kickBtn);
       });
+      // Nobody is sent out by a slip of the finger.
+      expect(fetchMock).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      });
 
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/studyroom/dev-room/participants/peer-2/remove',

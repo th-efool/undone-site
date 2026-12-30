@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { sparks } from '@undone/notes-board/feel';
+import { squash } from '@/src/client/feel/bursts';
 import { Pause, Play, RotateCcw, Settings, SkipForward, Users } from 'lucide-react';
 import type { PomodoroPhase } from '../../types';
 import type { UsePomodoroReturn } from '../../hooks/usePomodoro';
 import type { RoomRoundReturn } from '../../hooks/useRoomRound';
 import { formatClock } from '../../utils/formatTime';
+import { SETTING_LIMITS } from '../../utils/pomodoroReducer';
 import ui from '../../components/ui.module.css';
+import { TimerRing } from './TimerRing';
 import { TimerSettingsPanel } from './TimerSettingsPanel';
 import { Widget } from './Widget';
 import frame from './Widget.module.css';
@@ -18,11 +22,13 @@ export const PHASES: readonly { id: PomodoroPhase; label: string }[] = [
   { id: 'longBreak', label: 'Long break' },
 ];
 const DAILY_ROUNDS = 8;
-const RING = 2 * Math.PI * 70;
+const MINUTES = { focus: 'focusMinutes', shortBreak: 'shortBreakMinutes', longBreak: 'longBreakMinutes' } as const;
 
 export interface TimerWidgetProps {
   pomodoro: UsePomodoroReturn;
   round: RoomRoundReturn;
+  /** What I am on. */
+  task?: string;
   /** Rounds finished today. */
   today: number;
   open: boolean;
@@ -30,7 +36,7 @@ export interface TimerWidgetProps {
 }
 
 /** One clock. It follows the room's round until somebody starts, pauses or skips on their own. */
-export function TimerWidget({ pomodoro, round, today, open, onClose }: TimerWidgetProps) {
+export function TimerWidget({ pomodoro, round, task, today, open, onClose }: TimerWidgetProps) {
   const { state } = pomodoro;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const seconds = Math.ceil(state.remainingMs / 1000);
@@ -40,10 +46,25 @@ export function TimerWidget({ pomodoro, round, today, open, onClose }: TimerWidg
   const isRunning = state.status === 'running';
   const phase = PHASES.find(({ id }) => id === state.phase)!.label;
 
+  const setting = MINUTES[state.phase];
+  const body = useRef<HTMLDivElement>(null);
+  const finished = useRef(state.completionSeq);
+  // A finished round is worth a few sparks, also when the clock is put away.
+  useEffect(() => {
+    if (state.completionSeq === finished.current) return;
+    finished.current = state.completionSeq;
+    const box = body.current?.offsetParent ? body.current : document.querySelector('[data-dock-for="timer"]');
+    if (!box || state.lastCompletedPhase !== 'focus') return;
+    squash(box);
+    const { left: x, top: y, width, height } = box.getBoundingClientRect();
+    for (const [across, wait] of [[0.5, 0], [0.2, 140], [0.8, 260]]) setTimeout(() => sparks(x + width * across, y + height * 0.4, ['#ffb877', '#ffe0b8', '#8fd6b0', '#fff']), wait);
+  }, [state.completionSeq, state.lastCompletedPhase]);
+
   const verb = isRunning ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start';
 
   return (
     <Widget
+      id="timer"
       title="Pomodoro"
       open={open}
       onClose={onClose}
@@ -65,14 +86,20 @@ export function TimerWidget({ pomodoro, round, today, open, onClose }: TimerWidg
             ))}
           </div>
 
-          <div className={styles.ring} data-phase={state.phase} data-status={state.status}>
-            <svg viewBox="0 0 156 156" aria-hidden="true">
-              <circle cx="78" cy="78" r="70" />
-              <circle cx="78" cy="78" r="70" strokeDasharray={RING} strokeDashoffset={RING * (1 - left)} />
-            </svg>
-            <span role="timer" aria-live="off">{formatClock(seconds)}</span>
-            <small>{state.status === 'paused' ? 'Paused' : phase}</small>
+          <div ref={body}>
+            <TimerRing
+              phase={state.phase} status={state.status} left={left} minutes={state.settings[setting]} max={SETTING_LIMITS[setting].max}
+              onMinutes={state.status === 'idle' ? (minutes) => pomodoro.updateSettings({ [setting]: minutes }) : undefined}
+            >
+              {(turned) => (
+                <>
+                  <span role="timer" aria-live="off">{formatClock(turned === null ? seconds : turned * 60)}</span>
+                  <small>{state.status === 'paused' ? 'Paused' : phase}</small>
+                </>
+              )}
+            </TimerRing>
           </div>
+          {task && state.phase === 'focus' && <p className={styles.on} title={task}>{task}</p>}
 
           <div className={styles.controls}>
             <button type="button" className={styles.main} onClick={round.toggle} aria-label={`${verb} timer`}>

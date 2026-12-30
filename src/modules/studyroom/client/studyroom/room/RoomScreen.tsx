@@ -195,6 +195,16 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
     }
   };
 
+  const rename = async (title: string) => {
+    try {
+      const res = await fetch(`/api/studyroom/${encodeURIComponent(roomKey)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedRevision: roomInfo?.revision, title }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+    } catch (err: unknown) {
+      notify((err instanceof Error && err.message) || 'The name could not be changed. Try again.');
+    }
+    await refreshBootstrap();
+  };
+
   const handOverAndLeave = async (successorUserId: string | null) => {
     await studyRoomRepository.stepDownAsOwner(roomKey, { successorUserId, leaving: true });
     leaveRoom(true);
@@ -353,6 +363,10 @@ export function RoomScreen({ roomSlug, viewAsOverride }: RoomScreenProps) {
         onGiveUpRole={capabilities?.canGiveUpRole ? () => void answer(myRole, 'DELETE', 'You gave your role back.') : undefined}
         onLeave={requestLeave}
         onManage={canEditRoom && !openRoom ? () => setSettingsOpen(true) : undefined}
+        onRename={canEditRoom && !openRoom ? (title) => void rename(title) : undefined}
+        guest={isGuest}
+        // Friends without the cohort, or without the invitation of a private room, could not come in.
+        bring={progress && roomInfo && !isPrivate && !roomInfo.cohortId ? { me: viewer.userId, title: roomInfo.title, url: `${window.location.origin}/studyroom/${roomInfo.slug}` } : undefined}
         onInvite={isPrivate ? undefined : () => void copyRoomLink(roomInfo?.slug || roomSlug, cohortTitle, notify)}
         invitePanel={isPrivate && capabilities?.canManageInvites && <RoomInvitePanel roomSlug={roomKey} />}
         onNotify={notify}
