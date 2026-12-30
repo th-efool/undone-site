@@ -1,0 +1,6 @@
+.feat { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 14px; background: #fff; font-size: 16px; font-weight: 800; }
+.feat:has(strong) { gap: 9px; padding-right: 7px; }
+.feat strong { display: grid; min-width: 30px; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 99px; background: #08143d; color: #fff; font-size: 14.5px; place-items: center; }
+.feat svg { width: 20px; height: 20px; color: #1f2a8f; }
+.feat [data-fire] { fill: #f08a24; color: #f08a24; }
+.words { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }

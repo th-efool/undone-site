@@ -6,6 +6,7 @@ import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSh
 import type { Today } from '../cards';
 import { EXTRA_PER_RESTORE, GOALS, MAX_RESTORES } from '../rules';
 import type { Act } from '../useSocial';
+import { Chips } from './Chips';
 import { PushOffer } from './PushOffer';
 import { Rescue } from './Rescue';
 import { Week } from './Week';
@@ -28,7 +29,7 @@ export function MySheet({ me, act, busy, rare, onRare, onClose }: { me: Today['m
     <PaperSheet title={lost ? `Your ${lost.streak} days are waiting` : streakTitle(me.streak)} onClose={onClose}>
       {lost && (
         <>
-          <p className={paper.lead}>You missed a day. {pieces(lost.piecesLeft)} today and it’s as if you never did.</p>
+          <Chips chips={[{ icon: 'play', figure: String(lost.piecesLeft), text: `piece${lost.piecesLeft === 1 ? '' : 's'} today saves them` }]} />
           <div className={styles.buttons}>
             <Link href="/play" className={paper.main}>Start now</Link>
             {(lost.covered || lost.gems) && <button type="button" className={paper.plain} disabled={busy} onClick={lost.covered ? rescue : () => setRescuing(true)}>I can’t today</button>}
@@ -37,10 +38,7 @@ export function MySheet({ me, act, busy, rare, onRare, onClose }: { me: Today['m
       )}
       <Week week={me.week} />
       {!lost && (
-        <p className={paper.quiet}>
-          {me.restores > 0 ? `${me.restores === 1 ? 'One missed day is' : `${me.restores} missed days are`} covered.` : 'Life happens. You can cover a missed day in advance.'}
-          {me.restores < MAX_RESTORES && ` ${pieces(EXTRA_PER_RESTORE - me.extra)} past your goal cover${EXTRA_PER_RESTORE - me.extra === 1 ? 's' : ''} ${me.restores ? 'one more' : 'one'}.`}
-        </p>
+        <Chips chips={[{ icon: 'shield', figure: String(me.restores), text: `missed day${me.restores === 1 ? '' : 's'} covered` }, ...(me.restores < MAX_RESTORES ? [{ icon: 'play' as const, figure: `+${EXTRA_PER_RESTORE - me.extra}`, text: `piece${EXTRA_PER_RESTORE - me.extra === 1 ? '' : 's'} over your goal cover${EXTRA_PER_RESTORE - me.extra === 1 ? 's' : ''} one more` }] : [])]} />
       )}
       <section>
         <h3 className={styles.small}>A day counts after</h3>

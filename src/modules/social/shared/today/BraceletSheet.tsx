@@ -13,7 +13,7 @@ import { pageOf } from '../people-ui/api';
 import styles from './Sheets.module.css';
 
 export interface Side { name: string; look: Look; rank?: Rank | null; in: boolean; room?: unknown; excuse?: string | null }
-const KINDS: [BeadKind, string][] = [['dot', 'you both did your day'], ['flower', 'and one gave a high five'], ['star', 'you studied side by side'], ['heart', 'you kept a promise']];
+const KINDS: [BeadKind, string][] = [['dot', 'Both did the day'], ['flower', 'High five'], ['star', 'Side by side'], ['heart', 'Promise kept']];
 const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const wasThat = ({ kind, by }: Bead, name: string) => ({ dot: 'You both did your day.', flower: by === 'me' ? `You gave ${name} a high five.` : `${name} gave you a high five.`, star: 'You studied side by side.', heart: 'You kept a promise.' })[kind];
 export const halfOf = (me: { in: boolean }, them: { in: boolean }) => (me.in === them.in ? null : me.in ? 'me' as const : 'them' as const);
@@ -30,10 +30,7 @@ export function BraceletSheet({ friend, me, them, bracelet, onWord, onMessage, o
   const half = halfOf(me, them);
   const left = beadsLeft(bracelet);
   const say = bead ? <><b>{dayName(bead.day)}.</b> {wasThat(bead, friend.name)}</>
-    : left <= 0 ? 'It’s full. The next one begins tomorrow.'
-      : half === 'me' ? `Today’s bead is half yours. ${friend.name} still has to do theirs.`
-        : half === 'them' ? `${friend.name} did their half of today’s bead. Yours is missing.`
-          : beads.length ? `${beads.length} ${beads.length === 1 ? 'bead' : 'beads'}. ${left} more and it’s finished.` : 'The first bead comes on the first day you both do.';
+    : <><strong>{beads.length}<i> of {BEADS}</i></strong>{left <= 0 ? 'Finished. A new one starts tomorrow.' : half === 'me' ? `${friend.name}’s half is missing today` : half === 'them' ? 'Your half is missing today' : null}</>;
   const keep = () => { if (word !== bracelet.word) onWord?.(word); };
   return (
     <PaperSheet title={`You and ${friend.name}`} onClose={() => { keep(); onClose(); }}>
@@ -52,7 +49,7 @@ export function BraceletSheet({ friend, me, them, bracelet, onWord, onMessage, o
       {finished > 0 && (
         <div className={styles.old}><b>{finished} finished</b>{closed.map((kinds, index) => <Bracelet key={index} beads={kinds.map((kind) => ({ kind }))} word="" mine={me.look.color} theirs={them.look.color} size={56} />)}</div>
       )}
-      {them.rank && <p className={styles.rank}>{friend.name} is at grade {numeral(them.rank.grade)}: {gradeName(them.rank.grade)}.</p>}
+      {them.rank && <p className={styles.rank}><b>{numeral(them.rank.grade)}</b>{gradeName(them.rank.grade)}</p>}
       <div className={styles.does}>
         {onMessage && <button type="button" className={paper.soft} onClick={onMessage}>Message</button>}
         <Link href={pageOf(friend)} className={paper.soft}>See their page</Link>

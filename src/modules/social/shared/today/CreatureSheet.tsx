@@ -34,7 +34,7 @@ export function CreatureSheet({ look: saved, wears, frames, fresh, busy, onSave,
           <button key={wear} type="button" data-far aria-label={`${WEAR_NAMES[wear]}, not yours yet. ${howToGet(wear)}`} aria-describedby="how-to-get" onClick={() => setFar(wear)}><Creature look={{ ...look, wear }} /><small>{WEAR_NAMES[wear]}</small></button>
         )))}
       </div>
-      <p id="how-to-get" className={paper.quiet} role="status">{far ? `${WEAR_NAMES[far]}: ${howToGet(far).replace(/^./, (first) => first.toLowerCase())}.` : 'Grades and good days with friends bring more to wear.'}</p>
+      <p id="how-to-get" className={paper.quiet} role="status">{far ? `${WEAR_NAMES[far]}: ${howToGet(far).replace(/^./, (first) => first.toLowerCase())}.` : null}</p>
       {frames && (
         <div className={styles.frames} role="group" aria-label="Your frame">
           {([1, 2, 3, 4, 5, 6, 7] as const).map((grade) => <button key={grade} type="button" aria-label={`Frame of grade ${grade}`} aria-pressed={(look.frame ?? 7) === grade} onClick={() => setLook({ ...look, frame: grade === 7 ? undefined : grade })}><Frame look={{ ...look, frame: undefined }} rank={{ grade: grade as Grade, berries: 0 }} /></button>)}

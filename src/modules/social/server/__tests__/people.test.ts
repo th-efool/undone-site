@@ -605,7 +605,7 @@ describe('XP and grades', () => {
     await prisma.socialEvent.create({ data: { userId: 'sam', kind: 'GRADE', key: 'GRADE:4', data: { grade: 4 } } });
     expect([(await profile.loadProfile('maya', 'sam'))!, (await loadToday('maya')).friends[0]].map(({ rank }) => rank?.grade)).toEqual([4, 4]);
     expect((await profile.loadProfile('maya', 'sam'))!.xp).toBeNull();
-    expect((await loadFeed('maya')).items[0]).toMatchObject({ words: ['reached grade IV, Good company'], what: [{ kind: 'GRADE', n: 4 }] });
+    expect((await loadFeed('maya')).items[0]).toMatchObject({ words: ['Grade IV'], what: [{ kind: 'GRADE', n: 4 }] });
     await profile.saveMySettings('sam', { privacy: { badges: 'me' } });
     expect([(await profile.loadProfile('maya', 'sam'))!, (await loadToday('maya')).friends[0]].map(({ rank }) => rank)).toEqual([null, null]);
     expect((await loadFeed('maya')).items).toEqual([]);
@@ -645,7 +645,7 @@ describe('the feed', () => {
       ...Array.from({ length: 14 }, (_, index) => ({ userId: 'sam', kind: 'STREAK', data: { days: index + 2 }, createdAt: ago((index + 1) * 24) })),
     ].map((event, index) => ({ ...event, key: String(index) })) });
     const first = await loadFeed('maya');
-    expect(first.items[0]).toMatchObject({ person: { id: 'sam' }, words: ['made it to 30 days in a row', 'finished a whole course'], cheer: 'yes' });
+    expect(first.items[0]).toMatchObject({ person: { id: 'sam' }, words: ['30 days in a row', 'Finished a course'], cheer: 'yes' });
     expect(JSON.stringify(first)).not.toMatch(/SECRET|kai|lena/);
     const second = await loadFeed('maya', first.next!);
     expect([first.items.length, second.items.length, second.next]).toEqual([12, 3, null]);

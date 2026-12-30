@@ -3,7 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { badgeOf } from '@/src/modules/social/shared/badges';
 import type { Feed, FeedItem } from '@/src/modules/social/shared/cards';
-import { gradeName, numeral, type Grade } from '@/src/modules/social/shared/grades';
+import { numeral, type Grade } from '@/src/modules/social/shared/grades';
 import { readLook } from '@/src/modules/social/shared/look';
 import { maySee, readPrivacy } from '@/src/modules/social/shared/people';
 import { dayIn } from '@/src/modules/social/shared/rules';
@@ -26,13 +26,13 @@ export const isBig = (kind: string, data: unknown) => (sizeOf(data) ?? 0) >= (BI
 export function feedWords(kind: string, data: unknown): string | null {
   const { days, minutes, grade } = (data ?? {}) as { days?: number; minutes?: number; grade?: Grade };
   switch (kind) {
-    case 'STREAK': return days ? `made it to ${days} days in a row` : null;
-    case 'WON_BACK': return days ? `won ${days} days back` : null;
-    case 'BIG_DAY': return minutes ? `studied for ${minutes >= 90 ? `${Math.round(minutes / 6) / 10} hours` : `${minutes} minutes`} in one day` : 'had a huge day';
-    case 'FINISHED': return 'finished a whole course';
-    case 'PLEDGE': return 'kept a promise with a friend';
-    case 'BRACELET': return 'finished a bracelet with a friend';
-    case 'GRADE': return grade ? `reached grade ${numeral(grade)}, ${gradeName(grade)}` : null;
+    case 'STREAK': return days ? `${days} days in a row` : null;
+    case 'WON_BACK': return days ? `Won ${days} days back` : null;
+    case 'BIG_DAY': return minutes ? `${minutes >= 90 ? `${Math.round(minutes / 6) / 10} hours` : `${minutes} minutes`} in a day` : 'A huge day';
+    case 'FINISHED': return 'Finished a course';
+    case 'PLEDGE': return 'Kept a promise';
+    case 'BRACELET': return 'Finished a bracelet';
+    case 'GRADE': return grade ? `Grade ${numeral(grade)}` : null;
     default: return null;
   }
 }
@@ -59,7 +59,7 @@ export async function loadFeed(userId: string, before?: string): Promise<Feed> {
   ]);
   const moments = [
     ...events.flatMap(({ userId: id, kind, data, createdAt }) => { const words = feedWords(kind, data as Prisma.JsonValue); return words ? [{ id, words, what: { kind, ...(sizeOf(data) !== undefined && { n: sizeOf(data) }) }, at: createdAt }] : []; }),
-    ...badges.flatMap(({ userId: id, key, earnedAt }) => { const badge = badgeOf(key); return badge ? [{ id, words: `got the badge “${badge.name}”`, what: { kind: 'BADGE' }, at: earnedAt }] : []; }),
+    ...badges.flatMap(({ userId: id, key, earnedAt }) => { const badge = badgeOf(key); return badge ? [{ id, words: `Badge: ${badge.name}`, what: { kind: 'BADGE' }, at: earnedAt }] : []; }),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
   // Neither list may end in the middle: beyond the older end of a full one something could be missing.
   const ends = [events.length === READ ? events.at(-1)!.createdAt : null, badges.length === READ ? badges.at(-1)!.earnedAt : null].filter((end) => end !== null);

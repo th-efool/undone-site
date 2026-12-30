@@ -38,14 +38,17 @@
 
 .big { position: relative; display: grid; justify-self: center; place-items: center; }
 .two { --u: 0.86px; position: absolute; display: flex; align-items: flex-end; pointer-events: none; }
-.say { min-height: 44px; font-size: 16px; text-align: center; }
+.say { display: grid; min-height: 68px; font-size: 16px; text-align: center; align-content: start; justify-items: center; }
+.say strong { font-size: 32px; font-weight: 800; line-height: 1.15; }
+.say i { color: #4f567a; font-size: 18px; font-style: normal; font-weight: 600; }
 .word { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .word label { font-weight: 700; }
 .word input { width: 138px; height: 44px; border: 0; border-radius: 14px; background: #fff; color: inherit; font-weight: 800 !important; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
 .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; padding: 0; color: #4f567a; font-size: 14px; list-style: none; }
 .key li { display: flex; align-items: center; gap: 6px; }
 .old { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 14.5px; }
-.rank { color: #5a6079 !important; font-size: 15px; text-align: center; }
+.rank { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.rank b { display: grid; min-width: 28px; height: 28px; box-sizing: border-box; padding: 0 7px; border-radius: 99px; background: #08143d; color: #fff; font-size: 13.5px; place-items: center; }
 .does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 @keyframes pop { from { transform: scale(0.86, 1.1); } }

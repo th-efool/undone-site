@@ -1,0 +1,8 @@
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chips li { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 6px 15px 6px 12px; border-radius: 14px; background: #fff; color: #08143d; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.chips svg { flex: none; width: 19px; height: 19px; color: #1f2a8f; }
+.chips[data-tiles] { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+.chips[data-tiles] li { flex-direction: column; justify-content: center; gap: 7px; padding: 13px 6px; border-radius: 18px; text-align: center; }
+.chips[data-tiles] svg { width: 24px; height: 24px; }
+.chips[data-tiles] b { display: block; font-size: 21px; line-height: 1.15; }
+.chips b { font-size: 18px; font-weight: 800; }
