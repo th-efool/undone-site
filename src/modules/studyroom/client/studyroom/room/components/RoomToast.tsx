@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { flickOff } from '../../utils/flickOff';
 import styles from './RoomToast.module.css';
 
 export interface RoomToastMessage {
@@ -37,7 +38,7 @@ export function RoomToast({ message, onDismiss }: RoomToastProps) {
       role="status"
       aria-live="polite"
     >
-      <div className={styles.toast}>
+      <div key={messageId} className={styles.toast} onPointerDown={(event) => flickOff(event, onDismiss)}>
         <span>{message.text}</span>
         <button
           type="button"

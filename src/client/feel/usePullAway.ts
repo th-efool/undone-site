@@ -15,14 +15,14 @@ function taken(from: Element, sheet: Element) {
 
 /**
  * On phones, what came up from the bottom can be pulled back down: slowly past a third, or with a flick.
- * `stay`: something is typed in it, so it gives a little and comes back. Returns a ref for it.
+ * `stay`: something is typed in it, so it gives a little and comes back. `shade: false`: there is none before it. Returns a ref for it.
  */
-export function usePullAway(onClose: () => void, { stay = false }: { stay?: boolean } = {}) {
+export function usePullAway(onClose: () => void, { stay = false, shade: shaded = true }: { stay?: boolean; shade?: boolean } = {}) {
   const now = useRef({ onClose, stay });
   useEffect(() => { now.current = { onClose, stay }; });
   return useCallback((sheet: HTMLElement | null) => {
     if (!sheet) return;
-    const shade = sheet.previousElementSibling as HTMLElement | null;
+    const shade = shaded ? (sheet.previousElementSibling as HTMLElement | null) : null;
     let start: { x: number; y: number } | null = null;
     let [on, by] = [false, 0];
     let speed = pace();
@@ -63,7 +63,9 @@ export function usePullAway(onClose: () => void, { stay = false }: { stay?: bool
         const { onClose: close } = now.current;
         if (still() || !sheet.animate) return close();
         if (shade) shade.style.opacity = '0';
-        sheet.animate([{ transform: `translateY(${was}px)` }, { transform: `translateY(${sheet.offsetHeight + 20}px)` }], { duration: 170, easing: SETTLE, fill: 'forwards' }).onfinish = close;
+        const flight = sheet.animate([{ transform: `translateY(${was}px)` }, { transform: `translateY(${sheet.offsetHeight + 20}px)` }], { duration: 170, easing: SETTLE, fill: 'forwards' });
+        // One that is only hidden has to stand in its place when it opens again.
+        flight.onfinish = () => { close(); setTimeout(() => { flight.cancel(); put(0); }, 80); };
         return;
       }
       put(0);
@@ -79,5 +81,5 @@ export function usePullAway(onClose: () => void, { stay = false }: { stay?: bool
       sheet.removeEventListener('touchend', end);
       sheet.removeEventListener('touchcancel', end);
     };
-  }, []);
+  }, [shaded]);
 }

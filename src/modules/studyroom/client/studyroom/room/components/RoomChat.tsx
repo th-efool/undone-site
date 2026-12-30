@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, RefreshCw } from 'lucide-react';
+import { play, SPRING } from '@undone/notes-board/feel';
+import { bloom, hop, toss } from '@/src/client/feel/bursts';
 import type { Viewer } from '../../types';
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
 import { useRoomChat, type OptimisticChatMessage } from '../../hooks/useRoomChat';
@@ -11,6 +13,8 @@ import frame from './Widget.module.css';
 import styles from './RoomChat.module.css';
 
 const SAME_THOUGHT_MS = 5 * 60_000;
+/** A message that is one gesture: a wave, a heart. */
+const GESTURE = /^\p{Extended_Pictographic}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]*$/u;
 
 export interface RoomChatProps {
   open: boolean;
@@ -42,6 +46,8 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
 
   const messages = hiddenUserIds?.length ? written.filter(({ authorId }) => !hiddenUserIds.includes(authorId)) : written;
 
+  const waveRef = useRef<HTMLButtonElement>(null);
+  const lastSent = useRef(-1000);
   const feedRef = useRef<HTMLDivElement>(null);
   const pinnedToEnd = useRef(true);
   const latest = messages[messages.length - 1];
@@ -56,6 +62,29 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
     if (feed && (pinnedToEnd.current || latestIsMine)) feed.scrollTop = feed.scrollHeight;
     onLatestMessage?.(latestId, latestAt, latestIsMine);
   }, [onLatestMessage, latestId, latestAt, latestIsMine]);
+
+  // What just came in slides up. A single wave is seen by everybody who is here, also with the chat closed.
+  const [cameIn] = useState(() => new Date().toISOString());
+  const seen = useRef<string | null>(null);
+  const text = latest?.content.trim() ?? '';
+  const author = latest?.authorId;
+  const pending = latest?.deliveryStatus === 'pending';
+  useEffect(() => {
+    if (!latestId || !latestAt || latestAt < cameIn || seen.current === latestAt) return;
+    // My own arrives a second time, once it is saved.
+    if (latestIsMine && !pending) return;
+    seen.current = latestAt;
+    const line = feedRef.current?.lastElementChild;
+    play(line, [{ translate: '0 26px', opacity: 0 }, { translate: '0 0', opacity: 1 }], 340, SPRING);
+    if (!GESTURE.test(text)) return;
+    const face = [...document.querySelectorAll<HTMLElement>('[data-face]')].find((one) => one.dataset.face === author) ?? document.querySelector('[data-dock-for="people"]');
+    if (!face) return;
+    const { left, top, width, height } = face.getBoundingClientRect();
+    const at = { x: left + width / 2, y: top + height / 2 };
+    const greet = () => { hop(face); bloom(text, at.x, Math.max(at.y, 120)); };
+    const from = waveRef.current?.offsetParent ? waveRef.current.getBoundingClientRect() : null;
+    if (latestIsMine && from) toss(text, from, at, greet); else greet();
+  }, [latestId, latestAt, latestIsMine, pending, cameIn, text, author]);
 
   // Without a live connection nothing arrives by itself, so opening the chat always catches up.
   useEffect(() => {
@@ -77,10 +106,14 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
     if (!text.trim()) return;
     void sendMessage(text.trim());
     setDraft('');
+    lastSent.current = performance.now();
   };
+  // The wave stands where the arrow was: a second press on that is no wave.
+  const wave = () => { if (performance.now() - lastSent.current > 700) send('👋'); };
 
   return (
     <Widget
+      id="chat"
       title="Chat"
       open={open}
       onClose={onClose}
@@ -115,9 +148,11 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
             onChange={(e) => setDraft(e.target.value)}
             autoComplete="off"
           />
-          <button type="submit" aria-label="Send message" disabled={!draft.trim()}>
-            <ArrowUp size={20} strokeWidth={2} aria-hidden="true" />
-          </button>
+          {draft.trim() || messages.length === 0 ? (
+            <button type="submit" aria-label="Send message" disabled={!draft.trim()}><ArrowUp size={20} strokeWidth={2} aria-hidden="true" /></button>
+          ) : (
+            <button ref={waveRef} type="button" className={styles.wave} aria-label="Wave to the room" title="Wave to the room" onClick={wave}><span aria-hidden="true">👋</span></button>
+          )}
         </form>
       }
     >
@@ -163,7 +198,7 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
                     </p>
                   </>
                 )}
-                <p className={styles.body} data-pending={message.deliveryStatus === 'pending' || undefined}>
+                <p className={styles.body} data-gesture={GESTURE.test(message.content.trim()) || undefined} data-pending={message.deliveryStatus === 'pending' || undefined}>
                   {message.content}
                 </p>
                 {message.reactions && message.reactions.length > 0 && (

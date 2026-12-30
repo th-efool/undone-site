@@ -1,3 +1,8 @@
+.pages {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
 .month {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -51,6 +56,12 @@
   background: currentColor;
 }
 
+.plan.plan[aria-hidden='true'] {
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #2a2b34;
+}
+
 .planned {
   display: flex;
   flex-direction: column;
@@ -60,14 +71,17 @@
   list-style: none;
 }
 
-.planned li {
+.plan {
   display: flex;
   align-items: center;
+  color: #f6f5f2;
+  font-size: 14px;
+  list-style: none;
   gap: 8px;
   min-height: 34px;
 }
 
-.planned label {
+.plan label {
   display: flex;
   flex: 1;
   align-items: center;
@@ -77,7 +91,7 @@
   cursor: pointer;
 }
 
-.planned input {
+.plan input {
   flex: none;
   width: 17px;
   height: 17px;
@@ -85,11 +99,11 @@
   accent-color: var(--accent);
 }
 
-.planned input:checked + span {
+.plan input:checked + span {
   opacity: 0.5;
   text-decoration: line-through;
 }
 
-.planned small {
+.plan small {
   color: rgba(246, 245, 242, 0.55);
 }

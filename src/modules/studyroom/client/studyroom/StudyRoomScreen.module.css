@@ -63,18 +63,20 @@
 }
 
 /* Clouds drift behind the islands. */
-.open::before, .open::after {
-  content: '';
+.open > .cloud {
   position: absolute;
   z-index: -2;
+  top: -70px;
+  left: 9%;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
   width: 230px;
   height: 120px;
   background: url('/images/explore/world/o-cloud1.webp') center / contain no-repeat;
   animation: drift 26s ease-in-out infinite alternate;
 }
 
-.open::before { top: -70px; left: 9%; }
-.open::after { top: -30px; right: 6%; width: 170px; background-image: url('/images/explore/world/o-cloud2.webp'); animation-duration: 34s; }
+.open > .small { top: -30px; right: 6%; left: auto; width: 170px; background-image: url('/images/explore/world/o-cloud2.webp'); animation-duration: 34s; }
 @keyframes drift { to { transform: translateX(46px); } }
 
 .night { position: relative; flex: 1; padding: 104px max(40px, calc(50% - 600px)) 90px; background: #08143d; color: #fbf7f0; }
@@ -152,8 +154,9 @@
   .title { font-size: 42px; }
   .start { height: 48px; margin-top: 30px; }
   .open { flex-direction: column; align-items: stretch; gap: 0; padding: 26px 16px 60px; }
-  .open::before { display: none; }
-  .open::after { top: -118px; right: -60px; width: 130px; }
+  .open > .cloud { display: none; }
+  .open > .small { top: -118px; right: -60px; display: block; width: 130px; }
+  .windows { min-height: 45vh; margin: 0 -16px; padding: 0 16px; overflow-x: clip; touch-action: pan-y pinch-zoom; }
   .night { padding: 84px 16px 60px; }
   .browse { gap: 6px; margin: 22px 0 32px; }
   .searchToggle { width: 44px; height: 44px; }
@@ -165,5 +168,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .open::before, .open::after { animation: none; }
+  .open > .cloud { animation: none; }
 }

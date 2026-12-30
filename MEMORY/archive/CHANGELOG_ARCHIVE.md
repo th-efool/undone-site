@@ -107,3 +107,5 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-27: Hero: the tired scene is new art, a moonlit window over a sleeping town, its button picture blue instead of teal; the invented participant counts are gone from the cohort cards under it.
 - 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
+- 2026-12-28: The player's camera, pen, mic and bookmark save into Notes, one notebook per cohort, and organise themselves by the notebook's settings (`src/modules/notes/shared/capture`). Videos opened at a given second no longer jump back to it.
+- 2026-12-28: Capture menus redesigned: named sort presets (`looks.ts`) with live sliding preview in `CaptureSettingsDialog`, timeline `CaptureTray` + phone sheet, 44px rail with count badge & keycap hints, Notes menu hints, reordered phone `ToolsSheet`, and 2-col `ShortcutsDialog`.

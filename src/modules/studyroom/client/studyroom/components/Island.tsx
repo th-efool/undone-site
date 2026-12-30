@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { roundAt, type OpenRoom, type OpenRoomNow, type Round } from '@/src/modules/studyroom/shared/studyroom/openRooms';
+import { noDrag, tug } from '../utils/tug';
 import { ParticipantAvatar } from './ParticipantAvatar';
 import styles from './Island.module.css';
 
@@ -39,13 +40,14 @@ function RoundClock({ round, now }: { round: Round; now: number }) {
 export function Island({ room, people, now }: { room: OpenRoom; people?: OpenRoomNow; now: number }) {
   // The hands follow the clock of whoever looks, which the server cannot know, and need the face behind them.
   const [drawn, setDrawn] = useState(false);
+  const place = useRef<HTMLSpanElement>(null);
   const { w, h, clock: [x, y, size] } = ART[room.slug];
   const round = roundAt(room, now);
   const minutes = Math.max(1, Math.ceil((round.endsAt - now) / 60_000));
   const inside = people?.here ?? 0;
   return (
-    <Link href={`/studyroom/${room.slug}`} prefetch={false} className={styles.island} style={{ '--w': w / h } as React.CSSProperties} data-lit={inside > 0 || undefined} data-testid={`open-room-${room.slug}`}>
-      <span className={styles.art}>
+    <Link href={`/studyroom/${room.slug}`} prefetch={false} onPointerDown={(event) => tug(event, place.current)} onDragStart={noDrag} className={styles.island} style={{ '--w': w / h } as React.CSSProperties} data-lit={inside > 0 || undefined} data-testid={`open-room-${room.slug}`}>
+      <span ref={place} className={styles.art}>
         <Image src={`/images/studyrooms/islands/${room.slug}.webp`} alt="" width={w} height={h} priority sizes="(max-width: 768px) 56vw, 380px" onLoad={() => setDrawn(true)} />
         {drawn && <span className={styles.face} style={{ left: `${x}%`, top: `${y}%`, width: `${size}%` }}><RoundClock round={round} now={now} /></span>}
       </span>
