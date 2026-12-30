@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowRight, Check, Loader2, RotateCcw } from 'lucide-react';
+import { play, sparks, SPRING } from '@undone/notes-board/feel';
 import { triggerHaptic } from '@/src/client/utils/haptics';
 import styles from './PrimaryAction.module.css';
 
@@ -30,7 +31,15 @@ export const PrimaryAction = React.memo(function PrimaryAction({ status, hasNext
       className={styles.primary}
       disabled={status === 'pending'}
       aria-busy={status === 'pending' || undefined}
-      onClick={() => { triggerHaptic('success'); onPress(); }}
+      onClick={(event) => {
+        triggerHaptic('success');
+        play(event.currentTarget, [{ transform: 'scale(0.92)' }, { transform: 'none' }], 380, SPRING);
+        if (status === 'ready') {
+          const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+          sparks(left + width / 2, top + height / 2, ['#ffffff', '#7a5cff', '#ffd477', '#ff8a5c']);
+        }
+        onPress();
+      }}
     >
       <Icon size={20} strokeWidth={2.2} className={status === 'pending' ? styles.spin : undefined} aria-hidden="true" />
       {label}

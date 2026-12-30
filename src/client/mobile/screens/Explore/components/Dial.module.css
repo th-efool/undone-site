@@ -1,0 +1,93 @@
+.dial {
+  --d: 800px;
+  position: relative;
+  flex: 1 1 190px;
+  min-height: 178px;
+  margin: 0 -18px;
+  /* Landmarks may stand taller than the strip, nothing may stick out below. */
+  clip-path: inset(-120px 0 0);
+}
+
+.name {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  margin: 0;
+  color: #08143d;
+  font: 600 30px/36px var(--font-playfair-display), Georgia, serif;
+  letter-spacing: -0.015em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.name strong { display: inline-block; font-weight: 600; animation: turn 220ms cubic-bezier(0.3, 1.45, 0.5, 1); }
+
+.ground {
+  position: absolute;
+  inset: 36px 0 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.world {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  width: var(--d);
+  height: var(--d);
+  margin-left: calc(var(--d) / -2);
+  will-change: transform;
+}
+
+.disc { position: absolute; inset: 0; width: 100%; height: 100%; }
+.place { position: absolute; top: 50%; left: 50%; width: 0; height: 0; }
+
+.place button {
+  position: absolute;
+  bottom: calc(var(--d) * 0.4662 - 11px);
+  left: -44px;
+  width: 88px;
+  height: 88px;
+  transform: scale(0.72);
+  transform-origin: 50% 100%;
+  transition: transform 260ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.place button[data-over] { transform: scale(1.08); }
+.place button[data-empty]:not([data-over]) { opacity: 0.5; }
+.place button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; border-radius: 12px; }
+.place img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+
+.surprise {
+  position: absolute;
+  z-index: 2;
+  bottom: 14px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  border-radius: 50%;
+  background: #ffd477;
+  box-shadow: 0 5px 16px rgb(8 20 61 / 22%);
+  color: #08143d;
+  transition: transform 200ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.surprise:active { transform: scale(0.86) rotate(-24deg); }
+.surprise:focus-visible { outline: 2px solid #08143d; outline-offset: 3px; }
+
+/* A low phone: off the world, beside the name. */
+@media (max-height: 740px) {
+  .surprise { top: -4px; right: 18px; bottom: auto; left: auto; width: 46px; height: 46px; margin: 0; }
+  .world { top: 72px; }
+  .place button { width: 74px; height: 74px; left: -37px; }
+}
+
+@keyframes turn { from { opacity: 0.3; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .name strong { animation: none; } .place button, .surprise { transition: none; } }

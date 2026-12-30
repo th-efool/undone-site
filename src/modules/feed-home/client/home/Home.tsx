@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar';
+import { useExperience } from '@/src/client/hooks/useExperience';
+import { HomeMobile } from '@/src/client/mobile/screens/Home/HomeMobile';
 import { UpcomingEvents } from '@/src/client/components/global/UpcomingEvents';
 import { useUserPreferences } from '@/src/shared/preferences/useUserPreferences';
 import { ActiveCohorts } from './components/ActiveCohorts/ActiveCohorts';
@@ -17,7 +19,7 @@ import type { ActiveCohort, CompletedCourse, HomeProgress, PausedCohort } from '
 import { getSubscribedCohorts } from './utils';
 import styles from './Home.module.css';
 
-/** One page for every screen size: phones get the same sections in the same order, stacked. */
+/** Computers get the page below, phones a screen of their own (`HomeMobile`) with the same data and settings. */
 export function Home(props: {
   activeCohorts?: ActiveCohort[];
   continueLater?: PausedCohort[];
@@ -25,6 +27,7 @@ export function Home(props: {
   progress?: HomeProgress;
   userName?: string;
 }) {
+  const experience = useExperience();
   const home = useHome(props);
   const { prefs, update } = useUserPreferences();
   const [customiseOpen, setCustomiseOpen] = useState(false);
@@ -42,6 +45,24 @@ export function Home(props: {
           scene: prefs.home.sceneStyle as SceneId,
         }
       : undefined;
+
+  const customise = customiseOpen && (
+    <HomeCustomiseSheet
+      initial={prefs.home}
+      userName={props.userName}
+      onSave={(nextHome) => void update({ home: nextHome })}
+      onClose={() => setCustomiseOpen(false)}
+    />
+  );
+
+  if (experience === 'mobile') {
+    return (
+      <>
+        <HomeMobile home={home} cohorts={cohorts} shows={prefs.home} look={pinnedLook} userName={props.userName} onCustomise={() => setCustomiseOpen(true)} />
+        {customise}
+      </>
+    );
+  }
 
   return (
     <div className={styles.home}>
@@ -77,14 +98,7 @@ export function Home(props: {
           {prefs.home.showStudyRooms && <HomeStudyRooms />}
         </aside>
       </div>
-      {customiseOpen && (
-        <HomeCustomiseSheet
-          initial={prefs.home}
-          userName={props.userName}
-          onSave={(nextHome) => void update({ home: nextHome })}
-          onClose={() => setCustomiseOpen(false)}
-        />
-      )}
+      {customise}
     </div>
   );
 }

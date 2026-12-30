@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Check, Play } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
 import type { CohortJourney, JourneySeason } from '../../models';
 import styles from './CohortJourneys.module.css';
@@ -53,14 +53,6 @@ export function CohortJourneys({ journeys }: { journeys: CohortJourney[] }) {
             <header>
               <Image src={journey.thumbnail} alt="" width={82} height={46} unoptimized />
               <h3><Link href={getCohortHref(journey.id)}>{journey.title}</Link></h3>
-              <Link
-                href={`/play?cohort=${encodeURIComponent(journey.id)}`}
-                className={styles.play}
-                aria-label={`Continue ${journey.title}`}
-                title="Continue"
-              >
-                <Play size={13} fill="currentColor" aria-hidden="true" />
-              </Link>
             </header>
             <ul className={styles.seasons}>
               {journey.seasons.map((season) => <Season key={season.label} season={season} />)}

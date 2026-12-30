@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, X } from 'lucide-react';
 import type { ExploreCatalog } from '@/src/modules/feed-home/shared/explore/contracts';
+import { useExperience } from '@/src/client/hooks/useExperience';
+import { ExploreMobile } from '@/src/client/mobile/screens/Explore/ExploreMobile';
 import { useExplore } from './hooks/useExplore';
 import { useNow } from './hooks/useNow';
 import { searchCohorts } from './lib/catalog';
@@ -19,7 +21,7 @@ import { Train } from './components/world/Train';
 import { World } from './components/world/World';
 import styles from './Explore.module.css';
 
-interface Ask { q: string; topic: string | null }
+export interface Ask { q: string; topic: string | null }
 const NOTHING: Ask = { q: '', topic: null };
 
 function readAsk(): Ask {
@@ -28,9 +30,10 @@ function readAsk(): Ask {
   return { q: params.get('q') ?? '', topic: topic && TOPIC_BY_ID.has(topic) ? topic : null };
 }
 
-/** `loading` is the route's loading state: the same page before any cohorts, without fetching. */
+/** Computers get the long map below, phones one screen of their own (`ExploreMobile`). `loading` is the route's loading state: the same page before any cohorts, without fetching. */
 export function Explore({ initial, loading = false }: { initial?: ExploreCatalog; loading?: boolean }) {
   const { cohorts, bites, isError, isPending, retry } = useExplore(initial, !loading);
+  const experience = useExperience();
   const now = useNow();
   const [ask, setAsk] = useState<Ask>(NOTHING);
   const asking = Boolean(ask.q.trim() || ask.topic);
@@ -56,6 +59,16 @@ export function Explore({ initial, loading = false }: { initial?: ExploreCatalog
   };
 
   const found = useMemo(() => (asking ? searchCohorts(cohorts, ask.q, ask.topic) : []), [asking, cohorts, ask]);
+  if (experience === 'mobile') {
+    const missing = cohorts.length === 0;
+    return (
+      <ExploreMobile
+        cohorts={cohorts} bites={bites} ask={ask} onAsk={change}
+        state={isError && missing ? 'error' : isPending || (loading && missing) ? 'loading' : 'ready'} onRetry={retry}
+      />
+    );
+  }
+
   const topicLabel = ask.topic ? TOPIC_BY_ID.get(ask.topic)?.label : undefined;
   const ready = cohorts.length > 0;
 

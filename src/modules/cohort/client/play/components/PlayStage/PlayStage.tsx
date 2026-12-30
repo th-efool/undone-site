@@ -22,9 +22,11 @@ interface PlayStageProps {
   playback: UsePlaybackResult;
   dragDeltaX?: number;
   isDragging?: boolean;
+  /** Px per ms at which the card was let go: a hard throw arrives sooner. */
+  throwSpeed?: number;
 }
 
-export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: PlayStageProps) {
+export function PlayStage({ playback, dragDeltaX = 0, isDragging = false, throwSpeed = 0 }: PlayStageProps) {
   const {
     activeItem,
     currentIndex,
@@ -94,7 +96,10 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
 
   const activeThumbnail = centerItem?.lessonThumbnail;
   const stageWidth = viewportWidth || 1000;
-  const deltaX = isDragging ? dragDeltaX : 0;
+  // Where nothing comes next, the card gives a little and pulls back.
+  const atEnd = (dragDeltaX > 0 && !hasPrevious) || (dragDeltaX < 0 && !hasNext);
+  const deltaX = isDragging ? dragDeltaX * (atEnd ? 0.22 : 1) : 0;
+  const glide = Math.round(Math.max(240, 480 - throwSpeed * 90));
   const normProgress = Math.max(-1, Math.min(1, deltaX / stageWidth));
   const stepX = stageWidth * 0.82;
 
@@ -139,11 +144,12 @@ export function PlayStage({ playback, dragDeltaX = 0, isDragging = false }: Play
           }
 
           const style: React.CSSProperties = {
-            transform: `translate3d(${translateX}px, 0px, ${translateZ}px) scale(${scale})`,
+            transform: `translate3d(${translateX}px, 0px, ${translateZ}px) rotate(${isActive ? (normProgress * 2.4).toFixed(2) : 0}deg) scale(${scale})`,
             opacity,
             filter: blur > 0.5 ? `blur(${blur.toFixed(1)}px)` : 'none',
             zIndex: isActive ? 10 : 5,
             transition: isDragging ? 'none' : undefined,
+            transitionDuration: isDragging ? undefined : `${glide}ms`,
           };
 
           const isPrev = offset < 0;

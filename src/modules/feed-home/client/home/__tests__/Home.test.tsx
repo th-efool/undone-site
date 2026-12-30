@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '@/src/client/mobile/testing/pointerEvents';
 import { Home } from '../Home';
 import type { ActiveCohort, HomeProgress, PausedCohort } from '../models';
 
@@ -60,11 +61,11 @@ describe('Home', () => {
 
   it('moves a paused cohort to its own tab, out of the progress section, and back to its place', async () => {
     show({ activeCohorts: [cohort(1), cohort(2), cohort(3)] });
-    expect(screen.getByRole('link', { name: 'Continue Journey c1' }).getAttribute('href')).toBe('/play?cohort=c1');
+    expect(screen.getByRole('link', { name: 'Journey c1' }).getAttribute('href')).toBe('/cohort/c1');
     fireEvent.click(screen.getByRole('button', { name: 'Pause Cohort 1' }));
     await waitFor(() => expect(cards()).toEqual(['Open Cohort 2', 'Open Cohort 3']));
-    expect(screen.queryByRole('link', { name: 'Continue Journey c1' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Continue Journey c2' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Journey c1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Journey c2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Paused 1' }));
     expect(cards()).toEqual(['Open Cohort 1']);
     await waitFor(() => expect((screen.getByRole('button', { name: 'Resume Cohort 1' }) as HTMLButtonElement).disabled).toBe(false));
@@ -117,5 +118,27 @@ describe('Home', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ada Lovelace' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: '/' }));
+  });
+
+  it('pauses a cohort that is dropped on the Paused tab, and only there', async () => {
+    show({ activeCohorts: [cohort(1), cohort(2)] });
+    const tab = screen.getByRole('button', { name: /^Paused/ });
+    tab.getBoundingClientRect = () => ({ left: 300, right: 380, top: 0, bottom: 34, width: 80, height: 34 }) as DOMRect;
+    const saves = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method && init.method !== 'GET').length;
+    const before = saves();
+    const link = screen.getByRole('link', { name: 'Open Cohort 1' });
+    const carry = (x: number, y: number) => {
+      fireEvent.pointerDown(link, { button: 0, buttons: 1, pointerId: 1, clientX: 100, clientY: 200 });
+      fireEvent.pointerMove(link, { buttons: 1, pointerId: 1, clientX: 140, clientY: 190 });
+      expect(tab.hasAttribute('data-wanted')).toBe(true);
+      fireEvent.pointerMove(link, { buttons: 1, pointerId: 1, clientX: x, clientY: y });
+      fireEvent.pointerUp(link, { button: 0, pointerId: 1, clientX: x, clientY: y });
+      expect(tab.hasAttribute('data-wanted')).toBe(false);
+    };
+    carry(600, 300);
+    expect(saves()).toBe(before);
+    carry(340, 20);
+    await waitFor(() => expect(cards()).toEqual(['Open Cohort 2']));
+    expect(saves()).toBeGreaterThan(before);
   });
 });

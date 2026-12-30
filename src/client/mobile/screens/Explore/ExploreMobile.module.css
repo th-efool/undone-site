@@ -1,0 +1,113 @@
+/* One screen high, whatever the phone: the world takes what the cards leave. */
+.page.page {
+  --font: var(--font-manrope-next), system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100dvh - var(--bottom-nav-height) - var(--safe-area-bottom));
+  min-height: 0;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 0;
+  overflow: clip;
+}
+
+.page.page[data-searching] { height: auto; min-height: calc(100dvh - var(--bottom-nav-height) - var(--safe-area-bottom)); }
+
+.top { display: flex; flex: none; gap: 10px; margin-bottom: 14px; }
+
+.page[data-searching] .top {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  margin: 0 -18px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 10px;
+  background: #fbf7f0;
+}
+
+.page.page[data-searching] { padding-top: 0; }
+
+.search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 50px;
+  padding: 0 4px 0 18px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.search:focus-within { box-shadow: 0 0 0 2px #1f2a8f; }
+.search svg { flex: none; }
+.search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: 500 16px/1.3 var(--font); }
+.search input::placeholder { color: #5f6275; }
+
+.search button,
+.more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.more { width: 50px; height: 50px; background: #1f2a8f; color: #ffffff; transition: transform 180ms cubic-bezier(0.3, 1.45, 0.5, 1); }
+.more:active { transform: scale(0.88); }
+
+.here {
+  flex: none;
+  min-height: 0;
+  transition: transform 300ms cubic-bezier(0.25, 1.4, 0.4, 1), opacity 200ms;
+}
+
+/* While the world turns, the cards of the last place step back. */
+.here[data-spinning] { opacity: 0.35; transform: scale(0.94) translateY(-6px); }
+
+/* Shown whole on a low phone too. */
+.here article > :first-child { width: 100%; max-height: 27dvh; }
+
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 13.5px; }
+.crowd { display: inline-flex; align-items: center; gap: 6px; }
+.crowd img { width: 22px; height: 22px; border-radius: 50%; }
+.crowd > span { display: inline-flex; }
+.crowd img + img { margin-left: -7px; }
+
+.open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--on);
+  color: var(--paper); /* both from the paper card */
+}
+
+.open:active { transform: scale(0.88); }
+
+.notice { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 300px; margin: 0; color: #5f6275; font-size: 16px; font-weight: 600; text-align: center; }
+.notice p { margin: 0; }
+.notice button,
+.empty a,
+.build { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 999px; background: #08143d; color: #ffffff; font: 700 15.5px/1 var(--font); }
+
+.empty { display: grid; justify-items: center; gap: 14px; padding: 6px 0 20px; text-align: center; }
+.empty img { width: auto; max-width: 100%; height: min(190px, 24dvh); border-radius: 24px; }
+.page.page h2 { font-size: 25px; line-height: 1.18; }
+.page.page article h2 { font-size: 22px; }
+
+.found p { margin: 6px 2px 10px; color: #5f6275; font-size: 14px; font-weight: 600; }
+.found ul { display: grid; gap: 10px; margin: 0; padding: 0 0 24px; list-style: none; }
+.found a { display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 22px; background: #ffffff; transition: transform 160ms; }
+.found a:active { transform: scale(0.98); }
+.found a > span:last-child { min-width: 0; }
+.found strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 600 17px/1.25 var(--font-playfair-display), Georgia, serif; }
+.found small { color: #5f6275; font-size: 13px; }
+.thumb.thumb { flex: none; width: 116px; height: 65px; border-radius: 15px; }
+
+/* The sections were drawn for the full width of a phone. */
+.rest.rest { min-height: 0; margin: 0 -18px -24px; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.page a:focus-visible,
+.page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .here, .more { transition: none; } }

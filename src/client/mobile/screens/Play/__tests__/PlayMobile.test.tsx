@@ -5,22 +5,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PlayMobile } from '../PlayMobile';
 import type { UsePlaybackResult } from '@/src/modules/cohort/client/play/hooks/usePlayback';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
+import '@/src/client/mobile/testing/pointerEvents';
 import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
-
-// Polyfill PointerEvent for jsdom if absent
-if (typeof window.PointerEvent === 'undefined') {
-  class PointerEvent extends MouseEvent {
-    pointerId: number;
-    pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 1;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  window.PointerEvent = PointerEvent as unknown as typeof window.PointerEvent;
-  globalThis.PointerEvent = PointerEvent as unknown as typeof window.PointerEvent;
-}
 
 const router = { back: vi.fn(), push: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -194,21 +180,21 @@ describe('PlayMobile', () => {
       expect(screen.getByText(/caught up with this selection/i)).toBeDefined();
     });
 
-    it('disables the transport when the video is blocked, but still lets the learner move on', () => {
+    it('takes the transport away when the video is blocked, but still lets the learner move on', () => {
       render(<PlayMobile playback={createMockPlayback({ ytApiError: 'Embedding disabled' })} />);
       expect(screen.getByRole('alert').textContent).toContain('Embedding disabled');
-      expect((screen.getByRole('button', { name: 'Play' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+      expect(screen.queryByRole('slider')).toBeNull();
       expect((screen.getByRole('button', { name: 'Got it, next' }) as HTMLButtonElement).disabled).toBe(false);
     });
   });
 
-  it('shows the real title, position, provider, length and next moment', () => {
-    render(<PlayMobile playback={createMockPlayback()} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Quantization & Pruning' })).toBeDefined();
-    expect(screen.getByText('AI Engineering')).toBeDefined();
-    expect(screen.getByText('1 of 5')).toBeDefined();
-    expect(screen.getByText('5 min')).toBeDefined();
-    expect(screen.getByText('Next: Hardware Acceleration')).toBeDefined();
+  it('says what is on the way the computer does: fit, place, time, episode and cohort', () => {
+    render(<PlayMobile playback={createMockPlayback({ itemStatuses: ['completed', 'not-started'], isChunkCompleted: (id: string) => id === 'chunk-1' })} />);
+    const header = screen.getByRole('banner', { name: 'Playback Header' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Mobile Deep Learning Systems' })).toBeDefined();
+    for (const text of [/% Channel/, /% Overall/, /Chunk 1 of 5/, /00:00 - 05:00/, /S1:E1/, /AI Engineering/]) expect(header.textContent).toMatch(text);
+    expect(screen.getByRole('group', { name: '50% of this feed done. S1:E1, AI Engineering' })).toBeDefined();
   });
 
   describe('back', () => {
@@ -355,63 +341,113 @@ describe('PlayMobile', () => {
       expect(nextChunk).not.toHaveBeenCalled();
     });
 
-    it('single tap toggles play, double tap seeks by side', () => {
+    it('one tap calls the controls and sends them away, a double tap seeks by side and further taps add up', () => {
       const togglePlayback = vi.fn();
       const skipSeconds = vi.fn();
       renderStarted({ togglePlayback, skipSeconds });
       stage().getBoundingClientRect = () => ({ left: 0, width: 360 }) as DOMRect;
 
+      const header = screen.getByRole('banner', { name: 'Playback Header' });
       tapAt(stage(), 100);
-      act(() => { vi.advanceTimersByTime(400); });
-      expect(togglePlayback).toHaveBeenCalledTimes(1);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(header.dataset.hidden).toBeDefined();
+      tapAt(stage(), 100);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(header.dataset.hidden).toBeUndefined();
+      act(() => { vi.advanceTimersByTime(3100); });
+      expect(header.dataset.hidden).toBeDefined();
 
       tapAt(stage(), 300); tapAt(stage(), 300);
       act(() => { vi.advanceTimersByTime(400); });
       tapAt(stage(), 50); tapAt(stage(), 50);
       act(() => { vi.advanceTimersByTime(400); });
       expect(skipSeconds.mock.calls).toEqual([[10], [-10]]);
-      expect(togglePlayback).toHaveBeenCalledTimes(1);
+      tapAt(stage(), 300); tapAt(stage(), 300); tapAt(stage(), 300);
+      expect(skipSeconds).toHaveBeenCalledTimes(4);
+      expect(togglePlayback).not.toHaveBeenCalled();
+    });
+
+    it('plays twice as fast while a finger rests on the video, then as before', () => {
+      const setPlaybackSpeed = vi.fn();
+      renderStarted({ setPlaybackSpeed, playbackSpeed: 1.25 });
+      fireEvent.pointerDown(stage(), { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(screen.getByText('2x while you hold')).toBeDefined();
+      fireEvent.pointerUp(stage(), { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(setPlaybackSpeed.mock.calls).toEqual([[2], [1.25]]);
+      expect(screen.queryByText('2x while you hold')).toBeNull();
     });
   });
 
-  describe('options sheet', () => {
-    const open = (overrides?: Partial<UsePlaybackResult>) => {
-      render(<PlayMobile playback={createMockPlayback(overrides)} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Playback tools and options' }));
-      return screen.getByRole('dialog', { name: 'Playback tools and settings' });
-    };
+  describe('held upright', () => {
+    beforeEach(() => {
+      vi.stubGlobal('innerWidth', 390);
+      window.matchMedia = ((query: string) => ({ matches: query.includes('portrait'), addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(window, 'matchMedia'); });
 
-    it('holds speed, mute, the note tools and the queue', () => {
-      const setPlaybackSpeed = vi.fn();
-      const toggleMute = vi.fn();
-      const goToIndex = vi.fn();
-      open({ setPlaybackSpeed, toggleMute, goToIndex });
-      fireEvent.click(screen.getByRole('button', { name: '1.5 times speed' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Mute volume' }));
-      for (const name of ['Write', 'Voice', 'Saved from this lesson']) expect(screen.getByRole('button', { name })).toBeDefined();
-      expect(setPlaybackSpeed).toHaveBeenCalledWith(1.5);
-      expect(toggleMute).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Go to moment 2: Hardware Acceleration' }));
-      expect(goToIndex).toHaveBeenCalledWith(1);
-      expect(screen.queryByRole('dialog')).toBeNull();
+    it('lies on its side, and so do the finger and the time line', () => {
+      const [nextChunk, previousChunk, seekToPercent] = [vi.fn(), vi.fn(), vi.fn()];
+      render(<PlayMobile playback={createMockPlayback({ nextChunk, previousChunk, seekToPercent })} />);
+      expect(screen.getByRole('main').dataset.turned).toBeDefined();
+      // Up on the player is to the right on the screen.
+      swipe(stage(), [100, 400], [300, 400]);
+      expect(nextChunk).toHaveBeenCalledTimes(1);
+      swipe(stage(), [300, 400], [100, 400]);
+      expect(previousChunk).toHaveBeenCalledTimes(1);
+      const slider = screen.getByRole('slider');
+      slider.getBoundingClientRect = () => ({ top: 100, height: 400, left: 0, width: 40 }) as DOMRect;
+      fireEvent.pointerDown(slider, { button: 0, clientX: 20, clientY: 100, pointerId: 1 });
+      fireEvent.pointerUp(slider, { clientX: 20, clientY: 400, pointerId: 1 });
+      expect(seekToPercent).toHaveBeenCalledWith(75);
+    });
+  });
+
+  describe('tools and panels', () => {
+    it('has every tool in reach without opening anything', () => {
+      render(<PlayMobile playback={createMockPlayback()} />);
+      const rail = screen.getByRole('complementary', { name: 'Learning tools' });
+      const names = [...rail.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'));
+      expect(names).toEqual(['Save a picture', 'Write a note', 'Record a voice note', 'Bookmark this moment', 'Saved from this lesson', 'Up next queue']);
     });
 
-    it('has no fullscreen control where the browser has no fullscreen', () => {
-      open();
+    it('changes speed and sound right under the video', () => {
+      const [setPlaybackSpeed, toggleMute] = [vi.fn(), vi.fn()];
+      render(<PlayMobile playback={createMockPlayback({ setPlaybackSpeed, toggleMute })} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Playback speed 1x' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Mute volume' }));
+      expect(setPlaybackSpeed).toHaveBeenCalledWith(1.25);
+      expect(toggleMute).toHaveBeenCalledTimes(1);
+      // jsdom has no full screen, and neither has Safari on an iPhone.
       expect(screen.queryByRole('button', { name: /fullscreen/i })).toBeNull();
     });
 
-    it('closes with the button, Escape and a downward drag', () => {
-      const reopen = () => fireEvent.click(screen.getByRole('button', { name: 'Playback tools and options' }));
-      open();
-      fireEvent.click(screen.getByRole('button', { name: 'Close tools menu' }));
+    it('goes to a moment from the queue', () => {
+      const goToIndex = vi.fn();
+      render(<PlayMobile playback={createMockPlayback({ goToIndex })} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Up next queue' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Go to moment 2: Hardware Acceleration' }));
+      expect(goToIndex).toHaveBeenCalledWith(1);
+    });
+
+    it('picks a channel', () => {
+      const setActiveChannel = vi.fn();
+      render(<PlayMobile playback={createMockPlayback({ setActiveChannel })} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Channel: Default' }));
+      fireEvent.click(screen.getByRole('button', { name: /Deep Dive/ }));
+      expect(setActiveChannel).toHaveBeenCalledWith('deep_dive');
       expect(screen.queryByRole('dialog')).toBeNull();
-      reopen();
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).toBeNull();
-      reopen();
-      swipe(screen.getByRole('heading', { name: 'Player options' }), [100, 100], [100, 220]);
-      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('closes a panel with its button, Escape, a tap on the video and a push to the right', () => {
+      render(<PlayMobile playback={createMockPlayback()} />);
+      const open = () => { fireEvent.click(screen.getByRole('button', { name: 'Up next queue' })); return screen.getByRole('dialog'); };
+      const gone = () => expect(screen.queryByRole('dialog')).toBeNull();
+      open(); fireEvent.click(screen.getByRole('button', { name: 'Close panel' })); gone();
+      open(); fireEvent.keyDown(document, { key: 'Escape' }); gone();
+      open(); tapAt(stage(), 100); act(() => { vi.advanceTimersByTime(300); }); gone();
+      swipe(open(), [100, 100], [260, 104]); gone();
     });
   });
 

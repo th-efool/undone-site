@@ -321,7 +321,8 @@ function LessonList({ items, place, tools, canTakePicture, onClose, onGoTo, onDr
       <header
         onPointerDown={(event) => {
           if ((event.target as Element).closest('button')) return;
-          if (!matchMedia('(max-width: 767px)').matches) return;
+          // Next to the phone player it is a panel, not a sheet to pull down.
+          if (!matchMedia('(max-width: 767px)').matches || event.currentTarget.closest('[data-player-frame]')) return;
           dragStart.current = event.clientY;
           try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* released */ }
         }}

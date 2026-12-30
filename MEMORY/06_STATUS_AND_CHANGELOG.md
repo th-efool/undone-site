@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-28: On Home the hill and the milestone board no longer stretch with the right-hand column; "Your cohorts" sits right under them.
 - 2026-12-28: Pictures, sound and video pasted into a note no longer vanish when it is opened again; ones already blanked come back on opening if their data is still on the device.
 - 2026-12-28: The player's camera, pen, mic and bookmark save into Notes, one notebook per cohort, and organise themselves by the notebook's settings (`src/modules/notes/shared/capture`). Videos opened at a given second no longer jump back to it.
 - 2026-12-28: Capture menus redesigned: named sort presets (`looks.ts`) with live sliding preview in `CaptureSettingsDialog`, timeline `CaptureTray` + phone sheet, 44px rail with count badge & keycap hints, Notes menu hints, reordered phone `ToolsSheet`, and 2-col `ShortcutsDialog`.
@@ -43,3 +42,4 @@
 - 2026-12-29: Boards: "Not now" until a day, exam days on labels, plan missed cards again, pull a length in Week, Look back, more filters, redo, steps into cards. Finished columns stand latest first. Phones carry the + to a place, change many cards. Readers of shared boards get Week, Table, Filter.
 - 2026-12-30: Cohort management pages redone: lessons dragged by mouse or finger, several at once, with undo; the way through and eight weeks on the overview; one-click ratings; details written in place; person cards. See `src/modules/cohort/MEMORY.md`.
 - 2026-12-30: Opening a note no longer breaks the page: `tsconfig.json` paths for `@undone/notes-board` no longer name the `.d.ts`, which the site build bundled as nothing (React #306); `scripts/tsconfig-paths.test.ts` keeps it so.
+- 2026-12-30: Phones got their own Play (always sideways, tools beside the video), Home (ask first, then progress) and Explore (a globe to spin). On computers lessons follow the throw, cohort cards drag onto Active/Paused and the globe settles on a place.
