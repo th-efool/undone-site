@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import styles from './UpgradePromptModal.module.css';
 
@@ -35,8 +36,18 @@ export function UpgradePromptModal({
   ctaLabel = 'See Plans',
   onClose,
 }: UpgradePromptModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
-  return (
+
+  const content = (
     <div className={styles.backdrop} role="presentation" onClick={onClose}>
       <div
         role="dialog"
@@ -60,6 +71,8 @@ export function UpgradePromptModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }
 
 export function GlobalUpgradePromptHost() {

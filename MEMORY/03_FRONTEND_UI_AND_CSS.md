@@ -18,6 +18,7 @@
 - Typography Scale & Primitives: [`src/app/styles/typography.css`](src/app/styles/typography.css)
 - Layout Grid & Containers: [`src/app/styles/layout.css`](src/app/styles/layout.css)
 - Button Base Layer: [`src/app/styles/buttons.css`](src/app/styles/buttons.css)
+- Adaptive Overlay Surfaces: [`src/app/styles/surfaces.css`](src/app/styles/surfaces.css) (`--ud-surface-*` light paper & dark graphite tokens + `.ud-menu-surface`, `.ud-dialog-surface`, `.ud-popover-surface`, `.ud-toast-surface`)
 - Accessibility & Motion Overrides: [`src/app/styles/accessibility.css`](src/app/styles/accessibility.css)
 - UI Primitives Library: [`src/client/components/ui/`](src/client/components/ui/)
 - Route Theme Configuration: [`src/client/config/routeThemeConfig.ts`](src/client/config/routeThemeConfig.ts)
@@ -61,7 +62,8 @@ Never create reverse aliases or circular dependencies.
 - `Heading`: Heading level 1-6 with `uiRole="ui-title"` for calm modal headers (`1.25rem` / `20px`), `uiRole="display"` for marketing titles, and standard section/card roles.
 - `Text`: Variants `body`, `lead`, `error` (`role="alert"`), `hint`, and `caption`.
 - `Dialog`: Composite Radix Dialog (`Dialog.Root`, `Content`, `Header`, `Title`, `Description`, `Body`, `Actions`, `Close`) wrapped in `.ud-dialog-portal` ensuring proper theme inheritance.
-- `Popover`: Composite Radix Popover (`Popover.Root`, `Trigger`, `Content`, `Arrow`, `Close`) wrapped in `.ud-popover-portal`.
+- `Popover`: Composite Radix Popover (`Popover.Root`, `Trigger`, `Content`, `Arrow`, `Close`) wrapped in `.ud-popover-portal` using `--ud-surface-*` adaptive tokens.
+- `PaperMenu` & `PaperSheet`: Adaptive context menus (`shortcut`, `surface?: 'auto' | 'paper' | 'dark'`) and Radix Dialog sheets inheriting `:root[data-theme='dark']`, `[data-surface='dark']`, and `[data-surface='paper']` tokens before social-mist overrides.
 - `Field`: Accessible form controls (`TextField`, `SelectField`, `CheckboxField`, `RadioField`) binding `label`, `hint`, and `error` via `id`, `htmlFor`, and `aria-describedby`.
 
 ## Mobile Layer (phones, <=768px or the Capacitor app)

@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Notes: new notes open as pages of tiles (push things together to join them; Markdown, `/` and `@` menus, tables, boards, maths, study cards, find in pictures). Tasks got times, lengths, a focus timer and calendar links; a page’s dated to-dos show up there. See notes/MEMORY.md.
 - 2026-12-29: Notes on phones: Tasks is a screen of its own (times, month, calendar links), and the focus timer stays above the tab bar and in the bar of an open note.
 - 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.
 - 2026-12-29: Notes: Markdown formats while typing at any speed, after soft breaks and in lists, with three heading levels and code blocks; red and amber tiles and faded words made readable.
@@ -43,3 +42,4 @@
 - 2026-12-31: `/notes` Library & Tasks upgraded: auto-increment unique names (`uniqueTitleInNotebook`), Studio Header + filter/sort/grid-list + schematic `NotePreview` + inline rename + batch bar, rebuilt `TasksPanel` with progress ring/tabs/chips, plus local-folder export & BYOS roadmap in `ConnectGitHubModal`.
 - 2026-12-31: `/notes` BYOS cloud sync built end-to-end: Google Drive (15 GB `drive.file`), OneDrive (5 GB `AppFolder`), Dropbox (2 GB `AppFolder`), Box (10 GB), and persistent Local Folder sync with encrypted cookie OAuth routes, direct browser uploads, quota guard, and critical error alerts.
 - 2026-12-31: `/notes` Cloud Sync modal & topbar trigger renamed from GitHub and redesigned in the light frosted paper-menu aesthetic of `/notes` (bottom sheet on phones, equal peer rows for GitHub, Google Drive, OneDrive, Dropbox, Box, Local Folder, and `.json` backup).
+- 2026-12-31: Unified site-wide menus, right-click menus, popovers, dialogs, and sheets on adaptive `--ud-surface-*` tokens (`surfaces.css`, `PaperMenu`, `PaperSheet`, `Popover`, `/notes` + `packages/notes-board`, `UpgradePromptModal`, `Studyroom Sheet`, `PlayDock`, `ReadingMode`, `ShortcutsDialog`).

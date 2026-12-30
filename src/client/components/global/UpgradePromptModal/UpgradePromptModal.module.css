@@ -1,8 +1,9 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
-  background: rgba(8, 9, 12, 0.65);
+  z-index: 9999;
+  background: var(--ud-surface-backdrop, rgba(8, 9, 12, 0.65));
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -12,11 +13,12 @@
 .dialog {
   width: 100%;
   max-width: 420px;
-  background: #17171a;
-  color: #f5f1ea;
-  border: 1px solid rgba(245, 241, 234, 0.12);
-  border-radius: 20px;
+  background: var(--ud-surface-bg, #ffffff);
+  color: var(--ud-surface-ink, #08143d);
+  border: 1px solid var(--ud-surface-ring, rgba(24, 32, 60, 0.1));
+  border-radius: var(--ud-surface-radius-modal, 24px);
   padding: 24px;
+  box-shadow: var(--ud-surface-shadow-modal, 0 24px 64px rgba(10, 20, 48, 0.24));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -30,18 +32,28 @@
 
 .primary {
   padding: 8px 16px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #f5f1ea;
-  color: #08090c;
+  background: var(--ud-surface-primary-bg, #1f2a8f);
+  color: var(--ud-surface-primary-ink, #ffffff);
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: var(--ud-surface-primary-hover, #172074);
 }
 
 .secondary {
   padding: 8px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(245, 241, 234, 0.22);
+  border: 1px solid var(--ud-surface-ring, rgba(24, 32, 60, 0.14));
   background: transparent;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #08143d);
   cursor: pointer;
+}
+
+.secondary:hover {
+  background: var(--ud-surface-hover, rgba(24, 32, 60, 0.06));
 }
