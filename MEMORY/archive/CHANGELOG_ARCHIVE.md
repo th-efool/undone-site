@@ -116,3 +116,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
+- 2026-12-28: Added @undone/notes-mcp (Local --dir, 50m GitHub lease --key, Elite Hosted HTTP; plus 9 Cohort Creation 12D metric/settings tools), Free/Pro/Pro+/Elite/Elite+ tiers, 6-seat Family Plans, site-wide quotas, and /settings/plans UI.

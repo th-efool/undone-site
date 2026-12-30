@@ -244,3 +244,23 @@
     display: none;
   }
 }
+
+:global([data-theme='dark']) .stage { background: #101218; }
+:global([data-theme='dark']) .seg { background: rgba(244, 241, 236, 0.08); }
+:global([data-theme='dark']) .seg button { color: #9a968e; }
+:global([data-theme='dark']) .seg button[aria-pressed='true'] { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .card { border: 1px solid rgba(244, 241, 236, 0.08); background: #151822; color: #eceae4; box-shadow: none; }
+:global([data-theme='dark']) .avatar { background: #ebb082; color: #1a1008; }
+:global([data-theme='dark']) .here { background: rgba(63, 185, 124, 0.16); color: #7ae0ab; }
+:global([data-theme='dark']) .here[data-hidden='true'] { background: rgba(244, 241, 236, 0.08); color: #9a968e; }
+:global([data-theme='dark']) .tag { background: rgba(235, 176, 85, 0.18); color: #f7cb82; }
+:global([data-theme='dark']) .whisper,
+:global([data-theme='dark']) .dotsHead,
+:global([data-theme='dark']) .badge small { color: #9a968e; }
+:global([data-theme='dark']) .dotsWrap { background: #0c0e13; }
+:global([data-theme='dark']) .dots i { background: #1e222e; }
+:global([data-theme='dark']) .dots i[data-on='blue'] { background: #818cf8; }
+:global([data-theme='dark']) .dots i[data-on='gold'] { background: #ebb055; }
+:global([data-theme='dark']) .dots[data-veiled='true'] i { background: #171a22; }
+:global([data-theme='dark']) .polaroid { border-color: rgba(244, 241, 236, 0.12); background: #1a1e28; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
+:global([data-theme='dark']) .polaroid span { color: #a7a39b; }

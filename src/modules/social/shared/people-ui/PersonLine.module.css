@@ -10,3 +10,8 @@
 .line[data-size='small'] small { font-size: 13.5px; line-height: 1.35; white-space: normal; text-wrap: balance; }
 a.who:hover b { color: #1f2a8f; }
 @media (max-width: 768px) { .line { --face: 48px; --gap: 12px; } }
+
+:global([data-theme='dark']) .line { color: #eceae4; }
+:global([data-theme='dark']) .words span span,
+:global([data-theme='dark']) .words small { color: #9a968e; }
+:global([data-theme='dark']) a.who:hover b { color: #ebb082; }

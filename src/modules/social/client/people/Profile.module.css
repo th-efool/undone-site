@@ -150,3 +150,47 @@
   .weeks li { height: 19vw; max-height: 84px; }
 }
 @media (prefers-reduced-motion: reduce) { .badges img, .ask li svg, .edit { transition: none; } }
+
+:global([data-theme='dark']) .page { background: #07080a; color: #eceae4; }
+:global([data-theme='dark']) .page :focus-visible { outline-color: #ebb082; }
+:global([data-theme='dark']) .notice { border: 1px solid rgba(235, 176, 85, 0.25); background: rgba(235, 176, 85, 0.14); color: #eceae4; }
+:global([data-theme='dark']) .notice[data-eyes] { background: #161922; border-color: rgba(244, 241, 236, 0.12); color: #eceae4; }
+:global([data-theme='dark']) .card,
+:global([data-theme='dark']) .block { border: 1px solid rgba(244, 241, 236, 0.08); background: #101218; color: #eceae4; }
+:global([data-theme='dark']) .scene { background: linear-gradient(#171522 74%, #100e18 0); }
+:global([data-theme='dark']) .framed { --ground: #171522; }
+:global([data-theme='dark']) .scene:has(.framed) { background: #171522; }
+:global([data-theme='dark']) .rank { background: rgba(235, 176, 85, 0.16); color: #f7cb82; }
+:global([data-theme='dark']) .rank:hover { background: rgba(235, 176, 85, 0.25); }
+:global([data-theme='dark']) .rank b { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .photo button { background: #eceae4; color: #07080a; box-shadow: 0 0 0 3px #101218; }
+:global([data-theme='dark']) .photo button:hover { background: #ebb082; }
+:global([data-theme='dark']) .who em,
+:global([data-theme='dark']) .edit[data-empty],
+:global([data-theme='dark']) .more,
+:global([data-theme='dark']) .lone em { color: #ebb082 !important; }
+:global([data-theme='dark']) .sub,
+:global([data-theme='dark']) .counts,
+:global([data-theme='dark']) .common,
+:global([data-theme='dark']) .badges small,
+:global([data-theme='dark']) .us small,
+:global([data-theme='dark']) .lone p { color: #9a968e !important; }
+:global([data-theme='dark']) .counts b,
+:global([data-theme='dark']) .block header p { color: #eceae4; }
+:global([data-theme='dark']) .counts button:hover { color: #ebb082; }
+:global([data-theme='dark']) .edit:hover,
+:global([data-theme='dark']) .edit:focus-visible,
+:global([data-theme='dark']) .more:hover,
+:global([data-theme='dark']) .bracelet:hover { background: rgba(244, 241, 236, 0.07); }
+:global([data-theme='dark']) .common > span:first-child > * { box-shadow: 0 0 0 2px #101218; }
+:global([data-theme='dark']) .ghost i { background: #1a1e28; }
+:global([data-theme='dark']) .weeks li { background: #161b29; }
+:global([data-theme='dark']) .weeks li[data-mark='kept'] { background: rgba(235, 176, 85, 0.22); }
+:global([data-theme='dark']) .weeks li[data-mark='out'] { background: #14171f; }
+:global([data-theme='dark']) .weeks li[data-mark='ahead'] { box-shadow: inset 0 0 0 2px rgba(244, 241, 236, 0.1); }
+:global([data-theme='dark']) .ask { border: 1px solid rgba(244, 241, 236, 0.1); background: #191d33; color: #eceae4; }
+:global([data-theme='dark']) .ask .more { color: #ebb055 !important; }
+:global([data-theme='dark']) .quiet { background: #14171f; color: #9a968e; }
+@media (max-width: 768px) {
+  :global([data-theme='dark']) .photo > img { box-shadow: 0 0 0 4px #101218; }
+}

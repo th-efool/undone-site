@@ -19,8 +19,6 @@ export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
   '/cohort': 'light',
   '/notes': 'dark',
   '/studyroom': 'dark',
-  '/u': 'light',
-  '/people': 'light',
 };
 
 /**

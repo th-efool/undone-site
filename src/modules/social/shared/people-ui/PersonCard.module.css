@@ -30,3 +30,22 @@
 .scene > span { --frame: 112px; --ground: #dfeaf6; margin-bottom: 10px; }
 .scene:has(> span) { background: #dfeaf6; }
 .rank { margin: 2px 0 0; color: #5a6079; font-size: 14px; font-weight: 600; }
+
+:global([data-theme='dark']) .card {
+  border: 1px solid rgba(244, 241, 236, 0.09);
+  background: #101218;
+  color: #eceae4;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+}
+:global([data-theme='dark']) .scene { background: linear-gradient(#171522 76%, #100e18 0); }
+:global([data-theme='dark']) .scene > span { --ground: #171522; }
+:global([data-theme='dark']) .scene:has(> span) { background: #171522; }
+:global([data-theme='dark']) .name:hover { color: #ebb082; }
+:global([data-theme='dark']) .card p,
+:global([data-theme='dark']) .rank { color: #9a968e; }
+:global([data-theme='dark']) .common span > * { box-shadow: 0 0 0 2px #101218; }
+:global([data-theme='dark']) .say { border: 1px solid rgba(244, 241, 236, 0.1); background: #161922; }
+:global([data-theme='dark']) .say:focus-within { outline-color: #ebb082; }
+:global([data-theme='dark']) .say input::placeholder { color: #7e7b74; }
+:global([data-theme='dark']) .say button { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .wait { background: #1a1e28; }

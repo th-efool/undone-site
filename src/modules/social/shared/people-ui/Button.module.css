@@ -35,3 +35,16 @@
 :global(body[data-social-mist='true']) .button[data-kind='red'] { background: var(--s-danger, #a92a1c); color: #fff !important; }
 :global(body[data-social-mist='true']) .button[data-kind='red']:hover { filter: brightness(0.92); }
 :global(body[data-social-mist='true']) .button[data-kind='bare']:hover { background: var(--s-hover, rgb(35 22 32 / 5.5%)); }
+
+:global([data-theme='dark']) .button { background: #eceae4; color: #07080a !important; }
+:global([data-theme='dark']) .button:hover { background: #ebb082; }
+:global([data-theme='dark']) .button:focus-visible { outline-color: #ebb082; }
+:global([data-theme='dark']) .button[data-kind='blue'] { background: #818cf8; color: #0b0d14 !important; }
+:global([data-theme='dark']) .button[data-kind='blue']:hover { background: #9da6fa; }
+:global([data-theme='dark']) .button[data-kind='soft'] { background: rgba(244, 241, 236, 0.09); color: #eceae4 !important; }
+:global([data-theme='dark']) .button[data-kind='soft']:hover { background: rgba(244, 241, 236, 0.16); }
+:global([data-theme='dark']) .button[data-kind='yellow'] { background: #ebb055; color: #161108 !important; }
+:global([data-theme='dark']) .button[data-kind='white'] { background: #1c202a; color: #eceae4 !important; }
+:global([data-theme='dark']) .button[data-kind='white']:hover { background: #262b38; }
+:global([data-theme='dark']) .button[data-kind='red'] { background: #d14d41; color: #fff !important; }
+:global([data-theme='dark']) .button[data-kind='bare']:hover { background: rgba(244, 241, 236, 0.07); }
