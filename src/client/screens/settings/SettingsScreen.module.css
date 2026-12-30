@@ -625,6 +625,7 @@
 :global([data-theme='dark']) .horizonCap,
 :global([data-theme='dark']) .notifPreview small { color: #9a968e; }
 :global([data-theme='dark']) .navBtn { color: #a7a39b; }
+:global([data-theme='dark']) .navBtn svg { filter: brightness(1.75) saturate(0.88); }
 :global([data-theme='dark']) .navBtn:hover { background: rgba(244, 241, 236, 0.055); color: #eceae4; }
 :global([data-theme='dark']) .navBtn[aria-current='page'] {
   background: #1a1e28;

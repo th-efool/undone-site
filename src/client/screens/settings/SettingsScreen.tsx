@@ -618,7 +618,7 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
           {section === 'account' && (
             <div className={styles.rows}>
               <div className={styles.row}>
-                <div className={styles.label}><b>Appearance</b><small>Applies to Social, Home, Study rooms lobby, and Settings</small></div>
+                <div className={styles.label}><b>Appearance</b><small>Applies to Social, Home, Study rooms lobby, People, Profiles, and Settings</small></div>
                 <select
                   aria-label="Appearance theme"
                   className={styles.select}
