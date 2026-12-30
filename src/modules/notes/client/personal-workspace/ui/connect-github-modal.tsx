@@ -20,6 +20,7 @@ import {
   syncWorkspaceWithCloud,
 } from '../cloud';
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   Lock,
@@ -597,7 +598,7 @@ export function ConnectGitHubModal({
     cloudItems.filter((c) => c.connected).length +
     (localFolderName ? 1 : 0);
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#11161c]/28 backdrop-blur-[6px] transition-opacity duration-200"
       data-testid="modal-backdrop"
@@ -1169,4 +1170,6 @@ export function ConnectGitHubModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

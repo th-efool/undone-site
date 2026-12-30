@@ -49,7 +49,7 @@
   color: var(--bar-ink, #241326);
 }
 
-.workspace:has([data-notes-canvas='tiles']) .actions[data-dock] :is(button, [data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='sync-status-badge'] > *, [data-testid='connect-github-btn'] > *) {
+.workspace:has([data-notes-canvas='tiles']) .actions[data-dock] :is(button, [data-testid='sync-status-badge'], [data-testid='connect-github-btn'], [data-testid='sync-status-badge'] > *, [data-testid='connect-github-btn'] > *):not([role='dialog'] *) {
   color: var(--note-pill-ink, #241326);
 }
 
@@ -65,7 +65,7 @@
   opacity: 1;
 }
 
-.workspace:has([data-notes-canvas='tiles']) .actions[data-dock] :is(button, [data-testid='connect-github-btn']):hover {
+.workspace:has([data-notes-canvas='tiles']) .actions[data-dock] :is(button, [data-testid='connect-github-btn']):not([role='dialog'] *):hover {
   background: var(--bar-soft, rgba(36, 19, 38, 0.08));
 }
 
@@ -140,7 +140,7 @@
   box-shadow: var(--note-pill-shadow, 0 6px 20px rgba(36, 19, 38, 0.10), 0 0 0 1px rgba(36, 19, 38, 0.07));
 }
 
-.actions[data-dock] :is(button, [data-testid='sync-status-badge']) {
+.actions[data-dock] :is(button, [data-testid='sync-status-badge']):not([role='dialog'] *) {
   border-radius: 12px;
 }
 
