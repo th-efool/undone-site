@@ -1,6 +1,11 @@
 .wide { display: contents; }
 .phone { display: none; }
+/* The loading screen takes each design's own night. */
+.curtain { --curtain: #0a1236; --curtain-ink: #fff; }
+/* Behind it nothing has started moving yet, so the first buzz is seen. */
+.wide[data-held] *, .phone[data-held] * { animation-play-state: paused !important; }
 @media (max-aspect-ratio: 11/10) {
+  .curtain { --curtain: #061d45; }
   .wide { display: none; }
   .phone { display: contents; }
 }

@@ -7,6 +7,7 @@
   --serif: var(--font-playfair-display), Georgia, serif;
   --hand: var(--font-caveat-next), cursive;
   --sans: var(--font-manrope-next), system-ui, sans-serif;
+  position: relative;
   min-height: 100vh;
   overflow-x: clip;
   background: var(--paper);

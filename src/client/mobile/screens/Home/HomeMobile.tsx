@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Layers, Mountain, Play, SlidersHorizontal } from 'lucide-react';
 import { LearningPromptBar } from '@/src/client/components/global/LearningPromptBar';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import { PullSheet } from '@/src/client/mobile/components/PullSheet/PullSheet';
 import { ActiveCohorts } from '@/src/modules/feed-home/client/home/components/ActiveCohorts/ActiveCohorts';
 import { ChannelHub } from '@/src/modules/feed-home/client/home/components/ChannelHub/ChannelHub';
@@ -47,6 +48,7 @@ export function HomeMobile({ home, cohorts, shows, look, userName, onCustomise }
 
   return (
     <main className={styles.page}>
+      <LoadingScreen />
       <header className={styles.top}>
         <div>
           <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
