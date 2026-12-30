@@ -7,15 +7,13 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Search, X } from 'lucide-react';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
-import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
-import { Island } from './components/Island';
+import { Rounds } from './components/Rounds';
 import { RoomCard } from './components/RoomCard';
 import { CreateRoomModal } from './components/CreateRoomModal';
 import { LANGUAGES } from './data/languages';
 import { useNow } from './hooks/useNow';
 import { useOpenRooms } from '@/src/modules/studyroom/shared/studyroom/useOpenRooms';
 import { startOwnRoom } from './utils/createRoom';
-import { tug } from './utils/tug';
 import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
 import { play } from '@undone/notes-board/feel';
 import ui from './components/ui.module.css';
@@ -31,18 +29,6 @@ const TABS: readonly { id: DiscoveryTab; label: string; empty: string }[] = [
   { id: 'cohorts', label: 'My cohorts', empty: 'None of your cohorts has an open room.' },
   { id: 'recent', label: 'Recent', empty: 'Rooms you visit will be here, so you can find your way back.' },
 ];
-/** Torn paper over the night, drawn the same way on server and client. */
-const TORN = (() => {
-  let seed = 41;
-  let y = 22;
-  let d = 'M0 -8';
-  for (let x = 0; x <= 1440; x += 9) {
-    seed = (seed * 16807) % 2147483647;
-    y = Math.max(8, Math.min(38, y + (seed / 2147483647 - 0.5) * 9));
-    d += `L${x} ${y.toFixed(1)}`;
-  }
-  return `${d}L1440 -8Z`;
-})();
 
 export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   const router = useRouter();
@@ -198,11 +184,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
     <div className={styles.container}>
       <header className={styles.header}>
         <h1 className={styles.title}>
-          Find your{' '}
-          <em>
-            quiet corner.
-            <svg viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 8C120 1 280 1 396 6M50 14C160 8 250 8 350 12" /></svg>
-          </em>
+          Walk in any time
         </h1>
         <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
           {isStarting ? 'Opening your room' : 'Start your own room'}
@@ -215,16 +197,10 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         )}
       </header>
 
-      <section className={styles.open} aria-label="Always open">
-        {[styles.cloud, `${styles.cloud} ${styles.small}`].map((name) => <span key={name} className={name} onPointerDown={(event) => tug(event, event.currentTarget)} aria-hidden="true" />)}
-        {OPEN_ROOMS.map((room) => (
-          <Island key={room.slug} room={room} people={openRooms.find(({ slug }) => slug === room.slug)} now={now} />
-        ))}
-      </section>
+      <Rounds rooms={openRooms} now={now} />
 
-      <section className={styles.night} aria-labelledby="other-rooms">
-      <svg className={styles.torn} viewBox="0 0 1440 46" preserveAspectRatio="none" aria-hidden="true"><path d={TORN} /></svg>
-      <h2 id="other-rooms">Whose <em>light is on?</em></h2>
+      <section className={styles.others} aria-labelledby="other-rooms">
+      <h2 id="other-rooms">Rooms people opened</h2>
 
       <div className={styles.browse}>
         <div ref={tabs} className={styles.tabs} role="tablist" aria-label="Study room categories">
