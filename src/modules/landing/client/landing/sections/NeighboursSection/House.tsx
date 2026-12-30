@@ -5,6 +5,9 @@ import type { CSSProperties } from 'react';
 import clsx from 'clsx';
 import { Hand, NotebookPen, Target, Users } from 'lucide-react';
 import { triggerHaptic } from '@/src/client/utils/haptics';
+import { hop } from '@/src/client/feel/bursts';
+import { buzz } from '@/src/client/feel/still';
+import { sparks } from '@undone/notes-board/feel';
 import { DONE, FRIENDS, GOAL, NEIGHBOURS, NOTE, NUDGES, SAID, STAY, STEPS } from './night';
 import type { How } from './night';
 import styles from './House.module.css';
@@ -22,12 +25,14 @@ export function House({ id, className }: { id: string; className?: string }) {
   const root = useRef<HTMLElement>(null);
   /** `turn` is the nudge that is on. Nothing is open to begin with, so it is whole without script and without motion. */
   const [{ open, turn, step }, setNow] = useState<{ open: How | null; turn: number; step: number }>({ open: null, turn: 0, step: DONE });
+  const [peek, setPeek] = useState<number | null>(null);
   const timers = useRef<number[]>([]);
   const met = useRef(false);
 
   const play = useCallback((how: How | null, nudge = 0) => {
     timers.current.forEach((timer) => window.clearTimeout(timer));
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setPeek(null);
     setNow({ open: how, turn: nudge, step: still || how === null ? DONE : 0 });
     timers.current = still || how === null ? [] : STEPS.map((time, index) => window.setTimeout(() => setNow((old) => ({ ...old, step: index + 1 })), time));
   }, []);
@@ -36,14 +41,20 @@ export function House({ id, className }: { id: string; className?: string }) {
   useEffect(() => {
     met.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new IntersectionObserver(([entry]) => {
-      if (met.current) { if (!entry.isIntersecting) play(null); return; }
-      if (!entry.isIntersecting) { setNow({ open: 'nudge', turn: 0, step: 0 }); return; }
+      if (!entry.isIntersecting || met.current) return;
       met.current = true;
       play('nudge');
       timers.current.push(window.setTimeout(() => play(null), STEPS[1] + STAY));
     }, { threshold: 0.4 });
+    const leave = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        if (met.current) play(null);
+        else setNow({ open: 'nudge', turn: 0, step: 0 });
+      }
+    }, { threshold: 0.02 });
     seen.observe(root.current!);
-    return () => { timers.current.forEach((timer) => window.clearTimeout(timer)); seen.disconnect(); };
+    leave.observe(root.current!);
+    return () => { timers.current.forEach((timer) => window.clearTimeout(timer)); seen.disconnect(); leave.disconnect(); };
   }, [play]);
 
   const press = (how: How) => {
@@ -63,10 +74,35 @@ export function House({ id, className }: { id: string; className?: string }) {
       <div className={styles.house} aria-hidden="true">
         <i className={styles.roof} /><i className={styles.base} />
         {NEIGHBOURS.map(({ cell, goal, space, wide, hand }) => (
-          <span key={cell} className={styles.window} data-space={space} data-lit="" style={{ ...place(wide, hand), '--x': cell % 4, '--y': Math.floor(cell / 4) } as CSSProperties}><u /><b>{goal}</b></span>
+          <span
+            key={cell}
+            className={styles.window}
+            data-space={space}
+            data-lit=""
+            data-peek={peek === cell || undefined}
+            style={{ ...place(wide, hand), '--x': cell % 4, '--y': Math.floor(cell / 4), cursor: 'pointer' } as CSSProperties}
+            onClick={(e) => { hop(e.currentTarget); buzz(8); setPeek((old) => (old === cell ? null : cell)); }}
+          ><u /><b>{goal}</b></span>
         ))}
         {FRIENDS.map(({ who, into }, index) => (
-          <span key={who} className={styles.window} data-who={who} data-space="" data-lit={!nudging || kept || NUDGES[turn].to !== who || undefined} style={place([index + 1, 1], [1, index]) as CSSProperties}>
+          <span
+            key={who}
+            className={styles.window}
+            data-who={who}
+            data-space=""
+            data-lit={!nudging || kept || NUDGES[turn].to !== who || undefined}
+            style={{ ...place([index + 1, 1], [1, index]), cursor: 'pointer' } as CSSProperties}
+            onClick={(e) => {
+              const target = NUDGES.findIndex((n) => n.to === who);
+              const idx = target >= 0 ? target : (turn + 1) % NUDGES.length;
+              met.current = true;
+              triggerHaptic('light');
+              hop(e.currentTarget);
+              const rect = e.currentTarget.getBoundingClientRect();
+              sparks(rect.left + rect.width / 2, rect.top + rect.height / 2, ['#ffce63']);
+              play('nudge', idx);
+            }}
+          >
             <i style={paint(who)} /><u /><b>{into}</b>
           </span>
         ))}

@@ -202,7 +202,7 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
       const x = Math.min(1, (time - start) / 420);
       drag.current.to = lerp(from, target, 1 - (1 - x) ** 3);
       // The page is moved underneath meanwhile. The scroll takes over again once it has caught up.
-      const caughtUp = reducedMotion() || Math.abs(smooth.get() - scrollYProgress.get()) < 0.002;
+      const caughtUp = reducedMotion() || Math.abs(smooth.get() - scrollYProgress.get()) < 0.01 || time - start > 650;
       if (x === 1 && caughtUp) drag.current.held = false;
       paint(place.current);
       if (drag.current.held) requestAnimationFrame(tick);
@@ -224,9 +224,10 @@ function DayStoryWide({ id = 'how-it-works', className }: DayStorySectionProps) 
       drag.current.to = Math.min(SCENES.length - 1, Math.max(0, from + (x - event.clientX) / event.currentTarget.offsetWidth));
       paint(place.current);
     },
-    onPointerUp: () => {
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
       const { on, from, to } = drag.current;
       if (!on) return;
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch {}
       const target = Math.abs(to - from) > 0.12 ? from + Math.sign(to - from) : from;
       if (target !== from) goTo(target === 0 ? TURN : RESTS[target], 'instant');
       settle(target);

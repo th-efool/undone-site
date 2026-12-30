@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { hop } from '@/src/client/feel/bursts';
+import { buzz } from '@/src/client/feel/still';
+import { sparks } from '@undone/notes-board/feel';
 import type { StageProps } from '../Played';
 import { glide } from '../glide';
 import { COMING, FLIGHT, MINUTES, THINGS, skyAt, turnOf } from './pile';
@@ -23,12 +26,12 @@ const stepsOf = (beat: number) => {
 };
 
 /** Her night on the roof: the things she left unfinished come to the middle of the sky, the talk first and then the other three. */
-export function NightSky({ ref, id }: StageProps) {
+export function NightSky({ ref, id, onStep }: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const middle = useRef<SVGSVGElement>(null);
   const her = useRef<HTMLElement>(null);
   const things = useRef<(HTMLLIElement | null)[]>([]);
-  const sparks = useRef<(SVGCircleElement | null)[]>([]);
+  const sparkNodes = useRef<(SVGCircleElement | null)[]>([]);
   /** Where her sparks leave from and how wide they swing around the words, in the units of the drawing in the middle. */
   const seat = useRef({ x: 100, y: 300, swing: 0 });
   /** Where each thing stands while it is told, in the same units. */
@@ -41,7 +44,7 @@ export function NightSky({ ref, id }: StageProps) {
     const { near, together, gloom, spark } = skyAt(at);
     glide(root.current, { together, gloom, spark, ...Object.fromEntries(near.map((value, index) => [`near-${index}`, value])) });
     COMING.forEach(({ thing, star, at: lands }, index) => {
-      const node = sparks.current[index];
+      const node = sparkNodes.current[index];
       if (!node) return;
       const x = (at - lands + FLIGHT) / FLIGHT;
       const flying = x > 0 && x < 1;
@@ -104,7 +107,21 @@ export function NightSky({ ref, id }: StageProps) {
           const done = now.done[index] === '1';
           const path = lines.map(([a, b]) => `M${stars[a]}L${stars[b]}`).join('');
           return (
-            <li key={name} ref={(node) => { things.current[index] = node; }} data-thing={name} data-glides={`near-${index}`} style={{ '--near': `var(--near-${index}, 0)` } as CSSProperties} data-done={show(done)}>
+            <li
+              key={name}
+              ref={(node) => { things.current[index] = node; }}
+              data-thing={name}
+              data-glides={`near-${index}`}
+              style={{ '--near': `var(--near-${index}, 0)`, cursor: 'pointer' } as CSSProperties}
+              data-done={show(done)}
+              onClick={(event) => {
+                hop(event.currentTarget);
+                buzz(8);
+                const rect = event.currentTarget.getBoundingClientRect();
+                sparks(rect.left + rect.width / 2, rect.top + rect.height / 2, ['#fff3cf']);
+                if (!now.home) onStep?.(1);
+              }}
+            >
               <svg viewBox="0 0 200 160" data-glides="together gloom" aria-hidden="true">
                 <path className={styles.whole} d={path} />
                 <path className={styles.glow} d={path} /><path className={styles.glow} d={path} />
@@ -124,7 +141,7 @@ export function NightSky({ ref, id }: StageProps) {
       </ul>
 
       <svg ref={middle} className={styles.middle} viewBox="0 0 200 160" aria-hidden="true">
-        {COMING.map((_, index) => <circle key={index} ref={(node) => { sparks.current[index] = node; }} r="3" />)}
+        {COMING.map((_, index) => <circle key={index} ref={(node) => { sparkNodes.current[index] = node; }} r="3" />)}
       </svg>
       <div className={styles.minutes}>{MINUTES.map(({ when }) => <p key={when} data-on={show(now.minutes === when)}>{when}</p>)}</div>
 

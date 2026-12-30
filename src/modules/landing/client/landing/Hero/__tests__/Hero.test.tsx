@@ -86,4 +86,12 @@ describe('the hero', () => {
   it('plays a piece its source really has', () => {
     for (const { source, piece } of MOODS) expect(piece).toBeLessThan(SOURCES[source].pieces);
   });
+
+  it('moves between moods with Left and Right arrow keys', () => {
+    render(<Hero />);
+    const first = screen.getByRole('button', { name: MOODS[0].label });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: MOODS[1].label }).getAttribute('aria-pressed')).toBe('true');
+  });
 });

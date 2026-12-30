@@ -23,7 +23,8 @@
 .window[data-who]::after { box-shadow: 0 0 0 calc(4 * var(--u)) var(--gold), 0 0 calc(var(--cell) * 0.24) calc(var(--cell) * 0.05) rgb(255 205 110 / 70%); }
 /* What a neighbour is at, for whoever looks in. */
 .window b { position: absolute; z-index: 1; bottom: 1%; left: 50%; padding: 0.4em 0.9em; border-radius: 99px; background: var(--cream); color: var(--ink); font-weight: 700; font-size: calc(var(--label, 15) * var(--u)); line-height: 1.1; white-space: nowrap; opacity: 0; transform: translate(-50%, 40%) scale(0.7); transition: opacity 0.2s, transform 0.3s; pointer-events: none; }
-.street[data-open='people'] .window[data-space] b { background: var(--gold); opacity: 1; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); }
+.street[data-open='people'] .window[data-space] b, .window[data-peek] b { background: var(--gold); opacity: 1; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); }
+.window[data-peek] b { background: var(--cream); }
 @media (hover: hover) { .window[data-lit]:hover b { opacity: 1; transform: translateX(-50%); transition: opacity 0.2s, transform 0.5s var(--pop); } }
 .roof { position: absolute; bottom: calc((var(--floor) + 0.5) * var(--tall) - 1px); left: calc((var(--mid) + 0.5) * -1.02 * var(--cell)); width: calc(var(--cols) * 1.02 * var(--cell)); aspect-ratio: 1800 / 378; background: url('/images/landing/after/house-roof.webp') bottom / 100% auto no-repeat; }
 /* The wall goes on below the last floor, whatever the window's shape. */

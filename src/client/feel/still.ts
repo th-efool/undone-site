@@ -30,6 +30,12 @@ export function swallowClick() {
   setTimeout(() => { window.removeEventListener('click', stop, true); window.removeEventListener('touchend', stop, true); }, 80);
 }
 
+import { triggerIosTaptic } from '@/src/client/utils/haptics';
+
 /** The further something is pulled past its end, the less it follows. */
 export const rubber = (by: number, most = 90) => Math.sign(by) * most * (1 - Math.exp(-Math.abs(by) / (most * 1.6)));
-export const buzz = (ms = 8) => { if (typeof navigator !== 'undefined') navigator.vibrate?.(ms); };
+export const buzz = (ms = 8) => {
+  if (typeof navigator === 'undefined') return;
+  if (typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  else triggerIosTaptic();
+};

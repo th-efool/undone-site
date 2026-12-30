@@ -55,12 +55,14 @@ describe('landing sections held upright', () => {
     expect(beat()).toBe('pile');
   });
 
-  it('brings the right piece when play is pressed', () => {
+  it('brings the right piece when play is pressed and replays when dismissed', () => {
     const { container } = render(<ChoosingSection />);
     const first = container.querySelector('article')!;
     expect(first.hasAttribute('data-played')).toBe(false);
     fireEvent.click(within(first).getByRole('button', { name: /press play/i }));
     expect(first.hasAttribute('data-played')).toBe(true);
+    fireEvent.click(within(first).getByRole('button', { name: /replay/i }));
+    expect(first.hasAttribute('data-played')).toBe(false);
   });
 
   it('goes through the story of a friend with arrows when motion is off', () => {

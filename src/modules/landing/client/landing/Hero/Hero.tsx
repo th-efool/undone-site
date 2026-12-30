@@ -1,9 +1,11 @@
 'use client';
 
-import { useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { Pause, Play } from 'lucide-react';
 import { useTheme } from '@/src/client/hooks/useTheme';
+import { hop } from '@/src/client/feel/bursts';
+import { buzz } from '@/src/client/feel/still';
 import { HeaderNav } from './components/HeaderNav';
 import { FeaturedCohortsStrip } from './components/FeaturedCohortsStrip';
 import { Curtain } from './Curtain';
@@ -34,6 +36,18 @@ export function Hero() {
   const scene = at ?? (finished ? MORNING : NIGHT);
   const { id, tone } = MOODS[scene];
   const why = at === undefined ? TELLS[act]! : MOODS[at].why;
+  const currentMood = at ?? scene;
+
+  const onMoodKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
+    const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (idx < 0) return;
+    event.preventDefault();
+    const next = (idx + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+    go(next);
+  };
 
   return (
     <div id="hero" className={styles.heroWrapper} data-tone={tone} data-at={id} data-still={running || calm ? undefined : ''}>
@@ -63,9 +77,9 @@ export function Hero() {
             </p>
             <div className={styles.now}>
               <p className={styles.ask} id="hero-mood">Right now I’m</p>
-              <div className={styles.moods} role="group" aria-labelledby="hero-mood" style={{ '--turn': `${TURN_MS}ms` } as CSSProperties}>
+              <div className={styles.moods} role="group" aria-labelledby="hero-mood" style={{ '--turn': `${TURN_MS}ms` } as CSSProperties} onKeyDown={onMoodKeyDown}>
                 {MOODS.map((mood, index) => (
-                  <button key={mood.id} type="button" aria-label={mood.label} aria-pressed={index === at} data-done={finished || (at !== undefined && index < at) || undefined} onClick={() => go(index)}>
+                  <button key={mood.id} type="button" aria-label={mood.label} aria-pressed={index === at} data-done={finished || (at !== undefined && index < at) || undefined} onClick={(e) => { hop(e.currentTarget); buzz(8); go(index); }}>
                     <picture>
                       <source type="image/avif" srcSet={`/images/landing/hero/mood-${mood.id}.avif`} />
                       <img src={`/images/landing/hero/mood-${mood.id}.webp`} alt="" width={240} height={240} decoding="async" />
@@ -78,7 +92,15 @@ export function Hero() {
               <p className={styles.why} aria-live={at !== undefined && asked === at ? 'polite' : 'off'}><span key={why[1]}>{why[0]}<b>{why[1]}</b></span></p>
             </div>
           </div>
-          <FeedPreview act={act} at={at} wait={!open} />
+          <FeedPreview
+            act={act}
+            at={at}
+            wait={!open}
+            paused={paused}
+            onPickMood={go}
+            onStepMood={(by) => go((currentMood + by + MOODS.length) % MOODS.length)}
+            onToggle={calm ? undefined : toggle}
+          />
           <Link href="/quest/start" className={styles.make}>Make my feed</Link>
         </div>
       </div>

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import clsx from 'clsx';
 import { Check, Play } from 'lucide-react';
+import { swallowClick, buzz } from '@/src/client/feel/still';
 import { MOMENTS, PIECES, fitting, places, turnTo } from './pieces';
 import { Screens } from '../Screens';
 import { HandChoosing } from './HandChoosing';
@@ -26,10 +27,14 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; className?: string }) {
   const root = useRef<HTMLElement>(null);
   const ring = useRef<HTMLUListElement>(null);
+  const tiles = useRef<(HTMLElement | null)[]>([]);
   const screen = useRef<HTMLDivElement>(null);
+  const hovered = useRef(false);
+  const drag = useRef({ down: false, dragged: false, x: 0, angle: 0, lastX: 0, lastT: 0, vx: 0, coast: 0 });
   const clock = useRef({ at: 0, time: 0, angle: 0, from: 0, by: 0, turn: 1, step: 0, phase: 'spin' as Phase, shut: false });
   const [{ at, step, phase }, setNow] = useState<{ at: number; step: number; phase: Phase }>({ at: 0, step: 0, phase: 'spin' });
   const [answered, setAnswered] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const seats = places(MOMENTS[at]);
   const fits = fitting(MOMENTS[at], step);
   const left = fits.filter(Boolean).length;
@@ -40,10 +45,12 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
     clock.current.angle = angle;
     if (!ring.current) return;
     ring.current.style.transform = `rotateX(var(--tilt)) rotate(${angle.toFixed(2)}deg)`;
-    ring.current.querySelectorAll<HTMLElement>('li > i').forEach((node) => { node.style.transform = `rotate(${(-angle).toFixed(2)}deg)`; });
+    const deg = `rotate(${(-angle).toFixed(2)}deg)`;
+    for (const node of tiles.current) if (node) node.style.transform = deg;
   }, []);
 
   const begin = useCallback((index: number) => {
+    screen.current?.getAnimations?.().forEach((animation) => animation.cancel());
     const now = clock.current;
     const by = turnTo(MOMENTS[index], MOMENTS[index].orders[2][0], now.angle);
     Object.assign(now, { at: index, time: 0, from: now.angle, by, turn: LOOK + REASON * MOMENTS[index].why.length, step: 0, phase: 'spin', shut: false });
@@ -62,6 +69,21 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
     player.animate(back ? [{ transform: 'none', opacity: 1 }, small] : [small, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1 }], { duration: back ? BACK : 850, easing: back ? 'cubic-bezier(0.5, 0, 0.7, 0.4)' : 'cubic-bezier(0.3, 0, 0.1, 1)', fill: 'forwards' });
   }, []);
 
+  const openNow = useCallback(() => {
+    const now = clock.current;
+    const by = turnTo(MOMENTS[now.at], MOMENTS[now.at].orders[2][0], now.angle);
+    turn(now.angle + by);
+    now.from = now.angle;
+    now.by = 0;
+    now.time = now.turn + LIT + 1;
+    now.step = MOMENTS[now.at].why.length;
+    now.phase = 'open';
+    now.shut = false;
+    setAnswered(true);
+    morph(false);
+    setNow({ at: now.at, step: now.step, phase: 'open' });
+  }, [morph, turn]);
+
   useEffect(() => {
     const node = root.current;
     if (!node) return;
@@ -73,15 +95,17 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
       const now = clock.current;
       const passed = Math.min(64, time - last);
       last = time;
-      now.time += passed;
-      turn(now.time < now.turn ? now.from + now.by * ease(now.time / now.turn) : now.angle + (DRIFT * passed) / 1000);
-      const since = now.time - now.turn;
-      const known = Math.min(MOMENTS[now.at].why.length, Math.max(0, Math.ceil((now.time - LOOK) / REASON)));
-      if (known !== now.step) { now.step = known; if (known) setAnswered(true); setNow({ at: now.at, step: known, phase: now.phase }); }
-      if (now.phase === 'spin' && since > 0) { now.phase = 'lit'; setNow({ at: now.at, step: now.step, phase: 'lit' }); }
-      if (now.phase === 'lit' && since > LIT) { morph(false); now.phase = 'open'; setNow({ at: now.at, step: now.step, phase: 'open' }); }
-      if (now.phase === 'open' && !now.shut && since > LIT + PLAYS) { now.shut = true; morph(true); }
-      if (now.shut && since > LIT + PLAYS + BACK) begin((now.at + 1) % MOMENTS.length);
+      if (!drag.current.dragged && !(now.phase === 'open' && hovered.current)) {
+        now.time += passed;
+        turn(now.time < now.turn ? now.from + now.by * ease(now.time / now.turn) : now.angle + (DRIFT * passed) / 1000);
+        const since = now.time - now.turn;
+        const known = Math.min(MOMENTS[now.at].why.length, Math.max(0, Math.ceil((now.time - LOOK) / REASON)));
+        if (known !== now.step) { now.step = known; if (known) setAnswered(true); setNow({ at: now.at, step: known, phase: now.phase }); }
+        if (now.phase === 'spin' && since > 0) { now.phase = 'lit'; setNow({ at: now.at, step: now.step, phase: 'lit' }); }
+        if (now.phase === 'lit' && since > LIT) { morph(false); now.phase = 'open'; setNow({ at: now.at, step: now.step, phase: 'open' }); }
+        if (now.phase === 'open' && !now.shut && since > LIT + PLAYS) { now.shut = true; morph(true); }
+        if (now.shut && since > LIT + PLAYS + BACK) begin((now.at + 1) % MOMENTS.length);
+      }
       frame = requestAnimationFrame(tick);
     };
     // It lives through her four moments, over and over, while somebody can see it.
@@ -92,8 +116,53 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
       frame = requestAnimationFrame(tick);
     }, { threshold: 0.45 });
     seen.observe(node);
-    return () => { seen.disconnect(); cancelAnimationFrame(frame); };
+    return () => { seen.disconnect(); cancelAnimationFrame(frame); cancelAnimationFrame(drag.current.coast); };
   }, [begin, morph, turn]);
+
+  const onRingDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || still()) return;
+    cancelAnimationFrame(drag.current.coast);
+    drag.current = { down: true, dragged: false, x: event.clientX, angle: clock.current.angle, lastX: event.clientX, lastT: event.timeStamp, vx: 0, coast: 0 };
+  };
+  const onRingMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d.down) return;
+    const dx = event.clientX - d.x;
+    if (!d.dragged) {
+      if (Math.abs(dx) < 8) return;
+      d.dragged = true;
+      setDragging(true);
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+    }
+    const dt = Math.max(8, event.timeStamp - d.lastT);
+    d.vx = ((event.clientX - d.lastX) / dt) * 0.25;
+    d.lastX = event.clientX;
+    d.lastT = event.timeStamp;
+    turn(d.angle + dx * 0.25);
+  };
+  const onRingUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d.down) return;
+    d.down = false;
+    const wasDragged = d.dragged;
+    d.dragged = false;
+    setDragging(false);
+    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch {}
+    if (!wasDragged) return;
+    swallowClick();
+    let v = d.vx;
+    const glide = () => {
+      v *= 0.92;
+      if (Math.abs(v) < 0.02) {
+        clock.current.from = clock.current.angle;
+        clock.current.by = turnTo(MOMENTS[clock.current.at], MOMENTS[clock.current.at].orders[2][0], clock.current.angle);
+        return;
+      }
+      turn(clock.current.angle + v * 16);
+      d.coast = requestAnimationFrame(glide);
+    };
+    d.coast = requestAnimationFrame(glide);
+  };
 
   const open = phase === 'open';
   return (
@@ -106,14 +175,21 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
         <h2 id={`${id}-heading`}>Undone chooses for her. <em>And it has its reasons.</em></h2>
         <div className={styles.moments} role="group" aria-label="Pick a moment">
           {MOMENTS.map((option, index) => (
-            <button key={option.id} type="button" aria-pressed={index === at} onClick={() => begin(index)}>{option.name}</button>
+            <button key={option.id} type="button" aria-pressed={index === at} onClick={() => { buzz(8); if (index === at && phase !== 'open') openNow(); else begin(index); }}>{option.name}</button>
           ))}
         </div>
       </div>
 
       <div className={styles.stage} aria-hidden="true">
         <i className={styles.halo} /><i className={styles.rug} />
-        <div className={styles.world}>
+        <div
+          className={styles.world}
+          data-dragging={dragging || undefined}
+          onPointerDown={onRingDown}
+          onPointerMove={onRingMove}
+          onPointerUp={onRingUp}
+          onPointerCancel={onRingUp}
+        >
           <ul ref={ring}>
             {PIECES.map((piece, index) => (
               <li
@@ -122,8 +198,9 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
                 data-out={!fits[index] || undefined}
                 data-picked={index === picked || undefined}
                 style={{ '--angle': `${seats[index].angle}deg`, '--x': index % 5, '--y': Math.floor(index / 5), '--late': `${((index * 7) % 20) * 10}ms` } as CSSProperties}
+                onClick={index === picked && phase !== 'open' ? openNow : undefined}
               >
-                <i><b><em><Play fill="currentColor" /></em></b></i>
+                <i ref={(node) => { tiles.current[index] = node; }}><b><em><Play fill="currentColor" /></em></b></i>
               </li>
             ))}
           </ul>
@@ -132,7 +209,13 @@ function ChoosingWide({ id = 'why-the-feed', className }: { id?: string; classNa
             <img key={key} className={styles.her} data-her={key} src={`/images/landing/after/home-${key}.webp`} alt="" loading="lazy" />
           ))}
         </div>
-        <div ref={screen} className={styles.screen} data-shown={open || undefined}><OnPlay key={at} moment={MOMENTS[at]} on={open} /></div>
+        <div
+          ref={screen}
+          className={styles.screen}
+          data-shown={open || undefined}
+          onMouseEnter={() => { hovered.current = true; }}
+          onMouseLeave={() => { hovered.current = false; }}
+        ><OnPlay key={at} moment={MOMENTS[at]} on={open} /></div>
       </div>
 
       <div className={styles.reason} aria-hidden="true">

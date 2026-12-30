@@ -1,7 +1,8 @@
 'use client';
 
 import { Eye, EyeOff, ChevronDown, User, Mail, Lock, Calendar, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
+import { buzz } from '@/src/client/feel/still';
 import styles from './authInput.module.css';
 
 type Option = {
@@ -21,6 +22,9 @@ type AuthInputProps = {
   name?: string;
   autoComplete?: string;
   inputMode?: 'text' | 'email';
+  enterKeyHint?: 'enter' | 'done' | 'go' | 'next' | 'search' | 'send';
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onEnterNext?: () => void;
 };
 
 function getDefaultIcon(label?: string, type?: string) {
@@ -45,9 +49,13 @@ export function AuthInput({
   name,
   autoComplete,
   inputMode,
+  enterKeyHint,
+  inputRef,
+  onEnterNext,
 }: AuthInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const inputId = useId();
 
   const isPassword = type === 'password';
   const isSelect = type === 'select';
@@ -57,9 +65,10 @@ export function AuthInput({
     <div className={`${styles.field} ${isFocused ? styles.fieldFocused : ''}`}>
       {displayIcon && <span className={styles.iconWrapper}>{displayIcon}</span>}
       <div className={styles.contentWrapper}>
-        {label && <span className={styles.label}>{label}</span>}
+        {label && <label htmlFor={inputId} className={styles.label}>{label}</label>}
         {isSelect ? (
           <select
+            id={inputId}
             className={`${styles.input} ${styles.select}`}
             value={value ?? ''}
             onChange={onChange}
@@ -79,6 +88,8 @@ export function AuthInput({
           </select>
         ) : (
           <input
+            ref={inputRef}
+            id={inputId}
             className={styles.input}
             type={isPassword ? (showPassword ? 'text' : 'password') : type}
             placeholder={placeholder}
@@ -89,8 +100,16 @@ export function AuthInput({
             aria-label={label}
             autoComplete={autoComplete}
             inputMode={inputMode}
+            enterKeyHint={enterKeyHint}
             autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && onEnterNext) {
+                e.preventDefault();
+                onEnterNext();
+              }
+            }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
           />
@@ -103,11 +122,12 @@ export function AuthInput({
         <button
           type="button"
           className={styles.toggle}
-          onClick={() => setShowPassword((v) => !v)}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { buzz(6); setShowPassword((v) => !v); }}
           aria-label={showPassword ? 'Hide password' : 'Show password'}
           aria-pressed={showPassword}
         >
-          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       )}
     </div>

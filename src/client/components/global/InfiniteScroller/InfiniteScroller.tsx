@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { swallowClick } from '@/src/client/feel/still';
 
 import styles from './InfiniteScroller.module.css';
 
@@ -61,6 +62,12 @@ export const InfiniteScroller = React.forwardRef<
 
   const startX = useRef(0);
   const scrollLeftRef = useRef(0);
+  const pointerDownRef = useRef(false);
+  const didDragRef = useRef(false);
+  const lastXRef = useRef(0);
+  const lastTimeRef = useRef(0);
+  const velocityRef = useRef(0);
+  const coastFrameRef = useRef(0);
   const isLoopingRef = useRef(false);
   const velocityWalkFactor = 1.2;
   const autoScrollFrameRef = useRef<number>(0);
@@ -171,7 +178,8 @@ export const InfiniteScroller = React.forwardRef<
   }, [autoScroll]);
 
   useEffect(() => {
-    if (!autoScroll || !onScreen || isHovered || isDragging) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !autoScroll || !onScreen || isHovered || isDragging) {
       if (autoScrollFrameRef.current) cancelAnimationFrame(autoScrollFrameRef.current);
       scrollPosRef.current = null;
       return;
@@ -211,28 +219,61 @@ export const InfiniteScroller = React.forwardRef<
     };
   }, [autoScroll, autoScrollSpeed, onScreen, isHovered, isDragging, loop]);
 
+  const stopCoast = () => {
+    if (coastFrameRef.current) {
+      cancelAnimationFrame(coastFrameRef.current);
+      coastFrameRef.current = 0;
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!panable) return;
+    if (!panable || e.pointerType === 'touch') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
     if (!loop && viewport.scrollWidth <= viewport.clientWidth + 2) {
       return;
     }
-    setIsDragging(true);
+    stopCoast();
+    pointerDownRef.current = true;
+    didDragRef.current = false;
     startX.current = e.clientX;
+    lastXRef.current = e.clientX;
+    lastTimeRef.current = e.timeStamp;
+    velocityRef.current = 0;
     scrollLeftRef.current = viewport.scrollLeft || 0;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!panable) return;
+    if (!panable || !pointerDownRef.current) return;
+    pointerDownRef.current = false;
+    const dragged = didDragRef.current;
+    didDragRef.current = false;
     setIsDragging(false);
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {}
+    if (dragged) {
+      swallowClick();
+      const viewport = viewportRef.current;
+      let v = velocityRef.current;
+      if (viewport && Math.abs(v) > 0.15) {
+        const glide = () => {
+          v *= 0.92;
+          if (Math.abs(v) < 0.15) { coastFrameRef.current = 0; return; }
+          let next = viewport.scrollLeft - v * 16;
+          if (!loop) {
+            const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+            next = Math.max(0, Math.min(next, maxScroll));
+          }
+          viewport.scrollLeft = next;
+          coastFrameRef.current = requestAnimationFrame(glide);
+        };
+        coastFrameRef.current = requestAnimationFrame(glide);
+      }
+    }
   };
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -240,9 +281,23 @@ export const InfiniteScroller = React.forwardRef<
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!panable || !isDragging || !viewportRef.current) return;
+    if (!panable || !pointerDownRef.current || !viewportRef.current) return;
+    const dx = e.clientX - startX.current;
+    if (!didDragRef.current) {
+      if (Math.abs(dx) < 6) return;
+      didDragRef.current = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    const dt = Math.max(8, e.timeStamp - lastTimeRef.current);
+    velocityRef.current = (e.clientX - lastXRef.current) / dt;
+    lastXRef.current = e.clientX;
+    lastTimeRef.current = e.timeStamp;
+
     const viewport = viewportRef.current;
-    const walk = (e.clientX - startX.current) * velocityWalkFactor;
+    const walk = dx * velocityWalkFactor;
     let target = scrollLeftRef.current - walk;
     if (!loop) {
       const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
@@ -271,6 +326,7 @@ export const InfiniteScroller = React.forwardRef<
 
         <div
           ref={viewportRef}
+          data-scroller=""
           className={`${styles.viewport} ${isDragging ? styles.dragging : ''}`}
           onDragStart={(e) => e.preventDefault()}
           onPointerDown={handlePointerDown}
@@ -283,17 +339,17 @@ export const InfiniteScroller = React.forwardRef<
               <>
                 {React.Children.map(children, (child, i) =>
                   React.isValidElement(child)
-                    ? React.cloneElement(child, { key: `set1-${child.key || i}` } as any)
+                    ? React.cloneElement(child, { key: `set1-${child.key || i}` } as React.Attributes)
                     : child,
                 )}
                 {React.Children.map(children, (child, i) =>
                   React.isValidElement(child)
-                    ? React.cloneElement(child, { key: `set2-${child.key || i}` } as any)
+                    ? React.cloneElement(child, { key: `set2-${child.key || i}` } as React.Attributes)
                     : child,
                 )}
                 {React.Children.map(children, (child, i) =>
                   React.isValidElement(child)
-                    ? React.cloneElement(child, { key: `set3-${child.key || i}` } as any)
+                    ? React.cloneElement(child, { key: `set3-${child.key || i}` } as React.Attributes)
                     : child,
                 )}
               </>
