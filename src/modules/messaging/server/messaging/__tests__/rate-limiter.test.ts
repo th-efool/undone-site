@@ -8,12 +8,7 @@ import { MessagingRateLimitError } from '../contracts';
 
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({
   prisma: {
-    rateLimitBucket: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      update: vi.fn(),
-    },
-    $transaction: vi.fn((callback) => callback(prisma)),
+    $queryRaw: vi.fn(),
   },
 }));
 
@@ -24,87 +19,59 @@ describe('rateLimiterService', () => {
 
   describe('checkRateLimit', () => {
     it('creates a new bucket with count 1 when no bucket exists', async () => {
-      vi.mocked(prisma.rateLimitBucket.findUnique).mockResolvedValueOnce(null);
+      const expiresAt = new Date(Date.now() + 60_000);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 1, expiresAt }]);
 
       const result = await rateLimiterService.checkRateLimit('test-key', 5, 60);
 
       expect(result.allowed).toBe(true);
       expect(result.limit).toBe(5);
       expect(result.remaining).toBe(4);
-      expect(result.resetSeconds).toBe(60);
-      expect(prisma.rateLimitBucket.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { key: 'test-key' },
-          create: expect.objectContaining({ key: 'test-key', count: 1 }),
-        })
-      );
+      expect(result.resetSeconds).toBeGreaterThanOrEqual(59);
+      expect(result.resetSeconds).toBeLessThanOrEqual(60);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     });
 
     it('resets bucket when existing bucket has expired', async () => {
-      const past = new Date(Date.now() - 5000);
-      vi.mocked(prisma.rateLimitBucket.findUnique).mockResolvedValueOnce({
-        key: 'test-key',
-        count: 5,
-        expiresAt: past,
-      } as any);
+      const expiresAt = new Date(Date.now() + 60_000);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 1, expiresAt }]);
 
       const result = await rateLimiterService.checkRateLimit('test-key', 5, 60);
 
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(4);
-      expect(prisma.rateLimitBucket.upsert).toHaveBeenCalled();
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     });
 
     it('increments count and allows request when within budget', async () => {
-      const future = new Date(Date.now() + 45000); // 45s remaining
-      vi.mocked(prisma.rateLimitBucket.findUnique).mockResolvedValueOnce({
-        key: 'test-key',
-        count: 3,
-        expiresAt: future,
-      } as any);
-
-      vi.mocked(prisma.rateLimitBucket.update).mockResolvedValueOnce({
-        key: 'test-key',
-        count: 4,
-        expiresAt: future,
-      } as any);
+      const expiresAt = new Date(Date.now() + 45_000);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 4, expiresAt }]);
 
       const result = await rateLimiterService.checkRateLimit('test-key', 5, 60);
 
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(1);
-      expect(result.resetSeconds).toBe(45);
-      expect(prisma.rateLimitBucket.update).toHaveBeenCalledWith({
-        where: { key: 'test-key' },
-        data: { count: { increment: 1 } },
-      });
+      expect(result.resetSeconds).toBeGreaterThanOrEqual(44);
+      expect(result.resetSeconds).toBeLessThanOrEqual(45);
     });
 
     it('denies request when bucket limit is exhausted', async () => {
-      const future = new Date(Date.now() + 30000); // 30s remaining
-      vi.mocked(prisma.rateLimitBucket.findUnique).mockResolvedValueOnce({
-        key: 'test-key',
-        count: 5, // Limit 5 reached!
-        expiresAt: future,
-      } as any);
+      const expiresAt = new Date(Date.now() + 30_000);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 6, expiresAt }]);
 
       const result = await rateLimiterService.checkRateLimit('test-key', 5, 60);
 
       expect(result.allowed).toBe(false);
       expect(result.remaining).toBe(0);
-      expect(result.resetSeconds).toBe(30);
-      expect(prisma.rateLimitBucket.update).not.toHaveBeenCalled();
+      expect(result.resetSeconds).toBeGreaterThanOrEqual(29);
+      expect(result.resetSeconds).toBeLessThanOrEqual(30);
     });
   });
 
   describe('enforce', () => {
     it('throws MessagingRateLimitError when limit is exceeded', async () => {
-      const future = new Date(Date.now() + 25000);
-      vi.mocked(prisma.rateLimitBucket.findUnique).mockResolvedValueOnce({
-        key: 'msg:user-1',
-        count: 30,
-        expiresAt: future,
-      } as any);
+      const expiresAt = new Date(Date.now() + 25_000);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 31, expiresAt }]);
 
       await expect(
         rateLimiterService.enforce('msg:user-1', 30, 60)

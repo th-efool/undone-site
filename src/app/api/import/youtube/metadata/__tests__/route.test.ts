@@ -129,8 +129,10 @@ describe('GET /api/import/youtube/metadata', () => {
       });
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('/videos?part=snippet,status&id=dQw4w9WgXcQ&key=test-youtube-api-key')
+        expect.any(URL),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
+      expect(String(mockFetch.mock.calls[0][0])).toContain('/videos?part=snippet%2Cstatus&id=dQw4w9WgXcQ&key=test-youtube-api-key');
       expect(getYouTubeMetadataCacheSize()).toBe(1);
 
       // Second request - Cache hit (0 additional network calls)
@@ -171,7 +173,7 @@ describe('GET /api/import/youtube/metadata', () => {
         }),
       });
 
-      const blockedUrl = 'https://www.youtube.com/watch?v=blocked12345';
+      const blockedUrl = 'https://www.youtube.com/watch?v=blocked1234';
       const res1 = await GET(new NextRequest(`http://localhost/api/import/youtube/metadata?url=${encodeURIComponent(blockedUrl)}`));
       expect(res1.status).toBe(422);
       const body1 = await res1.json();
@@ -210,7 +212,7 @@ describe('GET /api/import/youtube/metadata', () => {
         {
           snippet: {
             title: 'Lesson 1: Introduction',
-            resourceId: { videoId: 'vid-101' },
+            resourceId: { videoId: 'vid_101_aaa' },
           },
         },
         {
@@ -228,7 +230,7 @@ describe('GET /api/import/youtube/metadata', () => {
         {
           snippet: {
             title: 'Lesson 2: Advanced Types',
-            resourceId: { videoId: 'vid-102' },
+            resourceId: { videoId: 'vid_102_bbb' },
           },
         },
       ],
@@ -248,8 +250,8 @@ describe('GET /api/import/youtube/metadata', () => {
           ok: true,
           json: async () => ({
             items: [
-              { id: 'vid-101', status: { embeddable: true } },
-              { id: 'vid-102', status: { embeddable: true } },
+              { id: 'vid_101_aaa', status: { embeddable: true } },
+              { id: 'vid_102_bbb', status: { embeddable: true } },
             ],
           }),
         });
@@ -267,8 +269,8 @@ describe('GET /api/import/youtube/metadata', () => {
         isPlaylist: true,
         playlistId,
         videos: [
-          { videoId: 'vid-101', title: 'Lesson 1: Introduction' },
-          { videoId: 'vid-102', title: 'Lesson 2: Advanced Types' },
+          { videoId: 'vid_101_aaa', title: 'Lesson 1: Introduction' },
+          { videoId: 'vid_102_bbb', title: 'Lesson 2: Advanced Types' },
         ],
       });
       expect(mockFetch).toHaveBeenCalledTimes(3);
@@ -293,8 +295,8 @@ describe('GET /api/import/youtube/metadata', () => {
           ok: true,
           json: async () => ({
             items: [
-              { id: 'vid-101', status: { embeddable: false } },
-              { id: 'vid-102', status: { embeddable: true } },
+              { id: 'vid_101_aaa', status: { embeddable: false } },
+              { id: 'vid_102_bbb', status: { embeddable: true } },
             ],
           }),
         });
@@ -303,7 +305,7 @@ describe('GET /api/import/youtube/metadata', () => {
       const res = await GET(new NextRequest(`http://localhost/api/import/youtube/metadata?url=${encodeURIComponent(partialUrl)}`));
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.videos).toEqual([{ videoId: 'vid-102', title: 'Lesson 2: Advanced Types' }]);
+      expect(body.videos).toEqual([{ videoId: 'vid_102_bbb', title: 'Lesson 2: Advanced Types' }]);
       expect(body.skippedUnembeddableCount).toBe(1);
 
       mockFetch
@@ -313,8 +315,8 @@ describe('GET /api/import/youtube/metadata', () => {
           ok: true,
           json: async () => ({
             items: [
-              { id: 'vid-101', status: { embeddable: false } },
-              { id: 'vid-102', status: { embeddable: false } },
+              { id: 'vid_101_aaa', status: { embeddable: false } },
+              { id: 'vid_102_bbb', status: { embeddable: false } },
             ],
           }),
         });
@@ -402,7 +404,7 @@ describe('GET /api/import/youtube/metadata', () => {
       const now = Date.now();
       // Populate cache up to MAX_CACHE_ENTRIES (2000)
       for (let i = 0; i < MAX_CACHE_ENTRIES; i++) {
-        setYouTubeMetadataCacheEntryForTests(`video:seed_${i}`, { title: `Video ${i}` }, now);
+        setYouTubeMetadataCacheEntryForTests(`video:seed_${String(i).padStart(6, '0')}`, { title: `Video ${i}` }, now);
       }
       expect(getYouTubeMetadataCacheSize()).toBe(MAX_CACHE_ENTRIES);
 
@@ -428,7 +430,7 @@ describe('GET /api/import/youtube/metadata', () => {
       expect(getYouTubeMetadataCacheSize()).toBe(MAX_CACHE_ENTRIES);
 
       // Verify oldest entry was evicted (video:seed_0)
-      const oldestReq = new NextRequest('http://localhost/api/import/youtube/metadata?url=https://www.youtube.com/watch?v=seed_0');
+      const oldestReq = new NextRequest('http://localhost/api/import/youtube/metadata?url=https://www.youtube.com/watch?v=seed_000000');
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
