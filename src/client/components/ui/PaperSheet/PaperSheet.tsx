@@ -29,8 +29,8 @@ export function useGiveBack() {
  * On phones it can also be pulled down.
  * `keep`: a click beside it or a pull does not close it, because something is typed in it.
  */
-export function PaperSheet({ title, onClose, wide, size, footer, onSubmit, keep, children }: {
-  title: string; onClose: () => void; wide?: boolean; size?: 'small' | 'medium'; footer?: React.ReactNode; onSubmit?: () => void; keep?: boolean; children: React.ReactNode;
+export function PaperSheet({ title, onClose, wide, size, footer, onSubmit, keep, surface = 'auto', children }: {
+  title: string; onClose: () => void; wide?: boolean; size?: 'small' | 'medium'; footer?: React.ReactNode; onSubmit?: () => void; keep?: boolean; surface?: 'auto' | 'paper' | 'dark'; children: React.ReactNode;
 }) {
   const giveBack = useGiveBack();
   const pulled = usePullAway(onClose, { stay: keep });
@@ -44,7 +44,7 @@ export function PaperSheet({ title, onClose, wide, size, footer, onSubmit, keep,
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.shade} />
-        <Dialog.Content ref={pulled} className={styles.sheet} data-wide={wide || undefined} data-size={size} aria-describedby={undefined} onCloseAutoFocus={giveBack}
+        <Dialog.Content ref={pulled} className={styles.sheet} data-wide={wide || undefined} data-size={size} data-surface={surface === 'auto' ? undefined : surface} aria-describedby={undefined} onCloseAutoFocus={giveBack}
           onInteractOutside={keep ? (event) => event.preventDefault() : undefined}>
           <header className={styles.head}>
             <Dialog.Title className={styles.title}>{title}</Dialog.Title>

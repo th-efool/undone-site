@@ -8,3 +8,5 @@ export * from './TextBar';
 export * from './Dialog';
 export * from './Popover';
 export * from './Field';
+export * from './PaperMenu';
+export { PaperSheet, paper, useGiveBack } from './PaperSheet/PaperSheet';

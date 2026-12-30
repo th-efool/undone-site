@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Shared Overlay Surface System (--ud-surface-*)
+   Unified adaptive menu, popover, dialog, and toast surfaces inspired by
+   /notes canvas .ut-menu / .ut-style-pop DNA.
+   ========================================================================== */
+
+:root,
+[data-surface='paper'] {
+  --ud-surface-bg: #ffffff;
+  --ud-surface-subtle: #f6f5f8;
+  --ud-surface-input-bg: #f4f3f6;
+  --ud-surface-ink: #18141c;
+  --ud-surface-muted: #6d6a73;
+  --ud-surface-ring: rgba(24, 20, 28, 0.09);
+  --ud-surface-hover: rgba(24, 20, 28, 0.055);
+  --ud-surface-divider: rgba(24, 20, 28, 0.08);
+  --ud-surface-danger: #b3261e;
+  --ud-surface-danger-soft: rgba(179, 38, 30, 0.09);
+  --ud-surface-backdrop: rgba(17, 22, 28, 0.34);
+  --ud-surface-shadow: 0 18px 48px rgba(17, 22, 28, 0.16), 0 0 0 1px var(--ud-surface-ring);
+  --ud-surface-shadow-modal: 0 24px 64px rgba(17, 22, 28, 0.22), 0 0 0 1px var(--ud-surface-ring);
+  --ud-surface-primary-bg: #18141c;
+  --ud-surface-primary-ink: #ffffff;
+  --ud-surface-primary-hover: #2d2734;
+  --ud-surface-radius-menu: 18px;
+  --ud-surface-radius-modal: 22px;
+  --ud-surface-radius-item: 12px;
+}
+
+:root[data-theme='dark'],
+[data-theme='dark'],
+[data-surface='dark'] {
+  --ud-surface-bg: #1a1c24;
+  --ud-surface-subtle: #232631;
+  --ud-surface-input-bg: #101218;
+  --ud-surface-ink: #f5f1ea;
+  --ud-surface-muted: #9a968e;
+  --ud-surface-ring: rgba(245, 241, 234, 0.10);
+  --ud-surface-hover: rgba(245, 241, 234, 0.075);
+  --ud-surface-divider: rgba(245, 241, 234, 0.08);
+  --ud-surface-danger: #ff8b80;
+  --ud-surface-danger-soft: rgba(255, 139, 128, 0.13);
+  --ud-surface-backdrop: rgba(4, 5, 8, 0.62);
+  --ud-surface-shadow: 0 18px 48px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--ud-surface-ring);
+  --ud-surface-shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.60), 0 0 0 1px var(--ud-surface-ring);
+  --ud-surface-primary-bg: #f5f1ea;
+  --ud-surface-primary-ink: #0a0c10;
+  --ud-surface-primary-hover: #ffffff;
+}
+
+.ud-menu-surface {
+  background: var(--ud-surface-bg);
+  color: var(--ud-surface-ink);
+  border-radius: var(--ud-surface-radius-menu);
+  box-shadow: var(--ud-surface-shadow);
+  padding: 6px;
+}
+
+.ud-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--ud-surface-radius-item);
+  background: none;
+  color: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.ud-menu-item:hover,
+.ud-menu-item:focus-visible {
+  background: var(--ud-surface-hover);
+  outline: none;
+}
+
+.ud-dialog-surface {
+  background: var(--ud-surface-bg);
+  color: var(--ud-surface-ink);
+  border-radius: var(--ud-surface-radius-modal);
+  box-shadow: var(--ud-surface-shadow-modal);
+}
+
+.ud-popover-surface {
+  background: var(--ud-surface-bg);
+  color: var(--ud-surface-ink);
+  border-radius: var(--ud-surface-radius-menu);
+  box-shadow: var(--ud-surface-shadow);
+}
+
+.ud-toast-surface {
+  background: var(--ud-surface-bg);
+  color: var(--ud-surface-ink);
+  border-radius: 999px;
+  box-shadow: var(--ud-surface-shadow);
+}

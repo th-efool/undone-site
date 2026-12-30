@@ -6,11 +6,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  background-color: var(--ud-color-surface-elevated, #ffffff);
-  color: var(--ud-color-text-primary, #1f2937);
-  border: 1px solid var(--ud-color-border, #e4e4e7);
-  border-radius: var(--ud-radius-lg, 1rem);
-  box-shadow: var(--ud-shadow-lg, 0 16px 40px rgb(0 0 0 / 0.1));
+  background-color: var(--ud-surface-bg, var(--ud-color-surface-elevated, #ffffff));
+  color: var(--ud-surface-ink, var(--ud-color-text-primary, #1f2937));
+  border: 0;
+  border-radius: var(--ud-surface-radius-menu, var(--ud-radius-lg, 1rem));
+  box-shadow: var(--ud-surface-shadow, var(--ud-shadow-lg, 0 16px 40px rgb(0 0 0 / 0.1)));
   padding: var(--ud-space-4, 1rem);
 
   display: flex;

@@ -52,6 +52,32 @@
 }
 @media (prefers-reduced-motion: reduce) { .sheet, .shade { animation: none; } }
 
+:global([data-theme='dark']) .shade { background: var(--ud-surface-backdrop, rgb(4 5 8 / 62%)); }
+:global([data-theme='dark']) .sheet,
+.sheet[data-surface='dark'] { background: var(--ud-surface-bg, #1a1c24); color: var(--ud-surface-ink, #f5f1ea); box-shadow: var(--ud-surface-shadow-modal); }
+:global([data-theme='dark']) .sheet :focus-visible,
+.sheet[data-surface='dark'] :focus-visible { outline: 2px solid var(--ud-surface-ink, #f5f1ea); }
+:global([data-theme='dark']) .close:hover,
+:global([data-theme='dark']) .plain:not(:disabled):hover,
+.sheet[data-surface='dark'] .close:hover,
+.sheet[data-surface='dark'] .plain:not(:disabled):hover { background: var(--ud-surface-hover); }
+:global([data-theme='dark']) .quiet,
+.sheet[data-surface='dark'] .quiet { color: var(--ud-surface-muted) !important; }
+:global([data-theme='dark']) .main,
+.sheet[data-surface='dark'] .main { background: var(--ud-surface-primary-bg); color: var(--ud-surface-primary-ink) !important; }
+:global([data-theme='dark']) .main:not(:disabled):hover,
+.sheet[data-surface='dark'] .main:not(:disabled):hover { background: var(--ud-surface-primary-hover); }
+:global([data-theme='dark']) .soft,
+.sheet[data-surface='dark'] .soft { background: var(--ud-surface-subtle); color: var(--ud-surface-ink) !important; }
+:global([data-theme='dark']) .soft:not(:disabled):hover,
+.sheet[data-surface='dark'] .soft:not(:disabled):hover { background: var(--ud-surface-hover); }
+:global([data-theme='dark']) .danger,
+.sheet[data-surface='dark'] .danger { background: var(--ud-surface-danger); color: #1c0806 !important; }
+@media (max-width: 768px) {
+  :global([data-theme='dark']) .sheet::before,
+  .sheet[data-surface='dark']::before { background: var(--ud-surface-divider); }
+}
+
 :global(body[data-social-mist='true']) .shade { background: var(--s-shade, rgb(28 17 25 / 42%)); }
 :global(body[data-social-mist='true']) .sheet { border: 1px solid var(--s-line, rgb(35 22 32 / 9%)); background: var(--s-elevated, #fff); color: var(--s-ink, #231620); box-shadow: var(--s-shadow-float, 0 14px 38px rgb(35 22 32 / 14%)); }
 :global(body[data-social-mist='true']) .sheet :focus-visible { outline: 2px solid var(--s-ink, #231620); }

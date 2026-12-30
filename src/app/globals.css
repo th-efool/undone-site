@@ -12,6 +12,7 @@
 @import './styles/forms.css' layer(base);
 @import './styles/layout.css' layer(base);
 @import './styles/buttons.css' layer(components);
+@import './styles/surfaces.css' layer(components);
 @import './styles/accessibility.css' layer(overrides);
 @import './styles/print.css' layer(overrides);
 
