@@ -1,4 +1,5 @@
 import { hasRoomAccess } from '@/src/modules/studyroom/server/studyroom/room-access';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { NextResponse } from 'next/server';
 import { communityRepo } from '@/src/server/infrastructure/db/postgres/repositories/community.repo';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
@@ -22,6 +23,9 @@ export async function POST(
   { params }: { params: Promise<{ channelId: string }> }
 ) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

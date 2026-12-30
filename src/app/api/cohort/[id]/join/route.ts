@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
@@ -19,6 +20,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const originCheck = validateMutationOrigin(request);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const session = await auth();
     const userId = session?.user?.id;
 
@@ -125,9 +129,12 @@ export async function POST(
 
 // Removing a subscription or hiding from Home
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const originCheck = validateMutationOrigin(request);
+  if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
