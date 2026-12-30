@@ -3,6 +3,7 @@ import type { SocialAction } from '../contracts';
 import type { Mood } from '../creature/Creature';
 import type { Grade } from '../grades';
 import type { Look } from '../look';
+import type { Chip } from '../today/Chips';
 import type { Family, Memory } from './memory';
 import { KINDS } from './registry';
 
@@ -24,13 +25,15 @@ export interface Found {
   key?: string;
   /** 0 to 15: how much today makes it matter. */
   rush?: number;
-  /** The same in several ways, so that it does not wear out. */
+  /** The same in several ways, so that it does not wear out. A second line only for what a friend said, or a figure: nobody reads an explanation. */
   say: readonly (readonly [title: string, body?: string])[];
   main: { label: string; deed: Deed };
   other?: { label: string; deed?: Deed };
   who: { id: string; look: Look; mood: Mood }[];
+  /** What comes with it, instead of a sentence. */
+  chips?: readonly Chip[];
   /** Several people, each with what they did. */
-  list?: { id: string; name: string; words: string }[];
+  list?: { id: string; name: string; look: Look; words: string; what: { kind: string; n?: number } }[];
   prop?: { bracelet: string } | { grade: Grade };
   confetti?: true;
   /** Whom else it covers, by `key`: they count as said too. */

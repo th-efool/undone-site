@@ -3,8 +3,9 @@
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { Creature } from '../creature/Creature';
 import { Frame } from '../creature/Frame';
-import { ALL_GRADES, GRADES, gradeName, nextGrade, numeral, wearsAt, type Rank } from '../grades';
+import { ALL_GRADES, GRADES, XP, gradeName, nextGrade, numeral, wearsAt, type Rank } from '../grades';
 import { WEAR_NAMES, type Look } from '../look';
+import { Chips } from './Chips';
 import styles from './Grades.module.css';
 
 const count = (value: number) => value.toLocaleString('en');
@@ -26,7 +27,7 @@ export function GradesSheet({ look, rank, name, xp, onCreature, onClose }: { loo
   return (
     <PaperSheet title={name ? `${name} is at grade ${numeral(grade)}` : `Grade ${numeral(grade)}, ${gradeName(grade)}`} onClose={onClose} footer={onCreature && <button type="button" className={paper.main} onClick={onCreature}>Dress your creature</button>}>
       {xp !== undefined && <GradeBar xp={xp} />}
-      <p className={paper.lead}>{name ? 'Grades grow with every day of learning, and never go back.' : 'You get XP for doing your day, for studying next to a friend, for high fives and for promises you keep. The first three days of each week bring extra. A grade never goes back.'}</p>
+      {!name && <Chips chips={[{ icon: 'check', figure: `+${XP.done}`, text: 'a day' }, { icon: 'side', figure: `+${XP.beside}`, text: 'side by side' }, { icon: 'hand', figure: `+${XP.gave}`, text: 'high five' }, { icon: 'promise', figure: `+${XP.pledge}`, text: 'promise' }]} />}
       <ol className={styles.grades}>
         {ALL_GRADES.map((one) => {
           const wears = wearsAt(one);

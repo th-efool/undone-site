@@ -1,7 +1,7 @@
 'use client';
 
-import type { CSSProperties } from 'react';
-import { Flame, UserMinus } from 'lucide-react';
+import { useRef, type CSSProperties } from 'react';
+import { Flame, Hand, Sun, UserMinus } from 'lucide-react';
 import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import type { Today, TodayFriend, TodayPerson } from '../cards';
 import { Creature, moodOf } from '../creature/Creature';
@@ -17,13 +17,16 @@ const still = (event: React.MouseEvent) => event.preventDefault();
  * Me and my partners. Whoever did their day is awake, whoever did not sleeps, whoever studies sits in their room. Touching somebody does the one
  * thing that makes sense now, their name opens our bracelet, and carrying myself over to somebody does the same as touching them.
  */
-export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onName, onOff, onWaiting, onAdd }: {
+export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onName, onOff, onMenu, onWaiting, onAdd }: {
   data: Today; /** Asked, or asking me. */ waiting: TodayFriend[]; /** About to be nudged. */ picked: readonly string[]; arrived: ReadonlySet<string>; everybody: boolean;
-  onTouch: (person: TodayPerson) => void; onName: (person: TodayPerson) => void; onOff: (person: TodayPerson) => void; onWaiting: (friend: TodayFriend, at: HTMLElement) => void; onAdd: () => void;
+  onTouch: (person: TodayPerson) => void; onName: (person: TodayPerson) => void; onOff: (person: TodayPerson) => void; /** Right-click. */ onMenu: (person: TodayPerson, at: HTMLElement) => void; onWaiting: (friend: TodayFriend, at: HTMLElement) => void; onAdd: () => void;
 }) {
   const { people, me } = data;
   const count = people.length + waiting.length;
+  /** A finger that holds is about to carry somebody, so no menu then. */
+  const finger = useRef(false);
   const pick = (event: React.PointerEvent<HTMLElement>, person: TodayPerson) => {
+    finger.current = event.pointerType === 'touch';
     const mine = person.id === me.id;
     lift(event, {
       zones: mine || me.guest ? [] : [{ key: 'off', label: 'Off the stage', icon: UserMinus, danger: true, run: () => onOff(person) }],
@@ -41,21 +44,29 @@ export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onNa
     const mine = person.id === me.id;
     const name = callMe(person, me.id);
     const nudging = picked.includes(person.id);
+    const about = touchOf(person, data);
+    const can = about.kind === 'nudge' || about.kind === 'cheer' || about.kind === 'join';
     const mood = nudging ? 'peek' : arrived.has(person.id) ? 'happy' : moodOf(person);
     return (
       <li key={person.id} className={styles.guy}>
         <button
-          type="button" className={styles.figure} data-person={person.id} data-arrived={arrived.has(person.id) || undefined} aria-pressed={nudging || undefined}
+          type="button" className={styles.figure} data-person={person.id} data-can={can || undefined} data-me={mine || undefined} data-arrived={arrived.has(person.id) || undefined} aria-pressed={nudging || undefined}
           aria-label={`${name}, ${person.line}. ${mine ? 'Change your creature' : touchWords(touchOf(person, data), person.name)}`}
-          onClick={() => onTouch(person)} onPointerDown={(event) => pick(event, person)} onContextMenu={still}
+          onClick={() => onTouch(person)} onPointerDown={(event) => pick(event, person)}
+          onContextMenu={(event) => { event.preventDefault(); if (!mine && !document.documentElement.hasAttribute('data-carrying') && !finger.current) onMenu(person, event.currentTarget); }}
         >
           <Creature look={person.look} mood={mood} />
           {mood === 'sleep' && <i className={styles.zzz} aria-hidden="true">z<b>z</b></i>}
+          {!mine && !me.guest && !nudging && (about.kind === 'nudge' || about.kind === 'cheer') && <i className={styles.hand} data-kind={about.kind} aria-hidden="true"><Hand /></i>}
+          {!mine && <span className={styles.does} aria-hidden="true">{can ? touchWords(about, person.name) : person.in && person.cheered ? 'High fived' : person.nudged ? 'Nudged' : null}</span>}
           {mine && !me.dressed && <span className={styles.bubble}>Make it you</span>}
         </button>
         <button type="button" className={styles.name} onClick={() => onName(person)} aria-label={mine ? 'Your streak and goal' : `${name}. Your bracelet`}>
           <b>{name}{person.streak > 1 && <i aria-label={`${person.streak} days in a row`}><Flame aria-hidden="true" />{person.streak}</i>}</b>
-          <small>{person.room ? 'studying' : person.line}</small>
+          {mine ? null : person.excuse && !person.in ? <small>{person.line}</small>
+              : person.in && !person.room && person.inAt ? <small data-up><Sun aria-hidden="true" />{person.line.replace('up since ', '')}</small>
+                : person.nudged && !person.in && !person.room ? <small><Hand aria-hidden="true" />nudged</small>
+                  : person.away && !person.in && !person.room ? <small>{person.away} days</small> : null}
         </button>
       </li>
     );
@@ -77,14 +88,14 @@ export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onNa
                 <Creature look={friend.look} outline={!asking} />
                 {asking && <span className={styles.bubble}>Partners?</span>}
               </button>
-              <span className={styles.name}><b>{friend.name}</b><small>{asking ? 'asks you' : 'asked'}</small></span>
+              <span className={styles.name}><b>{friend.name}</b>{!asking && <small>asked</small>}</span>
             </li>
           );
         })}
         {!me.guest && (
-          <li className={styles.guy}>
+          <li className={styles.guy} data-add>
             <button type="button" className={styles.figure} onClick={onAdd} aria-label="Add a partner" onContextMenu={still}><Creature look={PLUS} outline plus /></button>
-            <span className={styles.name} data-plus><b>Add</b><small>a partner</small></span>
+            <span className={styles.name} data-plus><b>Add</b></span>
           </li>
         )}
       </ul>

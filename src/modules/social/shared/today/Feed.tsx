@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { Feed as Page, FeedItem } from '../cards';
 import { Creature } from '../creature/Creature';
+import { Hand } from 'lucide-react';
 import button from '../people-ui/Button.module.css';
 import { askSocial } from '../useSocial';
 import { useNow } from './time';
@@ -38,9 +39,9 @@ export function Feed({ guest, onOpen, onCheer }: { guest: boolean; onOpen: (item
             <li key={item.id}>
               {(!index || dayAgo(items[index - 1].at, now) !== day) && <h3>{day}</h3>}
               <article>
-                <button type="button" className={styles.who} onClick={() => onOpen(item)}><Creature look={item.look} mood="happy" /><span><b>{item.person.name}</b> {item.words.join(' and ')}</span></button>
-                {!guest && item.cheer === 'yes' && <button type="button" className={button.button} data-size="small" data-kind="soft" aria-label={`High five ${item.person.name}`} onClick={(event) => onCheer(item, event.currentTarget)}>High five</button>}
-                {item.cheer === 'sent' && <small>Sent</small>}
+                <button type="button" className={styles.who} onClick={() => onOpen(item)}><Creature look={item.look} mood="happy" /><span><b>{item.person.name}</b><span>{item.words.join(' · ')}</span></span></button>
+                {!guest && item.cheer === 'yes' && <button type="button" className={button.button} data-round data-kind="soft" title="High five" aria-label={`High five ${item.person.name}`} onClick={(event) => onCheer(item, event.currentTarget)}><Hand aria-hidden="true" /></button>}
+                {item.cheer === 'sent' && <small aria-label="You sent a high five"><Hand aria-hidden="true" /></small>}
               </article>
             </li>
           );
