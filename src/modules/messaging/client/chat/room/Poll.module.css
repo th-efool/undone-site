@@ -1,5 +1,5 @@
-.poll { --line: var(--heard, var(--s-tint-poll-ink)); display: block; width: min(330px, 66vw); padding: 8px 10px 6px; border: 1px solid var(--s-tint-poll-line); border-radius: 14px; background: var(--s-tint-poll); color: var(--s-ink); }
-.line[data-mine] .poll { border-color: rgb(255 255 255 / 18%); background: rgb(255 255 255 / 10%); color: inherit; }
+.poll { --line: #231620; --sign: #fffaf5; display: block; width: min(330px, 66vw); padding: 8px 10px 6px; border: 1px solid rgba(35, 22, 32, 0.14); border-radius: 14px; background: rgba(255, 250, 245, 0.56); color: #1e140a; }
+.line[data-mine] .poll { border-color: rgba(35, 22, 32, 0.16); background: rgba(255, 250, 245, 0.42); color: #1e140a; }
 .question { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .poll small { display: block; opacity: 0.75; font-size: 12.5px; line-height: 1.6; }
 .poll ul { margin: 2px 0; }

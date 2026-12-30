@@ -37,7 +37,7 @@ function DashboardInner({ children }: PropsWithChildren) {
   const experience = useExperience();
   const isPlayPage = pathname === '/play';
   const { isDark: themeDark, mounted } = useTheme();
-  const effectiveTheme = mounted ? (themeDark ? 'dark' : 'light') : resolveEffectiveTheme(pathname);
+  const effectiveTheme = mounted ? (themeDark ? 'dark' : 'light') : getRouteTheme(pathname);
   const isDark = effectiveTheme === 'dark';
   const { open, onOpenChange } = useCommandContext();
   const { data: session } = useSafeSession();
