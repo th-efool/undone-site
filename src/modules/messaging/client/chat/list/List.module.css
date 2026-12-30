@@ -30,6 +30,19 @@
 :global(body:has(button[data-in='chat'])) .scroll { padding-bottom: 84px; }
 .rows { display: block; }
 .row { --face: 50px; --behind: #fbf7f0; position: relative; display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 10px 12px; border-radius: 18px; color: #08143d; cursor: pointer; }
+.item { position: relative; touch-action: pan-y; }
+/* What a pulled row uncovers: read or unread on the left, put away on the right. */
+.behind { position: absolute; inset: 2px 0; display: none; align-items: center; justify-content: space-between; padding: 0 16px; border-radius: 18px; background: #e9e2d3; color: #5a6079; font-size: 14px; font-weight: 700; transition: background 0.12s, color 0.12s; }
+.behind span { display: flex; align-items: center; gap: 9px; opacity: 0; transform: scale(0.82); transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.behind svg { width: 21px; height: 21px; }
+.item[data-side] .behind { display: flex; }
+.item[data-side='right'] .behind span:first-child, .item[data-side='left'] .behind span:last-child { opacity: 1; }
+.item[data-side][data-far] .behind { color: #fff; }
+.item[data-side][data-far] .behind span { transform: scale(1.1); }
+.item[data-side='right'][data-far] .behind { background: #1f2a8f; }
+.item[data-side='left'][data-far] .behind { background: #08143d; }
+.item[data-side] .row { background: #fbf7f0; }
+.item[data-side] { overflow: hidden; border-radius: 18px; }
 li:has(> .row) { content-visibility: auto; contain-intrinsic-size: auto 70px; }
 .row:hover, .row[aria-selected='true'] { --behind: #f4eee2; background: #f4eee2; color: #08143d; }
 .row[aria-current] { --behind: #fff; background: #fff; }

@@ -56,8 +56,8 @@ export const inRow = (count: number) => {
  * Everybody in front of a place. `onPick` makes each of them a button. `always` keeps the wide arrangement, for small prints;
  * `row` puts everybody next to each other, however many they are.
  */
-export function Picture({ place, people, me, always, row, onPick, label, children }: {
-  place: Look['place']; people: Standing[]; me: number; always?: boolean; row?: boolean; onPick?: (id: string) => void; label?: string; children?: ReactNode;
+export function Picture({ place, people, me, always, row, onPick, onHold, label, children }: {
+  place: Look['place']; people: Standing[]; me: number; always?: boolean; row?: boolean; onPick?: (id: string) => void; /** Lifts somebody up: see `usePickUp`. */ onHold?: (event: React.PointerEvent<HTMLElement>) => void; label?: string; children?: ReactNode;
 }) {
   const { wide, tall: phone } = row ? inRow(people.length) : framesFor(people.length, Math.max(0, me));
   const tall = always ? wide : phone;
@@ -66,7 +66,7 @@ export function Picture({ place, people, me, always, row, onPick, label, childre
       {people.map((one, index) => {
         const shared = { className: styles.person, style: poseOf(wide, tall, index), 'data-arriving': one.arriving || undefined };
         return onPick
-          ? <button key={one.id} type="button" {...shared} style={{ ...shared.style, ...walks(one.id) }} onClick={() => onPick(one.id)} aria-label={one.says ?? one.name}><Figure {...one} eager /></button>
+          ? <button key={one.id} type="button" data-person={one.id} onPointerDown={onHold} onContextMenu={onHold && ((event) => event.preventDefault())} {...shared} style={{ ...shared.style, ...walks(one.id) }} onClick={() => onPick(one.id)} aria-label={one.says ?? one.name}><Figure {...one} eager /></button>
           : <span key={one.id} {...shared}><Figure {...one} /></span>;
       })}
       {children}

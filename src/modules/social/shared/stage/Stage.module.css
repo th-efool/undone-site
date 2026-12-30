@@ -11,6 +11,8 @@
 .scene[data-scene='pink'] { background: #f3c6bd; }
 .scene[data-scene='blue'] { background: #1f2a8f; }
 .figure { position: absolute; bottom: 5%; left: 50%; height: min(84%, 150cqw); aspect-ratio: 460 / 850; transform: translateX(-50%); --thing: 84%; }
+.figure { cursor: grab; transform-origin: 50% 100%; }
+.scene { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .figure[data-with] { left: 42%; height: min(78%, 132cqw); }
 .figure::before { position: absolute; bottom: -1%; left: 50%; width: 62%; height: 5%; border-radius: 50%; background: rgb(8 20 61 / 18%); content: ''; filter: blur(6px); transform: translateX(-50%); }
 

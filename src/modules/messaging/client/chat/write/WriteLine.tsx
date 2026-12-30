@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowUp, BellOff, Bold, ChartColumn, Check, Clock, Code, EyeOff, File as FileIcon, Image as ImageIcon, Italic, Mic, Paperclip, Pencil, Reply, Smile, Strikethrough, X } from 'lucide-react';
+import { buzz } from '@/src/client/feel/still';
+import { pullOff } from '@/src/client/feel/pullOff';
 import { PaperMenu, type MenuItem, type MenuSpot } from '@/src/client/components/ui/PaperMenu';
 import { useToast } from '@/src/client/hooks/useToast';
 import { socialAttachItems } from '@/src/modules/social/shared/cards-ui/SocialAttach';
@@ -26,6 +28,8 @@ const MARKS = [['Bold', '**', Bold], ['Italic', '_', Italic], ['Struck through',
 const NOBODY: ChatPerson[] = [];
 /** A finger pulled this far to the left throws the recording away. */
 const AWAY = -110;
+/** Pulled this far up, it goes on by itself. */
+const LOCK = -64;
 /** Let go sooner than this and it was a tap: recording goes on by itself. */
 const TAP_MS = 350;
 const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -71,7 +75,7 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
   const recorder = useRecorder(useCallback((message: string) => error(message, 6000), [error]), RECORDING);
   const [held, setHeld] = useState(false);
   const [slide, setSlide] = useState(0);
-  const hold = useRef<{ x: number; at: number } | null>(null);
+  const hold = useRef<{ x: number; y: number; at: number } | null>(null);
 
   const text = editing ? (change?.id === editing.id ? change.text : editing.text) : chat.draft ?? '';
   const ready = text.trim().length > 0;
@@ -170,7 +174,7 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
     onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
       if (event.button) return;
       event.currentTarget.setPointerCapture(event.pointerId);
-      hold.current = { x: event.clientX, at: Date.now() };
+      hold.current = { x: event.clientX, y: event.clientY, at: Date.now() };
       setHeld(true);
       setSlide(0);
       void recorder.start();
@@ -179,7 +183,8 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
       if (!hold.current) return;
       const pulled = event.clientX - hold.current.x;
       setSlide(pulled);
-      if (pulled < AWAY) { hold.current = null; setHeld(false); recorder.cancel(); }
+      if (pulled < AWAY) { hold.current = null; setHeld(false); buzz(12); recorder.cancel(); }
+      else if (event.clientY - hold.current.y < LOCK && pulled > -40) { hold.current = null; setHeld(false); buzz(8); }
     },
     onPointerUp: () => {
       const long = hold.current && Date.now() - hold.current.at > TAP_MS;
@@ -202,7 +207,7 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
   const strip = editing ?? replyTo;
 
   return (
-    <footer className={styles.write} onKeyDown={(event) => { if (event.key === 'Escape' && speaking) { event.preventDefault(); recorder.cancel(); } }}>
+    <footer className={styles.write} data-write onKeyDown={(event) => { if (event.key === 'Escape' && speaking) { event.preventDefault(); recorder.cancel(); } }}>
       {list.length > 0 && <Suggestions list={list} index={chosen} onPick={complete} onPoint={setPicked} />}
       {caret && caret.from < caret.to && !list.length && (
         <div className={styles.marks} role="toolbar" aria-label="How it looks" onPointerDown={(event) => event.preventDefault()}>
@@ -210,14 +215,14 @@ function Open({ chat, insert }: Parameters<typeof WriteLine>[0]) {
         </div>
       )}
       {strip && (
-        <div className={styles.strip}>
+        <div className={styles.strip} onPointerDown={(event) => pullOff(event, () => { ui.edit(null); ui.reply(null); })}>
           {editing ? <Pencil aria-hidden="true" /> : <Reply aria-hidden="true" />}
           <button type="button" className={styles.about} onClick={() => void chatStore.jumpTo(strip.seq)}><b>{editing ? 'Change your message' : strip.mine ? 'You' : strip.author.name}</b><span>{messageInShort(strip, me?.id)}</span></button>
           <button type="button" aria-label={editing ? 'Leave it as it was' : 'Don’t reply'} onClick={() => { ui.edit(null); ui.reply(null); }}><X aria-hidden="true" /></button>
         </div>
       )}
-      <div className={styles.line} data-tall={text.includes('\n') || undefined}>
-        {speaking ? <VoiceLine recorder={recorder} held={held} slide={slide} onSend={() => void speak()} /> : (
+      <div className={styles.line} data-line-in data-tall={text.includes('\n') || undefined}>
+        {speaking ? <VoiceLine recorder={recorder} held={held} away={slide / AWAY} slide={slide} onSend={() => void speak()} /> : (
           <>
             {!editing && <button type="button" className={styles.icon} aria-label="Add something" title="Add something" aria-haspopup="menu" onClick={(event) => setMenu({ kind: 'attach', at: event.currentTarget })}><Paperclip aria-hidden="true" /></button>}
             <textarea

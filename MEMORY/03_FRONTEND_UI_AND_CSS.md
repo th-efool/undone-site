@@ -49,6 +49,13 @@ Legacy variable names (e.g. `--color-surface-elevated`, `--radius-full`, `--gray
 `--radius-full: var(--ud-radius-pill);`
 Never create reverse aliases or circular dependencies.
 
+## Things that can be held (`src/client/feel/`)
+- Springs, sparks and speeds come from `@undone/notes-board/feel`; `src/client/feel` adds what pages do with them. All of it stands still under reduced motion (`still()`).
+- `carry.tsx`: lift something and put it on something else. A `Load` says what it can be put on (`goal`, with the words shown at the pointer) and which round `zones` come up. The page draws one `<CarryTray/>`; Esc puts it back. It is always a second way: the same thing is in a menu or a button.
+- Fingers: `useSideSwipe` (rows), `useDragAway` (a page pushed off like turning back), `usePullAway` (sheets and menus, already in `PaperSheet` and `PaperMenu`). Mouse: `useMousePan`. Both: `usePickUp`, `useSpin`, `flickThrough`, `pullOff`.
+- A finger's click comes after `pointerup` and lands on whatever is there by then: call `swallowClick()` when a hold or a double tap changed the page. A sideways drag has to `preventDefault` its `touchmove`, or the browser turns a page back too.
+- Refs of what is inside a sheet or a dialog are not set when the effect runs: hooks for those return a callback ref.
+
 ## Shared UI Primitives (`src/client/components/ui/`)
 - `Button`: Polymorphic (`as="button" | "a"`), supports `primary`, `secondary`, `ghost`, `destructive` (with legacy `danger` alias). Slots `leftIcon`, `rightIcon`, and `loading` spinner with `aria-busy`.
 - `Heading`: Heading level 1-6 with `uiRole="ui-title"` for calm modal headers (`1.25rem` / `20px`), `uiRole="display"` for marketing titles, and standard section/card roles.

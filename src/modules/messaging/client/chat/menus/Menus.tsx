@@ -7,6 +7,7 @@ import { PaperMenu, type MenuItem, type MenuSpot } from '@/src/client/components
 import { pageOf, peopleApi } from '@/src/modules/social/shared/people-ui/api';
 import { QUICK_REACTIONS, type ChatMessage, type ChatRow, type GroupMember } from '../../../shared/chat';
 import { archive, copy, messageUrl, useSay } from '../does';
+import { giveTo } from '../room/giveTo';
 import { EmojiPicker } from '../emoji/EmojiPicker';
 import { chatStore, useChats } from '../store';
 import { useChatUi, type ChatMenu } from '../ui';
@@ -75,8 +76,11 @@ function MessageMenu({ at, chat, message, onClose }: { at: MenuSpot; chat: ChatR
   useEffect(() => { if (!chatStore.get().details[chat.id]) void chatStore.loadDetails(chat.id); }, [chat.id]);
 
   const react = (emoji: string) => {
+    const on = !message.reactions.some((one) => one.emoji === emoji && one.mine);
+    // It flies from where it was picked to the message.
+    if (on) giveTo(message, emoji, document.activeElement?.closest('[role=menu]') ? document.activeElement.getBoundingClientRect() : null);
     onClose();
-    void tell(chatStore.act({ action: 'react', messageId: message.id, emoji, on: !message.reactions.some((one) => one.emoji === emoji && one.mine) }));
+    void tell(chatStore.act({ action: 'react', messageId: message.id, emoji, on }));
   };
   const keys = messageItems(message, chat, details, guest);
   const known: Record<Exclude<MessageItem, 'line' | 'react'>, Item> = {

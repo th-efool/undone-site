@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, Camera, Ellipsis, Eye, Flag, Link2, Pencil, Share, Shirt, UserX, X } from 'lucide-react';
+import { cheer, hop } from '@/src/client/feel/bursts';
+import { CarryTray } from '@/src/client/feel/carry';
+import { usePickUp } from '@/src/client/feel/usePickUp';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { PaperMenu } from '@/src/client/components/ui/PaperMenu';
 import { ToastContext } from '@/src/client/components/global/Toast/ToastProvider';
@@ -93,7 +96,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           <div className={styles.notice}>
             <Face person={person} /><p><b>{person.name}</b> wants to {now.tie === 'following' ? 'be friends' : 'follow you'}</p>
             <div className={styles.chips}>
-              <button type="button" className={button.button} data-size="small" onClick={() => void change('accept', true)}>Be friends</button>
+              <button type="button" className={button.button} data-size="small" onClick={(event) => { cheer(event.currentTarget); void change('accept', true); }}>Be friends</button>
               {now.tie !== 'following' && <button type="button" className={button.button} data-kind="white" data-size="small" onClick={() => void change('accept')}>Just let them follow</button>}
               <button type="button" className={button.button} data-kind="bare" data-size="small" onClick={() => void change('decline')}>No</button>
             </div>
@@ -178,8 +181,9 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
             </span>
           )}
         />
-        <Rest profile={profile} me={me} onBadges={(badge) => setOpen({ kind: 'badges', badge })} onAsk={() => setOpen({ kind: 'ask' })} />
+        <Rest profile={profile} me={me} onBadges={(badge) => setOpen({ kind: 'badges', badge })} onAsk={() => setOpen({ kind: 'ask' })} onPin={(pinned) => void save({ pinned })} />
       </div>
+      <CarryTray />
 
       {open?.kind === 'photo' && <PhotoSheet has={!!person.image} busy={busy} onClose={close} onSave={(blob) => void photo(blob).then((worked) => { if (worked) close(); })} onRemove={() => void photo(null).then((worked) => { if (worked) close(); })} />}
       {open?.kind === 'name' && <NameSheet value={person.fullName} onSave={(name) => saved({ name })} {...words} />}
@@ -225,9 +229,10 @@ function Postcard({ profile: { person, look, bio, counts, mutual, here }, onPeop
     return onPeople && counts[list] > 0 ? <button type="button" onClick={() => onPeople(list)}>{inside}</button> : <span>{inside}</span>;
   };
   const others = mutual.total - Math.min(2, mutual.people.length);
+  const pickUp = usePickUp();
   return (
     <section className={styles.card}>
-      <div className={styles.scene} style={{ backgroundImage: `url(${placeOf(look.place)})` }} aria-hidden="true"><span className={styles.figure} data-with={look.company ? true : undefined}><Figure look={look} eager /></span></div>
+      <div className={styles.scene} style={{ backgroundImage: `url(${placeOf(look.place)})` }} aria-hidden="true"><span className={styles.figure} data-with={look.company ? true : undefined} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)}><Figure look={look} eager /></span></div>
       <div className={styles.who}>
         <span className={styles.photo}><Face person={person} />{photo}</span>
         <h1>{name ? name(title) : title}</h1>
@@ -247,7 +252,7 @@ function Postcard({ profile: { person, look, bio, counts, mutual, here }, onPeop
 }
 
 /** Everything under the postcard. Parts they keep to themselves are one quiet line together. */
-function Rest({ profile, me, still, onBadges, onAsk }: { profile: PersonProfile; me: string; still?: boolean; onBadges: (badge?: string) => void; onAsk?: () => void }) {
+function Rest({ profile, me, still, onBadges, onAsk, onPin }: { profile: PersonProfile; me: string; still?: boolean; onBadges: (badge?: string) => void; onAsk?: () => void; onPin?: (keys: string[]) => void }) {
   const { person, look, badges, days, askMe, us, photos, hidden, tie } = profile;
   const kept = hidden.some((part) => part !== 'here' && part !== 'people');
   const side = [
@@ -258,7 +263,7 @@ function Rest({ profile, me, still, onBadges, onAsk }: { profile: PersonProfile;
     <>
       <div className={styles.columns} data-one={!side.length || undefined}>
         <div>
-          {badges && <Badges badges={badges} onOpen={onBadges} />}
+          {badges && <Badges badges={badges} onOpen={onBadges} onPin={onPin} />}
           {days && <Weeks days={days} look={look} />}
           {kept && (
             <div className={styles.quiet}>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSpin } from '@/src/client/feel/useSpin';
 import { ArrowLeft } from 'lucide-react';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { BADGES, badgeOf, nextStep, type BadgeKind } from '@/src/modules/social/shared/badges';
@@ -51,6 +52,7 @@ function Large({ badge: key, badges, step, onPin, onBack, onClose }: { badge: st
   const secret = badge.surprise && !won;
   const pinned = badges.pinned.includes(key);
   const full = badges.pinned.length >= LIMITS.pinned;
+  const coin = useSpin();
   return (
     <PaperSheet
       title={secret ? 'A surprise' : badge.name} size="medium" onClose={onClose}
@@ -62,7 +64,7 @@ function Large({ badge: key, badges, step, onPin, onBack, onClose }: { badge: st
       )}
     >
       <div className={styles.large}>
-        <BadgePicture badge={key} got={!!won} />
+        <span ref={coin} className={styles.coin}><BadgePicture badge={key} got={!!won} /></span>
         <p>{secret ? 'Nobody will tell you what this one is for. You’ll know when you get there.' : won ? badge.tiers[won.tier - 1]?.[1] : `It takes ${wonFor(key, 1)}.`}</p>
         {badge.tiers.length > 1 && <ul className={styles.tiers} aria-label="How many it takes">{badge.tiers.map(([count], index) => <li key={count} data-got={(won && index < won.tier) || undefined}>{count}</li>)}</ul>}
         {step && !secret && <><Bar share={step.share} /><small>{step.text}</small></>}

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import type { Today, TodayPerson } from '../cards';
+import { useMousePan } from '@/src/client/feel/useMousePan';
+import { usePickUp } from '@/src/client/feel/usePickUp';
 import { Confetti } from '../picture/Confetti';
 import { Picture, inRow } from '../picture/Picture';
 import { useArrivals } from '../picture/useArrivals';
@@ -23,6 +25,8 @@ export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, ch
   const arrived = useArrivals(people.filter((one) => one.in).map(({ id }) => id));
   const mine = people.findIndex(({ id }) => id === me.id);
   const { row, edge, step } = useSideways(people.length, mine);
+  useMousePan(row, '', '[data-person]');
+  const pickUp = usePickUp();
   const standing = people.map((one) => ({
     id: one.id, name: callMe(one, me.id), look: one.look, pencil: !one.in, arriving: arrived.has(one.id), flowers: one.cheered,
     says: `${callMe(one, me.id)}, ${lineOf(one)}. ${one.id === me.id ? 'Change how you look' : 'Open your chat'}`,
@@ -38,7 +42,7 @@ export function TodayPhoto({ data, everybody, alone, busy, onPerson, onThing, ch
         <div ref={row} className={styles.row} tabIndex={edge.left || edge.right ? 0 : undefined} role={edge.left || edge.right ? 'group' : undefined} aria-label={edge.left || edge.right ? 'Everybody, scrolls sideways' : undefined}>
           <div className={styles.everybody} style={{ '--count': crowd.length } as React.CSSProperties}>
             <div className={styles.scene}>
-              <Picture place={data.place} me={mine} row people={crowd} onPick={(id) => { if (people.some((one) => one.id === id)) onPerson(id); }}>
+              <Picture place={data.place} me={mine} row people={crowd} onHold={pickUp} onPick={(id) => { if (people.some((one) => one.id === id)) onPerson(id); }}>
                 {studyingNow(data).map(({ room, from, to, names }, index) => (
                   <span key={room.slug + from} className={styles.tag} data-lower={index % 2 === 1 || undefined} style={between(from, to)}>{names}, in {room.title}</span>
                 ))}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useGlide } from '@/src/client/feel/useGlide';
 import Link from 'next/link';
 import { Archive, ArrowLeft, ChevronRight, Search, SquarePen, X } from 'lucide-react';
 import { pictureOf } from '@/src/modules/social/shared/look';
@@ -31,6 +32,8 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
 
   const all = useMemo(() => Object.values(chats), [chats]);
   const lines = useMemo(() => linesOf({ chats, fresh, openId }, filter, archived), [chats, fresh, openId, filter, archived]);
+  // A chat somebody writes in goes up past the others, where one can see it.
+  useGlide(list, lines.map(({ id }) => id).join(), `${filter}${archived}`);
   const unread = all.filter((chat) => !chat.archived && isUnread(chat)).length;
   const away = all.filter((chat) => chat.archived);
   const query = typed.trim();
