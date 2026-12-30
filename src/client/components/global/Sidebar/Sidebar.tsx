@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { Logo } from '../Logo';
 import { SIDEBAR_ITEMS } from './sidebar.data';
 import { SidebarItem } from './SidebarItem';
@@ -13,7 +14,8 @@ import styles from './Sidebar.module.css';
 export function Sidebar() {
   const pathname = usePathname();
   const isPlayPage = pathname === '/play';
-  const isDarkTheme = getRouteTheme(pathname) === 'dark';
+  const { isDark, mounted } = useTheme();
+  const isDarkTheme = mounted ? isDark : getRouteTheme(pathname) === 'dark';
 
   return (
     <aside

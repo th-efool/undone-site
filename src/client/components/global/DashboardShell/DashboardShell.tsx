@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 
 import clsx from 'clsx';
 import { resolveEffectiveTheme, applyThemeToDocument, getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { useExperience } from '@/src/client/hooks/useExperience';
 import { MobileNav, isImmersiveRoute } from '@/src/client/mobile/components/navigation/MobileNav/MobileNav';
 import { useSession } from 'next-auth/react';
@@ -35,7 +36,8 @@ function DashboardInner({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const experience = useExperience();
   const isPlayPage = pathname === '/play';
-  const effectiveTheme = resolveEffectiveTheme(pathname);
+  const { isDark: themeDark, mounted } = useTheme();
+  const effectiveTheme = mounted ? (themeDark ? 'dark' : 'light') : resolveEffectiveTheme(pathname);
   const isDark = effectiveTheme === 'dark';
   const { open, onOpenChange } = useCommandContext();
   const { data: session } = useSafeSession();

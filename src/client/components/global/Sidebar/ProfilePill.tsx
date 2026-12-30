@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import * as Popover from '@radix-ui/react-popover';
 import { ArrowRight, LogOut, Presentation, Settings, UserRound } from 'lucide-react';
 import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { AccountFace, AccountScene, AccountToday } from '../Account/AccountParts';
 import { useAccount } from '../Account/useAccount';
 import styles from './ProfilePill.module.css';
@@ -23,6 +24,8 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
 /** My face at the foot of the rail, and the account card that opens beside it. */
 export function ProfilePill() {
   const pathname = usePathname();
+  const { theme, mounted } = useTheme();
+  const look = mounted ? theme : getRouteTheme(pathname);
   const [open, setOpen] = useState(false);
   const account = useAccount(open);
   const { mine, name, handle, loading, leaving } = account;
@@ -37,7 +40,7 @@ export function ProfilePill() {
         <Popover.Portal>
           <div className="ud-popover-portal">
             <Popover.Content
-              className={styles.card} data-look={getRouteTheme(pathname)} aria-label="Your account"
+              className={styles.card} data-look={look} aria-label="Your account"
               side="right" align="end" sideOffset={16} collisionPadding={12} onKeyDown={walk}
               // By itself it would skip the links and start at "Log out".
               onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-pick]')?.focus({ preventScroll: true }); }}

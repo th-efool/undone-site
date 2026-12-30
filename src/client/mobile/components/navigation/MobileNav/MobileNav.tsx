@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { getRouteTheme } from '@/src/client/config/routeThemeConfig';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { SIDEBAR_ITEMS, isIn } from '@/src/client/components/global/Sidebar/sidebar.data';
 import { SocialDot } from '@/src/client/components/global/Sidebar/SocialDot';
 
@@ -22,7 +23,8 @@ export function isImmersiveRoute(pathname: string): boolean {
 
 export function MobileNav() {
   const pathname = usePathname();
-  const isDarkTheme = getRouteTheme(pathname) === 'dark';
+  const { isDark, mounted } = useTheme();
+  const isDarkTheme = mounted ? isDark : getRouteTheme(pathname) === 'dark';
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
