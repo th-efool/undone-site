@@ -19,7 +19,7 @@ async function getEvents(signal: AbortSignal): Promise<EventLine[]> {
 /** The way into the study rooms: my event of today, then the busiest always-open rooms. The doors work even when the checks fail. */
 export function HomeStudyRooms() {
   const rooms = useOpenRooms();
-  const { data: events, dataUpdatedAt } = useQuery({ queryKey: ['home', 'events'], queryFn: ({ signal }) => getEvents(signal), staleTime: 60_000, retry: false });
+  const { data: events, dataUpdatedAt } = useQuery({ queryKey: ['home', 'events'], queryFn: ({ signal }) => getEvents(signal), staleTime: 60_000, retry: false, meta: { silent: true } });
   const event = events?.find(({ startsAt }) => Date.parse(startsAt) <= dataUpdatedAt || dayText(startsAt, dataUpdatedAt) === 'Today');
   const here = (slug: string) => rooms.find((room) => room.slug === slug)?.here ?? 0;
   const doors = [...OPEN_ROOMS].sort((a, b) => here(b.slug) - here(a.slug)).slice(0, event ? 1 : 2);

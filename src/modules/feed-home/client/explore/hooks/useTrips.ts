@@ -11,6 +11,6 @@ const NONE: Trip[] = [];
 
 /** What this learner has started and finished. */
 export function useTrips() {
-  const { data, isError, refetch } = useQuery({ queryKey: ['explore', 'suitcase'], queryFn: fetchTrips, staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 });
+  const { data, isError, refetch } = useQuery({ queryKey: ['explore', 'suitcase'], queryFn: fetchTrips, staleTime: 60_000, refetchOnWindowFocus: false, retry: 1, meta: { silent: true } });
   return { trips: data ?? NONE, isError, retry: () => void refetch() };
 }

@@ -44,7 +44,7 @@ export async function freshFriends(me: Me, chats: Chat[]): Promise<FreshFriend[]
   const talked = chats.flatMap(({ other, counter }) => (other && counter > 0 ? other : []));
   const who = { select: { ...personSelect, email: true, socialProfile: { select: { hereAt: true, privacy: true } } } };
   const rows = await prisma.friendship.findMany({
-    where: { acceptedAt: { not: null }, OR: [{ lowId: me.id, highId: { notIn: talked } }, { highId: me.id, lowId: { notIn: talked } }] }, orderBy: { acceptedAt: 'desc' }, take: 50, include: { low: who, high: who },
+    where: { acceptedAt: { not: null }, OR: [{ lowId: me.id, highId: { notIn: talked } }, { highId: me.id, lowId: { notIn: talked } }] }, orderBy: { acceptedAt: 'desc' }, take: 50, select: { lowId: true, highId: true, acceptedAt: true, low: who, high: who },
   });
   const friends = rows.map((row) => ({ user: row.lowId === me.id ? row.high : row.low, since: row.acceptedAt! })).filter(({ user }) => !(SHARED_GUEST_EMAILS as readonly (string | null)[]).includes(user.email));
   const ties = await tiesWith(me.id, friends.map(({ user }) => user.id));

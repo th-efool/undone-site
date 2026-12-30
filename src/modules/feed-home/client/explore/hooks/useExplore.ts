@@ -22,6 +22,7 @@ export function useExplore(initial?: ExploreCatalog, enabled = true) {
     staleTime: 300_000,
     refetchOnWindowFocus: false,
     retry: 1,
+    meta: { silent: true },
   });
   const cohorts = useMemo(() => (data ? toMapCohorts(data.cohorts) : NONE), [data]);
   return { cohorts, bites: data?.bites ?? NO_BITES, isError, isPending, retry: () => void refetch() };

@@ -3106,7 +3106,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const t = e.target as Element;
     stopCoast();
     const hadMenu = menuItems.length > 0;
-    if (!t.closest('.ut-menu,[aria-expanded]')) closeMenu();
+    if (!t.closest('.ut-menu,.ut-style-pop,[aria-expanded]')) closeMenu();
     pressedOn = live || hadMenu ? null : hinted;
     if (!at.seam.contains(t)) hint(null);
     joinNext = null;
@@ -3130,6 +3130,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return pan(e);
     }
     if (e.button !== 0) return;
+    if (t.closest('.ut-style-pop')) return;
     const card = t.closest<HTMLElement>('.ut-card');
     if (card && !readOnly) return dragCard(e, card);
     if (over) {

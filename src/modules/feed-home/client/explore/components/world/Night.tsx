@@ -23,7 +23,7 @@ async function fetchRooms(): Promise<StudyRoomCardDTO[]> {
 }
 
 function Rooms() {
-  const { data: rooms = [], isSuccess } = useQuery({ queryKey: ['explore', 'rooms'], queryFn: fetchRooms, staleTime: 60_000, refetchOnWindowFocus: false, retry: false });
+  const { data: rooms = [], isSuccess } = useQuery({ queryKey: ['explore', 'rooms'], queryFn: fetchRooms, staleTime: 60_000, refetchOnWindowFocus: false, retry: false, meta: { silent: true } });
   return (
     <div className={styles.rooms}>
       <h3>Still up?{rooms.length > 0 && <em> So are they.</em>}</h3>
