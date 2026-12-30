@@ -25,7 +25,7 @@ export interface RoomChatProps {
   /** People whose messages are not shown, because one blocked the other. */
   hiddenUserIds?: string[];
   /** Reports the newest message, for the unread dot. */
-  onLatestMessage?: (id: string, sentAt: string, mine: boolean) => void;
+  onLatestMessage?: (id: string, sentAt: string, mine: boolean, said?: { author: string; text: string }) => void;
 }
 
 /** Consecutive messages by one person within a few minutes read as one block. */
@@ -60,7 +60,9 @@ export function RoomChat({ open, onClose, viewer, channelId, streamGeneration = 
     // Reading older messages is not interrupted by someone else's new one.
     const feed = feedRef.current;
     if (feed && (pinnedToEnd.current || latestIsMine)) feed.scrollTop = feed.scrollHeight;
-    onLatestMessage?.(latestId, latestAt, latestIsMine);
+    const words = latest?.content.trim();
+    onLatestMessage?.(latestId, latestAt, latestIsMine, words && !GESTURE.test(words) ? { author: latest.authorId, text: words.length > 140 ? `${words.slice(0, 139)}…` : words } : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a message is told once, by its id
   }, [onLatestMessage, latestId, latestAt, latestIsMine]);
 
   // What just came in slides up. A single wave is seen by everybody who is here, also with the chat closed.

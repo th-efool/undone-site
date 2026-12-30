@@ -41,6 +41,8 @@ export function useTodo(finishedRounds: number) {
       const task = addTask({ title, category: 'General', ...onDay(new Date()), tone: 'blue', status: 'pending' });
       if (!focused) setFocusId(task.id);
     },
+    /** Written down and picked in one go. */
+    workOn: (title: string) => setFocusId(addTask({ title, category: 'General', ...onDay(new Date()), tone: 'blue', status: 'pending' }).id),
   };
 }
 export type Todo = ReturnType<typeof useTodo>;

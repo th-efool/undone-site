@@ -20,9 +20,9 @@ describe('panels that float', () => {
     expect(lineUp({ x: 500, y: 300 }, SIZE, ROOM, [], 815)).toEqual({ x: 500, y: 300 });
   });
 
-  it('stand beside a neighbour with the usual gap', () => {
+  it('stand against a neighbour, like tiles', () => {
     const other = { left: 400, top: 200, right: 700, bottom: 420 };
-    expect(lineUp({ x: 706, y: 208 }, SIZE, ROOM, [other], 815)).toEqual({ x: 714, y: 200 });
+    expect(lineUp({ x: 706, y: 208 }, SIZE, ROOM, [other], 815)).toEqual({ x: 700, y: 200 });
     // One that is far below has no say in it.
     expect(lineUp({ x: 706, y: 600 }, SIZE, ROOM, [other], 900)).toEqual({ x: 706, y: 600 });
   });

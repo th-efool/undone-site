@@ -64,6 +64,11 @@
   outline-offset: 2px;
 }
 
+/* Specific enough to win over the colours above. */
+.screen[data-pale] :is(.title, .text) {
+  color: #241326;
+}
+
 @keyframes breathe {
   50% {
     opacity: 0.55;

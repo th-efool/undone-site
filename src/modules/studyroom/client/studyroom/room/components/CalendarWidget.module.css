@@ -12,7 +12,7 @@
 
 .month span {
   padding-bottom: 4px;
-  color: rgba(246, 245, 242, 0.5);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 12px;
 }
 
@@ -31,7 +31,7 @@
 }
 
 .month button:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
 }
 
 .month button[aria-current] {
@@ -59,7 +59,7 @@
 .plan.plan[aria-hidden='true'] {
   padding: 0 12px;
   border-radius: 12px;
-  background: #2a2b34;
+  background: var(--tile, #2a2b34);
 }
 
 .planned {
@@ -74,7 +74,7 @@
 .plan {
   display: flex;
   align-items: center;
-  color: #f6f5f2;
+  color: var(--fg, #f6f5f2);
   font-size: 14px;
   list-style: none;
   gap: 8px;
@@ -105,5 +105,5 @@
 }
 
 .plan small {
-  color: rgba(246, 245, 242, 0.55);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
 }

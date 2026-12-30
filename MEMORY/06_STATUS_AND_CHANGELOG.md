@@ -13,6 +13,7 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
+- 2026-12-30: Study room looks like the notes board: coloured tiles that join, ten drawn scenes that follow the time of day, a row of people with their tasks over the dock, messages as bubbles, own time by carrying your face off, dims when idle. Nothing removed.
 - 2026-12-28: `packages/canvas` (`@undone/canvas`, MIT): framework-free canvas engine (typed objects, invertible ops, undo, spatial index, validation, Excalidraw import) to replace Excalidraw. Not used by the app yet; plan `plans/notes-sync/2026-12-28-undone-canvas-handoff.md`.
 - 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
@@ -42,4 +43,3 @@
 - 2026-12-30: Phones got their own Play (always sideways, tools beside the video), Home (ask first, then progress) and Explore (a globe to spin). On computers lessons follow the throw, cohort cards drag onto Active/Paused and the globe settles on a place.
 - 2026-12-30: Social can be handled: chats and messages are lifted onto each other (new group, invite, answer, send on), rows, chats and sheets swipe on phones, figures get picked up, outfits flicked through, badges dragged into order and spun (`src/client/feel`).
 - 2026-12-30: Study rooms can be handled: panels are thrown, lined up and remembered, the timer is a dial, tasks go onto the timer or a day, scenes are pushed or hung, waves reach everybody, friends are asked in by their face; phones pull panels down and swipe tasks. See the module memory.
-- 2026-12-30: Landing & `/auth` UX upgrade: tactile `pullOff`/`flickThrough` with iOS Taptic `<input switch>` fallback, bezel/boundary rubber-banding & non-passive locks, `/auth` top `tablist` with email carry-over, interactive `StoryScene`, dark-mode contrast, and `ChoosingWide`/`House`/`NightSky` upgrades.

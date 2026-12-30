@@ -9,8 +9,8 @@
   padding: 0 6px;
   border: 0;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(246, 245, 242, 0.7);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 6%, transparent);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -19,7 +19,7 @@
 }
 
 .phases button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 12%, transparent);
 }
 
 .phases button[aria-checked='true'] {
@@ -46,7 +46,7 @@
 
 .ring circle {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
   stroke-width: 8;
 }
 
@@ -57,11 +57,11 @@
 }
 
 .ring:not([data-phase='focus']) circle + circle {
-  stroke: #8fd6b0;
+  stroke: var(--rest, #8fd6b0);
 }
 
 .ring path {
-  stroke: rgba(255, 255, 255, 0.28);
+  stroke: color-mix(in srgb, var(--fg, #f6f5f2) 28%, transparent);
   stroke-linecap: round;
   stroke-width: 2;
 }
@@ -124,7 +124,7 @@
 }
 
 .ring small {
-  color: rgba(246, 245, 242, 0.62);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
 }
 
@@ -141,8 +141,8 @@
   height: 44px;
   border: 0;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f6f5f2;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
+  color: var(--fg, #f6f5f2);
   font: inherit;
   cursor: pointer;
 }
@@ -152,7 +152,7 @@
 }
 
 .controls .minor:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 15%, transparent);
 }
 
 .controls .minor:disabled {
@@ -177,7 +177,7 @@
   justify-content: center;
   gap: 7px;
   margin: 0;
-  color: rgba(246, 245, 242, 0.62);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
 }
 
@@ -189,15 +189,15 @@
   padding: 0 14px;
   border: 0;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f6f5f2;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
+  color: var(--fg, #f6f5f2);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
 .join:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 15%, transparent);
 }
 
 .join b {
@@ -209,7 +209,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(246, 245, 242, 0.8);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 80%, transparent);
   cursor: pointer;
 }
 
@@ -218,7 +218,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  color: rgba(246, 245, 242, 0.62);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -230,11 +230,11 @@
   border: 0;
   border-radius: 3px;
   appearance: none;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
 }
 
 .today progress::-webkit-progress-bar {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
 }
 
 .today progress::-webkit-progress-value {

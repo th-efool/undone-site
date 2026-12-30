@@ -19,18 +19,18 @@
   border: 0;
   border-radius: 14px;
   background: none;
-  color: #f6f5f2;
+  color: var(--fg, #f6f5f2);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
 .friends button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
 }
 
 .friends button:disabled {
-  color: rgba(246, 245, 242, 0.62);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   cursor: default;
 }
 

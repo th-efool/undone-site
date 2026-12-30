@@ -1,0 +1,317 @@
+.table {
+  position: absolute;
+  z-index: 23;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.table > * {
+  pointer-events: auto;
+}
+
+.round,
+.seat,
+.pile {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 7px;
+  border: 0;
+  background: var(--tile);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: margin 420ms cubic-bezier(0.3, 1.45, 0.5, 1), translate 420ms cubic-bezier(0.3, 1.45, 0.5, 1), border-radius 260ms ease;
+}
+
+.round,
+.pile {
+  flex: none;
+}
+
+.round {
+  gap: 6px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+/* The ones who have no room for a seat sit together. */
+.pile {
+  gap: 0;
+  padding-right: 4px;
+}
+
+.pile > span {
+  position: relative;
+  line-height: 0;
+}
+
+.pile > span + span {
+  margin-left: -7px;
+}
+
+.pile > button {
+  min-width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table > :first-child {
+  border-radius: 14px 0 0 14px;
+}
+
+.table > :last-child,
+.table > :nth-last-child(2):has(+ [data-apart]) {
+  border-radius: 0 14px 14px 0;
+}
+
+/* One table, so one colour; a thin line between two chairs. */
+.seat + .seat,
+.seat + .pile {
+  border-left: 1.5px solid color-mix(in srgb, var(--fg) 16%, transparent);
+}
+
+.table[data-break] > *,
+.seat[data-apart] {
+  border-left: 0;
+}
+
+/* Alone, or the only one who stays. */
+.table > :only-child,
+.table > :first-child:has(+ [data-apart]:last-child) {
+  border-radius: 14px;
+}
+
+/* On a break everybody pushes their chair back. */
+.table[data-break] > :nth-child(n) {
+  margin: 0 4px;
+  border-radius: 14px;
+}
+
+/* At my own pace, beside the table. */
+.table > .seat[data-apart] {
+  margin-left: 16px;
+  border-radius: 14px;
+  translate: 0 -10px;
+}
+
+.face {
+  display: block;
+  flex: none;
+  line-height: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.face[data-up] {
+  z-index: 2;
+}
+
+.name {
+  flex: none;
+  font-weight: 700;
+}
+
+/* A task: a small sheet with a pencil, never mistaken for something somebody said. */
+.task,
+.write {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 190px;
+  height: 26px;
+  margin-right: -5px;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 11%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+}
+
+.task > svg,
+.write > svg {
+  flex: none;
+}
+
+.task > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.task {
+  cursor: pointer;
+}
+
+button.task:hover {
+  background: color-mix(in srgb, var(--fg) 20%, transparent);
+}
+
+.task[data-hidden] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 34%, transparent);
+}
+
+.task small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.write input {
+  width: 190px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none !important;
+  background: none;
+  box-shadow: none !important;
+  color: inherit;
+  font: inherit;
+}
+
+.write {
+  max-width: none;
+}
+
+.write input::placeholder {
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+}
+
+.own {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* Said out loud: a bubble with a tail that goes away by itself. */
+.said {
+  position: absolute;
+  bottom: calc(100% + 11px);
+  left: 4px;
+  z-index: 3;
+  width: max-content;
+  max-width: 260px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bubble);
+  box-shadow: 0 6px 20px rgba(20, 14, 24, 0.22);
+  color: #241326;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: pointer;
+  animation: say 380ms cubic-bezier(0.3, 1.45, 0.5, 1);
+  transform-origin: 18px 100%;
+}
+
+.said::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 13px;
+  border: 7px solid transparent;
+  border-top-color: var(--bubble);
+}
+
+@keyframes say {
+  from { scale: 0.4; opacity: 0; }
+}
+
+@media (max-width: 1080px) {
+  .task {
+    max-width: 120px;
+  }
+}
+
+/* A phone has room for faces and one task at a time: the line is pushed along. */
+@media (max-width: 768px) {
+  .table {
+    right: 12px;
+    left: 12px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+    width: auto;
+    max-width: none;
+    padding: 90px 18px 0;
+    margin: 0 -12px;
+    overflow-x: auto;
+    transform: none;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .table > * {
+    flex: none;
+  }
+
+  /* My own time stays where I can see it. */
+  .table > .seat[data-apart] {
+    order: -1;
+    margin: 0 14px 0 0;
+  }
+
+  /* So the next face looks in from the side. */
+  .table:not(:has([data-apart])) .round > span {
+    display: none;
+  }
+
+  .task {
+    max-width: 140px;
+  }
+
+  .face {
+    touch-action: pan-x;
+  }
+
+  .said {
+    max-width: 210px;
+  }
+}
+
+@media (max-height: 500px) {
+  .table {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round,
+  .seat,
+  .pile {
+    transition: none;
+  }
+
+  .said {
+    animation: none;
+  }
+}

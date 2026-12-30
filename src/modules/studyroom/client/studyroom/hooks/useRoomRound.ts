@@ -18,6 +18,8 @@ export interface RoomRoundReturn {
   forAll: boolean;
   setForAll: (forAll: boolean) => void;
   join: () => void;
+  /** Goes on at my own pace, with the clock as it stands. */
+  leave: () => void;
   toggle: () => void;
   skip: () => void;
   reset: () => void;
@@ -56,6 +58,7 @@ export function useRoomRound(pomodoro: UsePomodoroReturn, sprint: UseRoomSprintR
   return {
     current, now, following: following && Boolean(current), canRun, forAll, setForAll,
     join: () => setFollowing(true),
+    leave: () => setFollowing(false),
     toggle: () => {
       const { status, phase, settings } = pomodoro.state;
       if (runsIt) return void (paused ? sprint.resumeSprint() : sprint.pauseSprint());

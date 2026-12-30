@@ -3,6 +3,17 @@ import type { RoomRole, RoomCapabilities } from '@/src/modules/studyroom/shared/
 /* ───────── Rooms ───────── */
 
 export type BackgroundId =
+  | 'lake-day'
+  | 'lake-dusk'
+  | 'harbour-day'
+  | 'harbour-dusk'
+  | 'town-day'
+  | 'town-dusk'
+  | 'cabin-day'
+  | 'cabin-dusk'
+  | 'hill-day'
+  | 'hill-dusk'
+  | 'lake-night'
   | 'lake-lodge'
   | 'rainy-window'
   | 'cozy-fireplace'
@@ -42,6 +53,8 @@ export interface BackgroundOption {
   focal: string; // CSS object-position
   focalNarrow?: string; // object-position on phones, where only a quarter of the width shows
   extraScrim: number; // 0..0.25
+  /** Drawn for the room, so nothing darkens it. It says whether the tiles are bright or deep; anything else gets deep ones. */
+  tone?: 'day' | 'dusk';
 }
 
 export interface AmbientPreset {

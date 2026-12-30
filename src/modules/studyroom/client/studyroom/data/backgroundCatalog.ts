@@ -7,7 +7,20 @@ const REVOY = { by: 'David Revoy', licence: 'CC BY 4.0', href: 'https://creative
  * Wallpapers. Files are named after the scene id because the server builds thumbnail paths that way.
  * `focalNarrow` is the crop on phones, which show under half the width. `extraScrim` darkens the bright ones.
  */
+/** Drawn for the tiles: a quiet middle and empty sides, each by day and in the evening. */
+export const ROOM_SCENES: readonly BackgroundOption[] = ([
+  ['lake', 'Lake', '#d3e2e1', '#2f6b70'],
+  ['harbour', 'Lighthouse', '#cbe0dd', '#336873'],
+  ['town', 'Old town', '#cfd9df', '#213d57'],
+  ['cabin', 'Snow cabin', '#e6edee', '#28495f'],
+  ['hill', 'Observatory', '#d8d8e6', '#12253f'],
+] as const).flatMap(([place, label, day, dusk]) => ([['day', label, day], ['dusk', `${label}, evening`, dusk]] as const).map(([tone, name, colour]) => (
+  { id: `${place}-${tone}` as const, label: name, image: `/images/studyrooms/scenes/${place}-${tone}.webp`, gradient: colour, focal: '50% 60%', focalNarrow: '50% 60%', extraScrim: 0, tone }
+)));
+
 export const SCENE_BACKGROUNDS: readonly BackgroundOption[] = [
+  ...ROOM_SCENES,
+  { id: 'lake-night', label: 'Lake, night', image: '/images/studyrooms/scenes/lake-night.webp', gradient: '#101c3c', focal: '66% 60%', extraScrim: 0, tone: 'dusk' },
   { id: 'lake-lodge', label: 'Lake lodge', image: '/images/studyrooms/scenes/lake-lodge.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '50% 60%', extraScrim: 0, credit: REVOY },
   { id: 'night-sky', label: 'Starry cottage', image: '/images/studyrooms/scenes/night-sky.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '56% 60%', extraScrim: 0, credit: REVOY },
   { id: 'cozy-fireplace', label: 'Snow cabin', image: '/images/studyrooms/scenes/cozy-fireplace.webp', gradient: '#0d1118', focal: '50% 60%', focalNarrow: '50% 60%', extraScrim: 0, credit: REVOY },
@@ -33,12 +46,24 @@ export const BACKGROUND_OPTIONS: readonly BackgroundOption[] = [...SCENE_BACKGRO
 
 /** The sound a new room starts with. Anyone who may change the room can pick another. */
 export const SCENE_SOUNDS: Partial<Record<BackgroundId, AmbientPresetId>> = {
+  'harbour-day': 'ocean-waves',
+  'harbour-dusk': 'ocean-waves',
+  'town-day': 'rain',
+  'town-dusk': 'rain',
+  'cabin-day': 'fireplace',
+  'cabin-dusk': 'fireplace',
+  'hill-dusk': 'wind',
   'cozy-fireplace': 'fireplace',
   'rainy-window': 'rain',
   seaside: 'ocean-waves',
   forest: 'forest',
   'night-sky': 'wind',
 };
+
+/** A place looks like the time of day it is where I am. */
+export function sceneNow(place: string, hour = new Date().getHours()): BackgroundId {
+  return `${place}-${hour >= 7 && hour < 18 ? 'day' : 'dusk'}` as BackgroundId;
+}
 
 export function getBackground(id: string): BackgroundOption {
   return BACKGROUND_OPTIONS.find((bg) => bg.id === id) ?? SOLID_BACKGROUNDS[0];

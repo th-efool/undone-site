@@ -1,36 +1,50 @@
-.sounds {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.sounds button {
+.page {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+.page[hidden] {
+  display: none;
+}
+
+.now {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 62px;
-  padding: 0 4px;
+  gap: 4px;
+}
+
+.now button {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  padding: 0;
   border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(246, 245, 242, 0.8);
+  border-radius: 16px;
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: 12px;
   cursor: pointer;
 }
 
-.sounds button:hover,
-.stations button:hover {
-  background: rgba(255, 255, 255, 0.12);
+.now button:hover {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
 }
 
-.sounds button[aria-pressed='true'],
-.stations button[aria-pressed='true'] {
+.now .sound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.now .sound[aria-pressed='true'] {
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 600;
 }
 
 .volume {
@@ -45,22 +59,86 @@
   accent-color: var(--accent);
 }
 
-.stations {
+.more {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  justify-content: space-between;
+  margin: -6px -8px -8px;
 }
 
-.stations button {
+.more button,
+.title button {
+  flex: none;
   height: 36px;
-  padding: 0 13px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(246, 245, 242, 0.85);
+  border-radius: 10px;
+  background: none;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 85%, transparent);
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.more button:hover,
+.title button:hover {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -6px -8px -8px 0;
+  font-weight: 700;
+}
+
+.title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A list to pick from: plain lines, only the one that plays has a colour. */
+.list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 6px;
+  margin: 0 -10px;
+}
+
+.list[data-long] {
+  grid-template-columns: 1fr;
+}
+
+.list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.list[data-long] button {
+  justify-content: space-between;
+}
+
+.list button:hover {
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+}
+
+.list button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .spotify,
@@ -74,7 +152,7 @@
 }
 
 .spotify {
-  height: 152px;
+  height: 80px;
 }
 
 .video {

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  CalendarDays, ChartNoAxesColumn, Clock3, Ellipsis, Eye, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Maximize, MessageCircle, Minimize, Music,
+  CalendarDays, ChartNoAxesColumn, Clock3, Ellipsis, Eye, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Maximize, MessageCircle, Minimize, MoonStar, Music,
   Settings2, SquarePlay, Timer, Users, type LucideIcon,
 } from 'lucide-react';
 import { CarryTray } from '@/src/client/feel/carry';
@@ -13,8 +13,10 @@ import type { RoomLook } from '../hooks/useRoomLook';
 import type { RoomRoundReturn } from '../hooks/useRoomRound';
 import type { Todo } from '../hooks/useTodo';
 import { onPhone, PanelPlacesContext, usePanels } from '../hooks/usePanels';
+import { getBackground } from '../data/backgroundCatalog';
+import { useJoins } from '../hooks/useJoins';
+import { useQuiet } from '../hooks/useQuiet';
 import { CalendarWidget } from './components/CalendarWidget';
-import { Faces } from './components/Faces';
 import { ForEveryone, MusicWidget, VideoWidget } from './components/MusicWidgets';
 import { PeopleWidget } from './components/PeopleWidget';
 import { PlayButton } from './components/PlayButton';
@@ -23,6 +25,7 @@ import { ProgressWidget } from './components/ProgressWidget';
 import RoomBackground from './components/RoomBackground';
 import { RoomName } from './components/RoomName';
 import { RoomClock } from './components/RoomClock';
+import { Table } from './components/Table';
 import { ScenePanel } from './components/ScenePanel';
 import { TimerWidget } from './components/TimerWidget';
 import { TodoWidget, type TodoWidgetProps } from './components/TodoWidget';
@@ -46,7 +49,7 @@ const DOCK: readonly { id: RoomPanelId; label: string; Icon: LucideIcon; more?: 
 export interface ChatSlotProps {
   open: boolean;
   onClose: () => void;
-  onLatestMessage: (id: string, sentAt: string, mine: boolean) => void;
+  onLatestMessage: (id: string, sentAt: string, mine: boolean, said?: { author: string; text: string }) => void;
 }
 
 export interface RoomStageProps {
@@ -95,6 +98,10 @@ function useFullScreen() {
 export function RoomStage(props: RoomStageProps) {
   const { title, about, viewer, participants, now, roomSlug, pomodoro, round, todo, look, banner, onLeave, onManage, onNotify, renderChat } = props;
   const { isOpen, close, toggle, pull, tidy, places } = usePanels();
+  useJoins(places);
+  const { quiet, wanted, want } = useQuiet();
+  // The scene says which colours the tiles have.
+  const tone = getBackground(look.scene).tone ?? 'dusk';
   // Only the scene: everything else steps aside until it is touched again.
   const [bare, setBare] = useState(false);
   useEffect(() => {
@@ -113,9 +120,16 @@ export function RoomStage(props: RoomStageProps) {
   const chatOpen = isOpen('chat');
   if (chatOpen && seenMessage !== latestMessage) setSeenMessage(latestMessage);
   const hasUnread = !chatOpen && latestMessage !== seenMessage;
-  const handleLatestMessage = useCallback((id: string, sentAt: string, mine: boolean) => {
+  const [said, setSaid] = useState<{ author: string; text: string; id: string } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), 7000 + said.text.length * 40);
+    return () => clearTimeout(timer);
+  }, [said]);
+  const handleLatestMessage = useCallback((id: string, sentAt: string, mine: boolean, words?: { author: string; text: string }) => {
     setLatestMessage(id);
     if (mine || sentAt < enteredAt) setSeenMessage(id);
+    if (words && sentAt >= enteredAt) setSaid({ ...words, id });
   }, [enteredAt]);
 
   // The players stay mounted once opened, otherwise closing the panel would stop the music.
@@ -157,7 +171,7 @@ export function RoomStage(props: RoomStageProps) {
   return (
     <PanelPlacesContext value={places}>
     <section
-      className={styles.room} aria-label={`${title} study room`} data-wall data-carry-root data-bare={bare || undefined}
+      className={styles.room} aria-label={`${title} study room`} data-wall data-carry-root data-bare={bare || undefined} data-tone={tone} data-quiet={quiet || undefined}
       onClick={(event) => { if (event.target === event.currentTarget && (bare || onPhone())) setBare(!bare); }}
       onDoubleClick={(event) => { if (event.target === event.currentTarget && !onPhone()) setBare(true); }}
     >
@@ -166,7 +180,6 @@ export function RoomStage(props: RoomStageProps) {
       <header className={styles.top}>
         <div className={styles.name}>
           <RoomName title={title} onRename={props.onRename} />
-          <Faces people={participants} cards={!props.guest} onOpen={() => { if (!isOpen('people')) toggle('people'); }} />
         </div>
         <button type="button" className={styles.leave} onClick={onLeave}><LogOut size={16} strokeWidth={1.9} aria-hidden="true" />Leave</button>
       </header>
@@ -221,6 +234,10 @@ export function RoomStage(props: RoomStageProps) {
               <button type="button" className={ui.row} onClick={() => { close('more'); setBare(true); }}>
                 <Eye size={18} strokeWidth={1.7} aria-hidden="true" /><span className={ui.rowMain}>Only the scene</span>
               </button>
+              <label className={ui.row}>
+                <MoonStar size={18} strokeWidth={1.7} aria-hidden="true" /><span className={ui.rowMain}>Dim when I’m working</span>
+                <input type="checkbox" className={ui.switch} checked={wanted} onChange={(event) => want(event.target.checked)} />
+              </label>
               {tidy && (
                 <button type="button" className={`${ui.row} ${styles.wide}`} onClick={tidy}>
                   <LayoutDashboard size={18} strokeWidth={1.7} aria-hidden="true" /><span className={ui.rowMain}>Put the panels back</span>
@@ -235,6 +252,13 @@ export function RoomStage(props: RoomStageProps) {
           </Widget>
         )}
       </div>
+
+      <Table
+        people={participants} cards={!props.guest} round={round} said={chatOpen ? null : said}
+        own={round.current && !round.following && pomodoro.state.status !== 'idle' ? { seconds: Math.ceil(pomodoro.state.remainingMs / 1000), running: pomodoro.state.status === 'running' } : null}
+        mine={props.sharedTask && { title: todo.focused?.title ?? null, shown: props.sharedTask.on, onShow: props.sharedTask.onChange, onWrite: (title) => { todo.workOn(title); props.sharedTask!.onChange(true); } }}
+        onPeople={() => { if (!isOpen('people')) toggle('people'); }} onTimer={() => { if (!isOpen('timer')) toggle('timer'); }} onChat={() => { if (!chatOpen) toggle('chat'); }}
+      />
 
       <nav className={styles.dock} aria-label="Room tools" data-dock>
         <PlayButton look={look} />

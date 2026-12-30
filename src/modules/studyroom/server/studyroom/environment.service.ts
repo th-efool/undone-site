@@ -33,6 +33,18 @@ const ALLOWED_URL_HOSTS = new Set([
 ]);
 
 export const ALLOWED_SCENES = new Set([
+  // Drawn for the rooms
+  'lake-day',
+  'lake-dusk',
+  'harbour-day',
+  'harbour-dusk',
+  'town-day',
+  'town-dusk',
+  'cabin-day',
+  'cabin-dusk',
+  'hill-day',
+  'hill-dusk',
+  'lake-night',
   // Wallpapers
   'cozy-fireplace',
   'rainy-window',
