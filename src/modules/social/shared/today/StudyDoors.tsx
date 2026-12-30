@@ -17,7 +17,7 @@ export function StudyDoors({ onPick, busy }: { onPick?: (room: (typeof OPEN_ROOM
         const inside = (
           <>
             <Image src={`/images/studyrooms/scenes/${room.sceneId}.webp`} alt="" fill sizes="(max-width: 700px) 60vw, 300px" />
-            <span className={styles.words}><b>{room.title}</b><small>{here > 0 ? `${here} studying` : `${room.focusMinutes} min rounds`}</small></span>
+            <span className={styles.words}><b>{room.title}</b><small>{here > 0 ? `${here} studying` : `${room.focusMinutes} min focus`}</small></span>
             {faces.length > 0 && <span className={styles.faces} aria-hidden="true">{faces.slice(0, 3).map((one) => <Face key={one.id} person={one} className={styles.face} />)}</span>}
           </>
         );
