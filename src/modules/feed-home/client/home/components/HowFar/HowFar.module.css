@@ -1,0 +1,83 @@
+.heading { display: inline; margin: 0; color: #241326; font: 800 22px/1.2 var(--font-manrope-next), system-ui, sans-serif; letter-spacing: -0.02em; }
+.when { margin-left: 10px; color: #5b4c5e; font-size: 14px; font-family: var(--font-manrope-next), system-ui, sans-serif; font-weight: 600; }
+
+/* Towers on the page itself. Each stands on a small card that says what it is. */
+.stage { --u: 0.62px; --k: 0.8; --around: 172px; position: relative; color: #241326; font-family: var(--font-manrope-next), system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.ground { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 158px)) auto; justify-content: start; column-gap: 12px; grid-template-rows: minmax(calc(var(--tallest) * var(--k) * 1px + var(--around)), auto) auto; margin: 0; padding: 0; list-style: none; }
+.ground > li { display: grid; min-width: 0; grid-row: 1 / 3; grid-template-rows: subgrid; }
+.stage :is(button, a):focus-visible { outline: 2px solid #17646b; outline-offset: 3px; }
+
+.tower { position: relative; display: grid; align-self: end; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; cursor: pointer; font: inherit; justify-items: center; }
+.blocks { display: grid; width: min(76%, 132px); justify-items: stretch; transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); transform-origin: 50% 100%; }
+.tower:active .blocks { transform: scale(1.03, 0.96); }
+.block { height: calc(var(--tall) * var(--k) * 1px); border-radius: min(9px, calc(var(--tall) * 0.45px)); background: var(--middle); translate: var(--off) 0; }
+.block[data-light] { background: color-mix(in srgb, var(--middle) 68%, #fff); }
+.count { padding: 5px 2px; border-radius: 9px; background: var(--deep); color: #fff; font-size: 13px; font-style: normal; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; }
+.count b { font-size: 16px; font-weight: 800; }
+.free { height: 30px; box-sizing: border-box; margin-bottom: 5px; border: 2.5px dashed rgb(36 19 38 / 38%); border-radius: 9px; }
+[data-asleep] :is(.blocks, .ring) { filter: saturate(0.2); opacity: 0.75; }
+
+/* What it is and how far they are, at a glance. */
+.card { position: relative; min-width: 0; }
+.open { display: grid; height: 100%; box-sizing: border-box; align-content: start; justify-items: center; padding: 14px 10px; border-radius: 18px; background: #fff; color: inherit; text-align: center; text-decoration: none; }
+.ring { position: relative; display: block; width: 76px; height: 76px; margin-bottom: 15px; }
+.ring img { position: absolute; width: calc(100% - 18px); height: calc(100% - 18px); border-radius: 50%; inset: 9px; object-fit: cover; }
+.ring svg { position: absolute; width: 100%; height: 100%; fill: none; inset: 0; rotate: -90deg; }
+.ring circle { stroke: color-mix(in srgb, var(--middle) 26%, #fff); stroke-width: 8; }
+.ring [data-done] { stroke: var(--middle); stroke-linecap: round; }
+.ring b { position: absolute; bottom: -9px; left: 50%; min-width: 30px; padding: 2px 8px; border: 2.5px solid #fff; border-radius: 11px; background: var(--deep); color: #fff; font-size: 14px; font-weight: 800; line-height: 18px; translate: -50% 0; white-space: nowrap; }
+.open > b { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
+.open:hover > b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.open > small { margin-top: 2px; color: #5b4c5e; font-size: 13px; font-weight: 600; }
+
+/* Me, on top. */
+.me { container-type: inline-size; position: relative; z-index: 2; display: grid; width: 100%; justify-items: center; margin-bottom: -4px; }
+.body { display: block; }
+.says { position: relative; justify-self: center; width: max-content; max-width: 220px; margin: 0 -80px 12px; padding: 8px 14px; border-radius: 14px; background: #241326; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; text-wrap: balance; }
+.says small { display: block; color: #cfc3d1; font-size: 12.5px; font-weight: 600; }
+.says::after { position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: #241326; border-bottom: 0; content: ''; }
+/* What is said at the edge stays on the page. */
+[data-side='start'] .says { justify-self: start; margin-inline: 0 -120px; }
+[data-side='start'] .says::after { left: 50cqw; }
+[data-side='end'] .says { justify-self: end; margin-inline: -120px 0; }
+[data-side='end'] .says::after { right: calc(50cqw - 6px); left: auto; }
+.flag { width: 30px; height: 30px; margin: 0 0 -3px 18px; fill: #f0826c; stroke: #241326; }
+.zzz { margin-left: 40px; font: 600 23px/1 var(--font-playfair-display), serif; }
+.zzz b { position: relative; top: -11px; left: 2px; font-size: 17px; font-weight: 600; }
+
+.badge { position: absolute; top: 2px; right: 2px; display: grid; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #241326; cursor: pointer; place-items: center; }
+.badge::before { position: absolute; border-radius: 10px; background: #efebef; content: ''; inset: 6px; transition: background 0.2s; }
+.badge:hover::before { background: #fbdda6; }
+/* For somebody with a mouse the others show theirs when pointed at; a finger steps on the tower first. */
+.badge[data-quiet] { opacity: 0; transition: opacity 0.15s; }
+.badge[data-quiet]:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { li:hover .badge[data-quiet] { opacity: 1; } }
+@media (hover: none) { .badge[data-quiet] { display: none; } }
+.badge[data-go]::before { background: #f2a02e; }
+.badge svg { position: relative; width: 16px; height: 16px; }
+.badge[data-go] svg { fill: currentcolor; }
+
+.rest { display: grid; min-width: 104px; grid-row: 2; align-content: center; justify-items: center; gap: 4px; padding: 16px; border: 0; border-radius: 16px; background: #fff; color: inherit; cursor: pointer; font: 700 14px/1.3 var(--font-manrope-next), system-ui, sans-serif; text-align: center; text-decoration: none; transition: background 0.2s; }
+.rest:hover { background: #fbdda6; }
+.rest b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+[data-rest='find'] .rest { min-width: 150px; min-height: 110px; }
+.rest b svg { display: block; width: 26px; height: 26px; }
+[data-rest] .me { align-self: end; margin-bottom: -2px; }
+.refused { margin: 10px 0 0; color: #7a1b10; font-size: 14px; font-weight: 600; }
+
+/* On a phone the row slides, right up to the edges of the screen. */
+.stage[data-phone] { --u: 0.52px; --k: 0.82; --around: 162px; margin: 0 -18px; }
+.stage[data-phone] .ground { grid-template-columns: repeat(var(--count), 128px) auto; column-gap: 9px; overflow-x: auto; padding: 0 18px; scroll-padding: 0 18px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.stage[data-phone] .ground > li { scroll-snap-align: start; }
+.stage[data-phone] .blocks { width: 80%; }
+.stage[data-phone] .ring { width: 68px; height: 68px; }
+.stage[data-phone] .badge { top: -3px; right: -3px; }
+.stage[data-phone] .refused { margin-inline: 18px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.block, .count) { animation: drop 0.36s calc(var(--i) * 45ms) cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+  .says { animation: say 0.25s 0.12s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-26px); } }
+@keyframes say { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .blocks { transition: none; } }

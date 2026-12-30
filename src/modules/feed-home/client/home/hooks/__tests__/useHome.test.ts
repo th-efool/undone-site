@@ -48,9 +48,9 @@ describe('home subscription actions', () => {
     const props = { activeCohorts: [], continueLater: [paused] };
     const { result } = renderHook(() => useHome(props));
     await act(async () => result.current.actions.saveLearningSettings('one', {
-      dailyGoalMinutes: 45, schedule: { days: ['Tue'], label: 'Tue' }, orderStyle: 'Randomize',
+      frequency: 'Rarely', schedule: { days: ['Tue'], label: 'Tue' }, orderStyle: 'Randomize',
     }));
-    expect(result.current.continueLater[0]).toMatchObject({ dailyGoalMinutes: 45, pausedUntil: paused.pausedUntil, orderStyle: 'Randomize' });
+    expect(result.current.continueLater[0]).toMatchObject({ frequency: 'Rarely', pausedUntil: paused.pausedUntil, orderStyle: 'Randomize' });
     expect(result.current.activeCohorts).toEqual([]);
   });
   it('syncs pauses for different cohorts independently and restores expired pauses in rank order', async () => {
@@ -106,7 +106,7 @@ describe('home subscription actions', () => {
     await expect(result.current.actions.pauseActiveCohort('one', new Date(Date.now() + 86400000))).rejects.toThrow('Sign in');
     await expect(result.current.actions.resumePausedCohort('one')).rejects.toThrow('Sign in');
     await expect(result.current.actions.removeSubscribedCohort('one')).rejects.toThrow('Sign in');
-    await expect(result.current.actions.saveLearningSettings('one', { dailyGoalMinutes: 30, schedule: cohort.schedule, orderStyle: 'Sequential' })).rejects.toThrow('Sign in');
+    await expect(result.current.actions.saveLearningSettings('one', { frequency: 'Often', schedule: cohort.schedule, orderStyle: 'Sequential' })).rejects.toThrow('Sign in');
     expect(fetch).not.toHaveBeenCalled();
     expect(result.current.activeCohorts).toEqual([cohort]);
   });

@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-30: `/studyroom` shows the always-open rooms as rows: the name on its view, the people, the time ahead (`components/Rounds`); the islands and their pictures are gone. Every list, tab and filter stayed.
 - 2026-12-30: Study room looks like the notes board: coloured tiles that join, ten drawn scenes that follow the time of day, a row of people with their tasks over the dock, messages as bubbles, own time by carrying your face off, dims when idle. Nothing removed.
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
@@ -43,3 +42,4 @@
 - 2026-12-30: `/social` is creatures and bracelets instead of photos and outfits: partners, tap to nudge, a feed, XP and grades I to VII with frames and things to wear, one registry of pop-ups. Run `social-partners.sql` and `social-grades.sql` before a deploy. Facts are icon chips, not sentences. Words fit any hour ("done today", minutes left).
 - 2026-12-30: /waitlist, /explore, /home and /auth open under a loading screen until their first view’s art and fonts are in (`LoadingScreen`, mark art with `data-essential`). Oversized art shrunk and some pictures re-encoded, about 197KB saved.
 - 2026-12-30: Removed 127 pictures nothing loads (about 6.5 MB), with the unused scrapbook-piece layouts and spare ref-art bands. `images/cohorts/` stays: database rows may still name those covers.
+- 2026-12-30: Home wears the look of the notes board. “How far you’ve come”: towers of this week’s pieces, your creature on top, each on a card with a ring for the season; in place of lesson lists and “Your cohorts”. One line leads to the cohorts somebody runs. Goal minutes are gone.

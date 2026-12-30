@@ -6,9 +6,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronsUpDown, House, History as Clock, PencilLine, Settings2, Sparkles, UsersRound, type LucideIcon } from 'lucide-react';
 import { PaperMenu } from '@/src/client/components/ui/PaperMenu';
-import { managePath, STATUS_NAMES, type CohortLine, type ManageHead } from '@/src/modules/cohort/shared/manage';
+import { mineQuery } from '@/src/modules/cohort/shared/door/useDoor';
+import { managePath, STATUS_NAMES, type ManageHead, type Mine } from '@/src/modules/cohort/shared/manage';
 import { AiMark, Cover } from './parts';
-import { ask, HeadProvider } from './useManage';
+import { HeadProvider } from './useManage';
 import styles from './Manage.module.css';
 
 type Place = Parameters<typeof managePath>[1];
@@ -24,7 +25,7 @@ export const PLACES: { path: Place; name: string; line: string; Icon: LucideIcon
   { path: 'settings', name: 'Settings', line: 'Who can join, offline, archive', Icon: Settings2 },
 ];
 
-export const useMine = (initial?: CohortLine[]) => useQuery({ queryKey: ['manage', 'mine'], queryFn: () => ask<{ cohorts: CohortLine[] }>('/api/cohort/manage'), staleTime: 30_000, ...(initial && { initialData: { cohorts: initial } }) });
+export const useMine = (initial?: Mine) => useQuery({ ...mineQuery, ...(initial && { initialData: initial }) });
 
 /** Around every management page: which cohort, and the places in it. On phones the overview is the way in and every page has a way back. */
 export function ManageFrame({ head, children }: { head: ManageHead; children: React.ReactNode }) {

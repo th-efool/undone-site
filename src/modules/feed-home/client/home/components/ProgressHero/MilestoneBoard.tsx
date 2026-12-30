@@ -17,8 +17,8 @@ const WORDS: Record<BoardId, { one: string; zero: string; first: string; full: s
 };
 
 const HEIGHT = 200;
-const BRIGHT = ['#c8432b', '#ffc13d', '#1f2a8f', '#e98a5b', '#2a5a41', '#7fb2d6', '#08143d'];
-const FLOWERS = ['#ffc13d', '#f28f79', '#fff4dc', '#e2543a', '#a9cdea'];
+const BRIGHT = ['#a92a1c', '#f2a02e', '#23527a', '#f0826c', '#17646b', '#6fa9cf', '#4a1636'];
+const FLOWERS = ['#f2a02e', '#f0826c', '#fff', '#a92a1c', '#6fa9cf'];
 const STAR = 'M0,-1 L.26,-.34 L.95,-.31 L.41,.13 L.59,.81 L0,.42 L-.59,.81 L-.41,.13 L-.95,-.31 L-.26,-.34Z';
 
 /** Five across. One row is drawn big, five rows small, so the card is never mostly empty. */

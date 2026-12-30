@@ -12,7 +12,6 @@ import {
   type DailyGoalPieces,
   type DigestCadence,
   type FeedPresetId,
-  type HomeTab,
   type MessageAudience,
   type NotificationChannels,
   type NotificationEventKey,
@@ -345,19 +344,6 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
                   </select>
                 </div>
                 <div className={styles.row}>
-                  <div className={styles.label}><b>Default cohorts tab</b></div>
-                  <select
-                    aria-label="Default cohorts tab"
-                    className={styles.select}
-                    value={prefs.home.defaultTab}
-                    onChange={(e) => void update({ home: { defaultTab: e.target.value as HomeTab } })}
-                  >
-                    <option value="active">Active</option>
-                    <option value="paused">Paused</option>
-                    <option value="finished">Finished</option>
-                  </select>
-                </div>
-                <div className={styles.row}>
                   <div className={styles.label}><b>Daily goal</b><small>Pieces that make a day count</small></div>
                   <select
                     aria-label="Daily pieces goal"
@@ -378,11 +364,6 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
                 <label className={styles.switch}>
                   <span className={styles.label}><b>Study rooms rail</b><small>Quiet rooms on the right</small></span>
                   <input type="checkbox" checked={prefs.home.showStudyRooms} onChange={(e) => void update({ home: { showStudyRooms: e.target.checked } })} />
-                  <i aria-hidden="true" />
-                </label>
-                <label className={styles.switch}>
-                  <span className={styles.label}><b>Compact card density</b><small>Fit more cohorts above the fold</small></span>
-                  <input type="checkbox" checked={prefs.home.compactCards} onChange={(e) => void update({ home: { compactCards: e.target.checked } })} />
                   <i aria-hidden="true" />
                 </label>
               </div>

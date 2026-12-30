@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   DailyGoalPieces,
   HomePreferences,
-  HomeTab,
   SceneStyle,
 } from '@/src/shared/preferences/contracts';
 import styles from './HomeCustomiseSheet.module.css';
@@ -80,22 +79,11 @@ export function HomeCustomiseSheet({
           )}
 
           {draft.showCohorts && (
-            <div className={styles.cohortsGrid}>
-              <div className={styles.miniCard}>
-                <img src="/images/cohorts/neuroscience.webp" alt="" />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <b style={{ display: 'block', fontSize: 13 }}>Neural Networks</b>
-                  <small style={{ color: 'rgba(8,20,61,0.58)', fontSize: 11.5 }}>4 of 12 · {draft.defaultTab}</small>
-                  <div className={styles.bar}><i style={{ width: '36%' }} /></div>
-                </div>
-              </div>
-              <div className={styles.miniCard}>
-                <img src="/images/cohorts/ai-creators.webp" alt="" />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <b style={{ display: 'block', fontSize: 13 }}>AI &amp; Makers</b>
-                  <small style={{ color: 'rgba(8,20,61,0.58)', fontSize: 11.5 }}>{draft.compactCards ? 'Compact grid' : '2 of 8 lessons'}</small>
-                  <div className={styles.bar}><i style={{ width: '25%' }} /></div>
-                </div>
+            <div className={styles.miniCard}>
+              <img src="/images/cohorts/neuroscience.webp" alt="" style={{ width: 34, height: 42, margin: 10, boxShadow: '0 0 0 2px #fff, 0 0 0 5px #1f2a8f, 0 0 0 7px #fff, 0 0 0 10px #ffb31a' }} />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <b style={{ display: 'block', fontSize: 14 }}>A neuron holds a number</b>
+                <small style={{ color: 'rgba(8,20,61,0.66)', fontSize: 12 }}>Neural Networks · 2 pieces</small>
               </div>
             </div>
           )}
@@ -140,7 +128,7 @@ export function HomeCustomiseSheet({
             <i aria-hidden="true" />
           </label>
           <label className={styles.switch}>
-            <span><b>Your cohorts</b><small>Active, paused &amp; finished cards</small></span>
+            <span><b>How far you’ve come</b><small>What you learned, cohort by cohort</small></span>
             <input type="checkbox" checked={draft.showCohorts} onChange={(e) => setDraft({ ...draft, showCohorts: e.target.checked })} />
             <i aria-hidden="true" />
           </label>
@@ -149,22 +137,6 @@ export function HomeCustomiseSheet({
             <input type="checkbox" checked={draft.showStudyRooms} onChange={(e) => setDraft({ ...draft, showStudyRooms: e.target.checked })} />
             <i aria-hidden="true" />
           </label>
-          <label className={styles.switch}>
-            <span><b>Compact card density</b><small>Fit more cohorts above the fold</small></span>
-            <input type="checkbox" checked={draft.compactCards} onChange={(e) => setDraft({ ...draft, compactCards: e.target.checked })} />
-            <i aria-hidden="true" />
-          </label>
-
-          <div style={{ marginTop: 6 }}>
-            <small style={{ fontWeight: 700, color: 'rgba(8,20,61,0.58)', fontSize: 12 }}>Default cohorts tab</small>
-            <div className={styles.seg}>
-              {(['active', 'paused', 'finished'] as HomeTab[]).map((tab) => (
-                <button key={tab} type="button" aria-pressed={draft.defaultTab === tab} onClick={() => setDraft({ ...draft, defaultTab: tab })}>
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div style={{ marginTop: 6 }}>
             <small style={{ fontWeight: 700, color: 'rgba(8,20,61,0.58)', fontSize: 12 }}>Daily goal</small>

@@ -1,31 +1,31 @@
-.card { box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 22px; background: #fff; color: #08143d; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); }
+.card { box-sizing: border-box; min-width: 0; padding: 22px; background: #eaf2f1; color: #241326; }
 .header { display: flex; align-items: center; gap: 2px; }
-.header h2 { flex: 1; margin: 0; color: inherit; font-family: var(--font-playfair-display), serif; font-size: 25px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; white-space: nowrap; }
-.header button { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #4a5270; cursor: pointer; }
+.header h2 { flex: 1; margin: 0; color: inherit; font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; white-space: nowrap; }
+.header button { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #4d3f50; cursor: pointer; }
 .header button:last-child { margin-right: -8px; }
-.header button:hover { background: #f1f2fb; color: #1f2a8f; }
-.status { display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; color: #1f2a8f; font-size: 12.5px; font-weight: 700; }
+.header button:hover { background: rgb(255 255 255 / 55%); color: #17646b; }
+.status { display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; color: #17646b; font-size: 12.5px; font-weight: 700; }
 .saveError { margin: 8px 0 0; color: #b91c1c; font-size: 13.5px; }
 .saveError button { padding: 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 /* Seven styles in one line: the chosen one shows its name, the others share the rest. */
 .iconTabsRow { display: flex; margin: 16px -6px 18px; }
-.iconTab { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 42px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #4a5270; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.iconTab { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 42px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #4d3f50; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .iconTab svg { flex: none; }
-.iconTab:hover { background: #f1f2fb; color: #1f2a8f; }
-.iconTabActive, .iconTabActive:hover { flex: none; padding: 0 13px; background: #08143d; color: #fff; }
-.card button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.iconTab:hover { background: rgb(255 255 255 / 55%); color: #17646b; }
+.iconTabActive, .iconTabActive:hover { flex: none; padding: 0 13px; background: #17646b; color: #fff; }
+.card button:focus-visible { outline: 2px solid #17646b; outline-offset: 2px; }
 
-.tagline { margin: 0; color: #5a6079; font-size: 14px; line-height: 1.45; }
+.tagline { margin: 0; color: #5b4c5e; font-size: 14px; line-height: 1.45; }
 .sliderRow { margin-top: 20px; user-select: none; }
 .sliderName { font-size: 14px; font-weight: 700; }
-.sliderTrackWrapper { position: relative; height: 6px; margin: 11px 0 9px; border-radius: 6px; outline: none; background: #e7e8f1; cursor: pointer; touch-action: none; }
+.sliderTrackWrapper { position: relative; height: 6px; margin: 11px 0 9px; border-radius: 6px; outline: none; background: rgb(36 19 38 / 14%); cursor: pointer; touch-action: none; }
 /* A comfortable touch area around the thin track. */
 .sliderTrackWrapper::before { content: ''; position: absolute; inset: -14px 0; }
-.sliderProgressFill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: #1f2a8f; pointer-events: none; }
-.sliderThumb { position: absolute; top: 50%; box-sizing: border-box; width: 20px; height: 20px; border: 5px solid #1f2a8f; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); pointer-events: none; }
-.sliderTrackWrapper:focus-visible .sliderThumb { outline: 2px solid #1f2a8f; outline-offset: 2px; }
-.dichotomyLabels { display: flex; justify-content: space-between; color: #5a6079; font-size: 12.5px; }
+.sliderProgressFill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: #17646b; pointer-events: none; }
+.sliderThumb { position: absolute; top: 50%; box-sizing: border-box; width: 20px; height: 20px; border: 5px solid #17646b; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); pointer-events: none; }
+.sliderTrackWrapper:focus-visible .sliderThumb { outline: 2px solid #17646b; outline-offset: 2px; }
+.dichotomyLabels { display: flex; justify-content: space-between; color: #5b4c5e; font-size: 12.5px; }
 
 @media (max-width: 768px) {
   .header button { width: 44px; height: 44px; }

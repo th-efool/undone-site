@@ -1,8 +1,8 @@
 .home {
   position: relative;
   min-height: 100vh;
-  background: #fbf7f0;
-  color: #08143d;
+  --curtain: #d3e2e1; --curtain-ink: #241326; background: #d3e2e1;
+  color: #241326;
   font-family: var(--font-manrope-next), system-ui, sans-serif;
 }
 
@@ -22,11 +22,14 @@
 .leftCol > * + * { margin-top: 22px; }
 .leftCol > :first-child + * { margin-top: 18px; }
 .leftCol > section { margin-top: 28px; }
-.rightRail { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* Three tiles that touch: my days, my feed, my rooms. */
+.rightRail { display: flex; flex-direction: column; min-width: 0; border-radius: 22px; }
+.rightRail > :first-child { border-radius: 22px 22px 0 0; }
+.rightRail > :last-child { border-radius: 0 0 22px 22px; }
 
 @media (max-width: 1120px) {
   .pageGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 24px 48px; }
-  .rightRail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .rightRail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rightRail > :last-child { grid-column: 1 / -1; }
 }
 
@@ -41,7 +44,7 @@
 }
 
 /* Loading: quiet blocks where the real ones will appear. */
-.block { border-radius: 22px; background: rgba(8, 20, 61, 0.05); animation: breathe 1.5s ease-in-out infinite alternate; }
+.block { border-radius: 22px; background: rgba(36, 19, 38, 0.05); animation: breathe 1.5s ease-in-out infinite alternate; }
 .blockRow { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 20px; }
 @keyframes breathe { to { opacity: 0.5; } }
 @media (max-width: 768px) { .blockRow { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

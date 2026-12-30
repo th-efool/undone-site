@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { homeRepository } from '@/src/client/repositories/homeRepository';
 import { homeStorageAdapter } from '@/src/client/repositories/homeStorageAdapter';
 import type { ActiveCohort, PausedCohort, CompletedCourse, HomeProgress } from '../models';
-import type { CohortLearningSettings } from '../components/ActiveCohorts/ActiveCohorts';
+import type { CohortFeedSettings } from '../components/HowFar/CohortSettings';
 import {
   getActiveCohorts,
   pauseCohort,
@@ -328,10 +328,10 @@ export function useHome(props?: {
   );
 
   const saveLearningSettings = useCallback(
-    async (cohortId: string, settings: CohortLearningSettings) => {
+    async (cohortId: string, settings: CohortFeedSettings) => {
       return runHomeMutation(async () => {
         if (!isAuthenticated) throw new Error('Sign in to save learning settings');
-        if (settings.dailyGoalMinutes < 5 || settings.dailyGoalMinutes > 180 || !settings.schedule.days.length) {
+        if (!settings.schedule.days.length) {
           throw new Error('Invalid learning settings');
         }
         const apply = <T extends ActiveCohort | PausedCohort>(cohort: T): T =>
@@ -354,10 +354,10 @@ export function useHome(props?: {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               cohortId,
-              dailyGoalMinutes: settings.dailyGoalMinutes,
               scheduleDays: settings.schedule.days,
               scheduleLabel: settings.schedule.label,
               orderStyle: settings.orderStyle,
+              frequency: settings.frequency,
             }),
           });
           await assertSaved(response);

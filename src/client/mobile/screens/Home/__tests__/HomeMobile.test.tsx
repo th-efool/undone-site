@@ -27,20 +27,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Home on a phone', () => {
-  it('asks what to learn first, and never puts followed cohorts on the page', () => {
+  it('asks what to learn first, before showing how far they have come', () => {
     show([cohort(1), cohort(2)]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, Ada$/);
     expect(within(screen.getByRole('region', { name: 'Learn something new' })).getAllByRole('textbox').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Cohort 1')).toBeNull();
+    const ask = screen.getByRole('region', { name: 'Learn something new' }), far = screen.getByRole('heading', { name: 'How far you’ve come' });
+    expect(ask.compareDocumentPosition(far) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('a[href*="play?cohort"]')).toBeNull();
   });
 
-  it('keeps the long list in a sheet', () => {
-    show([cohort(1), cohort(2)]);
-    expect(screen.queryByRole('heading', { name: 'Your cohorts' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'All cohorts' }));
-    const sheet = screen.getByRole('dialog', { name: 'All cohorts' });
-    expect(within(sheet).getByRole('link', { name: 'Open Cohort 2' })).toBeDefined();
+  it('shows eight at most and keeps the rest in a sheet', () => {
+    show(Array.from({ length: 9 }, (_, index) => cohort(index + 1)));
+    expect(screen.queryByText('Cohort 8')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All 9 cohorts' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your cohorts' });
+    expect(within(sheet).getByText('Cohort 9')).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

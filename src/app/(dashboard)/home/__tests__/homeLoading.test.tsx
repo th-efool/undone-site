@@ -4,7 +4,6 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import HomeLoading from '../loading';
 import HomeError from '../error';
-import { ActiveCohorts } from '@/src/modules/feed-home/client/home/components/ActiveCohorts/ActiveCohorts';
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({
@@ -35,20 +34,6 @@ describe('Home Route Loading and Error Boundaries (FH-09)', () => {
 
     // Must NOT write to localStorage
     expect(localStorage.length).toBe(0);
-  });
-
-  it('renders Discover cohorts link when ActiveCohorts is loaded and empty', () => {
-    render(
-      <ActiveCohorts
-        items={[]}
-        onPause={vi.fn()}
-        onResume={vi.fn()}
-        onSave={vi.fn()}
-        onDelete={vi.fn()}
-      />
-    );
-
-    expect(screen.getByRole('link', { name: /discover cohorts/i })).toBeDefined();
   });
 
   it('renders HomeError boundary with non-database error message and working retry trigger', () => {

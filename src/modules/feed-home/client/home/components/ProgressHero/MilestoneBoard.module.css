@@ -1,24 +1,24 @@
-.card { --lit: #ffc13d; --empty: rgba(255, 255, 255, 0.13); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 22px; background: #08143d; color: #fff; }
-.card h2 { font-size: 22px; }
+.card { --lit: #f2a02e; --empty: rgba(255, 255, 255, 0.13); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 0 22px 22px 0; background: #4a1636; color: #fff; }
+.card h2 { font-size: 20px; }
 .card p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; opacity: 0.86; }
-.card[data-board='windows'] { background: #3d6f95; }
-.card[data-board='books'] { background: #fff; color: #08143d; box-shadow: inset 0 0 0 1px #eadfca; }
-.card[data-board='flowers'] { background: #2a5a41; }
+.card[data-board='windows'] { background: #23527a; }
+.card[data-board='books'] { background: #fbdda6; color: #241326; }
+.card[data-board='flowers'] { background: #b5deda; color: #241326; }
 .board { display: block; width: 100%; max-height: 220px; overflow: visible; }
 
 .lit { fill: var(--lit); }
 .empty { fill: var(--empty); }
-.dark { fill: #21466a; }
-.gap { fill: #fbf7f0; stroke: #cdbf9f; stroke-width: 1.4; stroke-dasharray: 4 4; }
-.stem { fill: #8fbf7a; stroke: #8fbf7a; stroke-width: 2; }
-.bud { fill: #8fbf7a; }
+.dark { fill: #163a59; }
+.gap { fill: rgb(255 255 255 / 45%); stroke: #c58f45; stroke-width: 1.4; stroke-dasharray: 4 4; }
+.stem { fill: #17646b; stroke: #17646b; stroke-width: 2; }
+.bud { fill: #17646b; }
 .route, .joined { fill: none; stroke-linejoin: round; }
 .route { stroke: rgba(255, 255, 255, 0.2); stroke-width: 2.5; }
 .joined { stroke: rgba(255, 212, 119, 0.55); stroke-width: 1.8; stroke-dasharray: 1; animation: draw 1.6s 0.3s ease-out both; }
-.shelf { stroke: #a8713c; stroke-width: 5; }
+.shelf { stroke: #98490a; stroke-width: 5; }
 .soil { stroke: rgba(0, 0, 0, 0.28); stroke-width: 3; }
 .wall { fill: #f8ecd2; }
-.roof { fill: #b93822; }
+.roof { fill: #a92a1c; }
 
 .piece, .next { transform-box: fill-box; transform-origin: 50% 100%; }
 .piece[data-filled] { animation: pop 0.5s calc(0.25s + var(--i) * 45ms) cubic-bezier(0.3, 1.6, 0.6, 1) both; }
@@ -33,5 +33,5 @@
 @keyframes sway { from { rotate: -3deg; } to { rotate: 3deg; } }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-@media (max-width: 768px) { .card h2 { font-size: 24px; } }
+@media (max-width: 768px) { .card h2 { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { .card *, .card[data-board] .piece { animation: none; } }

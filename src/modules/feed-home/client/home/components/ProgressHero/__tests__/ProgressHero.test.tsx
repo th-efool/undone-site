@@ -9,7 +9,7 @@ import { ProgressHero, hillPath } from '../ProgressHero';
 vi.mock('next/image', () => ({ default: () => <span /> }));
 afterEach(cleanup);
 
-const progress: HomeProgress = { seconds: 0, days: 0, lessons: 0, pieces: 0, startedAt: null, lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [], journeys: [] };
+const progress: HomeProgress = { seconds: 0, days: 0, lessons: 0, pieces: 0, startedAt: null, lastLearnedAt: null, now: '2026-12-10T10:00:00Z', hill: [] };
 
 describe('ProgressHero', () => {
   it('shows time and days once there is enough of it', () => {

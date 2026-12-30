@@ -23,9 +23,9 @@ button.which:hover { background: #f1f2fb; }
 .which b { display: -webkit-box; overflow: hidden; font: 600 16px/1.2 var(--serif); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .which > svg { width: 16px; height: 16px; color: var(--quiet); }
 .status { display: inline-flex; align-items: center; gap: 6px; color: var(--quiet); font-weight: 700; }
-.status::before { width: 8px; height: 8px; border-radius: 50%; background: #9aa0b5; content: ''; }
+.status::before { width: 8px; height: 8px; border-radius: 50%; background: #6b7189; content: ''; }
 .status[data-status='live'] { color: var(--green); }
-.status:is([data-status='live'], [data-status='private'])::before { background: #2f9e67; }
+.status:is([data-status='live'], [data-status='private'])::before { background: var(--green); }
 .places { display: grid; gap: 2px; }
 .places a { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 13px; color: var(--quiet); font-weight: 700; }
 .places a[data-gap] { margin-top: 14px; }
@@ -344,6 +344,8 @@ button.which:hover { background: #f1f2fb; }
   .main { gap: 16px; }
   .page .top { min-height: 0; }
   .list .top { flex-direction: row; align-items: center !important; }
+  .button[data-new] { width: 48px; min-height: 48px; padding: 0; }
+  .button[data-new] span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
   .top h1 { font-size: 28px; }
   .top p { font-size: 15px; }
   .box { padding: 18px; border-radius: 20px; }
@@ -391,6 +393,12 @@ button.which:hover { background: #f1f2fb; }
 /* The list of places: something waits there */
 .places a > i { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--gold); }
 .card { grid-template-columns: 104px minmax(0, 1fr) 44px; }
+/* More than six: smaller rows, so finding one takes less scrolling. */
+.cards[data-many] { gap: 10px 14px; }
+.cards[data-many] .card { grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 14px; align-items: start; padding: 10px; }
+.cards[data-many] .cover { width: 64px; height: 64px; border-radius: 12px; }
+.cards[data-many] h2 { font-size: 17px; }
+.cards[data-many] p { margin: 3px 0 5px; }
 .card > .dots { position: relative; z-index: 1; align-self: start; }
 .page, .list, .pick, .shares, .meter, .far { --learning: #3b4cca; --quieted: #ffb31a; --finished: #2f9e67; --new: #c5cadb; }
 :is([data-state='new']) { --tone: var(--new); }

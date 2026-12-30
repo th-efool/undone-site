@@ -1,16 +1,16 @@
-.row { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 20px; }
+.row { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); border-radius: 22px; }
 
 .row h2 {
   margin: 0;
   color: inherit;
-  font-family: var(--font-playfair-display), serif;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
-.hero { --ink: #08143d; --accent: #1f2a8f; --on-accent: #fff; position: relative; min-height: 340px; overflow: hidden; border-radius: 26px; background: var(--sky); color: var(--ink); }
-.hero[data-night] { --ink: #fff; --accent: #ffd477; --on-accent: #08143d; }
+.hero { --ink: #241326; --accent: #17646b; --on-accent: #fff; position: relative; min-height: 340px; overflow: hidden; border-radius: 22px 0 0 22px; background: var(--sky); color: var(--ink); }
+.hero[data-night] { --ink: #fff; --accent: #f2a02e; --on-accent: #241326; }
 .scene, .sky, .falling { position: absolute; inset: 0; }
 .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: bottom; animation: grow 1.2s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .ground { fill: var(--ground); }
@@ -34,7 +34,7 @@
 [data-scene='telescope'] .art { animation: scan 9s ease-in-out infinite alternate; }
 
 .beam { position: absolute; top: 10%; left: 50%; width: 250px; height: 64px; margin: -32px 0 0 -250px; background: linear-gradient(to left, rgba(255, 224, 140, 0.8), rgba(255, 224, 140, 0)); clip-path: polygon(100% 47%, 100% 53%, 0 100%, 0 0); transform-origin: 100% 50%; animation: sweep 6s ease-in-out infinite alternate; }
-.rising { position: absolute; color: var(--ink); font-family: var(--font-playfair-display), serif; font-size: 19px; font-style: italic; font-weight: 700; line-height: 1; opacity: 0; animation: puff 3.6s calc(1.2s + var(--i) * 1.2s) ease-out infinite; }
+.rising { position: absolute; color: var(--ink);  font-size: 19px; font-style: italic; font-weight: 700; line-height: 1; opacity: 0; animation: puff 3.6s calc(1.2s + var(--i) * 1.2s) ease-out infinite; }
 .rising[data-smoke] { width: 13px; height: 13px; margin: -6px; border-radius: 50%; background: #fff; }
 [data-scene='rocket'] .rising { animation: billow 7s calc(2.2s + var(--i) * 0.12s) ease-out infinite; --side: calc((var(--i) - 1) * 34px); }
 
@@ -54,7 +54,7 @@
 .falling[data-kind='leaves'] i { width: calc(15px * var(--size)); height: calc(11px * var(--size)); border-radius: 0 90% 0 90%; background: #c8622b; }
 .falling[data-kind='leaves'] i:nth-child(3n) { background: #9b3a20; }
 .falling[data-kind='confetti'] i { width: calc(7px * var(--size)); height: calc(13px * var(--size)); border-radius: 2px; background: #c8432b; }
-.falling[data-kind='confetti'] i:nth-child(3n) { background: #1f2a8f; }
+.falling[data-kind='confetti'] i:nth-child(3n) { background: #17646b; }
 .falling[data-kind='confetti'] i:nth-child(3n + 1) { background: #fff; }
 [data-night] .falling[data-kind='confetti'] i:nth-child(3n) { background: #ffc13d; }
 
@@ -81,9 +81,9 @@
 .dates span:last-child { transform: translateX(50%); }
 
 .text { position: absolute; top: 22px; left: 28px; }
-.text h2 { font-size: 30px; }
-.text em { color: var(--accent); font-style: italic; }
-.text strong { display: block; margin: 10px 0 8px; font-family: var(--font-playfair-display), serif; font-size: 72px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.text h2 { font-size: 24px; }
+.text em { color: inherit; font-style: normal; }
+.text strong { display: block; margin: 10px 0 8px;  font-size: 66px; font-weight: 800; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
 .text p { max-width: 240px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .text h2 + p { margin-top: 10px; }
 .action { display: inline-flex; align-items: center; height: 44px; margin-top: 16px; padding: 0 18px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: 14.5px; font-weight: 700; text-decoration: none; }
@@ -91,11 +91,11 @@
 .action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 @media (max-width: 768px) {
-  .row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .row { grid-template-columns: minmax(0, 1fr); }
   .hero { min-height: 440px; }
   .scene { top: 20.6%; }
   .text { top: 22px; right: 18px; left: 22px; }
-  .text h2 { font-size: 28px; }
+  .text h2 { font-size: 23px; }
   .text strong { font-size: 68px; }
   .text p { max-width: 215px; }
   .flying, .standing { height: calc(var(--h) * 0.84); }

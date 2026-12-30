@@ -20,6 +20,7 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 ## Depends on
 - cohort/shared
 - cohort-builder/shared
+- social/shared (the creatures)
 - Platform (shared by all modules): `src/server/infrastructure`, `src/client/components`, `src/shared/lib`, `src/shared/api`, `prisma/`.
 
 ## Boundary rules

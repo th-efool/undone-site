@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { CohortDraft, CohortRequest, type CohortDraftRow, type CohortRequestRow } from '@/src/server/database/mongo/models/CohortManage';
-import { may, type KeyCan, type RequestKind, type RequestLine, type Right } from '@/src/modules/cohort/shared/manage';
+import { DECIDES, may, type KeyCan, type RequestKind, type RequestLine } from '@/src/modules/cohort/shared/manage';
 import { listOf } from '@/src/modules/cohort/shared/page';
 import { refuse, seat, type Actor, type Seat } from './access';
 import { publishLessons } from './lessons';
@@ -11,19 +11,17 @@ import { removePeople } from './people';
 import { deleteCohort, offerCohort, people, setArchived, setDoor, setOnline, takeOver } from './settings';
 
 /** What Claude may prepare but not do. The person who says yes needs the right for it themselves; Claude's request gives them nothing. */
-const NEEDS: Record<Exclude<RequestKind, 'own'>, { right: Right; key: KeyCan }> = {
-  'publish-lessons': { right: 'edit', key: 'edit' }, 'open-to-everybody': { right: 'run', key: 'edit' }, 'go-offline': { right: 'run', key: 'edit' }, 'go-online': { right: 'run', key: 'edit' },
-  archive: { right: 'own', key: 'edit' }, delete: { right: 'own', key: 'edit' }, 'hand-over': { right: 'own', key: 'people' }, 'remove-people': { right: 'people', key: 'people' },
+const KEYS: Record<Exclude<RequestKind, 'own'>, KeyCan> = {
+  'publish-lessons': 'edit', 'open-to-everybody': 'edit', 'go-offline': 'edit', 'go-online': 'edit', archive: 'edit', delete: 'edit', 'hand-over': 'people', 'remove-people': 'people',
 };
-export type AskKind = keyof typeof NEEDS;
-export const ASK_KINDS = Object.keys(NEEDS) as AskKind[];
+export type AskKind = keyof typeof KEYS;
+export const ASK_KINDS = Object.keys(KEYS) as AskKind[];
 const WEEK = 7 * 86_400_000;
 const OPEN = 10;
 
 export async function askPerson(actor: Actor, cohortId: string, kind: AskKind, { userIds, note }: { userIds?: string[]; note?: string } = {}): Promise<{ id: string; title: string; line: string }> {
-  if (!Object.hasOwn(NEEDS, kind)) return refuse('invalid', `Pick one of: ${ASK_KINDS.join(', ')}.`);
-  const need = NEEDS[kind];
-  const mine = await seat(actor, cohortId, need.right, need.key);
+  if (!Object.hasOwn(KEYS, kind)) return refuse('invalid', `Pick one of: ${ASK_KINDS.join(', ')}.`);
+  const mine = await seat(actor, cohortId, DECIDES[kind], KEYS[kind]);
   await connectToMongoDB();
   let data: Record<string, unknown> = {};
   if (kind === 'publish-lessons') {
@@ -66,7 +64,7 @@ async function describe(rows: CohortRequestRow[], mine: Seat): Promise<RequestLi
       'remove-people': [`Remove ${people(who.length)}`, `${listOf(who.slice(0, 6))}${who.length > 6 ? ` and ${who.length - 6} more` : ''}. They can’t join again until you let them back.`],
       own: ['This cohort is offered to you', `${users.get(row.by) ?? 'The owner'} wants to hand it over. You would run it, and they stay as a co-manager.`],
     } satisfies Record<RequestKind, [string, string]>)[kind];
-    return { id: row._id, kind, title, line, note: row.note ?? null, at: row.at.toISOString(), until: row.until.toISOString(), by: users.get(row.by) ?? 'Somebody', key: row.key ?? null, mine: kind === 'own' ? row.forUser === mine.userId : may(mine.role, NEEDS[kind].right) };
+    return { id: row._id, kind, title, line, note: row.note ?? null, at: row.at.toISOString(), until: row.until.toISOString(), by: users.get(row.by) ?? 'Somebody', key: row.key ?? null, mine: kind === 'own' ? row.forUser === mine.userId : may(mine.role, DECIDES[kind]) };
   });
 }
 
@@ -85,7 +83,7 @@ export async function decide(actor: Actor, cohortId: string, id: unknown, yes: b
   await connectToMongoDB();
   const filter = { _id: String(id), cohortId, state: 'open' as const, until: { $gt: new Date() } };
   const row = await CohortRequest.findOne(filter).lean<CohortRequestRow>().exec();
-  if (!row || (row.kind === 'own' ? row.forUser !== actor.userId && !(row.by === actor.userId && !yes) : !may(mine.role, NEEDS[row.kind as AskKind].right))) return refuse('not_found', 'That question is no longer open.');
+  if (!row || (row.kind === 'own' ? row.forUser !== actor.userId && !(row.by === actor.userId && !yes) : !may(mine.role, DECIDES[row.kind as AskKind]))) return refuse('not_found', 'That question is no longer open.');
   // Taken first, so two people saying yes at once run it once.
   if (!(await CohortRequest.updateOne(filter, { $set: { state: yes ? 'done' : 'declined' } }).exec()).modifiedCount) return refuse('stale', 'Somebody answered this a moment ago.');
   if (!yes) return { done: false };

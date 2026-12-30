@@ -26,6 +26,10 @@ Who may do what, drafts, history and AI: `plans/cohort-builder/2026-12-29-cohort
 - **Feed**: stars and switches wait 2 s and go out as one change (`useQuick`). Scores and words go with Save.
 - **Phone**: `.acts` of `Top` sit in the bar, so a button there needs an icon and its text in a `<span>` (`Act`).
 
+- **Way in from Home**: `shared/door/` (`CohortDoor`, `useDoor`), fed by `readMine` → `doorOf`. Home draws nothing for people who run nothing, and never waits more than 1.2 s for it. One thing waiting: its words lead straight there. Several: only how many. Nothing: how many people learned, from five on (`ENOUGH`). Coming back from managing asks again (`['manage','mine']`), so what was dealt with is gone.
+- **What waits** (`readMine`, field `waiting`) is said only to whoever may do it; for AI requests `DECIDES` in `shared/manage.ts` is that rule, for the list and for `requests.ts`.
+- Three new ideas for the list were compared with the cards on 2026-12-30; the cards won, so the list was repaired, not replaced. Above six cohorts the rows are smaller.
+
 ## Search and link previews of a public cohort
 
 - `server/cohort/cohort-seo-text.ts#describeCohort` writes the title (≤51), description (≤160, ending "N lessons, about X. Free on Undone."), keywords and lesson list from what the page shows, on every serve, so old and edited cohorts need no backfill. The `creationSettings.seo` stored at publish is not read. The creator's words lead when they are their own (not the builder's stock sentence); otherwise the lesson names do.

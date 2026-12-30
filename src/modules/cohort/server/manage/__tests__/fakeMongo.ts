@@ -28,7 +28,13 @@ export function fakeModel() {
   const drop = (found: Row[]) => { for (const row of found) rows.splice(rows.indexOf(row), 1); return Object.assign(Promise.resolve({}), { exec: async () => ({ deletedCount: found.length }) }); };
   return {
     rows,
-    aggregate: () => answer([] as Row[]),
+    /** Open questions by cohort and kind, with the pipeline's own filter and the person it asks for. */
+    aggregate: ([{ $match }, { $group }]: [{ $match: Row }, { $group: { mine: { $sum: { $cond: [{ $eq: [string, string] }, number, number] } } } }]) => {
+      const me = $group.mine.$sum.$cond[0].$eq[1];
+      return answer([...Map.groupBy(rows.filter((row) => matches(row, $match)), (row) => `${row.cohortId} ${row.kind}`).values()].map((some) => ({
+        _id: { cohort: some[0].cohortId, kind: some[0].kind }, mine: some.filter((row) => row.forUser === me).length, all: some.filter((row) => !row.forUser).length,
+      })) as Row[]);
+    },
     create: async (row: Row) => { if (rows.some((other) => other._id === row._id)) throw Object.assign(new Error('duplicate'), { code: 11000 }); rows.push(structuredClone(row)); },
     find: (filter: Row) => list(rows.filter((row) => matches(row, filter))),
     findOne: (filter: Row) => answer(rows.find((row) => matches(row, filter)) ?? null),

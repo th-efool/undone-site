@@ -1,63 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { buildJourney, pickJourneys, summariseProgress, type JourneyCohort, type ProgressRecord } from '../homeProgress';
+import { summariseProgress, whatWasLearned, type JourneyCohort, type ProgressRecord } from '../homeProgress';
 
 const at = (day: number) => new Date(Date.UTC(2026, 11, day, 12)).toISOString();
 const record = (cohortId: string, lessonId: string, day: number, extra: Partial<ProgressRecord> = {}): ProgressRecord => ({
   cohortId, lessonId, status: 'COMPLETED', watchedSeconds: 300, totalSeconds: 300, completedAt: at(day), lastWatchedAt: at(day), ...extra,
 });
-const lesson = (id: string, done = false, title = id) => ({ id, title, done, pieces: 3 });
-const cohort = (id: string, seasons: JourneyCohort['seasons']): JourneyCohort => ({ id, title: id, thumbnail: '/x.webp', seasons });
+const cohort: JourneyCohort = { id: 'c', title: 'c', seasons: [{ title: 'Season 1: Basics', lessons: [
+  { id: 'a', title: 'Paint a hill | Beginner tutorial', names: { a1: 'The first brush', a2: 'Part 2' } },
+  { id: 'b', title: 'Clouds', names: { b1: 'Soft edges' } },
+] }] };
 
-describe('pickJourneys', () => {
-  it('shows only the three cohorts learned from most recently, however many are followed', () => {
-    const cohorts = Array.from({ length: 10 }, (_, i) => cohort(`c${i}`, [{ title: 'One', lessons: [lesson(`l${i}`, true), lesson(`m${i}`)] }]));
-    const records = cohorts.map((_, i) => record(`c${i}`, `l${i}`, i + 1));
-    expect(pickJourneys(cohorts, records).map((journey) => journey.id)).toEqual(['c9', 'c8', 'c7']);
+describe('whatWasLearned', () => {
+  it('names the finished pieces, newest first', () => {
+    const learned = whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'b', 3, { chunkId: 'b1' }), record('c', 'b', 4, { chunkId: 'b2', status: 'IN_PROGRESS', completedAt: undefined })]);
+    expect(learned.pieces).toBe(2);
+    expect(learned.recent.map(({ title }) => title)).toEqual(['Soft edges', 'The first brush']);
   });
-
-  it('leaves out cohorts where nothing is finished yet', () => {
-    const cohorts = [cohort('opened', [{ title: 'One', lessons: [lesson('a')] }]), cohort('new', [{ title: 'One', lessons: [lesson('b')] }])];
-    expect(pickJourneys(cohorts, [record('opened', 'a', 2, { status: 'IN_PROGRESS', completedAt: undefined })])).toEqual([]);
+  it('uses the lesson when a piece has no name worth reading', () => {
+    expect(whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a2' })]).recent[0].title).toContain('Paint a hill');
   });
-});
-
-describe('buildJourney', () => {
-  it('folds a long cohort to finished seasons, the current one and the next', () => {
-    const seasons = Array.from({ length: 8 }, (_, s) => ({
-      title: `Season ${s + 1}: Part ${s + 1}`,
-      lessons: Array.from({ length: 7 }, (_, l) => lesson(`s${s}l${l}`, s < 3 || (s === 3 && l < 4), `Lesson ${s}.${l}`)),
-    }));
-    const journey = buildJourney(cohort('long', seasons), [record('long', 's3l3', 9)]);
-
-    expect(journey.seasons.map((season) => [season.label, season.state])).toEqual([
-      ['3 seasons', 'finished'], ['Season 4', 'open'], ['Season 5', 'next'],
-    ]);
-    expect(journey.seasons[0].title).toBe('Part 1, Part 2, Part 3');
-    expect(journey.moreSeasons).toBe(3);
-    const open = journey.seasons[1];
-    expect([open.done, open.total, open.moreLessons]).toEqual([4, 7, 4]);
-    expect(open.lessons?.map((item) => [item.title, item.done])).toEqual([['Lesson 3.3', true], ['Lesson 3.4', false], ['Lesson 3.5', false]]);
+  it('counts the last seven days by when a piece was first finished', () => {
+    const records = [record('c', 'a', 1, { chunkId: 'a1', lastWatchedAt: at(19) }), record('c', 'a', 14, { chunkId: 'a2' }), record('c', 'b', 19, { chunkId: 'b1' })];
+    expect(whatWasLearned(cohort, records, new Date(at(20)))).toMatchObject({ pieces: 3, week: 2 });
   });
-
-  it('opens the season touched last, because the feed can jump ahead', () => {
-    const journey = buildJourney(cohort('c', [
-      { title: 'A', lessons: [lesson('a1'), lesson('a2')] },
-      { title: 'B', lessons: [lesson('b1', true), lesson('b2')] },
-    ]), [record('c', 'b1', 5)]);
-    expect(journey.seasons.map((season) => [season.label, season.state])).toEqual([['Season 2', 'open'], ['Season 1', 'next']]);
+  it('is as far as the pieces of the season learned from last', () => {
+    const two: JourneyCohort = { ...cohort, seasons: [...cohort.seasons, { title: 'Two', lessons: [{ id: 'z', names: { z1: '', z2: '', z3: '' } }, { id: 'old', done: true }] }] };
+    expect(whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'a', 1, { chunkId: 'gone' })]).inSeason).toEqual({ done: 1 / 3 });
+    expect(whatWasLearned(two, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'z', 2, { chunkId: 'z2' })]).inSeason).toEqual({ done: 0.5, number: 2 });
+    expect(whatWasLearned(two, []).inSeason).toEqual({ done: 0, number: 1 });
   });
-
-  it('cleans imported titles, tells repeats apart and counts pieces of a half-finished lesson', () => {
-    const journey = buildJourney(cohort('c', [{
-      title: 'Season 1: Basics',
-      lessons: [lesson('a', true, 'Paint a hill | Beginner tutorial'), lesson('b', false, 'Paint a hill'), lesson('c', false, 'This one is cut...')],
-    }]), [record('c', 'a', 2), record('c', 'b', 3)]);
-    expect(journey.seasons[0].title).toBe('Basics');
-    expect(journey.seasons[0].lessons).toEqual([
-      { title: 'Paint a hill, part 1', done: true },
-      { title: 'Paint a hill, part 2', done: false, pieces: { done: 1, total: 3 } },
-      { title: 'This one is cut', done: false },
-    ]);
+  it('is empty before the first piece', () => {
+    expect(whatWasLearned(cohort, [])).toMatchObject({ pieces: 0, recent: [] });
   });
 });
 

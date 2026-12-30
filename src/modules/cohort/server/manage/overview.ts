@@ -8,7 +8,7 @@ import { CohortDraft, CohortRequest } from '@/src/server/database/mongo/models/C
 import { coverOf } from '@/src/modules/cohort/server/cohort/page';
 import { publishedPieces } from '@/src/modules/cohort/server/progress/pieces';
 import { readPrivacy } from '@/src/modules/social/shared/people';
-import { managePath, may, type CohortLine, type ManageHead, type ManagerRole, type NextStep, type Numbers, type OverviewPage, type State } from '@/src/modules/cohort/shared/manage';
+import { DECIDES, managePath, may, type CohortLine, type ManageHead, type Mine, type ManagerRole, type NextStep, type Numbers, type OverviewPage, type State } from '@/src/modules/cohort/shared/manage';
 import { plural } from '@/src/modules/cohort/shared/page';
 import { managesNothing, runBy, seat, settingsOf, statusOf, type Actor } from './access';
 import { listHistory } from './history';
@@ -138,16 +138,17 @@ export async function readOverview(actor: Actor, cohortId: string): Promise<Over
 }
 
 /** Everything I run. */
-export async function listMine(actor: Actor): Promise<CohortLine[]> {
-  if (await managesNothing(actor.userId)) return [];
+export const listMine = async (actor: Actor): Promise<CohortLine[]> => (await readMine(actor)).cohorts;
+export async function readMine(actor: Actor): Promise<Mine> {
+  if (await managesNothing(actor.userId)) return { cohorts: [], learning: 0 };
   const cohorts = await prisma.cohort.findMany({
     where: { ...runBy(actor.userId), ...(actor.via === 'claude' && actor.cohorts ? { id: { in: [...actor.cohorts] } } : {}) }, orderBy: { updatedAt: 'desc' }, take: 200,
     select: {
-      ...face, creatorId: true, isPublished: true, visibility: true, creationSettings: true, members: { where: { userId: actor.userId }, select: { role: true } },
+      ...face, creatorId: true, isPublished: true, visibility: true, creationSettings: true, inviteCode: true, inviteExpiresAt: true, members: { where: { userId: actor.userId }, select: { role: true } },
       _count: { select: { members: { where: { role: 'EXPLORER' } } } },
     },
   });
-  if (!cohorts.length) return [];
+  if (!cohorts.length) return { cohorts: [], learning: 0 };
   const ids = cohorts.map((cohort) => cohort.id);
   await connectToMongoDB();
   const [active, drafts, requests] = await Promise.all([
@@ -155,23 +156,28 @@ export async function listMine(actor: Actor): Promise<CohortLine[]> {
       { $match: { cohortId: { $in: ids }, lastWatchedAt: { $gte: new Date(Date.now() - WEEK) } } }, { $group: { _id: '$cohortId', people: { $addToSet: '$userId' } } },
     ]).allowDiskUse(true).exec(),
     CohortDraft.find({ _id: { $in: ids } }, { _id: 1 }).lean().exec(),
-    CohortRequest.aggregate<{ _id: string; mine: number; all: number }>([
-      { $match: { cohortId: { $in: ids }, state: 'open', until: { $gt: new Date() } } }, { $group: { _id: '$cohortId', mine: { $sum: { $cond: [{ $eq: ['$forUser', actor.userId] }, 1, 0] } }, all: { $sum: { $cond: [{ $ifNull: ['$forUser', false] }, 0, 1] } } } },
+    CohortRequest.aggregate<{ _id: { cohort: string; kind: string }; mine: number; all: number }>([
+      { $match: { cohortId: { $in: ids }, state: 'open', until: { $gt: new Date() } } }, { $group: { _id: { cohort: '$cohortId', kind: '$kind' }, mine: { $sum: { $cond: [{ $eq: ['$forUser', actor.userId] }, 1, 0] } }, all: { $sum: { $cond: [{ $ifNull: ['$forUser', false] }, 0, 1] } } } },
     ]).exec(),
   ]);
   const members = active.length ? await prisma.cohortMember.findMany({ where: { cohortId: { in: ids }, role: 'EXPLORER', userId: { in: [...new Set(active.flatMap((row) => row.people))] } }, select: { cohortId: true, userId: true } }) : [];
   const inside = Map.groupBy(members, (member) => member.cohortId);
-  const [waiting, asked] = [new Set(drafts.map((row) => row._id)), new Map(requests.map((row) => [row._id, row]))];
-  return cohorts.map((cohort) => {
+  const [waiting, asked] = [new Set(drafts.map((row) => row._id)), Map.groupBy(requests, (row) => row._id.cohort)];
+  const lines = cohorts.map((cohort): CohortLine => {
     const role: ManagerRole = cohort.creatorId === actor.userId ? 'owner' : cohort.members[0]?.role === 'CREATOR' ? 'co-manager' : 'moderator';
     const status = statusOf({ isPublished: cohort.isPublished, visibility: cohort.visibility, settings: settingsOf(cohort.creationSettings) });
     const lessons = cohort.seasons.reduce((sum, season) => sum + season._count.lessons, 0);
-    const request = asked.get(cohort.id);
-    const [line, to] = request?.mine ? ['You are offered this cohort', managePath(cohort.id)] as const
+    const request = asked.get(cohort.id) ?? [];
+    // Only what this person may decide: the page behind it shows them nothing else.
+    const yes = request.reduce((sum, { _id: { kind }, all }) => sum + (Object.hasOwn(DECIDES, kind) && may(role, DECIDES[kind as keyof typeof DECIDES]) ? all : 0), 0);
+    const door = cohort.inviteCode && (!cohort.inviteExpiresAt || cohort.inviteExpiresAt > new Date());
+    const [line, to] = request.some((row) => row.mine) ? ['You are offered this cohort', managePath(cohort.id)] as const
       : status === 'archived' ? [null, null] as const
-      : request?.all && may(role, 'edit') ? [`Your AI is waiting for your yes on ${plural(request.all, 'thing')}`, managePath(cohort.id, 'ai')] as const
-      : waiting.has(cohort.id) && may(role, 'edit') ? ['Lesson changes wait to be published', managePath(cohort.id, 'lessons')] as const
-      : !lessons && may(role, 'edit') ? ['Add a first lesson', managePath(cohort.id, 'lessons')] as const : [null, null] as const;
+      : yes ? [`Your AI is waiting for your yes on ${plural(yes, 'thing')}`, managePath(cohort.id, 'ai')] as const
+      : waiting.has(cohort.id) && may(role, 'edit') ? ['Publish your lesson changes', managePath(cohort.id, 'lessons')] as const
+      : !lessons && may(role, 'edit') ? ['Add a first lesson', managePath(cohort.id, 'lessons')] as const
+      : status === 'private' && !cohort._count.members && !door && may(role, 'run') ? ['Invite the first people', managePath(cohort.id, 'people')] as const : [null, null] as const;
     return { ...faceOf(cohort), role, status, joined: cohort._count.members, learning: new Set(inside.get(cohort.id)?.map((member) => member.userId)).size, lessons, waiting: line, waitingTo: to };
   });
+  return { cohorts: lines, learning: new Set(members.map((member) => member.userId)).size };
 }

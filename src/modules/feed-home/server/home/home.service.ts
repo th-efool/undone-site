@@ -2,7 +2,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { accessibleCohortWhere } from '@/src/modules/cohort/server/cohort/cohortAccessPolicy';
 import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
 import { normalizeCohortId } from './cohortOrder.service';
-import { lastTouchedByCohort, pickJourneys, summariseProgress, type JourneyCohort, type ProgressRecord } from './homeProgress';
+import { lastTouchedByCohort, summariseProgress, whatWasLearned, type ProgressRecord } from './homeProgress';
 import { getResumeLabel } from '@/src/modules/feed-home/client/home/utils';
 import type {
   ActiveCohort,
@@ -86,6 +86,11 @@ export function isLessonCompleted(
 
   const uniqueIds = Array.from(new Set(ids));
   return retainedLessonCompleted(uniqueIds, lesson.id, cohortId, progressMap);
+}
+
+function pieceNames(chunks: unknown): Record<string, string> {
+  if (!Array.isArray(chunks)) return {};
+  return Object.fromEntries(chunks.filter((chunk) => chunk && typeof chunk === 'object').map((chunk) => [String(chunk.id ?? chunk.chunkId).trim(), typeof chunk.title === 'string' ? chunk.title : '']));
 }
 
 export interface HomeServerPayload {
@@ -205,7 +210,6 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
   // A piece somebody swiped away is no learning, so it moves nothing here.
   const records: ProgressRecord[] = Array.from(progressMap.values()).filter((record) => record.status !== 'SKIPPED');
   const lastTouched = lastTouchedByCohort(records);
-  const journeyCohorts: JourneyCohort[] = [];
   let finishedLessons = 0;
 
   for (const ec of allUserCohorts) {
@@ -218,7 +222,7 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
         const done = isLessonCompleted(lesson, ec.cohortId, progressMap as ReadonlyMap<string, CompletionRecord>);
         totalLessons += 1;
         if (done) completedLessons += 1;
-        return { id: lesson.id, title: lesson.title, done, pieces: Array.isArray(lesson.chunks) ? lesson.chunks.length : 0 };
+        return { id: lesson.id, title: lesson.title, done, names: pieceNames(lesson.chunks) };
       }),
     }));
     finishedLessons += completedLessons;
@@ -237,6 +241,7 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
       progressPercent,
       lessonsDone: completedLessons,
       lessonsTotal: totalLessons,
+      learned: whatWasLearned({ id: cohortId, title: ec.cohort.title, seasons }, records),
       lastLearnedAt: lastTouched.has(cohortId) ? new Date(lastTouched.get(cohortId)!).toISOString() : undefined,
     };
 
@@ -279,7 +284,6 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
         resumeLabel: pausedUntil ? getResumeLabel(pausedUntil) : 'Paused',
       });
     } else {
-      journeyCohorts.push({ id: cohortId, title: cohortData.title, thumbnail: cohortData.thumbnail, seasons });
       activeCohorts.push({
         ...cohortData,
         rank,
@@ -301,9 +305,6 @@ export async function loadHomeForUser(userId: string, guest = false): Promise<Ho
     activeCohorts,
     recentlyCompleted,
     continueLater,
-    progress: {
-      ...summariseProgress(records, finishedLessons, now),
-      journeys: pickJourneys(journeyCohorts, records),
-    },
+    progress: summariseProgress(records, finishedLessons, now),
   };
 }

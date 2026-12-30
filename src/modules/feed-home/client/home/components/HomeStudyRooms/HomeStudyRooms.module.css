@@ -1,16 +1,14 @@
-.card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; min-height: 124px; padding: 20px 22px; overflow: hidden; border-radius: 22px; background: #0a0b10; color: #fff; }
-.scene { object-fit: cover; opacity: 0.62; }
-.card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7, 8, 13, 0.91), rgba(7, 8, 13, 0.6) 55%, rgba(7, 8, 13, 0.2)); }
-.text, .door { position: relative; z-index: 1; }
-.text { min-width: 0; }
-.card h2 { margin: 0; color: inherit; font-family: var(--font-playfair-display), serif; font-size: 25px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
-.card p { margin: 6px 0 0; color: #e4e6f0; font-size: 14px; }
+/* A picture and a tile that touch. */
+.card { position: relative; display: grid; overflow: hidden; border-radius: 22px; background: #17646b; color: #fff; }
+.scene { display: block; width: 100%; height: 132px; object-fit: cover; object-position: 50% 68%; }
+.text { min-width: 0; padding: 16px 76px 16px 22px; }
+.card h2 { margin: 0; color: inherit; font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
 .card ul { margin: 6px 0 0; padding: 0; list-style: none; }
-.card li a { display: flex; align-items: center; gap: 6px; min-height: 28px; color: #e4e6f0; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.card li a { display: flex; align-items: center; gap: 6px; min-height: 28px; color: #e2f1ef; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .card li a:hover { color: #fff; text-decoration: underline; }
 .card li span { overflow: hidden; font-weight: 700; text-overflow: ellipsis; }
-.card li i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ffc13d; }
-.door { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #08143d; }
-.door:hover { background: #ffd477; }
-.card a:focus-visible { outline: 2px solid #ffc13d; outline-offset: 2px; }
+.card li i { flex: none; width: 8px; height: 8px; border-radius: 3px; background: #f2a02e; }
+.door { position: absolute; right: 20px; bottom: 20px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fff; color: #241326; }
+.door:hover { background: #fbdda6; }
+.card a:focus-visible { outline: 2px solid #f2a02e; outline-offset: 2px; }
 @media (max-width: 768px) { .card li a { min-height: 40px; } }
