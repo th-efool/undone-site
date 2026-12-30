@@ -14,6 +14,8 @@ export interface RoomBackgroundProps {
   onImageError?: (id: BackgroundId) => void;
   /** Pushing the scene aside brings the one next to it. */
   onStep?: (id: BackgroundId) => void;
+  /** Words stand right on the scene. */
+  dim?: boolean;
 }
 
 const RECENT_MS = 700;
@@ -23,7 +25,7 @@ const beside = (id: BackgroundId, by: number) => {
   return SCENE_BACKGROUNDS[at < 0 ? (by > 0 ? 0 : count - 1) : (at + by + count) % count].id;
 };
 
-export function RoomBackground({ backgroundId, onImageError, onStep }: RoomBackgroundProps) {
+export function RoomBackground({ backgroundId, onImageError, onStep, dim }: RoomBackgroundProps) {
   const [previousId, setPreviousId] = useState<BackgroundId | null>(null);
   const [failedIds, setFailedIds] = useState<Set<BackgroundId>>(() => new Set());
   // Stored in state to avoid reading mutable ref during render
@@ -200,7 +202,7 @@ export function RoomBackground({ backgroundId, onImageError, onStep }: RoomBackg
         {(pushing || calm) && beside(backgroundId, 1) !== previousId && renderLayer(beside(backgroundId, 1), 1)}
       </div>
 
-      {currentBg.image && <div className={styles.baseScrim} />}
+      {currentBg.image && (dim || !currentBg.tone) && <div className={styles.baseScrim} />}
       {currentBg.extraScrim > 0 && (
         <div
           className={styles.extraScrim}

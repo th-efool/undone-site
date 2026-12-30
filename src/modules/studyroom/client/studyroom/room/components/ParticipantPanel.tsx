@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { PencilLine } from 'lucide-react';
 import type { RoomParticipantView } from '../../types';
 import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { PersonCard } from '@/src/modules/social/shared/people-ui/PersonCard';
@@ -75,7 +76,7 @@ export function ParticipantPanel({
                 {person.isCurrentUser && <small>You</small>}
                 {role && <small>{role}</small>}
               </p>
-              <p className={styles.detail}>{goal || `Here ${formatElapsed(now - person.joinedAt).replace('Just joined', 'since just now')}`}</p>
+              <p className={styles.detail}>{goal ? <><PencilLine size={13} strokeWidth={2.2} aria-hidden="true" />{goal}</> : formatElapsed(now - person.joinedAt) === 'Just joined' ? 'Just came in' : `Here ${formatElapsed(now - person.joinedAt)}`}</p>
             </div>
             {person.isCurrentUser && onGiveUpRole && role && (
               <button type="button" className={ui.text} onClick={onGiveUpRole}>Stop being {role.toLowerCase()}</button>

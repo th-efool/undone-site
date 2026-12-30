@@ -9,7 +9,9 @@ import { onPhone, PanelPlacesContext, toDock, type Spot } from './usePanels';
 const EDGE = 8;
 /** The margin the room keeps around its panels, and the gap between two of them. */
 const LINE = 20;
-const GAP = 14;
+/** Panels stand against each other, as tiles do; only the dock keeps its distance. */
+const GAP = 0;
+const ABOVE_DOCK = 14;
 const NEAR = 14;
 
 export interface Size { width: number; height: number }
@@ -23,14 +25,18 @@ export const inside = ({ x, y }: Spot, { width, height }: Size, room: Room): Spo
   x: Math.max(room.left + EDGE, Math.min(room.left + room.width - width - EDGE, x)), y: Math.max(EDGE, Math.min(room.height - height - EDGE, y)),
 });
 
+/** What was carried under the name of the room or behind the dock comes out again. One that is too tall begins at the top. */
+export const clear = (at: Spot, { height }: Size, top: number, bottom: number): Spot => ({ x: at.x, y: Math.max(top, Math.min(bottom - height, at.y)) });
+const TOP = 72;
+
 /** A panel let go close to a line falls into it: the room's margins, the top of the dock, and the sides of its neighbours. */
 export function lineUp(at: Spot, { width, height }: Size, room: Room, others: readonly Box[], dockTop: number): Spot {
   const near = (from: number, lines: number[]) => lines.reduce<{ by: number; to: number }>((best, to) => (Math.abs(to - from) < best.by ? { by: Math.abs(to - from), to } : best), { by: NEAR, to: from }).to;
-  const beside = others.filter(({ top, bottom }) => top < at.y + height + GAP * 2 && bottom > at.y - GAP * 2);
-  const above = others.filter(({ left, right }) => left < at.x + width + GAP * 2 && right > at.x - GAP * 2);
+  const beside = others.filter(({ top, bottom }) => top < at.y + height + NEAR && bottom > at.y - NEAR);
+  const above = others.filter(({ left, right }) => left < at.x + width + NEAR && right > at.x - NEAR);
   return inside({
     x: near(at.x, [room.left + LINE, room.left + room.width - LINE - width, ...above.flatMap(({ left, right }) => [left, right - width]), ...beside.flatMap(({ left, right }) => [right + GAP, left - GAP - width])]),
-    y: near(at.y, [LINE, dockTop - GAP - height, ...beside.flatMap(({ top, bottom }) => [top, bottom - height]), ...above.flatMap(({ top, bottom }) => [bottom + GAP, top - GAP - height])]),
+    y: near(at.y, [LINE, dockTop - ABOVE_DOCK - height, ...beside.flatMap(({ top, bottom }) => [top, bottom - height]), ...above.flatMap(({ top, bottom }) => [bottom + GAP, top - GAP - height])]),
   }, { width, height }, room);
 }
 
@@ -47,6 +53,9 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     const { left, width, height } = document.querySelector('[data-wall]')?.getBoundingClientRect() ?? { left: 0, width: innerWidth, height: innerHeight };
     return { left, width, height };
   };
+  /** The clock may stand anywhere. */
+  const visible = (at: Spot, el: HTMLElement) => (id === 'clock' ? at : clear(at, size(el), TOP, bar() - ABOVE_DOCK));
+  const bar = () => (document.querySelector('[data-table]') ?? document.querySelector('[data-dock]'))?.getBoundingClientRect().top || innerHeight;
   const size = (el: HTMLElement) => ({ width: el.offsetWidth, height: el.offsetHeight });
 
   const begin = (from: Spot & { pointerId: number }, out = false) => {
@@ -92,7 +101,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
       const now = Boolean(box && pointer.y > box.top - 6 && pointer.x > box.left && pointer.x < box.right);
       if (now !== over) { over = now; el.toggleAttribute('data-away', over); dock?.toggleAttribute('data-takes', over); }
     };
-    const clear = () => {
+    const letGo = () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -107,7 +116,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     const straighten = () => { const angle = el.style.rotate; el.style.rotate = ''; if (angle) play(el, [{ rotate: angle }, { rotate: '0deg' }], 360, SPRING); };
     /** Back to where it was before. */
     function back() {
-      clear();
+      letGo();
       straighten();
       settle();
       if (!lifted) return;
@@ -116,7 +125,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     }
     function up(event: PointerEvent) {
       if (event.pointerId !== from.pointerId) return;
-      clear();
+      letGo();
       if (!lifted) return;
       swallowClick();
       straighten();
@@ -142,7 +151,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
       }, () => {
         stop.current = null;
         const others = [...document.querySelectorAll<HTMLElement>('[data-panel]:not([hidden])')].filter((one) => one !== el).map((one) => one.getBoundingClientRect());
-        const to = lineUp(at, size(el!), room(), others, dock?.getBoundingClientRect().top ?? innerHeight);
+        const to = visible(lineUp(at, size(el!), room(), others, bar()), el!);
         const [x, y] = [at.x - to.x, at.y - to.y];
         at = to;
         write();
@@ -158,7 +167,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     window.addEventListener('pointercancel', back);
     window.addEventListener('blur', back);
     window.addEventListener('keydown', keys, true);
-    stop.current = () => { clear(); settle(); el.style.rotate = ''; };
+    stop.current = () => { letGo(); settle(); el.style.rotate = ''; };
     if (out) lift();
   };
 
@@ -186,7 +195,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     if (!el || !spot) return;
     const keep = () => {
       if (el.hidden || el.hasAttribute('data-held') || onPhone()) return;
-      const { x, y } = inside(spot, size(el), room());
+      const { x, y } = visible(inside(spot, size(el), room()), el);
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
     };
@@ -195,6 +204,7 @@ export function useFloating<T extends HTMLElement>(id: RoomPanelId | undefined, 
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(keep);
     observer?.observe(el);
     return () => { window.removeEventListener('resize', keep); observer?.disconnect(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- it only measures
   }, [spot]);
 
   return {

@@ -6,7 +6,7 @@
   padding: 0 0 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(245, 241, 234, 0.18) transparent;
+  scrollbar-color: color-mix(in srgb, var(--fg, #f6f5f2) 18%, transparent) transparent;
   scrollbar-width: thin;
 }
 
@@ -63,12 +63,12 @@
 
 .meta time {
   flex: none;
-  color: #9a978f;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
 }
 
 .body {
-  color: #dcd8cf;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 88%, transparent);
   font-size: 15px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -86,7 +86,7 @@
 .reactions {
   display: flex;
   gap: 10px;
-  color: #9a978f;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 14px;
 }
 
@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #eea294;
+  color: var(--bad, #eea294);
   font-size: 14px;
 }
 
@@ -103,7 +103,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #f5f1ea;
+  color: var(--fg, #f6f5f2);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -131,15 +131,15 @@
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: #f5f1ea;
-  color: #12131a;
+  background: var(--fg, #f6f5f2);
+  color: var(--tile, #12131a);
   cursor: pointer;
   transition: opacity 160ms ease;
 }
 
 .composer button:disabled {
   background: none;
-  color: #6d6a64;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   cursor: default;
 }
 

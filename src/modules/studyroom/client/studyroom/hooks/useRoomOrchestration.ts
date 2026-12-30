@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import type { Viewer, ViewerRole, RoomDefinition, BackgroundId } from '../types';
+import { sceneNow } from '../data/backgroundCatalog';
 import type { RoomBootstrapResponse } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { STUDY_ROOM_LIMITS } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
@@ -77,7 +78,8 @@ export function createDynamicRoomDefinition(
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(' ');
   // An always-open room is known before the server answers, so the right scene is there from the first moment.
-  const visualPresetId = (bootstrap?.visualPresetId ?? OPEN_ROOMS.find((room) => room.slug === slug)?.sceneId ?? 'lake-lodge') as BackgroundId;
+  const open = bootstrap?.ownerId ? undefined : OPEN_ROOMS.find((room) => room.slug === slug);
+  const visualPresetId = open ? sceneNow(open.place) : (bootstrap?.visualPresetId ?? 'lake-lodge') as BackgroundId;
   return {
     slug,
     title,

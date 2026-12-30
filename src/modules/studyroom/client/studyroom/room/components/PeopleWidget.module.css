@@ -7,15 +7,15 @@
   height: 42px;
   border: 0;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #f6f5f2;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
+  color: var(--fg, #f6f5f2);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .invite:hover {
-  background: rgba(255, 255, 255, 0.17);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 17%, transparent);
 }
 
 .own {
@@ -23,7 +23,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 0;
-  color: rgba(246, 245, 242, 0.62);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 78%, transparent);
   font-size: 13px;
 }
 

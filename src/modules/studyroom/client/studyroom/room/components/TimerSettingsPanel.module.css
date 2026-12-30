@@ -9,8 +9,8 @@
   padding: 0;
   border: 1px solid transparent;
   border-radius: 16px;
-  background: rgba(245, 241, 234, 0.06);
-  color: #cfcbc2;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 6%, transparent);
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 88%, transparent);
   font: inherit;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
@@ -18,12 +18,12 @@
 }
 
 .rhythms button:hover {
-  background: rgba(245, 241, 234, 0.1);
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 10%, transparent);
 }
 
 .rhythms button[aria-pressed='true'] {
-  border-color: #f5f1ea;
-  color: #f5f1ea;
+  border-color: var(--fg, #f6f5f2);
+  color: var(--fg, #f6f5f2);
 }
 
 .fieldError {
@@ -44,13 +44,13 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: #cfcbc2;
+  color: color-mix(in srgb, var(--fg, #f6f5f2) 88%, transparent);
   cursor: pointer;
 }
 
 .stepper button:hover:not(:disabled) {
-  background: rgba(245, 241, 234, 0.08);
-  color: #f5f1ea;
+  background: color-mix(in srgb, var(--fg, #f6f5f2) 8%, transparent);
+  color: var(--fg, #f6f5f2);
 }
 
 .stepper button:disabled {
@@ -65,7 +65,7 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  color: #f5f1ea;
+  color: var(--fg, #f6f5f2);
   font: inherit;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
