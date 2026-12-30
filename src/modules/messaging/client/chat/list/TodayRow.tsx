@@ -1,5 +1,6 @@
 'use client';
 
+import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { moodOf, Row } from '@/src/modules/social/shared/creature/Creature';
 import type { Today } from '@/src/modules/social/shared/cards';
@@ -27,11 +28,16 @@ export function TodayRow({ open, onOpen }: { open: boolean; onOpen: () => void }
   const { data, dataUpdatedAt } = useQuery(todayQuery);
   useNews(data?.news, dataUpdatedAt);
   const middle = data && [...data.people].sort((a, b) => Number(b.in) - Number(a.in)).slice(0, 3);
+  const liveCount = data ? studyingNow(data.people).reduce((sum, group) => sum + group.people.length, 0) : 0;
   return (
-    <a href={`${SOCIAL_PATH}?today=1`} className={styles.row} aria-current={open || undefined} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); onOpen(); }}>
+    <a href={`${SOCIAL_PATH}?today=1`} className={clsx(styles.row, styles.todayCard)} aria-current={open || undefined} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); onOpen(); }}>
       <span className={styles.crowd} aria-hidden="true">{middle && <Row people={middle.map((person) => ({ id: person.id, look: person.look, mood: moodOf(person) }))} />}</span>
       <span className={styles.words}>
-        <span className={styles.top}><b>Today</b>{data && data.people.length > 1 && !open && <time>{data.people.filter((person) => person.in).length} of {data.people.length}</time>}</span>
+        <span className={styles.top}>
+          <b>Today</b>
+          {liveCount > 0 ? <span className={styles.livePill}>{liveCount} live</span>
+            : data && data.people.length > 1 && !open && <time>{data.people.filter((person) => person.in).length} of {data.people.length}</time>}
+        </span>
         <span className={styles.under}><span>{data ? wordsOf(data) : 'You and your partners'}</span></span>
       </span>
     </a>

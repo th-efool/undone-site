@@ -152,6 +152,11 @@ export const Talk = memo(function Talk({ id, room, named, alone, unread }: { id:
   };
   const down = async () => {
     if (back.current) { const seq = back.current; back.current = null; void chatStore.jumpTo(seq); return; }
+    const unreadLine = inner.current?.querySelector<HTMLElement>('[data-line]');
+    if (unreadLine && unreadLine.getBoundingClientRect().top > box.current!.getBoundingClientRect().bottom) {
+      unreadLine.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
+    }
     await chatStore.toEnd(id);
     hold.current = null;
     const far = Math.abs(box.current!.scrollTop) > box.current!.clientHeight * 3;

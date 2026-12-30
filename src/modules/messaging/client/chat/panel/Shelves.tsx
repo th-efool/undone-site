@@ -22,14 +22,16 @@ export function Shelves({ chatId, counts }: { chatId: string; counts: ChatDetail
   const shelf = picked ?? (counts && kinds.find((kind) => counts[kind])) ?? 'media';
   return (
     <section className={styles.shelves} aria-label="In this chat">
-      <div className={styles.tabs} role="tablist" onKeyDown={(event) => {
-        const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-        if (!by) return;
-        const next = kinds[(kinds.indexOf(shelf) + by + kinds.length) % kinds.length];
-        setPicked(next);
-        event.currentTarget.querySelector<HTMLElement>(`[data-shelf=${next}]`)?.focus();
-      }}>
-        {kinds.map((kind) => <button key={kind} type="button" role="tab" data-shelf={kind} aria-selected={shelf === kind} tabIndex={shelf === kind ? 0 : -1} title={counts?.[kind] ? String(counts[kind]) : undefined} onClick={() => setPicked(kind)}>{SHELVES[kind]}</button>)}
+      <div className={styles.tabsWrap}>
+        <div className={styles.tabs} role="tablist" onKeyDown={(event) => {
+          const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+          if (!by) return;
+          const next = kinds[(kinds.indexOf(shelf) + by + kinds.length) % kinds.length];
+          setPicked(next);
+          event.currentTarget.querySelector<HTMLElement>(`[data-shelf=${next}]`)?.focus();
+        }}>
+          {kinds.map((kind) => <button key={kind} type="button" role="tab" data-shelf={kind} aria-selected={shelf === kind} tabIndex={shelf === kind ? 0 : -1} title={counts?.[kind] ? String(counts[kind]) : undefined} onClick={() => setPicked(kind)}>{SHELVES[kind]}{!!counts?.[kind] && <b>{counts[kind]}</b>}</button>)}
+        </div>
       </div>
       {counts && (counts[shelf] ? <Things key={`${shelf} ${counts[shelf]}`} chatId={chatId} shelf={shelf} /> : <p className={styles.nothing}>{EMPTY[shelf]}</p>)}
     </section>

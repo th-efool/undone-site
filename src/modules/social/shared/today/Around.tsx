@@ -17,7 +17,7 @@ export function Shelf({ friends, onPick, onAsk }: { friends: TodayFriend[]; onPi
   return (
     <section className={styles.part} aria-labelledby="your-friends">
       <header><h2 id="your-friends">Your friends</h2><Link href="/people"><UserPlus aria-hidden="true" />Find more</Link></header>
-      <ul className={styles.shelf}>
+      <ul className={styles.shelf} data-few={friends.length <= 2 || undefined}>
         {friends.map((friend) => (
           <li key={friend.id}>
             <button type="button" className={styles.friend} aria-haspopup="menu" onClick={(event) => onPick(friend, event.currentTarget)} onContextMenu={(event) => event.preventDefault()}
@@ -47,7 +47,7 @@ export function Bracelets({ data, onOpen }: { data: Today; onOpen: (person: Toda
           return (
             <li key={person.id}>
               <button type="button" onClick={() => onOpen(person)} aria-label={`You and ${person.name}: ${beads.length} of ${BEADS} beads`}>
-                <span><Bracelet beads={beads} word={word} mine={me.look.color} theirs={person.look.color} size={124} half={halfOf(me, person)} /><Creature look={person.look} mood={moodOf(person)} /></span>
+                <span><Bracelet beads={beads} word={word} mine={me.look.color} theirs={person.look.color} size={112} half={halfOf(me, person)} /><Creature look={person.look} mood={moodOf(person)} /></span>
                 <b>{person.name}</b>
                 <small><strong>{beads.length}</strong> of {BEADS}</small>
               </button>

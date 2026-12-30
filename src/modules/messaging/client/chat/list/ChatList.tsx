@@ -3,11 +3,13 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useGlide } from '@/src/client/feel/useGlide';
 import Link from 'next/link';
-import { Archive, ArrowLeft, ChevronRight, Search, SquarePen, X } from 'lucide-react';
+import { Archive, ArrowLeft, ChevronDown, ChevronRight, Moon, Search, SquarePen, Sun, X } from 'lucide-react';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import { Pair } from '../ChatFace';
 import { chatStore, useChats } from '../store';
 import { useChatUi } from '../ui';
+import { isGroup } from '../words';
 import { FILTERS, isUnread, linesOf, type Filter } from './order';
 import { Results } from './Results';
 import { FreshRow, Row } from './Row';
@@ -24,16 +26,27 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
   const openId = useChats((state) => state.openId);
   const requests = useChats((state) => state.requests);
   const { show } = useChatUi();
+  const { isDark, mounted, toggleTheme } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const [archived, setArchived] = useState(false);
+  const [showQuiet, setShowQuiet] = useState(false);
   const [typed, setTyped] = useState('');
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const list = useRef<HTMLUListElement>(null);
 
   const all = useMemo(() => Object.values(chats), [chats]);
   const lines = useMemo(() => linesOf({ chats, fresh, openId }, filter, archived), [chats, fresh, openId, filter, archived]);
+  const foldQuiet = filter === 'all' && !archived;
+  const activeLines = useMemo(
+    () => (foldQuiet ? lines.filter((line) => !(line.chat && isGroup(line.chat) && !line.chat.last && !line.chat.pinned && !isUnread(line.chat) && line.id !== openId)) : lines),
+    [lines, foldQuiet, openId],
+  );
+  const quietLines = useMemo(
+    () => (foldQuiet ? lines.filter((line) => line.chat && isGroup(line.chat) && !line.chat.last && !line.chat.pinned && !isUnread(line.chat) && line.id !== openId) : []),
+    [lines, foldQuiet, openId],
+  );
   // A chat somebody writes in goes up past the others, where one can see it.
-  useGlide(list, lines.map(({ id }) => id).join(), `${filter}${archived}`);
+  useGlide(list, activeLines.map(({ id }) => id).join(), `${filter}${archived}`);
   const unread = all.filter((chat) => !chat.archived && isUnread(chat)).length;
   const away = all.filter((chat) => chat.archived);
   const query = typed.trim();
@@ -52,6 +65,9 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
     <section className={styles.list} aria-label="People and groups">
       <header className={styles.head}>
         <h1>Social</h1>
+        <button type="button" className={styles.themeBtn} aria-label={mounted && isDark ? 'Switch to light theme' : 'Switch to dark theme'} title={mounted && isDark ? 'Light mode' : 'Dark mode'} onClick={toggleTheme}>
+          {mounted && isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </button>
         {!guest && <button type="button" className={styles.write} aria-label="Write to somebody" title="Write to somebody" onClick={() => show({ kind: 'write' })}><SquarePen aria-hidden="true" /></button>}
       </header>
       <label className={styles.search}>
@@ -61,7 +77,7 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
           role="combobox" aria-expanded={!!query} aria-controls="chat-results" value={typed} onChange={(event) => setTyped(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); clear(); } else keys.current?.(event); }}
         />
-        {typed && <button type="button" aria-label="Clear" onClick={() => { setTyped(''); field.current?.focus(); }}><X aria-hidden="true" /></button>}
+        {typed ? <button type="button" aria-label="Clear" onClick={() => { setTyped(''); field.current?.focus(); }}><X aria-hidden="true" /></button> : <kbd aria-hidden="true">⌘K</kbd>}
       </label>
       {offline && <p className={styles.offline} role="status">No connection. Trying again…</p>}
 
@@ -86,9 +102,24 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
             {status === 'loading' && <RowBones />}
             {status === 'failed' && <p className={styles.nothing} role="alert">Your chats didn’t load. <button type="button" onClick={() => void chatStore.load()}>Try again</button></p>}
             {status === 'ready' && (
-              <ul ref={list} className={styles.rows} onKeyDown={move}>
-                {lines.map((line) => line.chat ? <Row key={line.id} id={line.id} stop={line.id === stop} /> : <FreshRow key={line.id} friend={line.fresh} stop={line.id === stop} />)}
-              </ul>
+              <>
+                <ul ref={list} className={styles.rows} onKeyDown={move}>
+                  {activeLines.map((line) => line.chat ? <Row key={line.id} id={line.id} stop={line.id === stop} /> : <FreshRow key={line.id} friend={line.fresh} stop={line.id === stop} />)}
+                </ul>
+                {quietLines.length > 0 && (
+                  <>
+                    <button type="button" className={styles.quietToggle} aria-expanded={showQuiet} onClick={() => setShowQuiet((now) => !now)}>
+                      <span>Quiet rooms · {quietLines.length}</span>
+                      <ChevronDown aria-hidden="true" />
+                    </button>
+                    {showQuiet && (
+                      <ul className={styles.rows} onKeyDown={move}>
+                        {quietLines.map((line) => line.chat && <Row key={line.id} id={line.id} stop={line.id === stop} />)}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </>
             )}
             {!archived && filter === 'all' && away.length > 0 && (
               <button type="button" className={styles.archive} onClick={() => setArchived(true)}><span><Archive aria-hidden="true" /></span><b>Archived</b>{away.some(isUnread) && <i role="img" aria-label="Something new in there" />}<small>{away.length}</small></button>

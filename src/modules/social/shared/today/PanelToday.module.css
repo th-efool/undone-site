@@ -1,5 +1,5 @@
-.today { display: grid; gap: 12px; padding: 9px 9px 12px; border-radius: 22px; background: #fff; color: #08143d; text-align: left; }
-.row { --u: 0.52px; height: 112px; box-sizing: border-box; padding: 0 8px 12px; border-radius: 15px; background: linear-gradient(#dfeaf6 70%, #c3d6ea 0); }
-.today p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 0 8px; color: #5a6079; font-size: 14px; }
-.today b { color: #08143d; font: 600 18px/1.2 var(--font-playfair-display), serif; }
+.today { display: grid; gap: 12px; padding: 9px 9px 12px; border: 1px solid var(--s-line); border-radius: 20px; background: var(--s-hover); color: var(--s-ink); text-align: left; }
+.row { --u: 0.52px; height: 112px; box-sizing: border-box; padding: 0 8px 12px; border-radius: 14px; background: linear-gradient(var(--s-stage-sky) 70%, var(--s-stage-floor) 0); }
+.today p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 0 8px; color: var(--s-ink-muted); font-size: 14px; }
+.today b { color: var(--s-ink); font: 600 18px/1.2 var(--font-playfair-display), serif; }
 .today button { width: 100%; }

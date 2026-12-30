@@ -1,18 +1,18 @@
-.page { display: grid; grid-template-columns: 348px minmax(0, 1fr); width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: #fbf7f0; color: #08143d; font-family: var(--font-manrope-next), system-ui, sans-serif; font-size: 15px; font-weight: 500; }
-.page h1 { font-family: var(--font-playfair-display), serif; font-weight: 600; letter-spacing: -0.015em; }
+.page { display: grid; grid-template-columns: 348px minmax(0, 1fr); width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: var(--s-canvas); color: var(--s-ink); font-family: var(--font-manrope-next), system-ui, sans-serif; font-size: 15px; font-weight: 500; }
+.page h1 { font-family: var(--font-playfair-display), serif; font-weight: 600; letter-spacing: -0.02em; }
 .page h1 { color: inherit; }
-.page :focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; box-shadow: none; }
+.page :focus-visible { outline: 2px solid var(--s-ink); outline-offset: 2px; box-shadow: none; }
 .page [data-bare-input]:focus-visible { outline: none; }
 .list { min-height: 0; }
 .pane { min-width: 0; min-height: 0; padding: 12px 12px 12px 0; }
 .today { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .panel { min-width: 0; min-height: 0; overflow-y: auto; }
-.page[data-panel] { grid-template-columns: 348px minmax(0, 1fr) 304px; }
-.shade { position: fixed; z-index: 20; inset: 0; background: rgb(8 20 61 / 40%); animation: fade 0.2s; }
+.page[data-panel] { grid-template-columns: 348px minmax(0, 1fr) 316px; }
+.shade { position: fixed; z-index: 20; inset: 0; background: var(--s-shade); animation: fade 0.2s; }
 
 @media (max-width: 1179px) {
   .page, .page[data-panel] { grid-template-columns: minmax(280px, 348px) minmax(0, 1fr); }
-  .panel { position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(340px, 100vw); background: #fbf7f0; animation: slide 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .panel { position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(340px, 100vw); background: var(--s-sheet); animation: slide 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
 }
 @media (max-width: 859px) {
   .page, .page[data-panel] { display: block; }
@@ -21,20 +21,20 @@
   .page { position: relative; }
   .list { height: 100%; }
   .page[data-pane] .list { position: absolute; inset: 0; visibility: hidden; transition: visibility 0s 0.24s; }
-  .page[data-pane] .pane { position: relative; z-index: 1; display: block; height: 100%; background: #fbf7f0; animation: enter 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .page[data-pane] .pane { position: relative; z-index: 1; display: block; height: 100%; background: var(--s-canvas); animation: enter 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
   .page[data-peek] .list { visibility: visible; transform: translateX(calc((var(--away, 0) - 1) * 22%)); transition: none; }
-  .page[data-peek] .list::after { position: absolute; z-index: 5; inset: 0; background: rgb(8 20 61 / calc((1 - var(--away, 0)) * 26%)); content: ''; pointer-events: none; }
-  .page[data-peek] .pane { box-shadow: -14px 0 40px rgb(8 20 61 / 22%); }
+  .page[data-peek] .list::after { position: absolute; z-index: 5; inset: 0; background: rgb(0 0 0 / calc((1 - var(--away, 0)) * 28%)); content: ''; pointer-events: none; }
+  .page[data-peek] .pane { box-shadow: -14px 0 40px rgb(0 0 0 / 22%); }
   .pane, .panel { touch-action: pan-y; }
 }
 @media (max-width: 768px) {
   /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
   .page { visibility: visible; height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom, 0px)); }
   .page[data-pane='chat'] { position: fixed; z-index: 30; top: var(--seen-top, 0); right: 0; left: 0; height: var(--seen-height, 100dvh); }
-  .page[data-pane='today'] { height: 100dvh; }
+  .page[data-pane='today'] { height: var(--seen-height, 100dvh); }
   .panel { width: 100vw; }
 }
 @keyframes enter { from { opacity: 0; transform: translateX(44px); } }
-@media (prefers-reduced-motion: reduce) { .page[data-pane] .pane { animation: none; } .page[data-pane] .list { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .page[data-pane] .pane, .shade, .panel { animation: none; } .page[data-pane] .list { transition: none; } }
 @keyframes slide { from { transform: translateX(100%); } }
 @keyframes fade { from { opacity: 0; } }

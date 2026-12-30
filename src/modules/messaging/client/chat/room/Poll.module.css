@@ -1,4 +1,5 @@
-.poll { --line: var(--heard, #1f2a8f); display: block; width: min(330px, 66vw); padding: 3px 1px 0; }
+.poll { --line: var(--heard, var(--s-tint-poll-ink)); display: block; width: min(330px, 66vw); padding: 8px 10px 6px; border: 1px solid var(--s-tint-poll-line); border-radius: 14px; background: var(--s-tint-poll); color: var(--s-ink); }
+.line[data-mine] .poll { border-color: rgb(255 255 255 / 18%); background: rgb(255 255 255 / 10%); color: inherit; }
 .question { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .poll small { display: block; opacity: 0.75; font-size: 12.5px; line-height: 1.6; }
 .poll ul { margin: 2px 0; }
@@ -8,8 +9,8 @@
 .option i[data-many] { border-radius: 7px; }
 .option:not(:disabled):hover i { border-color: var(--line); }
 .option[aria-pressed='true'] i, .option[data-right] i { border-color: var(--line); background: var(--line); color: var(--sign, #fff); }
-.option[data-right] { --line: #1c7a54; --sign: #fff; }
-.option[data-wrong] { --line: #b3261e; --sign: #fff; }
+.option[data-right] { --line: var(--s-live); --sign: var(--s-live-ink); }
+.option[data-wrong] { --line: var(--s-danger); --sign: #fff; }
 .option svg { width: 13px; height: 13px; stroke-width: 3; }
 .option > span { flex: 1; overflow-wrap: anywhere; }
 .option > .who { display: flex; flex: none; --face: 18px; }

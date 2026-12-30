@@ -1,17 +1,17 @@
-.tray { position: relative; display: flex; overflow: hidden; align-items: center; gap: 10px; box-sizing: border-box; height: 72px; padding: 0 14px 0 22px; border-radius: 22px; background: #fff; color: #08143d; }
+.tray { position: relative; display: flex; overflow: hidden; align-items: center; gap: 10px; box-sizing: border-box; height: 60px; padding: 0 14px 0 20px; border: 1px solid var(--s-line); border-radius: 20px; background: var(--s-sheet); color: var(--s-ink); }
 .tray p { display: -webkit-box; flex: 1; overflow: hidden; min-width: 0; margin: 0; font-size: 15.5px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tray p[hidden] { display: none; }
 .tray p :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tray p b { font-size: 17px; font-weight: 800; }
 .day { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
-.day b { font-size: 20px; font-weight: 800; white-space: nowrap; }
-.day b span { color: #33406b; font-weight: 600; }
-.bar { overflow: hidden; flex: none; width: 132px; height: 12px; border-radius: 6px; background: #dfe5f6; }
-.bar i { display: block; height: 100%; border-radius: 6px; background: #ffb52e; transition: width 0.4s; }
-.tick { display: grid; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #ffd475; place-items: center; }
-.tick svg { width: 20px; height: 20px; stroke-width: 3; }
-.tray[data-kind='nudge'] { background: #ffe7b0; }
-.time { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background: #08143d; transform-origin: 0 50%; animation: drain linear forwards; }
+.day b { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.day b span { color: var(--s-ink-muted); font-weight: 600; }
+.bar { overflow: hidden; flex: none; width: 132px; height: 12px; border-radius: 6px; background: var(--s-soft); }
+.bar i { display: block; height: 100%; border-radius: 6px; background: var(--s-amber); transition: width 0.4s; }
+.tick { display: grid; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--s-amber-soft); color: var(--s-amber-ink); place-items: center; }
+.tick svg { width: 18px; height: 18px; stroke-width: 3; }
+.tray[data-kind='nudge'] { background: var(--s-amber-soft); }
+.time { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background: var(--s-accent); transform-origin: 0 50%; animation: drain linear forwards; }
 @keyframes drain { to { transform: scaleX(0); } }
 @container today (min-width: 700.1px) { .tray button svg { display: none; } }
 @container today (max-width: 700px) {

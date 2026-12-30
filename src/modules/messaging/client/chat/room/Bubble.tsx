@@ -2,11 +2,11 @@
 
 import { memo, useContext, useState } from 'react';
 import Link from 'next/link';
-import { Check, CheckCheck, CircleAlert, Clock, Ellipsis, FileText, Forward, Reply } from 'lucide-react';
+import { Check, CheckCheck, CircleAlert, Clock, Ellipsis, FileText, Forward, Link2, Reply } from 'lucide-react';
 import { SocialCardView } from '@/src/modules/social/shared/cards-ui/SocialCardView';
 import { pageOf } from '@/src/modules/social/shared/people-ui/api';
 import { useChats, type Shown } from '../store';
-import { onlyEmoji } from '../text/format';
+import { onlyEmoji, parse } from '../text/format';
 import { Text } from '../text/Text';
 import { clock, colourOf, dayAndClock, isPicture, messageInShort, size } from '../words';
 import { PickedContext, useRoomActs } from './acts';
@@ -46,6 +46,27 @@ function Reactions({ message, me }: { message: Shown; me?: string }) {
 function Card({ message, meId }: { message: Shown; meId: string }) {
   const friend = useChats(({ chats }) => chats[message.chatId]?.person?.name);
   return <SocialCardView card={message.card} mine={message.mine} author={message.author} friend={friend} meId={meId} chatId={message.chatId} messageId={message.id} />;
+}
+
+function parseLink(href: string): { host: string; path: string } | null {
+  try {
+    const parsed = new URL(href);
+    return { host: parsed.hostname.replace(/^www\./, ''), path: `${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}` };
+  } catch {
+    return null;
+  }
+}
+
+function LinkCard({ text }: { text: string }) {
+  const first = parse(text).find((part) => typeof part === 'object' && part.type === 'link');
+  const info = first && typeof first === 'object' && first.type === 'link' ? parseLink(first.href) : null;
+  if (!first || typeof first !== 'object' || first.type !== 'link' || !info) return null;
+  return (
+    <a className={styles.linkCard} href={first.href} target="_blank" rel="noopener noreferrer nofollow">
+      <i><Link2 aria-hidden="true" /></i>
+      <span><b>{info.host}</b>{info.path && <small>{info.path}</small>}</span>
+    </a>
+  );
 }
 
 export interface BubbleProps { message: Shown; first: boolean; last: boolean; /** Groups show who says it. */ named: boolean; /** My notes: nobody else reads them. */ alone: boolean; me: { id: string; username: string | null } | null }
@@ -91,12 +112,16 @@ export const Bubble = memo(function Bubble({ message, first, last, named, alone,
               {poll && <Poll poll={poll} onVote={state || !me ? undefined : (options) => acts.vote(message, options)} />}
               {card && me && <Card message={message} meId={me.id} />}
               {!card && text && !poll && <Text text={text} mentions={message.mentions} me={me?.username} />}
+              {!card && !gone && !poll && text && <LinkCard text={text} />}
             </>
           )}
           <Time message={message} alone={alone} />
         </div>
         {!state && !gone && (
           <span className={styles.tools} data-tools>
+            {me && ['❤️', '👍', '🔥'].map((emoji) => (
+              <button key={emoji} type="button" tabIndex={-1} aria-label={`React with ${emoji}`} title={`React ${emoji}`} onClick={() => acts.react(message, emoji, !message.reactions.some((r) => r.emoji === emoji && r.mine))}>{emoji}</button>
+            ))}
             <button type="button" tabIndex={-1} aria-label="Reply" title="Reply" onClick={() => acts.reply(message)}><Reply aria-hidden="true" /></button>
             <button type="button" tabIndex={-1} aria-label="More" title="More" onClick={(event) => acts.menu(message, event.currentTarget)}><Ellipsis aria-hidden="true" /></button>
           </span>

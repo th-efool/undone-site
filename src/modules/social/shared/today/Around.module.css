@@ -1,20 +1,23 @@
-.part { box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 26px; background: #fff; color: #08143d; }
-.part header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 14px; }
-.part h2 { flex: none; margin: 0; color: inherit; font: 600 24px/1.2 var(--font-playfair-display), serif; }
-.part p { margin: 0; color: #4f567a; font-size: 15px; }
-.part header a { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: #1f2a8f; font-size: 15px; font-weight: 700; text-decoration: none; }
+.part { box-sizing: border-box; min-width: 0; padding: 16px 20px; border: 1px solid var(--s-line); border-radius: 22px; background: var(--s-sheet); color: var(--s-ink); }
+.part header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 10px; }
+.part h2 { flex: none; margin: 0; color: inherit; font: 600 22px/1.2 var(--font-playfair-display), serif; }
+.part p { margin: 0; color: var(--s-ink-muted); font-size: 14.5px; }
+.part header a { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--s-accent); font-size: 14.5px; font-weight: 700; text-decoration: none; }
 .part header a:hover { text-decoration: underline; }
 .part header svg { width: 17px; height: 17px; }
 .part ul { margin: 0; padding: 0; list-style: none; }
 .part li > button { box-sizing: border-box; border: 0; background: none; color: inherit; font: 500 15px/1.35 var(--font-manrope-next), system-ui, sans-serif; cursor: pointer; }
-.part li > button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
-.part li > button:hover { background: #f1f4fc; }
+.part li > button:focus-visible { outline: 2px solid var(--s-ink); outline-offset: 2px; }
+.part li > button:hover { background: var(--s-hover); }
 .part :is(b, small) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part b { font-weight: 700; }
-.part small { color: #4f567a; font-size: 13.5px; }
+.part small { color: var(--s-ink-muted); font-size: 13.5px; }
 
-.shelf { --u: 0.5px; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
-.friend { display: flex; width: 100%; height: 100%; min-height: 132px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 10px 4px; border-radius: 20px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.shelf { --u: 0.46px; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.friend { display: flex; width: 100%; height: 100%; min-height: 112px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 8px 4px; border-radius: 18px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.shelf[data-few] { display: flex; flex-wrap: wrap; gap: 8px; }
+.shelf[data-few] .friend { flex-direction: row; width: auto; min-height: 54px; padding: 6px 14px 6px 10px; gap: 10px; text-align: left; background: var(--s-hover); }
+.shelf[data-few] .friend svg { margin-bottom: 0; }
 .friend svg { margin-bottom: 6px; }
 
 .bracelets { --u: 0.42px; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
@@ -36,7 +39,7 @@
 }
 
 /* What is carried is a copy outside of this list, so it has to look right on its own. */
-:global([aria-hidden='true']).friend { background: none !important; box-shadow: none !important; border: 0; color: #08143d; font: 500 14px/1.3 var(--font-manrope-next), system-ui, sans-serif; }
-:global([aria-hidden='true']).friend b, :global([aria-hidden='true']).friend small { padding: 1px 8px; border-radius: 8px; background: #fff; }
+:global([aria-hidden='true']).friend { background: none !important; box-shadow: none !important; border: 0; color: var(--s-ink); font: 500 14px/1.3 var(--font-manrope-next), system-ui, sans-serif; }
+:global([aria-hidden='true']).friend b, :global([aria-hidden='true']).friend small { padding: 1px 8px; border-radius: 8px; background: var(--s-elevated); }
 
-.bracelets strong { color: #08143d; font-size: 16px; }
+.bracelets strong { color: var(--s-ink); font-size: 16px; }
