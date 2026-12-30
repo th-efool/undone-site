@@ -18,8 +18,10 @@ import { Faces } from './components/Faces';
 import { ForEveryone, MusicWidget, VideoWidget } from './components/MusicWidgets';
 import { PeopleWidget } from './components/PeopleWidget';
 import { PlayButton } from './components/PlayButton';
+import type { Bring } from './components/BringFriends';
 import { ProgressWidget } from './components/ProgressWidget';
 import RoomBackground from './components/RoomBackground';
+import { RoomName } from './components/RoomName';
 import { RoomClock } from './components/RoomClock';
 import { ScenePanel } from './components/ScenePanel';
 import { TimerWidget } from './components/TimerWidget';
@@ -69,7 +71,11 @@ export interface RoomStageProps {
   onLeave: () => void;
   /** Present only for people who may edit the room. */
   onManage?: () => void;
+  /** Present only for people who may edit the room. */
+  onRename?: (title: string) => void;
   onInvite?: () => void;
+  bring?: Bring;
+  guest?: boolean;
   invitePanel: ReactNode;
   onNotify: (text: string) => void;
   onRosterMutated: () => void;
@@ -159,8 +165,8 @@ export function RoomStage(props: RoomStageProps) {
 
       <header className={styles.top}>
         <div className={styles.name}>
-          <h1>{title}</h1>
-          <Faces people={participants} />
+          <RoomName title={title} onRename={props.onRename} />
+          <Faces people={participants} cards={!props.guest} onOpen={() => { if (!isOpen('people')) toggle('people'); }} />
         </div>
         <button type="button" className={styles.leave} onClick={onLeave}><LogOut size={16} strokeWidth={1.9} aria-hidden="true" />Leave</button>
       </header>
@@ -180,7 +186,7 @@ export function RoomStage(props: RoomStageProps) {
         {isOpen('people') && (
           <PeopleWidget
             participants={participants} viewer={viewer} now={now} roomSlug={roomSlug} roomRevision={props.roomRevision} onClose={closer('people')} onInvite={props.onInvite}
-            invitePanel={props.invitePanel} onNotify={onNotify} onRosterMutated={props.onRosterMutated} ownerless={props.ownerless} onOwnRoom={props.onOwnRoom} onGiveUpRole={props.onGiveUpRole}
+            invitePanel={props.invitePanel} onNotify={onNotify} onRosterMutated={props.onRosterMutated} bring={props.bring} guest={props.guest} ownerless={props.ownerless} onOwnRoom={props.onOwnRoom} onGiveUpRole={props.onGiveUpRole}
           />
         )}
         {/* Chat stays mounted so a draft and the live message list survive closing it. */}

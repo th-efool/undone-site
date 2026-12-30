@@ -245,3 +245,34 @@
 .today progress::-moz-progress-bar {
   background: var(--accent);
 }
+
+@media (max-height: 500px) {
+  .phases button {
+    height: 32px;
+  }
+
+  .ring {
+    width: 108px;
+    margin: 0 auto;
+  }
+
+  .ring .knob {
+    transform-origin: 50% 62px;
+  }
+
+  .ring span {
+    font-size: 26px;
+  }
+
+  .ring small {
+    font-size: 12px;
+  }
+
+  .controls {
+    margin-top: -6px;
+  }
+
+  .today {
+    display: none;
+  }
+}

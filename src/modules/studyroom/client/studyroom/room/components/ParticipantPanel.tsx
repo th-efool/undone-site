@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import type { RoomParticipantView } from '../../types';
 import type { RoomCapabilities } from '@/src/modules/studyroom/shared/studyroom/contracts';
+import { PersonCard } from '@/src/modules/social/shared/people-ui/PersonCard';
 import { ParticipantAvatar } from '../../components/ParticipantAvatar';
 import { formatElapsed } from '../../utils/formatTime';
 import ParticipantActionsMenu from './ParticipantActionsMenu';
@@ -21,6 +22,8 @@ export interface ParticipantPanelProps {
   onRosterMutated?: () => void;
   /** Present for a helper who may stop helping. */
   onGiveUpRole?: () => void;
+  /** A name opens the card of that person. */
+  cards?: boolean;
 }
 
 function roleLabel({ role, isAdmin }: RoomParticipantView): string | null {
@@ -41,6 +44,7 @@ export function ParticipantPanel({
   onNotify,
   onRosterMutated,
   onGiveUpRole,
+  cards = false,
 }: ParticipantPanelProps) {
   // You first, then whoever runs the room, then whoever has been here longest.
   const sorted = useMemo(
@@ -65,7 +69,9 @@ export function ParticipantPanel({
             <ParticipantAvatar name={name} src={person.avatarUrl} size={40} />
             <div className={styles.info}>
               <p className={styles.name}>
-                <span>{name}</span>
+                {cards && !person.isCurrentUser
+                  ? <PersonCard person={{ id: person.userId, name, username: null }} tap><button type="button" className={styles.who}>{name}</button></PersonCard>
+                  : <span>{name}</span>}
                 {person.isCurrentUser && <small>You</small>}
                 {role && <small>{role}</small>}
               </p>

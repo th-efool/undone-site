@@ -110,6 +110,9 @@ On 2026-11-06, `IdiotHandOffManager` executed the implementation contract:
 - Tasks (`room/carryTask.ts`): with the mouse onto the timer (picks it, starts an idle clock of one's own, never the one for everybody), onto a day, Tomorrow, Remove. With a finger right is done, left is tomorrow.
 - Scene (`RoomBackground.tsx`): pushed sideways for the next, a thumb hung on the wall opens where it lands. It goes through `look.setScene`, so "Change it for everyone" counts. Double-click, or a tap on a phone, leaves only the scene. The scenes beside it load small after 2.5 s.
 - Play button: pushed up or down, or the wheel, is the volume. Chat: a message of one emoji blooms at that person's face for everybody in the room (`data-face`), also with the chat closed.
+- People (tests: `__tests__/roomPeople.test.tsx`): the faces at the top open the list, a face or a name opens `PersonCard` (`tap` for fingers; not for guests). "Bring a friend" (`BringFriends.tsx`, `utils/askIn.ts`) writes to a friend after four seconds in which it can be taken back; closing the panel sends it. It is left out for guests, cohort rooms and private rooms, where the link alone lets nobody in. Phones hand the link to their share sheet.
+- Whoever may edit the room writes its name at the top (`RoomName.tsx`). "Remove" asks first, like "Ban". An address without a room is `room/NoRoom.tsx`.
+- Sizes: up to 768px the phone, up to 960px the short dock with the panels of a computer, under 500px of height low bars. Where the two columns meet, `inTheWay` puts the oldest panel nobody moved back into the dock, the timer last.
 - Lobby: islands and clouds hang on a string (`utils/tug.ts`), on phones the room lists are swiped.
 
 ## Nobody is moved without a yes (2026-12-26, tests: `server/studyroom/__tests__/consent.test.ts`)

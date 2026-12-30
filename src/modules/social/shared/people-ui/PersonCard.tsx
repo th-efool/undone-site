@@ -24,9 +24,9 @@ interface Known { id: string; name: string; username: string | null }
 
 /**
  * Rest on a name or a face and see who it is. Wraps any one element, which keeps doing what it does.
- * With the keyboard: focus opens it, arrow down goes in, Escape closes. Touch never opens it.
+ * With the keyboard: focus opens it, arrow down goes in, Escape closes. Touch opens it only with `tap`, for what does nothing else when pressed.
  */
-export function PersonCard({ person, children }: { person: Known; children: React.ReactNode }) {
+export function PersonCard({ person, tap = false, children }: { person: Known; tap?: boolean; children: React.ReactNode }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -36,7 +36,7 @@ export function PersonCard({ person, children }: { person: Known; children: Reac
 
   const later = (ms: number, run: () => void) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(run, ms); };
   const close = () => { window.clearTimeout(timer.current); setSpot(null); };
-  const open = () => later(OPEN_MS, () => {
+  const open = (wait = OPEN_MS) => later(wait, () => {
     const box = trigger.current?.firstElementChild?.getBoundingClientRect();
     if (!box) return;
     const below = box.bottom + ROOM < innerHeight || box.top < ROOM;
@@ -48,7 +48,7 @@ export function PersonCard({ person, children }: { person: Known; children: Reac
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
     if (!spot) return;
-    const away = (event: Event) => { if (!card.current?.contains(event.target as Node)) setSpot(null); };
+    const away = (event: Event) => { if (!card.current?.contains(event.target as Node) && !(tap && event.type === 'pointerdown' && trigger.current?.contains(event.target as Node))) setSpot(null); };
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (card.current?.contains(document.activeElement)) trigger.current?.querySelector<HTMLElement>('a, button')?.focus();
@@ -58,13 +58,14 @@ export function PersonCard({ person, children }: { person: Known; children: Reac
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('scroll', away, true); window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key); };
-  }, [spot]);
+  }, [spot, tap]);
 
   return (
     <span
       ref={trigger} className={styles.trigger}
       onPointerMove={(event) => { if (mouse(event) && !over.current) { over.current = true; open(); } }} onPointerOut={(event) => { if (mouse(event)) { over.current = false; leave(); } }}
       onFocus={(event) => { if (trigger.current?.contains(event.target) && event.target.matches(':focus-visible')) open(); }} onBlur={leave}
+      onClick={tap ? () => (spot ? close() : open(0)) : undefined}
       onKeyDown={(event) => { if (event.key === 'ArrowDown' && card.current && !card.current.contains(event.target as Node)) { event.preventDefault(); event.stopPropagation(); card.current.querySelector<HTMLElement>('input, button, a')?.focus(); } }}
     >
       {children}

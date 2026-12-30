@@ -46,6 +46,25 @@ function read<T>(key: string, or: T, good: (saved: unknown) => boolean): T {
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not remembered in a private window */ } };
 const isSpots = (saved: unknown) => typeof saved === 'object' && saved !== null && Object.values(saved).every((spot) => Number.isFinite(spot?.x) && Number.isFinite(spot?.y));
 
+/** Where a panel stands in its column, without the movement it may be in. */
+function placeOf(el: HTMLElement) {
+  const column = el.parentElement!.getBoundingClientRect();
+  const [left, top] = [column.left + el.offsetLeft, column.top + el.offsetTop];
+  return { column: el.parentElement!, left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
+}
+/** The oldest panel that overlaps one of the other column. Those that somebody moved, and what the dots open, may lie anywhere. */
+export function inTheWay(open: RoomPanelId[], spots: Spots, find: (id: RoomPanelId) => HTMLElement | null): RoomPanelId | null {
+  const newest = open.at(-1);
+  if (newest === 'more') return null;
+  const standing = open.filter((id) => id !== 'more' && id !== 'clock' && !spots[id]).flatMap((id) => { const el = find(id); return el ? [{ id, ...placeOf(el) }] : []; });
+  const clash = (a: (typeof standing)[number], b: (typeof standing)[number]) => a.column !== b.column && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  if (!standing.some((a) => standing.some((b) => clash(a, b)))) return null;
+  // Room is made in the fuller column first: a column of one is seldom the reason. The timer goes last.
+  const others = standing.filter(({ id }) => id !== newest);
+  const crowded = others.filter((one) => standing.filter(({ column }) => column === one.column).length > 1);
+  return [...crowded, ...others].find(({ id }) => id !== 'timer')?.id ?? others[0]?.id ?? null;
+}
+
 /** Which panels are on screen, and where. A computer shows several and remembers them; a phone has room for one. */
 export function usePanels() {
   const [open, setOpen] = useState<RoomPanelId[]>(() => (onPhone() ? ['timer'] : read(KEY, FIRST, Array.isArray)));
@@ -93,6 +112,13 @@ export function usePanels() {
     setFresh(id);
     setOpen((was) => (onPhone() ? [id] : [...was.filter((one) => one !== id), id]));
   }, [look, open, close]);
+  // Two columns do not fit on every window. Whatever was just opened stays, and the oldest one in its way goes back into the dock.
+  useLayoutEffect(() => {
+    if (onPhone()) return;
+    const gone = inTheWay(open, spots, (id) => document.querySelector<HTMLElement>(`[data-panel="${id}"]:not([hidden])`));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the finished layout says what overlaps
+    if (gone) setOpen((was) => was.filter((one) => one !== gone));
+  }, [open, spots]);
   const front = useCallback((id: RoomPanelId) => setOpen((was) => (was.at(-1) === id || !was.includes(id) ? was : [...was.filter((one) => one !== id), id])), []);
   const put = useCallback((id: RoomPanelId, spot: Spot | null) => {
     look();

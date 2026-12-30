@@ -11,6 +11,8 @@ import { createRoom } from '../utils/createRoom';
 import { parseTags } from '../utils/parseTags';
 import { STUDY_ROOM_LIMITS, type RoomListing } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { openUpgradePrompt } from '@/src/client/components/global/UpgradePromptModal/UpgradePromptModal';
+import { play } from '@undone/notes-board/feel';
+import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
 import { Sheet } from './Sheet';
 import ui from './ui.module.css';
 import styles from './CreateRoomModal.module.css';
@@ -48,6 +50,20 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const scene = getBackground(sceneId);
+
+  // With a finger the picture is pushed aside for the next one.
+  const picture = useRef<HTMLSpanElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  const at = SCENE_BACKGROUNDS.findIndex(({ id }) => id === sceneId);
+  const step = (by: number) => {
+    setSceneId(SCENE_BACKGROUNDS[(at + by + SCENE_BACKGROUNDS.length) % SCENE_BACKGROUNDS.length].id);
+    play(picture.current, [{ translate: `${by * 60}% 0` }, { translate: '0 0' }], 280);
+  };
+  const swipe = useSideSwipe({ left: { run: () => step(1) }, right: { run: () => step(-1) } });
+  useEffect(() => {
+    const [row, thumb] = [thumbs.current, thumbs.current?.children[at] as HTMLElement | undefined];
+    row?.scrollTo?.({ left: thumb!.offsetLeft - (row.clientWidth - thumb!.offsetWidth) / 2, behavior: 'smooth' });
+  }, [at]);
 
   useEffect(() => {
     let ignore = false;
@@ -130,8 +146,8 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
         }}
       >
         {/* The name is written straight onto the room it belongs to. */}
-        <label className={styles.preview}>
-          {scene.image && <Image key={scene.id} src={scene.image} alt="" fill sizes="480px" />}
+        <label className={styles.preview} {...swipe}>
+          <span ref={picture} className={styles.picture} data-slide>{scene.image && <Image key={scene.id} src={scene.image} alt="" fill sizes="480px" />}</span>
           <span className={ui.srOnly}>Room name</span>
           <input
             type="text"
@@ -145,7 +161,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
           <span className={styles.previewHint}>Name it, or keep this one</span>
         </label>
 
-        <div className={styles.scenes} role="radiogroup" aria-label="Scene">
+        <div ref={thumbs} className={styles.scenes} role="radiogroup" aria-label="Scene">
           {SCENE_BACKGROUNDS.map((bg) => (
             <button
               key={bg.id}

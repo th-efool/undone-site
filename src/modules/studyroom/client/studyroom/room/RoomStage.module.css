@@ -74,6 +74,53 @@
   white-space: nowrap;
 }
 
+.name h1 button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+
+.name h1 button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name h1 button > svg {
+  flex: none;
+  opacity: 0.45;
+}
+
+.name h1 button:hover > svg {
+  opacity: 1;
+}
+
+.name form {
+  min-width: 0;
+}
+
+.name input {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--accent);
+  border-radius: 0;
+  outline: none !important;
+  background: none;
+  box-shadow: none !important;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .faces {
   display: flex;
 }
@@ -375,6 +422,47 @@
   }
 }
 
+/* A tablet: the same dock as on a phone, the panels of a computer. */
+@media (max-width: 960px) {
+  .dock [data-more] {
+    display: none;
+  }
+
+  .dock [data-starts] {
+    margin-left: 0;
+  }
+
+  .dock [data-starts]::before {
+    display: none;
+  }
+
+  .dock button {
+    min-width: 72px;
+  }
+
+  .more {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .more button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 68px;
+    border: 0;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.07);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+}
+
 @media (max-width: 768px) {
   .room {
     --edge: 12px;
@@ -415,7 +503,6 @@
     transform: none;
   }
 
-  .dock [data-more],
   .wide {
     display: none;
   }
@@ -427,39 +514,63 @@
     font-size: 11.5px;
   }
 
-  .dock [data-starts] {
-    margin-left: 0;
-  }
-
-  .dock [data-starts]::before {
-    display: none;
+  .dock b {
+    right: auto;
+    left: calc(50% + 2px);
   }
 
   .dock .play {
     flex: none;
     margin: 0 4px;
   }
+}
 
-  .more {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+/* A phone on its side: low bars, and the panels get the rest. */
+@media (max-height: 500px) {
+  .room {
+    --dock: calc(env(safe-area-inset-bottom, 0px) + 64px);
   }
 
-  .more button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 68px;
-    border: 0;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.07);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
+  .top {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+
+  .name,
+  .leave,
+  .name h1 button {
+    height: 36px;
+  }
+
+  .left,
+  .right {
+    top: 52px;
+  }
+
+  .clock {
+    top: 10px;
+  }
+
+  .dock {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    padding: 4px;
+  }
+
+  .dock button {
+    height: 44px;
+  }
+
+  .dock button > span:not(.volume) {
+    display: none;
+  }
+
+  .dock .play {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+  }
+
+  .dock .volume i {
+    height: 80px;
   }
 }
 

@@ -152,6 +152,22 @@
   }
 }
 
+@media (max-height: 500px) {
+  .header {
+    height: 40px;
+    padding-top: 4px;
+  }
+
+  .icon {
+    height: 36px;
+  }
+
+  .body {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .widget {
     transition: none;

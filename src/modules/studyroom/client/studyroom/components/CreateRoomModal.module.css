@@ -17,6 +17,12 @@
   border-radius: 20px;
   background: #08090c;
   cursor: text;
+  touch-action: pan-y;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
 }
 
 .preview img {
