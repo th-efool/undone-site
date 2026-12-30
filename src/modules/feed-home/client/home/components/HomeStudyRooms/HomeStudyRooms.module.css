@@ -12,3 +12,13 @@
 .door:hover { background: #fbdda6; }
 .card a:focus-visible { outline: 2px solid #f2a02e; outline-offset: 2px; }
 @media (max-width: 768px) { .card li a { min-height: 40px; } }
+
+:global([data-theme='dark']) .card {
+  border: 1px solid rgb(244 241 236 / 0.08);
+  background: #102a2e;
+  color: #edf4f3;
+}
+:global([data-theme='dark']) .card li a { color: #bcd9d6; }
+:global([data-theme='dark']) .card li a:hover { color: #ffffff; }
+:global([data-theme='dark']) .door { background: #ebb055; color: #161108; }
+:global([data-theme='dark']) .door:hover { background: #f2c374; }

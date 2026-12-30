@@ -1,7 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import { AccountButton } from '@/src/client/mobile/screens/Home/components/AccountButton';
 import styles from './HomeHero.module.css';
 
@@ -16,6 +17,7 @@ export function greetingNow() {
 export function HomeHero({ userName, onCustomise }: { userName?: string; onCustomise?: () => void }) {
   // The server does not know the learner's local time, so the greeting settles after hydration.
   const greeting = useSyncExternalStore(emptySubscribe, greetingNow, () => 'Hello');
+  const { isDark, toggleTheme, mounted } = useTheme();
   const firstName = userName?.trim().split(/\s+/)[0];
 
   return (
@@ -23,6 +25,15 @@ export function HomeHero({ userName, onCustomise }: { userName?: string; onCusto
       <div className={styles.greetingRow}>
         <p>{greeting}{firstName ? `, ${firstName}` : ''}</p>
         <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.themeBtn}
+            onClick={toggleTheme}
+            aria-label={mounted && isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={mounted && isDark ? 'Light mode' : 'Dark mode'}
+          >
+            {mounted && isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+          </button>
           {onCustomise && (
             <button type="button" className={styles.customiseBtn} onClick={onCustomise}>
               <SlidersHorizontal size={14} aria-hidden="true" />

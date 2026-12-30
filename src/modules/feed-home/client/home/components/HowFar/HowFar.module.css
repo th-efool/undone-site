@@ -81,3 +81,34 @@
 @keyframes drop { from { opacity: 0; transform: translateY(-26px); } }
 @keyframes say { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
 @media (prefers-reduced-motion: reduce) { .blocks { transition: none; } }
+
+:global([data-theme='dark']) .heading { color: #eceae4; }
+:global([data-theme='dark']) .when { color: #9a968e; }
+:global([data-theme='dark']) .stage { color: #eceae4; }
+:global([data-theme='dark']) .stage :is(button, a):focus-visible { outline-color: #4ecdc4; }
+:global([data-theme='dark']) .block[data-light] { background: color-mix(in srgb, var(--middle) 76%, #1f2430); }
+:global([data-theme='dark']) .free { border-color: rgb(244 241 236 / 28%); }
+:global([data-theme='dark']) .open {
+  border: 1px solid rgb(244 241 236 / 0.08);
+  background: #101218;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .open:hover { background: #161922; border-color: rgb(244 241 236 / 0.14); }
+:global([data-theme='dark']) .open > small { color: #9a968e; }
+:global([data-theme='dark']) .ring circle { stroke: color-mix(in srgb, var(--middle) 24%, #1a1e28); }
+:global([data-theme='dark']) .ring b { border-color: #101218; }
+:global([data-theme='dark']) .says { background: #1c202a; color: #eceae4; border: 1px solid rgb(244 241 236 / 0.12); }
+:global([data-theme='dark']) .says small { color: #a7a39b; }
+:global([data-theme='dark']) .says::after { border-top-color: #1c202a; }
+:global([data-theme='dark']) .badge { color: #eceae4; }
+:global([data-theme='dark']) .badge::before { background: #1c202a; }
+:global([data-theme='dark']) .badge:hover::before { background: #2c3140; }
+:global([data-theme='dark']) .badge[data-go] { color: #161108; }
+:global([data-theme='dark']) .badge[data-go]::before { background: #ebb055; }
+:global([data-theme='dark']) .rest {
+  border: 1px solid rgb(244 241 236 / 0.08);
+  background: #101218;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .rest:hover { background: #171a22; border-color: #ebb055; }
+:global([data-theme='dark']) .refused { color: #f2796b; }

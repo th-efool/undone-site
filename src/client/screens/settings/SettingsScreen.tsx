@@ -26,6 +26,7 @@ import type { ChannelId } from '@/src/modules/feed-home/shared/feed/channelPrefe
 import { FeedSettingsDialog } from '@/src/modules/feed-home/shared/feed/FeedSettingsDialog';
 import { HomeCustomiseSheet } from '@/src/modules/feed-home/client/home/components/HomeCustomiseSheet/HomeCustomiseSheet';
 import { PlanSettings } from '@/src/modules/auth-user/client/settings/PlanSettings';
+import { useTheme, type Theme } from '@/src/client/hooks/useTheme';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import type { SettingsSectionId } from './sections';
 import styles from './SettingsScreen.module.css';
@@ -65,6 +66,7 @@ function useSafeSession() {
 
 export function SettingsScreen({ initialSection = 'account' }: { initialSection?: SettingsSectionId }) {
   const { data: session } = useSafeSession();
+  const { theme, setTheme, mounted: themeMounted } = useTheme();
   const { prefs, saving, update } = useUserPreferences();
   const [section, setSection] = useState<SettingsSectionId>(initialSection);
   const nav = useRef<HTMLElement>(null);
@@ -615,6 +617,18 @@ export function SettingsScreen({ initialSection = 'account' }: { initialSection?
 
           {section === 'account' && (
             <div className={styles.rows}>
+              <div className={styles.row}>
+                <div className={styles.label}><b>Appearance</b><small>Applies to Social, Home, Study rooms lobby, and Settings</small></div>
+                <select
+                  aria-label="Appearance theme"
+                  className={styles.select}
+                  value={themeMounted ? theme : 'light'}
+                  onChange={(e) => setTheme(e.target.value as Theme)}
+                >
+                  <option value="light">Soft ivory (Light)</option>
+                  <option value="dark">Deep obsidian (Dark)</option>
+                </select>
+              </div>
               {session?.user?.email && !isSharedGuestAccount(session.user) && (
                 <div className={styles.row}>
                   <div className={styles.label}><b>Signed in as</b><small className={styles.email}>{session.user.email}</small></div>

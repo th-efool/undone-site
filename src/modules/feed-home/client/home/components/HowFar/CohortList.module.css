@@ -15,3 +15,13 @@
 .search:focus-within { box-shadow: 0 0 0 2px #17646b; }
 .search svg { flex: none; width: 17px; height: 17px; }
 .search input { width: 100%; min-width: 0; height: 44px; border: 0; background: none; color: #241326; font-size: 16px !important; outline: none !important; }
+
+:global([data-theme='dark']) .list small,
+:global([data-theme='dark']) .part h3 { color: #9a968e; }
+:global([data-theme='dark']) .list b { color: #eceae4; }
+:global([data-theme='dark']) .go { background: #192133; color: #7cd4ce !important; }
+:global([data-theme='dark']) .settings { color: #a19f98; }
+:global([data-theme='dark']) .settings:hover { background: rgb(244 241 236 / 0.08); color: #eceae4; }
+:global([data-theme='dark']) .search { border: 1px solid rgb(244 241 236 / 0.1); background: #101218; color: #9a968e; }
+:global([data-theme='dark']) .search:focus-within { box-shadow: 0 0 0 2px #4ecdc4; }
+:global([data-theme='dark']) .search input { color: #eceae4; }

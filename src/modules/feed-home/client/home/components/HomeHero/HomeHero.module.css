@@ -31,7 +31,36 @@
 }
 .headline em { color: #17646b; font-style: normal; }
 
+.themeBtn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #241326;
+  cursor: pointer;
+  transition: background 140ms, color 140ms;
+}
+.themeBtn:hover { background: #fbdda6; }
+
 @media (max-width: 768px) {
   .account { display: block; }
   .headline { margin-top: 0; font-size: 33px; }
 }
+
+:global([data-theme='dark']) .hero { color: #eceae4; }
+:global([data-theme='dark']) .greetingRow p { color: #9a968e; }
+:global([data-theme='dark']) .customiseBtn,
+:global([data-theme='dark']) .themeBtn {
+  border: 1px solid rgba(244, 241, 236, 0.09);
+  background: #101218;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .customiseBtn:hover,
+:global([data-theme='dark']) .themeBtn:hover {
+  background: #171a22;
+  border-color: rgba(244, 241, 236, 0.18);
+}
+:global([data-theme='dark']) .headline em { color: #4ecdc4; }

@@ -47,3 +47,28 @@
 .quotaItem { padding: 10px 0; border-bottom: 1px solid rgba(8, 20, 61, 0.09); }
 .quotaItem strong { font-weight: 600; }
 .quotaItem div { color: rgba(8, 20, 61, 0.68); }
+
+:global([data-theme='dark']) .plans { color: #eceae4; }
+:global([data-theme='dark']) .plans p,
+:global([data-theme='dark']) .priceUnit,
+:global([data-theme='dark']) .quotaItem div { color: #9a968e; }
+:global([data-theme='dark']) .plans p strong { color: #eceae4; }
+:global([data-theme='dark']) .banner { background: rgba(63, 185, 124, 0.15); color: #7ae0ab; }
+:global([data-theme='dark']) .errorBanner { background: rgba(242, 121, 107, 0.15); color: #f69d92; }
+:global([data-theme='dark']) .cycleToggle { background: rgba(244, 241, 236, 0.07); }
+:global([data-theme='dark']) .cycleBtnActive { background: #1e222e; color: #eceae4; box-shadow: none; }
+:global([data-theme='dark']) .card,
+:global([data-theme='dark']) .sectionCard {
+  border: 1px solid rgba(244, 241, 236, 0.08);
+  background: #101218;
+}
+:global([data-theme='dark']) .cardCurrent { border-color: #818cf8; box-shadow: inset 0 0 0 1px #818cf8; }
+:global([data-theme='dark']) .primaryBtn { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .primaryBtn:not(:disabled):hover { background: #ebb082; }
+:global([data-theme='dark']) .secondaryBtn { background: rgba(244, 241, 236, 0.08); color: #eceae4; }
+:global([data-theme='dark']) .secondaryBtn:not(:disabled):hover { background: rgba(244, 241, 236, 0.15); }
+:global([data-theme='dark']) .row,
+:global([data-theme='dark']) .quotaItem { border-bottom-color: rgba(244, 241, 236, 0.08); }
+:global([data-theme='dark']) .input { border-color: rgba(244, 241, 236, 0.14); background: #0c0e13; color: #eceae4; }
+:global([data-theme='dark']) .codeBlock { background: #060709; border: 1px solid rgba(244, 241, 236, 0.09); color: #eceae4; }
+:global([data-theme='dark']) .invite { background: #07080a; color: #eceae4; }

@@ -349,3 +349,35 @@
     overflow-y: auto;
   }
 }
+
+:global([data-theme='dark']) .dialog {
+  border-color: rgba(244, 241, 236, 0.1);
+  background: #0e1015;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72);
+  color: #eceae4;
+}
+:global([data-theme='dark']) .dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+:global([data-theme='dark']) .stage { background: #07080a; }
+:global([data-theme='dark']) .stageTop em,
+:global([data-theme='dark']) .title em { color: #ebb082; }
+:global([data-theme='dark']) .stageTop small,
+:global([data-theme='dark']) .switch small,
+:global([data-theme='dark']) .bare { color: #9a968e; }
+:global([data-theme='dark']) .miniCard,
+:global([data-theme='dark']) .sceneBtn {
+  border: 1px solid rgba(244, 241, 236, 0.08);
+  background: #13161e;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .sceneBtn[aria-pressed='true'] {
+  border-color: #ebb055;
+  background: rgba(235, 176, 85, 0.18);
+  color: #f7cb82;
+}
+:global([data-theme='dark']) .switch i { background: rgba(244, 241, 236, 0.2); }
+:global([data-theme='dark']) .switch input:checked + i { background: #ebb055; }
+:global([data-theme='dark']) .switch input:checked + i::after { background: #161108; }
+:global([data-theme='dark']) .seg { background: rgba(244, 241, 236, 0.08); }
+:global([data-theme='dark']) .seg button { color: #9a968e; }
+:global([data-theme='dark']) .seg button[aria-pressed='true'] { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .main { background: #eceae4; color: #07080a; }

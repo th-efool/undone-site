@@ -49,3 +49,11 @@
 @keyframes breathe { to { opacity: 0.5; } }
 @media (max-width: 768px) { .blockRow { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 @media (prefers-reduced-motion: reduce) { .block { animation: none; } }
+
+:global([data-theme='dark']) .home {
+  --curtain: #07080a;
+  --curtain-ink: #eceae4;
+  background: #07080a;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .block { background: rgba(244, 241, 236, 0.06); }

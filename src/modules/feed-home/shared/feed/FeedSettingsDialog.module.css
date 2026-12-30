@@ -5,11 +5,11 @@
   margin: auto;
   padding: 12px;
   overflow: hidden;
-  border: 1px solid rgba(245, 241, 234, 0.09);
+  border: 1px solid rgba(244, 241, 236, 0.085);
   border-radius: 32px;
-  background: #141418;
-  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62);
-  color: #f5f1ea;
+  background: #0e1015;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+  color: #eceae4;
   font-family: var(--font-manrope-next), system-ui, sans-serif;
 }
 
@@ -31,7 +31,7 @@
   gap: 12px;
   padding: 18px;
   border-radius: 24px;
-  background: #08090c;
+  background: #07080a;
   min-height: 0;
 }
 

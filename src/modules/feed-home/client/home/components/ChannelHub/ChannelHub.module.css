@@ -32,3 +32,23 @@
   .iconTab { height: 46px; }
   .sliderTrackWrapper::before { inset: -20px 0; }
 }
+
+:global([data-theme='dark']) .card {
+  border: 1px solid rgb(244 241 236 / 0.08);
+  background: #101218;
+  color: #eceae4;
+}
+:global([data-theme='dark']) .header button { color: #9a968e; }
+:global([data-theme='dark']) .header button:hover { background: rgb(244 241 236 / 0.08); color: #eceae4; }
+:global([data-theme='dark']) .status { color: #4ecdc4; }
+:global([data-theme='dark']) .saveError { color: #f2796b; }
+:global([data-theme='dark']) .iconTab { color: #9a968e; }
+:global([data-theme='dark']) .iconTab:hover { background: rgb(244 241 236 / 0.07); color: #eceae4; }
+:global([data-theme='dark']) .iconTabActive,
+:global([data-theme='dark']) .iconTabActive:hover { background: #247c83; color: #f4f7f6; }
+:global([data-theme='dark']) .card button:focus-visible { outline-color: #4ecdc4; }
+:global([data-theme='dark']) .tagline,
+:global([data-theme='dark']) .dichotomyLabels { color: #9a968e; }
+:global([data-theme='dark']) .sliderTrackWrapper { background: rgb(244 241 236 / 0.14); }
+:global([data-theme='dark']) .sliderProgressFill { background: #4ecdc4; }
+:global([data-theme='dark']) .sliderThumb { border-color: #4ecdc4; background: #101218; }

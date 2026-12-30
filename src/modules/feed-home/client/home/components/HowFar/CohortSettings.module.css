@@ -30,3 +30,17 @@
 .leave:hover, .end a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .end svg { width: 17px; height: 17px; }
 @media (max-width: 420px) { .acts { grid-template-columns: 1fr 1fr; } }
+
+:global([data-theme='dark']) .group legend { color: #eceae4; }
+:global([data-theme='dark']) .pick span { border: 1px solid rgba(244, 241, 236, 0.08); background: #13161e; color: #b5b1a8; }
+:global([data-theme='dark']) .pick label:hover span { background: #1c202a; color: #eceae4; }
+:global([data-theme='dark']) .pick input:checked + span { border-color: #eceae4; background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .act { border-color: rgba(244, 241, 236, 0.16); color: #eceae4; }
+:global([data-theme='dark']) .act:not(:disabled):hover { border-color: #eceae4; }
+:global([data-theme='dark']) .act[data-main] { border-color: #eceae4; background: #eceae4; color: #07080a !important; }
+:global([data-theme='dark']) .date input { border-color: rgba(244, 241, 236, 0.14); background: #101218; color: #eceae4; }
+:global([data-theme='dark']) .end { border-top-color: rgba(244, 241, 236, 0.09); }
+:global([data-theme='dark']) .end > span { color: #9a968e; }
+:global([data-theme='dark']) .end > span[data-error],
+:global([data-theme='dark']) .leave { color: #f2796b !important; }
+:global([data-theme='dark']) .end a { color: #4ecdc4 !important; }
