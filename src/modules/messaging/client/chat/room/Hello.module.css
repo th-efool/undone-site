@@ -9,8 +9,8 @@
 .openers button:hover { background: #ffe7b0; }
 .openers button:active { transform: scale(0.97); }
 .people { display: flex; flex: 1; align-items: flex-end; justify-content: center; min-height: 0; margin-top: 26px; }
-.people img { width: auto; max-width: none; height: 100%; max-height: 430px; object-fit: contain; object-position: 50% 100%; animation: come 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
-.people img + img { animation-delay: 0.08s; }
-.people img[data-turned] { scale: -1 1; }
+.people { --u: 1.25px; gap: 18px; padding-bottom: 48px; }
+.people svg { animation: come 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.people svg + svg { animation-delay: 0.08s; }
 @keyframes come { from { opacity: 0; transform: translateY(18px); } }
 @media (max-width: 859px) { .hello { padding: 30px 16px 0; } .hello p { margin-bottom: 18px; font-size: 15.5px; } .openers button { font-size: 15px; } }

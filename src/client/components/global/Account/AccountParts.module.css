@@ -1,14 +1,7 @@
 .face { display: grid; flex: none; box-sizing: border-box; border-radius: 50%; background: #ffd475; color: #08143d; font-family: var(--font-playfair-display), Georgia, serif; font-weight: 600; line-height: 1; object-fit: cover; place-items: center; user-select: none; }
 
-.scene { position: relative; overflow: hidden; background: #f6dc9b; }
-.place { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s ease-out; }
-.place[data-ready] { opacity: 1; }
-.ground { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; object-position: 50% 74%; }
-/* Taller than the scene, so it is a portrait and not a small person far away. */
-.figure { position: absolute; top: 9%; right: 24px; height: 165%; aspect-ratio: 460 / 850; --thing: 62%; }
-.figure[data-with] { right: 62px; }
-/* Company stands on the ground, which is below the edge here. */
-.figure > img + img { bottom: 32%; }
+.scene { position: relative; overflow: hidden; background: linear-gradient(#dfeaf6 74%, #c3d6ea 0); }
+.scene > .figure { --u: 0.86px; position: absolute; right: 30px; bottom: 18px; }
 
 /* Colours come from whoever shows it (--account-*). */
 .today { padding: 13px 16px 12px; border-radius: 16px; background: var(--account-panel); }

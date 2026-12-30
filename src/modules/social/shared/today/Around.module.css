@@ -1,0 +1,40 @@
+.part { box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 26px; background: #fff; color: #08143d; }
+.part header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 14px; }
+.part h2 { flex: none; margin: 0; color: inherit; font: 600 24px/1.2 var(--font-playfair-display), serif; }
+.part p { margin: 0; color: #4f567a; font-size: 15px; }
+.part header a { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: #1f2a8f; font-size: 15px; font-weight: 700; text-decoration: none; }
+.part header a:hover { text-decoration: underline; }
+.part header svg { width: 17px; height: 17px; }
+.part ul { margin: 0; padding: 0; list-style: none; }
+.part li > button { box-sizing: border-box; border: 0; background: none; color: inherit; font: 500 15px/1.35 var(--font-manrope-next), system-ui, sans-serif; cursor: pointer; }
+.part li > button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.part li > button:hover { background: #f1f4fc; }
+.part :is(b, small) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part b { font-weight: 700; }
+.part small { color: #4f567a; font-size: 13.5px; }
+
+.shelf { --u: 0.5px; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.friend { display: flex; width: 100%; height: 100%; min-height: 132px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 10px 4px; border-radius: 20px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.friend svg { margin-bottom: 6px; }
+
+.bracelets { --u: 0.42px; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.bracelets button { display: grid; width: 100%; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 20px; }
+.bracelets span { position: relative; display: grid; place-items: center; }
+.bracelets span > svg + svg { position: absolute; }
+
+.groups { --u: 0.36px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; }
+.groups button { display: block; width: 100%; padding: 12px 14px; border-radius: 20px; text-align: left; }
+.groups button > span { height: 56px; justify-content: flex-start; margin-bottom: 9px; }
+
+@container today (max-width: 700px) {
+  .part { padding: 18px 14px; border-radius: 24px; }
+  .part header { padding: 0 4px; }
+  .part header p { flex-basis: 100%; }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 4px; }
+  .bracelets { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 4px; }
+  .bracelets span > svg:first-child { width: 106px; }
+}
+
+/* What is carried is a copy outside of this list, so it has to look right on its own. */
+:global([aria-hidden='true']).friend { background: none !important; box-shadow: none !important; border: 0; color: #08143d; font: 500 14px/1.3 var(--font-manrope-next), system-ui, sans-serif; }
+:global([aria-hidden='true']).friend b, :global([aria-hidden='true']).friend small { padding: 1px 8px; border-radius: 8px; background: #fff; }

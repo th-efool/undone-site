@@ -1,14 +1,14 @@
 # Module: social
 
-Body doubling: one photo a day with your friends. Whoever does their day is in it in colour, everybody else is a pencil sketch. Around it: outfits, nudges and excuses, flowers, promises, things left for each other, streaks.
+You and your friends as small creatures. Whoever did their day is awake, everybody else sleeps. Friends who chose each other (partners) stand on the stage, nudge each other and make a bracelet, one bead for every day both did. Around it: a feed, grades, promises, things left for each other, streaks.
 
 Work from this folder: `cd src/modules/social && claude`. Stay inside it unless a task names another path.
 Deeper notes (read on demand, keep current): `./MEMORY.md`.
 
 ## Layout
 - `client/`: `people/` (profiles, finding people) and `FriendInvite` (`/friend/<code>`)
-- `server/`: `load` (the dot on the menu, friend links), `actions` (everything people do), `together` (evenings next to a friend), `today` (the front of /social and group photos), `cards` (what happens between friends, as cards in their chat), `days` (streaks, what makes a day count), `activity` (finished pieces), `sitting` (who is in the player), `evening` (reminders), `people`, `follows` (the only writer of follows and friendships), `profile` (pages, lists, search, settings), `badges`, `photos`
-- `shared/`: `contracts`, `rules` (pure), `photo` (who is in it, where they stand, the headline), `look` (faces, outfits, company, places and how to get them), `claims` (true or nonsense), `nudges` (every line we write), `cards` (contract of cards and Today), `face/`
+- `server/`: `load` (the dot on the menu, friend links), `actions` (everything people do), `together` (evenings next to a friend), `today` (the front of /social and of groups), `partners`, `bracelets` (beads, worked out), `closing` (a finished bracelet), `feed`, `wears` (what somebody may wear), `cards` (what happens between friends, as cards in their chat), `days` (streaks, what makes a day count), `activity` (finished pieces), `sitting` (who is in the player), `evening` (reminders), `people`, `follows` (the only writer of follows and friendships), `profile` (pages, lists, search, settings), `badges`, `photos`
+- `shared/`: `contracts`, `rules` (pure), `look` (shapes, colours, things to wear), `creature/` (drawings and frames), `bracelet` + `bracelet/`, `partners`, `grades` (XP, grades, what they bring), `moments/` (what the page brings up by itself), `stage` (headline), `claims` (true or nonsense), `nudges` (every line we write), `cards` (contract of cards and Today), `today/` (the page)
 
 ## Entry points outside this folder (Next.js requires routes in src/app)
 - `/social` itself is `messaging`'s page. `src/app/(dashboard)/body-doubling` (only leads there), `src/app/friend/**`, `src/app/invite/**`
@@ -19,8 +19,11 @@ Deeper notes (read on demand, keep current): `./MEMORY.md`.
 - Platform (shared by all modules): `src/server/infrastructure`, `src/client/components`, `src/shared/lib`, `src/shared/api`, `prisma/`.
 
 ## Design rules (the owner's, not negotiable)
-- The page is the photo; everything else hangs off it. Undone is not a course app: never show which lesson, video or cohort a friend is on. Home's look. No planners, rooms or shops. Outfits are earned or given by a friend, never sold.
-- People are one finite set of drawings, `public/images/friends/people/<face>-<outfit>[-pencil].webp`: a new face or outfit needs every combination in both versions (`photo.test.ts` checks). Never generate art per user.
+- The page is about friends, and cute. Undone is not a course app: never show which lesson, video or cohort a friend is on. No planners, rooms or shops. Things to wear are earned, never sold. No photographs, nothing that costs storage.
+- Creatures, frames and things to wear are drawn in code (`shared/creature/`); a new one works for all seven shapes through `ANCHORS`.
+- Only partners can be nudged; a friend who has been away can get one hello a week. Tapping somebody does the one thing that makes sense now, their name opens the bracelet. Anything done by dragging also has a button.
+- XP numbers are only for their owner. Others see the grade, and only if they may see badges.
+- Anything the page brings up by itself is one entry in `shared/moments/registry.ts`. Never build a pop-up of its own, a timer or a request for one.
 - Gems are never on the page. They come up only inside `today/Rescue`, two taps in, when they can help right then.
 
 ## Boundary rules

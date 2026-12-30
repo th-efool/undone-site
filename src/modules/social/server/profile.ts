@@ -6,10 +6,12 @@ import {
   LIMITS, PARTS, SEEN_AS, maySee, readFindable, readPrivacy,
   type DayMark, type ListKind, type MyProfilePatch, type MyProfileSettings, type Part, type PeopleList, type PeoplePage, type PersonCard, type PersonProfile, type PersonRow, type SeenAs, type Tie,
 } from '@/src/modules/social/shared/people';
+import { rankOf } from '@/src/modules/social/shared/grades';
 import { readLook } from '@/src/modules/social/shared/look';
-import { CROWD } from '@/src/modules/social/shared/photo';
+import { partnerState } from '@/src/modules/social/shared/partners';
 import { addDays, dayIn, daysBetween, streakNow } from '@/src/modules/social/shared/rules';
 import { checkBadges, checkBadgesLater } from './badges';
+import { countShared, loadBracelets } from './bracelets';
 import { tieOf, tiesOf, type Standing } from './follows';
 import { SocialError, called, firstName, likeText, lockProfile, newFriendCode, pair, personSelect, toFull, toPerson, type Row } from './people';
 import { isHere } from './sitting';
@@ -17,7 +19,6 @@ import { isHere } from './sitting';
 const PAGE = 50;
 const FOUND = 20;
 const SUGGESTED = 5;
-const PHOTOS = 12;
 const DAYS_SHOWN = 28;
 /** The green dot: the same two minutes as in the chats. */
 const JUST_NOW_MS = 120_000;
@@ -102,7 +103,7 @@ async function cardOf(userId: string, owner: Someone, standing: Standing): Promi
   const [message, mutuals] = await Promise.all([messageTo(userId, owner, standing), tie === 'blocked' ? null : mutualsWith(userId, [owner.id])]);
   const profile = owner.socialProfile;
   return {
-    person: toFull(owner), bio: owner.bio, look: readLook(profile?.look, owner.id), tie, followsMe, asksMe, message, open: profile?.open ?? false,
+    person: toFull(owner), bio: owner.bio, look: readLook(profile?.look, owner.id), rank: maySee(tie, readPrivacy(profile?.privacy).badges) ? rankOf(profile?.xp ?? 0) : null, tie, followsMe, asksMe, message, open: profile?.open ?? false,
     mutual: mutuals?.get(owner.id) ?? NOBODY, here: maySee(tie, readPrivacy(profile?.privacy).here) ? hereOf(profile) : null,
   };
 }
@@ -124,7 +125,7 @@ export async function loadProfile(userId: string, username: string, as?: SeenAs)
   const privacy = readPrivacy(profile?.privacy);
   const sees = (part: Part) => maySee(tie, privacy[part]);
 
-  const [card, [counts], days, badges, both] = await Promise.all([
+  const [card, [counts], days, badges, us] = await Promise.all([
     cardOf(userId, owner, real),
     prisma.$queryRaw<PersonProfile['counts'][]>`SELECT
       (SELECT COUNT(*) FROM follows WHERE "followeeId" = ${owner.id} AND "acceptedAt" IS NOT NULL)::int AS followers,
@@ -132,13 +133,13 @@ export async function loadProfile(userId: string, username: string, as?: SeenAs)
       (SELECT COUNT(*) FROM friendships WHERE "acceptedAt" IS NOT NULL AND ("lowId" = ${owner.id} OR "highId" = ${owner.id}))::int AS friends`,
     sees('days') ? fourWeeks(owner) : null,
     sees('badges') ? badgesOf(owner, tie === 'me') : null,
-    real.tie === 'friends' ? together(userId, owner.id, sees('photos') && sees('days')) : null,
+    real.tie === 'friends' ? together(userId, owner.id, sees('days')) : null,
   ]);
   return {
     ...card,
-    ...(pretend && { tie, followsMe: tie === 'friends', message: tie === 'friends' ? 'open' as const : 'ask' as const, here: sees('here') ? card.here : null }),
-    counts, days, badges, askMe: sees('about') && profile?.askMe.length ? profile.askMe : null,
-    photos: both?.photos ?? null, us: both?.us ?? null,
+    ...(pretend && { tie, followsMe: tie === 'friends', message: tie === 'friends' ? 'open' as const : 'ask' as const, here: sees('here') ? card.here : null, rank: sees('badges') ? card.rank : null }),
+    xp: tie === 'me' ? profile?.xp ?? 0 : null, counts, days, badges, askMe: sees('about') && profile?.askMe.length ? profile.askMe : null,
+    us,
     hidden: PARTS.filter((part) => !sees(part)),
   };
 }
@@ -148,14 +149,14 @@ async function fourWeeks({ id, socialProfile: profile }: Someone): Promise<Perso
   const today = dayIn(profile?.timezone ?? 'UTC');
   // 2024-01-01 was a Monday.
   const first = addDays(today, -(daysBetween('2024-01-01', today) % 7) - 21);
-  const rows = await prisma.activityDay.findMany({ where: { userId: id, day: { gte: first } }, select: { day: true, done: true, restored: true, look: true } });
+  const rows = await prisma.activityDay.findMany({ where: { userId: id, day: { gte: first } }, select: { day: true, done: true, restored: true } });
   return {
     marks: Array.from({ length: DAYS_SHOWN }, (_, index) => {
       const day = addDays(first, index);
       const row = rows.find((one) => one.day === day);
       // Today is not lost before it is over.
       const mark: DayMark = row?.done ? 'in' : row?.restored ? 'kept' : day >= today ? 'ahead' : 'out';
-      return { day, mark, look: row?.done ? readLook(row.look ?? profile?.look, id) : null };
+      return { day, mark };
     }),
     streak: profile ? streakNow(profile, today) : 0, longest: profile?.longestStreak ?? 0,
   };
@@ -173,39 +174,19 @@ async function badgesOf({ id, socialProfile }: Someone, mine: boolean): Promise<
   };
 }
 
-/** What two friends have done together, and the photos both are in, with whoever else of mine was there. */
-const withPrivacy = { ...personSelect, socialProfile: { select: { privacy: true } } } as const;
-async function together(userId: string, friendId: string, withPhotos: boolean): Promise<Pick<PersonProfile, 'us' | 'photos'> | null> {
-  const links = await prisma.friendship.findMany({
-    where: { acceptedAt: { not: null }, OR: [{ lowId: userId }, { highId: userId }] }, include: { low: { select: withPrivacy }, high: { select: withPrivacy } },
-  });
-  const crowd = links.map((link) => ({ user: link.lowId === userId ? link.high : link.low, since: link.acceptedAt!.toISOString() }));
-  const since = crowd.find(({ user }) => user.id === friendId)?.since;
-  if (!since) return null;
-  const [days, evenings, promises] = await Promise.all([
-    prisma.$queryRaw<{ day: string }[]>`
-      SELECT mine.day FROM activity_days mine JOIN activity_days theirs ON theirs.day = mine.day AND theirs."userId" = ${friendId} AND theirs.done
-      WHERE mine."userId" = ${userId} AND mine.done AND mine.day >= ${since.slice(0, 10)} ORDER BY mine.day DESC`,
+/** What two friends have done together, and the bracelet they make. */
+async function together(userId: string, friendId: string, withDays: boolean): Promise<PersonProfile['us']> {
+  const link = await prisma.friendship.findUnique({ where: { lowId_highId: pair(userId, friendId) } });
+  if (!link?.acceptedAt) return null;
+  const profile = await prisma.socialProfile.findUnique({ where: { userId }, select: { timezone: true } });
+  const zone = profile?.timezone ?? 'UTC';
+  const [bracelets, shared, evenings, promises] = await Promise.all([
+    loadBracelets(userId, [{ id: friendId, since: link.acceptedAt, word: link.word }], dayIn(zone), zone),
+    countShared(userId, [friendId]),
     prisma.sideBySide.count({ where: pair(userId, friendId) }),
     prisma.pledge.count({ where: { status: 'KEPT', AND: [{ members: { some: { userId } } }, { members: { some: { userId: friendId } } }] } }),
   ]);
-  const us = { photos: days.length, evenings, promises, since };
-  if (!withPhotos) return { us, photos: null };
-
-  const shown = days.slice(0, PHOTOS).map(({ day }) => day);
-  const rows = await prisma.activityDay.findMany({ where: { userId: { in: [userId, ...crowd.map(({ user }) => user.id)] }, day: { in: shown }, done: true }, select: { userId: true, day: true, look: true } });
-  // Me first, then the friend this is about, then everybody else who shows their days.
-  const others = crowd.filter(({ user }) => maySee('friends', readPrivacy(user.socialProfile?.privacy).days)).sort((a, b) => Number(b.user.id === friendId) - Number(a.user.id === friendId)).map(({ user, since: from }) => ({ id: user.id, name: firstName(user), from: from.slice(0, 10) }));
-  return {
-    us,
-    photos: shown.map((day) => {
-      const people = [{ id: userId, name: 'You', from: '' }, ...others].flatMap(({ id, name, from }) => {
-        const row = from <= day && rows.find((one) => one.userId === id && one.day === day);
-        return row ? [{ id, name, look: readLook(row.look, id) }] : [];
-      });
-      return { day, place: people[0].look.place, people: people.slice(0, CROWD) };
-    }),
-  };
+  return { days: shared.get(friendId) ?? 0, evenings, promises, since: link.acceptedAt.toISOString(), partner: partnerState(link, userId), bracelet: withDays ? bracelets.get(friendId)! : null };
 }
 
 /** Followers, following or friends, newest first, for whoever may see the lists. */

@@ -79,7 +79,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       {
         id: 'go-social',
         title: 'Open Social',
-        subtitle: 'Your friends, today’s photo and your chats',
+        subtitle: 'Your friends, how today goes, and your chats',
         icon: <MessageCircle size={16} />,
         category: 'action',
         action: () => navigate('/social'),

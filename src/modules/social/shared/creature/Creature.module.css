@@ -1,0 +1,13 @@
+.creature { display: block; flex: none; overflow: visible; width: calc(var(--w) * var(--u, 1px)); height: calc(var(--h) * var(--u, 1px)); transform-origin: 50% 100%; }
+.body { transform-box: fill-box; transform-origin: 50% 100%; }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 5.4s calc(var(--late) * -1) infinite; }
+[data-mood='sleep'] .body { animation: breathe 4.2s calc(var(--late) * -1) ease-in-out infinite; }
+[data-mood='read'] .look { animation: read 5s calc(var(--late) * -1) ease-in-out infinite; }
+.row { display: flex; align-items: flex-end; justify-content: center; }
+/* Small things they do in what they wear: a hat slips in their sleep, glasses slide down over a book. */
+.creature[data-mood='sleep'] [data-wear='head'] > * { transform: rotate(-7deg); }
+.creature[data-mood='read'] [data-wear='eyes'] > * { transform: translateY(4px); }
+@keyframes breathe { 50% { transform: scale(1.03, 0.955); } }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
+@keyframes read { 0%, 40%, 100% { transform: translate(-3px, 3px); } 50%, 90% { transform: translate(3px, 3px); } }
+@media (prefers-reduced-motion: reduce) { .blink, .creature .body, .creature .look { animation: none; } }

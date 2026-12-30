@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'r
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Camera, Ellipsis, Eye, Flag, Link2, Pencil, Share, Shirt, UserX, X } from 'lucide-react';
+import { Ban, Camera, Ellipsis, Eye, Flag, Link2, Pencil, Share, Smile, UserX, X } from 'lucide-react';
 import { cheer, hop } from '@/src/client/feel/bursts';
 import { CarryTray } from '@/src/client/feel/carry';
 import { usePickUp } from '@/src/client/feel/usePickUp';
@@ -14,28 +14,30 @@ import { ToastContext } from '@/src/client/components/global/Toast/ToastProvider
 import { useToast } from '@/src/client/hooks/useToast';
 import { badgeOf } from '@/src/modules/social/shared/badges';
 import { Face } from '@/src/modules/social/shared/face/Face';
-import { pictureOf, placeOf } from '@/src/modules/social/shared/look';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
+import { Frame } from '@/src/modules/social/shared/creature/Frame';
+import { gradeName, numeral } from '@/src/modules/social/shared/grades';
+import { GradeBar, GradesSheet } from '@/src/modules/social/shared/today/GradesSheet';
 import type { ListKind, MyProfileSettings, PersonProfile, SeenAs } from '@/src/modules/social/shared/people';
 import { pageOf, peopleApi, personQuery } from '@/src/modules/social/shared/people-ui/api';
 import button from '@/src/modules/social/shared/people-ui/Button.module.css';
 import { FollowButton, MessageButton } from '@/src/modules/social/shared/people-ui/FollowButton';
 import { Here } from '@/src/modules/social/shared/people-ui/PersonCard';
 import { useTie } from '@/src/modules/social/shared/people-ui/useTie';
-import { Figure } from '@/src/modules/social/shared/picture/Picture';
 import { Collection } from './Collection';
 import { EYES } from './eyes';
-import { Outfit } from './Outfit';
+import { MyCreature } from './MyCreature';
 import { PeopleSheet } from './PeopleSheet';
 import { PhotoSheet } from './PhotoSheet';
 import { PrivacySheet } from './PrivacySheet';
-import { AskMe, Badges, Together, Us, Weeks } from './ProfileParts';
+import { AskMe, Badges, Us, Weeks } from './ProfileParts';
 import { BlockSheet, ReportSheet } from './Trouble';
 import { useMyPage } from './useMyPage';
 import { AskSheet, BioSheet, NameSheet, UsernameSheet } from './WordsSheets';
 import styles from './Profile.module.css';
 
 type Open =
-  | { kind: 'photo' | 'name' | 'username' | 'bio' | 'ask' | 'privacy' | 'outfit' | 'block' | 'report' }
+  | { kind: 'photo' | 'name' | 'username' | 'bio' | 'ask' | 'privacy' | 'creature' | 'grades' | 'block' | 'report' }
   | { kind: 'people'; list: ListKind }
   | { kind: 'badges'; badge?: string }
   | null;
@@ -79,8 +81,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
     return (
       <main className={styles.page}>
         <div className={styles.lone}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-          <img src={pictureOf(profile.look, true)} alt="" />
+          <Creature look={profile.look} outline />
           <h1>You blocked <em>{person.name}</em></h1>
           <p>They can’t find you, see your page or write to you.</p>
           <div className={styles.acts}><button type="button" className={button.button} onClick={() => void change('unblock')}>Unblock</button></div>
@@ -103,7 +104,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           </div>
         )}
         <Postcard
-          profile={profile} onPeople={hidden.includes('people') ? undefined : (list) => setOpen({ kind: 'people', list })}
+          profile={profile} onGrade={() => setOpen({ kind: 'grades' })} onPeople={hidden.includes('people') ? undefined : (list) => setOpen({ kind: 'people', list })}
           acts={now.tie === 'me' ? <span className={styles.acts}><button type="button" className={button.button} onClick={() => void signOut({ redirectTo: creationSignInUrl('/u') })}>Make an account</button></span> : (
             // Through somebody else's eyes the buttons are only there to be seen.
             <span className={styles.acts} inert={!!as}>
@@ -128,6 +129,7 @@ function Theirs({ profile, me, as }: { profile: PersonProfile; me: string; as?: 
           ]}
         />
       )}
+      {open?.kind === 'grades' && profile.rank && <GradesSheet look={profile.look} rank={profile.rank} name={profile.tie === 'me' ? undefined : person.name} xp={profile.xp ?? undefined} onClose={close} />}
       {open?.kind === 'people' && <PeopleSheet person={person} start={open.list} counts={profile.counts} onClose={close} />}
       {open?.kind === 'badges' && profile.badges && <Collection badges={profile.badges} name={person.name} start={open.badge} onClose={close} />}
       {open?.kind === 'block' && <BlockSheet name={person.name} onBlock={() => void change('block')} onClose={close} />}
@@ -167,14 +169,14 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
           </div>
         )}
         <Postcard
-          profile={profile} onPeople={(list) => setOpen({ kind: 'people', list })}
+          profile={profile} onGrade={() => setOpen({ kind: 'grades' })} onPeople={(list) => setOpen({ kind: 'people', list })}
           photo={<button type="button" aria-label="Change your photo" onClick={() => setOpen({ kind: 'photo' })}><Camera aria-hidden="true" /></button>}
           name={(children) => <button {...edit('name', `${person.fullName}. Change your name`)}>{children}<Pencil aria-hidden="true" /></button>}
           handle={<button {...edit('username', 'Change your username', !person.username)}>{person.username ? `@${person.username}` : 'Pick a username'}<Pencil aria-hidden="true" /></button>}
           bio={<button {...edit('bio', bio ? `${bio}. Change it` : 'Say a line about you', !bio)}>{bio ?? 'Say a line about you'}<Pencil aria-hidden="true" /></button>}
           acts={(
             <span className={styles.acts}>
-              <button type="button" className={button.button} onClick={() => setOpen({ kind: 'outfit' })}><Shirt aria-hidden="true" />Change outfit</button>
+              <button type="button" className={button.button} onClick={() => setOpen({ kind: 'creature' })}><Smile aria-hidden="true" />Your creature</button>
               <button type="button" className={button.button} data-kind="soft" onClick={() => setOpen({ kind: 'privacy' })}><Eye aria-hidden="true" />Who sees what</button>
               <button type="button" className={button.button} data-kind="soft" onClick={() => router.push('/settings/plans')}>Plan &amp; MCP</button>
               <button type="button" className={button.button} data-kind="soft" data-round aria-label="Share my page" onClick={() => void link()}><Share aria-hidden="true" /></button>
@@ -191,7 +193,8 @@ function Mine({ profile, me, start }: { profile: PersonProfile; me: string; star
       {open?.kind === 'bio' && <BioSheet value={bio ?? ''} onSave={(text) => saved({ bio: text })} {...words} />}
       {open?.kind === 'ask' && <AskSheet value={askMe ?? []} onSave={(things) => saved({ askMe: things })} {...words} />}
       {open?.kind === 'privacy' && <PrivacySheet settings={settings} onChange={(patch) => void save(patch)} onLook={(as) => router.push(`${pageOf(person)}?as=${as}`)} onClose={close} />}
-      {open?.kind === 'outfit' && <Outfit look={profile.look} onWorn={reload} onClose={close} />}
+      {open?.kind === 'creature' && <MyCreature look={profile.look} rank={profile.rank} onSaved={reload} onClose={close} />}
+      {open?.kind === 'grades' && profile.rank && <GradesSheet look={profile.look} rank={profile.rank} name={profile.tie === 'me' ? undefined : person.name} xp={profile.xp ?? undefined} onClose={close} />}
       {open?.kind === 'people' && <PeopleSheet person={person} start={open.list} counts={profile.counts} onClose={close} />}
       {open?.kind === 'badges' && badges && <Collection badges={badges} name={person.name} start={open.badge} onPin={(pinned) => void save({ pinned })} onClose={close} />}
     </main>
@@ -217,9 +220,9 @@ function useNewBadge(badges: PersonProfile['badges'], onShow: (badge?: string) =
   }, [badges]);
 }
 
-/** The top of the page: them in their place, and who they are. My own page puts buttons where the words are. */
-function Postcard({ profile: { person, look, bio, counts, mutual, here }, onPeople, acts, photo, name, handle, bio: ownBio }: {
-  profile: PersonProfile; onPeople?: (list: ListKind) => void; acts: React.ReactNode; photo?: React.ReactNode; name?: (children: React.ReactNode) => React.ReactNode; handle?: React.ReactNode; bio?: React.ReactNode;
+/** The top of the page: their creature, and who they are. My own page puts buttons where the words are. */
+function Postcard({ profile: { person, look, rank, xp, bio, counts, mutual, here, days }, onPeople, onGrade, acts, photo, name, handle, bio: ownBio }: {
+  profile: PersonProfile; onPeople?: (list: ListKind) => void; onGrade: () => void; acts: React.ReactNode; photo?: React.ReactNode; name?: (children: React.ReactNode) => React.ReactNode; handle?: React.ReactNode; bio?: React.ReactNode;
 }) {
   const words = person.fullName.split(' ');
   const last = words.pop();
@@ -230,13 +233,16 @@ function Postcard({ profile: { person, look, bio, counts, mutual, here }, onPeop
   };
   const others = mutual.total - Math.min(2, mutual.people.length);
   const pickUp = usePickUp();
+  const awake = days?.marks.filter(({ mark }) => mark !== 'ahead').at(-1)?.mark === 'in';
   return (
     <section className={styles.card}>
-      <div className={styles.scene} style={{ backgroundImage: `url(${placeOf(look.place)})` }} aria-hidden="true"><span className={styles.figure} data-with={look.company ? true : undefined} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)}><Figure look={look} eager /></span></div>
+      <div className={styles.scene} aria-hidden="true"><span className={styles.figure} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)}>{rank ? <Frame look={look} rank={rank} mood={awake ? 'happy' : 'awake'} className={styles.framed} /> : <Creature look={look} mood={awake ? 'happy' : 'awake'} />}</span></div>
       <div className={styles.who}>
         <span className={styles.photo}><Face person={person} />{photo}</span>
         <h1>{name ? name(title) : title}</h1>
         <p className={styles.sub}>{handle ?? (person.username && `@${person.username}`)}<Here here={here} after={!!handle || !!person.username} /></p>
+        {rank && <button type="button" className={styles.rank} onClick={onGrade} aria-label={`Grade ${numeral(rank.grade)}, ${gradeName(rank.grade)}. What the grades are`}><b>{numeral(rank.grade)}</b>{gradeName(rank.grade)}</button>}
+        {xp !== null && <div className={styles.xp}><GradeBar xp={xp} /></div>}
         {(ownBio || bio) && <p className={styles.bio}>{ownBio ?? bio}</p>}
         <div className={styles.counts}>{number('followers', counts.followers === 1 ? 'follower' : 'followers')}{number('following', 'following')}{number('friends', counts.friends === 1 ? 'friend' : 'friends')}</div>
         {acts}
@@ -253,11 +259,11 @@ function Postcard({ profile: { person, look, bio, counts, mutual, here }, onPeop
 
 /** Everything under the postcard. Parts they keep to themselves are one quiet line together. */
 function Rest({ profile, me, still, onBadges, onAsk, onPin }: { profile: PersonProfile; me: string; still?: boolean; onBadges: (badge?: string) => void; onAsk?: () => void; onPin?: (keys: string[]) => void }) {
-  const { person, look, badges, days, askMe, us, photos, hidden, tie } = profile;
+  const { person, look, badges, days, askMe, us, hidden, tie } = profile;
   const kept = hidden.some((part) => part !== 'here' && part !== 'people');
   const side = [
     (askMe || onAsk) && <AskMe key="ask" things={askMe ?? []} to={still || tie === 'me' || profile.message === 'none' ? null : person.id} onEdit={onAsk} />,
-    us && <Us key="us" us={us} name={person.name} />,
+    us && <Us key="us" us={us} person={person} me={me} look={look} />,
   ].filter(Boolean);
   return (
     <>
@@ -267,15 +273,13 @@ function Rest({ profile, me, still, onBadges, onAsk, onPin }: { profile: PersonP
           {days && <Weeks days={days} look={look} />}
           {kept && (
             <div className={styles.quiet}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-              <span aria-hidden="true"><img src={pictureOf(look, true)} alt="" /></span>
+              <span aria-hidden="true"><Creature look={look} mood="sleep" /></span>
               <p>{person.name} keeps the rest for people {tie === 'none' || tie === 'asked' ? 'they know' : 'closer to them'}.</p>
             </div>
           )}
         </div>
         {side.length > 0 && <div>{side}</div>}
       </div>
-      {!!photos?.length && <Together photos={photos} me={me} />}
     </>
   );
 }

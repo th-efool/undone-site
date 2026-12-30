@@ -35,10 +35,11 @@
 .ghost i { width: 56px; height: 56px; border-radius: 50%; background: #f4efe4; }
 .ghost span { width: 34%; height: 14px; border-radius: 99px; background: #f4efe4; }
 
-/* Nobody found, nobody here yet: a figure in pencil instead of an icon. */
+/* Nobody found, nobody here yet: a creature instead of an icon. */
 .nobody { display: flex; align-items: center; min-height: 250px; overflow: hidden; border-radius: 26px; background: #fff; }
 .nobody > span { position: relative; flex: none; align-self: stretch; width: 250px; overflow: hidden; background: #eef0f8; }
-.nobody img { position: absolute; top: 26px; left: 50%; width: auto; max-width: none; height: 430px; transform: translateX(-50%); }
+.nobody > span { display: grid; background: linear-gradient(#dfeaf6 72%, #c3d6ea 0); place-items: end center; }
+.nobody svg { --u: 1.15px; margin-bottom: 26px; }
 .nobody > div { min-width: 0; padding: 28px 36px; }
 .nobody h2 { font-size: 27px; line-height: 1.2; overflow-wrap: anywhere; }
 .nobody p { margin: 8px 0 18px; color: #5a6079; font-size: 16px; }
@@ -65,7 +66,6 @@
   .friends { grid-template-columns: minmax(0, 1fr); }
   .nobody { min-height: 190px; }
   .nobody > span { width: 118px; }
-  .nobody img { top: 20px; height: 330px; }
   .nobody > div { padding: 20px; }
   .nobody h2 { font-size: 22px; }
   .know { padding: 20px 14px 10px 18px; }

@@ -1561,6 +1561,8 @@ model SocialProfile {
   goal          Int       @default(3)
   /// Collected quietly. Only ever shown where they can bring back a streak.
   gems          Int       @default(0)
+  /// What their grade is worked out from (`social/shared/grades.ts`). Only ever grows.
+  xp            Int       @default(0)
   restores      Int       @default(1)
   /// Pieces past the goal, on the way to the next restore.
   extra         Int       @default(0)
@@ -1575,8 +1577,10 @@ model SocialProfile {
   learningSince DateTime?
   seenAt        DateTime?
   learningWith  String?
-  /// How they stand in the group photo: face, outfit, company and place (`social/shared/look.ts`).
+  /// Their creature: shape, colour and what it wears (`social/shared/look.ts`).
   look          Json?
+  /// What /social brought up by itself and how that was taken, so that every device knows (`social/shared/moments/memory.ts`).
+  prompts       Json?
   /// Anyone may follow without asking first.
   open          Boolean   @default(false)
   /// Who sees which part (`social/shared/people.ts`). Missing parts keep their default.
@@ -1605,10 +1609,11 @@ model ActivityDay {
   goal     Int
   done     Boolean @default(false)
   restored Boolean @default(false)
-  /// When they got into the day's group photo, and what they wore in it.
+  /// When their day was done.
   doneAt   DateTime?
   /// Minutes past midnight, on their own clock, when the day was done.
   doneMinute Int?
+  /// No longer written.
   look     Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1625,6 +1630,14 @@ model Friendship {
   requesterId String
   acceptedAt  DateTime?
   createdAt   DateTime  @default(now())
+  /// Partners see each other's days on /social and may nudge each other. Who asked, and since when both agree.
+  partnerById    String?
+  partnerAskedAt DateTime?
+  partnerAt      DateTime?
+  /// Who said no last. The other one is never told.
+  partnerNoId    String?
+  /// What stands on their bracelet; both can change it.
+  word           String?
 
   low  User @relation("FriendLow", fields: [lowId], references: [id], onDelete: Cascade)
   high User @relation("FriendHigh", fields: [highId], references: [id], onDelete: Cascade)
@@ -1657,7 +1670,7 @@ model Nudge {
   @@map("nudges")
 }
 
-/// Something one friend hands to another: LEFT (opens once their day is done), CLAIM (true or nonsense?), OUTFIT (picked for them after a kept promise).
+/// Something one friend hands to another: LEFT (opens once their day is done), CLAIM (true or nonsense?), OUTFIT (no longer written).
 model Parcel {
   id        String    @id @default(cuid())
   kind      String

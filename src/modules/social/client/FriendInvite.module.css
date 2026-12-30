@@ -7,10 +7,10 @@
 .page button:hover { background: #1f2a8f; }
 .page button:disabled { opacity: 0.6; cursor: default; }
 .page button:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 3px; }
-.photo > div { height: 100%; --gap: 1; }
+.stage { --u: 2px; display: flex; align-items: flex-end; justify-content: center; gap: 26px; padding-bottom: 17vh; background: linear-gradient(#dfeaf6 76%, #c3d6ea 0); }
 @media (max-width: 768px) {
   .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50dvh auto; }
-  .photo { order: -1; }
+  .stage { --u: 1.15px; order: -1; padding-bottom: 7vh; }
   .words { justify-content: flex-start; gap: 16px; padding: 26px 22px 36px; }
   .page button { width: 100%; }
 }

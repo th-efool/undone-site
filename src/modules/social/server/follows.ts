@@ -135,7 +135,7 @@ async function announce({ was, now, me, other }: Change, byLink = false) {
   const name = firstName(me);
   const page = `/u/${me.username ?? me.id}`;
   const note = now.tie === was.tie ? null
-    : now.tie === 'friends' ? { type: 'friend', title: `You and ${name} are friends now`, body: 'You’re in each other’s photo from today.', ref: `${SOCIAL_PATH}?to=${me.id}` }
+    : now.tie === 'friends' ? { type: 'friend', title: `You and ${name} are friends now`, body: 'Make them a partner to see each other’s days.', ref: `${SOCIAL_PATH}?to=${me.id}` }
       : now.tie === 'following' ? { type: 'follow', title: `${name} follows you now`, body: 'Have a look, and follow back if you like.', ref: page }
         : now.tie === 'asked' && (byLink || now.followsMe) ? { type: 'follow_request', title: `${name} wants to be friends`, body: byLink ? 'They opened your link. Say yes if you know them.' : 'You follow them already. Say yes and you’re friends.', ref: '/people' }
         : now.tie === 'asked' ? { type: 'follow_request', title: `${name} wants to follow you`, body: 'Say yes, or be friends right away.', ref: '/people' }

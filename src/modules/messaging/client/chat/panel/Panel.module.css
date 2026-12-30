@@ -7,7 +7,8 @@
 .close svg { width: 20px; height: 20px; }
 
 .card { position: relative; flex: none; height: 216px; border-radius: 26px; background: #efe3c4 42% 70% / auto 190%; clip-path: inset(0 round 26px); }
-.card > img { position: absolute; top: 22px; left: 50%; width: auto; max-width: none; height: 430px; transform: translateX(-50%); cursor: grab; -webkit-touch-callout: none; user-select: none; }
+.card[data-creature] { display: grid; background: linear-gradient(#dfeaf6 72%, #c3d6ea 0); place-items: end center; }
+.figure { --u: 1.12px; margin-bottom: 22px; cursor: grab; -webkit-touch-callout: none; user-select: none; }
 .card[data-low] { height: 150px; margin-bottom: 38px; background-position: 50% 100%; background-size: cover; clip-path: none; --face: 104px; --behind: #fbf7f0; }
 .card[data-low] > span { position: absolute; bottom: -38px; left: 50%; border-radius: 50%; transform: translateX(-50%); }
 .card[data-low] > span:has(> img:only-child), .card[data-low] > span:not(:has(img)) { box-shadow: 0 0 0 5px #fbf7f0; }

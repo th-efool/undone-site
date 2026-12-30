@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useToast } from '@/src/client/hooks/useToast';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
-import { pictureOf } from '@/src/modules/social/shared/look';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import type { PeoplePage as Data, PersonRow } from '@/src/modules/social/shared/people';
 import { pageOf, peopleApi } from '@/src/modules/social/shared/people-ui/api';
 import button from '@/src/modules/social/shared/people-ui/Button.module.css';
@@ -175,8 +175,7 @@ const Ghosts = () => <div className={styles.group} aria-hidden="true"><ul>{[0, 1
 function Nobody({ title, children, onShare }: { title: string; children: React.ReactNode; onShare?: () => void }) {
   return (
     <div className={styles.nobody}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-      <span aria-hidden="true"><img src={pictureOf({ face: 'parting', outfit: 'raincoat' }, true)} alt="" /></span>
+      <span aria-hidden="true"><Creature look={{ shape: 'ear', color: 'teal' }} mood="peek" /></span>
       <div><h2>{title}</h2><p>{children}</p>{onShare && <button type="button" className={button.button} onClick={onShare}>Send my link</button>}</div>
     </div>
   );

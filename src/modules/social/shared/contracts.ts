@@ -1,4 +1,4 @@
-import type { Company, Look, Outfit } from './look';
+import type { Company, Look } from './look';
 
 export interface Person {
   id: string;
@@ -44,8 +44,11 @@ export type SocialAction =
   | { action: 'goal'; goal: number }
   /** News the page has said out loud. */
   | { action: 'read'; ids: string[] }
-  | { action: 'dress'; look: Look }
-  | { action: 'treat'; pledgeId: string; outfit: Outfit }
+  | { action: 'look'; look: Look }
+  /** Asks a friend to be my partner, or says yes; `false` takes it back, says no or ends it. */
+  | { action: 'partner'; userId: string; on: boolean }
+  /** What stands on our bracelet. */
+  | { action: 'word'; userId: string; word: string }
   | { action: 'leave'; userId: string; item: Company | null; text: string }
   | { action: 'open'; parcelId: string }
   | { action: 'tease'; userId: string; claim: number }

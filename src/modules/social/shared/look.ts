@@ -1,102 +1,30 @@
-/**
- * How somebody stands in the group photo. Every face goes with every outfit: the pictures are
- * `public/images/friends/people/<face>-<outfit>.webp`, and the same with `-pencil` for a day that is not done yet.
- */
-export const FACES = ['bob', 'glasses', 'bun', 'parting', 'hijab', 'beard', 'afro', 'blonde', 'ginger', 'short'] as const;
-export const OUTFITS = ['coat', 'jumper', 'suit', 'raincoat', 'dress', 'sailor', 'fencer', 'astronaut', 'diver', 'cape'] as const;
-export const COMPANY = ['cat', 'goose', 'dog', 'tortoise', 'telescope', 'trophy', 'gramophone', 'lemon', 'llama'] as const;
-export const PLACES = ['quay', 'egypt', 'sea', 'curtain', 'moon'] as const;
-export type Face = (typeof FACES)[number];
-export type Outfit = (typeof OUTFITS)[number];
-export type Company = (typeof COMPANY)[number];
-export type Place = (typeof PLACES)[number];
-/** Where another photo is taken than the ones named: its own place when it can be. */
-export const placeUnlike = (own: Place, taken: readonly Place[], seed = 0): Place => {
-  if (!taken.includes(own)) return own;
-  const free = PLACES.filter((place) => !taken.includes(place));
-  return free[seed % free.length];
-};
+/** Everybody is a small creature: a shape and a colour, both free. What it wears is earned (`grades.ts`). Nothing is stored but these few words. */
+export const SHAPES = ['round', 'bean', 'box', 'tall', 'hill', 'ear', 'drop'] as const;
+export const COLOURS = { pink: '#e58aa8', coral: '#f0805e', violet: '#9489dc', teal: '#45b5a8', amber: '#f3ad3d', blue: '#5b97da', green: '#86b657' } as const;
+export type Shape = (typeof SHAPES)[number];
+export type Colour = keyof typeof COLOURS;
+export const COLOUR_NAMES = Object.keys(COLOURS) as [Colour, ...Colour[]];
+export const WEARS = ['glasses', 'bobble', 'cap', 'phones', 'scarf', 'straw', 'wreath', 'ribbon', 'daisy', 'crown'] as const;
+export type Wear = (typeof WEARS)[number];
+export const WEAR_NAMES: Readonly<Record<Wear, string>> = { glasses: 'Glasses', bobble: 'Bobble hat', cap: 'Cap', phones: 'Headphones', scarf: 'Scarf', straw: 'Straw hat', wreath: 'Evergreen wreath', ribbon: 'Ribbon', daisy: 'Daisy', crown: 'Paper crown' };
+export interface Look { shape: Shape; color: Colour; wear?: Wear; /** An earlier frame, for whoever has all of them. */ frame?: 1 | 2 | 3 | 4 | 5 | 6 }
 
-export interface Look {
-  face: Face;
-  outfit: Outfit;
-  /** Who or what stands next to them. */
-  company: Company | null;
-  /** Where their own photo is taken. */
-  place: Place;
-}
-
-/** What decides which things somebody owns. */
-export interface Earned {
-  longestStreak: number;
-  friends: number;
-  /** Kinds of moments they ever had. */
-  moments: ReadonlySet<string>;
-  /** What friends gave them. */
-  gifts: ReadonlySet<string>;
-}
-interface Item {
-  name: string;
-  /** How to get it. Without it, everybody has it from the start. */
-  how?: string;
-  has?: (earned: Earned) => boolean;
-}
-const FROM_A_FRIEND = 'From a friend';
-const days = (count: number) => (earned: Earned) => earned.longestStreak >= count;
-const moment = (kind: string) => (earned: Earned) => earned.moments.has(kind);
-
-export const ITEMS: Readonly<Record<Outfit | Company | Place, Item>> = {
-  coat: { name: 'Mustard coat' },
-  jumper: { name: 'Big jumper' },
-  suit: { name: 'Pink suit' },
-  raincoat: { name: 'Raincoat' },
-  dress: { name: 'Navy dress' },
-  sailor: { name: 'Sailor', how: '3 days in a row', has: days(3) },
-  fencer: { name: 'Fencer', how: '7 days in a row', has: days(7) },
-  astronaut: { name: 'Astronaut', how: 'One huge day', has: moment('BIG_DAY') },
-  diver: { name: 'Deep-sea diver', how: FROM_A_FRIEND },
-  cape: { name: 'Opera cape', how: FROM_A_FRIEND },
-
-  cat: { name: 'Cat' },
-  goose: { name: 'Goose', how: 'Add a friend', has: ({ friends }) => friends > 0 },
-  dog: { name: 'Dog', how: 'Keep a promise', has: moment('PLEDGE') },
-  tortoise: { name: 'Tortoise', how: 'Win a streak back', has: moment('WON_BACK') },
-  telescope: { name: 'Telescope', how: '14 days in a row', has: days(14) },
-  trophy: { name: 'Trophy', how: 'Finish a cohort', has: moment('FINISHED') },
-  gramophone: { name: 'Gramophone', how: FROM_A_FRIEND },
-  lemon: { name: 'Lemon tree', how: FROM_A_FRIEND },
-  llama: { name: 'Llama', how: FROM_A_FRIEND },
-
-  quay: { name: 'The canal' },
-  egypt: { name: 'The Nile' },
-  sea: { name: 'Under the sea' },
-  curtain: { name: 'On stage', how: '3 days in a row', has: days(3) },
-  moon: { name: 'The moon', how: '10 days in a row', has: days(10) },
-};
-/** Things only a friend can leave for somebody. */
-export const LEAVABLE = COMPANY.filter((item) => ITEMS[item].how === FROM_A_FRIEND);
-
-export const owns = (item: keyof typeof ITEMS, earned: Earned) => !ITEMS[item].how || earned.gifts.has(item) || !!ITEMS[item].has?.(earned);
-
-const STARTERS = OUTFITS.filter((item) => !ITEMS[item].how);
 const from = (id: string, turn: number) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, turn);
-const known = <T extends string>(list: readonly T[], value: unknown) => list.find((item) => item === value);
-
-/** A saved look, with whatever is missing filled in: before anybody picks one, they already look like somebody. */
+/** What was saved, or what their id makes of them: before anybody picks, they already look like somebody. Looks from before creatures read as nothing. */
 export function readLook(saved: unknown, userId: string): Look {
   const look = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof Look, unknown>>;
+  const wear = WEARS.find((one) => one === look.wear);
+  const frame = ([1, 2, 3, 4, 5, 6] as const).find((one) => one === look.frame);
   return {
-    face: known(FACES, look.face) ?? FACES[from(userId, 7) % FACES.length],
-    outfit: known(OUTFITS, look.outfit) ?? STARTERS[from(userId, 3) % STARTERS.length],
-    company: known(COMPANY, look.company) ?? null,
-    place: known(PLACES, look.place) ?? 'quay',
+    ...(wear && { wear }), ...(frame && { frame }),
+    shape: SHAPES.find((one) => one === look.shape) ?? SHAPES[from(userId, 7) % SHAPES.length],
+    color: COLOUR_NAMES.find((one) => one === look.color) ?? COLOUR_NAMES[from(userId, 3) % COLOUR_NAMES.length],
   };
 }
 
-export const pictureOf = ({ face, outfit }: Pick<Look, 'face' | 'outfit'>, pencil = false) => `/images/friends/people/${face}-${outfit}${pencil ? '-pencil' : ''}.webp`;
-export const thingOf = (item: Company | 'flowers', pencil = false) => `/images/friends/things/${item}${pencil ? '-pencil' : ''}.webp`;
-export const placeOf = (place: Place) => `/images/friends/places/${place}.webp`;
-/** How tall a thing is next to a person. */
-export const TALL: Readonly<Record<Company | 'flowers', number>> = {
-  cat: 0.27, goose: 0.36, dog: 0.4, tortoise: 0.2, telescope: 0.62, trophy: 0.36, gramophone: 0.52, lemon: 0.62, llama: 0.86, flowers: 0.22,
-};
+/** Things friends leave for each other. Only the last three are still given; the others may lie in old cards. */
+export const COMPANY = ['cat', 'goose', 'dog', 'tortoise', 'telescope', 'trophy', 'gramophone', 'lemon', 'llama'] as const;
+export type Company = (typeof COMPANY)[number];
+export const LEAVABLE = ['gramophone', 'lemon', 'llama'] as const satisfies readonly Company[];
+export const THINGS: Readonly<Record<Company, string>> = { cat: 'Cat', goose: 'Goose', dog: 'Dog', tortoise: 'Tortoise', telescope: 'Telescope', trophy: 'Trophy', gramophone: 'Gramophone', lemon: 'Lemon tree', llama: 'Llama' };
+export const thingOf = (item: Company | 'flowers') => `/images/friends/things/${item}.webp`;

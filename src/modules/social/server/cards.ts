@@ -31,7 +31,7 @@ export async function changeBetween(oneId: string, otherId: string, change: Chan
   });
 }
 
-/** What friends left for somebody can be opened now: they are in the photo, or it was left before `before`. */
+/** What friends left for somebody can be opened now: their day is done, or it was left before `before`. */
 export async function readyPresents(userId: string, before?: Date) {
   const waiting = await prisma.parcel.findMany({ where: { toId: userId, kind: 'LEFT', openedAt: null, ...(before && { createdAt: { lt: before } }) }, select: { id: true, fromId: true } });
   for (const { id, fromId } of waiting) await changeBetween(fromId, userId, { card: 'present', id, ready: true });
@@ -43,12 +43,9 @@ export const pledgeTitle = (pledge: { kind: string; minutes: number | null; days
 /** A promise as both see it now. */
 export async function promiseCard(tx: Tx, pledgeId: string): Promise<Extract<SocialCard, { card: 'promise' }>> {
   const pledge = await tx.pledge.findUniqueOrThrow({ where: { id: pledgeId }, include: { members: { orderBy: { userId: 'asc' } }, cohort: { select: { title: true } } } });
-  const kept = pledge.status === 'KEPT';
-  const given = kept ? await tx.parcel.findMany({ where: { kind: 'OUTFIT', key: pledgeId }, select: { fromId: true } }) : [];
   return {
     card: 'promise', id: pledgeId, title: pledgeTitle(pledge, pledge.cohort?.title ?? null), status: pledge.status as 'PROPOSED' | 'ACTIVE' | 'KEPT' | 'ENDED', days: pledge.days, endsAt: pledge.endsAt?.toISOString() ?? null,
     sides: pledge.members.map(({ userId, done, target }) => ({ userId, done, target })),
-    treats: kept ? pledge.members.map(({ userId }) => userId).filter((id) => !given.some(({ fromId }) => fromId === id)) : [],
   };
 }
 export async function refreshPromise(pledgeId: string): Promise<string> {

@@ -1,0 +1,16 @@
+.bar > span { display: block; height: 14px; overflow: hidden; border-radius: 14px; background: #e7e0d2; }
+.bar i { display: block; height: 100%; border-radius: 14px; background: #1f2a8f; }
+.bar p { display: flex; justify-content: space-between; gap: 12px; margin: 8px 2px 0; color: inherit; font-size: 15px; }
+.bar p span { color: #4f567a; }
+.grades { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.grades li { display: flex; align-items: center; gap: 14px; min-height: 84px; box-sizing: border-box; padding: 8px 16px 8px 12px; border-radius: 20px; background: #fff; }
+.grades li[data-now] { --ground: #ffe7b0; background: #ffe7b0; }
+.grades li[data-far] { --ground: #f3eee4; background: #f3eee4; }
+.grades li[data-far] .frame { opacity: 0.62; }
+.frame { --frame: 64px; }
+.words { flex: 1; min-width: 0; }
+.words b, .words small { display: block; }
+.words b { font-size: 16.5px; font-variant-numeric: lining-nums; }
+.words small { color: #4f567a; font-size: 14px; line-height: 1.35; }
+.wear { --u: 0.36px; display: grid; flex: none; padding-top: 14px; place-items: end center; }
+@media (max-width: 480px) { .grades li { gap: 10px; padding-right: 10px; } .wear { --u: 0.3px; } }

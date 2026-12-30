@@ -30,7 +30,7 @@ const useMedia = (query: string) => useSyncExternalStore((change) => { const med
 interface Passing { replyTo: ChatMessage | null; editing: ChatMessage | null; picked: ChatMessage[] | null; searching: boolean }
 const NOTHING: Passing = { replyTo: null, editing: null, picked: null, searching: false };
 
-/** /social: everybody I talk to on the left; on the right today's photo, or the chat that is open. */
+/** /social: everybody I talk to on the left; on the right my partners today, or the chat that is open. */
 export function ChatPage() {
   const page = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);

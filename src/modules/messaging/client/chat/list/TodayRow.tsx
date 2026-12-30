@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { placeOf, pictureOf } from '@/src/modules/social/shared/look';
+import { moodOf, Row } from '@/src/modules/social/shared/creature/Creature';
 import type { Today } from '@/src/modules/social/shared/cards';
 import { todayQuery } from '@/src/modules/social/shared/today/api';
 import { useNews } from '@/src/modules/social/shared/today/useNews';
@@ -11,29 +11,28 @@ import styles from './List.module.css';
 
 /** The one thing about today worth a line. */
 function wordsOf(today: Today): string {
-  const [first] = studyingNow(today);
-  const inPhoto = today.people.filter((person) => person.in);
-  if (first) return `${first.names} ${first.from === first.to && first.names !== 'You' ? 'is' : 'are'} in ${first.room.title}`;
+  const group = studyingNow(today.people).find(({ room }) => room);
+  const up = today.people.filter((person) => person.in);
+  const are = (people: typeof up) => (people.length > 1 || people[0].id === today.me.id ? 'are' : 'is');
+  if (group) return `${together(group.people, today.me.id)} ${are(group.people)} in ${group.room!.title}`;
+  if (today.friends.some(({ state }) => state === 'asking')) return 'Somebody wants to be partners';
   if (today.people.length < 2) return 'There’s room next to you';
-  if (inPhoto.length === today.people.length) return 'Everybody’s in';
-  if (!inPhoto.length) return 'Nobody’s in yet';
-  return inPhoto.length > 2 ? `${inPhoto.length} are in the photo` : `${together(inPhoto, today.me.id)} ${inPhoto.length > 1 || inPhoto[0].id === today.me.id ? 'are' : 'is'} in`;
+  if (up.length === today.people.length) return 'Everybody did today';
+  if (!up.length) return 'Nobody’s up yet';
+  return up.length > 2 ? `${up.length} are up` : `${together(up, today.me.id)} ${are(up)} up`;
 }
 
-/** Always the first row: the group photo of the day. */
+/** Always the first row: me and my partners today. */
 export function TodayRow({ open, onOpen }: { open: boolean; onOpen: () => void }) {
   const { data, dataUpdatedAt } = useQuery(todayQuery);
   useNews(data?.news, dataUpdatedAt);
   const middle = data && [...data.people].sort((a, b) => Number(b.in) - Number(a.in)).slice(0, 3);
   return (
     <a href={`${SOCIAL_PATH}?today=1`} className={styles.row} aria-current={open || undefined} draggable={false} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); onOpen(); }}>
-      <span className={styles.photo} style={{ backgroundImage: `url(${placeOf(data?.place ?? 'quay')})` }} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- small drawings of the site's own */}
-        {middle?.map((person) => <img key={person.id} src={pictureOf(person.look, !person.in)} alt="" />)}
-      </span>
+      <span className={styles.crowd} aria-hidden="true">{middle && <Row people={middle.map((person) => ({ id: person.id, look: person.look, mood: moodOf(person) }))} />}</span>
       <span className={styles.words}>
         <span className={styles.top}><b>Today</b>{data && data.people.length > 1 && !open && <time>{data.people.filter((person) => person.in).length} of {data.people.length}</time>}</span>
-        <span className={styles.under}><span>{data ? wordsOf(data) : 'The group photo'}</span></span>
+        <span className={styles.under}><span>{data ? wordsOf(data) : 'You and your partners'}</span></span>
       </span>
     </a>
   );

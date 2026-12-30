@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('../badges', () => ({ checkBadgesLater: vi.fn() }));
+vi.mock('../closing', () => ({ closeBraceletsLater: vi.fn() }));
 vi.mock('../cards', () => ({ changeBetween: vi.fn(), readyPresents: vi.fn(), refreshPromise: vi.fn() }));
 const mocks = vi.hoisted(() => ({ lock: vi.fn(), gems: vi.fn(), moments: vi.fn() }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: {} }));
@@ -11,7 +12,7 @@ import { countDay, openDay, showUp } from '../days';
 import type { Tx } from '../people';
 
 const tx = {
-  socialProfile: { update: vi.fn() }, activityDay: { findUnique: vi.fn(), upsert: vi.fn() }, parcel: { findFirst: vi.fn() },
+  socialProfile: { update: vi.fn() }, activityDay: { findUnique: vi.fn(), upsert: vi.fn(), count: vi.fn() }, parcel: { findFirst: vi.fn() },
   nudge: { updateManyAndReturn: vi.fn() }, pledgeMember: { findMany: vi.fn(), update: vi.fn() }, pledge: { updateMany: vi.fn() },
 };
 const profile = { userId: 'maya', timezone: 'Asia/Kolkata', goal: 3, streak: 4, longestStreak: 9, lastDoneDay: '2026-12-24', lostStreak: 0, lostDays: 0, lostOn: null, restores: 0, extra: 0, look: null };
@@ -22,6 +23,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.lock.mockResolvedValue(profile);
   tx.activityDay.findUnique.mockResolvedValue(null);
+  tx.activityDay.count.mockResolvedValue(0);
+  tx.socialProfile.update.mockResolvedValue({ xp: 30 });
   tx.nudge.updateManyAndReturn.mockResolvedValue([{ id: 'n', fromId: 'kai' }]);
   tx.pledgeMember.findMany.mockResolvedValue([]);
 });

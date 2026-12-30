@@ -1,18 +1,19 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { carryFrom } from '@/src/client/feel/carry';
-import { useMousePan } from '@/src/client/feel/useMousePan';
 import { LIMITS } from '@/src/modules/social/shared/people';
 import { BADGES, badgeOf } from '@/src/modules/social/shared/badges';
-import { pictureOf } from '@/src/modules/social/shared/look';
+import { Bracelet } from '@/src/modules/social/shared/bracelet/Bracelet';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
+import { readLook } from '@/src/modules/social/shared/look';
 import type { PersonProfile } from '@/src/modules/social/shared/people';
 import { BadgePicture } from '@/src/modules/social/shared/people-ui/BadgePicture';
-import { writeTo } from '@/src/modules/social/shared/people-ui/api';
-import { BigPrint } from '@/src/modules/social/shared/picture/BigPrint';
-import { Picture } from '@/src/modules/social/shared/picture/Picture';
+import { cardQuery, writeTo } from '@/src/modules/social/shared/people-ui/api';
+import { BraceletSheet } from '@/src/modules/social/shared/today/BraceletSheet';
 import styles from './Profile.module.css';
 
 const SHOWN = 5;
@@ -56,9 +57,9 @@ export function frontOrder(shown: string[], pinned: string[], key: string, other
   return front.join() === pinned.join() ? null : front;
 }
 
-const MARKS = { in: 'in the photo', kept: 'a day off, saved', out: 'not in', ahead: 'still to come' } as const;
+const MARKS = { in: 'done', kept: 'a day off, saved', out: 'not done', ahead: 'still to come' } as const;
 
-/** Four weeks of them: in colour when they were in, in pencil when they were not. */
+/** Four weeks of them: awake on the days they did, asleep on the others. */
 export function Weeks({ days: { marks, streak, longest }, look }: { days: NonNullable<PersonProfile['days']>; look: PersonProfile['look'] }) {
   return (
     <section className={styles.block} aria-labelledby="weeks">
@@ -67,10 +68,9 @@ export function Weeks({ days: { marks, streak, longest }, look }: { days: NonNul
         {streak > 1 ? <p><b>{streak}</b> days in a row</p> : longest > 1 && <p>Best so far: <b>{longest}</b> days</p>}
       </header>
       <ol className={styles.weeks}>
-        {marks.map(({ day, mark, look: worn }) => (
+        {marks.map(({ day, mark }) => (
           <li key={day} data-mark={mark} role="img" aria-label={`${dateOf(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${MARKS[mark]}`} title={dateOf(day, { weekday: 'short', day: 'numeric', month: 'short' })}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-            {mark !== 'ahead' && <img src={pictureOf(worn ?? look, mark !== 'in')} alt="" loading="lazy" />}
+            {mark !== 'ahead' && <Creature look={look} mood={mark === 'in' ? 'awake' : 'sleep'} />}
           </li>
         ))}
       </ol>
@@ -91,38 +91,20 @@ export function AskMe({ things, to: id, onEdit }: { things: string[]; to: string
   );
 }
 
-/** What the two of us have done. What we never did is not mentioned. */
-export function Us({ us, name }: { us: NonNullable<PersonProfile['us']>; name: string }) {
-  const lines = ([[us.photos, 'day', 'days', 'in the same photo'], [us.evenings, 'evening', 'evenings', 'side by side'], [us.promises, 'promise', 'promises', 'kept']] as const).filter(([count]) => count > 0);
+/** What the two of us have done, with our bracelet in the middle of it. What we never did is not mentioned. */
+export function Us({ us, person, me, look }: { us: NonNullable<PersonProfile['us']>; person: PersonProfile['person']; me: string; look: PersonProfile['look'] }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery(cardQuery(me));
+  const { bracelet } = us;
+  const mine = data?.look ?? readLook(null, me);
+  const lines = ([[us.days, 'day', 'days', 'you both did'], [us.evenings, 'evening', 'evenings', 'side by side'], [us.promises, 'promise', 'promises', 'kept']] as const).filter(([count]) => count > 0);
   return (
     <section className={`${styles.block} ${styles.us}`} aria-labelledby="us">
-      <h2 id="us">You and {name}</h2>
+      <h2 id="us">You and {person.name}</h2>
+      {bracelet && bracelet.beads.length > 0 && <button type="button" className={styles.bracelet} onClick={() => setOpen(true)} aria-label="Look at your bracelet"><Bracelet beads={bracelet.beads} word={bracelet.word} mine={mine.color} theirs={look.color} size={210} /><span><Creature look={mine} /><Creature look={look} /></span></button>}
       {lines.map(([count, one, more, what]) => <p key={what}><b>{count}</b> {count === 1 ? one : more} {what}</p>)}
-      <small>Friends since {dateOf(us.since, { day: 'numeric', month: 'long', year: 'numeric' })}.{!lines.length && ' The rest is up to you two.'}</small>
-    </section>
-  );
-}
-
-/** The days we were in the picture together. */
-export function Together({ photos, me }: { photos: NonNullable<PersonProfile['photos']>; me: string }) {
-  const [open, setOpen] = useState<(typeof photos)[number] | null>(null);
-  const row = useRef<HTMLUListElement>(null);
-  useMousePan(row);
-  const titleOf = (day: string) => dateOf(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  return (
-    <section className={styles.together} aria-labelledby="together">
-      <h2 id="together">In the same photo</h2>
-      <ul ref={row}>
-        {photos.map((photo) => (
-          <li key={photo.day}>
-            <button type="button" onClick={() => setOpen(photo)}>
-              <Picture place={photo.place} people={photo.people} me={photo.people.findIndex(({ id }) => id === me)} always />
-              <span>{dateOf(photo.day, { weekday: 'long', day: 'numeric', month: 'short' })}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {open && <BigPrint title={titleOf(open.day)} place={open.place} people={open.people} me={me} onClose={() => setOpen(null)} />}
+      <small>Friends since {dateOf(us.since, { day: 'numeric', month: 'long', year: 'numeric' })}{us.partner === 'partner' && ', and partners'}.{!lines.length && ' The rest is up to you two.'}</small>
+      {open && bracelet && <BraceletSheet friend={person} me={{ name: 'You', look: mine, in: true }} them={{ name: person.name, look, in: true }} bracelet={bracelet} onClose={() => setOpen(false)} />}
     </section>
   );
 }

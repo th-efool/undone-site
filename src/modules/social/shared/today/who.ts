@@ -1,12 +1,6 @@
-import type { Today, TodayPerson } from '../cards';
-import type { Look } from '../look';
-import { listOf } from '../photo';
+import type { Today, TodayFriend, TodayPerson } from '../cards';
+import { listOf } from '../stage';
 
-/** Who stands, in pencil, where somebody could still come. */
-export const NOBODY: { id: string; look: Look }[] = [
-  { id: 'free-1', look: { face: 'bun', outfit: 'coat', company: null, place: 'quay' } },
-  { id: 'free-2', look: { face: 'parting', outfit: 'raincoat', company: null, place: 'quay' } },
-];
 type Crowd = Pick<Today, 'people' | 'me'>;
 type Room = NonNullable<TodayPerson['room']>;
 
@@ -14,39 +8,37 @@ export const callMe = (person: { id: string; name: string }, me: string) => (per
 /** "Kai and Nora", "You and Kai", never "Kai and you". */
 export const together = (people: { id: string; name: string }[], me: string) => listOf([...people].sort((a, b) => Number(b.id === me) - Number(a.id === me)).map((person) => callMe(person, me)));
 
-/** People in the same study room who stand next to each other share one label. */
-export function studyingNow({ people, me }: Crowd): { room: Room; from: number; to: number; names: string }[] {
-  const groups: { room: Room; from: number; to: number }[] = [];
-  people.forEach(({ room }, index) => {
-    const last = groups.at(-1);
-    if (!room) return;
-    if (last?.room.slug === room.slug && last.to === index - 1) last.to = index;
-    else groups.push({ room, from: index, to: index });
-  });
-  return groups.map((group) => ({ ...group, names: together(people.slice(group.from, group.to + 1), me.id) }));
-}
-
-export type OneThing =
-  | { kind: 'get-in' | 'dress' | 'nudge' | 'cheer' }
-  | { kind: 'join'; room: Room; many: boolean }
-  /** Nothing to press, only to read. */
-  | { kind: 'said'; text: string }
-  | null;
-
-/** The one thing worth doing about somebody right now. */
-export function oneThing(person: TodayPerson, { people, me }: Crowd): OneThing {
-  if (person.id === me.id) return { kind: person.in ? 'dress' : 'get-in' };
-  const { room } = person;
-  if (room) {
-    const inside = people.filter((one) => one.room?.slug === room.slug);
-    // One button for all of them, under the first; none when I am in there already.
-    return inside.some(({ id }) => id === me.id) || inside[0]?.id !== person.id ? null : { kind: 'join', room, many: inside.length > 1 };
+/** Whoever sits in the same study room sits together, where the first of them stands; everybody else stands alone. */
+export function studyingNow(people: readonly TodayPerson[]): { room: Room | null; people: TodayPerson[] }[] {
+  const groups: { room: Room | null; people: TodayPerson[] }[] = [];
+  for (const one of people) {
+    const with_ = one.room && groups.find(({ room }) => room?.slug === one.room!.slug);
+    if (with_) with_.people.push(one); else groups.push({ room: one.room, people: [one] });
   }
-  if (person.in) return person.cheered ? { kind: 'said', text: 'Flowers sent' } : { kind: 'cheer' };
-  if (person.excuse) return { kind: 'said', text: 'Excused' };
-  if (person.nudged) return { kind: 'said', text: 'Nudged' };
-  return person.lines.length && !me.guest ? { kind: 'nudge' } : null;
+  return groups;
 }
 
-/** The small line under a name. */
-export const lineOf = (person: TodayPerson) => (person.excuse && !person.in && !person.room ? `“${person.excuse}”` : person.line);
+export type Touch =
+  | { kind: 'me' | 'nudge' | 'cheer' }
+  | { kind: 'join'; room: Room }
+  /** Nothing to do now, only something to read. */
+  | { kind: 'said'; text: string };
+
+/** What touching a partner does, whether by a tap or by carrying myself over to them. */
+export function touchOf(person: TodayPerson, { me, people }: Crowd): Touch {
+  const { name } = person;
+  if (person.id === me.id) return { kind: 'me' };
+  if (person.room) return people.find(({ id }) => id === me.id)?.room?.slug === person.room.slug ? { kind: 'said', text: `You’re in ${person.room.title} with ${name}.` } : { kind: 'join', room: person.room };
+  if (me.guest) return { kind: 'said', text: 'You’re looking around as a guest. Make an account to nudge friends.' };
+  if (person.in) return person.cheered ? { kind: 'said', text: `${name} has your high five already.` } : { kind: 'cheer' };
+  if (person.excuse) return { kind: 'said', text: `${name} says: “${person.excuse}”` };
+  if (person.nudged || !person.lines.length) return { kind: 'said', text: `You nudged ${name} today. Once is enough.` };
+  return { kind: 'nudge' };
+}
+export const touchWords = (touch: Touch, name: string) => ({ me: 'Your creature', nudge: `Nudge ${name}`, cheer: `High five ${name}`, join: `Join ${name}`, said: 'Wave' })[touch.kind];
+
+/** What several people can be told at once: the lines all of them share, or for one person every line. Empty: each gets their own first one. */
+export const linesFor = (people: readonly Pick<TodayPerson | TodayFriend, 'lines'>[]) => (people.length ? people[0].lines.filter((line) => people.every(({ lines }) => lines.includes(line))) : []);
+
+/** "2 of 6 are up", "Both of you are up". */
+export const inWords = (count: number, total: number) => (count === total ? (total === 2 ? 'Both of you did today' : `All ${total} did today`) : count === 0 ? 'Nobody’s up yet' : `${count} of ${total} ${count === 1 ? 'is' : 'are'} up`);

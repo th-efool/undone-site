@@ -1,39 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import type { SocialCard, TodayPerson } from '../cards';
 import { answersOf, isCard } from '../cards-ui/answers';
-import { keepTreat } from '../cards-ui/sheets';
 import { socialAttachItems } from '../cards-ui/SocialAttach';
-import type { Look } from '../look';
-import { lineOf, oneThing, studyingNow } from '../today/who';
+import { EMPTY } from '../moments/memory';
+import { inWords, linesFor, studyingNow, touchOf } from '../today/who';
 
-const look: Look = { face: 'bun', outfit: 'coat', company: null, place: 'quay' };
-const person = (id: string, more: Partial<TodayPerson> = {}): TodayPerson => ({ id, name: id, username: id, image: null, look, streak: 0, in: false, inAt: null, here: false, line: 'not yet', excuse: null, nudged: false, cheered: false, lines: ['Hey'], room: null, ...more });
-const me = { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'x', dressed: true, owned: [], own: look, week: [], pickedBy: null, restores: 0, extra: 0, lost: null };
+const person = (id: string, more: Partial<TodayPerson> = {}): TodayPerson => ({ id, name: id, username: id, image: null, look: { shape: 'bean', color: 'teal' }, streak: 0, in: false, inAt: null, here: false, line: 'not up yet', excuse: null, nudged: false, cheered: false, lines: ['Hey'], room: null, away: null, bracelet: null, rank: null, ...more });
+const me = { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'x', dressed: true, week: [], restores: 0, extra: 0, xp: 0, wears: [], memory: EMPTY, lost: null };
 
-describe('the one thing to do about somebody', () => {
+describe('what touching somebody does', () => {
   const today = (people: TodayPerson[], guest = false) => ({ people, me: { ...me, guest } });
-  const kind = (one: TodayPerson, all = today([one])) => oneThing(one, all)?.kind;
+  const kind = (one: TodayPerson, all = today([one])) => touchOf(one, all).kind;
   it('fits what they are doing', () => {
-    expect(kind(person('me'))).toBe('get-in');
-    expect(kind(person('me', { in: true }))).toBe('dress');
+    expect(kind(person('me'))).toBe('me');
     expect(kind(person('lena'))).toBe('nudge');
-    expect(kind(person('lena', { in: true }))).toBe('cheer');
-    expect(oneThing(person('lena', { in: true, cheered: true }), today([]))).toEqual({ kind: 'said', text: 'Flowers sent' });
-    expect(oneThing(person('lena', { excuse: 'I’m on a train' }), today([]))).toEqual({ kind: 'said', text: 'Excused' });
+    expect(kind(person('lena', { in: true, lines: [] }))).toBe('cheer');
+    for (const over of [{ in: true, cheered: true }, { excuse: 'I’m on a train' }, { nudged: true }, { lines: [] }]) expect(kind(person('lena', over))).toBe('said');
+    expect(kind(person('lena'), today([], true))).toBe('said');
   });
-  it('offers one way in for everybody in the same room, and none when I sit there too', () => {
+  it('goes to whoever studies, unless I sit there already', () => {
     const room = { slug: 'harbour', title: 'The Harbour' };
-    const both = [person('kai', { room, line: 'studying in The Harbour' }), person('nora', { room })];
-    expect(oneThing(both[0], today(both))).toEqual({ kind: 'join', room, many: true });
-    expect(oneThing(both[1], today(both))).toBeNull();
-    expect(oneThing(both[0], today([...both, person('me', { room })]))).toBeNull();
-    expect(studyingNow(today([person('lena'), ...both]))).toEqual([{ room, from: 1, to: 2, names: 'kai and nora' }]);
-    expect(lineOf(both[0])).toBe('studying in The Harbour');
+    const both = [person('kai', { room }), person('nora', { room })];
+    expect(touchOf(both[1], today(both))).toEqual({ kind: 'join', room });
+    expect(kind(both[1], today([person('me', { room }), ...both]))).toBe('said');
+    expect(studyingNow([person('me'), both[0], person('lena'), both[1]]).map((group) => [group.room?.slug, group.people.map(({ id }) => id)])).toEqual([[undefined, ['me']], ['harbour', ['kai', 'nora']], [undefined, ['lena']]]);
+  });
+  it('says one line to several only when it fits all of them', () => {
+    expect(linesFor([person('a', { lines: ['x', 'y'] }), person('b', { lines: ['y', 'z'] })])).toEqual(['y']);
+    expect(linesFor([person('a', { lines: ['x'] }), person('b', { lines: ['z'] })])).toEqual([]);
+    expect([inWords(0, 3), inWords(1, 3), inWords(2, 2), inWords(3, 3)]).toEqual(['Nobody’s up yet', '1 of 3 is up', 'Both of you did today', 'All 3 did today']);
   });
 });
 
 describe('what a card asks of whom', () => {
-  const asks = (card: SocialCard, mine: boolean) => answersOf(card, { mine, meId: 'me' });
+  const asks = (card: SocialCard, mine: boolean) => answersOf(card, { mine });
   it('asks only the one it was sent to', () => {
     const nudge = { card: 'nudge', id: 'n', line: 'Hey', answer: null, came: false } as const;
     expect(asks(nudge, false)).toEqual(['coming', 'excuse']);
@@ -50,12 +50,11 @@ describe('what a card asks of whom', () => {
     expect(asks({ card: 'cheer', id: 'c', line: 'Bravo' }, false)).toEqual([]);
   });
   it('goes through a promise', () => {
-    const promise = { card: 'promise', id: 'p', title: '15 minutes a day', status: 'PROPOSED', days: 7, endsAt: null, sides: [], treats: [] } as const;
-    expect(asks({ ...promise, sides: [], treats: [] }, false)).toEqual(['accept', 'not-now']);
-    expect(asks({ ...promise, sides: [], treats: [] }, true)).toEqual(['take-back']);
-    expect(asks({ ...promise, sides: [], treats: [], status: 'ACTIVE' }, false)).toEqual([]);
-    expect(asks({ ...promise, sides: [], treats: ['me'], status: 'KEPT' }, true)).toEqual(['dress']);
-    expect(asks({ ...promise, sides: [], treats: ['lena'], status: 'KEPT' }, true)).toEqual([]);
+    const promise = { card: 'promise', id: 'p', title: '15 minutes a day', status: 'PROPOSED', days: 7, endsAt: null, sides: [] } as const;
+    expect(asks({ ...promise, sides: [] }, false)).toEqual(['accept', 'not-now']);
+    expect(asks({ ...promise, sides: [] }, true)).toEqual(['take-back']);
+    expect(asks({ ...promise, sides: [], status: 'ACTIVE' }, false)).toEqual([]);
+    expect(asks({ ...promise, sides: [], status: 'KEPT' }, true)).toEqual([]);
   });
   it('draws nothing it does not know', () => {
     expect([null, undefined, 'nudge', {}, { card: 'something-new' }].some(isCard)).toBe(false);
@@ -76,11 +75,5 @@ describe('what the plus of a chat offers', () => {
     expect(labels({ ...chat, kind: 'SAVED', person: null })).toEqual([]);
     expect(labels({ ...chat, kind: 'COHORT', person: null })).toEqual([]);
     expect(labels({ ...chat, canWrite: false })).toEqual([]);
-  });
-  it('lets me dress them while a kept promise says so', () => {
-    keepTreat('lena', 'p', true);
-    expect(labels(chat)).toContain('Dress them');
-    keepTreat('lena', 'p', false);
-    expect(labels(chat)).not.toContain('Dress them');
   });
 });
