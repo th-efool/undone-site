@@ -56,6 +56,7 @@ describe('Home', () => {
     show({ activeCohorts: [cohort(1, { learned: learned(6, 'Rolling downhill'), lessonsDone: 2, lessonsTotal: 1000 }), cohort(2)] });
     expect(tower('Cohort 1').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Rolling downhill')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Cohort 1/ }).textContent).toMatch(/^Cohort 16 min, /);
     expect(screen.queryByText(/1000|MIT|lessons/)).toBeNull();
     fireEvent.click(tower('Cohort 2'));
     expect(tower('Cohort 2').getAttribute('aria-pressed')).toBe('true');
@@ -73,7 +74,7 @@ describe('Home', () => {
 
   it('keeps the rest one click away, with a search', () => {
     show({ activeCohorts: Array.from({ length: 12 }, (_, i) => cohort(i + 1)) });
-    expect(towers()).toHaveLength(6);
+    expect(towers()).toHaveLength(5);
     fireEvent.click(screen.getByRole('button', { name: 'All 12 cohorts' }));
     const list = within(screen.getByRole('dialog', { name: 'Your cohorts' }));
     expect(list.getAllByRole('link')).toHaveLength(12);

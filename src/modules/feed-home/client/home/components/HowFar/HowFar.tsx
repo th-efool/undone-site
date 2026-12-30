@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Flag, Play, SlidersHorizontal } from 'lucide-react';
+import { Flag, Play, Plus, SlidersHorizontal } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { getCohortHref } from '@/src/client/navigation/cohortLinks';
@@ -12,8 +12,8 @@ import { myCardQuery } from '@/src/modules/social/shared/today/api';
 import type { ActiveCohort, CompletedCourse } from '../../models';
 import { CohortList } from './CohortList';
 import { CohortSettings, type CohortFeedSettings } from './CohortSettings';
-import { heightOf, Tower } from './Tower';
-import { idOf, isPausedNow, pausedLabel, whenLearned } from './words';
+import { Cover, heightOf, HUES, huesOf, Tower } from './Tower';
+import { idOf, isPausedNow, pausedLabel, shortly, timeOf, whenLearned } from './words';
 import styles from './HowFar.module.css';
 
 export interface HowFarProps {
@@ -45,8 +45,10 @@ export function HowFar({ items, finished = [], runs, phone, pending, onPause, on
   // What they have built comes before what is still waiting for its first block.
   const built = ({ cohort, state }: Standing) => state === 'finished' || !!cohort.learned?.pieces;
   const all = [...everything.filter(built), ...everything.filter((one) => !built(one))];
-  const room = phone ? 4 : 7;
+  const room = phone ? 8 : 6;
   const shown = all.length > room ? all.slice(0, room - 1) : all;
+
+  const hues = huesOf(shown.map(({ id }) => id));
 
   const [chosen, setChosen] = useState<string | null>(null);
   const on = shown.find(({ id }) => id === chosen) ?? shown[0];
@@ -66,51 +68,53 @@ export function HowFar({ items, finished = [], runs, phone, pending, onPause, on
     <section aria-labelledby="how-far">
       <h2 id="how-far" className={styles.heading}>How far you’ve come</h2>
       <div className={styles.stage} data-phone={phone || undefined}>
-        {/* As high as the tallest one with somebody on it, so that nothing moves when they jump. */}
-        <ul className={styles.ground} data-few={shown.length < 4 || undefined} data-empty={all.length === 0 || undefined} style={{ '--tallest': Math.max(30, ...shown.map(({ cohort }) => heightOf(cohort.learned?.pieces ?? 0))) } as React.CSSProperties}>
+        {/* The sky is as high as the tallest one with somebody on it, so that nothing moves when they jump. */}
+        <ul className={styles.ground} style={{ '--count': shown.length, '--tallest': Math.max(30, ...shown.map(({ cohort }) => heightOf(cohort.learned?.pieces ?? 0))) } as React.CSSProperties}>
           {shown.map(({ id, cohort, state }, index) => {
             const mine = id === on?.id;
             const count = cohort.learned?.pieces ?? 0;
             const says = saysOf(cohort, state);
             // Without this it reads as what comes next.
             const last = state === 'going' && cohort.learned?.recent[0] ? whenLearned(cohort.learned.recent[0].at) : '';
+            const [deep, middle] = HUES[hues[index]];
             return (
-              <li key={id} data-side={shown.length < (phone ? 3 : 4) ? undefined : index === 0 ? 'start' : index === shown.length - 1 && all.length === shown.length ? 'end' : undefined}>
-                <div className={styles.place}>
-                  <button type="button" className={styles.tower} aria-pressed={mine} aria-label={`${cohort.title}. ${count} ${count === 1 ? 'piece' : 'pieces'}. ${last ? `${last}: ` : ''}${says}`} onClick={() => setChosen(id)}>
-                    {mine && <span className={styles.me}>
-                      <span className={styles.says}>{last && <small>{last}</small>}{says}</span>
-                      {look && <span ref={me} className={styles.body}><Creature look={look} mood={state === 'paused' ? 'sleep' : state === 'finished' || count > 0 ? 'happy' : 'awake'} /></span>}
-                    </span>}
-                    {state === 'finished' && <Flag className={styles.flag} aria-hidden="true" />}
-                    {state === 'paused' && !mine && <i className={styles.zzz} aria-hidden="true">z<b>z</b></i>}
-                    <Tower id={id} cover={cohort.thumbnail} pieces={count} asleep={state === 'paused'} />
-                  </button>
+              <li key={id} data-mine={mine || undefined} data-asleep={state === 'paused' || undefined} style={{ '--deep': deep, '--middle': middle } as React.CSSProperties}
+                data-side={index === 0 ? 'start' : index === shown.length - 1 && all.length === shown.length ? 'end' : undefined}>
+                <button type="button" className={styles.tower} aria-pressed={mine} aria-label={`${cohort.title}. ${count} ${count === 1 ? 'piece' : 'pieces'}. ${last ? `${last}: ` : ''}${says}`} onClick={() => setChosen(id)}>
+                  {mine && <span className={styles.me}>
+                    <span className={styles.says}>{last && <small>{last}</small>}{says}</span>
+                    {look && <span ref={me} className={styles.body}><Creature look={look} mood={state === 'paused' ? 'sleep' : state === 'finished' || count > 0 ? 'happy' : 'awake'} /></span>}
+                  </span>}
+                  {state === 'finished' && <Flag className={styles.flag} aria-hidden="true" />}
+                  {state === 'paused' && !mine && <i className={styles.zzz} aria-hidden="true">z<b>z</b></i>}
+                  <Tower id={id} pieces={count} />
+                </button>
+                <div className={styles.card}>
+                  <Link className={styles.open} href={getCohortHref(id)} title={cohort.title}>
+                    <Cover src={cohort.thumbnail} />
+                    {state !== 'going' && <small className={styles.tag}>{state === 'paused' ? 'Paused' : 'Finished'}</small>}
+                    <span className={styles.words}>
+                      <b>{cohort.title}</b>
+                      <small>{count ? [timeOf(cohort.learned!.seconds), last && shortly(cohort.learned!.recent[0].at)].filter(Boolean).join(', ') : 'Not started yet'}</small>
+                    </span>
+                  </Link>
                   {state === 'paused' ? (
                     <button type="button" className={styles.badge} data-go="" aria-label={`Go on with ${cohort.title}`} title="Go on" disabled={pending} onClick={() => void goOn(id)}><Play aria-hidden="true" /></button>
                   ) : state === 'going' && (
                     <button type="button" className={styles.badge} data-quiet={!mine || undefined} aria-label={`Settings for ${cohort.title}`} title="Settings" onClick={() => setSettingsFor(id)}><SlidersHorizontal aria-hidden="true" /></button>
                   )}
                 </div>
-                <Link className={styles.name} href={getCohortHref(id)} title={cohort.title}>
-                  <b>{count > 0 ? <>{count.toLocaleString('en-GB')} <small>{count === 1 ? 'piece' : 'pieces'}</small></> : 'New'}</b>
-                  <span>{cohort.title}</span>
-                </Link>
               </li>
             );
           })}
-          {all.length > shown.length && (
-            <li>
-              <button type="button" className={styles.rest} onClick={() => setListOpen(true)} aria-label={`All ${all.length} cohorts`}>+{all.length - shown.length}</button>
-              <span className={styles.name} aria-hidden="true"><b> </b><span>All of them</span></span>
+          {all.length > shown.length ? (
+            <li data-rest="">
+              <button type="button" className={styles.rest} onClick={() => setListOpen(true)} aria-label={`All ${all.length} cohorts`}><b>+{all.length - shown.length}</b>See all</button>
             </li>
-          )}
-          {all.length === 0 && (
-            <li>
-              <div className={styles.place}>
-                <span className={styles.me} data-ground=""><span className={styles.says}>What shall we build?</span>{look && <span className={styles.body}><Creature look={look} /></span>}</span>
-              </div>
-              <Link className={styles.find} href="/explore">Discover cohorts</Link>
+          ) : shown.length < 4 && (
+            <li data-rest="find" data-side={all.length === 0 ? 'start' : undefined}>
+              {all.length === 0 && <span className={styles.me}><span className={styles.says}>What shall we build?</span>{look && <span className={styles.body}><Creature look={look} /></span>}</span>}
+              <Link className={styles.rest} href="/explore"><b><Plus aria-hidden="true" /></b>Discover cohorts</Link>
             </li>
           )}
         </ul>

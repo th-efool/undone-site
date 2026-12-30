@@ -213,48 +213,48 @@
 /* ==========================================================================
    Light variant: the card on Home
    ========================================================================== */
-.lightVariant.panel { position: relative; box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 22px; background: #fff; color: #08143d; box-shadow: 0 10px 30px rgba(8, 20, 61, 0.06); }
+.lightVariant.panel { position: relative; box-sizing: border-box; min-width: 0; padding: 22px; border-radius: 22px; background: #fff; color: #241326; }
 .lightVariant .header { align-items: flex-start; margin-bottom: 12px; }
-.lightVariant .header h2 { color: inherit; font-family: var(--font-playfair-display), serif; font-size: 25px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+.lightVariant .header h2 { color: inherit; font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
 .lightVariant .monthNavButtons { gap: 2px; margin: -2px -8px 0 0; }
-.lightVariant .navBtn { width: 32px; height: 32px; border-radius: 50%; color: #4a5270; }
-.lightVariant .navBtn:hover { background: #f1f2fb; color: #1f2a8f; }
+.lightVariant .navBtn { width: 32px; height: 32px; border-radius: 50%; color: #4d3f50; }
+.lightVariant .navBtn:hover { background: #efebef; color: #17646b; }
 .lightVariant .navBtn svg { width: 18px; height: 18px; }
 
-.lightVariant .providerSelector { gap: 4px; min-height: 26px; padding: 0; border: 0; background: transparent; color: #5a6079; font-family: inherit; font-size: 12.5px; font-weight: 600; }
-.lightVariant .providerSelector:hover { background: transparent; color: #1f2a8f; }
+.lightVariant .providerSelector { gap: 4px; min-height: 26px; padding: 0; border: 0; background: transparent; color: #5b4c5e; font-family: inherit; font-size: 12.5px; font-weight: 600; }
+.lightVariant .providerSelector:hover { background: transparent; color: #17646b; }
 .lightVariant .providerSelector > svg:first-child { display: none; }
 .lightVariant .providerDropdown { right: auto; left: 0; width: 240px; }
 
-.lightVariant .weekHeader { color: #5a6079; font-size: 12px; }
+.lightVariant .weekHeader { color: #5b4c5e; font-size: 12px; }
 .lightVariant .grid { justify-items: center; }
-.lightVariant .dayCell { width: 34px; height: 34px; border-radius: 50%; color: #08143d; font-size: 14px; }
-.lightVariant .dayCell:hover { background: #f1f2fb; }
-.lightVariant .outsideDay { color: #b9bdca !important; opacity: 1; }
+.lightVariant .dayCell { width: 34px; height: 34px; border-radius: 10px; color: #241326; font-size: 14px; }
+.lightVariant .dayCell:hover { background: #efebef; }
+.lightVariant .outsideDay { color: #b3a9b5 !important; opacity: 1; }
 .lightVariant .hasEvent { font-weight: 700; }
-.lightVariant .selectedDay { background: #e4e7fa; color: #1f2a8f; }
-.lightVariant .today, .lightVariant .today:hover { background: #1f2a8f; color: #fff; }
-.lightVariant .eventDot, .lightVariant .todayEventDot { bottom: 3px; width: 5px; height: 5px; background: #ffb31a; }
-.lightVariant .tooltip { background: #08143d; }
+.lightVariant .selectedDay { background: #d9eeec; color: #17646b; }
+.lightVariant .today, .lightVariant .today:hover { background: #17646b; color: #fff; }
+.lightVariant .eventDot, .lightVariant .todayEventDot { bottom: 3px; width: 5px; height: 5px; background: #f2a02e; }
+.lightVariant .tooltip { background: #241326; }
 
 .lightVariant .upNext { margin-top: 12px; padding-top: 0; border-top: 0; }
-.lightVariant .timeline { margin-bottom: 10px; padding: 14px 12px 2px; border-radius: 14px; background: #f7f7fc; }
+.lightVariant .timeline { margin-bottom: 10px; padding: 14px 12px 2px; border-radius: 14px; background: #f5f2f5; }
 .lightVariant .timelineItem { gap: 10px; min-height: 44px; }
-.lightVariant .startTime, .lightVariant .secondaryTitle { color: #08143d; }
-.lightVariant .endTime, .lightVariant .heroDate, .lightVariant .secondarySub { color: #5a6079; }
-.lightVariant .dot { box-shadow: 0 0 0 3px #f7f7fc; }
-.lightVariant .line { background: #dfe1ee; }
+.lightVariant .startTime, .lightVariant .secondaryTitle { color: #241326; }
+.lightVariant .endTime, .lightVariant .heroDate, .lightVariant .secondarySub { color: #5b4c5e; }
+.lightVariant .dot { box-shadow: 0 0 0 3px #f5f2f5; }
+.lightVariant .line { background: #e0dae1; }
 .lightVariant .eventContent { padding-bottom: 12px; }
-.lightVariant .kebabBtn { color: #4a5270; }
+.lightVariant .kebabBtn { color: #4d3f50; }
 
 .dayRow { display: flex; align-items: center; gap: 6px; }
-.dayRow p { flex: 1; min-width: 0; margin: 0; color: #5a6079; font-size: 13.5px; line-height: 1.35; }
-.dayRow button { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 36px; padding: 0 11px; border: 0; border-radius: 10px; background: #f1f2fb; color: #1f2a8f; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.dayRow button:hover:not(:disabled) { background: #e4e7fa; }
+.dayRow p { flex: 1; min-width: 0; margin: 0; color: #5b4c5e; font-size: 13.5px; line-height: 1.35; }
+.dayRow button { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 36px; padding: 0 11px; border: 0; border-radius: 10px; background: #efebef; color: #17646b; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dayRow button:hover:not(:disabled) { background: #d9eeec; }
 .dayRow button:disabled { cursor: default; opacity: 0.5; }
-.dayRow input { flex: 1; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 11px; border: 1.5px solid #d8dbec; border-radius: 10px; outline: none; background: #fff; color: #08143d; font: inherit; font-size: 13.5px; }
-.dayRow input:focus { border-color: #1f2a8f; }
-.lightVariant button:focus-visible, .lightVariant .dayCell:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 2px; }
+.dayRow input { flex: 1; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 11px; border: 1.5px solid #d9d2da; border-radius: 10px; outline: none; background: #fff; color: #241326; font: inherit; font-size: 13.5px; }
+.dayRow input:focus { border-color: #17646b; }
+.lightVariant button:focus-visible, .lightVariant .dayCell:focus-visible { outline: 2px solid #17646b; outline-offset: 2px; }
 
 @media (max-width: 768px) {
   .lightVariant .navBtn { width: 44px; height: 44px; }

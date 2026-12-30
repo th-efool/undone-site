@@ -12,6 +12,15 @@ export function whenLearned(at: string, now = new Date()) {
   return `Learned on ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })}`;
 }
 
+/** The same in one word: today, Sun, 12 Dec. */
+export const shortly = (at: string, now = new Date()) =>
+  whenLearned(at, now).replace(/^Learned (on )?/, '').replace(/([A-Z][a-z]{2})[a-z]+/, '$1');
+
+export function timeOf(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60)), hours = Math.floor(minutes / 60);
+  return hours ? `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes} min`;
+}
+
 export function pausedLabel(until?: string) {
   const date = until ? new Date(until) : null;
   if (!date || !(date > new Date())) return 'Paused until you go on';

@@ -26,7 +26,7 @@ export function HomeStudyRooms() {
 
   return (
     <section className={styles.card} aria-labelledby="study-rooms">
-      <Image src="/images/studyrooms/scenes/lake-lodge.webp" alt="" fill sizes="(max-width: 768px) 100vw, 336px" className={styles.scene} />
+      <Image src="/images/studyrooms/scenes/lake-day.webp" alt="" width={672} height={378} sizes="(max-width: 768px) 100vw, 336px" className={styles.scene} />
       <div className={styles.text}>
         <h2 id="study-rooms">Study rooms</h2>
         <ul>

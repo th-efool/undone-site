@@ -36,12 +36,12 @@ describe('Home on a phone', () => {
     expect(document.querySelector('a[href*="play?cohort"]')).toBeNull();
   });
 
-  it('shows four at most and keeps the rest in a sheet', () => {
-    show(Array.from({ length: 5 }, (_, index) => cohort(index + 1)));
-    expect(screen.queryByText('Cohort 4')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'All 5 cohorts' }));
+  it('shows eight at most and keeps the rest in a sheet', () => {
+    show(Array.from({ length: 9 }, (_, index) => cohort(index + 1)));
+    expect(screen.queryByText('Cohort 8')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All 9 cohorts' }));
     const sheet = screen.getByRole('dialog', { name: 'Your cohorts' });
-    expect(within(sheet).getByText('Cohort 5')).toBeTruthy();
+    expect(within(sheet).getByText('Cohort 9')).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

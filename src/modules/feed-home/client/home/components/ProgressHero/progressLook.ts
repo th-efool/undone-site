@@ -17,18 +17,18 @@ export interface Scene {
   rising?: { signs: string[]; from: [x: number, y: number] };
 }
 
-const [NAVY, BLUE, YELLOW, RED, GREEN] = ['#08143d', '#1f2a8f', '#ffd477', '#b93822', '#2a5a41'];
+const [NAVY, BLUE, YELLOW, RED, GREEN] = ['#241326', '#23527a', '#fbdda6', '#a92a1c', '#17646b'];
 const SMOKE = ['', '', ''];
 
 export const SCENES: Record<SceneId, Scene> = {
   balloon: { art: 'o-balloon', size: [218, 341], height: 122, sky: YELLOW, ground: BLUE, onGround: '#fff' },
-  train: { art: 't-loco', size: [452, 194], height: 58, sky: '#cbe3f1', ground: GREEN, onGround: '#fff', rising: { signs: SMOKE, from: [77, 4] } },
+  train: { art: 't-loco', size: [452, 194], height: 58, sky: '#c6dfef', ground: GREEN, onGround: '#fff', rising: { signs: SMOKE, from: [77, 4] } },
   lighthouse: { art: 'l-lighthouse', size: [267, 409], height: 138, sky: BLUE, ground: NAVY, onGround: '#fff', night: true },
-  fox: { art: 'o-fox', size: [270, 233], height: 76, sky: '#fbcba8', ground: GREEN, onGround: '#fff', rising: { signs: ['z', 'z', 'z'], from: [62, 10] } },
+  fox: { art: 'o-fox', size: [270, 233], height: 76, sky: '#f7c3b5', ground: GREEN, onGround: '#fff', rising: { signs: ['z', 'z', 'z'], from: [62, 10] } },
   rocket: { art: 'l-rocket', size: [249, 410], height: 134, sky: NAVY, ground: RED, onGround: '#fff', night: true, rising: { signs: SMOKE, from: [50, 88] } },
-  guitar: { art: 'l-guitar', size: [265, 396], height: 128, sky: '#cfe3c8', ground: RED, onGround: '#fff', rising: { signs: ['♪', '♫', '♪'], from: [58, 30] } },
+  guitar: { art: 'l-guitar', size: [265, 396], height: 128, sky: '#b5deda', ground: RED, onGround: '#fff', rising: { signs: ['♪', '♫', '♪'], from: [58, 30] } },
   telescope: { art: 'o-telescope', size: [264, 297], height: 108, sky: '#12393f', ground: YELLOW, onGround: NAVY, night: true },
-  robot: { art: 'l-robot', size: [262, 440], height: 128, sky: '#f6b09c', ground: NAVY, onGround: '#fff' },
+  robot: { art: 'l-robot', size: [262, 440], height: 128, sky: '#f7c3b5', ground: NAVY, onGround: '#fff' },
   podium: { art: 'l-podium', size: [455, 420], height: 116, sky: YELLOW, ground: GREEN, onGround: '#fff' },
 };
 
