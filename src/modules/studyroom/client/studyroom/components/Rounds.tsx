@@ -102,16 +102,14 @@ export function Rounds({ rooms, now }: { rooms: OpenRoomNow[]; now: number }) {
           const view = here ? getBackground(sceneNow(room.place, new Date(now).getHours())) : null;
           return (
             <Link key={room.slug} href={`/studyroom/${room.slug}`} prefetch={false} className={styles.lane} data-place={room.place} data-phase={round.phase} data-testid={`open-room-${room.slug}`}>
-              <span className={styles.name}>
+              <span className={styles.name} data-tone={view?.tone} style={view ? { '--sky': view.gradient } as React.CSSProperties : undefined} data-testid={`room-view-${room.slug}`}>
+                {view?.image && <Image src={view.image} alt="" fill sizes="300px" />}
                 <strong>{room.title}<ArrowRight size={17} strokeWidth={2.5} aria-hidden="true" /></strong>
                 <span suppressHydrationWarning>{round.phase === 'focus' ? `Break in ${left} min` : `Starts again in ${left} min`}</span>
                 <small>{room.focusMinutes} min on, {room.breakMinutes} off</small>
               </span>
               <span className={styles.people}>
                 {inside > 0 && <><span aria-hidden="true">{people!.faces.slice(0, 3).map((one) => <ParticipantAvatar key={one.id} name={one.name} src={one.image} size={36} />)}</span><em>{inside} here</em></>}
-              </span>
-              <span className={styles.room} data-testid={`room-view-${room.slug}`}>
-                {view?.image && <Image src={view.image} alt="" fill sizes="(max-width: 768px) 96px, 210px" />}
               </span>
               <span className={styles.track}>
                 <span data-slides aria-hidden="true">

@@ -13,7 +13,7 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-30: `/studyroom` shows the always-open rooms as rows with their view, people and time running into them (`components/Rounds`); the islands and their pictures are gone. Every list, tab and filter stayed.
+- 2026-12-30: `/studyroom` shows the always-open rooms as rows: the name on its view, the people, the time ahead (`components/Rounds`); the islands and their pictures are gone. Every list, tab and filter stayed.
 - 2026-12-30: Study room looks like the notes board: coloured tiles that join, ten drawn scenes that follow the time of day, a row of people with their tasks over the dock, messages as bubbles, own time by carrying your face off, dims when idle. Nothing removed.
 - 2026-12-28: `packages/canvas` (`@undone/canvas`, MIT): framework-free canvas engine (typed objects, invertible ops, undo, spatial index, validation, Excalidraw import) to replace Excalidraw. Not used by the app yet; plan `plans/notes-sync/2026-12-28-undone-canvas-handoff.md`.
 - 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
