@@ -95,7 +95,7 @@ export interface LeaveRoomParams {
 }
 
 export const LEASE_DURATION_MS = 90 * 1000; // 90 seconds
-/** Ten minutes in a room put somebody in today's photo. */
+/** Ten minutes in a room make somebody's day count. */
 const SITTING_COUNTS_MS = 10 * 60 * 1000;
 export const LEASE_RENEWAL_INTERVAL_MS = 30 * 1000; // 30 seconds
 

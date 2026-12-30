@@ -4,7 +4,6 @@ import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { sendPush } from '@/src/server/infrastructure/push/webPush';
 import type { Person } from '@/src/modules/social/shared/contracts';
-import { readLook, type Look } from '@/src/modules/social/shared/look';
 import { isTimeZone } from '@/src/modules/social/shared/rules';
 
 export type Tx = Prisma.TransactionClient;
@@ -49,9 +48,6 @@ export function lockProfile(tx: Tx, userId: string, timeZone?: string) {
   });
 }
 
-/** What somebody wears on a day: their own choice, unless a friend picked for that day. */
-export const wornBy = (userId: string, saved: unknown, picked?: string | null): Look => readLook(picked ? { ...readLook(saved, userId), outfit: picked } : saved, userId);
-
 /** Books gems once per (reason, ref) and returns how many were new. */
 export async function addGems(tx: Tx, userId: string, entries: { reason: string; ref: string; amount: number }[]): Promise<number> {
   if (!entries.length) return 0;
@@ -71,7 +67,7 @@ export const addMoments = async (tx: Tx, userId: string, moments: Moment[]): Pro
     : [];
 
 /** What a note asked for was answered or taken back, so it has nothing left to say. */
-export const settled = (userId: string, actorId: string, type: 'follow_request' | 'pledge' | 'left' | 'claim' | 'nudge') =>
+export const settled = (userId: string, actorId: string, type: 'follow_request' | 'pledge' | 'left' | 'claim' | 'nudge' | 'partner_ask') =>
   prisma.notification.updateMany({ where: { userId, actorId, type, isRead: false }, data: { isRead: true, readAt: new Date() } });
 
 /** A note on their page, and a push when they allowed it. Never fails the action that caused it. */

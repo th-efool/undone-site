@@ -15,7 +15,7 @@ const GOAL = 3;
 type Evening = { streak: number; last: number | null; pieces: number; now?: number; gems?: number; restores?: number; extra?: number };
 
 const EVENINGS: Record<string, Evening> = {
-  // The guest is in today's photo already; Tom is the one still missing from his.
+  // The guest did today already; Tom has not.
   guest: { streak: 6, last: 0, pieces: 4, gems: 95, restores: 1, extra: 3 },
   tom: { streak: 6, last: 1, pieces: 1, gems: 135, restores: 1, extra: 2 },
   maya: { streak: 23, last: 0, pieces: 12, now: 12, gems: 210, restores: 2 },
@@ -26,22 +26,19 @@ const EVENINGS: Record<string, Evening> = {
   ines: { streak: 2, last: 0, pieces: 3 },
   sam: { streak: 0, last: null, pieces: 0 },
 };
-/** How everybody stands in the photo. */
+/** Everybody's creature. */
 const LOOKS: Record<string, Look> = {
-  guest: { face: 'glasses', outfit: 'astronaut', company: 'cat', place: 'quay' },
-  tom: { face: 'short', outfit: 'raincoat', company: null, place: 'egypt' },
-  maya: { face: 'afro', outfit: 'cape', company: null, place: 'moon' },
-  arjun: { face: 'beard', outfit: 'diver', company: null, place: 'sea' },
-  lena: { face: 'blonde', outfit: 'coat', company: null, place: 'curtain' },
-  nora: { face: 'bun', outfit: 'sailor', company: 'dog', place: 'quay' },
-  kai: { face: 'parting', outfit: 'suit', company: 'goose', place: 'moon' },
-  ines: { face: 'bob', outfit: 'dress', company: null, place: 'egypt' },
-  sam: { face: 'ginger', outfit: 'jumper', company: null, place: 'quay' },
+  guest: { shape: 'round', color: 'blue' }, tom: { shape: 'hill', color: 'green' }, maya: { shape: 'bean', color: 'coral' }, arjun: { shape: 'box', color: 'teal' }, lena: { shape: 'ear', color: 'violet' },
+  nora: { shape: 'tall', color: 'pink' }, kai: { shape: 'drop', color: 'amber' }, ines: { shape: 'round', color: 'coral' }, sam: { shape: 'bean', color: 'green' },
 };
 const FRIENDS: [string, string][] = [
   ...['maya', 'arjun', 'lena', 'nora', 'kai', 'ines'].flatMap((key): [string, string][] => [['guest', key], ['tom', key]]),
   ['maya', 'arjun'], ['maya', 'lena'], ['kai', 'lena'], ['kai', 'nora'],
 ];
+
+/** Whose days they see and who nudge each other. Ines has asked, Nora keeps her days to herself. */
+const partnered = (a: string, b: string) => b !== 'ines' && b !== 'nora' && a !== 'kai';
+const WORDS: Record<string, string> = { 'guest maya': 'CHAI', 'tom maya': 'CHAI', 'tom kai': 'HONK' };
 
 /** Follows that are not friendships: accepted, or still waiting for a yes. */
 const FOLLOWS: [from: string, to: string, accepted: boolean][] = [
@@ -53,7 +50,7 @@ const PAGES: Record<string, { open?: boolean; privacy?: Partial<Privacy>; askMe?
   guest: { here: 0 },
   maya: { here: 0, askMe: ['tide tables', 'how to nap anywhere', 'the best bench in Porto'], badges: [['on-a-roll', 1], ['before-the-kettle', 2], ['good-as-my-word', 1], ['pull-up-a-chair', 1], ['still-here', 1]] },
   arjun: { here: 2, askMe: ['sourdough disasters'], privacy: { days: 'friends' }, badges: [['on-a-roll', 1], ['pull-up-a-chair', 1]] },
-  lena: { here: 0, askMe: ['why the sky is not purple', 'pigeons'], privacy: { photos: 'followers', here: 'followers' }, badges: [['on-a-roll', 1], ['same-again', 1], ['worth-a-nudge', 1]] },
+  lena: { here: 0, askMe: ['why the sky is not purple', 'pigeons'], privacy: { here: 'followers' }, badges: [['on-a-roll', 1], ['same-again', 1], ['worth-a-nudge', 1]] },
   tom: { here: 5, askMe: ['bicycle chains'], badges: [['on-a-roll', 1], ['look-who-it-is', 1]] },
   nora: { here: 30, privacy: { about: 'friends', days: 'me', badges: 'me', people: 'me', here: 'me' }, askMe: ['night buses'] },
   kai: { here: 1, open: true, askMe: ['geese', 'getting up early', 'geese again'], privacy: { days: 'everyone', people: 'everyone' }, badges: [['on-a-roll', 2], ['not-even-sunday', 2], ['left-you-something', 1], ['worth-a-nudge', 2]] },
@@ -101,11 +98,13 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string):
     if (last === null) continue;
     const days = Array.from({ length: 28 }, (_, back) => ({ back, done: back >= last && back < last + Math.max(streak, 1) })).filter(({ back, done }) => (back ? done : pieces > 0));
     await prisma.activityDay.createMany({
-      data: days.map(({ back, done }) => ({ userId, day: addDays(today, -back), goal: GOAL, done, pieces: back ? GOAL : pieces, seconds: (back ? GOAL : pieces) * 200, look: { ...LOOKS[key] }, ...(done && { doneAt: ago(back * 24 + 1 + (key.length % 3)) }) })),
+      data: days.map(({ back, done }) => ({ userId, day: addDays(today, -back), goal: GOAL, done, pieces: back ? GOAL : pieces, seconds: (back ? GOAL : pieces) * 200, ...(done && { doneAt: ago(back * 24 + 1 + (key.length % 3)) }) })),
     });
   }
 
-  await prisma.friendship.createMany({ data: FRIENDS.map(([a, b]) => ({ ...pair(a, b), requesterId: ids[a], acceptedAt: ago(900) })) });
+  await prisma.friendship.createMany({ data: FRIENDS.map(([a, b]) => ({
+    ...pair(a, b), requesterId: ids[a], acceptedAt: ago(900), ...(partnered(a, b) && { partnerById: ids[a], partnerAskedAt: ago(800), partnerAt: ago(790), word: WORDS[`${a} ${b}`] ?? null }), ...(b === 'ines' && { partnerById: ids.ines, partnerAskedAt: ago(3) }),
+  })) });
   // Friends are two people who follow each other: the row above and these two always go together.
   await prisma.follow.createMany({
     data: [
@@ -193,7 +192,7 @@ export async function seedSocial(ids: Record<string, string>, cohortId: string):
   const title = '15 minutes a day, this week';
   return {
     arjun: [
-      { who: 'arjun', ago: 72, text: title, card: { card: 'promise', id: promise.id, title, status: 'ACTIVE', days: 7, endsAt: ago(-96).toISOString(), sides: promise.members.map(({ userId, done, target }) => ({ userId, done, target })), treats: [] } },
+      { who: 'arjun', ago: 72, text: title, card: { card: 'promise', id: promise.id, title, status: 'ACTIVE', days: 7, endsAt: ago(-96).toISOString(), sides: promise.members.map(({ userId, done, target }) => ({ userId, done, target })) } },
       print(withArjun, 'arjun', 48),
       { who: 'maya', ago: 2, text: nudge.text, card: { card: 'nudge', id: nudgeId, line: nudge.text, answer: nudge.excuse, came: false } },
     ],

@@ -2,37 +2,32 @@ import 'server-only';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
-import type { GroupToday, Today, TodayPerson } from '@/src/modules/social/shared/cards';
-import { COMPANY, OUTFITS, PLACES, owns, placeUnlike, readLook } from '@/src/modules/social/shared/look';
+import type { GroupToday, Today, TodayFriend, TodayPerson } from '@/src/modules/social/shared/cards';
+import { readLook } from '@/src/modules/social/shared/look';
 import { nudgeLines } from '@/src/modules/social/shared/nudges';
+import { duePrompt, helloSince, isMissing, partnerState, readPrompts } from '@/src/modules/social/shared/partners';
 import { maySee, readPrivacy, type Tie } from '@/src/modules/social/shared/people';
-import { CROWD, allOf, belongs, lineUp, listOf } from '@/src/modules/social/shared/photo';
 import { addDays, dayIn, daysBetween, hourIn, piecesLeft, streakNow, winBackPrice, type Day } from '@/src/modules/social/shared/rules';
+import { FEW } from '@/src/modules/social/shared/stage';
+import { countShared, loadBracelets } from './bracelets';
 import { OPENS_MS, readyPresents } from './cards';
 import { openDay } from './days';
 import { tiesOf } from './follows';
 import { seedOf } from './load';
-import { blockedWith, firstName, personSelect, toPerson, wasHere, wornBy } from './people';
+import { blockedWith, firstName, personSelect, toPerson, wasHere } from './people';
 import { isHere } from './sitting';
-import { BESIDE, stay } from './together';
 
 const DAY_MS = 86_400_000;
-/** Photos of days gone by, and how far back somebody may have been quiet in the oldest of them. */
-const ALBUM = 6;
-const HISTORY = 14;
 const WEEK = 7;
-/** Prints of clocks, and how many are shown in all. */
-const CLOCKS = 6;
-const PRINTS = 8;
 const GROUPS = 6;
-const FRESH = { timezone: 'UTC', goal: 3, streak: 0, longestStreak: 0, lastDoneDay: null, restores: 0, learningSince: null, seenAt: null, look: null, privacy: null };
+/** Somebody missing hears from this many friends in two days, not from everybody at once. */
+const HELLOS = 2;
+const TO_GREET = 3;
+const FRESH = { timezone: 'UTC', goal: 3, streak: 0, longestStreak: 0, lastDoneDay: null, restores: 0, learningSince: null, seenAt: null, hereAt: null, look: null, privacy: null };
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
-const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
-const weekday = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' });
 const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', timeZone }).toLowerCase();
 
-/** The front of /social: today's photo, who is at it right now, my groups, and prints of what was. Only friends are in it. */
+/** The front of /social: me and my partners, the friends around them, and my groups. */
 export async function loadToday(userId: string, timeZone?: string): Promise<Today> {
   const now = new Date();
   const [{ profile, today, day }, self, links, blocked] = await Promise.all([
@@ -43,35 +38,26 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     wasHere(userId),
     readyPresents(userId, new Date(now.getTime() - OPENS_MS)),
   ]);
-  const friends = links.map((link) => ({ since: link.acceptedAt!, user: link.lowId === userId ? link.high : link.low })).filter(({ user }) => !blocked.has(user.id));
+  const friends = links.map((link) => ({ link, state: partnerState(link, userId), user: link.lowId === userId ? link.high : link.low })).filter(({ user }) => !blocked.has(user.id));
   const friendIds = friends.map(({ user }) => user.id);
-  const everybody = [userId, ...friendIds];
 
-  const [profiles, days, sent, promises, parcels, gifts, moments, clocks, groups, seats] = await Promise.all([
+  const [profiles, days, sent, hellos, promises, groups, seats] = await Promise.all([
     prisma.socialProfile.findMany({ where: { userId: { in: friendIds } } }),
-    prisma.activityDay.findMany({ where: { userId: { in: everybody }, day: { gte: addDays(today, -HISTORY) } } }),
-    prisma.nudge.findMany({ where: { fromId: userId, createdAt: { gt: new Date(now.getTime() - 2 * DAY_MS) } }, select: { toId: true, day: true, kind: true, excuse: true } }),
+    prisma.activityDay.findMany({ where: { userId: { in: [userId, ...friendIds] }, day: { gte: addDays(today, -WEEK) } } }),
+    prisma.nudge.findMany({ where: { fromId: userId, createdAt: { gt: new Date(now.getTime() - (WEEK + 2) * DAY_MS) } }, select: { toId: true, day: true, kind: true, excuse: true } }),
+    prisma.nudge.groupBy({ by: ['toId'], where: { toId: { in: friendIds }, fromId: { not: userId }, kind: 'NUDGE', createdAt: { gt: new Date(now.getTime() - 2 * DAY_MS) } }, _count: true }),
     prisma.pledgeMember.findMany({
       where: { userId: { not: userId }, pledge: { status: 'ACTIVE', endsAt: { gt: now }, members: { some: { userId } } } }, orderBy: { pledge: { createdAt: 'desc' } }, select: { userId: true, lastDay: true },
     }),
-    // What friends picked for somebody to wear around today.
-    prisma.parcel.findMany({ where: { kind: 'OUTFIT', toId: { in: everybody }, day: { gte: addDays(today, -1), lte: addDays(today, 1) } }, orderBy: { createdAt: 'desc' }, select: { toId: true, day: true, item: true, fromId: true } }),
-    prisma.parcel.findMany({ where: { toId: userId, OR: [{ kind: 'OUTFIT' }, { kind: 'LEFT', openedAt: { not: null } }] }, distinct: ['item'], select: { item: true } }),
-    prisma.socialEvent.findMany({ where: { userId }, distinct: ['kind'], select: { kind: true } }),
-    prisma.together.findMany({
-      where: { closedAt: { not: null }, endsAt: { gt: new Date(now.getTime() - HISTORY * DAY_MS) }, AND: [{ seats: { some: { userId } } }, { seats: { some: { userId: { not: userId } } } }] },
-      orderBy: { endsAt: 'desc' }, take: CLOCKS * 2, include: { seats: { orderBy: { joinedAt: 'asc' }, include: { user: { select: { ...personSelect, socialProfile: { select: { look: true } } } } } } },
-    }),
-    groupPhotos(userId, { kind: 'GROUP' }, now),
+    groupsToday(userId, { kind: 'GROUP' }, now),
     // Only rooms anybody can find. A private one stays private.
-    prisma.roomLease.findMany({ where: { userId: { in: everybody }, expiresAt: { gt: now }, room: { status: 'OPEN', listing: 'LISTED', slug: { not: null } } }, select: { userId: true, tabId: true, room: { select: { slug: true, title: true } } } }),
+    prisma.roomLease.findMany({ where: { userId: { in: [userId, ...friendIds] }, expiresAt: { gt: now }, room: { status: 'OPEN', listing: 'LISTED', slug: { not: null } } }, select: { userId: true, tabId: true, room: { select: { slug: true, title: true } } } }),
   ]);
 
   const saved = new Map(profiles.map((row) => [row.userId, row]));
   const dayOf = new Map(days.map((row) => [`${row.userId}:${row.day}`, row]));
-  /** Being friends is not enough: some keep their days to themselves, and then they are in no photo of days. */
-  const shown = friendIds.filter((id) => maySee('friends', readPrivacy(saved.get(id)?.privacy).days));
-  const doneDays = (id: string) => days.filter((row) => row.userId === id && row.done).map((row) => row.day);
+  /** Being friends is not enough: some keep their days to themselves, and then nothing of them is shown here. */
+  const shows = (id: string) => maySee('friends', readPrivacy(saved.get(id)?.privacy).days);
   const standing = (id: string) => {
     const own = id === userId ? profile : saved.get(id) ?? FRESH;
     const theirs = dayIn(own.timezone, now);
@@ -80,79 +66,65 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
     const seen = id === userId || maySee('friends', readPrivacy(own.privacy).here);
     const seat = seen ? seats.find((one) => one.userId === id && !one.tabId.startsWith('guest:')) : undefined;
     const room = seat ? { slug: seat.room.slug!, title: seat.room.title } : null;
-    const here = seen && (!!room || isHere(own, now));
+    const last = [own.lastDoneDay, ...[own.hereAt, own.seenAt].map((at) => at && dayIn(own.timezone, at))].flatMap((at) => at ?? []).sort().at(-1);
+    const away = seen && id !== userId && last ? daysBetween(last, theirs) : 0;
     return {
-      id, own, theirs, day: row, room, here, now: here, done: row.done, doneAt: row.done ? stored?.doneAt ?? null : null, streak: streakNow(own, theirs),
-      look: wornBy(id, own.look, parcels.find((parcel) => parcel.toId === id && parcel.day === theirs)?.item),
+      own, theirs, day: row, room, here: seen && (!!room || isHere(own, now)), done: row.done, doneAt: row.done ? stored?.doneAt ?? null : null, streak: streakNow(own, theirs), away: away > 1 ? away : null,
+      had: (kind: string) => sent.find((nudge) => nudge.toId === id && nudge.day === theirs && nudge.kind === kind),
+      look: readLook(own.look, id),
     };
   };
-  const since = new Map(friends.map(({ since: at, user }) => [user.id, dayIn(saved.get(user.id)?.timezone ?? 'UTC', at)]));
-  const me = standing(userId);
-  const others = shown.map(standing).map((one) => ({ ...one, inFrame: one.now || belongs(one.theirs, doneDays(one.id), since.get(one.id)!) }));
-  const crowd = lineUp(me, others, promises.find((row) => others.some(({ id, inFrame }) => inFrame && id === row.userId))?.userId ?? null);
-  const missing = crowd.filter(({ done }) => !done);
-  const people = new Map([self, ...friends.map(({ user }) => user)].map((user) => [user.id, toPerson(user)]));
+  type Standing = ReturnType<typeof standing>;
+  const onStage = friends.filter(({ state, user }) => state === 'partner' && shows(user.id)).sort((a, b) => a.link.partnerAt!.getTime() - b.link.partnerAt!.getTime())
+    .map((friend) => ({ ...friend, now: standing(friend.user.id) }));
+  const rest = friends.filter(({ user }) => !onStage.some((one) => one.user.id === user.id));
+  const [bracelets, shared] = await Promise.all([
+    loadBracelets(userId, onStage.map(({ user, link }) => ({ id: user.id, since: link.acceptedAt!, word: link.word })), today, profile.timezone),
+    countShared(userId, rest.map(({ user }) => user.id)),
+  ]);
 
-  const inPhoto = (one: typeof me): TodayPerson => {
-    const { id, own, theirs, room } = one;
-    const mine = id === userId;
-    const person = people.get(id)!;
-    const had = (kind: string) => sent.find((nudge) => nudge.toId === id && nudge.day === theirs && nudge.kind === kind);
-    const away = own.lastDoneDay ? daysBetween(own.lastDoneDay, theirs) : null;
-    const excuse = had('NUDGE')?.excuse ?? null;
-    const left = piecesLeft(one.day);
-    return {
-      ...person, look: one.look, streak: one.streak, in: one.done, inAt: one.doneAt?.toISOString() ?? null, here: one.here, excuse, room,
-      nudged: !!had('NUDGE'), cheered: !!had('CHEER'),
-      line: room ? `studying in ${room.title}`
-        : one.done ? (one.doneAt ? `in at ${clockTime(one.doneAt, profile.timezone)}` : 'in')
-          : excuse ? `“${excuse}”`
-            : mine && one.day.pieces > 0 ? `${left} more and you’re in`
-              : !mine && !crowd.some((stands) => stands.id === id) && away !== null && away > 1 ? `not here for ${away} days` : 'not yet',
-      lines: mine || one.done || had('NUDGE') ? [] : nudgeLines({
-        streak: one.streak, away: away ?? 0, left, hour: hourIn(own.timezone, now), senderDone: day.done, last: crowd.length > 2 && missing.length === 1 && missing[0].id === id,
-        pledge: promises.some((row) => row.userId === id && row.lastDay !== theirs),
-      }, person.name, seedOf(userId, id, theirs)),
-    };
-  };
+  const missing = onStage.filter((one) => !one.now.done);
+  const linesFor = ({ id, name }: { id: string; name: string }, one: Standing) => nudgeLines({
+    streak: one.streak, away: one.away ?? 0, left: piecesLeft(one.day), hour: hourIn(one.own.timezone, now), senderDone: day.done,
+    last: day.done && onStage.length > 1 && missing.length === 1 && missing[0].user.id === id, pledge: promises.some((row) => row.userId === id && row.lastDay !== one.theirs),
+  }, name, seedOf(userId, id, one.theirs));
+  const around = (user: (typeof friends)[number]['user'], one: Standing) => ({ ...toPerson(user), look: one.look, in: one.done, room: one.room, away: one.away, cheered: !!one.had('CHEER') });
 
-  const callMe = (id: string) => (id === userId ? 'You' : people.get(id)!.name);
-  const dayPrints = Array.from({ length: ALBUM }, (_, index) => addDays(today, -1 - index)).flatMap((past): Today['prints'] => {
-    const around = [userId, ...shown.filter((id) => belongs(past, doneDays(id), since.get(id)!))];
-    const there = around.filter((id) => dayOf.get(`${id}:${past}`)?.done);
-    if (!there.length) return [];
-    const lookThen = (id: string) => readLook(dayOf.get(`${id}:${past}`)?.look ?? saved.get(id)?.look ?? (id === userId ? profile.look : null), id);
-    const all = around.length > 1 && there.length === around.length;
-    return [{
-      id: `day:${past}`, day: past, title: past === addDays(today, -1) ? 'Yesterday' : weekday(past), place: lookThen(userId).place, all,
-      line: all ? `${capital(allOf(there.length))} of you` : there.length === 1 && there[0] === userId ? 'Just you' : `${there[0] === userId ? '' : 'Without you: '}${listOf(there.map(callMe))}`,
-      people: there.slice(0, CROWD).map((id) => ({ id, name: callMe(id), look: lookThen(id) })),
-    }];
-  });
-  const clockPrints = clocks.flatMap((clock): Today['prints'] => {
-    const stayed = clock.seats.filter((seat) => stay(clock.endsAt, seat) >= BESIDE);
-    if (stayed.length < 2 || !stayed.some((seat) => seat.userId === userId) || stayed.some((seat) => blocked.has(seat.userId))) return [];
-    const past = dayIn(profile.timezone, clock.endsAt);
-    const there = [...stayed].sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId))
-      .map(({ user }) => ({ id: user.id, name: user.id === userId ? 'You' : firstName(user), look: readLook(user.socialProfile?.look, user.id) }));
-    return [{
-      id: `clock:${clock.id}`, day: past, title: listOf(there.map(({ name }) => name)), place: (there.find(({ id }) => id === clock.hostId) ?? there[0]).look.place, people: there, all: stayed.length === clock.seats.length,
-      line: `${clock.minutes} minutes ${past === today ? 'today' : past === addDays(today, -1) ? 'yesterday' : `on ${weekday(past)}`}`,
-    }];
-  }).slice(0, CLOCKS);
+  const mine = standing(userId);
+  const left = piecesLeft(day);
+  const people: TodayPerson[] = [
+    { ...around(self, mine), streak: mine.streak, inAt: mine.doneAt?.toISOString() ?? null, here: true, excuse: null, nudged: false, lines: [], bracelet: null, line: mine.room ? `studying in ${mine.room.title}` : mine.done ? 'did today' : day.pieces > 0 ? `${left} more and today counts` : 'not up yet' },
+    ...onStage.map(({ user, now: one }): TodayPerson => {
+      const nudge = one.had('NUDGE');
+      const excuse = nudge?.excuse ?? null;
+      return {
+        ...around(user, one), streak: one.streak, inAt: one.doneAt?.toISOString() ?? null, here: one.here, excuse, nudged: !!nudge, bracelet: bracelets.get(user.id)!, lines: one.done || one.room || nudge ? [] : linesFor(toPerson(user), one),
+        line: one.room ? `studying in ${one.room.title}` : one.done ? (one.doneAt ? `did today at ${clockTime(one.doneAt, profile.timezone)}` : 'did today') : excuse ? `“${excuse}”` : isMissing(one.away) ? `away for ${one.away} days` : 'not up yet',
+      };
+    }),
+  ];
+  const guest = isSharedGuestAccount(self);
+  const others = rest.map(({ user, state }): TodayFriend => {
+    const { id } = user;
+    if (!shows(id)) return { ...toPerson(user), look: readLook(saved.get(id)?.look, id), in: false, room: null, away: null, cheered: false, nudged: false, lines: [], state: 'none', private: true, shared: 0 };
+    const one = standing(id);
+    // A hello counts for a week, so that they do not get one every day.
+    const nudged = sent.some((nudge) => nudge.toId === id && nudge.kind === 'NUDGE' && nudge.day > helloSince(one.theirs));
+    const hello = isMissing(one.away) && !one.done && !nudged && (hellos.find(({ toId }) => toId === id)?._count ?? 0) < HELLOS;
+    return { ...around(user, one), nudged, lines: hello ? linesFor(toPerson(user), one) : [], state: state === 'partner' ? 'none' : state, private: false, shared: shared.get(id) ?? 0 };
+  }).sort((a, b) => Number(b.state === 'asking') - Number(a.state === 'asking') || Number(!!b.room) - Number(!!a.room) || Number(a.private) - Number(b.private) || b.shared - a.shared || a.name.localeCompare(b.name));
 
+  // Partners first, then whoever shares most with me.
+  const toGreet = [...people.slice(1), ...others].filter((one) => isMissing(one.away) && one.lines.length > 0).slice(0, TO_GREET).map(({ id }) => id);
+  const due = guest ? null : duePrompt(readPrompts(profile.prompts), today, { partner: !friends.some(({ state }) => state !== 'none') && others.some((one) => !one.private), missing: toGreet.length > 0 });
   const price = winBackPrice(profile);
-  const picker = parcels.find((parcel) => parcel.toId === userId && parcel.day === today)?.fromId;
-  const earned = { longestStreak: profile.longestStreak, friends: friendIds.length, moments: new Set(moments.map(({ kind }) => kind)), gifts: new Set(gifts.flatMap(({ item }) => item ?? [])) };
   return {
-    people: crowd.map(inPhoto), outside: others.filter((one) => !crowd.some(({ id }) => id === one.id)).map(inPhoto), place: me.look.place,
-    // Me and at least two others, otherwise it is no photo.
+    people, friends: others, prompt: due === 'missing' ? { kind: due, ids: toGreet } : due && { kind: due },
+    // Me and at least two others, otherwise it is no group.
     groups: groups.filter((group) => group.people.length > 2),
-    prints: [...clockPrints, ...dayPrints].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).slice(0, PRINTS),
     me: {
-      id: userId, streak: me.streak, longest: profile.longestStreak, goal: day.goal, left: piecesLeft(day), done: day.done, guest: isSharedGuestAccount(self), code: isSharedGuestAccount(self) ? '' : profile.friendCode,
-      dressed: profile.look !== null, owned: [...OUTFITS, ...COMPANY, ...PLACES].filter((item) => owns(item, earned)), own: readLook(profile.look, userId),
-      pickedBy: (picker && people.get(picker)?.name) ?? null, restores: profile.restores, extra: profile.extra,
+      id: userId, streak: mine.streak, longest: profile.longestStreak, goal: day.goal, left, done: day.done, guest, code: guest ? '' : profile.friendCode,
+      dressed: (profile.look as { shape?: string } | null)?.shape !== undefined, restores: profile.restores, extra: profile.extra,
       week: Array.from({ length: WEEK }, (_, index) => {
         const past = dayOf.get(`${userId}:${addDays(today, index - WEEK + 1)}`);
         return past?.done ? 'done' : past?.restored ? 'kept' : 'off';
@@ -164,8 +136,8 @@ export async function loadToday(userId: string, timeZone?: string): Promise<Toda
   };
 }
 
-/** Today's photo of my chats: me, and whoever shows me their days. Everybody else is only counted. */
-async function groupPhotos(userId: string, where: Prisma.ConversationWhereInput, now = new Date()): Promise<GroupToday[]> {
+/** How today goes in my chats: me, and whoever shows me their days. Everybody else is only counted. */
+async function groupsToday(userId: string, where: Prisma.ConversationWhereInput, now = new Date()): Promise<GroupToday[]> {
   const chats = await prisma.conversation.findMany({
     where: { ...where, participants: { some: { userId, leftAt: null } } }, orderBy: { channel: { updatedAt: 'desc' } }, take: GROUPS,
     select: {
@@ -173,36 +145,33 @@ async function groupPhotos(userId: string, where: Prisma.ConversationWhereInput,
       participants: { orderBy: { joinedAt: 'asc' }, select: { leftAt: true, user: { select: { ...personSelect, socialProfile: { select: { timezone: true, look: true, privacy: true } } } } } },
     },
   });
-  // Deleting a chat for myself does not take me out of the photo of the two of us.
+  // Deleting a chat for myself does not take me out of the two of us.
   const crowds = chats.map(({ kind, participants }) => participants.filter(({ leftAt }) => !leftAt || kind === 'DIRECT').map(({ user }) => user));
   const people = new Map(crowds.flat().map((user) => [user.id, user]));
   const date = now.toISOString().slice(0, 10);
   const [ties, days] = await Promise.all([
     tiesOf(userId, [...people.keys()]),
-    prisma.activityDay.findMany({ where: { userId: { in: [...people.keys()] }, done: true, day: { gte: addDays(date, -1), lte: addDays(date, 1) } }, select: { userId: true, day: true, look: true } }),
+    prisma.activityDay.findMany({ where: { userId: { in: [...people.keys()] }, done: true, day: { gte: addDays(date, -1), lte: addDays(date, 1) } }, select: { userId: true, day: true } }),
   ]);
   const shows = (id: string) => {
     const { tie, shut } = ties.get(id)!;
     return !shut && maySee(tie as Tie, readPrivacy(people.get(id)!.socialProfile?.privacy).days);
   };
-  const mine = readLook(people.get(userId)?.socialProfile?.look, userId).place;
   return chats.map(({ kind, title, channel }, index): GroupToday => {
     const shown = crowds[index].filter(({ id }) => shows(id)).map((user) => {
       const { timezone = 'UTC', look = null } = user.socialProfile ?? {};
       const day = days.find((row) => row.userId === user.id && row.day === dayIn(timezone, now));
-      return { id: user.id, name: firstName(user), look: readLook(day?.look ?? look, user.id), in: !!day };
+      return { id: user.id, name: firstName(user), look: readLook(look, user.id), in: !!day };
     });
     const other = kind === 'DIRECT' && crowds[index].find(({ id }) => id !== userId);
     // Whoever is in goes first when there are more than fit.
-    const fit = shown.length <= CROWD ? shown : [...shown].sort((a, b) => Number(b.id === userId) - Number(a.id === userId) || Number(b.in) - Number(a.in)).slice(0, CROWD);
+    const fit = shown.length <= FEW ? shown : [...shown].sort((a, b) => Number(b.id === userId) - Number(a.id === userId) || Number(b.in) - Number(a.in)).slice(0, FEW);
     return {
       chatId: channel!.id, title: other ? firstName(other) : title ?? 'Group',
-      // A place of its own, always the same one, and not the one I stand in on Today.
-      place: placeUnlike(mine, [mine], seedOf(channel!.id)),
       people: fit, others: crowds[index].length - fit.length, in: shown.filter((one) => one.in).length, total: crowds[index].length,
     };
   });
 }
 
-/** The photo of one chat, for its panel. Null when it is not mine. */
-export const loadGroupToday = async (userId: string, chatId: string): Promise<GroupToday | null> => (await groupPhotos(userId, { channel: { id: chatId } }))[0] ?? null;
+/** The same for one chat, for its panel. Null when it is not mine. */
+export const loadGroupToday = async (userId: string, chatId: string): Promise<GroupToday | null> => (await groupsToday(userId, { channel: { id: chatId } }))[0] ?? null;

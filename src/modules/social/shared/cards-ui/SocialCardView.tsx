@@ -1,26 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { EventButton } from '@/src/modules/studyroom/shared/events/EventButton';
 import { eventsQuery } from '@/src/modules/studyroom/shared/events/api';
 import { dayText, timeText } from '@/src/modules/studyroom/shared/events/times';
-import type { SocialCard } from '../cards';
+import { WENT, type SocialCard } from '../cards';
 import { CLAIMS } from '../claims';
 import type { SocialAction } from '../contracts';
-import { ITEMS, thingOf, type Company, type Look } from '../look';
+import { Creature, Row } from '../creature/Creature';
+import { THINGS, readLook, thingOf, type Company, type Look } from '../look';
 import { EXCUSES } from '../nudges';
 import { Confetti } from '../picture/Confetti';
-import { Figure } from '../picture/Picture';
-import { TogetherPrint } from '../picture/TogetherPrint';
 import button from '../people-ui/Button.module.css';
-import { chatTodayQuery, todayQuery } from '../today/api';
+import { chatTodayQuery } from '../today/api';
 import { useNow } from '../today/time';
 import { useAct, type Act } from '../useSocial';
 import { answersOf, isCard } from './answers';
-import { keepTreat, openSheet } from './sheets';
+import { openSheet } from './sheets';
 import styles from './SocialCard.module.css';
 
 type Of<K extends SocialCard['card']> = Extract<SocialCard, { card: K }>;
@@ -30,7 +29,6 @@ interface About {
   chatId: string;
   /** The other one of the two; in a group whoever sent it. */
   friend: { id: string; name: string; look?: Look; in: boolean };
-  myLook?: Look;
   busy: boolean;
   /** Does it, and shows `then` until the card itself has changed. */
   run: (action: SocialAction, then?: Between) => ReturnType<Act>;
@@ -56,7 +54,6 @@ function Known({ card, mine, author, friend, meId, chatId, messageId }: CardProp
   const about: About = {
     mine, meId, chatId, busy,
     friend: { id: other?.id ?? author.id, name: other?.name ?? (mine ? friend ?? 'your friend' : author.name), look: other?.look, in: other?.in ?? true },
-    myLook: data?.people.find(({ id }) => id === meId)?.look,
     show,
     run: async (action, then) => {
       if (then) show(then);
@@ -66,36 +63,44 @@ function Known({ card, mine, author, friend, meId, chatId, messageId }: CardProp
     },
   };
   // In a group my own cards wait for a name instead of changing under somebody's eyes.
-  return <div className={styles.whole} data-waits={(mine && !friend && isPending) || undefined}><Drawn card={now} author={author} messageId={messageId} {...about} /></div>;
+  return <div className={styles.whole} data-waits={(mine && !friend && isPending) || undefined}><Drawn card={now} author={author} {...about} /></div>;
 }
 
-function Drawn({ card: now, author, messageId, ...about }: Props<Between['card']> & Pick<CardProps, 'author' | 'messageId'>) {
+function Drawn({ card: now, author, ...about }: Props<Between['card']> & Pick<CardProps, 'author'>) {
   const { mine } = about;
   switch (now.card) {
     case 'nudge': return <Nudge card={now} {...about} />;
-    case 'cheer': return <Frame tone="yellow" kicker={mine ? `You sent ${about.friend.name} flowers` : `${author.name} sent you flowers`} title={`“${now.line}”`} thing="flowers" />;
+    case 'cheer': return <Frame tone="yellow" kicker={mine ? `You high fived ${about.friend.name}` : `${author.name} high fived you`} title={`“${now.line}”`} thing="flowers" />;
     case 'present': return <Present card={now} {...about} />;
     case 'claim': return <Claim card={now} {...about} />;
     case 'promise': return <PromiseCard card={now} {...about} />;
-    case 'outfit': return (
-      <Frame tone="yellow" kicker={mine ? `You dressed ${about.friend.name}` : `${author.name} picked this for you`} title={ITEMS[now.outfit].name} figure={outfitOn(mine ? about.friend.look : about.myLook, now.outfit)}>
-        <p>{mine ? `${about.friend.name} wears it the next day, and keeps it.` : 'You wear it for a day, and it stays yours.'}</p>
-      </Frame>
-    );
-    case 'together': return <div className={styles.print}><TogetherPrint clock={now} me={about.meId} /></div>;
+    // Only in old chats: once friends chose clothes for each other.
+    case 'outfit': return <Frame tone="yellow" kicker={mine ? `You dressed ${about.friend.name}` : `${author.name} dressed you`} title="A new outfit for a day" />;
+    case 'together': return <Side clock={now} me={about.meId} />;
   }
 }
-const outfitOn = (look: Look | undefined, outfit: Look['outfit']): Look => ({ face: 'bun', place: 'quay', ...look, outfit, company: null });
 
-function Frame({ tone, kicker, title, figure, pencil, thing, joy, children }: {
-  tone: 'pink' | 'yellow' | 'blue' | 'sky' | 'white'; kicker: string; title: string; /** Null: somebody will stand here once their look is known. */ figure?: Look | null; pencil?: boolean; thing?: Company | 'flowers' | 'wrapped'; joy?: boolean; children?: React.ReactNode;
+/** Two friends who studied next to each other, from when that was a clock in the chat. Nobody is told that somebody left, so an empty one shows everybody. */
+function Side({ clock: { minutes, seats }, me }: { clock: Of<'together'>; me: string }) {
+  const stayed = seats.filter(({ left }) => !left);
+  const shown = stayed.length ? stayed : seats;
+  return (
+    <Frame tone="sky" kicker={shown.length > 1 ? 'Side by side' : 'On their own'} title={`${minutes} minute${minutes === 1 ? '' : 's'}`}>
+      {shown.map(({ userId, name, doing, went }) => { const said = [doing, went && WENT[went].toLowerCase()].filter(Boolean).join(', '); return <p key={userId}>{userId === me ? 'You' : name}{said && `: ${said}`}</p>; })}
+      <Row className={styles.row} people={shown.map(({ userId, look }) => ({ id: userId, look: readLook(look, userId) }))} />
+    </Frame>
+  );
+}
+
+function Frame({ tone, kicker, title, figure, asleep, thing, joy, children }: {
+  tone: 'pink' | 'yellow' | 'blue' | 'sky' | 'white'; kicker: string; title: string; /** Null: somebody will stand here once their look is known. */ figure?: Look | null; asleep?: boolean; thing?: Company | 'flowers' | 'wrapped'; joy?: boolean; children?: React.ReactNode;
 }) {
   return (
     <article className={styles.card} data-tone={tone} data-side={figure !== undefined || !!thing || undefined}>
       <small className={styles.kicker}>{kicker}</small>
       <h3 data-long={title.length > 52 || undefined}>{title}</h3>
       {children}
-      {figure && <span className={styles.peek} aria-hidden="true"><Figure look={{ ...figure, company: null }} pencil={pencil} /></span>}
+      {figure && <span className={styles.peek} aria-hidden="true"><Creature look={figure} mood={asleep ? 'sleep' : 'awake'} /></span>}
       {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
       {thing && thing !== 'wrapped' && <img className={styles.thing} src={thingOf(thing)} alt="" loading="lazy" draggable={false} />}
       {joy && <span className={styles.joy}><Confetti /></span>}
@@ -118,13 +123,13 @@ function Planned({ card: { id, cohortId, title, host, startsAt, off } }: { card:
   );
 }
 
-function Nudge({ card, mine, meId, friend, chatId, busy, run }: Props<'nudge'>) {
+function Nudge({ card, mine, friend, chatId, busy, run }: Props<'nudge'>) {
   const [menu, setMenu] = useState<{ at: HTMLElement; items: MenuItem[]; label: string } | null>(null);
   const { came, answer } = card;
   return (
-    <Frame tone="pink" kicker={mine ? `You nudged ${friend.name}` : `${friend.name} nudged you`} title={`“${card.line}”`} figure={friend.look ?? null} pencil={!friend.in}>
+    <Frame tone="pink" kicker={mine ? `You nudged ${friend.name}` : `${friend.name} nudged you`} title={`“${card.line}”`} figure={friend.look ?? null} asleep={!friend.in}>
       {came ? <p>{mine ? `${friend.name} came.` : 'And you came.'}</p> : answer && <p>{mine ? `${friend.name} says` : 'You said'}: “{answer}”</p>}
-      {answersOf(card, { mine, meId }).length > 0 && (
+      {answersOf(card, { mine }).length > 0 && (
         <footer>
           <Small onClick={() => openSheet({ kind: 'together', chatId, name: friend.name })}>I’m coming</Small>
           <Small kind="white" aria-haspopup="menu" disabled={busy} onClick={({ currentTarget }) => setMenu({
@@ -141,12 +146,10 @@ function Present({ card, mine, friend, busy, run, show }: Props<'present'>) {
   const router = useRouter();
   const [joy, setJoy] = useState(false);
   const { item, text } = card;
-  const own = useQuery({ ...todayQuery, enabled: card.opened && !mine && !!item }).data?.me.own;
   if (card.opened) {
     return (
-      <Frame tone="yellow" kicker={mine ? `${friend.name} opened it` : `From ${friend.name}`} title={item ? ITEMS[item].name : text ? `“${text}”` : 'A few words'} thing={item ?? undefined} joy={joy}>
+      <Frame tone="yellow" kicker={mine ? `${friend.name} opened it` : `From ${friend.name}`} title={item ? THINGS[item] : text ? `“${text}”` : 'A few words'} thing={item ?? undefined} joy={joy}>
         {item && text && <p>“{text}”</p>}
-        {!mine && item && own && own.company !== item && <footer><Small disabled={busy} onClick={() => void run({ action: 'dress', look: { ...own, company: item } })}>Put it next to me</Small></footer>}
       </Frame>
     );
   }
@@ -156,10 +159,10 @@ function Present({ card, mine, friend, busy, run, show }: Props<'present'>) {
     setJoy(true);
     if (answer.inside) show({ ...card, opened: true, ...answer.inside });
   };
-  const waits = mine ? `It waits until ${friend.name} is in` : 'It opens when you’re in';
+  const waits = mine ? `It waits until ${friend.name}’s day is done` : 'It opens when your day is done';
   return (
-    <Frame tone="yellow" kicker={mine ? `You left ${friend.name} something` : `${friend.name} left you something`} thing="wrapped" title={card.ready ? (mine ? `${friend.name} can open it now` : 'You’re in, so it opens') : waits}>
-      {!mine && <footer>{card.ready ? <Small disabled={busy} onClick={() => void open()}>Open it</Small> : <Small onClick={() => router.push('/play')}>Get in the photo</Small>}</footer>}
+    <Frame tone="yellow" kicker={mine ? `You left ${friend.name} something` : `${friend.name} left you something`} thing="wrapped" title={card.ready ? (mine ? `${friend.name} can open it now` : 'Your day is done, so it opens') : waits}>
+      {!mine && <footer>{card.ready ? <Small disabled={busy} onClick={() => void open()}>Open it</Small> : <Small onClick={() => router.push('/play')}>Start my day</Small>}</footer>}
       <svg className={styles.wrapped} viewBox="0 0 120 124" aria-hidden="true">
         <path fill="#1f2a8f" d="M12 52h96v64a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z" /><path fill="#f3c6bd" d="M50 52h20v70H50z" />
         <g><path fill="#08143d" d="M6 34h108a4 4 0 0 1 4 4v16H2V38a4 4 0 0 1 4-4z" /><path fill="#f3c6bd" d="M50 34h20v20H50z" /><path fill="none" stroke="#f3c6bd" strokeWidth="7" strokeLinejoin="round" d="M60 33C48 6 24 6 30 20c4 9 18 12 30 13 12-1 26-4 30-13 6-14-18-14-30 13z" /></g>
@@ -175,7 +178,7 @@ function Claim({ card, mine, friend, busy, run }: Props<'claim'>) {
   const verdict = result && (mine ? (result.right ? `${friend.name} knew better.` : `${friend.name} fell for it.`) : result.right ? 'You got it.' : `${friend.name} got you.`);
   const facts = result ?? (mine ? known : undefined);
   return (
-    <Frame tone="sky" kicker={mine ? `You told ${friend.name}` : `${friend.name} says`} title={text} figure={friend.look ?? null} pencil={!friend.in}>
+    <Frame tone="sky" kicker={mine ? `You told ${friend.name}` : `${friend.name} says`} title={text} figure={friend.look ?? null} asleep={!friend.in}>
       {facts && <p role={result ? 'status' : undefined}><b>{verdict ? `${verdict} ` : ''}It’s {facts.truth ? 'true' : 'nonsense'}.</b> {facts.why}</p>}
       {!mine && !result && <footer><Small kind="white" disabled={busy} onClick={() => guess(true)}>True</Small><Small kind="white" disabled={busy} onClick={() => guess(false)}>Nonsense</Small></footer>}
     </Frame>
@@ -184,13 +187,10 @@ function Claim({ card, mine, friend, busy, run }: Props<'claim'>) {
 
 const DAY_MS = 86_400_000;
 const DOTS = 7;
-function PromiseCard({ card, mine, meId, chatId, friend, busy, run }: Props<'promise'>) {
+function PromiseCard({ card, mine, meId, friend, busy, run }: Props<'promise'>) {
   const { id, status, title, sides, endsAt } = card;
   const now = useNow(60_000, status === 'ACTIVE');
-  const answers = answersOf(card, { mine, meId });
-  const dress = answers.includes('dress');
-  const theirs = sides.find(({ userId }) => userId !== meId)?.userId ?? friend.id;
-  useEffect(() => keepTreat(theirs, id, dress), [theirs, id, dress]);
+  const answers = answersOf(card, { mine });
   const days = endsAt ? Math.min(card.days, Math.max(1, Math.ceil((Date.parse(endsAt) - now) / DAY_MS))) : 0;
   const answer = (accept: boolean) => void run({ action: 'answer-pledge', pledgeId: id, accept }, { ...card, status: accept ? 'ACTIVE' : 'ENDED' });
   const kicker = {
@@ -200,7 +200,7 @@ function PromiseCard({ card, mine, meId, chatId, friend, busy, run }: Props<'pro
     ENDED: endsAt ? 'Not this time. No hard feelings' : 'Not now',
   }[status];
   return (
-    <Frame tone={status === 'KEPT' ? 'yellow' : 'white'} kicker={kicker} title={title} figure={dress ? friend.look ?? null : undefined}>
+    <Frame tone={status === 'KEPT' ? 'yellow' : 'white'} kicker={kicker} title={title}>
       {(status === 'ACTIVE' || (status === 'ENDED' && endsAt)) && (
         <ul className={styles.sides}>
           {[...sides].sort((a, b) => Number(b.userId === meId) - Number(a.userId === meId)).map(({ userId, done, target }) => (
@@ -217,7 +217,6 @@ function PromiseCard({ card, mine, meId, chatId, friend, busy, run }: Props<'pro
         <footer>
           {answers.includes('accept') && <Small disabled={busy} onClick={() => answer(true)}>I’m in</Small>}
           {status === 'PROPOSED' && <Small kind="soft" disabled={busy} onClick={() => answer(false)}>{mine ? 'Take it back' : 'Not now'}</Small>}
-          {dress && <Small onClick={() => openSheet({ kind: 'treat', pledgeId: id, chatId, userId: theirs, name: friend.name })}>Dress {friend.name}</Small>}
         </footer>
       )}
     </Frame>

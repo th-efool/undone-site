@@ -35,7 +35,7 @@ export function StudyDoors({ onPick, busy }: { onPick?: (room: (typeof OPEN_ROOM
 export function StudyRooms() {
   return (
     <section className={styles.rooms} aria-labelledby="study-rooms">
-      <header><h2 id="study-rooms">Study rooms</h2><p>Always open. Ten minutes in one puts you in the photo.</p><Link href="/studyroom">All rooms</Link></header>
+      <header><h2 id="study-rooms">Study rooms</h2><p>Always open. Ten minutes in one makes your day count.</p><Link href="/studyroom">All rooms</Link></header>
       <StudyDoors />
     </section>
   );

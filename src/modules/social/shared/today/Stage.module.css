@@ -1,0 +1,43 @@
+.stage { --u: 0.98px; position: relative; border-radius: 26px; background: linear-gradient(#dfeaf6 0 calc(100% - 96px), #c3d6ea 0); color: #0b1445; user-select: none; -webkit-user-select: none; }
+.stage[data-size='few'] { --u: 1.2px; }
+.stage[data-size='many'] { --u: 0.8px; background: linear-gradient(#dfeaf6, #c3d6ea); }
+.stage:global([data-takes]) { outline-offset: -4px; }
+.people { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-evenly; gap: 34px 10px; box-sizing: border-box; min-height: 312px; margin: 0; padding: 54px 18px 14px; list-style: none; }
+.people ul { display: flex; align-items: flex-end; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.guy { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.figure { position: relative; display: block; padding: 0; border: 0; border-radius: 30px; background: none !important; box-shadow: none !important; cursor: pointer; -webkit-touch-callout: none; }
+.figure > svg { transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.figure:active > svg { transform: scale(1.04, 0.95); }
+.figure:focus-visible, .name:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 4px; }
+.figure:global([data-takes]) { outline: 0 !important; }
+.figure:global([data-takes]) > svg { transform: scale(1.1); }
+.figure[data-arrived] > svg { animation: hop 0.7s 0.35s cubic-bezier(0.3, 0.7, 0.4, 1) 2; }
+.name { display: grid; justify-items: center; min-width: 88px; max-width: 128px; min-height: 44px; padding: 3px 8px; border: 0; border-radius: 14px; background: none; color: inherit; font: 500 14px/1.3 var(--font-manrope-next), system-ui, sans-serif; text-align: center; }
+button.name { cursor: pointer; }
+button.name:hover { background: rgb(255 255 255 / 55%); }
+.name b { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+.name b i { display: inline-flex; align-items: center; gap: 1px; font-size: 13.5px; font-style: normal; }
+.name svg { width: 14px; height: 14px; fill: #f08a24; stroke: #f08a24; }
+.name small { display: -webkit-box; overflow: hidden; color: #33406b; font-size: 13.5px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.zzz { position: absolute; top: -20px; right: -4px; font: 600 25px/1 var(--font-playfair-display), serif; pointer-events: none; }
+.zzz b { position: relative; top: -12px; left: 2px; font-size: 18px; font-weight: 600; }
+.bubble { position: absolute; bottom: calc(100% + 11px); left: 50%; padding: 7px 13px; border-radius: 14px; background: #0b1445; color: #fff; font: 700 14px/1.2 var(--font-manrope-next), system-ui, sans-serif; white-space: nowrap; transform: translateX(-50%); }
+.bubble::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: #0b1445; border-bottom: 0; }
+.bubble ~ .zzz, .figure:has(.bubble) .zzz { right: -18px; }
+.room { position: relative; isolation: isolate; padding: 0 14px; }
+.room::before { content: ''; position: absolute; z-index: -1; inset: -46px 0 34px; border-radius: 24px 24px 0 0; background: var(--room) 50% 35% / cover; }
+.tag { position: absolute; top: -36px; left: 50%; padding: 5px 12px; border-radius: 12px; background: rgb(255 255 255 / 92%); font-size: 13.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+
+@container today (max-width: 700px) {
+  .stage { --u: 0.72px; border-radius: 24px; background: linear-gradient(#dfeaf6, #c3d6ea); }
+  .stage[data-size='few'] { --u: 0.88px; }
+  .stage[data-size='many'] { --u: 0.6px; }
+  .people { gap: 34px 4px; min-height: 0; padding: 48px 8px 12px; }
+  .name { min-width: 76px; max-width: 104px; padding-inline: 4px; }
+  .name b { font-size: 14.5px; }
+  .name small { font-size: 13px; }
+  .room { padding: 0 6px; }
+  .room::before { inset: -40px 0 34px; border-radius: 18px 18px 0 0; }
+}
+@keyframes hop { 20% { transform: scale(1.08, 0.9); } 50% { transform: translateY(-34px) scale(0.96, 1.05); } 80% { transform: scale(1.07, 0.92); } }
+@media (prefers-reduced-motion: reduce) { .figure > svg { transition: none; animation: none !important; } }

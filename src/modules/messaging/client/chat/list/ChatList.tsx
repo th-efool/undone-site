@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react
 import { useGlide } from '@/src/client/feel/useGlide';
 import Link from 'next/link';
 import { Archive, ArrowLeft, ChevronRight, Search, SquarePen, X } from 'lucide-react';
-import { pictureOf } from '@/src/modules/social/shared/look';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import { Pair } from '../ChatFace';
 import { chatStore, useChats } from '../store';
 import { useChatUi } from '../ui';
@@ -95,8 +95,7 @@ export function ChatList({ today, field }: { today: ReactNode; field: RefObject<
             )}
             {nobody && filter === 'all' && !archived ? (
               <div className={styles.nobody}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a small drawing of the site's own */}
-                <img src={pictureOf({ face: 'bun', outfit: 'raincoat' }, true)} alt="" />
+                <Creature look={{ shape: 'bean', color: 'amber' }} mood="sleep" />
                 <h2>Nobody here yet</h2>
                 <p>It’s better with somebody.</p>
                 <Link href="/people">Find somebody</Link>

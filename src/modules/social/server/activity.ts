@@ -44,12 +44,12 @@ export async function recordLearning({ userId, timeZone, pieces, seconds, cohort
   const message = step.wonBack
     ? `Your ${step.wonBack}-day streak is back.`
     : step.justDone
-      ? `You’re in today’s photo. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
+      ? `Today counts. ${streak > 1 ? `${streak} days in a row.` : 'Day one.'}${thanks ? ` ${thanks}’s nudge worked.` : ''}`
       : step.earnedRestore ? 'You’re ahead. If you miss a day, your streak is safe.' : null;
   return { justDone: step.justDone, streak, left: piecesLeft(step.day), message, ended: counted.ended };
 }
 
-/** Somebody has been sitting in a study room for ten minutes or more: that puts them in the photo of the day, and counts as an evening next to every friend who sat there too. */
+/** Somebody has been sitting in a study room for ten minutes or more: that makes their day count, and is an evening next to every friend who sat there too. */
 export async function recordPresence(userId: string, from: Date, to: Date): Promise<void> {
   await thank(await prisma.$transaction((tx) => showUp(tx, userId, from.getTime(), to.getTime())));
   const beside = await prisma.roomLease.findMany({

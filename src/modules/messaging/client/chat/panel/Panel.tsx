@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, BellOff, Ellipsis, Image as ImageIcon, Link2, LogOut, Settings, UserPlus, UserRound, X } from 'lucide-react';
 import { Face } from '@/src/modules/social/shared/face/Face';
-import { pictureOf, placeOf } from '@/src/modules/social/shared/look';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import { pageOf, personQuery } from '@/src/modules/social/shared/people-ui/api';
 import { Here } from '@/src/modules/social/shared/people-ui/PersonCard';
 import { PanelToday } from '@/src/modules/social/shared/today/PanelToday';
@@ -61,9 +61,8 @@ function Somebody({ chat }: { chat: ChatRow }) {
   const now = data?.here ?? (person.here || person.lastHere ? { now: person.here, last: person.lastHere } : null);
   return (
     <>
-      <div className={styles.card} style={{ backgroundImage: data && `url(${placeOf(data.look.place)})` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-        {data && <img src={pictureOf(data.look, person.blocked)} alt="" draggable={false} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)} onContextMenu={(event) => event.preventDefault()} />}
+      <div className={styles.card} data-creature>
+        {data && <span className={styles.figure} onPointerDown={pickUp} onClick={(event) => hop(event.currentTarget)} onContextMenu={(event) => event.preventDefault()}><Creature look={data.look} outline={person.blocked} /></span>}
       </div>
       <h2><Link href={pageOf(person)}>{data?.person.fullName ?? person.fullName}</Link></h2>
       <p className={styles.sub}>{person.username && `@${person.username}`}{chat.person!.here ? <Here here={{ now: true, last: null }} after={!!person.username} /> : <Here here={now} after={!!person.username} />}</p>

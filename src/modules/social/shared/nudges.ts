@@ -1,3 +1,5 @@
+import { MISSING_DAYS } from './partners';
+
 /**
  * What Undone writes when friends poke each other, and what it says itself. The sender picks nothing but the person;
  * the line is chosen from what is true about both. `{name}` is whoever gets it.
@@ -13,7 +15,7 @@ export interface NudgeFacts {
   hour: number;
   /** The sender has done today's goal. */
   senderDone: boolean;
-  /** Everybody else is in the sender's photo already. */
+  /** Every other partner of the sender is done already. */
   last: boolean;
   /** Both share a goal, and they have not done today’s part. */
   pledge: boolean;
@@ -28,11 +30,13 @@ const pledge: When = (facts) => facts.pledge;
 const pledgeDone: When = (facts) => facts.pledge && facts.senderDone;
 const last: When = (facts) => facts.last;
 const always: When = () => true;
+/** Gone for days: no jokes about it, and nothing they owe anybody. */
+const missing: When = (facts) => facts.away >= MISSING_DAYS;
 
 const LINES: readonly [When, string][] = [
-  [last, 'Everyone’s in. I said you were parking.'],
-  [last, 'We left a {name}-shaped gap. It’s not flattering.'],
-  [last, 'You’re the only one still in pencil. It’s a good drawing, but still.'],
+  [last, 'Everyone’s up. I said you were parking.'],
+  [last, 'There’s a {name}-shaped gap here. It’s not flattering.'],
+  [last, 'You’re the only one still asleep. It’s a cute sleep, but still.'],
   [streak, 'Your {streak}-day streak called. It asked if you’re OK.'],
   [streak, 'I’ve told people about your {streak} days. Please don’t make this awkward.'],
   [streak, 'Somewhere, a {streak}-day streak is looking at the clock. It’s yours.'],
@@ -41,6 +45,7 @@ const LINES: readonly [When, string][] = [
   [late, 'There’s still time. I checked. Twice.'],
   [late, 'One piece before bed. Your pillow can wait five minutes.'],
   [late, 'It’s late and you haven’t learned a thing today. I notice these things.'],
+  [done, 'Your half of our bead is still missing. I checked.'],
   [done, 'I’ve done mine. I’m not saying anything. I’m just saying.'],
   [done, 'I did mine and now I’m unbearable about it. Come and join me.'],
   [away, 'You stopped right before the good part. How do you sleep?'],
@@ -49,7 +54,7 @@ const LINES: readonly [When, string][] = [
   [pledge, 'We said we’d do this together. I’m here. Where are you?'],
   [pledge, 'Our goal is looking at me. I’m looking at you.'],
   [pledgeDone, 'I’ve done my half of today. The other half has your name on it.'],
-  [done, 'I moved over for you. Ten minutes and you’re in.'],
+  [done, 'I moved over for you. Ten minutes and we both get a bead.'],
   [always, 'Five minutes. You’ve spent longer choosing a font.'],
   [always, 'This is a gentle nudge. The next one is identical.'],
   [always, 'Do it now and be smug by dinner.'],
@@ -95,12 +100,21 @@ const count = (value: number, one: string) => `${value} ${one}${value === 1 ? ''
 const fill = (line: string, facts: NudgeFacts, name: string) =>
   line.replace('{streak}', String(facts.streak)).replace('{next}', String(facts.streak + 1)).replace('{left}', count(facts.left, 'piece')).replace('{name}', name);
 
+const HELLOS: readonly string[] = [
+  'Haven’t seen you in a while, {name}. How are you?',
+  'It’s quieter here without you.',
+  'No pressure. I just wanted to say hi.',
+  'Come and sit with me for ten minutes?',
+  'You crossed my mind, so here’s a wave.',
+];
+const turnedBy = <T,>(list: readonly T[], seed: number) => list.map((_, index) => list[(index + seed) % list.length]);
+
 /** Everything that fits, the most personal first, turned so that it is not the same line every day. */
 export function nudgeLines(facts: NudgeFacts, name: string, seed: number): string[] {
+  if (missing(facts)) return turnedBy(HELLOS, seed).map((line) => fill(line, facts, name));
   const fitting = LINES.filter(([when]) => when(facts));
   const personal = fitting.filter(([when]) => when !== always);
-  const turned = <T,>(list: T[]) => list.map((_, index) => list[(index + seed) % list.length]);
-  return [...turned(personal), ...turned(fitting.filter(([when]) => when === always))].map(([, line]) => fill(line, facts, name));
+  return [...turnedBy(personal, seed), ...turnedBy(fitting.filter(([when]) => when === always), seed)].map(([, line]) => fill(line, facts, name));
 }
 
 /** The evening reminder, from Undone itself. */

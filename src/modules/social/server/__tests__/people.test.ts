@@ -224,7 +224,7 @@ describe('a profile', () => {
       const open = SEES[which].includes(audience);
       expect(page.hidden).toEqual(open ? [] : [...PARTS]);
       for (const field of Object.values(FIELD)) expect(page[field] !== null, `${field} for ${audience}`).toBe(open);
-      expect(page.photos !== null).toBe(open && which === 'friends');
+      expect(!!page.us?.bracelet).toBe(open && which === 'friends');
       if (open) await expect(profile.listPeople('sam', 'maya', 'friends')).resolves.toMatchObject({ next: null });
       else await expect(profile.listPeople('sam', 'maya', 'friends')).rejects.toMatchObject({ status: 403 });
       // The numbers, the line and the face are always there.
@@ -240,7 +240,7 @@ describe('a profile', () => {
     expect(page.hidden).toEqual([...PARTS]);
     const sent = JSON.stringify(page);
     for (const secret of ['SECRET', 'on-a-roll', today, 'Lena', 'maya@x.dev', 'code-maya', 'privacy', 'timezone']) expect(sent).not.toContain(secret);
-    expect(page).toMatchObject({ askMe: null, days: null, badges: null, photos: null, here: null, us: null, message: 'ask', counts: { followers: 1, following: 1, friends: 1 } });
+    expect(page).toMatchObject({ askMe: null, days: null, badges: null, here: null, us: null, message: 'ask', counts: { followers: 1, following: 1, friends: 1 } });
   });
 
   it('is not there for somebody they blocked, nor for a name that only looks alike', async () => {
@@ -257,11 +257,11 @@ describe('a profile', () => {
   it('shows me my own page as others get it, and nobody else theirs', async () => {
     await fill();
     const mine = (await profile.loadProfile('maya', 'maya'))!;
-    expect(mine).toMatchObject({ tie: 'me', hidden: [], photos: null, us: null, message: 'none' });
+    expect(mine).toMatchObject({ tie: 'me', hidden: [], us: null, message: 'none' });
     expect(mine.badges).toMatchObject({ got: [{ key: 'on-a-roll', fresh: true }], counts: { 'still-here': 2 } });
     const stranger = (await profile.loadProfile('maya', 'maya', 'everyone'))!;
     expect(stranger).toMatchObject({ tie: 'none', days: null, here: null, askMe: ['SECRET tides'], badges: { got: [{ fresh: false }], counts: null }, hidden: PARTS.filter((part) => DEFAULT_PRIVACY[part] !== 'everyone') });
-    expect((await profile.loadProfile('maya', 'maya', 'followers'))!.hidden).toEqual(['photos', 'here']);
+    expect((await profile.loadProfile('maya', 'maya', 'followers'))!.hidden).toEqual(['here']);
     expect((await profile.loadProfile('maya', 'maya', 'friends'))!.hidden).toEqual([]);
     expect(await profile.loadProfile('sam', 'maya', 'friends')).toMatchObject({ tie: 'none', here: null });
   });
@@ -273,8 +273,6 @@ describe('a profile', () => {
     expect(new Date(`${marks[0].day}T00:00:00Z`).getUTCDay()).toBe(1);
     const at = (day: string) => marks.find((one) => one.day === day);
     expect([at(addDays(today, -3))?.mark, at(addDays(today, -2))?.mark, at(addDays(today, -1))?.mark, at(today)?.mark]).toEqual(['out', 'kept', 'in', 'ahead']);
-    expect(at(addDays(today, -1))?.look).not.toBeNull();
-    expect(at(addDays(today, -2))?.look).toBeNull();
   });
 
   it('says what two friends did together', async () => {
@@ -283,9 +281,8 @@ describe('a profile', () => {
     await prisma.friendship.updateMany({ data: { acceptedAt: new Date(Date.now() - 5 * 86_400_000) } });
     await prisma.sideBySide.create({ data: { lowId: 'maya', highId: 'sam', day: today } });
     const page = (await profile.loadProfile('sam', 'maya'))!;
-    expect(page.us).toMatchObject({ photos: 2, evenings: 1, promises: 0 });
-    expect(page.photos!.map(({ day }) => day)).toEqual([today, addDays(today, -1)]);
-    expect(page.photos![0].people.map(({ name }) => name)).toEqual(['You', 'Maya']);
+    expect(page.us).toMatchObject({ days: 2, evenings: 1, promises: 0, partner: 'none' });
+    expect(page.us!.bracelet!.beads).toEqual([{ day: addDays(today, -1), kind: 'dot' }, { day: today, kind: 'star' }]);
   });
 
   it('says whether a first message lands at once', async () => {
@@ -468,14 +465,15 @@ describe('news', () => {
 });
 
 describe('friends who keep their days to themselves', () => {
-  it('are in no photo and cannot be nudged', async () => {
+  it('are on no stage and cannot be nudged', async () => {
     await befriend('maya', 'sam');
+    await prisma.friendship.updateMany({ data: { partnerAt: new Date(), partnerById: 'maya' } });
     await prisma.activityDay.create({ data: { userId: 'sam', day: today, goal: 3, done: true, doneAt: new Date() } });
     const { loadToday } = await import('../today');
     expect((await loadToday('maya', 'UTC')).people.map(({ id }) => id)).toContain('sam');
     await profile.saveMySettings('sam', { privacy: { days: 'me' } });
     const page = await loadToday('maya', 'UTC');
-    expect([page.people.map(({ id }) => id), page.outside, page.prints]).toEqual([['maya'], [], []]);
+    expect([page.people.map(({ id }) => id), page.friends.map(({ id, private: own, in: up }) => [id, own, up])]).toEqual([['maya'], [['sam', true, false]]]);
     const actions = await import('../actions');
     await expect(actions.act('maya', { action: 'cheer', userId: 'sam' })).rejects.toMatchObject({ status: 403, message: 'Sam keeps their days to themselves.' });
   });
@@ -500,5 +498,83 @@ describe('my own days on Today', () => {
     expect(await mine()).toMatchObject({ week: ['off', 'off', 'off', 'kept', 'done', 'off', 'off'], lost: { streak: 9, covered: false, gems: null } });
     await prisma.socialProfile.update({ where: { userId: 'maya' }, data: { gems: 500 } });
     expect((await mine()).lost?.gems).toEqual({ price: expect.any(Number), saved: 500 });
+  });
+});
+
+describe('partners', () => {
+  const state = async (who: string, friend: string) => { const page = await (await import('../today')).loadToday(who, 'UTC'); return page.people.some(({ id }) => id === friend) ? 'partner' : page.friends.find(({ id }) => id === friend)?.state; };
+  const partner = async (who: string, friend: string, on = true) => (await import('../partners')).setPartner(who, friend, on);
+  it('takes a question and a yes, and then both see each other’s days', async () => {
+    await befriend('maya', 'sam');
+    await partner('maya', 'sam');
+    await partner('maya', 'sam');
+    expect([await state('maya', 'sam'), await state('sam', 'maya')]).toEqual(['asked', 'asking']);
+    expect((await notes('sam')).filter((title) => title.includes('partner'))).toHaveLength(1);
+    expect(await partner('sam', 'maya')).toEqual({ message: 'You and Maya are partners now.' });
+    expect([await state('maya', 'sam'), await state('sam', 'maya')]).toEqual(['partner', 'partner']);
+    await expect(partner('maya', 'lena')).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('keeps a no to itself, and does not ring again when they are asked again', async () => {
+    await befriend('maya', 'sam');
+    await partner('maya', 'sam');
+    await partner('sam', 'maya', false);
+    expect([await state('maya', 'sam'), await state('sam', 'maya')]).toEqual(['asked', 'none']);
+    const before = (await notes('sam')).length;
+    await partner('maya', 'sam', false);
+    await partner('maya', 'sam');
+    expect([await state('sam', 'maya'), (await notes('sam')).length, (await notes('maya')).filter((title) => title.includes('partner'))]).toEqual(['none', before, []]);
+    // Whoever said no may still come round.
+    await partner('sam', 'maya');
+    expect(await state('maya', 'sam')).toBe('partner');
+  });
+
+  it('ends without a word and leaves the bracelet as it is', async () => {
+    await befriend('maya', 'sam');
+    await partner('maya', 'sam');
+    await partner('sam', 'maya');
+    await (await import('../partners')).setWord('sam', 'maya', 'chai <3');
+    await prisma.activityDay.createMany({ data: ['maya', 'sam'].map((userId) => ({ userId, day: today, goal: 3, done: true })) });
+    const before = (await notes('sam')).length;
+    await partner('maya', 'sam', false);
+    expect([await state('maya', 'sam'), await state('sam', 'maya'), (await notes('sam')).length]).toEqual(['none', 'none', before]);
+    expect((await profile.loadProfile('maya', 'sam'))!.us).toMatchObject({ days: 1, bracelet: { word: 'CHAI3', beads: [{ day: today, kind: 'dot' }] } });
+  });
+
+  it('asks in a popup when there is nobody, once, and offers a hello to whoever is missing', async () => {
+    const { loadToday } = await import('../today');
+    expect((await loadToday('maya', 'UTC')).prompt).toBeNull();
+    await befriend('maya', 'sam');
+    await prisma.socialProfile.update({ where: { userId: 'sam' }, data: { seenAt: new Date(Date.now() - 8 * 86_400_000), lastDoneDay: addDays(today, -9) } });
+    const page = await loadToday('maya', 'UTC');
+    expect(page.prompt).toEqual({ kind: 'partner' });
+    expect(page.friends[0]).toMatchObject({ away: 8, lines: expect.arrayContaining([expect.any(String)]) });
+    await (await import('../partners')).setPrompted('maya', 'partner', false);
+    expect((await loadToday('maya', 'UTC')).prompt).toBeNull();
+    await prisma.socialProfile.update({ where: { userId: 'maya' }, data: { prompts: { partner: { on: addDays(today, -1), times: 1 } } } });
+    expect((await loadToday('maya', 'UTC')).prompt).toEqual({ kind: 'missing', ids: ['sam'] });
+    await (await import('../actions')).act('maya', { action: 'nudge', userId: 'sam', line: page.friends[0].lines[0] });
+    expect((await loadToday('maya', 'UTC')).friends[0]).toMatchObject({ nudged: true, lines: [] });
+  });
+});
+
+describe('the feed', () => {
+  it('has one line per person and day, from people who show me their days, and pages through all of it', async () => {
+    const { loadFeed } = await import('../feed');
+    await befriend('maya', 'sam');
+    await befriend('maya', 'kai');
+    await profile.saveMySettings('kai', { privacy: { days: 'me' } });
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    await prisma.socialEvent.createMany({ data: [
+      { userId: 'sam', kind: 'STREAK', data: { days: 30 }, createdAt: ago(0.001) }, { userId: 'sam', kind: 'FINISHED', data: { cohortId: 'SECRET' }, createdAt: ago(0.002) },
+      { userId: 'kai', kind: 'STREAK', data: { days: 7 }, createdAt: ago(1) }, { userId: 'lena', kind: 'STREAK', data: { days: 7 }, createdAt: ago(1) },
+      ...Array.from({ length: 14 }, (_, index) => ({ userId: 'sam', kind: 'STREAK', data: { days: index + 2 }, createdAt: ago((index + 1) * 24) })),
+    ].map((event, index) => ({ ...event, key: String(index) })) });
+    const first = await loadFeed('maya');
+    expect(first.items[0]).toMatchObject({ person: { id: 'sam' }, words: ['made it to 30 days in a row', 'finished a whole course'], cheer: 'yes' });
+    expect(JSON.stringify(first)).not.toMatch(/SECRET|kai|lena/);
+    const second = await loadFeed('maya', first.next!);
+    expect([first.items.length, second.items.length, second.next]).toEqual([12, 3, null]);
+    expect(new Set([...first.items, ...second.items].map(({ id }) => id)).size).toBe(15);
   });
 });

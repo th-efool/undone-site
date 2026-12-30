@@ -15,7 +15,7 @@ import { todayLine } from '../AccountParts';
 
 const card: MyCard = {
   person: { id: 'u1', name: 'Maya', fullName: 'Maya Fernandes', username: 'maya', image: null },
-  look: { face: 'bun', outfit: 'coat', company: null, place: 'quay' },
+  look: { shape: 'bean', color: 'blue' },
   streak: 12, today: { pieces: 2, minutes: 18, left: 1, done: false },
   week: Array.from({ length: 7 }, (_, index) => ({ day: `2026-12-2${index + 1}`, state: index === 2 ? 'kept' as const : index === 6 ? 'off' as const : 'done' as const })),
 };

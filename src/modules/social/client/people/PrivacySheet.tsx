@@ -43,7 +43,6 @@ export function PrivacySheet({ settings, onChange, onLook, onClose }: { settings
   const canSeeAbout = maySee(activePreview.tie, settings.privacy.about);
   const canSeeDays = maySee(activePreview.tie, settings.privacy.days);
   const canSeeBadges = maySee(activePreview.tie, settings.privacy.badges);
-  const canSeePhotos = maySee(activePreview.tie, settings.privacy.photos);
 
   return (
     <PaperSheet title="Who sees what" wide onClose={onClose}>
@@ -100,11 +99,6 @@ export function PrivacySheet({ settings, onChange, onLook, onClose }: { settings
                 <div className={privacyStyles.badge}><img src="/images/people/badges/pull-up-a-chair.webp" alt="" /><small>Pull up a chair</small></div>
               </div>
 
-              <div className={privacyStyles.polaroid} data-veiled={!canSeePhotos || undefined}>
-                <img className={privacyStyles.tape} src="/images/creation/pieces/g-tape-mustard.webp" alt="" />
-                <img className={privacyStyles.pic} src="/images/studyrooms/scenes/cozy-fireplace.webp" alt="" />
-                <span>{canSeePhotos ? 'Late-night room' : 'Friends only'}</span>
-              </div>
             </div>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { BADGES, tierOf, type BadgeCounts } from '@/src/modules/social/shared/badges';
 import { daysBetween, minuteIn } from '@/src/modules/social/shared/rules';
-import { QUIET_DAYS } from '@/src/modules/social/shared/photo';
+import { QUIET_DAYS } from '@/src/modules/social/shared/stage';
 
 /** Minutes past midnight: too late, early, and the last ten of the day. */
 const NIGHT_ENDS = 4 * 60;
@@ -40,7 +40,7 @@ export async function countBadges(userId: string): Promise<BadgeCounts> {
         SELECT CASE WHEN "lowId" = ${userId} THEN "highId" ELSE "lowId" END AS id, to_char("acceptedAt", 'YYYY-MM-DD') AS since
         FROM friendships WHERE "acceptedAt" IS NOT NULL AND ("lowId" = ${userId} OR "highId" = ${userId})
       ), frames AS (
-        -- Every friend who belongs in one of my photos (the rule of shared/photo.ts#belongs), and whether they made it in.
+        -- Every friend who belongs in one of my photos (the rule of shared/stage.ts#belongs), and whether they made it in.
         SELECT mine.day, pals.id, theirs."userId" IS NOT NULL AS made
         FROM activity_days mine JOIN pals ON pals.since <= mine.day
         LEFT JOIN activity_days theirs ON theirs."userId" = pals.id AND theirs.day = mine.day AND theirs.done

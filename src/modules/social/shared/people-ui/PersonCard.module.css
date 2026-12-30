@@ -1,7 +1,7 @@
 .trigger { display: contents; }
 .card { position: fixed; z-index: 1090; box-sizing: border-box; width: 320px; padding: 0 22px 20px; overflow: hidden; border-radius: 26px; background: #fbf7f0; color: #08143d; box-shadow: 0 24px 70px rgb(8 20 61 / 28%); font: 500 15px/1.4 var(--font-manrope-next), system-ui, sans-serif; text-align: center; animation: rise 0.18s cubic-bezier(0.2, 0.9, 0.3, 1); }
-.scene { position: relative; display: block; height: 132px; margin: 0 -22px 15px; overflow: hidden; background: #f6dc9b 50% 46% / cover; }
-.scene img { position: absolute; top: 14px; left: 50%; width: auto; max-width: none; height: 330px; transform: translateX(-50%); }
+.scene { --u: 0.78px; display: grid; height: 132px; margin: 0 -22px 15px; background: linear-gradient(#dfeaf6 76%, #c3d6ea 0); place-items: end center; }
+.scene svg { margin-bottom: 14px; }
 .name { display: block; color: inherit; font: 600 24px/1.15 var(--font-playfair-display), Georgia, serif; letter-spacing: -0.015em; text-decoration: none; }
 .name:hover { color: #1f2a8f; }
 .card p { margin: 0; color: #5a6079; }

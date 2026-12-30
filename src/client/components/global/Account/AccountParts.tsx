@@ -4,8 +4,8 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { Flame } from 'lucide-react';
 import type { MyCard } from '@/src/modules/social/shared/people';
-import { placeOf, readLook } from '@/src/modules/social/shared/look';
-import { Figure } from '@/src/modules/social/shared/picture/Picture';
+import { readLook } from '@/src/modules/social/shared/look';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import type { Account } from './useAccount';
 import styles from './AccountParts.module.css';
 
@@ -18,19 +18,12 @@ export function AccountFace({ account: { image, name, mine, loading }, className
     : <span className={clsx(styles.face, className)} aria-hidden="true">{loading ? '' : mine ? [...name][0].toUpperCase() : 'G'}</span>;
 }
 
-/** Me in my place. A guest is only a pencil drawing so far. */
+/** My creature: awake once my day is done. A guest is only an outline so far. */
 export function AccountScene({ account: { card, mine }, className }: { account: Pick<Account, 'card' | 'mine'>; className?: string }) {
   const look = mine ? card?.look : readLook(null, 'guest');
-  const [ready, setReady] = useState(false);
   return (
     <div className={clsx(styles.scene, className)} aria-hidden="true">
-      {look && (
-        <div className={styles.place} data-ready={ready || undefined}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture of the site's own */}
-          <img className={styles.ground} data-place={look.place} src={placeOf(look.place)} alt="" draggable={false} onLoad={() => setReady(true)} />
-          <span className={styles.figure} data-with={look.company ? true : undefined}><Figure look={look} pencil={!mine} eager /></span>
-        </div>
-      )}
+      {look && <Creature look={look} outline={!mine} mood={card?.today.done ? 'happy' : 'sleep'} className={styles.figure} />}
     </div>
   );
 }

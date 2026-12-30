@@ -43,7 +43,7 @@ export async function loadPulse(userId: string) {
 const NEWS = 3;
 /** What nothing on the page shows by itself, oldest first. It stays unread until the page has said it. Everything else is on the page, so it counts as seen. */
 export async function takeNews(userId: string): Promise<News[]> {
-  const unread = await prisma.notification.findMany({ where: { userId, scopeType: 'social', isRead: false, type: { notIn: ['follow_request', 'reminder'] } }, orderBy: { createdAt: 'asc' }, select: { id: true, title: true, body: true, entityId: true } });
+  const unread = await prisma.notification.findMany({ where: { userId, scopeType: 'social', isRead: false, type: { notIn: ['follow_request', 'reminder', 'partner_ask'] } }, orderBy: { createdAt: 'asc' }, select: { id: true, title: true, body: true, entityId: true } });
   const news = unread.filter(({ entityId }) => !entityId?.startsWith(chatLink('')));
   await readNotes(userId, { notIn: news.map(({ id }) => id) });
   return news.slice(0, NEWS).map(({ id, title, body, entityId }) => ({ id, title, body, href: entityId?.startsWith('/') ? entityId : null }));

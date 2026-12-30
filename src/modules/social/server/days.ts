@@ -4,7 +4,7 @@ import type { Ended } from '@/src/modules/social/shared/contracts';
 import { GEMS, dayIn, learn, minuteIn, settle, type Day, type Keep, type Step } from '@/src/modules/social/shared/rules';
 import { checkBadgesLater } from './badges';
 import { changeBetween, readyPresents, refreshPromise } from './cards';
-import { addGems, addMoments, firstName, lockProfile, personSelect, tell, wornBy, type Moment, type Tx } from './people';
+import { addGems, addMoments, firstName, lockProfile, personSelect, tell, type Moment, type Tx } from './people';
 
 const keepOf = ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra }: Keep): Keep =>
   ({ streak, longestStreak, lastDoneDay, lostStreak, lostDays, lostOn, restores, extra });
@@ -51,14 +51,12 @@ export interface Counted {
   ended: Ended | null;
 }
 
-/** Adds to an open day: the streak, gems, promises, moments, and the place in the photo. `thank` follows once the transaction is through. */
+/** Adds to an open day: the streak, gems, promises and moments. `thank` follows once the transaction is through. */
 export async function countDay(tx: Tx, userId: string, { profile, today, day: was }: Awaited<ReturnType<typeof openDay>>, did: Did, now = new Date()): Promise<Counted> {
   const step = learn(keepOf(profile), was, today, { ...did, there: did.there !== undefined });
   await tx.socialProfile.update({ where: { userId }, data: step.keep });
   const { done, goal } = step.day;
-  // They walk into the photo as they look now, and stay in it that way.
-  const picked = step.justDone && await tx.parcel.findFirst({ where: { toId: userId, kind: 'OUTFIT', day: today }, orderBy: { createdAt: 'desc' }, select: { item: true } });
-  const into = step.justDone && { doneAt: now, doneMinute: minuteIn(profile.timezone, now), look: { ...wornBy(userId, profile.look, picked ? picked.item : null) } };
+  const into = step.justDone && { doneAt: now, doneMinute: minuteIn(profile.timezone, now) };
   await tx.activityDay.upsert({
     where: { userId_day: { userId, day: today } },
     create: { userId, day: today, pieces: step.day.pieces, seconds: step.day.seconds, goal, done, ...into },
@@ -87,7 +85,7 @@ export async function countDay(tx: Tx, userId: string, { profile, today, day: wa
   return { userId, step, nudges, ended, ...await countPledges(tx, { userId, today, finished: did.finished, seconds: Math.max(step.day.seconds, did.there ?? 0), pieces: did.pieces, cohortId: did.cohortId }) };
 }
 
-/** Sitting in a study room for this long gets you into the day's photo. */
+/** Sitting in a study room for this long makes the day count. */
 const COUNTS_MS = 10 * 60_000;
 /**
  * Somebody sat in a study room for long enough, so their day counts like one with the goal reached. It is the day on which those
@@ -142,7 +140,7 @@ export async function thank({ userId, step, nudges, moved, kept }: Counted): Pro
   for (const { id, fromId } of nudges) {
     await prisma.$transaction(async (tx) => { await lockProfile(tx, fromId); await addGems(tx, fromId, [{ reason: 'nudge', ref: id, amount: GEMS.nudge }]); });
     const ref = await changeBetween(fromId, userId, { card: 'nudge', id, came: true });
-    await tell(fromId, { type: 'nudge_worked', actorId: userId, title: `${firstName(me)} is in today’s photo`, body: 'Your nudge did that.', ref });
+    await tell(fromId, { type: 'nudge_worked', actorId: userId, title: `${firstName(me)} did today`, body: 'Your nudge did that.', ref });
   }
   for (const pledgeId of kept) {
     const members = await prisma.pledgeMember.findMany({ where: { pledgeId }, include: { user: { select: personSelect } } });

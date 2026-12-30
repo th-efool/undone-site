@@ -1,0 +1,7 @@
+.bracelet { display: block; max-width: 100%; height: auto; overflow: visible; border-radius: 50%; }
+.bracelet:focus-visible { outline: 2px solid #1f2a8f; outline-offset: 4px; }
+.bead { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.bead:hover, .bead[data-on] { transform: scale(1.28); }
+.half { transform-box: fill-box; transform-origin: center; animation: wait 2.4s ease-in-out infinite; }
+@keyframes wait { 50% { transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .bead { transition: none; } .half { animation: none; } }

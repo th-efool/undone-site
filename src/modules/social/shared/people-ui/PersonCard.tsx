@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowUp } from 'lucide-react';
 import { ago } from '../ago';
 import { Face } from '../face/Face';
-import { pictureOf, placeOf } from '../look';
+import { Creature } from '../creature/Creature';
 import type { PersonCard as Card } from '../people';
 import { cardQuery, pageOf, writeTo } from './api';
 import { FollowButton } from './FollowButton';
@@ -84,9 +84,8 @@ function Inside({ person, onLeave }: { person: Known; onLeave: () => void }) {
   const { data, error } = useQuery(cardQuery(person.id));
   return (
     <>
-      <span className={styles.scene} style={data && { backgroundImage: `url(${placeOf(data.look.place)})` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- small fixed pictures of the site's own */}
-        {data && <img src={pictureOf(data.look, data.tie === 'blocked')} alt="" />}
+      <span className={styles.scene}>
+        {data && <Creature look={data.look} outline={data.tie === 'blocked'} />}
       </span>
       <Link href={pageOf(person)} className={styles.name} onClick={onLeave}>{data?.person.fullName ?? person.name}</Link>
       {data ? <Facts profile={data} onLeave={onLeave} /> : error ? <p>{error.message}</p> : <><div className={styles.wait} /><div className={styles.wait} /></>}

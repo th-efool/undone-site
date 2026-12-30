@@ -99,13 +99,13 @@ describe('the follow button', () => {
 });
 
 const profile = (more: Partial<PersonProfile> = {}): PersonProfile => ({
-  person: sam, bio: null, look: { face: 'ginger', outfit: 'jumper', company: null, place: 'quay' }, tie: 'none', followsMe: false, asksMe: false, message: 'ask', open: false,
-  counts: { followers: 3, following: 2, friends: 1 }, mutual: { people: [], total: 0 }, here: null, askMe: null, days: null, badges: null, photos: null, us: null, hidden: [], ...more,
+  person: sam, bio: null, look: { shape: 'bean', color: 'green' }, tie: 'none', followsMe: false, asksMe: false, message: 'ask', open: false,
+  counts: { followers: 3, following: 2, friends: 1 }, mutual: { people: [], total: 0 }, here: null, askMe: null, days: null, badges: null, us: null, hidden: [], ...more,
 });
 
 describe('a profile', () => {
   it('keeps everything private in one line, and the lists closed', () => {
-    render(<ProfilePage me="maya" initial={profile({ hidden: ['days', 'badges', 'photos', 'people', 'here'] })} />);
+    render(<ProfilePage me="maya" initial={profile({ hidden: ['days', 'badges', 'people', 'here'] })} />);
     expect(screen.getAllByText(/keeps the rest/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /followers/ })).toBeNull();
     expect(screen.queryByText('Badges')).toBeNull();

@@ -1,4 +1,6 @@
 import type { Person } from './contracts';
+import type { PartnerState } from './partners';
+import type { Bracelet } from './bracelet';
 import type { Look } from './look';
 
 /** How I stand to somebody. Two people who follow each other are friends. */
@@ -15,19 +17,18 @@ export type Tie =
   | 'blocked';
 
 /** Parts of a profile people can keep to themselves. */
-export const PARTS = ['about', 'days', 'badges', 'photos', 'people', 'here'] as const;
+export const PARTS = ['about', 'days', 'badges', 'people', 'here'] as const;
 export type Part = (typeof PARTS)[number];
 export const AUDIENCES = ['everyone', 'followers', 'friends', 'me'] as const;
 export type Audience = (typeof AUDIENCES)[number];
 export type Privacy = Record<Part, Audience>;
 
 /** A stranger sees a face, a name, a line about them and who you both know. */
-export const DEFAULT_PRIVACY: Privacy = { about: 'everyone', days: 'followers', badges: 'everyone', photos: 'friends', people: 'followers', here: 'friends' };
+export const DEFAULT_PRIVACY: Privacy = { about: 'everyone', days: 'followers', badges: 'everyone', people: 'followers', here: 'friends' };
 export const PART_LABELS: Record<Part, { title: string; line: string }> = {
   about: { title: 'Ask me about', line: 'The three things you like talking about' },
-  days: { title: 'My last four weeks', line: 'The days you were in, and your streak. “Friends” or “Only me” also keeps your learning time out of a cohort’s Hall of Fame' },
+  days: { title: 'My last four weeks', line: 'The days you did, and your streak. Without friends you can have no partners. “Friends” or “Only me” also keeps your learning time out of a cohort’s Hall of Fame' },
   badges: { title: 'Badges', line: 'What you have collected' },
-  photos: { title: 'Group photos', line: 'The days you were in the picture together' },
   people: { title: 'Followers and following', line: 'The lists, not the numbers. “Only me” also hides the friends you share with somebody' },
   here: { title: 'When I’m here', line: 'The green dot and “last here”' },
 };
@@ -87,7 +88,7 @@ export interface PersonProfile {
   here: { now: boolean; last: string | null } | null;
   askMe: string[] | null;
   /** Four weeks, oldest first, always starting on a Monday: 28 marks. */
-  days: { marks: { day: string; mark: DayMark; look: Look | null }[]; streak: number; longest: number } | null;
+  days: { marks: { day: string; mark: DayMark }[]; streak: number; longest: number } | null;
   /** Pinned first, then newest. */
   badges: {
     got: EarnedBadge[];
@@ -95,10 +96,8 @@ export interface PersonProfile {
     /** How far each one is ("18 of 30 days", see `shared/badges.ts`). Only on my own page. */
     counts: Record<string, number> | null;
   } | null;
-  /** The days we were in the picture together, newest first. */
-  photos: { day: string; place: Look['place']; people: { id: string; name: string; look: Look }[] }[] | null;
   /** What we have done together. Null for myself and for whoever is not my friend. */
-  us: { photos: number; evenings: number; promises: number; since: string } | null;
+  us: { days: number; evenings: number; promises: number; since: string; partner: PartnerState; /** Null when they keep their days to themselves. */ bracelet: Bracelet | null } | null;
   hidden: Part[];
 }
 /** GET /api/people/card/[id]: what rests on a name or a face anywhere. */

@@ -6,7 +6,8 @@ import { enrolLearner } from '@/src/modules/cohort/server/cohort/enrolment.servi
 import { act } from '@/src/modules/social/server/actions';
 import { SocialError } from '@/src/modules/social/server/people';
 import { socialUser } from '@/src/modules/social/server/session';
-import { COMPANY, FACES, OUTFITS, PLACES } from '@/src/modules/social/shared/look';
+import { COLOUR_NAMES, COMPANY, SHAPES } from '@/src/modules/social/shared/look';
+import { PROMPTS } from '@/src/modules/social/shared/partners';
 import type { SocialAction } from '@/src/modules/social/shared/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,10 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rescue'), userId: id.optional() }),
   z.object({ action: z.literal('goal'), goal: z.number().int() }),
   z.object({ action: z.literal('read'), ids: z.array(id).min(1).max(20) }),
-  z.object({ action: z.literal('dress'), look: z.object({ face: z.enum(FACES), outfit: z.enum(OUTFITS), company: z.enum(COMPANY).nullable(), place: z.enum(PLACES) }) }),
-  z.object({ action: z.literal('treat'), pledgeId: id, outfit: z.enum(OUTFITS) }),
+  z.object({ action: z.literal('look'), look: z.object({ shape: z.enum(SHAPES), color: z.enum(COLOUR_NAMES) }) }),
+  z.object({ action: z.literal('partner'), userId: id, on: z.boolean() }),
+  z.object({ action: z.literal('word'), userId: id, word: z.string().max(40) }),
+  z.object({ action: z.literal('prompted'), prompt: z.enum(PROMPTS), did: z.boolean() }),
   z.object({ action: z.literal('leave'), userId: id, item: z.enum(COMPANY).nullable(), text: z.string().trim().min(1).max(140) }),
   z.object({ action: z.literal('open'), parcelId: id }),
   z.object({ action: z.literal('tease'), userId: id, claim: z.number().int().min(0) }),

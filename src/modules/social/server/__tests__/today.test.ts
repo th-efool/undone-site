@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ ties: vi.fn() }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: db }));
 vi.mock('../follows', () => ({ tiesOf: mocks.ties }));
 vi.mock('../load', () => ({ seedOf: () => 1 }));
-for (const path of ['../cards', '../days', '../sitting', '../together']) vi.doMock(path, () => ({}));
+for (const path of ['../cards', '../days', '../sitting', '../bracelets']) vi.doMock(path, () => ({}));
 
 const { loadGroupToday } = await import('../today');
 
@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-25T20:00:00Z') });
 });
 
-describe('the photo of a group', () => {
+describe('today in a group', () => {
   it('shows whoever lets me see their days, and only counts the others, friends too', async () => {
     db.conversation.findMany.mockResolvedValue([{
       kind: 'GROUP', title: 'Night owls', channel: { id: 'chat' },
@@ -27,11 +27,11 @@ describe('the photo of a group', () => {
     }]);
     mocks.ties.mockResolvedValue(new Map(Object.entries({ me: tie('me'), friend: tie('friends'), quiet: tie('friends'), followed: tie('following'), open: tie('none'), stranger: tie('none'), blocked: tie('blocked'), shut: tie('none', true) })));
     db.activityDay.findMany.mockResolvedValue([day('friend'), day('quiet'), day('stranger'), day('blocked'), day('shut'), day('me', '2026-12-24')]);
-    const photo = (await loadGroupToday('me', 'chat'))!;
-    expect(photo.people.map(({ id }) => id)).toEqual(['me', 'friend', 'followed', 'open']);
+    const group = (await loadGroupToday('me', 'chat'))!;
+    expect(group.people.map(({ id }) => id)).toEqual(['me', 'friend', 'followed', 'open']);
     // The stranger is in too, but that is theirs to tell.
-    expect(photo).toMatchObject({ others: 4, in: 1, total: 8, title: 'Night owls' });
-    expect(JSON.stringify(photo)).not.toMatch(/quiet|stranger|blocked|shut/);
+    expect(group).toMatchObject({ others: 4, in: 1, total: 8, title: 'Night owls' });
+    expect(JSON.stringify(group)).not.toMatch(/quiet|stranger|blocked|shut/);
   });
 
   it('takes everybody’s own calendar', async () => {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import type { Person } from '@/src/modules/social/shared/contracts';
 import type { Look } from '@/src/modules/social/shared/look';
-import { Picture } from '@/src/modules/social/shared/picture/Picture';
+import { Creature } from '@/src/modules/social/shared/creature/Creature';
 import { TODAY_PATH } from '@/src/modules/social/shared/today/api';
 import { useAct } from '@/src/modules/social/shared/useSocial';
 import styles from './FriendInvite.module.css';
@@ -29,10 +29,10 @@ export function FriendInvite({ code, friend, isLoggedIn }: { code: string; frien
     <main className={styles.page}>
       <div className={styles.words}>
         <h1>{friend.name} saved you <em>a spot</em></h1>
-        <p>You take one photo a day together. Learn anything for a few minutes and you’re in it, in colour. Until then you’re only a sketch.</p>
+        <p>Learn anything for a few minutes and your creature wakes up. Every day you both do adds a bead to a bracelet that’s only yours.</p>
         <button type="button" disabled={busy || leaving} onClick={accept}>{isLoggedIn ? `Join ${friend.name}` : `Sign in and join ${friend.name}`}</button>
       </div>
-      <div className={styles.photo}><Picture place={friend.look.place} me={0} always people={[{ id: friend.id, name: friend.name, look: { ...friend.look, company: null } }, { id: 'me', name: 'You', pencil: true, look: { face: 'short', outfit: 'coat', company: null, place: friend.look.place } }]} /></div>
+      <div className={styles.stage} aria-hidden="true"><Creature look={friend.look} mood="happy" /><Creature look={{ shape: 'bean', color: 'blue' }} outline plus /></div>
     </main>
   );
 }
