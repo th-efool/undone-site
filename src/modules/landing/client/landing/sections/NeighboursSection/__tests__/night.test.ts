@@ -5,7 +5,7 @@ import { FRIENDS, GOAL, NEIGHBOURS, NUDGES, STAY, STEPS } from '../night';
 
 describe('one building at night', () => {
   it('only shows what the app really does', () => {
-    const lines = nudgeLines({ streak: 5, away: 3, left: 1, hour: 21, senderDone: true, last: true, pledge: true }, 'Maya', 0);
+    const lines = nudgeLines({ streak: 5, away: 3, minutes: 1, hour: 21, senderDone: true, last: true, pledge: true }, 'Maya', 0);
     for (const { text } of NUDGES) expect(lines).toContain(text);
     expect(PLEDGE_TIMES.some(({ label, target }) => label === GOAL.title && target === GOAL.days)).toBe(true);
   });

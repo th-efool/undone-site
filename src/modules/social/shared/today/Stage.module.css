@@ -20,8 +20,7 @@ button.name:hover { background: rgb(255 255 255 / 55%); }
 .name svg { width: 14px; height: 14px; fill: #f08a24; stroke: #f08a24; }
 .name small { display: flex; overflow: hidden; align-items: center; justify-content: center; gap: 4px; max-width: 100%; color: #33406b; font-size: 13.5px; font-weight: 600; }
 .name small svg { width: 14px; height: 14px; fill: none; stroke: currentcolor; }
-.name small[data-up] svg { fill: #ffd475; stroke: #a8640a; }
-/* They can be tapped: a hand to wake somebody, a yellow one for a high five. */
+/* They can be tapped: a finger to nudge somebody, a yellow hand for a high five. */
 .hand { position: absolute; z-index: 1; right: -9px; bottom: -5px; display: grid; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; background: #fff; color: #08143d; place-items: center; pointer-events: none; transition: transform 0.2s; }
 .hand[data-kind='cheer'] { background: #ffd475; }
 .hand svg { width: 17px; height: 17px; }
@@ -41,7 +40,7 @@ button.name:hover { background: rgb(255 255 255 / 55%); }
 .figure > svg { position: relative; }
 :global(html[data-carrying]) .stage:has(.figure[data-me][data-carried]) .figure[data-can]::before { opacity: 1; }
 .room { position: relative; isolation: isolate; padding: 0 14px; }
-.room::before { content: ''; position: absolute; z-index: -1; inset: -46px 0 34px; border-radius: 24px 24px 0 0; background: var(--room) 50% 35% / cover; }
+.room::before { content: ''; position: absolute; z-index: -1; inset: -46px 0 49px; border-radius: 24px 24px 14px 14px; background: var(--room) 50% 35% / cover; }
 .tag { position: absolute; top: -36px; left: 50%; padding: 5px 12px; border-radius: 12px; background: rgb(255 255 255 / 92%); font-size: 13.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
 
 @container today (max-width: 700px) {
@@ -58,7 +57,8 @@ button.name:hover { background: rgb(255 255 255 / 55%); }
   .hand { right: -6px; width: 28px; height: 28px; }
   .hand svg { width: 15px; height: 15px; }
   .room { padding: 0 6px; }
-  .room::before { inset: -40px 0 34px; border-radius: 18px 18px 0 0; }
+  .room::before { inset: -42px 0 49px; border-radius: 18px 18px 12px 12px; }
+  .tag { overflow: hidden; top: -35px; max-width: calc(100% - 4px); box-sizing: border-box; padding: 4px 6px; border-radius: 10px; font-size: 12px; text-overflow: ellipsis; }
 }
 @keyframes hop { 20% { transform: scale(1.08, 0.9); } 50% { transform: translateY(-34px) scale(0.96, 1.05); } 80% { transform: scale(1.07, 0.92); } }
 @media (prefers-reduced-motion: reduce) { .figure > svg { transition: none; animation: none !important; } }

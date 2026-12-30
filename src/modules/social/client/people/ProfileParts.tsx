@@ -97,7 +97,7 @@ export function Us({ us, person, me, look }: { us: NonNullable<PersonProfile['us
   const { data } = useQuery(cardQuery(me));
   const { bracelet } = us;
   const mine = data?.look ?? readLook(null, me);
-  const lines = ([[us.days, 'day', 'days', 'you both did'], [us.evenings, 'evening', 'evenings', 'side by side'], [us.promises, 'promise', 'promises', 'kept']] as const).filter(([count]) => count > 0);
+  const lines = ([[us.days, 'day', 'days', 'both done'], [us.evenings, 'day', 'days', 'side by side'], [us.promises, 'promise', 'promises', 'kept']] as const).filter(([count]) => count > 0);
   return (
     <section className={`${styles.block} ${styles.us}`} aria-labelledby="us">
       <h2 id="us">You and {person.name}</h2>

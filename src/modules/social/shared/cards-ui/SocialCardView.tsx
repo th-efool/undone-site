@@ -176,7 +176,7 @@ function Present({ card, mine, friend, busy, run, show }: Props<'present'>) {
   const waits = mine ? `It waits until ${friend.name}’s day is done` : 'It opens when your day is done';
   return (
     <Frame tone="yellow" kicker={mine ? `You left ${friend.name} something` : `${friend.name} left you something`} thing="wrapped" title={card.ready ? (mine ? `${friend.name} can open it now` : 'Your day is done, so it opens') : waits}>
-      {!mine && <footer>{card.ready ? <Small disabled={busy} onClick={() => void open()}>Open it</Small> : <Small onClick={() => router.push('/play')}>Start my day</Small>}</footer>}
+      {!mine && <footer>{card.ready ? <Small disabled={busy} onClick={() => void open()}>Open it</Small> : <Small onClick={() => router.push('/play')}>Start learning</Small>}</footer>}
       <svg className={styles.wrapped} viewBox="0 0 120 124" aria-hidden="true">
         <path fill="#1f2a8f" d="M12 52h96v64a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z" /><path fill="#f3c6bd" d="M50 52h20v70H50z" />
         <g><path fill="#08143d" d="M6 34h108a4 4 0 0 1 4 4v16H2V38a4 4 0 0 1 4-4z" /><path fill="#f3c6bd" d="M50 34h20v20H50z" /><path fill="none" stroke="#f3c6bd" strokeWidth="7" strokeLinejoin="round" d="M60 33C48 6 24 6 30 20c4 9 18 12 30 13 12-1 26-4 30-13 6-14-18-14-30 13z" /></g>

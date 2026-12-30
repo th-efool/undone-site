@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
-import { Pips } from './Pips';
+import { Check, RefreshCw } from 'lucide-react';
 import { listOf } from '../stage';
 import button from '../people-ui/Button.module.css';
 import { LATER_MS } from './useLater';
@@ -15,14 +14,13 @@ export type TrayState = { kind: 'nudge'; ids: string[]; turn: number } | { kind:
  * about to happen, for as long as it can be taken back.
  */
 export function Tray({ tray, names, line, more, go, day, onMore, onUndo }: {
-  tray: TrayState; names: string[]; line: string | null; more: boolean; go: { label: string; href: string } | null; /** How far my day is. */ day: { done: number; goal: number }; onMore: () => void; onUndo: () => void;
+  tray: TrayState; names: string[]; line: string | null; more: boolean; go: { label: string; href: string } | null; /** How far my day is. */ day: { minutes: number; /** 0 to 1. */ share: number }; onMore: () => void; onUndo: () => void;
 }) {
   const waits = tray?.kind === 'nudge' || tray?.kind === 'off';
   return (
     <div className={styles.tray} data-kind={tray?.kind}>
-      {!tray && <div className={styles.day} aria-label={day.done >= day.goal ? 'Your day is done' : `${day.done} of ${day.goal} pieces done today`} role="img">
-        <Pips done={day.done} goal={day.goal} large />
-        <b>{day.done >= day.goal ? 'Day done' : `${day.goal - day.done} to go`}</b>
+      {!tray && <div className={styles.day} data-done={!day.minutes || undefined}>
+        {day.minutes > 0 ? <><i className={styles.bar} aria-hidden="true"><i style={{ width: `${day.share * 100}%` }} /></i><b>{day.minutes} min <span>left to learn</span></b></> : <><i className={styles.tick} aria-hidden="true"><Check /></i><b>Done for today</b></>}
       </div>}
       <p role="status" hidden={!tray}>
         {tray?.kind === 'nudge' ? <><b>Nudging {listOf(names)}</b>{line && <span>“{line}”</span>}</> : tray?.kind === 'off' ? <><b>{tray.name} is off the stage</b><span>Your bracelet stays</span></> : tray?.kind === 'said' ? tray.text : null}

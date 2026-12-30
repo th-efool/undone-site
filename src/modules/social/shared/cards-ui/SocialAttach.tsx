@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Gift, Handshake, Sparkles, UsersRound } from 'lucide-react';
+import { CircleHelp, Gift, Handshake, UsersRound } from 'lucide-react';
 import type { MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { PaperSheet, paper } from '@/src/client/components/ui/PaperSheet/PaperSheet';
 import { useToast } from '@/src/client/hooks/useToast';
@@ -33,7 +33,7 @@ export function socialAttachItems({ chat: { id: chatId, kind, title, person, can
     ...items,
     { label: 'Leave something', icon: Gift, onPick: open({ kind: 'leave', ...about }) },
     { label: 'Promise something', icon: Handshake, onPick: open({ kind: 'promise', ...about }) },
-    { label: 'True or nonsense', icon: Sparkles, onPick: open({ kind: 'tease', ...about }) },
+    { label: 'True or nonsense', icon: CircleHelp, onPick: open({ kind: 'tease', ...about }) },
   ];
 }
 

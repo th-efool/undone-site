@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, type CSSProperties } from 'react';
-import { Flame, Hand, Sun, UserMinus } from 'lucide-react';
+import { Check, Flame, Hand, Pointer, UserMinus } from 'lucide-react';
 import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
 import type { Today, TodayFriend, TodayPerson } from '../cards';
 import { Creature, moodOf } from '../creature/Creature';
@@ -14,7 +14,7 @@ const PLUS = { shape: 'round', color: 'blue' } as const;
 const still = (event: React.MouseEvent) => event.preventDefault();
 
 /**
- * Me and my partners. Whoever did their day is awake, whoever did not sleeps, whoever studies sits in their room. Touching somebody does the one
+ * Me and my partners. Whoever is done for today is awake, whoever is not sleeps, whoever studies sits in their room. Touching somebody does the one
  * thing that makes sense now, their name opens our bracelet, and carrying myself over to somebody does the same as touching them.
  */
 export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onName, onOff, onMenu, onWaiting, onAdd }: {
@@ -57,16 +57,16 @@ export function Stage({ data, waiting, picked, arrived, everybody, onTouch, onNa
         >
           <Creature look={person.look} mood={mood} />
           {mood === 'sleep' && <i className={styles.zzz} aria-hidden="true">z<b>z</b></i>}
-          {!mine && !me.guest && !nudging && (about.kind === 'nudge' || about.kind === 'cheer') && <i className={styles.hand} data-kind={about.kind} aria-hidden="true"><Hand /></i>}
+          {!mine && !me.guest && !nudging && (about.kind === 'nudge' || about.kind === 'cheer') && <i className={styles.hand} data-kind={about.kind} aria-hidden="true">{about.kind === 'nudge' ? <Pointer /> : <Hand />}</i>}
           {!mine && <span className={styles.does} aria-hidden="true">{can ? touchWords(about, person.name) : person.in && person.cheered ? 'High fived' : person.nudged ? 'Nudged' : null}</span>}
-          {mine && !me.dressed && <span className={styles.bubble}>Make it you</span>}
+          {mine && !me.dressed && <span className={styles.bubble}>Pick your look</span>}
         </button>
         <button type="button" className={styles.name} onClick={() => onName(person)} aria-label={mine ? 'Your streak and goal' : `${name}. Your bracelet`}>
           <b>{name}{person.streak > 1 && <i aria-label={`${person.streak} days in a row`}><Flame aria-hidden="true" />{person.streak}</i>}</b>
-          {mine ? null : person.excuse && !person.in ? <small>{person.line}</small>
-              : person.in && !person.room && person.inAt ? <small data-up><Sun aria-hidden="true" />{person.line.replace('up since ', '')}</small>
-                : person.nudged && !person.in && !person.room ? <small><Hand aria-hidden="true" />nudged</small>
-                  : person.away && !person.in && !person.room ? <small>{person.away} days</small> : null}
+          {mine || person.room ? null : person.excuse && !person.in ? <small>{person.line}</small>
+              : person.in && person.inAt ? <small><Check aria-hidden="true" />{person.line.replace('done at ', '')}</small>
+                : person.nudged && !person.in ? <small><Pointer aria-hidden="true" />nudged</small>
+                  : person.away && !person.in ? <small>{person.away} days away</small> : null}
         </button>
       </li>
     );

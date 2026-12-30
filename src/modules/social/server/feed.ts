@@ -28,7 +28,7 @@ export function feedWords(kind: string, data: unknown): string | null {
   switch (kind) {
     case 'STREAK': return days ? `${days} days in a row` : null;
     case 'WON_BACK': return days ? `Won ${days} days back` : null;
-    case 'BIG_DAY': return minutes ? `${minutes >= 90 ? `${Math.round(minutes / 6) / 10} hours` : `${minutes} minutes`} in a day` : 'A huge day';
+    case 'BIG_DAY': return minutes ? `Learned for ${minutes >= 90 ? `${Math.round(minutes / 6) / 10} hours` : `${minutes} minutes`}` : 'A huge day';
     case 'FINISHED': return 'Finished a course';
     case 'PLEDGE': return 'Kept a promise';
     case 'BRACELET': return 'Finished a bracelet';

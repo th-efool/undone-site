@@ -14,7 +14,8 @@
 .doors button:disabled { opacity: 0.6; cursor: default; }
 .words { min-width: 0; }
 .words b { display: block; overflow: hidden; font-size: 16px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.words small { font-size: 13.5px; opacity: 0.85; }
+.doors:not([data-list]) .words b { white-space: normal; }
+.words small { display: block; font-size: 13.5px; white-space: nowrap; opacity: 0.85; }
 .faces { display: flex; flex: none; }
 .face { --face: 28px; border: 2px solid #fff; }
 .face + .face { margin-left: -9px; }

@@ -25,6 +25,7 @@ function Expression({ mood }: { mood: Mood }) {
   if (mood === 'sleep') return <><Line d="M-27 0q8 8 16 0M11 0q8 8 16 0" /><circle cy="17" r="4.5" /></>;
   if (mood === 'happy') return <Line d="M-27 4q8-11 16 0M11 4q8-11 16 0M-9 13q9 11 18 0" />;
   if (mood === 'peek') return <><Line d="M-27 0q8 8 16 0M-6 16h12" /><Eye x={19} /></>;
+  if (mood === 'away') return <Line d="M-27 0h16M11 0h16M-6 16h12" />;
   return <><g className={styles.look}><g className={styles.blink}><Eye x={-19} /><Eye x={19} /></g></g><Line d={mood === 'read' ? 'M-5 16h10' : 'M-8 13q8 9 16 0'} /></>;
 }
 
@@ -46,6 +47,9 @@ export function Creature({ look, mood = 'awake', outline, plus, className }: { l
           </g>
           {look.wear && <Wear kind={look.wear} shape={look.shape} middle={middle} eyes={eyes} />}
         </g>
+      )}
+      {mood === 'away' && !outline && (
+        <g transform={`translate(${middle + 10} ${h})`} stroke={INK} strokeWidth="4" strokeLinejoin="round"><path d="M14-33v-7q0-3 3-3h12q3 0 3 3v7" fill="none" /><rect y="-33" width="46" height="33" rx="7" fill="#fff" /><path d="M12-33V0M34-33V0" /></g>
       )}
       {mood === 'read' && !outline && (
         <g transform={`translate(${middle} ${h - 6})`} stroke={INK} strokeWidth="4" strokeLinejoin="round"><path d="M-42-36L0-27l42-9V-3L0 6l-42-9z" fill="#fff" /><path d="M0-27V6" /></g>
