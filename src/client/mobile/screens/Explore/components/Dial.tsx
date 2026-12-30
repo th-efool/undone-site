@@ -131,7 +131,7 @@ export function Dial({ places, at, onLand, onSpin, children }: DialProps) {
       <p className={styles.name} aria-live="polite"><strong key={place.topic.id}>{place.topic.label}</strong></p>
       <div className={styles.ground} role="group" aria-label="Places" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div ref={world} className={styles.world}>
-          <img className={styles.disc} src="/images/explore/world/globe.webp" alt="" draggable={false} fetchPriority="high" />
+          <img data-essential className={styles.disc} src="/images/explore/world/globe.webp" alt="" draggable={false} fetchPriority="high" />
           {places.map(({ topic, count: amount }, index) => (
             <div key={topic.id} className={styles.place} style={{ transform: `rotate(${slot(index) * step}deg)` }}>
               <button
@@ -139,7 +139,7 @@ export function Dial({ places, at, onLand, onSpin, children }: DialProps) {
                 aria-label={amount ? `${topic.label}, ${amount} ${amount === 1 ? 'cohort' : 'cohorts'}` : `${topic.label}, nothing here yet`}
                 onClick={() => { if (!moved.current) run(towards(index), 180); }}
               >
-                <img src={topic.landmark} alt="" draggable={false} />
+                <img data-essential={index < 5 || undefined} src={topic.landmark} alt="" draggable={false} />
               </button>
             </div>
           ))}

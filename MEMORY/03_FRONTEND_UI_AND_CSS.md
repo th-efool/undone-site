@@ -73,6 +73,9 @@ Never create reverse aliases or circular dependencies.
 - Light pages: paper #fbf7f0, ink #08143d, royal #1f2a8f. Dark pages: #08090c, panels #15171d, cream #f5f1ea. Playfair headings, 14px minimum body, 44px targets. Dark-page accent is the cream itself (Play, send, own chat bubbles), never blue.
 - `StatusPage` is the shared not-found and error screen (`src/app/not-found.tsx`, home and notes `error.tsx`).
 
+## Loading Screen (art-heavy pages)
+- `src/client/components/global/LoadingScreen/`: a sheet in the page's colour (`--curtain`, `--curtain-ink`) that draws the Undone mark, no spinner, bar or percentage. Put it first in a positioned page element and mark what the first view looks broken without with `data-essential` (an `img` or a CSS background). It lifts when those and the fonts are in, after 6 s at the latest; CSS alone clears it at 9 s. Used by `/waitlist`, `/explore`, `/home` (phones and computers) and `/auth`; `/` has its own curtain.
+
 ## Account Card and Settings
 - The account has two shells over one hook: `Sidebar/ProfilePill` (card beside the rail) and `mobile/screens/Home/components/AccountButton` (sheet that follows the finger, `usePullDown`). Both use `src/client/components/global/Account/` (`useAccount`, `AccountFace`, `AccountScene`, `AccountToday`). Data: `GET /api/social/me`, asked for when somebody reaches for the button.
 - Three ways on: Your profile, Settings, Log out. A guest gets "Sign up or log in" and Settings. While the session loads nobody is shown as a guest. Finding people belongs to Social and the command palette, email to Settings → Account.

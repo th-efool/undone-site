@@ -1,6 +1,7 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import { useSignup } from './useSignup';
 import { WaitlistPhone } from './WaitlistPhone';
 import { WaitlistWide } from './WaitlistWide';
@@ -8,6 +9,12 @@ import styles from './Waitlist.module.css';
 
 /** Taller than wide: phones and upright tablets. Keep in step with Waitlist.module.css. */
 const UPRIGHT = '(max-aspect-ratio: 11/10)';
+/** What the first view looks broken without, asked for before anything else. The loading screen waits for the same. */
+const FIRST = [
+  { media: undefined, art: ['asleep'] },
+  { media: `not all and ${UPRIGHT}`, art: ['room', 'table', 'burst', 'hole'] },
+  { media: UPRIGHT, art: ['phone/sea', 'phone/whale', 'phone/hole'] },
+];
 const watch = (changed: () => void) => {
   const query = window.matchMedia(UPRIGHT);
   query.addEventListener('change', changed);
@@ -20,11 +27,14 @@ const watch = (changed: () => void) => {
  */
 export function Waitlist() {
   const screen = useSyncExternalStore(watch, () => (window.matchMedia(UPRIGHT).matches ? 'phone' : 'wide'), () => 'both');
-  const signup = useSignup();
+  const [open, setOpen] = useState(false);
+  const signup = useSignup(open);
   return (
     <>
-      {screen !== 'phone' && <div className={styles.wide}><WaitlistWide signup={signup} /></div>}
-      {screen !== 'wide' && <div className={styles.phone}><WaitlistPhone signup={signup} /></div>}
+      {FIRST.flatMap(({ media, art }) => art.map((name) => <link key={name} rel="preload" as="image" href={`/images/waitlist/${name}.webp`} media={media} />))}
+      <LoadingScreen className={styles.curtain} onLift={() => setOpen(true)} />
+      {screen !== 'phone' && <div className={styles.wide} data-held={!open || undefined}><WaitlistWide signup={signup} /></div>}
+      {screen !== 'wide' && <div className={styles.phone} data-held={!open || undefined}><WaitlistPhone signup={signup} /></div>}
     </>
   );
 }

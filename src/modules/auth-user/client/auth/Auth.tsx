@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import styles from './Auth.module.css';
 import { AuthStory } from './authStory/AuthStory';
 import { AuthForm } from './authForm/authForm';
@@ -36,6 +37,7 @@ export function Auth({ returnTo = '/home', allowAuthenticatedRedirect = true, si
 
   return (
     <section className={styles.auth}>
+      <LoadingScreen className={styles.curtain} />
       <div className={styles.showcase}>
         <AuthStory />
       </div>

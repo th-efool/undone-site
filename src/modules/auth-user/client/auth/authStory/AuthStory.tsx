@@ -25,7 +25,7 @@ export function AuthStory() {
       {/* Narrow windows keep the illustrated collage; phones get the etched one. */}
       <picture>
         <source media="(max-width: 768px)" srcSet="/images/mobile/auth-collage.webp" />
-        <img className={styles.art} src="/images/auth/story-mobile.webp" alt="" />
+        <img data-essential className={styles.art} src="/images/auth/story-mobile.webp" alt="" />
       </picture>
       <p className={styles.srOnly}>Bring any playlist, book or notes. Undone turns it into a feed of 60–240 second moments you finish together with friends.</p>
       <ol className={styles.steps}>

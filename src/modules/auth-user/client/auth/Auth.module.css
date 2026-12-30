@@ -9,6 +9,7 @@
   --auth-text-subtle: #5d6479;
   --auth-border-subtle: 1px solid #e3dbcb;
 
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(420px, 32vw, 540px);
   gap: clamp(16px, 2vw, 40px);
@@ -21,6 +22,9 @@
 }
 
 [data-theme='dark'] .auth { background: #0b1020; color: #fff; }
+
+.curtain { --curtain: #f8f3e9; }
+[data-theme='dark'] .curtain { --curtain: #0b1020; --curtain-ink: #fff; }
 
 .showcase { position: relative; min-width: 0; }
 

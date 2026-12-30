@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Dices, Search, Sparkles, X } from 'lucide-react';
+import { LoadingScreen } from '@/src/client/components/global/LoadingScreen/LoadingScreen';
 import { Deck } from '@/src/client/mobile/components/Deck/Deck';
 import { PaperCard } from '@/src/client/mobile/components/Deck/PaperCard';
 import { PullSheet } from '@/src/client/mobile/components/PullSheet/PullSheet';
@@ -45,6 +46,7 @@ export function ExploreMobile({ cohorts, bites, ask, onAsk, state, onRetry }: Ex
 
   return (
     <main className={`${page.page} ${styles.page}`} data-searching={searching || undefined}>
+      <LoadingScreen />
       <div className={styles.top}>
         <form role="search" className={styles.search} onSubmit={(event) => { event.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
           <Search size={20} aria-hidden="true" />

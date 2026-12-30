@@ -24,8 +24,8 @@ const country = () => {
 
 type Problem = { field?: 'email' | 'phone'; text: string };
 
-/** Everything the waitlist does, whichever of its two designs is on screen. */
-export function useSignup() {
+/** Everything the waitlist does, whichever of its two designs is on screen. Nothing buzzes until `open`: the page is in view. */
+export function useSignup(open = true) {
   const near = useSyncExternalStore(never, country, () => 'IN');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -62,10 +62,10 @@ export function useSignup() {
   }, []);
 
   useEffect(() => {
-    if (!idle || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!open || !idle || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => { if (!document.hidden) setBuzz((n) => n + 1); }, stirring ? 4600 : 2400);
     return () => clearInterval(timer);
-  }, [idle, stirring]);
+  }, [open, idle, stirring]);
 
   useEffect(() => { if (isIn) title.current?.focus({ preventScroll: true }); }, [isIn]);
 
