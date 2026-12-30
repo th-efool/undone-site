@@ -4,15 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { ArrowLeft, Check, Flame, Hand, HeartHandshake, Link2, MessageCircle, Search, Undo2, UserMinus, UserPlus, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, DoorOpen, Flame, Hand, HeartHandshake, Link2, MessageCircle, Pointer, Search, Target, Undo2, UserMinus, UserPlus, UserRound, X } from 'lucide-react';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { CarryTray } from '@/src/client/feel/carry';
 import { cheer as burst, hop, wobble } from '@/src/client/feel/bursts';
 import { useToast } from '@/src/client/hooks/useToast';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
-import { OPEN_ROOMS } from '@/src/modules/studyroom/shared/studyroom/openRooms';
-import { useOpenRooms } from '@/src/modules/studyroom/shared/studyroom/useOpenRooms';
 import type { Feed as FeedPage, Today as Data, TodayFriend, TodayPerson } from '../cards';
 import type { SocialAction } from '../contracts';
 import { shareStage } from '../creature/share';
@@ -23,6 +21,7 @@ import { useMoment } from '../moments/useMoment';
 import { gradeName, numeral } from '../grades';
 import { pageOf } from '../people-ui/api';
 import button from '../people-ui/Button.module.css';
+import { SECONDS_PER_PIECE } from '../rules';
 import { allOf, headline, listOf } from '../stage';
 import { useAct, useSend } from '../useSocial';
 import { useShareLink } from '../useShareLink';
@@ -50,6 +49,7 @@ import styles from './Today.module.css';
 type Props = { onOpenPerson: (userId: string) => void; onOpenChat: (chatId: string) => void; onBack?: () => void };
 type Open = { kind: 'streak' | 'creature' | 'partner' | 'grades' } | { kind: 'hello'; ids: string[] } | { kind: 'one'; at: HTMLElement; person: TodayPerson } | { kind: 'bracelet'; id: string } | { kind: 'friend'; at: HTMLElement; friend: TodayFriend } | null;
 const NOBODY: string[] = [];
+const MINUTES_PER_PIECE = SECONDS_PER_PIECE / 60;
 
 /** The front of the social page: me and my partners, what we make together, and the friends around us. */
 export function Today(props: Props) {
@@ -70,7 +70,6 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
   const { act, busy } = useAct();
   const send = useSend();
   const wait = useLater();
-  const rooms = useOpenRooms();
   const [open, setOpen] = useState<Open>(null);
   const [tray, setTray] = useState<TrayState>(null);
   const close = () => setOpen(null);
@@ -86,8 +85,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
   const everybody = people.length > 1 && people.every((one) => one.in);
   const [plain, loud] = headline(people, me.id);
   const arrived = useArrivals(data.people.filter((one) => one.in).map(({ id }) => id));
-  /** Where most people are, or the first one when they are all empty. */
-  const busiest = [...OPEN_ROOMS].sort((a, b) => (rooms.find(({ slug }) => slug === b.slug)?.here ?? 0) - (rooms.find(({ slug }) => slug === a.slug)?.here ?? 0))[0];
+  const whole = me.goal * MINUTES_PER_PIECE;
   const company = mine.room ? undefined : people.find((one) => one.room);
 
   const patch = (change: (now: Data) => Data) => client.setQueryData<Data>(todayQuery.queryKey, (now) => now && change(now));
@@ -160,7 +158,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
   };
   const refuse = (friend: TodayFriend) => { mark(friend.id, { state: 'none' }); void send([{ action: 'partner', userId: friend.id, on: false }]); };
   const menuFor = (friend: TodayFriend): (MenuItem | false)[] => [
-    !!friend.room && { label: `Join in ${friend.room.title}`, icon: Hand, onPick: () => router.push(`/studyroom/${friend.room!.slug}`) },
+    !!friend.room && { label: `Study with ${friend.name}`, icon: DoorOpen, onPick: () => router.push(`/studyroom/${friend.room!.slug}`) },
     !me.guest && friend.state === 'asking' && { label: `Yes, be partners`, icon: Check, onPick: () => void ask([friend]) },
     !me.guest && friend.state === 'asking' && { label: 'Not now', icon: X, onPick: () => refuse(friend) },
     !me.guest && friend.state === 'asked' && { label: 'Take the question back', icon: Undo2, onPick: () => refuse(friend) },
@@ -174,7 +172,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
   const menuOf = (person: TodayPerson): (MenuItem | false)[] => {
     const about = touchOf(person, stage);
     return [
-      (about.kind === 'nudge' || about.kind === 'cheer' || about.kind === 'join') && { label: touchWords(about, person.name), icon: Hand, onPick: () => touch(person) },
+      (about.kind === 'nudge' || about.kind === 'cheer' || about.kind === 'join') && { label: touchWords(about, person.name), icon: about.kind === 'nudge' ? Pointer : about.kind === 'join' ? DoorOpen : Hand, onPick: () => touch(person) },
       { label: 'Our bracelet', icon: HeartHandshake, onPick: () => setOpen({ kind: 'bracelet', id: person.id }) },
       { label: 'Message', icon: MessageCircle, onPick: () => onOpenPerson(person.id) },
       { label: 'See their page', icon: UserRound, onPick: () => router.push(pageOf(person)) },
@@ -223,7 +221,8 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
     }
   };
 
-  const go = company ? { label: `Join ${company.name}`, href: `/studyroom/${company.room!.slug}` } : !me.done && !mine.room ? { label: 'Study 10 minutes', href: `/studyroom/${busiest.slug}` } : null;
+  /** The one thing to do now: back to where I sit, next to whoever studies, or on with my own learning. */
+  const go = mine.room ? { label: 'Back to my room', href: `/studyroom/${mine.room.slug}` } : company ? { label: `Study with ${company.name}`, href: `/studyroom/${company.room!.slug}` } : me.done ? null : { label: me.minutes < whole ? 'Keep learning' : 'Start learning', href: '/play' };
   const bracelet = open?.kind === 'bracelet' && data.people.find(({ id }) => id === open.id);
   const greet = open?.kind === 'hello' ? [...data.people, ...friends].filter(({ id, lines: theirs }) => open.ids.includes(id) && theirs.length) : [];
 
@@ -234,9 +233,9 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
           {onBack && <button type="button" className={styles.back} onClick={onBack} aria-label="Back to your chats"><ArrowLeft aria-hidden="true" /></button>}
           <h1>{alone ? <>There’s room <em>next to you</em></> : <>{plain} <em>{loud}</em></>}</h1>
           <div className={styles.tools}>
-            {everybody && <button type="button" className={button.button} data-kind="yellow" onClick={() => void share()}>Share this</button>}
+            {everybody && <button type="button" className={button.button} data-kind="yellow" onClick={() => void share()}>Share a picture</button>}
             <button type="button" className={styles.streak} data-off={me.streak === 0 || undefined} onClick={() => setOpen({ kind: 'streak' })} aria-label={me.lost ? `Your ${me.lost.streak} days are waiting` : me.streak ? `${me.streak} days in a row. Your streak and goal` : 'Your streak and goal'}>
-              <Flame aria-hidden="true" />{me.lost ? `Get ${me.lost.streak} back` : me.streak || 'Goal'}
+              {me.lost || me.streak ? <Flame aria-hidden="true" /> : <Target aria-hidden="true" />}{me.lost ? `Get ${me.lost.streak} back` : me.streak || 'Goal'}
             </button>
             {!me.guest && mine.rank && <button type="button" className={styles.grade} onClick={() => setOpen({ kind: 'grades' })} aria-label={`Grade ${numeral(mine.rank.grade)}, ${gradeName(mine.rank.grade)}. What the grades bring`}><b>{numeral(mine.rank.grade)}</b><span>{gradeName(mine.rank.grade)}</span></button>}
             {!alone && <Link href="/people" className={styles.add}><UserPlus aria-hidden="true" /><span>Find friends</span></Link>}
@@ -249,7 +248,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
           onWaiting={(friend, at) => setOpen({ kind: 'friend', at, friend })} onAdd={() => setOpen({ kind: 'partner' })}
         />
         <Tray
-          tray={tray} names={picked.map(({ name }) => name)} line={lines.length ? lines[(nudging?.turn ?? 0) % lines.length] : null} more={lines.length > 1} go={go} day={{ done: me.done ? me.goal : Math.min(me.goal - 1, me.goal - me.left), goal: me.goal }}
+          tray={tray} names={picked.map(({ name }) => name)} line={lines.length ? lines[(nudging?.turn ?? 0) % lines.length] : null} more={lines.length > 1} go={go} day={{ minutes: me.minutes, share: 1 - me.minutes / whole }}
           onMore={() => nudging && nudge(nudging.ids, nudging.turn + 1)} onUndo={() => { wait.cancel(); setTray(null); }}
         />
         {alone && <Alone code={me.code} guest={me.guest} />}
@@ -293,7 +292,7 @@ function Alone({ code, guest }: { code: string; guest: boolean }) {
   const share = useShareLink(code);
   return (
     <div className={styles.alone}>
-      <Chips chips={[{ icon: 'play', text: 'Study to wake up' }, { icon: 'side', text: 'Bring a friend' }, { icon: 'bead', text: 'Make a bracelet' }]} />
+      <Chips chips={[{ icon: 'play', text: 'Learn to wake up' }, { icon: 'side', text: 'Bring a friend' }, { icon: 'bead', text: 'Make a bracelet' }]} />
       {guest ? <Link href={creationSignInUrl(SOCIAL_PATH)} className={button.button}>Make an account</Link>
         : <button type="button" className={button.button} onClick={share}><Link2 aria-hidden="true" />Invite a friend</button>}
       {!guest && <Link href="/people" className={button.button} data-kind="soft"><Search aria-hidden="true" />Find people</Link>}

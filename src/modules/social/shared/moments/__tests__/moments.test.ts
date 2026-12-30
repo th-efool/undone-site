@@ -19,7 +19,7 @@ const friend = (id: string, more: Partial<TodayFriend> = {}): TodayFriend => ({ 
 const calm: Memory = { ...EMPTY, grade: 3 };
 const data = (more: Partial<Today> = {}, me: Partial<Today['me']> = {}): Today => ({
   people: [person('me', { bracelet: null }), person('Maya')], friends: [], groups: [], presents: [], promises: [], toMe: [], badges: [],
-  me: { id: 'me', streak: 0, longest: 0, goal: 3, left: 3, done: false, guest: false, code: 'c', week: [], dressed: true, restores: 0, extra: 0, xp: 300, wears: ['cap'], memory: calm, lost: null, ...me }, ...more,
+  me: { id: 'me', streak: 0, longest: 0, goal: 3, minutes: 3, done: false, guest: false, code: 'c', week: [], dressed: true, restores: 0, extra: 0, xp: 300, wears: ['cap'], memory: calm, lost: null, ...me }, ...more,
 });
 const scene = (more: Partial<Today> = {}, over: Partial<Omit<Scene, 'data'>> = {}, me: Partial<Today['me']> = {}): Scene =>
   ({ data: data(more, me), feed: [], memory: calm, now, today, hour: 15, monday: false, canPush: false, visit: { full: false, banner: false, for: 60_000 }, ...over });

@@ -10,8 +10,8 @@ export interface NudgeFacts {
   streak: number;
   /** Days since their last one that counted, 0 when that was yesterday or never. */
   away: number;
-  /** Pieces still missing today. */
-  left: number;
+  /** Minutes until today counts for them. */
+  minutes: number;
   /** The hour where they are. */
   hour: number;
   /** The sender has done today's goal. */
@@ -35,32 +35,32 @@ const always: When = () => true;
 const missing: When = (facts) => facts.away >= MISSING_DAYS;
 
 const LINES: readonly [When, string][] = [
-  [last, 'Everyone’s up. I said you were parking.'],
+  [last, 'Everyone else is done. I said you were parking.'],
   [last, 'There’s a {name}-shaped gap here. It’s not flattering.'],
   [last, 'You’re the only one still asleep. It’s a cute sleep, but still.'],
   [streak, 'Your {streak}-day streak called. It asked if you’re OK.'],
   [streak, 'I’ve told people about your {streak} days. Please don’t make this awkward.'],
   [streak, 'Somewhere, a {streak}-day streak is looking at the clock. It’s yours.'],
-  [streak, 'Day {next} is {left} away. You’ve done harder things before breakfast.'],
+  [streak, 'Day {next} is {minutes} away. You’ve done harder things before breakfast.'],
   [streak, '{streak} days in a row, {name}. We’re not stopping on a day like this.'],
   [late, 'There’s still time. I checked. Twice.'],
-  [late, 'One piece before bed. Your pillow can wait five minutes.'],
-  [late, 'It’s late and you haven’t learned a thing today. I notice these things.'],
+  [late, 'One last thing before bed. Your pillow can wait.'],
+  [late, 'It’s late and your day isn’t done. I notice these things.'],
   [done, 'Your half of our bead is still missing. I checked.'],
   [done, 'I’ve done mine. I’m not saying anything. I’m just saying.'],
   [done, 'I did mine and now I’m unbearable about it. Come and join me.'],
   [away, 'You stopped right before the good part. How do you sleep?'],
-  [away, 'No speech. One small piece today, and you’re back.'],
+  [away, 'No speech. A little bit today, and you’re back.'],
   [away, 'We kept your seat warm. It’s getting weird. Please come back.'],
   [pledge, 'We said we’d do this together. I’m here. Where are you?'],
   [pledge, 'Our goal is looking at me. I’m looking at you.'],
   [pledgeDone, 'I’ve done my half of today. The other half has your name on it.'],
   [done, 'I moved over for you. Ten minutes and we both get a bead.'],
-  [always, 'Five minutes. You’ve spent longer choosing a font.'],
+  [always, 'It’s a few minutes. You’ve spent longer choosing a font.'],
   [always, 'This is a gentle nudge. The next one is identical.'],
-  [always, 'Do it now and be smug by dinner.'],
+  [always, 'Do it now and be smug for the rest of the day.'],
   [always, 'Bare minimum accepted. Celebrated, even.'],
-  [always, 'You, me, one piece each. Go.'],
+  [always, 'You and me, both done today. Go.'],
   [always, 'Whatever you’re scrolling, it won’t remember you tomorrow.'],
   [always, 'Future you sent me. They’re a bit annoyed.'],
   [always, 'Quick, {name}. Learn something you can bother me with later.'],
@@ -111,7 +111,7 @@ export function cheerLine(streakDays: number, seed: number, big?: { kind: string
 
 const count = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
 const fill = (line: string, facts: NudgeFacts, name: string) =>
-  line.replace('{streak}', String(facts.streak)).replace('{next}', String(facts.streak + 1)).replace('{left}', count(facts.left, 'piece')).replace('{name}', name);
+  line.replace('{streak}', String(facts.streak)).replace('{next}', String(facts.streak + 1)).replace('{minutes}', count(facts.minutes, 'minute')).replace('{name}', name);
 
 const HELLOS: readonly string[] = [
   'Haven’t seen you in a while, {name}. How are you?',
@@ -131,11 +131,11 @@ export function nudgeLines(facts: NudgeFacts, name: string, seed: number): strin
 }
 
 /** The evening reminder, from Undone itself. */
-export function reminder({ streak: days, left, friend }: { streak: number; left: number; friend: string | null }, seed: number): string {
-  const pieces = count(left, 'piece');
+export function reminder({ streak: days, minutes, friend }: { streak: number; minutes: number; friend: string | null }, seed: number): string {
+  const time = count(minutes, 'minute');
   const lines = [
-    ...(friend ? [`You and ${friend} are in this together. ${pieces} to go for your half of today.`, `${friend} is counting on you tonight. ${pieces}, and you’re even.`] : []),
-    ...(days >= 2 ? [`${pieces} between you and day ${days + 1}.`, `Your ${days} days are still safe. ${pieces} keeps them that way.`] : []),
+    ...(friend ? [`You and ${friend} are in this together. ${time} to go for your half of today.`, `${friend} is counting on you tonight. ${time}, and you’re even.`] : []),
+    ...(days >= 2 ? [`${time} between you and day ${days + 1}.`, `Your ${days} days are still safe. ${time} more and they stay that way.`] : []),
   ];
-  return lines.length ? lines[seed % lines.length] : `${pieces} and today counts.`;
+  return lines.length ? lines[seed % lines.length] : `${time} and today counts.`;
 }

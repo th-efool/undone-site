@@ -153,7 +153,7 @@ export async function thank({ userId, step, nudges, moved, kept }: Counted): Pro
       await bookXp(tx, fromId, 'brought', dayIn(timezone));
     });
     const ref = await changeBetween(fromId, userId, { card: 'nudge', id, came: true });
-    await tell(fromId, { type: 'nudge_worked', actorId: userId, title: `${firstName(me)} did today`, body: 'Your nudge did that.', ref });
+    await tell(fromId, { type: 'nudge_worked', actorId: userId, title: `${firstName(me)} is done for today`, body: 'Your nudge did that.', ref });
   }
   for (const pledgeId of kept) {
     const members = await prisma.pledgeMember.findMany({ where: { pledgeId }, include: { user: { select: personSelect } } });

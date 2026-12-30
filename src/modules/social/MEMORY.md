@@ -12,7 +12,7 @@
 | Thing | Rule |
 | :-- | :-- |
 | Day | The learner's own calendar day, from the `tz` cookie, stored on their profile |
-| Today's goal | 1, 3 (default) or 6 pieces, or the same in time (5 min each) |
+| Today's goal | 1, 3 (default) or 6 pieces, or the same in time (5 min each). What is left is always said in minutes (`rules.ts#minutesLeft`) |
 | Missed days | Saved restores (hold 2, one per 5 extra pieces) cover them by themselves; otherwise the streak waits until midnight of the day you come back |
 | Partners | `Friendship.partner*`: one asks, the other agrees, either takes it back without anybody being told. Only partners see each other on the stage and may nudge; friends who are not partners stay in the feed |
 | Missing | A friend away for 5 days or more can get one hello (a nudge) a week, partner or not |

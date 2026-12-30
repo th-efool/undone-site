@@ -14,12 +14,12 @@ describe('what the stage says', () => {
   const says = (...people: ReturnType<typeof one>[]) => headline(people, 'me').join(' ');
   it('names whoever matters', () => {
     expect(says(one('me'))).toBe('It’s quiet in here');
-    expect(says(one('me'), one('Ann'))).toBe('You and Ann both did today');
-    expect(says(one('me'), one('Ann'), one('Bo'))).toBe('Everybody did today');
-    expect(says(one('me'), one('Ann'), one('Bo', false))).toBe('Everybody’s up but Bo');
-    expect(says(one('me', false), one('Ann'), one('Bo'))).toBe('Everybody’s up but you');
-    expect(says(one('me', false), one('Ann', false))).toBe('Nobody’s up yet');
-    expect(says(one('me', false), one('Ann'), one('Bo', false))).toBe('Ann is up');
+    expect(says(one('me'), one('Ann'))).toBe('You and Ann are both done');
+    expect(says(one('me'), one('Ann'), one('Bo'))).toBe('Everybody’s done today');
+    expect(says(one('me'), one('Ann'), one('Bo', false))).toBe('Everybody’s done but Bo');
+    expect(says(one('me', false), one('Ann'), one('Bo'))).toBe('Everybody’s done but you');
+    expect(says(one('me', false), one('Ann', false))).toBe('Nobody’s done yet');
+    expect(says(one('me', false), one('Ann'), one('Bo', false))).toBe('Ann is done today');
     expect(says(one('me', false, 'x'), one('Ann', false, 'x'))).toBe('You and Ann are studying');
   });
   it('counts a friend for a few quiet days, for the badges', () => {

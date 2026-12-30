@@ -14,7 +14,7 @@ const DAY_MS = 86_400_000;
 export function dayAgo(at: string, now: number) {
   const day = (time: number) => new Date(time).setHours(12, 0, 0, 0);
   const days = Math.round((day(now) - day(Date.parse(at))) / DAY_MS);
-  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(at).toLocaleDateString('en', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(at).toLocaleDateString('en-GB', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
 }
 export const feedQuery = {
   queryKey: ['social', 'feed'] as const, initialPageParam: '', staleTime: 60_000,

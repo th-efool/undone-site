@@ -14,7 +14,7 @@ export type How = 'nudge' | 'goal' | 'people' | 'notes';
 
 /** One friend is missing, another says so, and the light comes on. The first plays by itself. The words are the app's own (`social/shared/nudges.ts`). */
 export const NUDGES: { from: Who; to: Who; text: string; back: string }[] = [
-  { from: 'cook', to: 'her', text: 'Everyone’s in. I said you were parking.', back: 'Parked. I’m here.' },
+  { from: 'cook', to: 'her', text: 'Everyone else is done. I said you were parking.', back: 'Parked. I’m here.' },
   { from: 'her', to: 'bed', text: 'We kept your seat warm. It’s getting weird. Please come back.', back: 'OK, OK. One small piece.' },
   { from: 'bed', to: 'cook', text: 'I did mine and now I’m unbearable about it. Come and join me.', back: 'Fine. Stirring with one hand.' },
 ];

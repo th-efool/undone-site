@@ -9,7 +9,7 @@ import { memoryFrom, merge, readMemory, sameMemory } from '@/src/modules/social/
 import { nudgeLines } from '@/src/modules/social/shared/nudges';
 import { helloSince, isMissing, partnerState } from '@/src/modules/social/shared/partners';
 import { maySee, readPrivacy, type Tie } from '@/src/modules/social/shared/people';
-import { addDays, dayIn, daysBetween, hourIn, piecesLeft, streakNow, winBackPrice, type Day } from '@/src/modules/social/shared/rules';
+import { addDays, dayIn, daysBetween, hourIn, minutesLeft, streakNow, winBackPrice, type Day } from '@/src/modules/social/shared/rules';
 import { FEW } from '@/src/modules/social/shared/stage';
 import { countShared, loadBracelets } from './bracelets';
 import { OPENS_MS, pledgeTitle, readyPresents } from './cards';
@@ -30,7 +30,8 @@ const KEPT_DAYS = 3;
 const POKES = 12;
 const FRESH = { timezone: 'UTC', xp: 0, goal: 3, streak: 0, longestStreak: 0, lastDoneDay: null, restores: 0, learningSince: null, seenAt: null, hereAt: null, look: null, privacy: null };
 
-const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', timeZone }).toLowerCase().replace(/\s/g, '\u00a0');
+/** Written like the times in the chat list beside it. */
+const clockTime = (at: Date, timeZone: string) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
 
 /** The front of /social: me and my partners, the friends around them, and my groups. */
 export async function loadToday(userId: string, timeZone?: string, sent: string | null = null): Promise<Today> {
@@ -96,21 +97,21 @@ export async function loadToday(userId: string, timeZone?: string, sent: string 
 
   const missing = onStage.filter((one) => !one.now.done);
   const linesFor = ({ id, name }: { id: string; name: string }, one: Standing) => nudgeLines({
-    streak: one.streak, away: one.away ?? 0, left: piecesLeft(one.day), hour: hourIn(one.own.timezone, now), senderDone: day.done,
+    streak: one.streak, away: one.away ?? 0, minutes: minutesLeft(one.day), hour: hourIn(one.own.timezone, now), senderDone: day.done,
     last: day.done && onStage.length > 1 && missing.length === 1 && missing[0].user.id === id, pledge: pledges.some(({ status, members }) => status === 'ACTIVE' && members.some((row) => row.userId === id && row.lastDay !== one.theirs)),
   }, name, seedOf(userId, id, one.theirs));
   const around = (user: (typeof friends)[number]['user'], one: Standing) => ({ ...toPerson(user), look: one.look, rank: user.id === userId || maySee('friends', readPrivacy(one.own.privacy).badges) ? rankOf(one.own.xp) : null, in: one.done, room: one.room, away: one.away, cheered: !!one.had('CHEER') });
 
   const mine = standing(userId);
-  const left = piecesLeft(day);
+  const minutes = minutesLeft(day);
   const people: TodayPerson[] = [
-    { ...around(self, mine), streak: mine.streak, inAt: mine.doneAt?.toISOString() ?? null, here: true, excuse: null, nudged: false, lines: [], bracelet: null, line: mine.room ? `studying in ${mine.room.title}` : mine.done ? 'did today' : day.pieces > 0 ? `${left} more and today counts` : 'not up yet' },
+    { ...around(self, mine), streak: mine.streak, inAt: mine.doneAt?.toISOString() ?? null, here: true, excuse: null, nudged: false, lines: [], bracelet: null, line: mine.room ? `studying in ${mine.room.title}` : mine.done ? 'done for today' : `${minutes} minutes left today` },
     ...onStage.map(({ user, now: one }): TodayPerson => {
       const nudge = one.had('NUDGE');
       const excuse = nudge?.excuse ?? null;
       return {
         ...around(user, one), streak: one.streak, inAt: one.doneAt?.toISOString() ?? null, here: one.here, excuse, nudged: !!nudge, bracelet: bracelets.get(user.id)!, lines: one.done || one.room || nudge ? [] : linesFor(toPerson(user), one),
-        line: one.room ? `studying in ${one.room.title}` : one.done ? (one.doneAt ? `up since ${clockTime(one.doneAt, profile.timezone)}` : 'did today') : excuse ? `“${excuse}”` : isMissing(one.away) ? `away for ${one.away} days` : 'not up yet',
+        line: one.room ? `studying in ${one.room.title}` : one.done ? (one.doneAt ? `done at ${clockTime(one.doneAt, profile.timezone)}` : 'done for today') : excuse ? `“${excuse}”` : isMissing(one.away) ? `away for ${one.away} days` : 'not done yet',
       };
     }),
   ];
@@ -148,7 +149,7 @@ export async function loadToday(userId: string, timeZone?: string, sent: string 
     // Me and at least two others, otherwise it is no group.
     groups: groups.filter((group) => group.people.length > 2),
     me: {
-      id: userId, streak: mine.streak, longest: profile.longestStreak, goal: day.goal, left, done: day.done, guest, code: guest ? '' : profile.friendCode,
+      id: userId, streak: mine.streak, longest: profile.longestStreak, goal: day.goal, minutes, done: day.done, guest, code: guest ? '' : profile.friendCode,
       dressed: (profile.look as { shape?: string } | null)?.shape !== undefined, restores: profile.restores, extra: profile.extra, xp: profile.xp, wears, memory,
       week: Array.from({ length: WEEK }, (_, index) => {
         const past = dayOf.get(`${userId}:${addDays(today, index - WEEK + 1)}`);
