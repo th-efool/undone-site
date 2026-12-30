@@ -1,3 +1,5 @@
+import { NOTE_SURFACES } from '../surfaces';
+
 export type Hue = 'teal' | 'amber' | 'plum' | 'blue' | 'red' | 'grey';
 
 export const HUES: Record<Hue, { dot: string; pale: string; ink: string; label: string }> = {
@@ -11,12 +13,7 @@ export const HUES: Record<Hue, { dot: string; pale: string; ink: string; label: 
 
 export const HUE_LIST: Hue[] = ['blue', 'amber', 'teal', 'plum', 'red', 'grey'];
 
-export const BACKGROUNDS = [
-  { value: '#d3e2e1', label: 'Mist' },
-  { value: '#efe6da', label: 'Paper' },
-  { value: '#dcd6e6', label: 'Lilac' },
-  { value: '#c9d6e4', label: 'Dusk' },
-] as const;
+export const BACKGROUNDS = NOTE_SURFACES.map(({ value, label, group }) => ({ value, label, group }));
 
 export const DEFAULT_BACKGROUND = '#d3e2e1';
 export const DEFAULT_DAY_LIMIT_MINUTES = 240;
@@ -62,6 +59,8 @@ export interface BoardAutomations {
 export interface BoardMeta {
   labels?: BoardLabel[];
   background?: string;
+  grid?: string;
+  cardColorMode?: string;
   automations?: BoardAutomations;
   dayLimitMinutes?: number;
   customFields?: CustomFieldDef[];
@@ -127,6 +126,7 @@ export interface Card {
   history?: HistoryItem[];
   noteIds?: string[];
   fields?: Record<string, string | number | boolean>;
+  hue?: Hue;
   [key: string]: unknown;
 }
 

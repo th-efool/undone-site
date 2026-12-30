@@ -91,12 +91,12 @@ import { TableView } from './TableView';
 import { applyBoardTemplate } from './templates';
 import { WeekView, buildPlannedIso, nextFreeHour, formatHourFloat, parsePlannedAt } from './WeekView';
 import {
-  BACKGROUNDS,
   DEFAULT_BACKGROUND,
   DEFAULT_COLUMNS,
   DEFAULT_PRIORITY,
   DEFAULT_TYPE,
   HUES,
+  HUE_LIST,
   PRIORITIES,
   appendHistory,
   byLatestFinished,
@@ -123,7 +123,17 @@ import {
   type Card,
   type CardId,
   type Column,
+  type Hue,
 } from './board';
+import {
+  NOTE_SURFACES,
+  buildGridSvgPattern,
+  pickKanbanCardHue,
+  surfaceTokens,
+  type CardHueName,
+  type GridStyleId,
+  type NotebookStyleRules,
+} from '../surfaces';
 import { cheer, reducedMotion, useCardMotion, usePan, usePhone } from './motion';
 import { NEW_CARD, useCardDrag } from './useCardDrag';
 import styles from './NotesKanban.module.css';
@@ -138,6 +148,8 @@ export interface KanbanHost {
   onOpenNote?: (noteId: string) => void;
   resolveAssetUrl?: (refOrHash: string) => string | undefined;
   calendarLinks?: CalendarLinks;
+  notebookStyle?: NotebookStyleRules;
+  onOpenNotebookStyle?: () => void;
 }
 
 const TOAST_MS = 6500;
@@ -252,6 +264,7 @@ type ActivePopup =
   | { kind: 'due'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'length'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'priority'; anchor: MenuAnchor; ids: CardId[] }
+  | { kind: 'color'; anchor: MenuAnchor; ids: CardId[] }
   | { kind: 'place'; anchor: MenuAnchor; column: string }
   | { kind: 'filter'; anchor: MenuAnchor }
   | { kind: 'display'; anchor: MenuAnchor }
@@ -410,6 +423,7 @@ export function NotesKanban({
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const filterBtnRef = useRef<HTMLButtonElement>(null);
   const displayBtnRef = useRef<HTMLButtonElement>(null);
+  const styleBtnRef = useRef<HTMLButtonElement>(null);
   const boardMenuBtnRef = useRef<HTMLButtonElement>(null);
   const landedRef = useRef<string | null>(null);
   const focusRef = useRef<CardId | null>(null);
@@ -420,6 +434,7 @@ export function NotesKanban({
   const [openCard, setOpenCard] = useState<{ id: CardId; column: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [addingColumnId, setAddingColumnId] = useState<string | null>(null);
+  const [styleOpen, setStyleOpen] = useState(false);
   /** Where a card is being written between others: in front of `before`, or last. */
   const [insertAt, setInsertAt] = useState<{ column: string; before: CardId | null } | null>(null);
   const [sheetColumn, setSheetColumn] = useState<{ id: string; isNew: boolean } | null>(null);
@@ -669,12 +684,31 @@ export function NotesKanban({
     const finishes = isFinishingColumn(targetCol);
     const activeFilterLabel = prefs.labelFilter[0];
 
+    const colIdx = columnsRef.current.findIndex((c) => c.id === column);
+    const colHue = columnHue(targetCol ?? { id: column, label: column }, Math.max(0, colIdx));
+    const boardBg = boardRef.current.background || DEFAULT_BACKGROUND;
+    const cardColorRules = boardRef.current.cardColorMode
+      ? { ...host?.notebookStyle, itemColorMode: boardRef.current.cardColorMode as 'smart' | 'single' | 'by-kind' | 'palette' }
+      : host?.notebookStyle;
+    const cardPaleMap = {
+      teal: HUES.teal.pale,
+      amber: HUES.amber.pale,
+      plum: HUES.plum.pale,
+      blue: HUES.blue.pale,
+      red: HUES.red.pale,
+      grey: HUES.grey.pale,
+    };
+
     let busy: Card[] = cardsRef.current;
     const created: Card[] = parsedCards.map((p) => {
       const plannedAt =
         p.plannedAt ?? at ?? (day && !p.dueDate ? buildPlannedIso(day, nextFreeHour(busy, day)) : undefined);
       const effectiveLabels =
         p.labelIds.length > 0 ? p.labelIds : activeFilterLabel ? [activeFilterLabel] : [];
+      const recentHues = busy.slice(-4).map((c) => (c.hue ?? 'paper') as CardHueName | 'paper');
+      const pickedHue = finishes
+        ? undefined
+        : pickKanbanCardHue(cardColorRules, boardBg, colHue, recentHues, cardPaleMap);
       const card: Card = {
         id: newId('card'),
         column,
@@ -682,6 +716,7 @@ export function NotesKanban({
         description: '',
         type: DEFAULT_TYPE,
         priority: p.priority,
+        ...(pickedHue ? { hue: pickedHue as Hue } : {}),
         ...(effectiveLabels.length > 0 ? { labelIds: effectiveLabels } : {}),
         ...(p.dueDate ? { dueDate: p.dueDate } : {}),
         ...(plannedAt ? { plannedAt } : {}),
@@ -1772,6 +1807,14 @@ export function NotesKanban({
           keepOpen: true,
           onSelect: () => setPopup({ kind: 'priority', anchor, ids }),
         },
+        {
+          kind: 'item',
+          label: 'Card color',
+          icon: <span className={styles.swatchDot} style={{ background: firstCard?.hue ? HUES[firstCard.hue].pale : '#ffffff' }} />,
+          hasSub: true,
+          keepOpen: true,
+          onSelect: () => setPopup({ kind: 'color', anchor, ids }),
+        },
         ...(isFinished
           ? []
           : firstCard && isAway(firstCard, today)
@@ -2037,6 +2080,34 @@ export function NotesKanban({
       ];
     }
 
+    if (popup.kind === 'color') {
+      return [
+        { kind: 'head', label: 'Card color' },
+        {
+          kind: 'item',
+          label: 'Paper white',
+          checked: !firstCard?.hue,
+          onSelect: () =>
+            mutateCardsBatch(popup.ids, 'card color paper', (c) => {
+              const { hue: _drop, ...rest } = c;
+              void _drop;
+              return rest;
+            }),
+        },
+        ...HUE_LIST.filter((h) => h !== 'grey').map((h) => ({
+          kind: 'item' as const,
+          label: HUES[h].label,
+          swatch: h,
+          checked: firstCard?.hue === h,
+          onSelect: () =>
+            mutateCardsBatch(popup.ids, `card color ${HUES[h].label.toLowerCase()}`, (c) => ({
+              ...c,
+              hue: h,
+            })),
+        })),
+      ];
+    }
+
     if (popup.kind === 'priority') {
       return [
         { kind: 'head', label: 'Priority' },
@@ -2126,7 +2197,6 @@ export function NotesKanban({
     }
 
     if (popup.kind === 'display') {
-      const currentBg = boardMeta.background || DEFAULT_BACKGROUND;
       return [
         { kind: 'head', label: 'Rows' },
         ...(
@@ -2167,19 +2237,6 @@ export function NotesKanban({
               ...p,
               display: { ...p.display, [field]: !p.display[field] },
             })),
-        })),
-        ...(isReadOnly ? [] : [{ kind: 'head' as const, label: 'Background' }]),
-        ...(isReadOnly ? [] : BACKGROUNDS).map((b) => ({
-          kind: 'item' as const,
-          label: b.label,
-          icon: <ImageIcon size={15} aria-hidden="true" />,
-          checked: currentBg === b.value,
-          keepOpen: true,
-          onSelect: () =>
-            commit(
-              { kanbanBoard: { ...boardRef.current, background: b.value } },
-              `background set to ${b.label.toLowerCase()}`,
-            ),
         })),
       ];
     }
@@ -2583,6 +2640,36 @@ export function NotesKanban({
   );
   const sheet = sheetColumn && columns.find(({ id }) => id === sheetColumn.id);
   const bg = boardMeta.background || DEFAULT_BACKGROUND;
+  const surface = surfaceTokens(bg);
+  const boardGrid = (boardMeta.grid as GridStyleId | undefined) ?? 'none';
+  const boardGridSvg = useMemo(
+    () =>
+      boardGrid === 'none'
+        ? ''
+        : buildGridSvgPattern(`kb-grid-${noteId.replace(/[^a-zA-Z0-9_-]/g, '') || 'b'}`, boardGrid, 24, 0, 0, surface.grid, surface.gridMajor),
+    [boardGrid, noteId, surface.grid, surface.gridMajor],
+  );
+  const recolorAllCards = () => {
+    const colMap = new Map(columns.map((c, idx) => [c.id, columnHue(c, idx)]));
+    const colFinishMap = new Map(columns.map((c) => [c.id, isFinishingColumn(c)]));
+    const rules = boardMeta.cardColorMode
+      ? { ...host?.notebookStyle, itemColorMode: boardMeta.cardColorMode as 'smart' | 'single' | 'by-kind' | 'palette' }
+      : host?.notebookStyle;
+    const cardPaleMap = { teal: HUES.teal.pale, amber: HUES.amber.pale, plum: HUES.plum.pale, blue: HUES.blue.pale, red: HUES.red.pale, grey: HUES.grey.pale };
+    const recent: Array<CardHueName | 'paper'> = [];
+    const nextCards = cardsRef.current.map((c) => {
+      if (colFinishMap.get(c.column)) return c;
+      const picked = pickKanbanCardHue(rules, surface.bg, colMap.get(c.column) ?? 'blue', recent, cardPaleMap);
+      recent.push(picked ?? 'paper');
+      if (!picked) {
+        const { hue: _drop, ...rest } = c;
+        void _drop;
+        return rest;
+      }
+      return { ...c, hue: picked as Hue };
+    });
+    commit({ kanbanCards: nextCards }, 'recolored cards');
+  };
   const selectedCardIds = useMemo(
     () => liveCards.filter((c) => selectedIds.has(String(c.id))).map((c) => c.id),
     [liveCards, selectedIds],
@@ -2593,12 +2680,26 @@ export function NotesKanban({
       ref={rootRef}
       className={styles.board}
       data-notes-canvas="tiles"
-      data-board-bg={bg}
+      data-board-bg={surface.bg}
+      data-board-dark={surface.dark ? 'true' : undefined}
       data-dragging={dragging ? (drop?.id === NEW_CARD ? 'new' : '') : undefined}
       data-readonly={isReadOnly || undefined}
       data-panel={!phone && openCard ? '' : undefined}
-      style={{ '--bg': bg } as CSSProperties}
+      style={{
+        '--bg': surface.bg,
+        '--ink': surface.ink,
+        '--muted': surface.muted,
+        '--soft': surface.soft,
+        '--soft-strong': surface.softStrong,
+        '--line': surface.line,
+        '--note-pill-bg': surface.pillBg,
+        '--note-pill-ink': surface.pillInk,
+        '--note-pill-shadow': surface.pillShadow,
+      } as CSSProperties}
       onClick={(event) => {
+        if (styleOpen && !(event.target as Element).closest('[data-style-pop], [data-style-btn]')) {
+          setStyleOpen(false);
+        }
         if (
           !phone &&
           (openCard || selectedIds.size > 0) &&
@@ -2611,6 +2712,9 @@ export function NotesKanban({
         }
       }}
     >
+      {boardGridSvg && (
+        <svg className={styles.boardGridBg} aria-hidden="true" dangerouslySetInnerHTML={{ __html: boardGridSvg }} />
+      )}
       {phone ? (
         <PhoneKanban
           noteTitle={note?.title || 'Untitled'}
@@ -2772,6 +2876,21 @@ export function NotesKanban({
               <SlidersHorizontal size={15} aria-hidden="true" />
               <span>Display</span>
             </button>
+            {!isReadOnly && (
+              <button
+                ref={styleBtnRef}
+                type="button"
+                data-style-btn=""
+                className={styles.barBtn}
+                data-active={styleOpen || boardGrid !== 'none' || undefined}
+                aria-expanded={styleOpen}
+                title="Background, grid & card colors"
+                onClick={() => setStyleOpen((o) => !o)}
+              >
+                <span className={styles.swatchDot} style={{ background: surface.bg }} />
+                <span>Style</span>
+              </button>
+            )}
             {canUndo && !isReadOnly && (
               <button
                 type="button"
@@ -2796,6 +2915,115 @@ export function NotesKanban({
               </button>
             )}
           </header>
+
+          {styleOpen && !isReadOnly && (
+            <div
+              data-style-pop=""
+              role="dialog"
+              aria-label="Board style"
+              className={styles.stylePop}
+              style={{
+                top: (styleBtnRef.current?.getBoundingClientRect().bottom ?? 96) + 8,
+                right: Math.max(12, window.innerWidth - (styleBtnRef.current?.getBoundingClientRect().right ?? window.innerWidth - 20)),
+              }}
+            >
+              <div className={styles.styleSec}>
+                <div className={styles.styleHead}>
+                  <span>Background</span>
+                  <label className={styles.styleCustom}>
+                    <input
+                      type="color"
+                      aria-label="Custom board background color"
+                      value={/^#[0-9a-f]{6}$/i.test(surface.bg) ? surface.bg : '#d3e2e1'}
+                      onChange={(e) =>
+                        commit({ kanbanBoard: { ...boardRef.current, background: e.target.value } }, 'changed background')
+                      }
+                    />
+                    <span>Custom</span>
+                  </label>
+                </div>
+                <div className={styles.styleGrid}>
+                  {NOTE_SURFACES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={styles.styleSwatch}
+                      aria-label={s.label}
+                      title={s.label}
+                      aria-pressed={surface.bg.toLowerCase() === s.value}
+                      onClick={() =>
+                        commit({ kanbanBoard: { ...boardRef.current, background: s.value } }, `background ${s.label.toLowerCase()}`)
+                      }
+                    >
+                      <i style={{ background: s.value }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className={styles.styleSec}>
+                <div className={styles.styleHead}><span>Grid</span></div>
+                <div className={styles.styleChips}>
+                  {(['none', 'dots', 'graph', 'cross'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={styles.styleChip}
+                      aria-pressed={boardGrid === g}
+                      onClick={() =>
+                        commit({ kanbanBoard: { ...boardRef.current, grid: g } }, `grid ${g}`)
+                      }
+                    >
+                      {g === 'none' ? 'Blank' : g[0].toUpperCase() + g.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className={styles.styleSec}>
+                <div className={styles.styleHead}>
+                  <span>New card colors</span>
+                  {host?.onOpenNotebookStyle && (
+                    <button
+                      type="button"
+                      className={styles.styleLink}
+                      onClick={() => {
+                        setStyleOpen(false);
+                        host.onOpenNotebookStyle?.();
+                      }}
+                    >
+                      Notebook rules…
+                    </button>
+                  )}
+                </div>
+                <div className={styles.styleChips}>
+                  {(
+                    [
+                      ['smart', 'Contrast mix'],
+                      ['by-kind', 'By column'],
+                      ['single', 'Paper white'],
+                      ['palette', 'Custom pool'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={styles.styleChip}
+                      aria-pressed={(boardMeta.cardColorMode ?? host?.notebookStyle?.itemColorMode ?? 'smart') === mode}
+                      onClick={() =>
+                        commit({ kanbanBoard: { ...boardRef.current, cardColorMode: mode } }, `card color rule ${label.toLowerCase()}`)
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {liveCards.length > 0 && (
+                  <button type="button" className={styles.styleAction} onClick={recolorAllCards}>
+                    Recolor cards to fit surface
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {hasActiveFilter && (
             <div className={styles.chipsBar} aria-label="Active filters">

@@ -58,6 +58,8 @@ const PATHS = {
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   star: '<path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.900-5.200 2.900 1-5.900L3.500 9.700l5.900-.8z"/>',
   fold: '<path d="M12 3v6M8.500 6.500 12 10l3.500-3.500M12 21v-6M8.500 17.500 12 14l3.500 3.500M4 12h16"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="14" r="1.3" fill="currentColor"/><path d="M15.5 14.5a1.5 1.5 0 0 1-1.5 1.5h-.5"/>',
+  grid: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   area: '<rect x="3" y="5" width="18" height="15" rx="3" stroke-dasharray="3.500 3"/><path d="M7 9h5"/>',
   play: '<path d="M7 4.500v15l12-7.500z"/>',
   sound: '<path d="M11 5 6.500 9H3v6h3.500L11 19zM15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>',

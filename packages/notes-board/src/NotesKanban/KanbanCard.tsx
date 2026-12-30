@@ -20,6 +20,7 @@ import {
 import {
   DEFAULT_PRIORITY,
   DEFAULT_TYPE,
+  HUES,
   PRIORITIES,
   dueDay,
   examIn,
@@ -33,6 +34,7 @@ import {
   type BoardLabel,
   type Card,
   type CustomFieldDef,
+  type Hue,
 } from './board';
 import styles from './NotesKanban.module.css';
 
@@ -174,6 +176,15 @@ export const KanbanCard = memo(function KanbanCard({
         data-selected={selected || undefined}
         data-done={finished || undefined}
         data-has-tick={(canTick && Boolean(onToggleDone)) || undefined}
+        data-card-hue={card.hue && HUES[card.hue as Hue] ? card.hue : undefined}
+        style={
+          card.hue && HUES[card.hue as Hue]
+            ? ({
+                '--card-bg': `color-mix(in srgb, ${HUES[card.hue as Hue].pale} 46%, #ffffff)`,
+                '--card-border': `color-mix(in srgb, ${HUES[card.hue as Hue].dot} 24%, transparent)`,
+              } as React.CSSProperties)
+            : undefined
+        }
         aria-keyshortcuts={onKeyDown && 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
         onClick={(event) => onOpen(card, event)}
         onPointerDown={onPointerDown}

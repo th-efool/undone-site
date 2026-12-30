@@ -5,6 +5,7 @@ import type { Asset, CanvasObject, CanvasStore } from '@undone/canvas/core';
 import type { CanvasSceneData } from '../types';
 import { canvasDocToScene, sceneToCanvasDoc } from '../NotesCanvas/sceneBridge';
 import { mountTiles, type OtherPage, type PageName, type PageTask, type PdfPage, type TilesHandle } from './engine';
+import type { GridStyleId, NotebookStyleRules } from '../surfaces';
 import { escapeHtml } from './richtext';
 import type { Memory } from './study';
 import { readTile, type Tile } from './tile';
@@ -49,6 +50,10 @@ export interface PageLink {
   share?: { on: boolean; open: () => void };
   /** Where in the app's bar the page puts its own tools. */
   toolbar?: HTMLElement | null;
+  /** Notebook color / grid / randomness rules and opener. */
+  notebookStyle?: () => NotebookStyleRules | undefined;
+  onOpenNotebookStyle?: () => void;
+  defaultPage?: { background?: string; gridStyle?: GridStyleId; gridSize?: number };
 }
 
 const words = (id: string, text: string): Tile => ({
@@ -132,6 +137,9 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
       readPdf: pdfs ? (file, most, onPage) => pageRef.current!.readPdf!(file, most, onPage) : undefined,
       share: () => pageRef.current?.share ?? null,
       examOn: () => pageRef.current?.examOn ?? null,
+      notebookStyle: () => pageRef.current?.notebookStyle?.(),
+      onOpenNotebookStyle: () => pageRef.current?.onOpenNotebookStyle?.(),
+      defaultPage: pageRef.current?.defaultPage,
       otherPages: async () => ((await pageRef.current?.otherPages?.()) ?? []).map(toOtherPage),
       openPage: (id, tile) => pageRef.current?.openPage?.(id, tile),
       ...(links && {

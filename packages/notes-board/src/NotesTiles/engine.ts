@@ -18,6 +18,19 @@ import { coast, hang, pace, play, shaken, sparks, SPRING, still } from '../feel'
 import { keepSettings, readSettings, type Settings } from './settings';
 import { cardsIn, daysUntil, isDue, remember, sameAnswer, today, turned, type Grade, type Memory, type StudyCard } from './study';
 import { HUES, HUE_NAMES, INK, readTile, textOn, tileTitle, tileWords, writeTile, type Side, type Spot as Part, type Tile } from './tile';
+import {
+  DEFAULT_NOTE_SURFACE,
+  GRID_SIZES,
+  GRID_STYLES,
+  NOTE_SURFACES,
+  buildGridSvgPattern,
+  pickTileHueTone,
+  surfaceTokens,
+  toCoreGridMode,
+  type GridStyleId,
+  type ItemColorMode,
+  type NotebookStyleRules,
+} from '../surfaces';
 import { dueIn, lengthLabel, nextDay, readTask, stamp, stampAll } from './when';
 
 /** A task on the page that has a day, for the app's own task list. */
@@ -73,6 +86,9 @@ export interface TilesOptions {
   goTo?: () => string | null;
   /** A place in the app's own bar for Find, Export and the rest. Without one they float on the page. */
   toolbar?: HTMLElement | null;
+  notebookStyle?: () => NotebookStyleRules | undefined;
+  onOpenNotebookStyle?: () => void;
+  defaultPage?: { background?: string; gridStyle?: GridStyleId; gridSize?: number };
 }
 export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean | string>) => void; refreshTools: () => void }
 
@@ -103,7 +119,7 @@ function cardFace(card: string): string {
 }
 
 const PAGE = `
-<div class="ut-stage" data-el="stage"><div class="ut-world" data-el="world"><svg class="ut-links" data-el="links" width="1" height="1"></svg><div class="ut-from" data-el="from"></div></div></div><svg class="ut-inkl" data-el="ink"></svg>
+<div class="ut-stage" data-el="stage"><svg class="ut-grid" data-el="grid" aria-hidden="true"></svg><div class="ut-world" data-el="world"><svg class="ut-links" data-el="links" width="1" height="1"></svg><div class="ut-from" data-el="from"></div></div></div><svg class="ut-inkl" data-el="ink"></svg>
 <div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
@@ -117,7 +133,7 @@ const PAGE = `
 <button class="ut-pill ut-quote" data-el="quote">Make a note of it</button>
 <div class="ut-over ut-study" data-el="study"><button class="ut-x" aria-label="Close">${icon('close')}</button><section data-el="card"></section></div>
 <div class="ut-mx" data-el="mx"><div><input data-el="mi" placeholder="Type it like x^2/2" aria-label="Formula" autocomplete="off" spellcheck="false"><button class="done">Done</button></div><div class="ut-mk" data-el="mk"></div></div>
-<div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-peek" data-el="peek"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
+<div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-style-pop" data-el="stylePop" role="dialog" aria-label="Page style"></div><div class="ut-peek" data-el="peek"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
 
 export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandle {
   const { store, readOnly = false } = options;
@@ -158,6 +174,99 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /** The element being typed in, if any. */
   let live: Live | null = null;
   let captionFor: string | null = null;
+
+  const gridPatternId = `ut-grid-${options.noteId.replace(/[^a-zA-Z0-9_-]/g, '') || 'p'}`;
+  type StoredPage = { background: string; grid: { mode: 'none' | 'dots' | 'lines'; size: number; style?: GridStyleId; snap?: boolean }; surfaceSet?: boolean; itemColorMode?: ItemColorMode };
+  function readPageStyle(): { bg: string; gridStyle: GridStyleId; gridSize: number; snap: boolean; itemColorMode?: ItemColorMode } {
+    const pg = store.getDoc().page as StoredPage;
+    const explicit = Boolean(pg.surfaceSet);
+    const bg = explicit ? pg.background : (pg.background && pg.background !== '#000000' ? pg.background : (options.defaultPage?.background ?? DEFAULT_NOTE_SURFACE));
+    const gridStyle: GridStyleId = pg.grid.style ?? (pg.grid.mode === 'dots' ? 'dots' : pg.grid.mode === 'lines' ? 'graph' : (options.defaultPage?.gridStyle ?? 'none'));
+    const gridSize = pg.grid.size || options.defaultPage?.gridSize || 24;
+    return { bg, gridStyle, gridSize, snap: Boolean(pg.grid.snap), itemColorMode: pg.itemColorMode };
+  }
+  function drawGrid() {
+    const { bg, gridStyle, gridSize } = readPageStyle();
+    if (gridStyle === 'none') {
+      at.grid.innerHTML = '';
+      return;
+    }
+    const tokens = surfaceTokens(bg);
+    let step = gridSize * view.z;
+    while (step < 14) step *= 2;
+    while (step > 88) step /= 2;
+    const ox = ((view.x % step) + step) % step;
+    const oy = ((view.y % step) + step) % step;
+    at.grid.innerHTML = buildGridSvgPattern(gridPatternId, gridStyle, step, ox, oy, tokens.grid, tokens.gridMajor);
+  }
+  function applyPageSurface() {
+    const { bg } = readPageStyle();
+    const t = surfaceTokens(bg);
+    root.style.setProperty('--mist', t.bg);
+    root.style.setProperty('--ink', t.ink);
+    root.style.setProperty('--line', t.line);
+    root.style.setProperty('--soft', t.soft);
+    root.style.setProperty('--note-pill-bg', t.pillBg);
+    root.style.setProperty('--note-pill-ink', t.pillInk);
+    root.style.setProperty('--note-pill-shadow', t.pillShadow);
+    root.dataset.noteBg = t.bg;
+    root.dataset.noteDark = String(t.dark);
+    const ws = toolbar?.closest<HTMLElement>('[data-notes-workspace]');
+    if (ws) {
+      ws.style.setProperty('--bar-bg', t.bg);
+      ws.style.setProperty('--bar-ink', t.ink);
+      ws.style.setProperty('--bar-soft', t.soft);
+      ws.style.setProperty('--note-pill-bg', t.pillBg);
+      ws.style.setProperty('--note-pill-ink', t.pillInk);
+      ws.style.setProperty('--note-pill-shadow', t.pillShadow);
+    }
+    drawGrid();
+    tools();
+  }
+  function setPageStyle(patch: { bg?: string; gridStyle?: GridStyleId; gridSize?: number; snap?: boolean; itemColorMode?: ItemColorMode }) {
+    const cur = readPageStyle();
+    const nextBg = patch.bg ?? cur.bg;
+    const nextStyle = patch.gridStyle ?? cur.gridStyle;
+    const nextSize = patch.gridSize ?? cur.gridSize;
+    const nextSnap = patch.snap ?? cur.snap;
+    const nextColorMode = patch.itemColorMode ?? cur.itemColorMode;
+    applying = true;
+    try {
+      store.apply([{
+        op: 'page',
+        set: {
+          background: nextBg,
+          surfaceSet: true,
+          ...(nextColorMode !== undefined && { itemColorMode: nextColorMode }),
+          grid: { mode: toCoreGridMode(nextStyle), size: nextSize, style: nextStyle, snap: nextSnap },
+        } as unknown as Partial<CanvasStore['getDoc'] extends () => infer D ? D extends { page: infer P } ? P : never : never>,
+      }]);
+    } finally {
+      applying = false;
+    }
+    applyPageSurface();
+    if (at.stylePop.style.display === 'block') renderStylePop();
+  }
+  function recolorAllTiles() {
+    const { bg, itemColorMode } = readPageStyle();
+    const rules = itemColorMode ? { ...options.notebookStyle?.(), itemColorMode } : options.notebookStyle?.();
+    const recent: { hue: number; tone: number }[] = [];
+    for (const tile of items) {
+      if (tile.p) {
+        const parent = get(tile.p.id);
+        if (parent) {
+          tile.hue = parent.hue;
+          tile.tone = parent.tone;
+          continue;
+        }
+      }
+      const picked = pickTileHueTone(rules, bg, tile.k, recent, HUES);
+      tile.hue = picked.hue;
+      tile.tone = picked.tone;
+      recent.push(picked);
+    }
+    commit();
+  }
   const settings: Settings = readSettings();
   /** Answers and gaps are covered, on the page itself. */
   let testing = false;
@@ -213,6 +322,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (typing) items = [...items.filter((i) => i.id !== typing.id), typing];
     items.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
     selected = new Set([...selected].filter(get));
+    applyPageSurface();
     render();
     saved.clear();
     for (const tile of items) if (tile !== typing) saved.set(tile.id, JSON.stringify(written(tile)));
@@ -760,6 +870,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   function showView() {
     hint(null);
     at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+    drawGrid();
     if (far()) fitPosters();
     at.world.classList.toggle('far', far());
     const lost = items.length > 0 && !items.some((i) => { const b = boxes.get(i.id); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
@@ -949,10 +1060,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /** The next thing made is joined here: a menu, a paste or a drop pointed at an edge. */
   let joinNext: Spot | null = null;
   function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; pasted?: boolean; caption?: boolean; spot?: Spot; hue?: number } = {}): Tile {
-    const tile: Tile = { id: uid(), x: 0, y: 0, w: 300, hue: fields.hue ?? 0, tone: 1, p: null, at: clock(), ...fields };
+    const tile: Tile = { id: uid(), x: 0, y: 0, w: 300, hue: fields.hue ?? 0, tone: fields.tone ?? 1, p: null, at: clock(), ...fields };
     if (!tile.p && fields.hue === undefined) {
-      tile.hue = hue;
-      hue = (hue + 1) % HUES.length;
+      const { bg, itemColorMode } = readPageStyle();
+      const rules = itemColorMode ? { ...options.notebookStyle?.(), itemColorMode } : options.notebookStyle?.();
+      const picked = pickTileHueTone(rules, bg, fields.k, items.slice(-4).map((i) => ({ hue: i.hue, tone: i.tone })), HUES);
+      tile.hue = picked.hue;
+      tile.tone = picked.tone;
+      hue = (picked.hue + 1) % HUES.length;
     }
     const spot = how.spot ?? joinNext;
     joinNext = null;
@@ -2469,6 +2584,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   function closeMenu() {
     if (picking) return;
     at.menu.style.display = 'none';
+    at.stylePop.style.display = 'none';
     menuItems = [];
     [root, at.tools].flatMap((el) => [...el.querySelectorAll('[aria-expanded="true"]')]).forEach((el) => el.setAttribute('aria-expanded', 'false'));
   }
@@ -4297,8 +4413,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     const tile = list[0];
     const one = list.length === 1;
+    const toneLabels = ['Deep', 'Vivid', 'Pastel'] as const;
+    const toneName = toneLabels[tile.tone] ?? 'Vivid';
     const button = (act: string, name: IconName, label: string) => `<button data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
-    const html = `${HUE_NAMES.map((name, n) => `<button class="ut-dot" data-hue="${n}" aria-label="${name}" aria-pressed="${tile.hue === n}" title="${name}"><i style="--c:${HUES[n][1]}"></i></button>`).join('')}<hr>${
+    const html = `${HUE_NAMES.map((name, n) => `<button class="ut-dot" data-hue="${n}" aria-label="${name}" aria-pressed="${tile.hue === n}" title="${name}"><i style="--c:${HUES[n][tile.tone]}"></i></button>`).join('')}<button class="ut-tone" data-act="tone" aria-label="Tone: ${toneName}. Click to switch Deep, Vivid, Pastel" title="Tone: ${toneName}">${toneName}</button><hr>${
       one ? button('open', 'open', 'Open') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape') + (list.length === 2 ? button('link', 'link', 'Link') : '')
     }${button('del', 'bin', 'Delete')}${one ? `<button data-act="more" aria-label="More" title="More" aria-expanded="false">${icon('more', 17)}</button>` : ''}`;
     if (html !== barDrawn) {
@@ -4380,6 +4498,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!tile) return;
     const spot = cell?.id === tile.id ? cell : null;
     switch (act) {
+      case 'tone': return cycleTone();
       case 'open': return openTile(tile);
       case 'del': return remove([...selected]);
       case 'cap': return start(tile);
@@ -4457,14 +4576,90 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let toolsDrawn = '';
   function tools() {
     const sharing_ = options.share?.() ?? null;
+    const { bg, gridStyle } = readPageStyle();
     const due = Math.min(settings.aDay, studyCards().filter(({ memory }) => isDue(memory)).length);
-    const html = `${studyCards().length && !readOnly ? `<button data-tool="study" title="${due ? `${due} card${due === 1 ? '' : 's'} ready, about ${Math.max(1, Math.round(due / 3))} minute${due < 5 ? '' : 's'}` : 'Study the cards on this page'}">${icon('cards', 17)}${due ? `${due} to study` : 'Study'}</button><hr>` : ''}${
-      readOnly ? '' : `<button data-tool="tidy" aria-label="Tidy up" title="Tidy up">${icon('tidy', 17)}</button>`}<button data-tool="find" aria-label="Find" title="Find  Ctrl K">${icon('find', 17)}</button><button data-tool="export" aria-label="${sharing_ ? `Share or export${sharing_.on ? '. Others can read this' : ''}` : 'Export'}" title="${sharing_ ? (sharing_.on ? 'Others can read this note' : 'Share or export') : 'Export'}" aria-expanded="false">${icon('out', 17)}${sharing_?.on ? 'Shared' : ''}</button>${
-      readOnly ? '' : `<button data-tool="help" aria-label="Shortcuts" title="Shortcuts">${icon('help', 17)}</button>`}`;
+    const styleBtn = readOnly ? '' : `<button data-tool="style" aria-label="Page background and grid" title="Background, grid & colors" aria-expanded="false"><i class="ut-swatch-dot" style="background:${esc(bg)}"></i><span>Style</span>${gridStyle !== 'none' ? '<em>•</em>' : ''}</button>`;
+    const moreBtn = `<button data-tool="more" aria-label="Page options" title="More page options" aria-expanded="false">${icon('more', 17)}</button>`;
+    const html = `${studyCards().length && !readOnly ? `<button data-tool="study" title="${due ? `${due} card${due === 1 ? '' : 's'} ready, about ${Math.max(1, Math.round(due / 3))} minute${due < 5 ? '' : 's'}` : 'Study the cards on this page'}">${icon('cards', 17)}${due ? `${due} to study` : 'Study'}</button><hr>` : ''}${styleBtn}<button data-tool="find" aria-label="Find" title="Find  Ctrl K">${icon('find', 17)}</button><button data-tool="export" aria-label="Export" title="Export" aria-expanded="false">${icon('out', 17)}</button>${!toolbar && sharing_ ? `<button data-tool="share" aria-label="Share" title="${sharing_.on ? 'Others can read this note' : 'Share'}">${icon('go', 17)}${sharing_.on ? 'Shared' : ''}</button>` : ''}${readOnly ? '' : moreBtn}`;
     if (html === toolsDrawn) return;
     toolsDrawn = html;
     at.tools.innerHTML = html;
   }
+
+  function renderStylePop() {
+    const { bg, gridStyle, gridSize, snap, itemColorMode } = readPageStyle();
+    const activeColorMode: ItemColorMode = itemColorMode ?? options.notebookStyle?.()?.itemColorMode ?? 'smart';
+    const lightSurfaces = NOTE_SURFACES.filter((s) => s.group === 'light');
+    const darkSurfaces = NOTE_SURFACES.filter((s) => s.group === 'dark');
+    const swatchBtn = (s: typeof NOTE_SURFACES[number]) =>
+      `<button type="button" class="ut-sp-sw" data-sp-bg="${s.value}" aria-label="${s.label}" title="${s.label}" aria-pressed="${bg.toLowerCase() === s.value}"><i style="background:${s.value}"></i></button>`;
+    const gridBtns = GRID_STYLES.map((g) =>
+      `<button type="button" class="ut-sp-chip" data-sp-grid="${g.id}" aria-pressed="${gridStyle === g.id}">${g.label}</button>`,
+    ).join('');
+    const sizeBtns = GRID_SIZES.map((s) =>
+      `<button type="button" class="ut-sp-chip" data-sp-size="${s.size}" aria-pressed="${gridSize === s.size}">${s.label}</button>`,
+    ).join('');
+    const colorModes: Array<[ItemColorMode, string]> = [
+      ['smart', 'Contrast mix'],
+      ['single', 'One color'],
+      ['by-kind', 'By type'],
+      ['palette', 'Custom pool'],
+    ];
+    const modeBtns = colorModes.map(([id, label]) =>
+      `<button type="button" class="ut-sp-chip" data-sp-cm="${id}" aria-pressed="${activeColorMode === id}">${label}</button>`,
+    ).join('');
+
+    at.stylePop.innerHTML = `
+      <div class="ut-sp-sec">
+        <div class="ut-sp-head"><span>Background</span><label class="ut-sp-custom" title="Custom color"><input type="color" value="${/^#[0-9a-f]{6}$/i.test(bg) ? bg : '#d3e2e1'}" data-sp-hex aria-label="Custom background hex color"><span>Custom</span></label></div>
+        <div class="ut-sp-grid">${lightSurfaces.map(swatchBtn).join('')}${darkSurfaces.map(swatchBtn).join('')}</div>
+      </div>
+      <div class="ut-sp-sec">
+        <div class="ut-sp-head"><span>Grid</span><div class="ut-sp-inline">${sizeBtns}<button type="button" class="ut-sp-chip" data-sp-snap aria-pressed="${snap}">Snap</button></div></div>
+        <div class="ut-sp-chips">${gridBtns}</div>
+      </div>
+      <div class="ut-sp-sec">
+        <div class="ut-sp-head"><span>New tile colors</span>${options.onOpenNotebookStyle ? '<button type="button" class="ut-sp-link" data-sp-rules>Notebook rules…</button>' : ''}</div>
+        <div class="ut-sp-chips">${modeBtns}</div>
+        ${items.length ? '<button type="button" class="ut-sp-action" data-sp-recolor>Recolor tiles to fit surface</button>' : ''}
+      </div>
+    `;
+  }
+
+  function openStylePop(button: HTMLElement) {
+    const wasOpen = at.stylePop.style.display === 'block';
+    closeMenu();
+    if (wasOpen) return;
+    renderStylePop();
+    at.stylePop.style.display = 'block';
+    button.setAttribute('aria-expanded', 'true');
+    const b = inPage(button.getBoundingClientRect());
+    const pw = at.stylePop.offsetWidth || 300;
+    const ph = at.stylePop.offsetHeight || 320;
+    at.stylePop.style.left = `${Math.max(8, Math.min(W() - pw - 8, b.x + b.w - pw))}px`;
+    at.stylePop.style.top = `${Math.max(8, Math.min(H() - ph - 8, b.y + b.h + 8))}px`;
+  }
+
+  listen(at.stylePop, 'click', (e: MouseEvent) => {
+    const btn = (e.target as Element).closest<HTMLElement>('button');
+    if (!btn) return;
+    e.stopPropagation();
+    const d = btn.dataset;
+    if (d.spBg) setPageStyle({ bg: d.spBg });
+    if (d.spGrid) setPageStyle({ gridStyle: d.spGrid as GridStyleId });
+    if (d.spSize) setPageStyle({ gridSize: Number(d.spSize) });
+    if (d.spSnap !== undefined) setPageStyle({ snap: !readPageStyle().snap });
+    if (d.spCm) setPageStyle({ itemColorMode: d.spCm as ItemColorMode });
+    if (d.spRecolor !== undefined) recolorAllTiles();
+    if (d.spRules !== undefined) {
+      closeMenu();
+      options.onOpenNotebookStyle?.();
+    }
+  });
+  listen(at.stylePop, 'input', (e: Event) => {
+    const inp = (e.target as Element).closest<HTMLInputElement>('input[data-sp-hex]');
+    if (inp) setPageStyle({ bg: inp.value });
+  });
   /** Colours, thin and thick, a highlighter and a rubber. The colours belong to whichever of the two is in hand. */
   const penBar = () => `${(pen.marker ? MARKER_COLOURS : PEN_COLOURS).map((colour, n) => `<button class="ut-dot" data-pen="${n}" aria-label="${PEN_NAMES[n]}" title="${PEN_NAMES[n]}" aria-pressed="${!rubber && pen.colour === n}"><i style="--c:${colour}"></i></button>`).join('')}<hr>${
     [[2.5, 'Thin'], [5, 'Thick']].map(([w, label]) => `<button data-width="${w}" aria-label="${label}" title="${label}" aria-pressed="${pen.width > 3 === +w > 3}"><i class="ut-wide" style="height:${w}px"></i></button>`).join('')}<hr><button data-kind="marker" aria-label="Highlighter" title="Highlighter" aria-pressed="${pen.marker && !rubber}">${icon('mark', 17)}</button><button data-kind="rubber" aria-label="Rubber" title="Rubber" aria-pressed="${rubber}">${icon('rubber', 17)}</button><hr><button data-new="done" class="on">Done</button>`;
@@ -4559,12 +4754,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (button.classList.contains('ut-x')) return closeOver();
     if (d.tool) {
       stopTyping();
+      if (d.tool === 'style') return openStylePop(button);
       if (d.tool === 'tidy') flow(tidy, { time: 420 });
       if (d.tool === 'find') openFind('');
       if (d.tool === 'study') openStudy();
+      if (d.tool === 'share') options.share?.()?.open();
       if (d.tool === 'export') {
-        const others_ = options.share?.();
+        const others_ = !toolbar ? options.share?.() : null;
         dropFrom(button, [...(others_ ? [{ icon: 'go' as const, label: others_.on ? 'Change who can read it' : 'Let others read it', run: others_.open }, '-' as const] : []), ...exportMenu()]);
+      }
+      if (d.tool === 'more') {
+        dropFrom(button, [
+          { icon: 'tidy', label: 'Tidy up', run: () => flow(tidy, { time: 420 }) },
+          { icon: 'fit', label: 'Fit everything', hint: 'Shift 1', run: () => show(items) },
+          ...(options.onOpenNotebookStyle ? [{ icon: 'palette' as const, label: 'Notebook color rules…', run: () => options.onOpenNotebookStyle?.() }] : []),
+          '-',
+          { icon: 'help', label: 'Keyboard shortcuts', hint: '?', run: openHelp },
+        ]);
       }
       if (d.tool === 'help') openHelp();
       return;
@@ -4750,6 +4956,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   });
   function recolour(n: number) {
     new Set([...selected].flatMap((id) => group(get(id)!))).forEach((i) => { i.hue = n; });
+    commit();
+  }
+  function cycleTone() {
+    const list = new Set([...selected].flatMap((id) => group(get(id)!)));
+    const first = [...list][0];
+    if (!first) return;
+    const nextTone = (first.tone + 1) % 3;
+    list.forEach((i) => { i.tone = nextTone; });
     commit();
   }
   listen(at.file, 'change', () => {

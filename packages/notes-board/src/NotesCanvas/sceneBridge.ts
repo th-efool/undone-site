@@ -54,7 +54,8 @@ export function sceneToCanvasDoc(scene: CanvasSceneData | null): CanvasDoc {
     const parsed = parseCanvasDoc(scene.doc);
     if (parsed.ok) {
       const bg = parsed.doc.page.background;
-      const normalizedBg = !bg || bg === '#ffffff' ? '#000000' : bg;
+      const explicitSurface = Boolean((parsed.doc.page as { surfaceSet?: boolean }).surfaceSet);
+      const normalizedBg = explicitSurface ? bg : (!bg || bg === '#ffffff' ? '#000000' : bg);
       const withBg =
         normalizedBg === bg
           ? parsed.doc
