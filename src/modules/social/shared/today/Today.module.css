@@ -25,7 +25,7 @@
 .main { display: grid; min-width: 0; gap: 14px; }
 
 .alone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 20px 24px 22px; border-radius: 26px; background: #fff; }
-.alone p { flex: 1 1 320px; max-width: 56ch; margin: 0 10px 0 0; font-size: 16px; line-height: 1.5; }
+.alone > ul { flex: 1 1 320px; }
 
 .trouble { display: grid; min-height: 100%; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; }
 .trouble h1 { margin: 0; color: inherit; font: 600 32px/1.15 var(--font-playfair-display), serif; }
@@ -33,7 +33,7 @@
 .bone { display: block; border-radius: 26px; background: #f1ebdf; animation: breathe 1.6s ease-in-out infinite; }
 .bone[data-title] { width: min(420px, 60%); height: 38px; margin-right: auto; }
 .bone[data-tool] { width: 150px; height: 42px; }
-.bone[data-photo] { height: 312px; background: #dfeaf6; }
+.bone[data-photo] { height: 276px; background: #dfeaf6; }
 .bone[data-line] { height: 72px; border-radius: 22px; }
 .boneRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.42fr); gap: 14px; }
 .boneRow > i { height: 236px; }

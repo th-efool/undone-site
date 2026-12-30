@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { ArrowLeft, Check, Flame, Hand, HeartHandshake, Link2, MessageCircle, Search, Undo2, UserPlus, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, Flame, Hand, HeartHandshake, Link2, MessageCircle, Search, Undo2, UserMinus, UserPlus, UserRound, X } from 'lucide-react';
 import { PaperMenu, type MenuItem } from '@/src/client/components/ui/PaperMenu';
 import { CarryTray } from '@/src/client/feel/carry';
 import { cheer as burst, hop, wobble } from '@/src/client/feel/bursts';
@@ -29,6 +29,7 @@ import { useShareLink } from '../useShareLink';
 import { Bracelets, Groups, Shelf } from './Around';
 import { Bones } from './Bones';
 import { BraceletSheet } from './BraceletSheet';
+import { Chips } from './Chips';
 import { CreatureSheet } from './CreatureSheet';
 import { Feed, feedQuery } from './Feed';
 import { GradesSheet } from './GradesSheet';
@@ -43,11 +44,11 @@ import { todayQuery } from './api';
 import { figureOf } from './lift';
 import { useArrivals } from './useArrivals';
 import { useLater } from './useLater';
-import { linesFor, touchOf } from './who';
+import { linesFor, touchOf, touchWords } from './who';
 import styles from './Today.module.css';
 
 type Props = { onOpenPerson: (userId: string) => void; onOpenChat: (chatId: string) => void; onBack?: () => void };
-type Open = { kind: 'streak' | 'creature' | 'partner' | 'grades' } | { kind: 'hello'; ids: string[] } | { kind: 'bracelet'; id: string } | { kind: 'friend'; at: HTMLElement; friend: TodayFriend } | null;
+type Open = { kind: 'streak' | 'creature' | 'partner' | 'grades' } | { kind: 'hello'; ids: string[] } | { kind: 'one'; at: HTMLElement; person: TodayPerson } | { kind: 'bracelet'; id: string } | { kind: 'friend'; at: HTMLElement; friend: TodayFriend } | null;
 const NOBODY: string[] = [];
 
 /** The front of the social page: me and my partners, what we make together, and the friends around us. */
@@ -111,6 +112,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
     wait.later(() => {
       setTray((now) => (now?.kind === 'nudge' ? null : now));
       ids.forEach((id) => mark(id, { nudged: true, lines: [] }));
+      hop(figureOf(me.id));
       void send(to.map((one): SocialAction => ({ action: 'nudge', userId: one.id, line: shared.length ? shared[turn % shared.length] : one.lines[0] })), `${listOf(to.map(({ name }) => name))} ${to.length > 1 ? 'have' : 'has'} your nudge.`);
     }, nudging !== null);
   };
@@ -123,6 +125,15 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
     });
     setTray({ kind: 'off', id: person.id, name: person.name });
   };
+
+  // Escape takes back what waits, like Undo does.
+  const waits = tray?.kind === 'nudge' || tray?.kind === 'off';
+  useEffect(() => {
+    if (!waits || open) return undefined;
+    const undo = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !document.documentElement.hasAttribute('data-carrying')) { wait.cancel(); setTray(null); } };
+    window.addEventListener('keydown', undo);
+    return () => window.removeEventListener('keydown', undo);
+  }, [waits, open, wait]);
 
   const highFive = async (id: string, name: string, from: Element | null) => {
     if (from) burst(from);
@@ -158,6 +169,18 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
     { label: 'Message', icon: MessageCircle, onPick: () => onOpenPerson(friend.id) },
     { label: 'See their page', icon: UserRound, onPick: () => router.push(pageOf(friend)) },
   ];
+
+  /** The same as touching, carrying and the name, by right-click or the menu key. */
+  const menuOf = (person: TodayPerson): (MenuItem | false)[] => {
+    const about = touchOf(person, stage);
+    return [
+      (about.kind === 'nudge' || about.kind === 'cheer' || about.kind === 'join') && { label: touchWords(about, person.name), icon: Hand, onPick: () => touch(person) },
+      { label: 'Our bracelet', icon: HeartHandshake, onPick: () => setOpen({ kind: 'bracelet', id: person.id }) },
+      { label: 'Message', icon: MessageCircle, onPick: () => onOpenPerson(person.id) },
+      { label: 'See their page', icon: UserRound, onPick: () => router.push(pageOf(person)) },
+      !me.guest && { label: 'Off the stage', icon: UserMinus, onPick: () => off(person) },
+    ];
+  };
 
   // What the page brings up by itself (`moments/`), and what its buttons do: only what the page can do anyway.
   const { data: feed } = useInfiniteQuery(feedQuery);
@@ -201,8 +224,6 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
   };
 
   const go = company ? { label: `Join ${company.name}`, href: `/studyroom/${company.room!.slug}` } : !me.done && !mine.room ? { label: 'Study 10 minutes', href: `/studyroom/${busiest.slug}` } : null;
-  const asleep = people.some((one) => one.lines.length > 0);
-  const hint = alone ? 'Ten minutes of studying wakes your creature up.' : asleep && !me.guest ? 'Tap whoever’s asleep to nudge them. Names open bracelets.' : people.length < 2 ? 'Drag a friend up here, or press Add, to see each other’s days.' : me.done ? 'You did your day. Tap somebody who’s up for a high five.' : 'Ten minutes, and you’re up too.';
   const bracelet = open?.kind === 'bracelet' && data.people.find(({ id }) => id === open.id);
   const greet = open?.kind === 'hello' ? [...data.people, ...friends].filter(({ id, lines: theirs }) => open.ids.includes(id) && theirs.length) : [];
 
@@ -223,12 +244,12 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
         </header>
 
         <Stage
-          data={stage} waiting={waiting} picked={nudging?.ids ?? NOBODY} arrived={arrived} everybody={everybody} onTouch={touch} onOff={off}
+          data={stage} waiting={waiting} picked={nudging?.ids ?? NOBODY} arrived={arrived} everybody={everybody} onTouch={touch} onOff={off} onMenu={(person, at) => setOpen({ kind: 'one', person, at })}
           onName={(person) => setOpen(person.id === me.id ? { kind: 'streak' } : { kind: 'bracelet', id: person.id })}
           onWaiting={(friend, at) => setOpen({ kind: 'friend', at, friend })} onAdd={() => setOpen({ kind: 'partner' })}
         />
         <Tray
-          tray={tray} names={picked.map(({ name }) => name)} line={lines.length ? lines[(nudging?.turn ?? 0) % lines.length] : null} more={lines.length > 1} go={go} hint={hint}
+          tray={tray} names={picked.map(({ name }) => name)} line={lines.length ? lines[(nudging?.turn ?? 0) % lines.length] : null} more={lines.length > 1} go={go} day={{ done: me.done ? me.goal : Math.min(me.goal - 1, me.goal - me.left), goal: me.goal }}
           onMore={() => nudging && nudge(nudging.ids, nudging.turn + 1)} onUndo={() => { wait.cancel(); setTray(null); }}
         />
         {alone && <Alone code={me.code} guest={me.guest} />}
@@ -261,6 +282,7 @@ function Loaded({ data, onOpenPerson, onOpenChat, onBack }: Props & { data: Data
       {bracelet && bracelet.bracelet && <BraceletSheet key={bracelet.id} friend={bracelet} me={mine} them={bracelet} bracelet={bracelet.bracelet} onClose={close}
         onWord={me.guest ? undefined : (word) => { mark(bracelet.id, { bracelet: { ...bracelet.bracelet!, word } }); void send([{ action: 'word', userId: bracelet.id, word }]); }}
         onMessage={() => { close(); onOpenPerson(bracelet.id); }} onOff={me.guest ? undefined : () => off(bracelet)} />}
+      {open?.kind === 'one' && <PaperMenu at={open.at} label={open.person.name} items={menuOf(open.person)} onClose={() => setOpen((now) => (now?.kind === 'one' ? null : now))} />}
       {open?.kind === 'friend' && <PaperMenu at={open.at} label={open.friend.name} items={menuFor(open.friend)} onClose={() => setOpen((now) => (now?.kind === 'friend' ? null : now))} />}
     </div>
   );
@@ -271,7 +293,7 @@ function Alone({ code, guest }: { code: string; guest: boolean }) {
   const share = useShareLink(code);
   return (
     <div className={styles.alone}>
-      <p>This is you. Study for ten minutes and you wake up. Bring a friend, and every day you both do adds a bead to your bracelet.</p>
+      <Chips chips={[{ icon: 'play', text: 'Study to wake up' }, { icon: 'side', text: 'Bring a friend' }, { icon: 'bead', text: 'Make a bracelet' }]} />
       {guest ? <Link href={creationSignInUrl(SOCIAL_PATH)} className={button.button}>Make an account</Link>
         : <button type="button" className={button.button} onClick={share}><Link2 aria-hidden="true" />Invite a friend</button>}
       {!guest && <Link href="/people" className={button.button} data-kind="soft"><Search aria-hidden="true" />Find people</Link>}

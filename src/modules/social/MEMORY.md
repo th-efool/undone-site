@@ -54,7 +54,7 @@
 - Raw SQL with a piece in it goes in whole; see "Raw queries with nested fragments" in `MEMORY/05_BUILD_TEST_AND_GOTCHAS.md`.
 
 ## What can be held
-- On the stage: me onto somebody (or them onto me) does what a tap does; a partner carried to the foot goes back to the friends (Undo); a friend carried up is asked. `today/lift.ts` starts all of them. A nudge waits a few seconds in the tray and can be taken back.
+- On the stage: me onto somebody (or them onto me) does what a tap does; a partner carried to the foot goes back to the friends (Undo); a friend carried up is asked. `today/lift.ts` starts all of them. A nudge waits a few seconds in the tray and can be taken back (Undo or Escape). A hand on a creature shows that it can be tapped; right-click has everything else. The friends stay right under the stage: on a phone they could not be carried up otherwise.
 - Badges on my own page are put in order by dragging (`ProfileParts.tsx#frontOrder`). Only the first `LIMITS.pinned` have an order of their own, so further back means off the front.
 
 ## What the page brings up by itself (`shared/moments/`)
