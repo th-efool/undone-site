@@ -428,6 +428,7 @@ export function WorkspaceSyncControl({
         manageUrl={githubStatus?.manageUrl}
         installationId={githubStatus?.installationId}
         authType={githubStatus?.authType}
+        userId={userId}
         onCheckAccess={async () => {
           await fetchStatus();
         }}

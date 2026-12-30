@@ -24,6 +24,24 @@ export function timeAgo(iso: string): string {
 
 export const countLabel = (count: number, noun: string) => `${count} ${count === 1 ? noun : `${noun}s`}`;
 
+/**
+ * Ensures a note, board, or notebook name is unique among its active siblings by auto-incrementing
+ * (`Untitled Note` -> `Untitled Note 2` -> `Untitled Note 3`, etc.).
+ */
+export function uniqueTitleInNotebook(wantedTitle: string, existingTitles: Iterable<string>): string {
+  const clean = wantedTitle.trim() || 'Untitled Note';
+  const taken = new Set<string>();
+  for (const title of existingTitles) {
+    const t = title.trim().toLowerCase();
+    if (t) taken.add(t);
+  }
+  if (!taken.has(clean.toLowerCase())) return clean;
+  const root = clean.replace(/\s+\d+$/, '').trim() || clean;
+  let n = 2;
+  while (taken.has(`${root} ${n}`.toLowerCase())) n += 1;
+  return `${root} ${n}`;
+}
+
 export function matchesQuery(item: NoteDocument | NotebookEntity, query: string): boolean {
   const q = query.trim().toLowerCase();
   const tags = 'tags' in item ? item.tags.join(' ') : '';

@@ -3,6 +3,7 @@
 import { useFailureToast } from '@/src/client/hooks/useFailureToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { countLabel, notebookTone, timeAgo, uniqueTitleInNotebook } from '../notes.utils';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
 import { DEFAULT_BOARD_COLUMNS } from '../adapters/kanban.adapter';
@@ -230,9 +231,13 @@ export function useNotes() {
       })),
     createNotebook: () =>
       update((s) => {
+        const title = uniqueTitleInNotebook(
+          'Untitled Notebook',
+          s.notebooks.filter((n) => !n.archived).map((n) => n.title),
+        );
         const book = {
           id: id('nb'),
-          title: 'Untitled Notebook',
+          title,
           description: 'New thinking space',
           color: '#4f46e5',
           icon: '📝',
@@ -251,24 +256,39 @@ export function useNotes() {
         };
       }),
     patchNotebook: (notebookId: string, patch: Partial<NotesStateEntity['notebooks'][number]>) =>
-      update((s) => ({
-        ...s,
-        notebooks: s.notebooks.map((n) =>
-          n.id === notebookId ? { ...n, ...patch, updatedAt: stamp() } : n,
-        ),
-      })),
+      update((s) => {
+        let nextPatch = patch;
+        if (patch.title !== undefined) {
+          const siblingTitles = s.notebooks
+            .filter((n) => n.id !== notebookId && !n.archived)
+            .map((n) => n.title);
+          const unique = uniqueTitleInNotebook(patch.title, siblingTitles);
+          if (unique !== patch.title.trim()) setToast(`Renamed to “${unique}” to avoid duplicates.`);
+          nextPatch = { ...patch, title: unique };
+        }
+        return {
+          ...s,
+          notebooks: s.notebooks.map((n) =>
+            n.id === notebookId ? { ...n, ...nextPatch, updatedAt: stamp() } : n,
+          ),
+        };
+      }),
     duplicateNotebook: (notebookId: string) =>
       update((s) => {
         const b = s.notebooks.find((n) => n.id === notebookId);
         if (!b) return s;
         const newId = id('nb');
+        const bookTitle = uniqueTitleInNotebook(
+          `${b.title} copy`,
+          s.notebooks.filter((n) => !n.archived).map((n) => n.title),
+        );
         const notes = s.notes
           .filter((n) => n.notebookId === notebookId)
           .map((n, i) => ({
             ...n,
             id: id('note'),
             notebookId: newId,
-            title: `${n.title} copy`,
+            title: n.title,
             order: i,
             createdAt: stamp(),
             updatedAt: stamp(),
@@ -280,7 +300,7 @@ export function useNotes() {
             {
               ...b,
               id: newId,
-              title: `${b.title} copy`,
+              title: bookTitle,
               order: s.notebooks.length,
               createdAt: stamp(),
               updatedAt: stamp(),
@@ -316,10 +336,15 @@ export function useNotes() {
           .map((n) => n.kanbanBoard?.background);
         const pickedBg = pickNextNoteBackground(notebook?.noteStyle, siblingBgs);
         const defaultGrid = notebook?.noteStyle?.defaultGrid;
+        const defaultTitle = isKanban ? 'Untitled Board' : 'Untitled Note';
+        const siblingTitles = s.notes
+          .filter((n) => n.notebookId === targetNbId && !n.archived)
+          .map((n) => n.title);
+        const title = uniqueTitleInNotebook(options?.title || defaultTitle, siblingTitles);
         const note = {
           id: options?.id ?? id('note'),
           notebookId: targetNbId,
-          title: options?.title || 'Untitled Note',
+          title,
           tags: [],
           favorite: false,
           archived: false,
@@ -352,36 +377,51 @@ export function useNotes() {
     patchNote: (noteId: string, patch: Partial<NoteDocument>) =>
       update((s) => {
         if (Object.keys(patch).length === 0) return s;
+        const current = s.notes.find((n) => n.id === noteId);
+        if (!current) return s;
+        let nextPatch = patch;
+        if (patch.title !== undefined && !current.archived) {
+          const siblingTitles = s.notes
+            .filter((n) => n.notebookId === current.notebookId && n.id !== noteId && !n.archived)
+            .map((n) => n.title);
+          const unique = uniqueTitleInNotebook(patch.title, siblingTitles);
+          if (unique !== patch.title.trim()) setToast(`Renamed to “${unique}” to avoid duplicates.`);
+          nextPatch = { ...patch, title: unique };
+        }
         return {
           ...s,
-          notes: s.notes.map((n) => (n.id === noteId ? { ...n, ...patch, updatedAt: stamp() } : n)),
+          notes: s.notes.map((n) => (n.id === noteId ? { ...n, ...nextPatch, updatedAt: stamp() } : n)),
         };
       }),
     duplicateNote: (noteId: string) => {
       const copyId = id('note');
+      let copyTitle = '';
       update((s) => {
         const n = s.notes.find((x) => x.id === noteId);
-        return n
-          ? {
-              ...s,
-              notes: [
-                ...s.notes,
-                {
-                  ...n,
-                  id: copyId,
-                  title: `${n.title} copy`,
-                  order: s.notes.length,
-                  createdAt: stamp(),
-                  updatedAt: stamp(),
-                },
-              ],
-            }
-          : s;
+        if (!n) return s;
+        const siblingTitles = s.notes
+          .filter((x) => x.notebookId === n.notebookId && !x.archived)
+          .map((x) => x.title);
+        copyTitle = uniqueTitleInNotebook(`${n.title} copy`, siblingTitles);
+        return {
+          ...s,
+          notes: [
+            ...s.notes,
+            {
+              ...n,
+              id: copyId,
+              title: copyTitle,
+              order: s.notes.length,
+              createdAt: stamp(),
+              updatedAt: stamp(),
+            },
+          ],
+        };
       });
       const source = stateRef.current?.notes.find((n) => n.id === noteId);
       if (source?.contentType !== 'canvas') return;
       void readDrawings([source], userId)
-        .then(([doc]) => doc && canvasRepository.copyTo(doc, copyId, { title: `${source.title} copy`, notebookId: source.notebookId }))
+        .then(([doc]) => doc && canvasRepository.copyTo(doc, copyId, { title: copyTitle || `${source.title} copy`, notebookId: source.notebookId }))
         .catch(() => setSyncStatus('error'));
     },
     deleteNote: (noteId: string, confirmed = false) =>
@@ -400,21 +440,30 @@ export function useNotes() {
     moveNotebook: (from: string, to: string) =>
       update((s) => reorder(s, 'notebooks', from, to)),
     moveNote: (noteId: string, notebookId: string) =>
-      update((s) => ({
-        ...s,
-        notes: s.notes.map((n) =>
-          n.id === noteId
-            ? {
-                ...n,
-                notebookId,
-                order: s.notes.filter((x) => x.notebookId === notebookId).length,
-                updatedAt: stamp(),
-              }
-            : n,
-        ),
-        selectedNotebookId: notebookId,
-        selectedNoteId: noteId,
-      })),
+      update((s) => {
+        const moving = s.notes.find((n) => n.id === noteId);
+        if (!moving) return s;
+        const siblingTitles = s.notes
+          .filter((n) => n.notebookId === notebookId && n.id !== noteId && !n.archived)
+          .map((n) => n.title);
+        const title = uniqueTitleInNotebook(moving.title, siblingTitles);
+        return {
+          ...s,
+          notes: s.notes.map((n) =>
+            n.id === noteId
+              ? {
+                  ...n,
+                  notebookId,
+                  title,
+                  order: s.notes.filter((x) => x.notebookId === notebookId).length,
+                  updatedAt: stamp(),
+                }
+              : n,
+          ),
+          selectedNotebookId: notebookId,
+          selectedNoteId: noteId,
+        };
+      }),
     archiveNotebook: (notebookId: string, confirmed = false) =>
       update((s) => {
         const book = s.notebooks.find((n) => n.id === notebookId);

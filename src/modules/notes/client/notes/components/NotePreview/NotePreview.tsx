@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import { parseCanvasDoc } from '@undone/canvas/core';
 import { docToThumbnailSvg } from '@undone/canvas/blocks';
+import { surfaceTokens } from '@undone/notes-board';
 import type { NoteDocument } from '../../models/notes.models';
 import styles from './NotePreview.module.css';
 
@@ -78,23 +79,29 @@ function CanvasDrawing({ elements }: { elements: SceneElement[] }) {
 }
 
 function BoardColumns({ note }: { note: NoteDocument }) {
+  const cols = (note.kanbanColumns ?? []).slice(0, 4);
+  const cards = (note.kanbanCards ?? []).filter((card) => !card.archivedAt);
+  const shownCols = cols.length ? cols : [{ id: 'a', label: 'To Do' }, { id: 'b', label: 'Doing' }, { id: 'c', label: 'Done' }];
   return (
     <div className={styles.board}>
-      {(note.kanbanColumns ?? []).slice(0, 4).map((column) => (
-        <div key={column.id} className={styles.column}>
-          {(note.kanbanCards ?? [])
-            .filter((card) => card.column === column.id && !card.archivedAt)
-            .slice(0, 4)
-            .map((card) => (
-              <span key={card.id} />
-            ))}
-        </div>
-      ))}
+      {shownCols.map((column) => {
+        const colCards = cards.filter((card) => card.column === column.id);
+        return (
+          <div key={column.id} className={styles.column}>
+            <b className={styles.colHead}>{column.label}</b>
+            {colCards.length > 0 ? (
+              colCards.slice(0, 3).map((card) => <span key={card.id} className={styles.colCard} />)
+            ) : (
+              <span className={styles.colSlot} />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** A sheet of paper showing what is really in the note. A blank note is a blank sheet. */
+/** A sheet of paper showing what is really in the note. Blank notes show calm schematic blueprints. */
 export function NotePreview({
   note,
   elements,
@@ -108,15 +115,36 @@ export function NotePreview({
 }) {
   const parsedV2 = doc ? parseCanvasDoc(doc) : null;
   const v2Svg = parsedV2?.ok ? docToThumbnailSvg(parsedV2.doc) : '';
+  const hasTiles = elements.some((e) => e.tile);
+  const boardBg = note.contentType === 'kanban' ? note.kanbanBoard?.background : undefined;
+  const boardSurface = boardBg ? surfaceTokens(boardBg) : null;
+  const isEmpty = note.contentType !== 'kanban' && !v2Svg && elements.length === 0;
 
   return (
-    <div className={clsx(styles.paper, elements.some((e) => e.tile) && styles.tiles, className)} aria-hidden="true">
+    <div
+      className={clsx(
+        styles.paper,
+        hasTiles && styles.tiles,
+        note.contentType === 'kanban' && styles.boardPaper,
+        isEmpty && styles.blankPaper,
+        boardSurface?.dark && styles.darkSurface,
+        className,
+      )}
+      style={boardSurface ? { background: boardSurface.bg, color: boardSurface.ink } : undefined}
+      aria-hidden="true"
+    >
       {note.contentType === 'kanban' ? (
         <BoardColumns note={note} />
       ) : v2Svg ? (
         <div dangerouslySetInnerHTML={{ __html: v2Svg }} />
+      ) : elements.length > 0 ? (
+        <CanvasDrawing elements={elements} />
       ) : (
-        elements.length > 0 && <CanvasDrawing elements={elements} />
+        <div className={styles.blueprint}>
+          <i />
+          <i />
+          <i />
+        </div>
       )}
     </div>
   );

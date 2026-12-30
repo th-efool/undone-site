@@ -11,6 +11,8 @@ import {
   ExternalLink,
   RefreshCw,
   Download,
+  FolderOpen,
+  HardDrive,
   ShieldCheck,
   Settings,
 } from 'lucide-react';
@@ -33,6 +35,7 @@ export interface ConnectGitHubModalProps {
   manageUrl?: string | null;
   installationId?: string | null;
   authType?: 'github_app' | 'pat' | 'oauth';
+  userId?: string | null;
   onCheckAccess?: () => Promise<void> | void;
 }
 
@@ -74,6 +77,7 @@ export function ConnectGitHubModal({
   manageUrl,
   installationId,
   authType,
+  userId,
   onCheckAccess,
 }: ConnectGitHubModalProps) {
   const [repoFullName, setRepoFullName] = useState(initialRepo);
@@ -87,6 +91,33 @@ export function ConnectGitHubModal({
   );
   const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
   const [isCheckingAccess, setIsCheckingAccess] = useState(false);
+  const [localFolderNote, setLocalFolderNote] = useState<string | null>(null);
+  const canPickFolder = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+
+  const handleSaveToLocalFolder = async () => {
+    try {
+      const picker = (window as unknown as {
+        showDirectoryPicker: (opts?: { mode?: string }) => Promise<{
+          name: string;
+          getFileHandle: (name: string, opts?: { create?: boolean }) => Promise<{
+            createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+          }>;
+        }>;
+      }).showDirectoryPicker;
+      const dir = await picker({ mode: 'readwrite' });
+      const { LocalWorkspace } = await import('../local/facade');
+      const ws = new LocalWorkspace(userId || 'local-user');
+      const blob = await ws.exportRecoveryBundle();
+      const file = await dir.getFileHandle('undone-notes-backup.json', { create: true });
+      const writable = await file.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      setLocalFolderNote(`Saved to “${dir.name}/undone-notes-backup.json”.`);
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setLocalFolderNote('Could not write to that folder — use Download a backup instead.');
+    }
+  };
 
   const effectiveManageUrl =
     manageUrl ||
@@ -455,16 +486,44 @@ export function ConnectGitHubModal({
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9a978f]">
                   Local offline backup
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void onExportBackup()}
-                  className="w-full h-10 px-4 text-sm font-medium text-[#f5f1ea] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/10 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download a backup</span>
-                </button>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onExportBackup()}
+                    className="w-full h-10 px-4 text-sm font-medium text-[#f5f1ea] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/10 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download a backup</span>
+                  </button>
+                  {canPickFolder && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveToLocalFolder()}
+                      className="w-full h-10 px-4 text-sm font-medium text-[#d8d5ce] border border-[#f5f1ea]/10 hover:bg-[#f5f1ea]/8 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      <span>Save to a local folder</span>
+                    </button>
+                  )}
+                  {localFolderNote && (
+                    <p className="text-xs text-[#9a968e] text-center">{localFolderNote}</p>
+                  )}
+                </div>
               </div>
             )}
+            <div className="pt-3 mt-1 border-t border-[#f5f1ea]/8 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9a978f]">
+                Bring your own media storage (soon)
+              </p>
+              <div className="flex items-center justify-between text-xs text-[#9a968e] py-1">
+                <span className="inline-flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> Google Drive (drive.file · 15 GB free)</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#f5f1ea]/6 text-[10.5px]">Planned</span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-[#9a968e] py-1">
+                <span className="inline-flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> Cloudflare R2 / S3 bucket (10 GB free)</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#f5f1ea]/6 text-[10.5px]">Planned</span>
+              </div>
+            </div>
           </div>
         )}
       </div>

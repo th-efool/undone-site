@@ -310,6 +310,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               onOpenNote={openNote}
               onNoteMenu={openMenu('note')}
               onNotebookMenu={openMenu('notebook')}
+              onNotebookStyle={(id) => setStyleNotebookId(id)}
               onCreateMenu={(at) => setMenu({ kind: 'create', id: null, at })}
               onCreate={create}
             />

@@ -3,9 +3,9 @@
   width: 128px;
   height: 112px;
   flex: none;
-  padding: 8px;
+  padding: 10px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #f5efe2;
 }
 
@@ -35,32 +35,89 @@
   stroke: none;
 }
 
+.boardPaper {
+  background: #efeae0;
+  color: #241326;
+}
+
 .board {
   display: flex;
-  gap: 5px;
+  gap: 6px;
+  height: 100%;
 }
 
 .column {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
 }
 
-/* The column name, then its cards. */
-.column::before {
-  content: '';
-  width: 60%;
-  height: 3px;
-  margin-bottom: 2px;
-  border-radius: 2px;
-  background: #23242b;
+.colHead {
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.column span {
-  height: 14px;
+.colCard {
+  height: 15px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.darkSurface .colCard {
+  background: rgba(244, 241, 236, 0.16);
+  box-shadow: none;
+}
+
+.colSlot {
+  flex: 1;
+  min-height: 22px;
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  opacity: 0.2;
+}
+
+.blankPaper {
+  align-items: center;
+  justify-items: start;
+  background-color: #13161e;
+  background-image: radial-gradient(rgba(244, 241, 236, 0.11) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.blueprint {
+  display: grid;
+  gap: 7px;
+  width: 68%;
+  padding-left: 8px;
+}
+
+.blueprint i {
+  display: block;
+  height: 6px;
   border-radius: 4px;
-  background: rgba(35, 36, 43, 0.16);
+  background: rgba(244, 241, 236, 0.12);
+}
+
+.blueprint i:first-child {
+  width: 58%;
+  height: 8px;
+  background: rgba(244, 241, 236, 0.22);
+}
+
+.blueprint i:last-child {
+  width: 82%;
 }
 
 .paper.tiles {
