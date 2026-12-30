@@ -9,6 +9,7 @@ import type { SyncCoordinator } from '@/src/modules/notes/client/personal-worksp
 import { runWorkspaceSync } from '@/src/modules/notes/client/personal-workspace/sync/run';
 import { describeConnectError, openGitHubConnectPopup } from '@/src/modules/notes/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/modules/notes/shared/personal-workspace/contracts';
+import type { CloudSyncErrorInfo } from '@/src/modules/notes/shared/personal-workspace/cloudProviders';
 import { ConflictPanel, type ConflictChoice } from '@/src/modules/notes/client/personal-workspace/ui/conflict-panel';
 import type { RecoverableRecordConflict } from '@/src/modules/notes/client/personal-workspace/local/repository';
 import { notesRepository } from '../repositories/notes.repository';
@@ -53,6 +54,7 @@ export function WorkspaceSyncControl({
   const syncRef = useRef<ReturnType<typeof runWorkspaceSync> | null>(null);
   const bootstrapPromiseRef = useRef<Promise<void> | null>(null);
   const [conflicts, setConflicts] = useState<RecoverableRecordConflict[]>([]);
+  const [cloudAlert, setCloudAlert] = useState<CloudSyncErrorInfo | null>(null);
 
   const handleResolveConflict = useCallback(
     async (conflictId: string, choice: ConflictChoice) => {
@@ -416,7 +418,45 @@ export function WorkspaceSyncControl({
         </div>
       )}
 
-      {/* 3. GitHub Workspace Settings Modal */}
+      {/* Critical Cloud / Local Storage Error Toast */}
+      {cloudAlert && cloudAlert.severity === 'critical' && (
+        <div
+          role="alert"
+          data-testid="global-cloud-alert"
+          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[#2a1214] border border-[#ff8b80]/45 text-[#ffd4cf] text-[13px] shadow-2xl flex items-start gap-2.5 max-w-sm"
+        >
+          <div className="flex-1 space-y-1">
+            <p className="font-semibold text-[#ff8b80]">{cloudAlert.title}</p>
+            <p className="text-xs leading-snug opacity-90">{cloudAlert.message}</p>
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="text-xs font-semibold underline cursor-pointer"
+              >
+                Open storage
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportRecovery()}
+                className="text-xs underline opacity-85 hover:opacity-100 cursor-pointer"
+              >
+                Download backup
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCloudAlert(null)}
+            className="p-1 text-[#ff8b80] hover:text-[#f5f1ea] cursor-pointer"
+            aria-label="Dismiss storage alert"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* 3. GitHub & Free Cloud Storage Hub Modal */}
       <ConnectGitHubModal
         isOpen={isModalOpen}
         onClose={() => {
@@ -429,6 +469,7 @@ export function WorkspaceSyncControl({
         installationId={githubStatus?.installationId}
         authType={githubStatus?.authType}
         userId={userId}
+        onCloudAlert={setCloudAlert}
         onCheckAccess={async () => {
           await fetchStatus();
         }}
