@@ -34,7 +34,7 @@
 }
 
 /* Every other room lies on a lighter band, so that a name, its people and its time read as one. */
-.lane:nth-child(even) { background: rgb(255 255 255 / 0.42); }
+.lane:nth-child(even) { background: rgb(255 255 255 / 0.26); }
 .lane:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .lane[data-place='harbour'] { --tile: #f29a86; }
 .lane[data-place='town'] { --tile: #8fbbd9; }
