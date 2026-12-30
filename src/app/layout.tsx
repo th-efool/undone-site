@@ -182,7 +182,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
         <script
           id="ud-theme-init"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=window.location.pathname;var r={'/':'light','/play':'dark','/explore':'light','/home':'light','/notes':'dark','/studyroom':'dark','/u':'light','/people':'light'};var t=null;for(var k in r){if(p===k||p.indexOf(k+'/')===0){t=r[k];break;}}if(!t){t=localStorage.getItem('undone_theme');}t=t||'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();`,
+            __html: `(function(){try{var p=window.location.pathname;var r={'/':'light','/play':'dark','/explore':'light','/home':'light','/cohort':'light','/notes':'dark','/studyroom':'dark','/u':'light','/people':'light','/settings':'light'};var t=null;if(p!=='/studyroom'){for(var k in r){if(p===k||p.indexOf(k+'/')===0){t=r[k];break;}}}if(!t){t=localStorage.getItem('undone_theme');}t=t||'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();`,
           }}
         />
         <link rel="preconnect" href="https://i.ytimg.com" />

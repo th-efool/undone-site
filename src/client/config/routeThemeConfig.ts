@@ -30,8 +30,8 @@ export const ROUTE_THEME_CONFIG: Record<string, ThemeMode> = {
  */
 export function getRoutePolicy(pathname: string | null): ThemeMode | null {
   if (!pathname) return null;
-  // The list of rooms is on paper; the rooms themselves are dark.
-  if (pathname === '/studyroom') return 'light';
+  // The list of rooms follows the user's saved theme; rooms themselves stay dark.
+  if (pathname === '/studyroom') return null;
 
   for (const [route, theme] of Object.entries(ROUTE_THEME_CONFIG)) {
     if (pathname === route || pathname.startsWith(`${route}/`)) {

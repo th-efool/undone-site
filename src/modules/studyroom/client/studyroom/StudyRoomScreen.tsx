@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Search, X } from 'lucide-react';
+import { Moon, Search, Sun, X } from 'lucide-react';
+import { useTheme } from '@/src/client/hooks/useTheme';
 import type { StudyRoomCardDTO, DiscoveryTab } from '@/src/modules/studyroom/shared/studyroom/contracts';
 import { Rounds } from './components/Rounds';
 import { RoomCard } from './components/RoomCard';
@@ -33,6 +34,7 @@ const TABS: readonly { id: DiscoveryTab; label: string; empty: string }[] = [
 export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   const router = useRouter();
   const { data: session } = useSession();
+  const { isDark, toggleTheme, mounted } = useTheme();
   const now = useNow(5000);
   const openRooms = useOpenRooms();
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('discover');
@@ -186,9 +188,24 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         <h1 className={styles.title}>
           Walk in any time
         </h1>
-        <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
-          {isStarting ? 'Opening your room' : 'Start your own room'}
-        </button>
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.themeToggle}
+            onClick={toggleTheme}
+            aria-label={mounted && isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={mounted && isDark ? 'Light mode' : 'Dark mode'}
+          >
+            {mounted && isDark ? (
+              <Sun size={18} strokeWidth={1.9} aria-hidden="true" />
+            ) : (
+              <Moon size={18} strokeWidth={1.9} aria-hidden="true" />
+            )}
+          </button>
+          <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
+            {isStarting ? 'Opening your room' : 'Start your own room'}
+          </button>
+        </div>
         {startError && (
           <p className={styles.startError} role="alert">
             {startError}{' '}

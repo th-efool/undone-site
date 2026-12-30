@@ -13,9 +13,9 @@
   overflow: hidden;
   height: 232px;
   padding-top: 20px;
-  border: 1px solid rgba(245, 241, 234, 0.1);
+  border: 1px solid rgba(244, 241, 236, 0.09);
   border-radius: 20px;
-  background: #08090c;
+  background: #07080a;
   cursor: text;
   touch-action: pan-y;
 }
@@ -91,7 +91,7 @@
 }
 
 .scenes button[aria-checked='true'] {
-  box-shadow: 0 0 0 2px #17171a, 0 0 0 4px #f5f1ea;
+  box-shadow: 0 0 0 2px #0f1117, 0 0 0 4px #eceae4;
 }
 
 /* Zoomed in on the subject: the empty upper half says nothing at this size. */

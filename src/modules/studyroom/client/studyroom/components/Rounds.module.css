@@ -112,3 +112,43 @@
   .name img { transition: none; }
   .lane:hover .name img { scale: none; }
 }
+
+/* Deep obsidian dark mode for live study round lanes */
+:global([data-theme='dark']) .next { color: #b7b3aa; }
+:global([data-theme='dark']) .next a { color: #eceae4; }
+:global([data-theme='dark']) .scale { color: #9a968e; }
+:global([data-theme='dark']) .scale b { color: #eceae4; }
+:global([data-theme='dark']) .lane { --tile: #1c5557; color: #eceae4; }
+:global([data-theme='dark']) .lane:nth-child(even) { background: rgb(244 241 236 / 0.032); }
+:global([data-theme='dark']) .lane[data-place='harbour'] { --tile: #6a352c; }
+:global([data-theme='dark']) .lane[data-place='town'] { --tile: #234663; }
+:global([data-theme='dark']) .lane[data-place='cabin'] { --tile: #6c4d1b; }
+:global([data-theme='dark']) .lane[data-place='hill'] { --tile: #592f4a; }
+:global([data-theme='dark']) .name {
+  border: 1px solid rgb(244 241 236 / 0.09);
+  background: var(--tile) !important;
+  color: #f4f1ec;
+}
+:global([data-theme='dark']) .name::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, var(--tile) 0%, color-mix(in srgb, var(--tile) 90%, transparent) 52%, transparent 92%);
+  pointer-events: none;
+}
+:global([data-theme='dark']) .name > :not(img) { z-index: 2; }
+:global([data-theme='dark']) .name small { color: rgb(244 241 236 / 0.84); }
+:global([data-theme='dark']) .name img { opacity: 0.82; }
+:global([data-theme='dark']) .people { color: #d6d3cc; }
+:global([data-theme='dark']) .lane i {
+  border: 1px solid rgb(244 241 236 / 0.06);
+  background: color-mix(in srgb, var(--tile) 42%, #0e1015);
+  color: #dfdcd5;
+}
+:global([data-theme='dark']) .lane i[data-now] {
+  border-color: rgb(255 255 255 / 0.14);
+  background: var(--tile);
+  color: #f4f1ec;
+}
+:global([data-theme='dark']) .lane .track::after { background: rgb(236 234 228 / 0.85); }
