@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-30: Study room looks like the notes board: coloured tiles that join, ten drawn scenes that follow the time of day, a row of people with their tasks over the dock, messages as bubbles, own time by carrying your face off, dims when idle. Nothing removed.
 - 2026-12-29: Production audit follow-up: enabled Next.js build typecheck (removed ignoreBuildErrors), removed broken ../domshift file: devDependency, disabled unused Geist/Playfair font preloads in layout.tsx.
 - 2026-12-29: Notes: new notes open as pages of tiles (push things together to join them; Markdown, `/` and `@` menus, tables, boards, maths, study cards, find in pictures). Tasks got times, lengths, a focus timer and calendar links; a page’s dated to-dos show up there. See notes/MEMORY.md.
 - 2026-12-29: Notes on phones: Tasks is a screen of its own (times, month, calendar links), and the focus timer stays above the tab bar and in the bar of an open note.
@@ -43,3 +42,4 @@
 - 2026-12-30: `/notes` & Kanban upgraded (`packages/notes-board/src/surfaces.ts`): 12 light/dark surfaces + custom hex, 7 zoomable SVG grids, per-notebook contrast-smart color/randomness rules (`NotebookStyleDialog`), card tints, top-right floating pill dock, and de-duplicated Share/Export/Backup menus.
 - 2026-12-31: Deepened dark mode to Balanced Obsidian (`#07080a` canvas, `#101218` cards, `#eceae4` ink) across global tokens, `/social`, `/studyroom` lobby, `/home`, `/settings`, `/people`, and `/u`, with route unlocks, `ProfilePill`/`HomeHero`/lobby theme toggles, and Settings Appearance picker.
 - 2026-12-31: `/notes` Library & Tasks upgraded: auto-increment unique names (`uniqueTitleInNotebook`), Studio Header + filter/sort/grid-list + schematic `NotePreview` + inline rename + batch bar, rebuilt `TasksPanel` with progress ring/tabs/chips, plus local-folder export & BYOS roadmap in `ConnectGitHubModal`.
+- 2026-12-31: Security hardening: fixed GitHub App reflected XSS & scoped tokens, hardened worker/Centrifugo/seed/DB guards, atomic rate limits, YouTube/link-preview/AI budget fixes, security headers + report-only CSP, AI bot blocks in `robots.ts`, and CSRF `Origin` checks.

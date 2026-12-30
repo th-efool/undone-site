@@ -38,6 +38,13 @@ Boundary warnings still present (~45 files): run `npx eslint src/modules` to lis
 | Global CSS + tokens | `src/app/globals.css`, `src/app/styles/` |
 | Cross-cutting shared utils / API types | `src/shared/lib`, `src/shared/api` |
 
+## 2b. Security Hardening Pointers
+- Secrets & timing-safe compare: `src/server/infrastructure/auth/safeEqual.ts` (`safeSecretEqual`), `src/server/infrastructure/auth/password.ts` (`MAX_PASSWORD_LENGTH = 256`), `src/server/infrastructure/auth/liveAccount.ts` (120s TTL `seen` map).
+- CSRF & JSON-LD: `validateMutationOrigin` (`src/app/api/studyroom/security.ts`) on cookie-mutating API routes; `serializeJsonLd` (`src/shared/lib/jsonLd.ts`) for JSON-LD `<script>` tags.
+- Rate limits & IP: `addressOf` (`src/server/infrastructure/rateLimit.ts`), atomic SQL UPSERT in `src/modules/messaging/server/messaging/rate-limiter.service.ts`.
+- Headers & anti-scraping: `next.config.ts` (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `Permissions-Policy`, `frame-ancestors 'none'`, `Content-Security-Policy-Report-Only`, `productionBrowserSourceMaps: false`), `src/app/robots.ts` (AI scraper bot disallows).
+- Worker & infra: `src/server/worker.ts` requires `WORKER_SECRET`, binds `127.0.0.1`, validates Zod + 2 MiB cap; `infra/centrifugo/docker-compose.yml` binds `127.0.0.1:8000` and requires secrets.
+
 ## 3. Processes
 | Process | Entry | Command |
 | :--- | :--- | :--- |
