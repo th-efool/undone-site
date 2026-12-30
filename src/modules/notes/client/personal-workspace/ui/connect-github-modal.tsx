@@ -518,11 +518,11 @@ export function ConnectGitHubModal({
 
   const renderCloudHubSection = () => (
     <div className="pt-3 mt-1 border-t border-[#f5f1ea]/8 space-y-2.5" data-testid="byos-cloud-hub">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9a978f]">
-          Free cloud storage (sign in · 0 setup)
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9a978f] whitespace-nowrap">
+          Free cloud storage
         </p>
-        <span className="text-[10.5px] text-[#7f7c75]">Direct browser sync</span>
+        <span className="text-[10.5px] text-[#7f7c75] whitespace-nowrap">Direct sync · 0 setup</span>
       </div>
 
       {cloudNote && (
@@ -560,8 +560,13 @@ export function ConnectGitHubModal({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[13px] font-medium text-[#f5f1ea] truncate">{item.name}</span>
-                      <span className="text-[10.5px] text-[#9a978f] shrink-0">{item.freeSpaceLabel}</span>
+                      <span className="text-[13px] font-medium text-[#f5f1ea] truncate sm:hidden">
+                        {item.id === 'onedrive' ? 'OneDrive' : item.name}
+                      </span>
+                      <span className="hidden sm:inline text-[13px] font-medium text-[#f5f1ea] truncate">
+                        {item.name}
+                      </span>
+                      <span className="text-[10.5px] text-[#9a978f] shrink-0 whitespace-nowrap">{item.freeSpaceLabel}</span>
                     </div>
                     <p className="text-[11px] text-[#8d8a82] truncate">
                       {item.connected && item.accountLabel
@@ -611,11 +616,11 @@ export function ConnectGitHubModal({
                     <button
                       type="button"
                       onClick={() => setShowEnvHintFor((prev) => (prev === item.id ? null : item.id))}
-                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-[10.5px] font-medium bg-[#f5f1ea]/6 text-[#9a978f] hover:text-[#f5f1ea] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-[10.5px] font-medium bg-[#f5f1ea]/6 text-[#9a978f] hover:text-[#f5f1ea] whitespace-nowrap cursor-pointer"
                       data-testid={`btn-env-hint-${item.slug}`}
                     >
-                      <Info className="w-3 h-3" />
-                      App keys needed
+                      <Info className="w-3 h-3 shrink-0" />
+                      Keys needed
                     </button>
                   )}
                 </div>
