@@ -11,14 +11,23 @@ const cohort: JourneyCohort = { id: 'c', title: 'c', seasons: [{ title: 'Season 
 ] }] };
 
 describe('whatWasLearned', () => {
-  it('names the finished pieces, newest first, and never what is left', () => {
+  it('names the finished pieces, newest first', () => {
     const learned = whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'b', 3, { chunkId: 'b1' }), record('c', 'b', 4, { chunkId: 'b2', status: 'IN_PROGRESS', completedAt: undefined })]);
     expect(learned.pieces).toBe(2);
     expect(learned.recent.map(({ title }) => title)).toEqual(['Soft edges', 'The first brush']);
-    expect(JSON.stringify(learned)).not.toContain('total');
   });
   it('uses the lesson when a piece has no name worth reading', () => {
     expect(whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a2' })]).recent[0].title).toContain('Paint a hill');
+  });
+  it('counts the last seven days by when a piece was first finished', () => {
+    const records = [record('c', 'a', 1, { chunkId: 'a1', lastWatchedAt: at(19) }), record('c', 'a', 14, { chunkId: 'a2' }), record('c', 'b', 19, { chunkId: 'b1' })];
+    expect(whatWasLearned(cohort, records, new Date(at(20)))).toMatchObject({ pieces: 3, week: 2 });
+  });
+  it('is as far as the pieces of the season learned from last', () => {
+    const two: JourneyCohort = { ...cohort, seasons: [...cohort.seasons, { title: 'Two', lessons: [{ id: 'z', names: { z1: '', z2: '', z3: '' } }, { id: 'old', done: true }] }] };
+    expect(whatWasLearned(cohort, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'a', 1, { chunkId: 'gone' })]).inSeason).toEqual({ done: 1 / 3 });
+    expect(whatWasLearned(two, [record('c', 'a', 1, { chunkId: 'a1' }), record('c', 'z', 2, { chunkId: 'z2' })]).inSeason).toEqual({ done: 0.5, number: 2 });
+    expect(whatWasLearned(two, []).inSeason).toEqual({ done: 0, number: 1 });
   });
   it('is empty before the first piece', () => {
     expect(whatWasLearned(cohort, [])).toMatchObject({ pieces: 0, recent: [] });

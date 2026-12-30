@@ -12,8 +12,8 @@ import { myCardQuery } from '@/src/modules/social/shared/today/api';
 import type { ActiveCohort, CompletedCourse } from '../../models';
 import { CohortList } from './CohortList';
 import { CohortSettings, type CohortFeedSettings } from './CohortSettings';
-import { Cover, heightOf, HUES, huesOf, Tower } from './Tower';
-import { idOf, isPausedNow, pausedLabel, shortly, timeOf, whenLearned } from './words';
+import { heightOf, HUES, huesOf, Ring, Tower } from './Tower';
+import { idOf, isPausedNow, pausedLabel, percent, shortName, whenLearned } from './words';
 import styles from './HowFar.module.css';
 
 export interface HowFarProps {
@@ -33,8 +33,8 @@ export interface HowFarProps {
 type Standing = { id: string; cohort: ActiveCohort | CompletedCourse; state: 'going' | 'paused' | 'finished' };
 
 /**
- * How far somebody has come: every cohort is a tower, every finished piece makes it taller, and they stand on the one they learned from last.
- * Never how much is left or what comes next: the feed decides that as it goes.
+ * How far somebody has come: every cohort is a tower of what they finished in the last seven days, and they stand on the one they learned from last.
+ * Under it a small picture with a ring: how far they are through the season. Never what comes next: the feed decides that as it goes.
  */
 export function HowFar({ items, finished = [], runs, phone, pending, onPause, onResume, onSave, onRemove }: HowFarProps) {
   const everything: Standing[] = [
@@ -48,6 +48,7 @@ export function HowFar({ items, finished = [], runs, phone, pending, onPause, on
   const room = phone ? 8 : 6;
   const shown = all.length > room ? all.slice(0, room - 1) : all;
 
+  const names = shown.map(({ cohort }) => shortName(cohort.title));
   const hues = huesOf(shown.map(({ id }) => id));
 
   const [chosen, setChosen] = useState<string | null>(null);
@@ -67,12 +68,18 @@ export function HowFar({ items, finished = [], runs, phone, pending, onPause, on
   return (
     <section aria-labelledby="how-far">
       <h2 id="how-far" className={styles.heading}>How far you’ve come</h2>
+      <small className={styles.when}>Last 7 days</small>
       <div className={styles.stage} data-phone={phone || undefined}>
         {/* The sky is as high as the tallest one with somebody on it, so that nothing moves when they jump. */}
-        <ul className={styles.ground} style={{ '--count': shown.length, '--tallest': Math.max(30, ...shown.map(({ cohort }) => heightOf(cohort.learned?.pieces ?? 0))) } as React.CSSProperties}>
+        <ul className={styles.ground} style={{ '--count': shown.length, '--tallest': Math.max(30, ...shown.map(({ cohort }) => heightOf(cohort.learned?.week ?? 0))) } as React.CSSProperties}>
           {shown.map(({ id, cohort, state }, index) => {
             const mine = id === on?.id;
-            const count = cohort.learned?.pieces ?? 0;
+            const count = cohort.learned?.week ?? 0;
+            const started = !!cohort.learned?.pieces;
+            const done = state === 'finished' ? 1 : cohort.learned?.inSeason?.done ?? 0;
+            const season = state !== 'finished' && started && cohort.learned?.inSeason?.number;
+            // Two that begin alike need the rest of their names.
+            const name = names.filter((other) => other === names[index]).length > 1 ? cohort.title : names[index];
             const says = saysOf(cohort, state);
             // Without this it reads as what comes next.
             const last = state === 'going' && cohort.learned?.recent[0] ? whenLearned(cohort.learned.recent[0].at) : '';
@@ -80,23 +87,20 @@ export function HowFar({ items, finished = [], runs, phone, pending, onPause, on
             return (
               <li key={id} data-mine={mine || undefined} data-asleep={state === 'paused' || undefined} style={{ '--deep': deep, '--middle': middle } as React.CSSProperties}
                 data-side={index === 0 ? 'start' : index === shown.length - 1 && all.length === shown.length ? 'end' : undefined}>
-                <button type="button" className={styles.tower} aria-pressed={mine} aria-label={`${cohort.title}. ${count} ${count === 1 ? 'piece' : 'pieces'}. ${last ? `${last}: ` : ''}${says}`} onClick={() => setChosen(id)}>
+                <button type="button" className={styles.tower} aria-pressed={mine} aria-label={`${cohort.title}. ${count} ${count === 1 ? 'piece' : 'pieces'} in the last 7 days. ${last ? `${last}: ` : ''}${says}`} onClick={() => setChosen(id)}>
                   {mine && <span className={styles.me}>
                     <span className={styles.says}>{last && <small>{last}</small>}{says}</span>
-                    {look && <span ref={me} className={styles.body}><Creature look={look} mood={state === 'paused' ? 'sleep' : state === 'finished' || count > 0 ? 'happy' : 'awake'} /></span>}
+                    {look && <span ref={me} className={styles.body}><Creature look={look} mood={state === 'paused' ? 'sleep' : state === 'finished' || started ? 'happy' : 'awake'} /></span>}
                   </span>}
                   {state === 'finished' && <Flag className={styles.flag} aria-hidden="true" />}
                   {state === 'paused' && !mine && <i className={styles.zzz} aria-hidden="true">z<b>z</b></i>}
-                  <Tower id={id} pieces={count} />
+                  {(count > 0 || state !== 'finished') && <Tower id={id} pieces={count} />}
                 </button>
                 <div className={styles.card}>
-                  <Link className={styles.open} href={getCohortHref(id)} title={cohort.title}>
-                    <Cover src={cohort.thumbnail} />
-                    {state !== 'going' && <small className={styles.tag}>{state === 'paused' ? 'Paused' : 'Finished'}</small>}
-                    <span className={styles.words}>
-                      <b>{cohort.title}</b>
-                      <small>{count ? [timeOf(cohort.learned!.seconds), last && shortly(cohort.learned!.recent[0].at)].filter(Boolean).join(', ') : 'Not started yet'}</small>
-                    </span>
+                  <Link className={styles.open} href={getCohortHref(id)} title={cohort.title} aria-label={`${cohort.title}. ${state === 'finished' ? 'Finished' : started ? `${percent(done)}% of ${season ? `season ${season}` : 'it'} done` : 'Not started yet'}`}>
+                    <Ring src={cohort.thumbnail} done={done} says={state === 'finished' ? 'Done' : started ? `${percent(done)}%` : 'New'} />
+                    <b>{name}</b>
+                    {(season || state === 'paused') && <small>{state === 'paused' ? 'Paused' : `Season ${season}`}</small>}
                   </Link>
                   {state === 'paused' ? (
                     <button type="button" className={styles.badge} data-go="" aria-label={`Go on with ${cohort.title}`} title="Go on" disabled={pending} onClick={() => void goOn(id)}><Play aria-hidden="true" /></button>

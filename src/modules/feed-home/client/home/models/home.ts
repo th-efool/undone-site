@@ -75,8 +75,10 @@ export interface CompletedCourse {
 export interface Learned {
   pieces: number;
   seconds: number;
-  /** The season they learned from last, when it has a name worth saying. */
-  season?: string;
+  /** Pieces finished in the last seven days. */
+  week: number;
+  /** How far they are through the season they learned from last, 0 to 1. Its number is only there when the cohort has several. */
+  inSeason?: { done: number; number?: number };
   /** The latest finished pieces by name, newest first. */
   recent: Array<{ title: string; lesson: string; at: string }>;
 }

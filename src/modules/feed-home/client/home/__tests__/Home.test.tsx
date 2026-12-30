@@ -26,7 +26,7 @@ const progress: HomeProgress = {
 const show = (props: React.ComponentProps<typeof Home>) => render(
   <QueryClientProvider client={new QueryClient()}><Home continueLater={[]} recentlyCompleted={[]} progress={progress} userName="Ada Lovelace" {...props} /></QueryClientProvider>,
 );
-const learned = (pieces: number, title = 'Hills') => ({ pieces, seconds: pieces * 60, recent: pieces ? [{ title, lesson: 'Basics', at: '2026-12-20T00:00:00Z' }] : [] });
+const learned = (pieces: number, title = 'Hills') => ({ pieces, week: pieces, seconds: pieces * 60, inSeason: { done: pieces / 8, number: 2 }, recent: pieces ? [{ title, lesson: 'Basics', at: '2026-12-20T00:00:00Z' }] : [] });
 const towers = () => screen.queryAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('/cohort/c') || link.getAttribute('href')?.startsWith('/cohort/d')).map((link) => link.title).filter(Boolean);
 const tower = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}\.`) });
 
@@ -52,11 +52,11 @@ describe('Home', () => {
     expect(screen.queryByRole('link', { name: /you run/ })).toBeNull();
   });
 
-  it('shows what they built, not how much is left', () => {
+  it('shows what they built this week and how far they are through the season', () => {
     show({ activeCohorts: [cohort(1, { learned: learned(6, 'Rolling downhill'), lessonsDone: 2, lessonsTotal: 1000 }), cohort(2)] });
     expect(tower('Cohort 1').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Rolling downhill')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Cohort 1/ }).textContent).toMatch(/^Cohort 16 min, /);
+    expect(screen.getByRole('link', { name: /Cohort 1/ }).textContent).toBe('75%Cohort 1Season 2');
     expect(screen.queryByText(/1000|MIT|lessons/)).toBeNull();
     fireEvent.click(tower('Cohort 2'));
     expect(tower('Cohort 2').getAttribute('aria-pressed')).toBe('true');

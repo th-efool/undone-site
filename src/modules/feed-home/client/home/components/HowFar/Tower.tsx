@@ -8,15 +8,14 @@ const FALLBACK_COVER = '/images/landing/screen.webp';
 /** Deep and middle of each colour, as on the notes board. */
 export const HUES = [['#98490a', '#f2a02e'], ['#17646b', '#4fafaa'], ['#a92a1c', '#f0826c'], ['#23527a', '#6fa9cf'], ['#4a1636', '#b8577c']] as const;
 
-const PIECE = 8, SINGLE = 14, ON_TOP = 6;
+const PIECE = 8, SINGLE = 14, MOST = 24;
 
-/** How tall the blocks are together. Every piece counts the same at first; later a tower still grows with each one, but a thousand fit on the page. */
-export const heightOf = (pieces: number) => (pieces <= SINGLE ? pieces * PIECE : Math.round(SINGLE * PIECE + 26 * Math.log2(pieces / SINGLE)));
-/** The height of every block, the top one first: one for each piece, until older ones are pressed together into thick ones. */
+/** How tall the blocks are together. Every piece counts the same at first; after a very busy week a tower still grows with each one, but hardly. */
+export const heightOf = (pieces: number) => (pieces <= SINGLE ? pieces * PIECE : Math.round(SINGLE * PIECE + 12 * Math.log2(pieces / SINGLE)));
+/** One block for every piece, all equally thick, and slimmer in a busy week. More than these nobody counts: the number is on top. */
 export function blocksOf(pieces: number): number[] {
-  if (pieces <= SINGLE) return Array.from({ length: pieces }, () => PIECE);
-  const old = heightOf(pieces) - ON_TOP * PIECE, thick = Math.round(old / 28);
-  return [...Array.from({ length: ON_TOP }, () => PIECE), ...Array.from({ length: thick }, () => old / thick)];
+  const blocks = Math.min(pieces, MOST);
+  return Array.from({ length: blocks }, () => heightOf(pieces) / blocks);
 }
 
 const from = (id: string) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 5);
@@ -27,7 +26,7 @@ export function huesOf(ids: string[]) {
   return hues;
 }
 
-/** What they finished, with the number on top. */
+/** What they finished this week, with the number on top. */
 export function Tower({ id, pieces }: { id: string; pieces: number }) {
   const seed = from(id), blocks = blocksOf(pieces), count = blocks.length;
   if (!count) return <span className={styles.blocks}><i className={styles.free} /></span>;
@@ -43,14 +42,18 @@ export function Tower({ id, pieces }: { id: string; pieces: number }) {
   );
 }
 
-/** Every card has the same size and still shows the whole picture: where it does not reach, it goes on out of focus. */
-export function Cover({ src }: { src: string }) {
+const AROUND = 2 * Math.PI * 46;
+/** A small picture to know it by, and around it how far they are through the season. */
+export function Ring({ src, done, says }: { src: string; done: number; says: string }) {
   const [broken, setBroken] = useState(false);
-  const picture = { src: !broken && src ? src : FALLBACK_COVER, alt: '', width: 480, height: 600, unoptimized: true, draggable: false };
   return (
-    <span className={styles.cover} aria-hidden="true">
-      <Image {...picture} alt="" className={styles.around} />
-      <Image {...picture} alt="" className={styles.whole} onError={() => setBroken(true)} />
+    <span className={styles.ring} aria-hidden="true">
+      <Image src={!broken && src ? src : FALLBACK_COVER} alt="" width={160} height={160} unoptimized draggable={false} onError={() => setBroken(true)} />
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="46" />
+        {done > 0 && <circle cx="50" cy="50" r="46" data-done="" strokeDasharray={`${Math.max(0.02, done) * AROUND} ${AROUND}`} />}
+      </svg>
+      <b>{says}</b>
     </span>
   );
 }

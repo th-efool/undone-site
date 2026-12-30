@@ -12,14 +12,15 @@ export function whenLearned(at: string, now = new Date()) {
   return `Learned on ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })}`;
 }
 
-/** The same in one word: today, Sun, 12 Dec. */
-export const shortly = (at: string, now = new Date()) =>
-  whenLearned(at, now).replace(/^Learned (on )?/, '').replace(/([A-Z][a-z]{2})[a-z]+/, '$1');
-
-export function timeOf(seconds: number) {
-  const minutes = Math.max(1, Math.round(seconds / 60)), hours = Math.floor(minutes / 60);
-  return hours ? `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes} min`;
+/** Enough of a name to know it by: "Bread at Home, From Flour to First Loaf" is "Bread at Home". */
+export function shortName(title: string) {
+  const [first] = title.replace(/^(the )?(complete|ultimate|definitive) (?=.)/i, '').split(/[:,|(–—]|\s-\s/);
+  const name = first.trim();
+  return name.length < 4 || /^(part|week|season|chapter|level|unit|module|day|lesson)\s*\d*$/i.test(name) ? title : name[0].toUpperCase() + name.slice(1);
 }
+
+/** Never "100%" before it is. */
+export const percent = (done: number) => (done >= 1 ? 100 : done > 0 ? Math.min(99, Math.max(1, Math.round(done * 100))) : 0);
 
 export function pausedLabel(until?: string) {
   const date = until ? new Date(until) : null;

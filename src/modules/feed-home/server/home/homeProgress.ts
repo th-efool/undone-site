@@ -4,6 +4,7 @@ import { cleanLesson, cleanSeason } from '@/src/modules/cohort/shared/titles';
 /** So many finished pieces are sent by name; each is a ring of its own. Older ones only count. */
 export const RECENT = 24;
 const HILL_POINTS = 8;
+const WEEK = 7 * 86_400_000;
 
 export type ProgressRecord = {
   chunkId?: string;
@@ -16,7 +17,7 @@ export type ProgressRecord = {
   completedAt?: Date | string;
 };
 
-export type JourneyLesson = { id: string; title?: string; /** The pieces' own names, by id. */ names?: Record<string, string> };
+export type JourneyLesson = { id: string; title?: string; done?: boolean; /** The pieces' own names, by id. */ names?: Record<string, string> };
 export type JourneyCohort = {
   id: string;
   title: string;
@@ -68,18 +69,30 @@ export function summariseProgress(records: ProgressRecord[], lessons: number, no
 const DULL = /^(part|piece|moment|chunk|clip|segment|section|lesson|chapter|video|episode|season|introduction|intro|outro|recap|summary|overview|conclusion)?[\s\d:.#-]*$/i;
 const firstTelling = (...names: string[]) => names.find((name) => name && !DULL.test(name)) ?? names[names.length - 1];
 
-/** What somebody learned in one cohort, told in the names of the pieces they finished. Never how much is left. */
-export function whatWasLearned(cohort: JourneyCohort, records: ProgressRecord[]): Learned {
+/** Counted in pieces; a lesson from before there were pieces counts as one. */
+function shareDone(season: JourneyCohort['seasons'][number], finished: ProgressRecord[]) {
+  const done = new Set(finished.map((record) => `${record.lessonId}/${record.chunkId}`));
+  const all = season.lessons.flatMap((lesson) => {
+    const pieces = Object.keys(lesson.names ?? {});
+    return pieces.length ? pieces.map((piece) => done.has(`${lesson.id}/${piece}`)) : [!!lesson.done];
+  });
+  return all.length ? all.filter(Boolean).length / all.length : 0;
+}
+
+/** What somebody learned in one cohort, told in the names of the pieces they finished. */
+export function whatWasLearned(cohort: JourneyCohort, records: ProgressRecord[], today = new Date()): Learned {
   const where = new Map(cohort.seasons.flatMap((season) => season.lessons.map((lesson) => [lesson.id, { season, lesson }] as const)));
   const mine = records.filter((record) => record.cohortId === cohort.id);
   const finished = mine.filter((record) => record.status === 'COMPLETED').sort((a, b) => touchedAt(b) - touchedAt(a));
   const latest = mine.reduce<ProgressRecord | undefined>((best, record) => (where.has(record.lessonId) && (!best || touchedAt(record) > touchedAt(best)) ? record : best), undefined);
-  const now = latest && where.get(latest.lessonId)!.season;
-  const season = cleanSeason(now?.title);
+  const now = latest ? where.get(latest.lessonId)!.season : cohort.seasons.find((season) => season.lessons.length > 0);
+  // Watching an old one again does not make it new.
+  const weekAgo = today.getTime() - WEEK;
   return {
     pieces: finished.length,
+    week: finished.filter((record) => (time(record.completedAt) || time(record.lastWatchedAt)) > weekAgo).length,
     seconds: Math.round(mine.reduce((sum, record) => sum + Math.min(record.watchedSeconds ?? 0, record.totalSeconds || Infinity), 0)),
-    ...(season && !DULL.test(season) && { season }),
+    ...(now && { inSeason: { done: shareDone(now, finished), ...(cohort.seasons.length > 1 && { number: cohort.seasons.indexOf(now) + 1 }) } }),
     recent: finished.slice(0, RECENT).map((record) => {
       const place = where.get(record.lessonId);
       return {
