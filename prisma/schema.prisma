@@ -1575,8 +1575,10 @@ model SocialProfile {
   learningSince DateTime?
   seenAt        DateTime?
   learningWith  String?
-  /// How they stand in the group photo: face, outfit, company and place (`social/shared/look.ts`).
+  /// Their creature: shape and colour (`social/shared/look.ts`).
   look          Json?
+  /// When /social last asked them something in a popup, and how often (`social/shared/partners.ts`).
+  prompts       Json?
   /// Anyone may follow without asking first.
   open          Boolean   @default(false)
   /// Who sees which part (`social/shared/people.ts`). Missing parts keep their default.
@@ -1605,10 +1607,11 @@ model ActivityDay {
   goal     Int
   done     Boolean @default(false)
   restored Boolean @default(false)
-  /// When they got into the day's group photo, and what they wore in it.
+  /// When their day was done.
   doneAt   DateTime?
   /// Minutes past midnight, on their own clock, when the day was done.
   doneMinute Int?
+  /// No longer written.
   look     Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1625,6 +1628,14 @@ model Friendship {
   requesterId String
   acceptedAt  DateTime?
   createdAt   DateTime  @default(now())
+  /// Partners see each other's days on /social and may nudge each other. Who asked, and since when both agree.
+  partnerById    String?
+  partnerAskedAt DateTime?
+  partnerAt      DateTime?
+  /// Who said no last. The other one is never told.
+  partnerNoId    String?
+  /// What stands on their bracelet; both can change it.
+  word           String?
 
   low  User @relation("FriendLow", fields: [lowId], references: [id], onDelete: Cascade)
   high User @relation("FriendHigh", fields: [highId], references: [id], onDelete: Cascade)
@@ -1657,7 +1668,7 @@ model Nudge {
   @@map("nudges")
 }
 
-/// Something one friend hands to another: LEFT (opens once their day is done), CLAIM (true or nonsense?), OUTFIT (picked for them after a kept promise).
+/// Something one friend hands to another: LEFT (opens once their day is done), CLAIM (true or nonsense?), OUTFIT (no longer written).
 model Parcel {
   id        String    @id @default(cuid())
   kind      String
