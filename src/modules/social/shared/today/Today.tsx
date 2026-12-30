@@ -12,6 +12,7 @@ import { useSharePhoto } from '../picture/BigPrint';
 import { DressStage } from '../stage/DressStage';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { SOCIAL_PATH } from '@/src/modules/messaging/shared/chat';
+import { bloom, toss, wobble } from '@/src/client/feel/bursts';
 import { useAct } from '../useSocial';
 import { useShareLink } from '../useShareLink';
 import button from '../people-ui/Button.module.css';
@@ -64,11 +65,17 @@ export function Today({ onOpenPerson, onOpenChat, onBack }: Props) {
     client.setQueryData<Data>(todayQuery.queryKey, (now) => now && { ...now, people: now.people.map((one) => (one.id === id ? { ...one, ...change } : one)), outside: now.outside.map((one) => (one.id === id ? { ...one, ...change } : one)) });
     if (!(await doing)) client.setQueryData(todayQuery.queryKey, before);
   };
+  const figure = (id: string) => document.querySelector<HTMLElement>(`[data-person="${CSS.escape(id)}"]`);
+  /** The flowers go from the button to whoever gets them. */
+  const flowers = (id: string, from: HTMLElement) => {
+    const to = figure(id)?.getBoundingClientRect();
+    if (to?.width) { const at = { x: to.x + to.width / 2, y: to.y + to.height * 0.45 }; toss('💐', from.getBoundingClientRect(), at, () => { bloom('💐', at.x, at.y); wobble(figure(id)); }); }
+  };
   const nudges = (person: TodayPerson, from: number, at: HTMLElement): MenuItem[] => {
     const all = person.lines;
     const now = Array.from({ length: Math.min(LINES, all.length) }, (_, index) => all[(from + index) % all.length]);
     return [
-      ...now.map((line) => ({ label: line, onPick: () => void mark(person.id, { nudged: true }, act({ action: 'nudge', userId: person.id, line })) })),
+      ...now.map((line) => ({ label: line, onPick: () => { wobble(figure(person.id)); void mark(person.id, { nudged: true }, act({ action: 'nudge', userId: person.id, line })); } })),
       ...(all.length > LINES ? ['line' as const, { label: 'Something else', onPick: () => setOpen({ kind: 'nudge', at, person, from: from + LINES }) }] : []),
     ];
   };
@@ -94,7 +101,7 @@ export function Today({ onOpenPerson, onOpenChat, onBack }: Props) {
           onThing={(thing, person, at) => {
             if (thing.kind === 'join') router.push(`/studyroom/${thing.room.slug}`);
             else if (thing.kind === 'get-in') router.push(`/studyroom/${busiest.slug}`);
-            else if (thing.kind === 'cheer') void mark(person.id, { cheered: true }, act({ action: 'cheer', userId: person.id }, true));
+            else if (thing.kind === 'cheer') { flowers(person.id, at); void mark(person.id, { cheered: true }, act({ action: 'cheer', userId: person.id }, true)); }
             else if (thing.kind === 'nudge') setOpen({ kind: 'nudge', at, person, from: 0 });
             else setOpen({ kind: 'dress' });
           }}

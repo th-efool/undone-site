@@ -96,7 +96,7 @@ export const Bubble = memo(function Bubble({ message, first, last, named, alone,
           <Time message={message} alone={alone} />
         </div>
         {!state && !gone && (
-          <span className={styles.tools}>
+          <span className={styles.tools} data-tools>
             <button type="button" tabIndex={-1} aria-label="Reply" title="Reply" onClick={() => acts.reply(message)}><Reply aria-hidden="true" /></button>
             <button type="button" tabIndex={-1} aria-label="More" title="More" onClick={(event) => acts.menu(message, event.currentTarget)}><Ellipsis aria-hidden="true" /></button>
           </span>

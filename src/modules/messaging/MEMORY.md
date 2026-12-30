@@ -38,6 +38,12 @@ Terse, path-first operational guide to the durable messaging backend, outbox dis
 - Raw SQL with fragments must be one object: `prisma.$queryRaw(Prisma.sql\`…\`)`. With the plain tag Turbopack's second Prisma runtime binds the fragment as a value (42601), and tests do not notice.
 - Tests run on PGlite with the real Prisma client (`chat/__tests__/database.ts`): `npx vitest run src/modules/messaging/server/chat src/app/api/chat`.
 
+### How the page is handled (`src/modules/messaging/client/chat/`)
+- What a lifted chat or message can be put on is decided in `list/loadRow.ts` and `room/loadMessage.ts`, with the same permissions as the menus. A guest lifts nothing.
+- Mouse: a chat onto a friend starts a group, onto a group invites, onto the page opens; a message onto the writing line answers, onto a chat sends it on (with Undo). On words the mouse has to rest first, so they can still be selected.
+- Fingers: a row to the right is read or unread, to the left archived; a message to the right answers; hold for the menu and keep moving to carry; two taps are a heart; the chat pushed right goes back, pulled left shows what it is about. The list stays laid out under an open chat, so it keeps its place.
+- The microphone locks 64px up and is thrown away to the left.
+
 ### Internal & Realtime Routes (`src/app/api/`)
 - `src/app/api/internal/messaging/health/route.ts`: Private subsystem health check (gated by `x-internal-secret`).
 - `src/app/api/internal/messaging/metrics/route.ts`: Prometheus scrape endpoint.

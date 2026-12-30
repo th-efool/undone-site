@@ -17,8 +17,15 @@
 @media (max-width: 859px) {
   .page, .page[data-panel] { display: block; }
   .pane { display: none; padding: 0; }
-  .page[data-pane] .list { display: none; }
-  .page[data-pane] .pane { display: block; height: 100%; }
+  /* The list stays where it was under an open chat, so pushing the chat away shows it. */
+  .page { position: relative; }
+  .list { height: 100%; }
+  .page[data-pane] .list { position: absolute; inset: 0; visibility: hidden; transition: visibility 0s 0.24s; }
+  .page[data-pane] .pane { position: relative; z-index: 1; display: block; height: 100%; background: #fbf7f0; animation: enter 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .page[data-peek] .list { visibility: visible; transform: translateX(calc((var(--away, 0) - 1) * 22%)); transition: none; }
+  .page[data-peek] .list::after { position: absolute; z-index: 5; inset: 0; background: rgb(8 20 61 / calc((1 - var(--away, 0)) * 26%)); content: ''; pointer-events: none; }
+  .page[data-peek] .pane { box-shadow: -14px 0 40px rgb(8 20 61 / 22%); }
+  .pane, .panel { touch-action: pan-y; }
 }
 @media (max-width: 768px) {
   /* The shell hides its server HTML on phones until the phone navigation is known. This page is the same on both. */
@@ -27,5 +34,7 @@
   .page[data-pane='today'] { height: 100dvh; }
   .panel { width: 100vw; }
 }
+@keyframes enter { from { opacity: 0; transform: translateX(44px); } }
+@media (prefers-reduced-motion: reduce) { .page[data-pane] .pane { animation: none; } .page[data-pane] .list { transition: none; } }
 @keyframes slide { from { transform: translateX(100%); } }
 @keyframes fade { from { opacity: 0; } }

@@ -3,6 +3,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
+import { bloom } from '@/src/client/feel/bursts';
+import { carryFrom } from '@/src/client/feel/carry';
+import { swallowClick } from '@/src/client/feel/still';
 import { Face } from '@/src/modules/social/shared/face/Face';
 import { pageOf } from '@/src/modules/social/shared/people-ui/api';
 import { PersonCard } from '@/src/modules/social/shared/people-ui/PersonCard';
@@ -155,7 +158,23 @@ export const Talk = memo(function Talk({ id, room, named, alone, unread }: { id:
     box.current!.scrollTo({ top: 0, behavior: far ? 'instant' : 'smooth' });
   };
 
-  const press = useLongPress((at, target) => { const message = find(target); if (message && message.kind !== 'SERVICE' && !picked) acts.menu(message, at); });
+  const lift = (target: HTMLElement) => {
+    const message = find(target);
+    const bubble = target.closest('[role=article]')?.querySelector<HTMLElement>('[data-hold] > div');
+    return message && bubble && message.kind !== 'SERVICE' && !picked ? acts.lift(message, bubble) : null;
+  };
+  const press = useLongPress((at, target) => { const message = find(target); if (message && message.kind !== 'SERVICE' && !picked) acts.menu(message, at); }, lift);
+  /** Two clicks or two taps on a message: a heart, or it is taken back. */
+  const love = (target: HTMLElement, x: number, y: number) => {
+    const message = find(target);
+    if (!message || message.state || message.gone || message.kind === 'SERVICE' || picked || chatStore.get().guest || target.closest('button, a, [role=slider], pre')) return;
+    window.getSelection()?.removeAllRanges();
+    const on = !message.reactions.some(({ emoji, mine }) => emoji === '❤️' && mine);
+    if (on) bloom('❤️', x, y);
+    acts.react(message, '❤️', on);
+  };
+  const tapped = useRef({ at: 0, x: 0, y: 0 });
+  const doubled = useRef(-1000);
   const swipe = useSwipe((element) => { const message = find(element); if (message) acts.reply(message); });
   const toggle = (message: Shown) => pick(picked!.some((one) => one.id === message.id) ? picked!.filter((one) => one.id !== message.id) : [...picked!, message]);
 
@@ -191,18 +210,33 @@ export const Talk = memo(function Talk({ id, room, named, alone, unread }: { id:
     <div className={styles.talk}>
       <div
         ref={box} className={styles.scroll} role="log" aria-live="off" aria-label="Messages" aria-busy={loading} tabIndex={0} onScroll={scroll} onKeyDown={keys} {...press} {...swipe}
+        onDragStart={(event) => { if ((event.target as HTMLElement).closest('[data-hold]')) event.preventDefault(); }}
+        onPointerDown={(event) => {
+          press.onPointerDown(event);
+          const target = event.target as HTMLElement;
+          // Words can still be selected: on them the mouse has to rest first.
+          if (event.pointerType === 'mouse' && target.closest('[data-hold]') && !target.closest('[role=slider], pre, [data-tools]')) carryFrom(event, () => lift(target), { hold: !!target.closest('[data-text]') });
+        }}
+        onPointerUp={(event) => {
+          press.onPointerUp();
+          if (event.pointerType !== 'touch' || !(event.target as HTMLElement).closest('[data-hold]')) return;
+          const [last, now] = [tapped.current, { at: event.timeStamp, x: event.clientX, y: event.clientY }];
+          const twice = now.at - last.at < 320 && Math.hypot(now.x - last.x, now.y - last.y) < 24;
+          tapped.current = twice ? { ...now, at: 0 } : now;
+          if (!twice) return;
+          doubled.current = now.at;
+          // The heart moves things about under the finger.
+          swallowClick();
+          love(event.target as HTMLElement, now.x, now.y);
+        }}
         onContextMenu={(event) => { if (find(event.target)) press.onContextMenu(event); }}
         onClickCapture={(event) => {
           press.onClickCapture(event);
           const message = picked && !event.defaultPrevented ? find(event.target) : null;
           if (message && message.kind !== 'SERVICE' && !message.state) { event.preventDefault(); event.stopPropagation(); toggle(message); }
         }}
-        onDoubleClick={(event) => {
-          const message = find(event.target);
-          if (!message || message.state || message.gone || message.kind === 'SERVICE' || picked || (event.target as HTMLElement).closest('button, a, [role=slider], pre')) return;
-          window.getSelection()?.removeAllRanges();
-          acts.react(message, '❤️', !message.reactions.some(({ emoji, mine }) => emoji === '❤️' && mine));
-        }}
+        // Fingers were counted above: not every phone calls two taps a double click.
+        onDoubleClick={(event) => { if (event.timeStamp - doubled.current > 600) love(event.target as HTMLElement, event.clientX, event.clientY); }}
       >
         <div ref={inner} className={styles.inner}>
           <div ref={top} />

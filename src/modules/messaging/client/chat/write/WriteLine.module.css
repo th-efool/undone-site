@@ -13,7 +13,7 @@
 .send svg { width: 20px; height: 20px; }
 .send:disabled { opacity: 0.5; }
 
-.strip { display: flex; align-items: center; gap: 12px; margin: 0 14px -14px; padding: 7px 8px 21px 16px; border-radius: 18px 18px 0 0; background: #eef0f8; color: #1f2a8f; font-size: 13.5px; line-height: 1.35; animation: come 0.18s; }
+.strip { display: flex; align-items: center; gap: 12px; margin: 0 14px -14px; padding: 7px 8px 21px 16px; border-radius: 18px 18px 0 0; background: #eef0f8; color: #1f2a8f; font-size: 13.5px; line-height: 1.35; touch-action: none; user-select: none; animation: come 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .strip > svg { flex: none; width: 18px; height: 18px; }
 .about { flex: 1; min-width: 0; color: inherit; text-align: left; }
 .about b { display: block; font-weight: 700; }
@@ -47,11 +47,20 @@
 .live i { flex: none; width: 3px; border-radius: 3px; background: #1f2a8f; }
 .slide { display: flex; flex: none; align-items: center; gap: 4px; margin-right: 14px; color: #5a6079; font-size: 14px; font-weight: 600; }
 .slide svg { width: 16px; height: 16px; }
+.bin { display: grid; flex: none; width: 32px; height: 32px; margin-left: 4px; border-radius: 50%; color: #5a6079; place-items: center; }
+.bin svg { width: 20px; height: 20px; }
+.bin[data-near] { background: #b3261e; color: #fff; }
+.bin + .red { margin-left: 0; }
+.lock { position: absolute; right: 9px; bottom: calc(100% + 26px); display: grid; width: 42px; padding: 12px 0 8px; border-radius: 99px; background: #fff; color: #5a6079; justify-items: center; gap: 4px; pointer-events: none; animation: come 0.2s; }
+.lock svg { width: 18px; height: 18px; }
+.lock svg:last-child { animation: up 0.7s ease-in-out infinite alternate; }
+@keyframes up { from { transform: translateY(4px); } }
 .listen { --dent: #eef0f8; flex: 1; min-width: 0; }
 .listen > div { padding: 0; }
 .listen > div > [role='slider'] { justify-content: space-between; }
 @keyframes blink { to { opacity: 0.3; } }
 @keyframes come { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .strip, .lock, .lock svg:last-child { animation: none; } }
 @media (max-width: 859px) {
   .write { padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
   .line { padding: 5px 5px 5px 6px; }

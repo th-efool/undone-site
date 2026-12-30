@@ -71,7 +71,7 @@
 .bar { display: block; width: 72px; height: 5px; margin: 7px auto 5px; overflow: hidden; border-radius: 99px; background: #ece7db; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: #1f2a8f; }
 .large { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.large > img { width: 220px; }
+.large img { width: 220px; }
 .large > p { max-width: 34ch; font-size: 17px; }
 .large .bar { width: 180px; height: 7px; margin: 2px auto; }
 .large > small { color: #5a6079; font-size: 14.5px; }
@@ -88,3 +88,8 @@
   .tabs button { flex: 1; min-height: 44px; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .all img, .drop { transition: none; } }
+
+/* A big badge can be spun like a coin. */
+.coin { display: block; width: fit-content; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.coin:active { cursor: grabbing; }
+.coin img { pointer-events: none; }

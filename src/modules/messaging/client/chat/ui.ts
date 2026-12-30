@@ -9,7 +9,7 @@ export type ChatDialog =
   | { kind: 'account'; userId: string; text?: string }
   | { kind: 'new-group'; people?: ChatPerson[] }
   | { kind: 'group'; chat: ChatRow }
-  | { kind: 'add'; chat: ChatRow }
+  | { kind: 'add'; chat: ChatRow; people?: ChatPerson[] }
   | { kind: 'link'; chat: ChatRow }
   | { kind: 'join'; code: string }
   | { kind: 'mute'; chat: ChatRow }

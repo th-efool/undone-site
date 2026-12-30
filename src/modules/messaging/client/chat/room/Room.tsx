@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Face } from '@/src/modules/social/shared/face/Face';
 import { chatStore, useChats } from '../store';
 import { useChatUi } from '../ui';
 import { useTell } from '../useTell';
+import { useSay } from '../does';
+import { loadMessage } from './loadMessage';
 import { and, isGroup } from '../words';
 import { WriteLine } from '../write/WriteLine';
 import { PickedContext, RoomActsContext, type RoomActs } from './acts';
@@ -25,6 +27,7 @@ export function Room({ id, insert, dropping }: { id: string; insert: RefObject<(
   const ui = useChatUi();
   const tell = useTell();
   const { reply, menu, show, picked } = ui;
+  const say = useRef(useSay());
   const [enteredAt] = useState(() => id);
 
   useEffect(() => { void chatStore.loadDetails(enteredAt); return player.stop; }, [enteredAt]);
@@ -36,6 +39,7 @@ export function Room({ id, insert, dropping }: { id: string; insert: RefObject<(
     vote: (message, options) => void tell(chatStore.act({ action: 'vote', messageId: message.id, options })),
     view: (message, fileId) => { if (!message.state) show({ kind: 'viewer', chat: chatStore.get().chats[id], message, fileId }); },
     menu: (message, at) => menu({ kind: 'message', at, chat: chatStore.get().chats[id], message }),
+    lift: (message, el) => { menu(null); return loadMessage(message, chatStore.get().chats[id], el, { reply, show, say: say.current, tell }); },
     reply: (message) => { if (!message.state && !message.gone && chatStore.get().chats[id]?.canWrite) reply(message); },
     retry: (message) => void chatStore.retry(id, message.clientId!),
     drop: (message) => chatStore.drop(id, message.clientId!),

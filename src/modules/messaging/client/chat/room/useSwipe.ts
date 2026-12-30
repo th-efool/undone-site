@@ -1,31 +1,42 @@
 import { useRef } from 'react';
+import { pace, play, SPRING } from '@undone/notes-board/feel';
+import { buzz, rubber } from '@/src/client/feel/still';
 
-const FAR = 58;
-/** Pulling a bubble to the right answers it. The bubble follows the finger without React drawing anything. */
+const FAR = 52;
+/** Pulling a bubble to the right answers it. The bubble follows the finger without React drawing anything, and springs back. */
 export function useSwipe(done: (line: HTMLElement) => void) {
-  const now = useRef<{ x: number; y: number; line: HTMLElement | null; on: boolean; far: boolean } | null>(null);
-  const move = (pull: number) => { const line = now.current?.line; if (!line) return; (line.querySelector<HTMLElement>('[data-hold]')!).style.transform = pull ? `translateX(${pull}px)` : ''; line.toggleAttribute('data-pulled', pull > FAR * 0.6); };
-  const end = () => {
+  const now = useRef<{ x: number; y: number; line: HTMLElement; hold: HTMLElement; on: boolean; far: boolean; pull: number; speed: ReturnType<typeof pace> } | null>(null);
+  const end = (event: React.TouchEvent) => {
     const last = now.current;
-    move(0);
     now.current = null;
-    if (last?.on && last.far && last.line) done(last.line);
+    if (!last?.on) return;
+    const { line, hold, pull } = last;
+    hold.style.transform = '';
+    line.removeAttribute('data-pulled');
+    play(hold, [{ transform: `translateX(${pull}px)` }, { transform: 'none' }], 360, SPRING);
+    if (event.type === 'touchend' && (last.far || (pull > 24 && last.speed.now(event.timeStamp)[0] > 0.6))) done(line);
   };
   return {
     onTouchStart: ({ touches, target }: React.TouchEvent) => {
       const element = target as HTMLElement;
-      now.current = touches.length === 1 && !element.closest('[role=slider], pre') ? { x: touches[0].clientX, y: touches[0].clientY, line: element.closest<HTMLElement>('[role=article]'), on: false, far: false } : null;
+      const hold = element.closest<HTMLElement>('[data-hold]');
+      const line = hold?.closest<HTMLElement>('[role=article]');
+      now.current = touches.length === 1 && touches[0].clientX > 20 && hold && line && !element.closest('[role=slider], pre') ? { x: touches[0].clientX, y: touches[0].clientY, line, hold, on: false, far: false, pull: 0, speed: pace() } : null;
     },
-    onTouchMove: ({ touches }: React.TouchEvent) => {
+    onTouchMove: ({ touches, timeStamp }: React.TouchEvent) => {
       const start = now.current;
-      if (!start?.line) return;
+      if (!start) return;
+      if (document.documentElement.hasAttribute('data-carrying')) { now.current = null; return; }
       const x = touches[0].clientX - start.x;
       const y = Math.abs(touches[0].clientY - start.y);
-      if (!start.on) { if (y > 12) now.current = null; if (x < 14 || x < y * 1.6) return; start.on = true; }
-      const pull = Math.max(0, Math.min(76, x * 0.75));
-      if (pull > FAR && !start.far) navigator.vibrate?.(8);
-      start.far = pull > FAR;
-      move(pull);
+      if (!start.on) { if (y > 12) now.current = null; if (x < 12 || x < y * 1.6) return; start.on = true; }
+      start.speed.add(touches[0].clientX, 0, timeStamp);
+      start.pull = Math.max(0, rubber(x, 110));
+      const far = start.pull > FAR;
+      if (far && !start.far) buzz(8);
+      start.far = far;
+      start.hold.style.transform = `translateX(${start.pull}px)`;
+      if (start.pull > 20) start.line.dataset.pulled = far ? 'far' : ''; else start.line.removeAttribute('data-pulled');
     },
     onTouchEnd: end,
     onTouchCancel: end,

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { MessageCircle, UserCheck, UserMinus, UsersRound, UserX } from 'lucide-react';
+import { cheer, squash } from '@/src/client/feel/bursts';
 import { PaperMenu } from '@/src/client/components/ui/PaperMenu';
 import { writeTo } from './api';
 import { useTie } from './useTie';
@@ -37,7 +38,12 @@ export function FollowButton({ person, state, open, size, message, onChange }: {
       <button
         type="button" className={styles.button} data-kind={kind} data-size={size} aria-haspopup={tied ? 'menu' : undefined} aria-expanded={tied ? !!menu : undefined}
         aria-label={now.tie === 'asked' ? `Requested. Take back your request to ${person.name}` : `${label}: ${person.name}`}
-        onClick={(event) => (tied ? setMenu(event.currentTarget) : void act(now.tie === 'asked' ? 'unfollow' : now.tie === 'blocked' ? 'unblock' : 'follow'))}
+        onClick={(event) => {
+          if (tied) { setMenu(event.currentTarget); return; }
+          // Friends from now on: that is worth more than a new word on a button.
+          if (now.tie === 'follower') cheer(event.currentTarget); else if (now.tie === 'none') squash(event.currentTarget);
+          void act(now.tie === 'asked' ? 'unfollow' : now.tie === 'blocked' ? 'unblock' : 'follow');
+        }}
       >
         {Icon && <Icon aria-hidden="true" />}{label}
       </button>
