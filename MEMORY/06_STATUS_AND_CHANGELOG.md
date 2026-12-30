@@ -15,7 +15,6 @@
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
 - 2026-12-30: `/studyroom` shows the always-open rooms as rows: the name on its view, the people, the time ahead (`components/Rounds`); the islands and their pictures are gone. Every list, tab and filter stayed.
 - 2026-12-30: Study room looks like the notes board: coloured tiles that join, ten drawn scenes that follow the time of day, a row of people with their tasks over the dock, messages as bubbles, own time by carrying your face off, dims when idle. Nothing removed.
-- 2026-12-28: @undone/canvas/react (Phase 2): zero-dep React infinite canvas renderer (camera, pinch/wheel zoom, SVG/DOM culling, pressure ink, sketch/crisp shapes, magnetic connectors, tools, scoped shortcuts, SVG/PNG export) in packages/canvas/src/react.
 - 2026-12-28: @undone/canvas/blocks (Phase 3): typed BlockRegistry, BlockShell focus/edit isolation + BlockErrorBoundary, docToMarkdown/docToPlainText, docToThumbnailSvg, and embed/ote-card built-ins.
 - 2026-12-28: Replaced @excalidraw/excalidraw completely with @undone/canvas across packages/notes-board and src/modules/notes (v2 doc persistence, native media/blocks, docToMarkdown/docToThumbnailSvg, SVG sharing preview) and removed the Excalidraw dependency.
 - 2026-12-28: Phase 5 complete: @undone/canvas/collab (op transport, presence, 3-way merge) + PresenceOverlay, Undone Learning OS blocks (flashcard, chunk, mini-kanban, backlink), AI synthesis Op[] compiler, and mergeCanvasV2Note.
@@ -43,3 +42,4 @@
 - 2026-12-30: Phones got their own Play (always sideways, tools beside the video), Home (ask first, then progress) and Explore (a globe to spin). On computers lessons follow the throw, cohort cards drag onto Active/Paused and the globe settles on a place.
 - 2026-12-30: Social can be handled: chats and messages are lifted onto each other (new group, invite, answer, send on), rows, chats and sheets swipe on phones, figures get picked up, outfits flicked through, badges dragged into order and spun (`src/client/feel`).
 - 2026-12-30: /waitlist, /explore, /home and /auth open under a loading screen until their first view’s art and fonts are in (`LoadingScreen`, mark art with `data-essential`). Oversized art shrunk and some pictures re-encoded, about 197KB saved.
+- 2026-12-30: Removed 127 pictures nothing loads (about 6.5 MB), with the unused scrapbook-piece layouts and spare ref-art bands. `images/cohorts/` stays: database rows may still name those covers.
