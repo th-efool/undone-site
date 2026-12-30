@@ -209,6 +209,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     root.style.setProperty('--note-pill-bg', t.pillBg);
     root.style.setProperty('--note-pill-ink', t.pillInk);
     root.style.setProperty('--note-pill-shadow', t.pillShadow);
+    root.style.setProperty('--note-danger', t.danger);
     root.dataset.noteBg = t.bg;
     root.dataset.noteDark = String(t.dark);
     const ws = toolbar?.closest<HTMLElement>('[data-notes-workspace]');

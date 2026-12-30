@@ -547,7 +547,7 @@ export function ConnectGitHubModal({
         <button
           type="button"
           onClick={() => void onExportBackup()}
-          className="px-3 h-7 rounded-full text-xs font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors cursor-pointer"
+          className="px-3 h-7 rounded-full text-xs font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors cursor-pointer"
         >
           {alert.actionLabel || 'Download backup'}
         </button>
@@ -559,7 +559,7 @@ export function ConnectGitHubModal({
           href={meta.manageStorageUrl}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex items-center gap-1 px-3 h-7 rounded-full text-xs font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors"
+          className="inline-flex items-center gap-1 px-3 h-7 rounded-full text-xs font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors"
         >
           {alert.actionLabel || 'Free space'} <ExternalLink className="w-3 h-3" />
         </a>
@@ -570,7 +570,7 @@ export function ConnectGitHubModal({
         <button
           type="button"
           onClick={() => void handlePickAndSyncFolder()}
-          className="px-3 h-7 rounded-full text-xs font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors cursor-pointer"
+          className="px-3 h-7 rounded-full text-xs font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors cursor-pointer"
         >
           {alert.actionLabel || 'Pick folder'}
         </button>
@@ -583,7 +583,7 @@ export function ConnectGitHubModal({
           <button
             type="button"
             onClick={() => handleCloudConnect(target)}
-            className="px-3 h-7 rounded-full text-xs font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors cursor-pointer"
+            className="px-3 h-7 rounded-full text-xs font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors cursor-pointer"
           >
             {alert.actionLabel || 'Reconnect'}
           </button>
@@ -600,7 +600,7 @@ export function ConnectGitHubModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#11161c]/28 backdrop-blur-[6px] transition-opacity duration-200"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--ud-surface-backdrop)] backdrop-blur-[6px] transition-opacity duration-200"
       data-testid="modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isLoading) {
@@ -612,38 +612,38 @@ export function ConnectGitHubModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="cloud-sync-title"
-        className="w-full sm:max-w-[448px] max-h-[90vh] flex flex-col overflow-hidden rounded-t-[24px] sm:rounded-[22px] bg-white text-[#18141c] transition-transform duration-200"
+        className="w-full sm:max-w-[448px] max-h-[90vh] flex flex-col overflow-hidden rounded-t-[24px] sm:rounded-[var(--ud-surface-radius-modal)] bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] transition-transform duration-200"
         style={{
-          boxShadow: '0 24px 64px rgba(17, 22, 28, 0.22), 0 0 0 1px rgba(17, 22, 28, 0.08)',
+          boxShadow: 'var(--ud-surface-shadow-modal)',
         }}
       >
         {/* Mobile sheet handle */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
-          <span className="w-10 h-1 rounded-full bg-[#18141c]/15" />
+          <span className="w-10 h-1 rounded-full bg-[var(--ud-surface-divider)]" />
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-4 sm:pt-5 pb-3 border-b border-[#18141c]/[0.07] shrink-0">
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 sm:pt-5 pb-3 border-b border-[var(--ud-surface-divider)] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-[14px] bg-[#f4f3f6] border border-[#18141c]/[0.06] grid place-items-center shrink-0 text-[#18141c]">
+            <span className="w-10 h-10 rounded-[14px] bg-[var(--ud-surface-subtle)] border border-[var(--ud-surface-ring)] grid place-items-center shrink-0 text-[var(--ud-surface-ink)]">
               <Cloud className="w-5 h-5" strokeWidth={2} />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2
                   id="cloud-sync-title"
-                  className="m-0 text-[18px] font-bold tracking-[-0.015em] leading-tight text-[#18141c]"
+                  className="m-0 text-[18px] font-bold tracking-[-0.015em] leading-tight text-[var(--ud-surface-ink)]"
                 >
                   Cloud Sync
                 </h2>
                 {activeCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ecfdf5] text-[#047857]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-500">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     {activeCount} linked
                   </span>
                 )}
               </div>
-              <p className="text-[12.5px] text-[#6d6a73] leading-snug mt-0.5">
+              <p className="text-[12.5px] text-[var(--ud-surface-muted)] leading-snug mt-0.5">
                 Pick where notes and media live. You own your files.
               </p>
             </div>
@@ -655,7 +655,7 @@ export function ConnectGitHubModal({
             disabled={isLoading}
             data-testid="btn-close"
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-full grid place-items-center text-[#6d6a73] hover:text-[#18141c] hover:bg-[#18141c]/[0.06] transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-full grid place-items-center text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-ink)] hover:bg-[var(--ud-surface-hover)] transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -718,34 +718,34 @@ export function ConnectGitHubModal({
 
           {/* Section label */}
           <div className="flex items-center justify-between px-2.5 pt-1 pb-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#83808a]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--ud-surface-muted)]">
               Cloud accounts
             </span>
-            <span className="text-[11px] font-medium text-[#96939d]">Sign in · 0 setup</span>
+            <span className="text-[11px] font-medium text-[var(--ud-surface-muted)] opacity-80">Sign in · 0 setup</span>
           </div>
 
           {/* 1. GitHub (peer row — keeps all connected-state controls & test IDs) */}
           <div
             className={`rounded-2xl transition-colors ${
               connected
-                ? 'bg-[#f8f7fa] border border-[#18141c]/[0.08] p-2.5 space-y-2.5'
-                : 'px-2.5 py-2 hover:bg-[#18141c]/[0.04]'
+                ? 'bg-[var(--ud-surface-subtle)] border border-[var(--ud-surface-ring)] p-2.5 space-y-2.5'
+                : 'px-2.5 py-2 hover:bg-[var(--ud-surface-hover)]'
             }`}
             data-testid="cloud-provider-github"
           >
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-[#18141c] text-white grid place-items-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] grid place-items-center shrink-0">
                   <Github className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[14px] font-bold text-[#18141c]">GitHub</span>
-                    <span className="text-[11.5px] font-medium text-[#7a7880] whitespace-nowrap">
+                    <span className="text-[14px] font-bold text-[var(--ud-surface-ink)]">GitHub</span>
+                    <span className="text-[11.5px] font-medium text-[var(--ud-surface-muted)] whitespace-nowrap">
                       Private repo
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#6d6a73] truncate">
+                  <p className="text-[12px] text-[var(--ud-surface-muted)] truncate">
                     {connected ? connectedRepo || repoFullName : 'Best for Markdown & version history'}
                   </p>
                 </div>
@@ -766,7 +766,7 @@ export function ConnectGitHubModal({
                       }
                     }}
                     disabled={isLoading || isSyncing}
-                    className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw className={`w-3 h-3 ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
                     <span>{isSyncing ? 'Syncing…' : 'Sync'}</span>
@@ -778,7 +778,7 @@ export function ConnectGitHubModal({
                   onClick={onConnect ?? handleOAuthConnect}
                   disabled={isOAuthLoading}
                   data-testid="btn-oauth-connect"
-                  className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] transition-colors disabled:opacity-50 shrink-0 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] transition-colors disabled:opacity-50 shrink-0 cursor-pointer whitespace-nowrap"
                 >
                   {isOAuthLoading ? (
                     <>
@@ -797,18 +797,18 @@ export function ConnectGitHubModal({
 
             {/* Connected GitHub detail band */}
             {connected && (
-              <div className="space-y-2 pt-2 border-t border-[#18141c]/[0.07]" data-testid="connected-banner">
+              <div className="space-y-2 pt-2 border-t border-[var(--ud-surface-divider)]" data-testid="connected-banner">
                 <div className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#047857]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     Active{lastSyncedAt ? ` · ${new Date(lastSyncedAt).toLocaleTimeString()}` : ''}
                   </span>
-                  <div className="flex items-center gap-3 text-[#525059]">
+                  <div className="flex items-center gap-3 text-[var(--ud-surface-muted)]">
                     <a
                       href={`https://github.com/${connectedRepo || repoFullName}`}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="inline-flex items-center gap-1 font-medium hover:text-[#18141c] hover:underline"
+                      className="inline-flex items-center gap-1 font-medium hover:text-[var(--ud-surface-ink)] hover:underline"
                     >
                       View <ExternalLink className="w-3 h-3" />
                     </a>
@@ -818,7 +818,7 @@ export function ConnectGitHubModal({
                         target="_blank"
                         rel="noreferrer noopener"
                         data-testid="link-manage-access"
-                        className="inline-flex items-center gap-1 font-medium hover:text-[#18141c] hover:underline"
+                        className="inline-flex items-center gap-1 font-medium hover:text-[var(--ud-surface-ink)] hover:underline"
                       >
                         <Settings className="w-3 h-3" />
                         Access
@@ -828,7 +828,7 @@ export function ConnectGitHubModal({
                         href="https://github.com/settings/tokens"
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1 font-medium hover:text-[#18141c] hover:underline"
+                        className="inline-flex items-center gap-1 font-medium hover:text-[var(--ud-surface-ink)] hover:underline"
                       >
                         Manage PATs <ExternalLink className="w-3 h-3" />
                       </a>
@@ -837,7 +837,7 @@ export function ConnectGitHubModal({
                 </div>
 
                 {authType === 'pat' && (
-                  <p className="text-[11.5px] text-[#6d6a73]">
+                  <p className="text-[11.5px] text-[var(--ud-surface-muted)]">
                     Connected via Personal Access Token.
                   </p>
                 )}
@@ -845,7 +845,7 @@ export function ConnectGitHubModal({
                 <div className="flex items-center justify-between gap-2 pt-1">
                   {isConfirmingDisconnect ? (
                     <div className="flex items-center gap-2">
-                      <span className="text-[12px] font-semibold text-[#b91c1c]">Disconnect sync?</span>
+                      <span className="text-[12px] font-semibold text-[var(--ud-surface-danger)]">Disconnect sync?</span>
                       <button
                         type="button"
                         onClick={handleDisconnect}
@@ -858,7 +858,7 @@ export function ConnectGitHubModal({
                       <button
                         type="button"
                         onClick={() => setIsConfirmingDisconnect(false)}
-                        className="px-2 h-7 text-[11.5px] font-medium text-[#6d6a73] hover:text-[#18141c] cursor-pointer"
+                        className="px-2 h-7 text-[11.5px] font-medium text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-ink)] cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -869,7 +869,7 @@ export function ConnectGitHubModal({
                       onClick={() => setIsConfirmingDisconnect(true)}
                       disabled={isLoading}
                       data-testid="btn-disconnect"
-                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#b91c1c] hover:underline cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ud-surface-danger)] hover:underline cursor-pointer disabled:opacity-50"
                     >
                       {isLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Unlink className="w-3 h-3" />}
                       Disconnect
@@ -890,7 +890,7 @@ export function ConnectGitHubModal({
                         }}
                         disabled={isLoading || isCheckingAccess}
                         data-testid="btn-check-access"
-                        className="inline-flex items-center gap-1 text-[12px] font-medium text-[#525059] hover:text-[#18141c] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-ink)] cursor-pointer"
                       >
                         <RefreshCw className={`w-3 h-3 ${isCheckingAccess ? 'animate-spin' : ''}`} />
                         Check Access
@@ -898,7 +898,7 @@ export function ConnectGitHubModal({
                     )}
                     <Link
                       href="/settings/plans?tab=mcp"
-                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0369a1] hover:underline"
+                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-sky-500 hover:underline"
                     >
                       <Sparkles className="w-3 h-3" />
                       AI (MCP)
@@ -931,8 +931,8 @@ export function ConnectGitHubModal({
                 data-testid={`cloud-provider-${item.slug}`}
                 className={`rounded-2xl transition-colors ${
                   item.connected || hintOpen
-                    ? 'bg-[#f8f7fa] border border-[#18141c]/[0.08] p-2.5 space-y-2'
-                    : 'px-2.5 py-2 hover:bg-[#18141c]/[0.04]'
+                    ? 'bg-[var(--ud-surface-subtle)] border border-[var(--ud-surface-ring)] p-2.5 space-y-2'
+                    : 'px-2.5 py-2 hover:bg-[var(--ud-surface-hover)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2.5">
@@ -940,17 +940,17 @@ export function ConnectGitHubModal({
                     <ProviderBadge id={item.id} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[14px] font-bold text-[#18141c] truncate sm:hidden">
+                        <span className="text-[14px] font-bold text-[var(--ud-surface-ink)] truncate sm:hidden">
                           {item.id === 'onedrive' ? 'OneDrive' : item.name}
                         </span>
-                        <span className="hidden sm:inline text-[14px] font-bold text-[#18141c] truncate">
+                        <span className="hidden sm:inline text-[14px] font-bold text-[var(--ud-surface-ink)] truncate">
                           {item.name}
                         </span>
-                        <span className="text-[11.5px] font-medium text-[#7a7880] shrink-0 whitespace-nowrap">
+                        <span className="text-[11.5px] font-medium text-[var(--ud-surface-muted)] shrink-0 whitespace-nowrap">
                           {item.freeSpaceLabel}
                         </span>
                       </div>
-                      <p className="text-[12px] text-[#6d6a73] truncate">
+                      <p className="text-[12px] text-[var(--ud-surface-muted)] truncate">
                         {item.connected && item.accountLabel ? item.accountLabel : meta.isolationLabel}
                       </p>
                     </div>
@@ -964,7 +964,7 @@ export function ConnectGitHubModal({
                           disabled={busy}
                           onClick={() => void handleCloudSync(item)}
                           data-testid={`btn-sync-${item.slug}`}
-                          className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] disabled:opacity-50 cursor-pointer"
                         >
                           <RefreshCw className={`w-3 h-3 ${busy ? 'animate-spin' : ''}`} />
                           Sync
@@ -976,7 +976,7 @@ export function ConnectGitHubModal({
                           title={`Disconnect ${item.name}`}
                           aria-label={`Disconnect ${item.name}`}
                           data-testid={`btn-disconnect-${item.slug}`}
-                          className="w-8 h-8 rounded-full grid place-items-center text-[#7a7880] hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-full grid place-items-center text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-danger)] hover:bg-[var(--ud-surface-danger-soft)] transition-colors cursor-pointer"
                         >
                           <Unlink className="w-3.5 h-3.5" />
                         </button>
@@ -987,7 +987,7 @@ export function ConnectGitHubModal({
                         disabled={busy}
                         onClick={() => handleCloudConnect(item)}
                         data-testid={`btn-connect-${item.slug}`}
-                        className="inline-flex items-center gap-1 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[#f2f1f5] hover:bg-[#e7e5ec] text-[#18141c] transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Connect'}
                         {!busy && <ChevronRight className="w-3.5 h-3.5 opacity-55" />}
@@ -1000,8 +1000,8 @@ export function ConnectGitHubModal({
                         aria-expanded={hintOpen}
                         className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           hintOpen
-                            ? 'bg-[#18141c] text-white'
-                            : 'bg-[#f2f1f5] text-[#64616b] hover:bg-[#e7e5ec] hover:text-[#18141c]'
+                            ? 'bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)]'
+                            : 'bg-[var(--ud-surface-subtle)] text-[var(--ud-surface-muted)] hover:bg-[var(--ud-surface-hover)] hover:text-[var(--ud-surface-ink)]'
                         }`}
                       >
                         <Info className="w-3 h-3 shrink-0" />
@@ -1013,19 +1013,19 @@ export function ConnectGitHubModal({
 
                 {/* Inline expandable OAuth key hint */}
                 {hintOpen && (
-                  <div className="rounded-xl bg-white border border-[#18141c]/[0.08] p-2.5 text-[11.5px] text-[#525059] space-y-1.5">
+                  <div className="rounded-xl bg-[var(--ud-surface-input-bg)] border border-[var(--ud-surface-ring)] p-2.5 text-[11.5px] text-[var(--ud-surface-muted)] space-y-1.5">
                     <p className="leading-snug">
-                      Add <code className="px-1 py-0.5 rounded bg-[#f2f1f5] text-[#18141c] font-semibold">{meta.envHint[0]}</code> and{' '}
-                      <code className="px-1 py-0.5 rounded bg-[#f2f1f5] text-[#18141c] font-semibold">{meta.envHint[1]}</code> to your server env to enable 1-click sign-in.
+                      Add <code className="px-1 py-0.5 rounded bg-[var(--ud-surface-subtle)] text-[var(--ud-surface-ink)] font-semibold">{meta.envHint[0]}</code> and{' '}
+                      <code className="px-1 py-0.5 rounded bg-[var(--ud-surface-subtle)] text-[var(--ud-surface-ink)] font-semibold">{meta.envHint[1]}</code> to your server env to enable 1-click sign-in.
                     </p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <code className="text-[11px] text-[#6d6a73] truncate">{callbackPath}</code>
+                      <code className="text-[11px] text-[var(--ud-surface-muted)] truncate">{callbackPath}</code>
                       <button
                         type="button"
                         onClick={() => void handleCopyText(item.id, callbackPath)}
-                        className="inline-flex items-center gap-1 px-2 h-6 rounded-md bg-[#f2f1f5] hover:bg-[#e7e5ec] text-[#18141c] font-semibold shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 h-6 rounded-md bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] font-semibold shrink-0 cursor-pointer"
                       >
-                        {copiedKey === item.id ? <Check className="w-3 h-3 text-[#047857]" /> : <Copy className="w-3 h-3" />}
+                        {copiedKey === item.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                         {copiedKey === item.id ? 'Copied' : 'Copy'}
                       </button>
                     </div>
@@ -1034,29 +1034,29 @@ export function ConnectGitHubModal({
 
                 {/* Connected quota bar & check */}
                 {item.connected && (
-                  <div className="space-y-1.5 pt-2 border-t border-[#18141c]/[0.07]">
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--ud-surface-divider)]">
                     {quota && pct !== null && (
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11.5px] text-[#6d6a73]">
+                        <div className="flex items-center justify-between text-[11.5px] text-[var(--ud-surface-muted)]">
                           <span className="font-medium">
                             {formatBytes(quota.usedBytes)} of {formatBytes(quota.limitBytes)}
                           </span>
-                          <span className={quota.status === 'full' || quota.status === 'critical' ? 'text-[#b91c1c] font-bold' : 'font-semibold'}>
+                          <span className={quota.status === 'full' || quota.status === 'critical' ? 'text-[var(--ud-surface-danger)] font-bold' : 'font-semibold'}>
                             {Math.round(pct)}%{quota.status === 'full' ? ' · FULL' : ''}
                           </span>
                         </div>
-                        <div className="h-1.5 rounded-full bg-[#18141c]/[0.08] overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-[var(--ud-surface-divider)] overflow-hidden">
                           <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, pct)}%` }} />
                         </div>
                       </div>
                     )}
-                    <div className="flex items-center justify-between text-[11.5px] text-[#6d6a73]">
+                    <div className="flex items-center justify-between text-[11.5px] text-[var(--ud-surface-muted)]">
                       <span>{lastSync ? `Synced ${new Date(lastSync).toLocaleTimeString()}` : 'Ready to sync'}</span>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleCloudQuota(item)}
-                        className="font-semibold text-[#18141c] hover:underline cursor-pointer"
+                        className="font-semibold text-[var(--ud-surface-ink)] hover:underline cursor-pointer"
                       >
                         Check space
                       </button>
@@ -1068,14 +1068,14 @@ export function ConnectGitHubModal({
           })}
 
           {/* Divider */}
-          <hr className="border-0 border-t border-[#18141c]/[0.08] mx-2 my-2" />
+          <hr className="border-0 border-t border-[var(--ud-surface-divider)] mx-2 my-2" />
 
           {/* Section label: Offline */}
           <div className="flex items-center justify-between px-2.5 pt-0.5 pb-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#83808a]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--ud-surface-muted)]">
               On this device
             </span>
-            <span className="text-[11px] font-medium text-[#96939d]">Unlimited · no account</span>
+            <span className="text-[11px] font-medium text-[var(--ud-surface-muted)] opacity-80">Unlimited · no account</span>
           </div>
 
           {/* Persistent Local Folder Sync */}
@@ -1083,18 +1083,18 @@ export function ConnectGitHubModal({
             <div
               className={`rounded-2xl transition-colors ${
                 localFolderName
-                  ? 'bg-[#f8f7fa] border border-[#18141c]/[0.08] p-2.5 space-y-1.5'
-                  : 'px-2.5 py-2 hover:bg-[#18141c]/[0.04]'
+                  ? 'bg-[var(--ud-surface-subtle)] border border-[var(--ud-surface-ring)] p-2.5 space-y-1.5'
+                  : 'px-2.5 py-2 hover:bg-[var(--ud-surface-hover)]'
               }`}
             >
               <div className="flex items-center justify-between gap-2.5">
                 <div className="min-w-0 flex items-center gap-3">
                   <ProviderBadge id="local_folder" />
                   <div className="min-w-0">
-                    <p className="text-[14px] font-bold text-[#18141c] truncate">
+                    <p className="text-[14px] font-bold text-[var(--ud-surface-ink)] truncate">
                       {localFolderName ? localFolderName : 'Local Folder'}
                     </p>
-                    <p className="text-[12px] text-[#6d6a73] truncate">
+                    <p className="text-[12px] text-[var(--ud-surface-muted)] truncate">
                       iCloud, OneDrive, Dropbox, Obsidian or Syncthing
                     </p>
                   </div>
@@ -1107,7 +1107,7 @@ export function ConnectGitHubModal({
                         type="button"
                         disabled={localFolderBusy}
                         onClick={() => void handleSyncExistingFolder(true)}
-                        className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[#18141c] text-white hover:bg-[#2d2734] disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] disabled:opacity-50 cursor-pointer"
                       >
                         <RefreshCw className={`w-3 h-3 ${localFolderBusy ? 'animate-spin' : ''}`} />
                         Sync
@@ -1118,7 +1118,7 @@ export function ConnectGitHubModal({
                         onClick={() => void handleUnlinkFolder()}
                         title="Unlink folder"
                         aria-label="Unlink folder"
-                        className="w-8 h-8 rounded-full grid place-items-center text-[#7a7880] hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-full grid place-items-center text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-danger)] hover:bg-[var(--ud-surface-danger-soft)] transition-colors cursor-pointer"
                       >
                         <Unlink className="w-3.5 h-3.5" />
                       </button>
@@ -1129,7 +1129,7 @@ export function ConnectGitHubModal({
                       disabled={localFolderBusy}
                       onClick={() => void handlePickAndSyncFolder()}
                       data-testid="btn-pick-local-folder"
-                      className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[#f2f1f5] hover:bg-[#e7e5ec] text-[#18141c] transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] font-semibold bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       {localFolderBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HardDrive className="w-3.5 h-3.5" />}
                       Pick folder
@@ -1138,7 +1138,7 @@ export function ConnectGitHubModal({
                 </div>
               </div>
               {localFolderNote && (
-                <p className="text-[11.5px] text-[#065f46] font-medium pl-12 leading-snug">{localFolderNote}</p>
+                <p className="text-[11.5px] text-emerald-500 font-medium pl-12 leading-snug">{localFolderNote}</p>
               )}
             </div>
           )}
@@ -1148,24 +1148,24 @@ export function ConnectGitHubModal({
             <button
               type="button"
               onClick={() => void onExportBackup()}
-              className="flex w-full items-center gap-3 px-2.5 py-2.5 rounded-xl text-left text-[14px] font-bold text-[#18141c] hover:bg-[#18141c]/[0.05] transition-colors cursor-pointer"
+              className="flex w-full items-center gap-3 px-2.5 py-2.5 rounded-xl text-left text-[14px] font-bold text-[var(--ud-surface-ink)] hover:bg-[var(--ud-surface-hover)] transition-colors cursor-pointer"
             >
-              <span className="w-9 h-9 rounded-xl bg-[#f4f3f6] border border-[#18141c]/[0.06] grid place-items-center shrink-0 text-[#525059]">
+              <span className="w-9 h-9 rounded-xl bg-[var(--ud-surface-subtle)] border border-[var(--ud-surface-ring)] grid place-items-center shrink-0 text-[var(--ud-surface-muted)]">
                 <Download className="w-[18px] h-[18px]" strokeWidth={1.9} />
               </span>
               <span className="flex-1 min-w-0">Download a backup</span>
-              <em className="not-italic text-[12px] font-semibold text-[#83808a]">.json</em>
+              <em className="not-italic text-[12px] font-semibold text-[var(--ud-surface-muted)]">.json</em>
             </button>
           )}
         </div>
 
         {/* Footer note */}
-        <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-[#18141c]/[0.07] bg-[#faf9fb] text-[11.5px] text-[#6d6a73] shrink-0">
+        <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-[var(--ud-surface-divider)] bg-[var(--ud-surface-subtle)] text-[11.5px] text-[var(--ud-surface-muted)] shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <Lock className="w-3 h-3 shrink-0" />
             Direct sync · encrypted with AES-256-GCM
           </span>
-          <span className="text-[#83808a] font-medium hidden sm:inline">0 server storage</span>
+          <span className="text-[var(--ud-surface-muted)] font-medium hidden sm:inline">0 server storage</span>
         </div>
       </div>
     </div>

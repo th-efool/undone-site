@@ -1,7 +1,7 @@
 .overlay.overlay {
   z-index: 1100;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: none;
+  background: var(--ud-surface-backdrop, rgba(0, 0, 0, 0.6));
+  backdrop-filter: blur(4px);
 }
 
 .sheet.sheet {
@@ -14,11 +14,11 @@
   gap: 0;
   padding: 28px 20px calc(16px + env(safe-area-inset-bottom, 0px));
   border: 0;
-  border-top: 1px solid rgba(245, 241, 234, 0.1);
+  border-top: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.1));
   border-radius: 24px 24px 0 0;
-  background: #15171d;
-  color: #f5f1ea;
-  box-shadow: none;
+  background: var(--ud-surface-bg, #15171d);
+  color: var(--ud-surface-ink, #f5f1ea);
+  box-shadow: var(--ud-surface-shadow-modal, none);
   animation: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
@@ -31,7 +31,7 @@
   height: 4px;
   margin-left: -18px;
   border-radius: 2px;
-  background: rgba(245, 241, 234, 0.24);
+  background: var(--ud-surface-divider, rgba(245, 241, 234, 0.24));
 }
 
 /* The dialog's own close button, sized for a thumb. */
@@ -40,13 +40,13 @@
   right: 12px;
   width: 44px;
   height: 44px;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
 }
 
 .title.title {
   margin: 0 48px 12px 0;
   overflow: hidden;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
   font-family: var(--font-playfair-display), serif;
   font-size: 22px;
   font-weight: 600;
@@ -62,9 +62,9 @@
   min-height: 56px;
   padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid rgba(245, 241, 234, 0.08);
+  border-bottom: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.08));
   background: none;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
   font-size: 16px;
   text-align: left;
 }
@@ -82,7 +82,7 @@
 }
 
 .action[data-danger] {
-  color: #ff8b80;
+  color: var(--ud-surface-danger, #ff8b80);
 }
 
 .actionText {
@@ -94,7 +94,7 @@
 
 .actionText small {
   overflow: hidden;
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;

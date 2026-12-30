@@ -404,13 +404,13 @@ export function WorkspaceSyncControl({
       {oauthError && !isConnected && (
         <div
           role="alert"
-          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[#1b1b1e] border border-[#f5f1ea]/8 text-[#ff8b80] text-[13px] shadow-2xl flex items-center gap-2.5 max-w-sm transition-opacity duration-200"
+          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[var(--ud-surface-bg)] text-[var(--ud-surface-danger)] text-[13px] shadow-[var(--ud-surface-shadow)] flex items-center gap-2.5 max-w-sm transition-opacity duration-200"
         >
           <span className="flex-1">{oauthError}</span>
           <button
             type="button"
             onClick={() => setOauthError(null)}
-            className="p-1 text-[#ff8b80] hover:text-[#f5f1ea]"
+            className="p-1 text-[var(--ud-surface-danger)] hover:text-[var(--ud-surface-ink)]"
             aria-label="Dismiss error"
           >
             ×
@@ -418,28 +418,28 @@ export function WorkspaceSyncControl({
         </div>
       )}
 
-      {/* Critical Cloud / Local Storage Error Toast (matches light paper Cloud Sync style) */}
+      {/* Critical Cloud / Local Storage Error Toast */}
       {cloudAlert && cloudAlert.severity === 'critical' && (
         <div
           role="alert"
           data-testid="global-cloud-alert"
-          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-white border border-[#fecaca] text-[#7f1d1d] text-[13px] shadow-[0_14px_36px_rgba(17,22,28,0.18)] flex items-start gap-2.5 max-w-sm"
+          className="fixed bottom-4 right-4 z-50 p-3.5 rounded-2xl bg-[var(--ud-surface-bg)] border border-[var(--ud-surface-danger)]/35 text-[var(--ud-surface-ink)] text-[13px] shadow-[var(--ud-surface-shadow)] flex items-start gap-2.5 max-w-sm"
         >
           <div className="flex-1 space-y-1">
-            <p className="font-bold text-[#991b1b]">{cloudAlert.title}</p>
-            <p className="text-xs leading-snug opacity-90">{cloudAlert.message}</p>
+            <p className="font-bold text-[var(--ud-surface-danger)]">{cloudAlert.title}</p>
+            <p className="text-xs leading-snug text-[var(--ud-surface-muted)]">{cloudAlert.message}</p>
             <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="text-xs font-bold underline underline-offset-2 text-[#18141c] cursor-pointer"
+                className="text-xs font-bold underline underline-offset-2 text-[var(--ud-surface-ink)] cursor-pointer"
               >
                 Open Cloud Sync
               </button>
               <button
                 type="button"
                 onClick={() => void handleExportRecovery()}
-                className="text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
+                className="text-xs font-semibold underline underline-offset-2 text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-ink)] cursor-pointer"
               >
                 Download backup
               </button>
@@ -448,7 +448,7 @@ export function WorkspaceSyncControl({
           <button
             type="button"
             onClick={() => setCloudAlert(null)}
-            className="p-1 text-[#991b1b] hover:text-[#18141c] cursor-pointer"
+            className="p-1 text-[var(--ud-surface-danger)] hover:text-[var(--ud-surface-ink)] cursor-pointer"
             aria-label="Dismiss storage alert"
           >
             ×

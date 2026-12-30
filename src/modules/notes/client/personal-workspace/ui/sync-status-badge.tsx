@@ -421,20 +421,20 @@ export function SyncStatusBadge({
           role="dialog"
           aria-label="Sync details"
           data-testid="sync-status-popover"
-          className="absolute right-0 top-full mt-2 w-80 p-4 bg-[#1b1b1e] border border-[#f5f1ea]/8 text-[#f5f1ea] rounded-2xl shadow-2xl z-50 text-[13px] space-y-3"
+          className="absolute right-0 top-full mt-2 w-80 p-4 bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] rounded-[18px] shadow-[var(--ud-surface-shadow)] z-50 text-[13px] space-y-3"
         >
           {/* Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {config.icon}
-              <span className="font-semibold text-[#f5f1ea]">{config.label}</span>
+              <span className="font-semibold text-[var(--ud-surface-ink)]">{config.label}</span>
             </div>
             <button
               type="button"
               aria-label="Close sync details"
               data-testid="close-popover-btn"
               onClick={() => setIsOpen(false)}
-              className="p-1 rounded-[10px] text-[#9a978f] hover:text-[#f5f1ea] hover:bg-[#f5f1ea]/12 transition-colors"
+              className="p-1 rounded-[10px] text-[var(--ud-surface-muted)] hover:text-[var(--ud-surface-ink)] hover:bg-[var(--ud-surface-hover)] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -442,7 +442,7 @@ export function SyncStatusBadge({
 
           {/* Current State Description */}
           <p
-            className="text-[#9a978f] text-[13px] leading-relaxed"
+            className="text-[var(--ud-surface-muted)] text-[13px] leading-relaxed"
             data-testid="status-description"
           >
             {config.description}
@@ -451,7 +451,7 @@ export function SyncStatusBadge({
           {/* Error Message if present */}
           {summary.errorMessage && (
             <div
-              className="p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-[#ff8b80] text-[13px] space-y-1"
+              className="p-2.5 rounded-lg bg-[var(--ud-surface-danger-soft)] text-[var(--ud-surface-danger)] text-[13px] space-y-1"
               data-testid="error-message-box"
             >
               <span className="font-semibold">Error message:</span>
@@ -460,11 +460,11 @@ export function SyncStatusBadge({
           )}
 
           {/* Sync Stats: Last Synced & Pending Mutations */}
-          <div className="space-y-1.5 pt-1 text-[#9a978f]">
+          <div className="space-y-1.5 pt-1 text-[var(--ud-surface-muted)]">
             <div className="flex items-center justify-between">
               <span>Last synced:</span>
               <span
-                className="font-semibold text-[#f5f1ea]"
+                className="font-semibold text-[var(--ud-surface-ink)]"
                 data-testid="last-synced-time"
               >
                 {formatLastSyncedAt(summary.lastSyncedAt)}
@@ -473,7 +473,7 @@ export function SyncStatusBadge({
             <div className="flex items-center justify-between">
               <span>Waiting to sync:</span>
               <span
-                className="font-semibold text-[#f5f1ea]"
+                className="font-semibold text-[var(--ud-surface-ink)]"
                 data-testid="pending-mutations-count"
               >
                 {summary.pendingMutations}
@@ -512,17 +512,17 @@ export function SyncStatusBadge({
           {/* Connected Repo & Manage Access Info */}
           {(repoFullName || effectiveManageUrl || authType === 'pat') && (
             <div
-              className="p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 space-y-1.5"
+              className="p-2.5 rounded-lg bg-[var(--ud-surface-subtle)] space-y-1.5"
               data-testid="popover-repo-info"
             >
               {repoFullName && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9a978f]">Repository:</span>
+                  <span className="text-[var(--ud-surface-muted)]">Repository:</span>
                   <a
                     href={`https://github.com/${repoFullName}`}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[var(--ud-surface-ink)] hover:underline flex items-center gap-1"
                     data-testid="popover-repo-link"
                   >
                     <span className="truncate max-w-[140px]">{repoFullName}</span>
@@ -531,13 +531,13 @@ export function SyncStatusBadge({
                 </div>
               )}
               {effectiveManageUrl ? (
-                <div className="flex items-center justify-between pt-1 border-t border-[#f5f1ea]/8">
-                  <span className="text-[#9a978f]">Permissions:</span>
+                <div className="flex items-center justify-between pt-1 border-t border-[var(--ud-surface-divider)]">
+                  <span className="text-[var(--ud-surface-muted)]">Permissions:</span>
                   <a
                     href={effectiveManageUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[var(--ud-surface-ink)] hover:underline flex items-center gap-1"
                     data-testid="popover-manage-link"
                   >
                     <span>Configure on GitHub</span>
@@ -545,13 +545,13 @@ export function SyncStatusBadge({
                   </a>
                 </div>
               ) : authType === 'pat' ? (
-                <div className="flex items-center justify-between pt-1 border-t border-[#f5f1ea]/8">
-                  <span className="text-[#9a978f]">Auth:</span>
+                <div className="flex items-center justify-between pt-1 border-t border-[var(--ud-surface-divider)]">
+                  <span className="text-[var(--ud-surface-muted)]">Auth:</span>
                   <a
                     href="https://github.com/settings/tokens"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-xs font-medium text-[#f5f1ea] hover:underline flex items-center gap-1"
+                    className="text-xs font-medium text-[var(--ud-surface-ink)] hover:underline flex items-center gap-1"
                     data-testid="popover-pat-link"
                   >
                     <span>Personal Access Token</span>
@@ -572,7 +572,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onOpenSettings();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
                 Cloud Sync settings
@@ -586,7 +586,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   await onSyncNow();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea] hover:bg-white text-[#08090c] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-primary-bg)] hover:bg-[var(--ud-surface-primary-hover)] text-[var(--ud-surface-primary-ink)] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Sync with GitHub now
@@ -600,7 +600,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onExportRecovery();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/12 text-[#f5f1ea] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export recovery backup

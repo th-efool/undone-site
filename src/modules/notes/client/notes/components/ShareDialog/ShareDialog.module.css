@@ -1,7 +1,7 @@
 .overlay.overlay {
   z-index: 1100;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: none;
+  background: var(--ud-surface-backdrop, rgba(0, 0, 0, 0.6));
+  backdrop-filter: blur(4px);
 }
 
 .dialog.dialog {
@@ -10,15 +10,16 @@
   max-width: 460px;
   gap: 0;
   padding: 24px;
-  border: 1px solid rgba(245, 241, 234, 0.08);
-  border-radius: 24px;
-  background: #17171a;
-  color: #f5f1ea;
+  border: 0;
+  border-radius: var(--ud-surface-radius-modal, 22px);
+  background: var(--ud-surface-bg, #17171a);
+  color: var(--ud-surface-ink, #f5f1ea);
+  box-shadow: var(--ud-surface-shadow-modal);
 }
 
 .title.title {
   margin: 0 40px 12px 0;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
   font-family: var(--font-playfair-display), serif;
   font-size: 22px;
   font-weight: 600;
@@ -29,12 +30,12 @@
 .who {
   margin-bottom: 8px;
   padding-bottom: 12px;
-  border-bottom: 1px solid rgba(245, 241, 234, 0.08);
+  border-bottom: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.08));
 }
 
 .who h3 {
   margin: 0 0 4px;
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
   font-weight: 500;
 }
@@ -63,7 +64,7 @@
 }
 
 .who label small {
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
 }
 
@@ -72,8 +73,7 @@
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: #f5f1ea;
-  color-scheme: dark;
+  accent-color: var(--ud-surface-primary-bg, #f5f1ea);
 }
 
 .who label:has(input:disabled) {
@@ -97,8 +97,8 @@
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  background: #f5f1ea;
-  color: #08090c;
+  background: var(--ud-surface-primary-bg, #f5f1ea);
+  color: var(--ud-surface-primary-ink, #08090c);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -114,18 +114,18 @@
 
 .problem {
   margin: 4px 0 0;
-  color: #ff8b80;
+  color: var(--ud-surface-danger, #ff8b80);
   font-size: 14px;
 }
 
 .quiet {
   margin: 4px 0 0;
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
 }
 
 .dialog :is(button, input, a):focus-visible {
-  outline: 2px solid #f5f1ea;
+  outline: 2px solid var(--ud-surface-ink, #f5f1ea);
   outline-offset: 2px;
 }
 
@@ -142,18 +142,18 @@
   padding: 10px 0;
   border: 0;
   background: none;
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
   font-size: 16px;
   text-align: left;
   cursor: pointer;
 }
 
 .choices button + button {
-  border-top: 1px solid rgba(245, 241, 234, 0.08);
+  border-top: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.08));
 }
 
 .choices button:hover {
-  color: #fff;
+  opacity: 0.85;
 }
 
 .choices button:active {
@@ -172,7 +172,7 @@
 }
 
 .choices small {
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
 }
 
@@ -185,9 +185,9 @@
     max-height: calc(100dvh - 48px);
     padding: 28px 20px calc(16px + env(safe-area-inset-bottom, 0px));
     border: 0;
-    border-top: 1px solid rgba(245, 241, 234, 0.1);
+    border-top: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.1));
     border-radius: 24px 24px 0 0;
-    background: #15171d;
+    background: var(--ud-surface-bg, #15171d);
     animation: none;
   }
 

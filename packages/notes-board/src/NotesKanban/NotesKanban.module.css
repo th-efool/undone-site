@@ -1003,11 +1003,11 @@
   width: 224px;
   margin: 0;
   padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 12px 32px rgba(36, 19, 38, 0.16);
+  border: 0;
+  border-radius: var(--ud-surface-radius-menu, 18px);
+  background: var(--note-pill-bg, var(--raised, #ffffff));
+  color: var(--note-pill-ink, var(--ink));
+  box-shadow: var(--ud-surface-shadow, 0 12px 32px rgba(36, 19, 38, 0.16), 0 0 0 1px var(--line));
 }
 
 .board .menu button {
@@ -1067,8 +1067,8 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  background: #ffffff;
-  color: var(--ink);
+  background: var(--note-pill-bg, var(--raised, #ffffff));
+  color: var(--note-pill-ink, var(--ink));
 }
 
 .board dialog:focus-visible {
@@ -1088,10 +1088,10 @@
   height: auto;
   max-height: calc(100% - 24px);
   margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: #ffffff;
-  box-shadow: 0 18px 48px rgba(36, 19, 38, 0.16);
+  border: 0;
+  border-radius: var(--ud-surface-radius-modal, 20px);
+  background: var(--note-pill-bg, var(--raised, #ffffff));
+  box-shadow: var(--ud-surface-shadow-modal, 0 18px 48px rgba(36, 19, 38, 0.16), 0 0 0 1px var(--line));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1705,11 +1705,11 @@
   max-height: 78vh;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 12px 32px rgba(36, 19, 38, 0.18);
+  border: 0;
+  border-radius: var(--ud-surface-radius-menu, 18px);
+  background: var(--note-pill-bg, var(--raised, #ffffff));
+  color: var(--note-pill-ink, var(--ink));
+  box-shadow: var(--ud-surface-shadow, 0 12px 32px rgba(36, 19, 38, 0.16), 0 0 0 1px var(--line));
 }
 
 .board .floatingItem {
@@ -2190,9 +2190,10 @@ a.softActionBtn:hover {
   max-height: 86vh;
   padding: 22px 24px;
   overflow-y: auto;
-  border-radius: 22px;
-  background: #ffffff;
-  box-shadow: 0 20px 56px rgba(36, 19, 38, 0.22);
+  border-radius: var(--ud-surface-radius-modal, 22px);
+  background: var(--note-pill-bg, var(--raised, #ffffff));
+  color: var(--note-pill-ink, var(--ink));
+  box-shadow: var(--ud-surface-shadow-modal, 0 20px 56px rgba(36, 19, 38, 0.22));
 }
 
 .modalHead {

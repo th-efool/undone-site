@@ -268,10 +268,11 @@
   max-height: 360px;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid rgba(245, 241, 234, 0.08);
-  border-radius: 16px;
-  background: #1b1b1e;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  border: 0;
+  border-radius: var(--ud-surface-radius-menu, 18px);
+  background: var(--ud-surface-bg, #1b1b1e);
+  color: var(--ud-surface-ink, #f5f1ea);
+  box-shadow: var(--ud-surface-shadow, 0 18px 48px rgba(0, 0, 0, 0.55));
 }
 
 .canvasMenuItem {
@@ -282,20 +283,21 @@
   min-height: 38px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ud-surface-radius-item, 12px);
   background: none;
-  color: #c9c5bc;
+  color: var(--ud-surface-muted, #c9c5bc);
   font-size: 14px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
 .focusedCanvas {
-  background: rgba(245, 241, 234, 0.08);
+  background: var(--ud-surface-hover, rgba(245, 241, 234, 0.08));
 }
 
 .selectedCanvas {
-  color: #f5f1ea;
+  color: var(--ud-surface-ink, #f5f1ea);
 }
 
 .canvasMenuItemLeft {
@@ -308,7 +310,7 @@
 
 .canvasItemIcon {
   flex: none;
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
 }
 
 .canvasMenuItemTitle {
@@ -323,7 +325,7 @@
 
 .emptyCanvasItem {
   padding: 12px;
-  color: #9a978f;
+  color: var(--ud-surface-muted, #9a978f);
   font-size: 14px;
 }
 

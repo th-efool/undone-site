@@ -154,6 +154,7 @@ export interface SurfaceTokens {
   pillBg: string;
   pillInk: string;
   pillShadow: string;
+  danger: string;
   grid: string;
   gridMajor: string;
 }
@@ -173,6 +174,7 @@ export function surfaceTokens(rawHex: string | undefined | null): SurfaceTokens 
       pillBg: '#21222b',
       pillInk: '#f5f1ea',
       pillShadow: '0 6px 20px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(245, 241, 234, 0.10)',
+      danger: '#ff8b80',
       grid: 'rgba(245, 241, 234, 0.11)',
       gridMajor: 'rgba(245, 241, 234, 0.22)',
     };
@@ -188,6 +190,7 @@ export function surfaceTokens(rawHex: string | undefined | null): SurfaceTokens 
     pillBg: '#ffffff',
     pillInk: '#241326',
     pillShadow: '0 6px 20px rgba(36, 19, 38, 0.10), 0 0 0 1px rgba(36, 19, 38, 0.07)',
+    danger: '#a92a1c',
     grid: 'rgba(36, 19, 38, 0.10)',
     gridMajor: 'rgba(36, 19, 38, 0.20)',
   };
