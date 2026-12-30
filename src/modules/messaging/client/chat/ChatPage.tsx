@@ -18,6 +18,7 @@ import { ChatUiContext, type ChatDialog, type ChatMenu, type ChatUi } from './ui
 import { useAddress } from './useAddress';
 import { useKeyboardRoom } from './useKeyboardRoom';
 import { useOpenPerson } from './useOpenPerson';
+import '@/src/modules/social/shared/social-theme.css';
 import styles from './ChatPage.module.css';
 
 const PANEL = 'undone.chat.panel';
@@ -53,6 +54,10 @@ export function ChatPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows whether it was open last time
   useEffect(() => setPanels((now) => ({ ...now, wide: localStorage.getItem(PANEL) === 'open' })), []);
   useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}Undone > Social`; }, [unread]);
+  useEffect(() => {
+    document.body.dataset.socialMist = 'true';
+    return () => { delete document.body.dataset.socialMist; };
+  }, []);
   useEffect(() => {
     if (!phone || !(openId || today)) return;
     document.body.dataset.mobileNav = 'hidden';

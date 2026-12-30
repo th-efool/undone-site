@@ -54,7 +54,7 @@ export function Bracelet({ beads, word, mine, theirs, size, half, picked, onPick
         onPick(picked == null ? beads.length - 1 : (picked + by + beads.length) % beads.length);
       })}
     >
-      <circle cx={middle} cy={middle} r={radius} fill="none" stroke="#c9bca9" strokeWidth={Math.max(1.5, bead * 0.2)} />
+      <circle cx={middle} cy={middle} r={radius} fill="none" stroke="var(--s-ring, #cbbca9)" strokeWidth={Math.max(1.5, bead * 0.2)} />
       {beads.map(({ kind }, index) => {
         const { x, y, turn } = at(placeOf(index));
         const colour = COLOURS[index % 2 ? theirs : mine];
@@ -64,7 +64,7 @@ export function Bracelet({ beads, word, mine, theirs, size, half, picked, onPick
         const { x, y, turn } = at(before + index);
         return (
           <g key={`${letter}${index}`} transform={`rotate(${((turn * 360) / TURN + 90).toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})`}>
-            <rect x={x - bead} y={y - bead} width={bead * 2} height={bead * 2} rx={bead * 0.42} fill="#fff" stroke="#d8cdbb" strokeWidth={bead * 0.12} />
+            <rect x={x - bead} y={y - bead} width={bead * 2} height={bead * 2} rx={bead * 0.42} fill="var(--s-letter-bg, #fff)" stroke="var(--s-ring, #d8cdbb)" strokeWidth={bead * 0.12} />
             <text x={x} y={y + bead * 0.5} textAnchor="middle" fontWeight="800" fontSize={bead * 1.4} fill={INK}>{letter}</text>
           </g>
         );
@@ -72,7 +72,7 @@ export function Bracelet({ beads, word, mine, theirs, size, half, picked, onPick
       {open && (
         <g className={styles.half}>
           <clipPath id={id}><rect x={half === 'me' ? open.x - r * 2 : open.x} y={open.y - r * 2} width={r * 2} height={r * 4} /></clipPath>
-          <circle cx={open.x} cy={open.y} r={r} fill="#fff" stroke={COLOURS[half === 'me' ? mine : theirs]} strokeWidth={bead * 0.24} />
+          <circle cx={open.x} cy={open.y} r={r} fill="var(--s-sheet, #fff)" stroke={COLOURS[half === 'me' ? mine : theirs]} strokeWidth={bead * 0.24} />
           <circle cx={open.x} cy={open.y} r={r} fill={COLOURS[half === 'me' ? mine : theirs]} clipPath={`url(#${id})`} />
         </g>
       )}

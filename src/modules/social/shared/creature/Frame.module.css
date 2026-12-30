@@ -1,5 +1,5 @@
 .frame { position: relative; display: inline-grid; flex: none; width: var(--frame, 96px); height: var(--frame, 96px); place-items: center; }
 .frame > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* What lies behind: the inside of a frame with scallops is cut out in this colour. */
-.ground { fill: var(--ground, #fff); }
+.ground { fill: var(--ground, var(--s-sheet, #fff)); }
 .inside { --u: calc(var(--frame, 96px) / 232); position: relative; display: grid; place-items: end center; }

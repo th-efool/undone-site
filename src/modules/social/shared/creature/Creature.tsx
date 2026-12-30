@@ -37,7 +37,7 @@ export function Creature({ look, mood = 'awake', outline, plus, className }: { l
   return (
     <svg className={clsx(styles.creature, className)} data-mood={mood} viewBox={`-4 -4 ${w + 8} ${h + 8}`} style={{ '--w': w + 8, '--h': h + 8, '--late': `${late}s` } as CSSProperties} aria-hidden="true">
       {outline ? (
-        <g fill="rgb(255 255 255 / 35%)" stroke={INK} strokeWidth="4" strokeDasharray="3 11" strokeLinecap="round">{body}{plus && <path d={`M${middle} ${h / 2 - 12}v32M${middle - 16} ${h / 2 + 4}h32`} strokeDasharray="none" strokeWidth="5" />}</g>
+        <g fill="var(--s-outline-fill, rgb(255 255 255 / 42%))" stroke="var(--s-ink, #0b1445)" strokeWidth="4" strokeDasharray="3 11" strokeLinecap="round">{body}{plus && <path d={`M${middle} ${h / 2 - 12}v32M${middle - 16} ${h / 2 + 4}h32`} strokeDasharray="none" strokeWidth="5" />}</g>
       ) : (
         <g className={styles.body} fill={COLOURS[look.color]}>
           {body}
