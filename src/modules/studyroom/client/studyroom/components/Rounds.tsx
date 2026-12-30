@@ -91,8 +91,7 @@ export function Rounds({ rooms, now }: { rooms: OpenRoomNow[]; now: number }) {
       </p>
       <section aria-label="Always open" ref={board} className={styles.board} onPointerDown={pull} onDragStart={noDrag}>
         <div className={styles.scale} aria-hidden="true">
-          <b>Now</b>
-          <div className={styles.track}><div data-slides>{here && times.map((time) => <span key={time} data-time data-close={time - now < 6 * MINUTE || undefined} style={at(time)}>{clock(time)}</span>)}</div></div>
+          <div className={styles.track}><div data-slides><b>Now</b>{here && times.map((time) => <span key={time} data-time data-close={time - now < 6 * MINUTE || undefined} style={at(time)}>{clock(time)}</span>)}</div></div>
         </div>
         {lanes.map(({ room, rounds }) => {
           const round = roundAt(room, now);
@@ -113,8 +112,8 @@ export function Rounds({ rooms, now }: { rooms: OpenRoomNow[]; now: number }) {
               </span>
               <span className={styles.track}>
                 <span data-slides aria-hidden="true">
-                  {here && rounds.filter(({ endsAt }) => endsAt > now).map(({ startedAt, endsAt }) => (
-                    <i key={startedAt} data-now={startedAt <= now || undefined} style={{ ...at(Math.max(startedAt, now)), width: `calc(${((endsAt - Math.max(startedAt, now)) / MINUTE).toFixed(2)} * var(--minute))` }}>{startedAt > now && clock(startedAt)}</i>
+                  {here && rounds.map(({ startedAt, endsAt }) => (
+                    <i key={startedAt} data-now={(startedAt <= now && endsAt > now) || undefined} style={{ ...at(startedAt), width: `calc(${(endsAt - startedAt) / MINUTE} * var(--minute))` }}>{startedAt > now && clock(startedAt)}</i>
                   ))}
                 </span>
               </span>

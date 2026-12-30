@@ -1,9 +1,10 @@
 .next { min-height: 24px; margin: 0 0 18px; font-size: 16px; }
 .next a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
 
-/* One minute is this wide, and now is where the bars begin. */
+/* One minute is this wide. Now is a line, and a little of what has just been fades out before it. */
 .board {
   --minute: clamp(5px, 0.56vw, 9px);
+  --now: calc(9 * var(--minute));
   --name: 330px;
   --people: 206px;
   position: relative;
@@ -13,13 +14,13 @@
 }
 
 .board[data-pulled] { cursor: grabbing; }
-.board[data-pulled] .scale b { visibility: hidden; }
 .scale, .lane { display: grid; grid-template-columns: var(--name) var(--people) minmax(0, 1fr); }
-.track { position: relative; min-width: 0; overflow: clip; }
-.track > [data-slides] { position: absolute; inset: 0 auto 0 0; display: block; transform: translateX(var(--pull, 0px)); }
+.track { position: relative; min-width: 0; overflow: clip; mask-image: linear-gradient(to right, transparent, #000 calc(var(--now) * 0.7)); }
+.track > [data-slides] { position: absolute; inset: 0 auto 0 var(--now); display: block; transform: translateX(var(--pull, 0px)); }
 
 .scale { height: 28px; font-size: 13px; font-weight: 600; }
-.scale b { grid-column: 2; justify-self: end; padding-right: 10px; font-weight: 700; }
+.scale .track { grid-column: 3; }
+.scale b { position: absolute; top: 0; font-weight: 800; translate: -50% 0; }
 .scale span { position: absolute; top: 0; opacity: 0.76; white-space: nowrap; translate: -50% 0; }
 .scale [data-close] { visibility: hidden; }
 
@@ -72,11 +73,13 @@
 .people em { font-style: normal; }
 
 /* The round that is on is strong; the next ones wait their turn. */
-.lane .track { height: 92px; }
+/* As high as the whole band, so that the line runs on from room to room. */
+.lane .track { height: 112px; margin: -10px 0; }
+.lane .track::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--now) - 1px); width: 2px; background: var(--ink); transform: translateX(var(--pull, 0px)); }
 .lane i {
   position: absolute;
-  top: 24px;
-  bottom: 24px;
+  top: 34px;
+  bottom: 34px;
   overflow: hidden;
   padding: 0 12px;
   border-radius: 14px;
@@ -101,8 +104,8 @@
   .name small { display: none; }
   .people { grid-area: people; padding: 0; gap: 6px; font-size: 13px; }
   .people > span { gap: 2px; zoom: 0.67; }
-  .lane .track { grid-area: track; height: 26px; margin-right: -16px; }
-  .lane i { top: 0; bottom: 0; padding: 0 8px; border-radius: 9px; font-size: 12px; line-height: 26px; }
+  .lane .track { grid-area: track; height: 36px; margin: -5px -16px; }
+  .lane i { top: 5px; bottom: 5px; padding: 0 8px; border-radius: 9px; font-size: 12px; line-height: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
