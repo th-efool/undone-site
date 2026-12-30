@@ -278,7 +278,22 @@ export async function reserveModelTurnBudgetSql(
   const hour = Math.floor(nowMs / 3_600_000);
   const userBudgetHourKey = `user:${params.userId}:model_turn:${hour}`;
   const expiresAt = new Date((hour + 2) * 3_600_000);
-  const limit = params.limit ?? hourlyUserModelTurns();
+  // Enforce the user's plan-tier turn limit on durable background jobs as well.
+  let tierTurns: number | undefined;
+  if (params.limit === undefined) {
+    try {
+      const ent = await resolveEntitlementsForUserId(params.userId);
+      tierTurns = ent.limits.aiTurnsPerHour;
+    } catch {
+      // Fall back to the global hourly cap if entitlement lookup fails outside the transaction.
+    }
+  }
+  const limit =
+    params.limit ??
+    (tierTurns !== undefined ? Math.min(hourlyUserModelTurns(), Math.max(0, tierTurns)) : hourlyUserModelTurns());
+  if (limit <= 0) {
+    throw new UserBudgetExceededError('Sign in with your own account to use AI generation.');
+  }
   const invocationKey = params.invocationKey;
 
   let isExistingReservation = false;

@@ -116,7 +116,8 @@ export class GitHubFiles implements RepoFiles {
     };
     if (missing.length > 4) {
       const [owner, name] = repo.split('/');
-      const groups = Array.from({ length: Math.ceil(missing.length / 60) }, (_, n) => missing.slice(n * 60, n * 60 + 60));
+      const validMissing = missing.filter((sha) => /^[0-9a-f]{40}$/i.test(sha));
+      const groups = Array.from({ length: Math.ceil(validMissing.length / 60) }, (_, n) => validMissing.slice(n * 60, n * 60 + 60));
       await inTurns(groups, 3, async (group) => {
         const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${group.map((sha, n) => `b${n}:object(oid:"${sha}"){...on Blob{text isTruncated}}`).join('')}}}`;
         const answer = await this.call<{ data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> } }>('/graphql', { method: 'POST', json: { query, variables: { owner, name } } }).catch((error: unknown) => {

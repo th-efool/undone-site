@@ -55,8 +55,7 @@ export async function GET() {
     return NextResponse.json(formattedConfigs);
   } catch (error: unknown) {
     console.error('[API User Cohort Config GET Error]:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -325,7 +324,6 @@ export async function PUT(req: Request) {
     return NextResponse.json(updatedConfig);
   } catch (error: unknown) {
     console.error('[API User Cohort Config PUT Error]:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

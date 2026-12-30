@@ -427,8 +427,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ ok: true, newCommitSha, treeSha });
   } catch (err) {
+    console.error('[github/publish] Failed to publish workspace:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to publish workspace to GitHub' },
+      { error: 'Failed to publish workspace to GitHub' },
       { status: 500 }
     );
   }

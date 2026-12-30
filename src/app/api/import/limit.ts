@@ -9,8 +9,8 @@ export async function tooMany(request: Request, what: 'search' | 'lookup'): Prom
   const isPersonalUser = Boolean(user && !isSharedGuestAccount(user));
   const ent = await resolveEntitlementsForUserId(isPersonalUser ? user?.id : null);
   const limit = what === 'search' ? ent.limits.youtubeSearchesPerHour : ent.limits.youtubeLookupsPerHour;
-  const who = isPersonalUser ? user!.id : addressOf(request);
-  if (!who || (await countTry(`import-${what}`, who, limit))) return null;
+  const who = isPersonalUser ? user!.id : (addressOf(request) ?? 'anonymous-unknown');
+  if (await countTry(`import-${what}`, who, limit)) return null;
   return Response.json(
     {
       error: isPersonalUser

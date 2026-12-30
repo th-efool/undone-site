@@ -16,7 +16,23 @@ export interface YouTubeSearchResponse {
 }
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_CACHE_ENTRIES = 500;
 const CACHE = new Map<string, { expiresAt: number; payload: YouTubeSearchResponse }>();
+
+function setCachedSearch(key: string, payload: YouTubeSearchResponse): void {
+  const now = Date.now();
+  if (CACHE.size >= MAX_CACHE_ENTRIES) {
+    for (const [k, v] of CACHE) {
+      if (v.expiresAt <= now) CACHE.delete(k);
+    }
+  }
+  while (CACHE.size >= MAX_CACHE_ENTRIES) {
+    const oldest = CACHE.keys().next().value;
+    if (oldest === undefined) break;
+    CACHE.delete(oldest);
+  }
+  CACHE.set(key, { expiresAt: now + CACHE_TTL_MS, payload });
+}
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -59,11 +75,15 @@ export async function GET(req: NextRequest) {
       ? q.slice(0, 200)
       : `${q.slice(0, 160)} tutorial course project`;
 
-    const endpoint = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video,playlist&maxResults=16&relevanceLanguage=en&q=${encodeURIComponent(
-      enrichedQuery
-    )}&key=${apiKey}`;
+    const endpointUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+    endpointUrl.searchParams.set('part', 'snippet');
+    endpointUrl.searchParams.set('type', 'video,playlist');
+    endpointUrl.searchParams.set('maxResults', '16');
+    endpointUrl.searchParams.set('relevanceLanguage', 'en');
+    endpointUrl.searchParams.set('q', enrichedQuery);
+    endpointUrl.searchParams.set('key', apiKey);
 
-    const res = await fetch(endpoint);
+    const res = await fetch(endpointUrl, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       return NextResponse.json(
         { error: `YouTube API returned status ${res.status}` },
@@ -125,9 +145,11 @@ export async function GET(req: NextRequest) {
     let filteredItems = items;
     if (videoIds.length > 0) {
       try {
-        const statusRes = await fetch(
-          `https://www.googleapis.com/youtube/v3/videos?part=status&id=${videoIds.join(',')}&key=${apiKey}`
-        );
+        const statusUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+        statusUrl.searchParams.set('part', 'status');
+        statusUrl.searchParams.set('id', videoIds.join(','));
+        statusUrl.searchParams.set('key', apiKey);
+        const statusRes = await fetch(statusUrl, { signal: AbortSignal.timeout(10_000) });
         if (statusRes.ok) {
           const statusData = await statusRes.json().catch(() => null);
           const blocked = new Set<string>();
@@ -148,15 +170,13 @@ export async function GET(req: NextRequest) {
     }
 
     const payload: YouTubeSearchResponse = { items: filteredItems };
-    CACHE.set(normalizedQuery, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      payload,
-    });
+    setCachedSearch(normalizedQuery, payload);
 
     return NextResponse.json(payload);
-  } catch (err: any) {
+  } catch (err: unknown) {
+    console.error('[youtube/search] failed:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(
-      { error: err?.message || 'Failed to search YouTube resources' },
+      { error: 'Failed to search YouTube resources' },
       { status: 500 }
     );
   }

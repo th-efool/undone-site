@@ -7,6 +7,54 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_PREVIEW_BYTES = 512 * 1024; // 512 KB
+const BLOCK_TAGS = new Set(['script', 'style', 'noscript', 'svg']);
+
+/** Linear-time stripper for non-content blocks to prevent ReDoS on unclosed opening tags. */
+function stripNonContentBlocks(html: string): string {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let i = 0;
+  while (i < html.length) {
+    const lt = lower.indexOf('<', i);
+    if (lt === -1) {
+      out.push(html.slice(i));
+      break;
+    }
+    out.push(html.slice(i, lt));
+    let j = lt + 1;
+    while (j < lower.length) {
+      const ch = lower.charCodeAt(j);
+      if (ch >= 97 && ch <= 122) j += 1;
+      else break;
+    }
+    const tag = lower.slice(lt + 1, j);
+    const nextCh = lower[j] ?? '';
+    if (BLOCK_TAGS.has(tag) && (nextCh === '>' || nextCh === '/' || /\s/.test(nextCh))) {
+      const openEnd = lower.indexOf('>', j);
+      if (openEnd === -1) break;
+      if (lower[openEnd - 1] === '/') {
+        i = openEnd + 1;
+        continue;
+      }
+      const closeMarker = `</${tag}`;
+      let closePos = lower.indexOf(closeMarker, openEnd + 1);
+      while (closePos !== -1) {
+        const afterClose = lower[closePos + closeMarker.length] ?? '';
+        if (afterClose === '>' || /\s/.test(afterClose)) {
+          const closeEnd = lower.indexOf('>', closePos + closeMarker.length);
+          i = closeEnd === -1 ? html.length : closeEnd + 1;
+          break;
+        }
+        closePos = lower.indexOf(closeMarker, closePos + closeMarker.length);
+      }
+      if (closePos === -1) break;
+    } else {
+      out.push('<');
+      i = lt + 1;
+    }
+  }
+  return out.join('');
+}
 
 export async function GET(request: NextRequest) {
   const logger = devLogger.scoped('LinkPreviewRoute');
@@ -47,8 +95,8 @@ export async function GET(request: NextRequest) {
         if (totalBytes >= MAX_PREVIEW_BYTES) break;
       }
 
-      // Strip heavy non-content blocks server-side so the client downloads (and parses) far less.
-      const rawHtml = Buffer.concat(chunks).toString('utf8').replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, '');
+      // Strip heavy non-content blocks in linear time so unclosed tags cannot stall the event loop.
+      const rawHtml = stripNonContentBlocks(Buffer.concat(chunks).toString('utf8'));
 
       // Extract title from HTML tag if present
       let title = targetUrl.hostname;
@@ -80,7 +128,7 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     logger.warn(`Failed to preview link "${url}": ${err.message}`);
     return Response.json(
-      { error: err.message || 'Failed to fetch link preview' },
+      { error: 'Failed to fetch link preview' },
       { status: 502 }
     );
   } finally {

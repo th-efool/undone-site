@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 /** Our own pictures, and those of the ways to sign in. Any other server would see who looks at it. */
 const PICTURE_HOSTS = ['avatars.githubusercontent.com', 'avatars.slack-edge.com', 'secure.gravatar.com', 'avatar.vercel.sh'];
 function mayBePicture(image: string): boolean {
-  if (!image || /^\/(images|mock)\/[\w./-]+$/.test(image)) return true;
+  if (!image) return true;
+  if (/^\/(images|mock)\/[\w./-]+$/.test(image) && !image.includes('..')) return true;
   const url = URL.canParse(image) ? new URL(image) : null;
   return url?.protocol === 'https:' && PICTURE_HOSTS.includes(url.host);
 }

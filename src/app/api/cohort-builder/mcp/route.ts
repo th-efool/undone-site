@@ -89,7 +89,8 @@ export async function POST(request: Request) {
       if (err instanceof CohortMcpError) {
         return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
       }
-      return NextResponse.json({ error: err instanceof Error ? err.message : 'Cohort MCP error' }, { status: 400 });
+      console.error('[cohort-builder/mcp] operation failed:', err instanceof Error ? err.message : String(err));
+      return NextResponse.json({ error: 'Cohort MCP error' }, { status: 400 });
     }
   }
 
@@ -182,7 +183,7 @@ export async function POST(request: Request) {
         const name = String((body.params as { name?: unknown } | undefined)?.name ?? '');
         const ready = access && LIVE_COHORT_PROMPTS.find((item) => item.name === name);
         if (ready) return NextResponse.json({ jsonrpc: '2.0', id, result: { description: ready.description, messages: [{ role: 'user', content: { type: 'text', text: ready.text } }] } });
-        const p = COHORT_MCP_PROMPTS.find((item) => item.name === name);
+        const p = drafts ? COHORT_MCP_PROMPTS.find((item) => item.name === name) : undefined;
         if (!p) return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown prompt: ${name}` } });
         return NextResponse.json({
           jsonrpc: '2.0',
@@ -197,7 +198,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Cohort MCP error';
-    return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32000, message } });
+    if (err instanceof CohortMcpError) {
+      return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } });
+    }
+    console.error('[cohort-builder/mcp] JSON-RPC error:', err instanceof Error ? err.message : String(err));
+    return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Cohort MCP error' } });
   }
 }

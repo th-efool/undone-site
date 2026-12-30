@@ -150,7 +150,8 @@ export async function GET(
     }
 
     const url = new URL(req.url);
-    const limit = parseInt(url.searchParams.get('limit') || '50', 10);
+    const rawLimit = Number.parseInt(url.searchParams.get('limit') || '50', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 50;
     const before = url.searchParams.get('before') || undefined;
 
     const messages = await communityRepo.getChannelMessages(channelId, limit, before);

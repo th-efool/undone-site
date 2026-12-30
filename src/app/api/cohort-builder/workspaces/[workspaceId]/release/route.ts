@@ -186,7 +186,7 @@ export async function POST(
 
     console.error('Cohort release failed:', error);
     return Response.json(
-      { code: 'RELEASE_FAILED', message },
+      { code: 'RELEASE_FAILED', message: 'Release failed. Please try again.' },
       { status: 500, headers }
     );
   }

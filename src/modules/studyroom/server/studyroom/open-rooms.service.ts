@@ -51,7 +51,7 @@ export async function openRoomsNow(viewerId?: string | null): Promise<OpenRoomNo
   });
 }
 
-/** Counts and faces per room. Guests are counted but have no face, and neither has anybody blocked by the viewer or who blocked them. */
+/** Counts and faces per room. Guests are counted but have no face, and neither has anybody blocked by the viewer or who blocked them. Signed-out callers receive counts only. */
 export async function peopleIn(roomIds: string[], viewerId?: string | null): Promise<Map<string, Pick<OpenRoomNow, 'here' | 'faces'>>> {
   const found = new Map<string, Pick<OpenRoomNow, 'here' | 'faces'>>();
   if (roomIds.length === 0) return found;
@@ -68,7 +68,7 @@ export async function peopleIn(roomIds: string[], viewerId?: string | null): Pro
     seen.add(key);
     const room = found.get(studyRoomId) ?? { here: 0, faces: [] };
     room.here += 1;
-    if (!guest && !blocked.has(userId) && room.faces.length < FACES) room.faces.push({ id: userId, name: user.name || user.username || 'Somebody', image: user.image });
+    if (viewerId && !guest && !blocked.has(userId) && room.faces.length < FACES) room.faces.push({ id: userId, name: user.name || user.username || 'Somebody', image: user.image });
     found.set(studyRoomId, room);
   }
   return found;

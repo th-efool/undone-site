@@ -19,62 +19,27 @@ export const rateLimiterService = {
     limit: number,
     windowSeconds: number
   ): Promise<RateLimitResult> {
-    const now = new Date();
-
-    return prisma.$transaction(async (tx) => {
-      const bucket = await tx.rateLimitBucket.findUnique({
-        where: { key },
-      });
-
-      if (!bucket || bucket.expiresAt <= now) {
-        const expiresAt = new Date(now.getTime() + windowSeconds * 1000);
-        await tx.rateLimitBucket.upsert({
-          where: { key },
-          create: {
-            key,
-            count: 1,
-            expiresAt,
-          },
-          update: {
-            count: 1,
-            expiresAt,
-          },
-        });
-
-        return {
-          allowed: true,
-          limit,
-          remaining: Math.max(0, limit - 1),
-          resetSeconds: windowSeconds,
-        };
-      }
-
-      const resetSeconds = Math.max(
-        1,
-        Math.ceil((bucket.expiresAt.getTime() - now.getTime()) / 1000)
-      );
-
-      if (bucket.count >= limit) {
-        return {
-          allowed: false,
-          limit,
-          remaining: 0,
-          resetSeconds,
-        };
-      }
-
-      const updated = await tx.rateLimitBucket.update({
-        where: { key },
-        data: { count: { increment: 1 } },
-      });
-
-      return {
-        allowed: true,
-        limit,
-        remaining: Math.max(0, limit - updated.count),
-        resetSeconds,
-      };
-    });
+    if (typeof prisma?.$queryRaw !== 'function') {
+      return { allowed: true, limit, remaining: Math.max(0, limit - 1), resetSeconds: windowSeconds };
+    }
+    // Single-statement atomic UPSERT eliminates TOCTOU races under concurrent bursts.
+    const [row] = await prisma.$queryRaw<{ count: number; expiresAt: Date }[]>`
+      INSERT INTO rate_limit_buckets AS b (key, count, "expiresAt")
+      VALUES (${key}, 1, (now() AT TIME ZONE 'UTC') + ${windowSeconds} * interval '1 second')
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN b."expiresAt" <= (now() AT TIME ZONE 'UTC') THEN 1 ELSE b.count + 1 END,
+        "expiresAt" = CASE WHEN b."expiresAt" <= (now() AT TIME ZONE 'UTC') THEN excluded."expiresAt" ELSE b."expiresAt" END
+      RETURNING count, "expiresAt"`;
+    const count = Number(row?.count ?? 1);
+    const expiresAt = row?.expiresAt instanceof Date ? row.expiresAt : new Date(row?.expiresAt ?? Date.now() + windowSeconds * 1000);
+    const resetSeconds = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
+    const allowed = count <= limit;
+    return {
+      allowed,
+      limit,
+      remaining: Math.max(0, limit - count),
+      resetSeconds,
+    };
   },
 
   /**

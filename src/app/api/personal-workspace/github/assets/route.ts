@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
+import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
+import { countTry } from '@/src/server/infrastructure/rateLimit';
 import { GitHubApiError, GitHubGitDataClient } from '@/src/server/infrastructure/github/personal-workspace';
 import { validateAssetRecord } from '@/src/modules/notes/shared/personal-workspace/serialization';
 import {
@@ -16,8 +19,25 @@ export const maxDuration = 30;
  * The returned blob SHA is passed to `publish` as an `assetRefs` entry.
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const originCheck = validateMutationOrigin(req);
+  if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse as NextResponse;
+
   const user = await resolveAuthUser(req);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const ent = await resolveEntitlementsForUserId(user.id);
+  if (!ent.limits.githubSyncAllowed) {
+    return NextResponse.json(
+      { ok: false, error: 'Sign in with a personal account to sync notes to GitHub.', code: 'GUEST_RESTRICTED' },
+      { status: 403 },
+    );
+  }
+  if (!(await countTry('tier-github-assets', user.id, Math.max(30, ent.limits.githubPublishesPerHour * 10), 60))) {
+    return NextResponse.json(
+      { ok: false, error: 'GitHub asset upload rate limit reached.', code: 'TIER_QUOTA_EXCEEDED' },
+      { status: 429 },
+    );
+  }
 
   let credentials: Awaited<ReturnType<typeof resolveCredentials>>;
   try {
@@ -56,8 +76,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     return NextResponse.json({ ok: true, id: asset.id, hash: asset.hash, gitSha });
   } catch (err) {
+    console.error('[github/assets] Failed to upload asset:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Failed to upload asset' },
+      { ok: false, error: 'Failed to upload asset' },
       { status: 502 },
     );
   }
