@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import '@/packages/notes-board/dist/kanban.css';
-import { NotesKanban, type Card, type Column } from '@undone/notes-board/kanban';
+import { NotesKanban, type Card, type Column, type NotebookStyleRules } from '@undone/notes-board/kanban';
 import { tasksStorageAdapter } from '@/src/client/repositories/tasksStorageAdapter';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import { pictureIn } from '../../../shared/sharing';
@@ -14,7 +14,10 @@ import { boardCardTaskId, boardTaskTicks, cardToUnifiedTask, syncBoardTasks } fr
 /** The parts of `useNotes()` a board needs. A shared page hands over only its one note. */
 interface BoardNotes {
   userId?: string | null;
-  state?: { notes: readonly { id: string; kanbanColumns?: Column[]; kanbanCards?: Card[] }[] } | null;
+  state?: {
+    notes: readonly { id: string; notebookId?: string; kanbanColumns?: Column[]; kanbanCards?: Card[] }[];
+    notebooks?: readonly { id: string; noteStyle?: NotebookStyleRules }[];
+  } | null;
   actions?: { patchNote?: (id: string, patch: { kanbanCards: Card[] }) => unknown };
 }
 
@@ -39,11 +42,13 @@ export default function KanbanEditorWrapper({
   notes,
   isReadOnly = false,
   onOpenNote,
+  onOpenNotebookStyle,
 }: {
   noteId: string;
   notes: BoardNotes;
   isReadOnly?: boolean;
   onOpenNote?: (id: string) => void;
+  onOpenNotebookStyle?: () => void;
 }) {
   const userId: string | null = notes?.userId ?? null;
   const getSnapshot = useCallback(() => tasksStorageAdapter.getTasks(userId), [userId]);
@@ -57,6 +62,7 @@ export default function KanbanEditorWrapper({
   const [assetUrls, setAssetUrls] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   const note = notes?.state?.notes?.find((n) => n.id === noteId);
+  const notebook = notes?.state?.notebooks?.find((nb) => nb.id === note?.notebookId);
   const columns = note?.kanbanColumns ?? [];
   const cards = note?.kanbanCards ?? [];
 
@@ -187,6 +193,8 @@ export default function KanbanEditorWrapper({
       onStopFocus: isReadOnly ? undefined : () => focusTimer.stop(),
       onOpenNote,
       resolveAssetUrl,
+      notebookStyle: notebook?.noteStyle,
+      onOpenNotebookStyle,
       calendarLinks: {
         googleUrl: (card: Card) => googleLink(cardToUnifiedTask(noteId, card)),
         outlookUrl: (card: Card) => outlookLink(cardToUnifiedTask(noteId, card)),
@@ -201,7 +209,7 @@ export default function KanbanEditorWrapper({
         },
       },
     }),
-    [activeFocusCardId, countdown, isReadOnly, noteId, onOpenNote, resolveAssetUrl],
+    [activeFocusCardId, countdown, isReadOnly, noteId, notebook?.noteStyle, onOpenNotebookStyle, onOpenNote, resolveAssetUrl],
   );
 
   return (

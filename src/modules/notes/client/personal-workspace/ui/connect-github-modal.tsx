@@ -451,14 +451,19 @@ export function ConnectGitHubModal({
               )}
             </button>
             {onExportBackup && (
-              <button
-                type="button"
-                onClick={() => void onExportBackup()}
-                className="w-full h-11 px-4 text-sm font-medium text-[#f5f1ea] hover:bg-[#f5f1ea]/6 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download a backup</span>
-              </button>
+              <div className="pt-3 mt-1 border-t border-[#f5f1ea]/8 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9a978f]">
+                  Local offline backup
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void onExportBackup()}
+                  className="w-full h-10 px-4 text-sm font-medium text-[#f5f1ea] bg-[#f5f1ea]/6 hover:bg-[#f5f1ea]/10 rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download a backup</span>
+                </button>
+              </div>
             )}
           </div>
         )}

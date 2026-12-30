@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
 import { PanelLeftOpen, Share2 } from 'lucide-react';
+import { surfaceTokens } from '@undone/notes-board';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { CanvasSwitcher } from './components/NotesComponents';
 import { ShareDialog } from './components/ShareDialog';
@@ -11,6 +12,7 @@ import { WorkspaceSyncControl } from './components/WorkspaceSyncControl';
 import { sortItems } from './adapters/notes.adapter';
 import { ConfirmDialog, NameDialog } from './desktop/Dialogs';
 import { CreateMenu, NotebookMenu, NoteMenu } from './desktop/ItemMenu';
+import { NotebookStyleDialog } from './desktop/NotebookStyleDialog';
 import { FocusPill } from './desktop/FocusPill';
 import { Library } from './desktop/Library';
 import type { MenuAt } from './desktop/Menu';
@@ -64,6 +66,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
   const [organising, setOrganising] = useState<string | null>(null);
+  const [styleNotebookId, setStyleNotebookId] = useState<string | null>(null);
   const arranged = useArranged();
   const [trashed, setTrashed] = useState<NoteDocument | null>(null);
 
@@ -153,7 +156,10 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
 
   const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
   const shareable = note && !note.archived ? note.id : null;
-  const ownPage = useNotePage(note, notes, openNote, toolbar);
+  const openNotebookStyle = useCallback(() => {
+    if (notebook) setStyleNotebookId(notebook.id);
+  }, [notebook]);
+  const ownPage = useNotePage(note, notes, openNote, toolbar, openNotebookStyle);
   const page = useMemo(
     () => (shareable ? { ...ownPage, share: { on: noteIsShared, open: () => setSharing(shareable) } } : ownPage),
     [ownPage, shareable, noteIsShared],
@@ -168,6 +174,18 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const dialogNotebook = dialog?.item === 'notebook' ? findNotebook(dialog.id) : undefined;
   const dialogItem = dialogNote ?? dialogNotebook;
   const sharedNote = findNote(sharing);
+  const styleNotebook = findNotebook(styleNotebookId);
+  const boardSurface = note?.contentType === 'kanban' ? surfaceTokens(note.kanbanBoard?.background) : null;
+  const workspaceStyle = boardSurface
+    ? ({
+        '--bar-bg': boardSurface.bg,
+        '--bar-ink': boardSurface.ink,
+        '--bar-soft': boardSurface.soft,
+        '--note-pill-bg': boardSurface.pillBg,
+        '--note-pill-ink': boardSurface.pillInk,
+        '--note-pill-shadow': boardSurface.pillShadow,
+      } as React.CSSProperties)
+    : undefined;
   const toast = trashed ? 'Moved to trash.' : arranged.text || notes.toast;
   const undo = trashed
     ? () => {
@@ -200,7 +218,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
         />
       )}
 
-      <section className={styles.workspace}>
+      <section className={styles.workspace} data-notes-workspace="" style={workspaceStyle}>
         <header className={styles.topbar} data-over-library={!note || undefined}>
           {!sidebarOpen && (
             <button
@@ -246,7 +264,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               </>
             )}
           </div>
-          <div className={styles.actions}>
+          <div className={styles.actions} data-dock={note ? '' : undefined}>
             <FocusPill onOpen={() => setTasksOpen(true)} />
             {/* The open page puts Find, Share and the rest here. */}
             <div ref={setToolbar} className={styles.pageTools} />
@@ -296,7 +314,13 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               onCreate={create}
             />
           ) : note.contentType === 'kanban' ? (
-            <NotesKanban key={note.id} noteId={note.id} notes={notes} onOpenNote={openNote} />
+            <NotesKanban
+              key={note.id}
+              noteId={note.id}
+              notes={notes}
+              onOpenNote={openNote}
+              onOpenNotebookStyle={openNotebookStyle}
+            />
           ) : canvas.loadFailed ? (
             <div className={styles.loadingScene} role="alert">
               <p>{canvas.canvasState.errorMessage ?? 'This note could not be opened.'}</p>
@@ -345,6 +369,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
           onClose={closeMenu}
           onCreate={(kind) => create(kind, menuNotebook.id)}
           onRename={() => setDialog({ kind: 'rename', item: 'notebook', id: menuNotebook.id })}
+          onStyleRules={() => setStyleNotebookId(menuNotebook.id)}
           onSettings={menuNotebook.capture && notes.userId ? () => setOrganising(menuNotebook.id) : undefined}
           onTrash={() => {
             actions.archiveNotebook(menuNotebook.id, true);
@@ -396,8 +421,18 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
         <ShareDialog
           note={sharedNote}
           userId={notes.userId}
+          showTextExports={!note || sharedNote.id !== note.id}
           onMessage={notes.setToast}
           onClose={() => setSharing(null)}
+        />
+      )}
+
+      {styleNotebook && (
+        <NotebookStyleDialog
+          notebookTitle={styleNotebook.title}
+          initial={styleNotebook.noteStyle}
+          onSave={(noteStyle) => actions.patchNotebook(styleNotebook.id, { noteStyle })}
+          onClose={() => setStyleNotebookId(null)}
         />
       )}
 

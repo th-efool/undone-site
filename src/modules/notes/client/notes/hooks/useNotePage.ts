@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { CanvasSceneData, FindablePage, PageLink } from '@undone/notes-board/canvas';
+import { pickNextNoteBackground, type CanvasSceneData, type FindablePage, type PageLink } from '@undone/notes-board/canvas';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import type { NoteDocument } from '../models/notes.models';
@@ -31,15 +31,22 @@ const addressOf = (page: string, tile?: string) =>
   `${window.location.origin}/notes?note=${encodeURIComponent(page)}${tile ? `&at=${encodeURIComponent(tile)}` : ''}`;
 
 /** What an open page gets from the app around it: its name, the task list, and the other notes to find things in and link to. */
-export function useNotePage(note: NoteDocument | undefined, { state, userId, actions }: UseNotesResult, openNote: (id: string) => void, toolbar?: HTMLElement | null): PageLink {
+export function useNotePage(
+  note: NoteDocument | undefined,
+  { state, userId, actions }: UseNotesResult,
+  openNote: (id: string) => void,
+  toolbar?: HTMLElement | null,
+  onOpenNotebookStyle?: () => void,
+): PageLink {
   const { tasks } = useUnifiedTasks();
   const notes = state?.notes;
-  const examOn = state?.notebooks.find((one) => one.id === note?.notebookId)?.examOn ?? null;
+  const notebook = state?.notebooks.find((one) => one.id === note?.notebookId);
+  const examOn = notebook?.examOn ?? null;
   const noteId = note?.id ?? '';
   const owner = userId ?? null;
-  const latest = useRef({ notes, note, openNote });
+  const latest = useRef({ notes, note, notebook, openNote });
   useEffect(() => {
-    latest.current = { notes, note, openNote };
+    latest.current = { notes, note, notebook, openNote };
   });
 
   const ticks = JSON.stringify([...ticksFor(noteId, tasks)]);
@@ -106,9 +113,35 @@ export function useNotePage(note: NoteDocument | undefined, { state, userId, act
     };
   }, [noteId, owner, actions]);
 
+  const defaultPage = useMemo(() => {
+    if (!note) return undefined;
+    const siblingBgs = (notes ?? [])
+      .filter((other) => other.notebookId === note.notebookId && other.id !== note.id && !other.archived)
+      .map((other) => other.kanbanBoard?.background);
+    return {
+      background: pickNextNoteBackground(notebook?.noteStyle, siblingBgs),
+      gridStyle: notebook?.noteStyle?.defaultGrid,
+      gridSize: notebook?.noteStyle?.defaultGridSize,
+    };
+  }, [note, notes, notebook?.noteStyle]);
+
   return useMemo(
     // eslint-disable-next-line react-hooks/refs -- `between` holds functions that read the ref when they are called, never while rendering.
-    () => ({ name: note?.title, onTasks, focusOn, tasksDone, readPicture, findWords, readPdf, examOn, toolbar, ...between }),
-    [note?.title, examOn, onTasks, focusOn, tasksDone, between, toolbar],
+    () => ({
+      name: note?.title,
+      onTasks,
+      focusOn,
+      tasksDone,
+      readPicture,
+      findWords,
+      readPdf,
+      examOn,
+      toolbar,
+      notebookStyle: () => latest.current.notebook?.noteStyle,
+      onOpenNotebookStyle,
+      defaultPage,
+      ...between,
+    }),
+    [note?.title, examOn, onTasks, focusOn, tasksDone, between, toolbar, onOpenNotebookStyle, defaultPage],
   );
 }

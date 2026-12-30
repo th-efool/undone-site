@@ -529,6 +529,7 @@ export function normalizeNotebookRecord(data: unknown): NotebookRecord {
   if (raw.description === null) delete raw.description;
   if (raw.color === null) delete raw.color;
   if (raw.icon === null) delete raw.icon;
+  if (raw.noteStyle === null) delete raw.noteStyle;
   return validateNotebookRecord(raw);
 }
 

@@ -32,6 +32,8 @@ export interface BoardColumn {
 export interface KanbanBoardMeta {
   labels?: KanbanLabel[];
   background?: string;
+  grid?: string;
+  cardColorMode?: string;
   automations?: KanbanAutomations;
   dayLimitMinutes?: number;
   customFields?: KanbanCustomField[];

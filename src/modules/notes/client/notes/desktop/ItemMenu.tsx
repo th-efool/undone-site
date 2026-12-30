@@ -10,6 +10,7 @@ import {
   Kanban,
   NotebookPen,
   LayoutGrid,
+  Palette,
   Pencil,
   PenLine,
   RotateCcw,
@@ -169,6 +170,7 @@ export function NotebookMenu({
   actions,
   onCreate,
   onRename,
+  onStyleRules,
   onSettings,
   onTrash,
   onDelete,
@@ -178,6 +180,7 @@ export function NotebookMenu({
   actions: UseNotesResult['actions'];
   onCreate: (kind: CreateKind) => void;
   onRename: () => void;
+  onStyleRules?: () => void;
   /** For a notebook that collects lessons. */
   onSettings?: () => void;
   onTrash: () => void;
@@ -211,6 +214,11 @@ export function NotebookMenu({
       <MenuItem icon={<Pencil size={17} />} onClick={run(onRename)}>
         Name and color
       </MenuItem>
+      {onStyleRules && (
+        <MenuItem icon={<Palette size={17} />} hint="Backgrounds, grids &amp; new note colors" onClick={run(onStyleRules)}>
+          Color &amp; grid rules
+        </MenuItem>
+      )}
       <MenuItem
         icon={star(notebook.favorite)}
         onClick={run(() => actions.patchNotebook(notebook.id, { favorite: !notebook.favorite }))}

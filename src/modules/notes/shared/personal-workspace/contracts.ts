@@ -10,6 +10,25 @@
 
 import { z } from 'zod';
 import { noteCaptureSchema, notebookCaptureSchema, type NoteCapture, type NotebookCapture } from '../capture/contracts';
+import type { NotebookStyleRules } from '@undone/notes-board';
+
+export type { NotebookStyleRules };
+
+export const notebookStyleRulesSchema = z.looseObject({
+  pageMode: z.enum(['variety', 'fixed']).optional(),
+  fixedSurface: z.string().max(40).optional(),
+  surfacePool: z.enum(['light', 'dark', 'all']).optional(),
+  surfacePoolHexes: z.array(z.string().max(40)).optional(),
+  defaultGrid: z.enum(['none', 'dots', 'graph', 'engineering', 'ruled', 'isometric', 'cross']).optional(),
+  defaultGridSize: z.number().int().min(8).max(96).optional(),
+  itemColorMode: z.enum(['smart', 'single', 'by-kind', 'palette']).optional(),
+  toneMood: z.enum(['mixed', 'pastel', 'vivid', 'deep']).optional(),
+  singleHue: z.number().int().min(0).max(4).optional(),
+  singleTone: z.number().int().min(0).max(2).optional(),
+  singleCardHue: z.enum(['teal', 'amber', 'plum', 'blue', 'red', 'grey', 'paper']).optional(),
+  paletteHues: z.array(z.number().int().min(0).max(4)).optional(),
+  paletteCardHues: z.array(z.enum(['teal', 'amber', 'plum', 'blue', 'red', 'grey'])).optional(),
+});
 
 // ============================================================================
 // 1. Workspace Identity & Scope
@@ -63,6 +82,8 @@ export interface NotebookRecord {
   away?: boolean;
   /** The notebook it is inside of. One level. */
   parentId?: string;
+  /** Per-notebook background, grid, and item color / randomness rules. */
+  noteStyle?: NotebookStyleRules;
 }
 
 export const notebookRecordSchema = z.object({
@@ -82,6 +103,7 @@ export const notebookRecordSchema = z.object({
   examOn: z.string().optional(),
   away: z.boolean().optional(),
   parentId: z.string().optional(),
+  noteStyle: notebookStyleRulesSchema.optional(),
 });
 
 // ============================================================================
@@ -276,6 +298,8 @@ export interface KanbanCard {
   history?: KanbanHistoryItem[];
   noteIds?: string[];
   fields?: Record<string, KanbanCustomFieldValue>;
+  /** Optional contrasting card tint hue. */
+  hue?: KanbanHue;
 }
 
 export const kanbanCardSchema = z.looseObject({
@@ -310,6 +334,7 @@ export const kanbanCardSchema = z.looseObject({
   history: z.array(kanbanHistoryItemSchema).optional(),
   noteIds: z.array(z.string()).optional(),
   fields: z.record(z.string(), kanbanCustomFieldValueSchema).optional(),
+  hue: kanbanHueSchema.optional(),
 });
 
 export interface KanbanNoteData {
@@ -317,6 +342,8 @@ export interface KanbanNoteData {
   cards: KanbanCard[];
   labels?: KanbanLabel[];
   background?: string;
+  grid?: string;
+  cardColorMode?: string;
   automations?: KanbanAutomations;
   dayLimitMinutes?: number;
   customFields?: KanbanCustomField[];
@@ -327,6 +354,8 @@ export const kanbanNoteDataSchema = z.looseObject({
   cards: z.array(kanbanCardSchema),
   labels: z.array(kanbanLabelSchema).optional(),
   background: z.string().max(40).optional(),
+  grid: z.string().max(40).optional(),
+  cardColorMode: z.string().max(40).optional(),
   automations: kanbanAutomationsSchema.optional(),
   dayLimitMinutes: z.number().int().min(15).max(1440).optional(),
   customFields: z.array(kanbanCustomFieldSchema).optional(),

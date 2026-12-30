@@ -1053,6 +1053,7 @@ export class LocalWorkspace {
       ...(nb.away && { away: true }),
       ...(nb.parentId && { parentId: nb.parentId }),
       ...(nb.capture && { capture: nb.capture }),
+      ...(nb.noteStyle && { noteStyle: nb.noteStyle }),
     }));
 
     const noteDocuments: NoteDocument[] = notes.map((note) => {

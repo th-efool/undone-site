@@ -14,13 +14,15 @@ import styles from './ShareDialog.module.css';
 interface ShareDialogProps {
   note: NoteDocument;
   userId: string | null;
+  /** When false (e.g. open note/board where Export is right next to Share), omits duplicate text export items. */
+  showTextExports?: boolean;
   /** Shows the result of a choice, after the dialog has closed. */
   onMessage: (message: string) => void;
   onClose: () => void;
 }
 
 /** Every way to get a note to somebody else. A bottom sheet on phones. */
-export function ShareDialog({ note, userId, onMessage, onClose }: ShareDialogProps) {
+export function ShareDialog({ note, userId, showTextExports = true, onMessage, onClose }: ShareDialogProps) {
   const sharing = useNoteSharing(userId);
   const choose = (action: typeof sendNoteCopy) => () => {
     // Started before closing: the share sheet and the clipboard only open from inside the tap.
@@ -37,19 +39,21 @@ export function ShareDialog({ note, userId, onMessage, onClose }: ShareDialogPro
           {userId && !sharing.guest
             ? <Who noteId={note.id} userId={userId} onMessage={onMessage} />
             : <Link className={styles.login} href={creationSignInUrl('/notes')}>Log in to share with others</Link>}
-          <div className={styles.choices}>
-            <button type="button" onClick={choose(sendNoteCopy)}>
-              <FileText size={20} aria-hidden="true" />
-              <span>
-                Send as a text file
-                {note.contentType === 'canvas' && <small>Drawings and pictures are left out.</small>}
-              </span>
-            </button>
-            <button type="button" onClick={choose(copyNoteText)}>
-              <ClipboardCopy size={20} aria-hidden="true" />
-              <span>Copy as text</span>
-            </button>
-          </div>
+          {showTextExports && (
+            <div className={styles.choices}>
+              <button type="button" onClick={choose(sendNoteCopy)}>
+                <FileText size={20} aria-hidden="true" />
+                <span>
+                  Send as a text file
+                  {note.contentType === 'canvas' && <small>Drawings and pictures are left out.</small>}
+                </span>
+              </button>
+              <button type="button" onClick={choose(copyNoteText)}>
+                <ClipboardCopy size={20} aria-hidden="true" />
+                <span>Copy as text</span>
+              </button>
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

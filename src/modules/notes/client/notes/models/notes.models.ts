@@ -1,4 +1,5 @@
 import type { NoteCapture, NotebookCapture } from '../../../shared/capture/contracts';
+import type { NotebookStyleRules } from '../../../shared/personal-workspace/contracts';
 import type { BoardColumn, KanbanBoardMeta } from '../adapters/kanban.adapter';
 
 export type NotesSort =
@@ -49,6 +50,8 @@ export type NotebookEntity = {
   away?: boolean;
   /** The notebook it is inside of. One level: a notebook with others inside is never inside one. */
   parentId?: string;
+  /** Per-notebook background, grid, and item color / randomness rules. */
+  noteStyle?: NotebookStyleRules;
 };
 
 export type NotesStateEntity = {

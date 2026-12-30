@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
 import { DEFAULT_BOARD_COLUMNS } from '../adapters/kanban.adapter';
+import { pickNextNoteBackground } from '@undone/notes-board';
 import type { CanvasDocument } from '../models/canvas.models';
 import type {
   NoteDocument,
@@ -309,6 +310,12 @@ export function useNotes() {
         const targetNbId = notebookId || s.selectedNotebookId;
         if (!targetNbId) return s;
         const isKanban = (options?.contentType || 'canvas') === 'kanban';
+        const notebook = s.notebooks.find((nb) => nb.id === targetNbId);
+        const siblingBgs = s.notes
+          .filter((n) => n.notebookId === targetNbId && !n.archived)
+          .map((n) => n.kanbanBoard?.background);
+        const pickedBg = pickNextNoteBackground(notebook?.noteStyle, siblingBgs);
+        const defaultGrid = notebook?.noteStyle?.defaultGrid;
         const note = {
           id: options?.id ?? id('note'),
           notebookId: targetNbId,
@@ -329,6 +336,10 @@ export function useNotes() {
             ? {
                 kanbanColumns: DEFAULT_BOARD_COLUMNS.map((col) => ({ ...col })),
                 kanbanCards: [],
+                kanbanBoard: {
+                  background: pickedBg,
+                  ...(defaultGrid && defaultGrid !== 'none' ? { grid: defaultGrid } : {}),
+                },
               }
             : {}),
         };

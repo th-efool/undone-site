@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import {
   Archive,
   ChevronRight,
+  Download,
   Files,
   Kanban,
   ListTodo,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { isAway, sortItems } from '../adapters/notes.adapter';
+import { getLocalWorkspace } from '../../personal-workspace/local/facade';
 import type { UseNotesResult } from '../hooks/useNotes';
 import type { NotesList, NotesView } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
@@ -293,11 +295,36 @@ export function Sidebar({
         )}
       </div>
 
-      <button type="button" className={styles.tasks} aria-pressed={tasksOpen} onClick={onToggleTasks}>
-        <ListTodo size={18} />
-        Tasks
-        {openTasks > 0 && <span>{openTasks}</span>}
-      </button>
+      <div className={styles.footerBar}>
+        <button type="button" className={styles.tasks} aria-pressed={tasksOpen} onClick={onToggleTasks}>
+          <ListTodo size={18} />
+          Tasks
+          {openTasks > 0 && <span>{openTasks}</span>}
+        </button>
+        <button
+          type="button"
+          className={styles.backupBtn}
+          title="Download offline workspace backup (.json)"
+          aria-label="Download backup"
+          onClick={async () => {
+            try {
+              const bundle = await getLocalWorkspace(notes.userId || 'local-user').exportRecoveryBundle();
+              const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `undone-notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              notes.setToast('Backup downloaded.');
+            } catch {
+              notes.setToast('Could not create backup.');
+            }
+          }}
+        >
+          <Download size={16} />
+        </button>
+      </div>
     </nav>
   );
 }
