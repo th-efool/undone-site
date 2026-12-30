@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { Play, PlayFallback } from '@/src/modules/cohort/client/play';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { serializeJsonLd } from '@/src/shared/lib/jsonLd';
 
 export const metadata: Metadata = {
   title: 'Play',
@@ -32,7 +33,7 @@ export default function PlayPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Suspense fallback={<PlayFallback />}>
         <Play />

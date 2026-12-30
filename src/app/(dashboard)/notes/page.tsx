@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { Notes } from '@/src/modules/notes/client/notes';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { serializeJsonLd } from '@/src/shared/lib/jsonLd';
 
 export const metadata: Metadata = {
   title: 'Notes',
@@ -32,7 +33,7 @@ export default function NotesPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Suspense fallback={<Notes />}>
         <Notes />

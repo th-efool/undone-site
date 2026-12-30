@@ -15,6 +15,7 @@ import {
   getUserInstallationRepos,
   getInstallationToken,
   getUserAppInstallations,
+  GITHUB_APP_HTML_HEADERS,
 } from './config';
 import type { GitHubAppCredentials, GitHubAppInstallation, GitHubUserIdentity } from './config';
 
@@ -60,7 +61,7 @@ export async function finishGitHubAppConnection(
       installationId: installation.id,
       isPrivate: repo.isPrivate,
     }),
-    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    { status: 200, headers: GITHUB_APP_HTML_HEADERS },
   );
   clearAppFlowCookie(response, stateNonce);
   await setVaultCookie(response, userId, {
@@ -76,7 +77,7 @@ export async function finishGitHubAppConnection(
   return response;
 }
 
-const page = (html: string, status = 200) => new NextResponse(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+const page = (html: string, status = 200) => new NextResponse(html, { status, headers: GITHUB_APP_HTML_HEADERS });
 type SignedIn = AppFlowState & Required<Pick<AppFlowState, 'githubAccessToken' | 'githubUser'>>;
 export const isSignedIn = (state: AppFlowState): state is SignedIn => Boolean(state.githubAccessToken && state.githubUser);
 

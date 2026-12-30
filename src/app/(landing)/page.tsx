@@ -13,6 +13,7 @@ import {
 import { FAQ_ITEMS } from '@/src/modules/landing/shared/faq';
 import styles from './page.module.css';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { serializeJsonLd } from '@/src/shared/lib/jsonLd';
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.undone.one';
 
@@ -131,7 +132,7 @@ export default function LandingPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <main id="main-content" className={styles.page}>
         <Pace />

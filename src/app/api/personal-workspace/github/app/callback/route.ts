@@ -5,6 +5,7 @@ import {
   getAppOAuthRedirectUri,
   getGitHubAppCredentials,
   getGitHubUserIdentity,
+  GITHUB_APP_HTML_HEADERS,
   renderAppErrorHtml,
 } from '../config';
 import { askWhichRepo, clearAppFlowCookie, handleResumeInstallation, isSignedIn, readAppFlowState } from '../flow';
@@ -13,7 +14,7 @@ import { GET as oauthCallback } from '../oauth/callback/route';
 function errorResponse(error: string, description: string, stateNonce?: string | null): NextResponse {
   const response = new NextResponse(renderAppErrorHtml(error, description), {
     status: 400,
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    headers: GITHUB_APP_HTML_HEADERS,
   });
   clearAppFlowCookie(response, stateNonce);
   return response;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { LandingClient } from '@/src/app/_archived_pages/landing/page.client';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { serializeJsonLd } from '@/src/shared/lib/jsonLd';
 
 export const metadata: Metadata = {
   title: 'Microlearning App — Learn Anything in 5 Minutes a Day',
@@ -43,7 +44,7 @@ export default function MicrolearningFeature() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       {/* We reuse the main landing page UI, which dynamically introduces the features */}
       <LandingClient />

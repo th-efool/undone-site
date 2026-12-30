@@ -22,7 +22,13 @@ export function SliderProgressEngine() {
           if (!labelsContainer || !labelsContainer.classList.contains('agy-slider-labels')) {
             const div = document.createElement('div');
             div.className = 'agy-slider-labels';
-            div.innerHTML = `<span class="agy-slider-label-min">${min}</span><span class="agy-slider-label-max">${max}</span>`;
+            const minSpan = document.createElement('span');
+            minSpan.className = 'agy-slider-label-min';
+            minSpan.textContent = String(min);
+            const maxSpan = document.createElement('span');
+            maxSpan.className = 'agy-slider-label-max';
+            maxSpan.textContent = String(max);
+            div.append(minSpan, maxSpan);
             parent.insertBefore(div, slider.nextSibling);
           }
         }

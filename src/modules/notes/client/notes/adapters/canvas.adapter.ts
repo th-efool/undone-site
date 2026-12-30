@@ -167,9 +167,8 @@ export const canvasAdapter = {
     if (typeof window === 'undefined') {
       return html.replace(/<[^>]*>?/gm, '');
     }
-    const tmp = document.createElement('DIV');
-    tmp.innerHTML = html;
-    return tmp.textContent || tmp.innerText || '';
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return doc.body.textContent ?? '';
   },
 
   migrateHtmlToCanvas(html: string): CanvasSceneData {
