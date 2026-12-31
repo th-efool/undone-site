@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { resolveMetadataBase } from '@/src/shared/lib/metadataBase';
 import { Caveat, Dancing_Script, Geist, Geist_Mono, Manrope, Lora, Playfair_Display } from 'next/font/google';
 import { CapacitorBridge } from '@/src/client/components/global/CapacitorBridge/CapacitorBridge';
+import { ServiceWorkerRegistrar } from '@/src/client/components/global/ServiceWorkerRegistrar/ServiceWorkerRegistrar';
 import { ReactQueryProvider } from '@/src/client/providers/ReactQueryProvider';
 import { SessionProvider } from 'next-auth/react';
 import { DevLoggerInit } from '@/src/client/providers/DevLoggerInit';
@@ -196,6 +197,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
             Skip to main content
           </a>
           <CapacitorBridge />
+          <ServiceWorkerRegistrar />
           <ReactQueryProvider>{children}</ReactQueryProvider>
           </ToastProvider>
         </SessionProvider>

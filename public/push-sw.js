@@ -1,5 +1,109 @@
-// Only for push. The push itself is empty; what to say is asked from the site, with the reader's own sign-in.
+// Push notifications + app-shell static asset caching.
+// API routes and HTML navigations are never cached here.
 const HOME = '/social';
+const STATIC_CACHE = 'undone-static-v1';
+const MEDIA_CACHE = 'undone-media-v1';
+const MAX_MEDIA_ENTRIES = 120;
+
+const isImmutableStaticPath = (pathname) =>
+  pathname.startsWith('/_next/static/') ||
+  pathname.startsWith('/logos/') ||
+  pathname.startsWith('/icons/') ||
+  pathname === '/pdf.worker.min.mjs';
+
+const isMediaPath = (pathname) => pathname.startsWith('/images/');
+
+const isCacheableResponse = (response) =>
+  Boolean(response && response.ok && response.status === 200 && response.type === 'basic');
+
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length <= maxEntries) return;
+  const overflow = keys.length - maxEntries;
+  for (let i = 0; i < overflow; i += 1) {
+    await cache.delete(keys[i]);
+  }
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (isCacheableResponse(response)) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
+async function staleWhileRevalidate(request, cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  const networkPromise = fetch(request)
+    .then(async (response) => {
+      if (isCacheableResponse(response)) {
+        await cache.put(request, response.clone());
+        await trimCache(cacheName, maxEntries);
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) return cached;
+  const fresh = await networkPromise;
+  return fresh || Response.error();
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter(
+            (name) =>
+              (name.startsWith('undone-static-') || name.startsWith('undone-media-')) &&
+              name !== STATIC_CACHE &&
+              name !== MEDIA_CACHE,
+          )
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET' || request.mode === 'navigate') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const { pathname } = url;
+  if (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/_next/data/') ||
+    pathname.startsWith('/_next/image')
+  ) {
+    return;
+  }
+
+  if (isImmutableStaticPath(pathname)) {
+    event.respondWith(cacheFirst(request, STATIC_CACHE));
+    return;
+  }
+
+  if (isMediaPath(pathname)) {
+    event.respondWith(staleWhileRevalidate(request, MEDIA_CACHE, MAX_MEDIA_ENTRIES));
+  }
+});
+
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const pulse = await fetch('/api/social/pulse', { credentials: 'include' }).then((response) => response.json()).catch(() => null);
@@ -9,6 +113,7 @@ self.addEventListener('push', (event) => {
     });
   })());
 });
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
