@@ -21,12 +21,12 @@ function useSafeSession() {
 
 export function ReactQueryProvider({ children }: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
-  const { data: session } = useSafeSession();
+  const { data: session, status } = useSafeSession();
   const scopeKey = session?.user?.id ? `user:${session.user.id}` : 'anon';
   const prevScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === 'test') return;
+    if (process.env.NODE_ENV === 'test' || status === 'loading') return;
 
     if (prevScopeRef.current && prevScopeRef.current !== scopeKey) {
       queryClient.clear();
@@ -36,9 +36,14 @@ export function ReactQueryProvider({ children }: { children: React.ReactNode }) 
     }
     prevScopeRef.current = scopeKey;
 
-    void restoreQueryCache(queryClient, scopeKey);
-    return attachQueryCachePersistence(queryClient, scopeKey);
-  }, [queryClient, scopeKey]);
+    let cancelled = false;
+    void restoreQueryCache(queryClient, scopeKey, undefined, undefined, () => !cancelled);
+    const detach = attachQueryCachePersistence(queryClient, scopeKey);
+    return () => {
+      cancelled = true;
+      detach();
+    };
+  }, [queryClient, scopeKey, status]);
 
   return (
     <QueryClientProvider client={queryClient}>

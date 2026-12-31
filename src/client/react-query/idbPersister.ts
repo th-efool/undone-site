@@ -126,6 +126,7 @@ export async function restoreQueryCache(
   scopeKey: string,
   maxAgeMs = DEFAULT_MAX_AGE_MS,
   store: SnapshotStore = idbStore,
+  shouldApply?: () => boolean,
 ): Promise<boolean> {
   const snapshot = await store.get(scopeKey);
   if (!snapshot) return false;
@@ -138,6 +139,7 @@ export async function restoreQueryCache(
     return false;
   }
   if (!snapshot.state) return false;
+  if (shouldApply && !shouldApply()) return false;
 
   hydrate(queryClient, snapshot.state);
   return true;

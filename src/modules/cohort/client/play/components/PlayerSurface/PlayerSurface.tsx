@@ -50,6 +50,7 @@ export function PlayerSurface({
 
     // Native HLS (Safari, iOS WebKit)
     if (typeof video.canPlayType === 'function' && video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl;
       return;
     }
 
@@ -103,7 +104,7 @@ export function PlayerSurface({
             }
           }
         });
-      });
+      }).catch(() => undefined);
 
       return () => {
         cancelled = true;
@@ -178,7 +179,7 @@ export function PlayerSurface({
       <div className={styles.surface}>
         <video
           ref={handleVideoRef}
-          src={mediaSource.videoUrl}
+          src={mediaSource.isHls ? undefined : mediaSource.videoUrl}
           playsInline
           className={styles.nativeVideo}
           onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}

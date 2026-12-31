@@ -10,48 +10,84 @@ const isImmutableStaticPath = (pathname) =>
   pathname.startsWith('/_next/static/') ||
   pathname.startsWith('/logos/') ||
   pathname.startsWith('/icons/') ||
-  pathname === '/pdf.worker.min.mjs';
+  CORE_PRECACHE_URLS.includes(pathname);
 
-const isMediaPath = (pathname) => pathname.startsWith('/images/');
+const isMediaPath = (pathname) =>
+  pathname.startsWith('/images/') || pathname === '/pdf.worker.min.mjs';
 
 const isCacheableResponse = (response) =>
   Boolean(response && response.ok && response.status === 200 && response.type === 'basic');
 
 async function trimCache(cacheName, maxEntries) {
-  const cache = await caches.open(cacheName);
-  const keys = await cache.keys();
-  if (keys.length <= maxEntries) return;
-  const overflow = keys.length - maxEntries;
-  for (let i = 0; i < overflow; i += 1) {
-    await cache.delete(keys[i]);
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const overflow = keys.length - maxEntries;
+    for (let i = 0; i < overflow; i += 1) {
+      await cache.delete(keys[i]);
+    }
+  } catch {
+    // Ignore Cache Storage quota/access errors.
   }
 }
 
 async function cacheFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (isCacheableResponse(response)) {
-    await cache.put(request, response.clone());
+  let cache = null;
+  try {
+    cache = await caches.open(cacheName);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  } catch {
+    cache = null;
+  }
+
+  let response;
+  try {
+    response = await fetch(request);
+  } catch {
+    return Response.error();
+  }
+
+  if (cache && isCacheableResponse(response)) {
+    try {
+      await cache.put(request, response.clone());
+    } catch {
+      // Never fail a valid 200 OK network response because storage is full.
+    }
   }
   return response;
 }
 
-async function staleWhileRevalidate(request, cacheName, maxEntries) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
+async function staleWhileRevalidate(event, request, cacheName, maxEntries) {
+  let cache = null;
+  let cached = null;
+  try {
+    cache = await caches.open(cacheName);
+    cached = await cache.match(request);
+  } catch {
+    cache = null;
+    cached = null;
+  }
+
   const networkPromise = fetch(request)
     .then(async (response) => {
-      if (isCacheableResponse(response)) {
-        await cache.put(request, response.clone());
-        await trimCache(cacheName, maxEntries);
+      if (cache && isCacheableResponse(response)) {
+        try {
+          await cache.put(request, response.clone());
+          await trimCache(cacheName, maxEntries);
+        } catch {
+          // Ignore storage quota errors after receiving a valid response.
+        }
       }
       return response;
     })
     .catch(() => null);
 
-  if (cached) return cached;
+  if (cached) {
+    event.waitUntil(networkPromise);
+    return cached;
+  }
   const fresh = await networkPromise;
   return fresh || Response.error();
 }
@@ -146,7 +182,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isMediaPath(pathname)) {
-    event.respondWith(staleWhileRevalidate(request, MEDIA_CACHE, MAX_MEDIA_ENTRIES));
+    event.respondWith(staleWhileRevalidate(event, request, MEDIA_CACHE, MAX_MEDIA_ENTRIES));
   }
 });
 

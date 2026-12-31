@@ -1,4 +1,5 @@
 import { apiUrl } from '@/src/shared/api/apiUrl';
+import { clearPersistedQueryCache } from '@/src/client/react-query/idbPersister';
 import { homeStorageAdapter } from './homeStorageAdapter';
 
 /** What the site keeps in this browser without a name on it, though it is one person's. */
@@ -71,5 +72,13 @@ export async function leave(userId?: string | null): Promise<void> {
     localStorage.removeItem(WHO);
   } catch { /* As above. */ }
   // Logging out never waits long for this.
-  if (userId) await Promise.race([stopPush(userId).catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
+  if (userId) {
+    await Promise.race([
+      Promise.all([
+        stopPush(userId).catch(() => undefined),
+        clearPersistedQueryCache(`user:${userId}`).catch(() => undefined),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
 }
