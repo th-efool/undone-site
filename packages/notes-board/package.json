@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": ["*.css"],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,6 +27,11 @@
       "types": "./dist/feel.d.ts",
       "import": "./dist/feel.js",
       "default": "./dist/feel.js"
+    },
+    "./surfaces": {
+      "types": "./dist/surfaces.d.ts",
+      "import": "./dist/surfaces.js",
+      "default": "./dist/surfaces.js"
     },
     "./index.css": "./dist/index.css"
   },

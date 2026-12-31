@@ -4,6 +4,7 @@ import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { userRepo } from '@/src/server/infrastructure/db/postgres/repositories/user.repo';
+import { jsonWithEtag } from '@/src/server/infrastructure/http/etag';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ function mayBePicture(image: string): boolean {
  * GET /api/user/profile
  * Returns current authenticated user's profile details including username
  */
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const user = await getUser();
     if (!user?.id) {
@@ -45,8 +46,8 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    return NextResponse.json(dbUser, {
-      headers: { 'Cache-Control': 'private, no-cache' },
+    return jsonWithEtag(request, dbUser, {
+      cacheControl: 'private, max-age=60, must-revalidate',
     });
   } catch (error) {
     console.error('Failed to get user profile:', error);

@@ -13,9 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.
-- 2026-12-29: Notes: Markdown formats while typing at any speed, after soft breaks and in lists, with three heading levels and code blocks; red and amber tiles and faded words made readable.
-- 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
 - 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
 - 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.
 - 2026-12-29: Notes: double-press inside the edge of a joined note to unstick it and drag it away; shorter notes widen where they are stuck on; widths click into line; Esc puts a drag back.
@@ -44,3 +41,6 @@
 - 2026-12-31: Unified site-wide menus, right-click menus, popovers, dialogs, and sheets on adaptive `--ud-surface-*` tokens (`surfaces.css`, `PaperMenu`, `PaperSheet`, `Popover`, `/notes` + `packages/notes-board`, `UpgradePromptModal`, `Studyroom Sheet`, `PlayDock`, `ReadingMode`, `ShortcutsDialog`).
 - 2026-12-31: Security hardening: fixed GitHub App reflected XSS & scoped tokens, hardened worker/Centrifugo/seed/DB guards, atomic rate limits, YouTube/link-preview/AI budget fixes, security headers + report-only CSP, AI bot blocks in `robots.ts`, and CSRF `Origin` checks.
 - 2026-12-31: `/studyroom` lobby UX upgrade (`studyroom-ux-upgrade`): rhythm filter pills, timeline look-ahead buttons + peek pill + haptic ticks, phone thumb-reach bottom CTA + visible round rhythm + swipe hints, `/` search + clear filters, skeleton cards, and `tablist` arrow navigation.
+- 2026-12-31: Perf Phase 1: added `@undone/notes-board/surfaces` subpath, scoped `MotionProvider`/`RealtimeProvider`, lazy-loaded `hls.js`, paused hidden collab polling, dropped eager mobile prefetches, bypassed `/_next/image` on local studyroom WebPs, pruned dead `public/` media, and moved `feed-req` throttle in-memory.
+- 2026-12-31: Perf Phase 2: added user-scoped IndexedDB React Query persistence (`idbPersister.ts`), shared SHA-256 weak ETag 304 support (`jsonWithEtag`) on `/api/explore`, `/api/user/profile`, `/api/social/pulse`, `/api/studyroom/open`, and SW static/image caching in `push-sw.js` with idle registration.
+- 2026-12-31: Perf Phase 3: upgraded `site.webmanifest` (`/home` + shortcuts), added SW core icon precaching + `WARM_ASSETS` + root icon immutable headers, cached cohort creator lookups in `/api/cohort/[id]/viewer`, added ETag 304 on user configs & social feed, and lazy-loaded `NotesDesktop` dialogs.

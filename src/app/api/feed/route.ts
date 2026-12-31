@@ -3,7 +3,7 @@ import { generateFeed } from '@/src/modules/feed-home/shared/feed/feedEngine';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
-import { addressOf, countTry } from '@/src/server/infrastructure/rateLimit';
+import { addressOf, countTryMemory } from '@/src/server/infrastructure/rateLimit';
 import type { ChannelId } from '@/src/modules/cohort-builder/shared/curriculum/pedagogicalVector.types';
 import { ChunkProgressService } from '@/src/modules/cohort/server/progress/chunkProgress.service';
 import type { ChunkProgress, CohortLearnerState } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
@@ -58,7 +58,7 @@ async function handleFeedExecution(
     const isPersonal = Boolean(userId && !isSharedGuestAccount(session?.user));
     const ent = await resolveEntitlementsForUserId(isPersonal ? userId : null);
     const rateKey = isPersonal ? userId! : (request ? addressOf(request) : null);
-    if (rateKey && !(await countTry('feed-req', rateKey, ent.limits.feedRequestsPerHour, 60))) {
+    if (rateKey && !countTryMemory('feed-req', rateKey, ent.limits.feedRequestsPerHour, 60)) {
       return NextResponse.json({ error: 'Too many feed requests. Slow down for a bit.' }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
     }
 

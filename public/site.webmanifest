@@ -2,11 +2,19 @@
   "name": "Undone — For a more curious you",
   "short_name": "Undone",
   "description": "Finish the books, videos and articles you never got back to, a few minutes at a time. Press play, and it’s just what you needed. On your own or with friends.",
-  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/home",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#FAF7F2",
   "theme_color": "#FAF7F2",
+  "shortcuts": [
+    { "name": "Play", "short_name": "Play", "url": "/play" },
+    { "name": "Notes", "short_name": "Notes", "url": "/notes" },
+    { "name": "Study Rooms", "short_name": "Rooms", "url": "/studyroom" },
+    { "name": "Explore", "short_name": "Explore", "url": "/explore" }
+  ],
   "icons": [
     {
       "src": "/favicon-16x16.png",

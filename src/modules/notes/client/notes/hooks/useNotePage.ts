@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { pickNextNoteBackground, type CanvasSceneData, type FindablePage, type PageLink } from '@undone/notes-board/canvas';
+import type { CanvasSceneData, FindablePage, PageLink } from '@undone/notes-board/canvas';
+import { pickNextNoteBackground } from '@undone/notes-board/surfaces';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import type { NoteDocument } from '../models/notes.models';

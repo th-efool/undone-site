@@ -147,7 +147,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
       >
         {/* The name is written straight onto the room it belongs to. */}
         <label className={styles.preview} {...swipe}>
-          <span ref={picture} className={styles.picture} data-slide>{scene.image && <Image key={scene.id} src={scene.image} alt="" fill sizes="480px" />}</span>
+          <span ref={picture} className={styles.picture} data-slide>{scene.image && <Image key={scene.id} src={scene.image} alt="" fill unoptimized sizes="480px" />}</span>
           <span className={ui.srOnly}>Room name</span>
           <input
             type="text"
@@ -173,7 +173,7 @@ export function CreateRoomModal({ onClose, onRoomCreated }: CreateRoomModalProps
               onClick={() => setSceneId(bg.id)}
               disabled={isSubmitting}
             >
-              <Image src={bg.image!} alt="" fill sizes="96px" style={{ objectPosition: bg.focalNarrow }} />
+              <Image src={bg.image!} alt="" fill unoptimized sizes="96px" style={{ objectPosition: bg.focalNarrow }} />
             </button>
           ))}
         </div>

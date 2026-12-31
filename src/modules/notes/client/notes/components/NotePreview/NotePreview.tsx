@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import { parseCanvasDoc } from '@undone/canvas/core';
 import { docToThumbnailSvg } from '@undone/canvas/blocks';
-import { surfaceTokens } from '@undone/notes-board';
+import { surfaceTokens } from '@undone/notes-board/surfaces';
 import type { NoteDocument } from '../../models/notes.models';
 import styles from './NotePreview.module.css';
 

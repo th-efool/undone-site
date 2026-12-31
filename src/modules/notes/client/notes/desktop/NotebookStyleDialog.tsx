@@ -13,7 +13,7 @@ import {
   type PageSurfaceMode,
   type SurfacePool,
   type ToneMood,
-} from '@undone/notes-board';
+} from '@undone/notes-board/surfaces';
 import styles from './ui.module.css';
 
 const TILE_HUE_SWATCHES = [

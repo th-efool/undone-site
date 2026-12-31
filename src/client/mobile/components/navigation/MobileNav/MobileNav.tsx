@@ -91,7 +91,7 @@ export function MobileNav() {
 
           if (item.href === '/play') {
             return (
-              <Link key={item.href} href={item.href} prefetch={true} className={styles.playItem} aria-label={item.label}>
+              <Link key={item.href} href={item.href} className={styles.playItem} aria-label={item.label}>
                 <Icon size={18} fill="currentColor" aria-hidden="true" />
               </Link>
             );
@@ -101,7 +101,6 @@ export function MobileNav() {
             <Link
               key={item.href}
               href={item.href}
-              prefetch={true}
               className={clsx(styles.navItem, isActive && styles.active)}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}

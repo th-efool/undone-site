@@ -19,6 +19,35 @@ export async function countTry(scope: string, who: string, limit: number, minute
   }
 }
 
+const MAX_MEMORY_BUCKETS = 5000;
+const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
+
+/**
+ * In-memory fixed-window limiter for high-frequency read/telemetry endpoints
+ * so hot reads do not execute a Postgres write on every request.
+ */
+export function countTryMemory(scope: string, who: string, limit: number, minutes = 60): boolean {
+  const now = Date.now();
+  if (memoryBuckets.size > MAX_MEMORY_BUCKETS) {
+    for (const [k, v] of memoryBuckets) {
+      if (v.expiresAt <= now) memoryBuckets.delete(k);
+    }
+    if (memoryBuckets.size > MAX_MEMORY_BUCKETS) {
+      memoryBuckets.clear();
+    }
+  }
+
+  const key = `${scope}:${createHash('sha256').update(who).digest('hex').slice(0, 32)}`;
+  const windowMs = Math.max(1, minutes) * 60_000;
+  const existing = memoryBuckets.get(key);
+  if (!existing || existing.expiresAt <= now) {
+    memoryBuckets.set(key, { count: 1, expiresAt: now + windowMs });
+    return 1 <= limit;
+  }
+  existing.count += 1;
+  return existing.count <= limit;
+}
+
 /** Prefer platform-set IP headers (`x-vercel-forwarded-for`, `x-real-ip`) before `x-forwarded-for`. */
 export const addressOf = (request: Request): string | null => {
   const candidates = [

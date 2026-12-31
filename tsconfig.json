@@ -30,7 +30,8 @@
       "@undone/notes-board": ["./packages/notes-board/dist/index"],
       "@undone/notes-board/canvas": ["./packages/notes-board/dist/canvas"],
       "@undone/notes-board/kanban": ["./packages/notes-board/dist/kanban"],
-      "@undone/notes-board/feel": ["./packages/notes-board/dist/feel"]
+      "@undone/notes-board/feel": ["./packages/notes-board/dist/feel"],
+      "@undone/notes-board/surfaces": ["./packages/notes-board/dist/surfaces"]
     }
   },
   "include": [

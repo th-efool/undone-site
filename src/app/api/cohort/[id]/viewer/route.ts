@@ -10,6 +10,38 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+const CREATOR_CACHE_TTL_MS = 5 * 60_000;
+const MAX_CREATOR_CACHE = 2000;
+const cohortCreatorCache = new Map<string, { creatorId: string; expiresAt: number }>();
+
+async function getCohortCreatorId(cohortId: string): Promise<string | null> {
+  const useCache = process.env.NODE_ENV !== 'test';
+  const now = Date.now();
+  if (useCache) {
+    const cached = cohortCreatorCache.get(cohortId);
+    if (cached && cached.expiresAt > now) {
+      return cached.creatorId;
+    }
+  }
+
+  const cohort = await prisma.cohort.findUnique({
+    where: { id: cohortId },
+    select: { creatorId: true },
+  });
+  if (!cohort) return null;
+
+  if (useCache) {
+    if (cohortCreatorCache.size >= MAX_CREATOR_CACHE) {
+      cohortCreatorCache.clear();
+    }
+    cohortCreatorCache.set(cohortId, {
+      creatorId: cohort.creatorId,
+      expiresAt: now + CREATOR_CACHE_TTL_MS,
+    });
+  }
+  return cohort.creatorId;
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -25,17 +57,14 @@ export async function GET(
       return NextResponse.json({ enrolled: false, isCreator: false }, { headers });
     }
 
-    const cohort = await prisma.cohort.findUnique({
-      where: { id: cohortId },
-      select: { creatorId: true },
-    });
+    const creatorId = await getCohortCreatorId(cohortId);
 
-    if (!cohort) {
+    if (creatorId === null) {
       return NextResponse.json({ enrolled: false, isCreator: false }, { status: 404, headers });
     }
 
     const inside = () => insideCohort(userId, cohortId, isSharedGuestAccount(session.user));
-    const isCreator = cohort.creatorId === userId;
+    const isCreator = creatorId === userId;
     if (isCreator) {
       setCachedCohortMember(cohortId, userId, { isMember: true, role: 'CREATOR' });
       return NextResponse.json({ enrolled: true, role: 'CREATOR', isCreator: true, inside: await inside() }, { headers });

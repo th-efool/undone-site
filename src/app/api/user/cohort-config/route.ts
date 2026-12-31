@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { jsonWithEtag } from '@/src/server/infrastructure/http/etag';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import { invalidateHomeServerCache } from '@/src/server/infrastructure/cache/homeServerCache';
@@ -19,7 +20,7 @@ import {
   executeCohortStateChange,
 } from '@/src/modules/feed-home/server/home/cohortOrder.service';
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const session = await auth();
     const userId = session?.user?.id;
@@ -53,7 +54,9 @@ export async function GET() {
       updatedAt: c.updatedAt,
     }));
 
-    return NextResponse.json(formattedConfigs);
+    return jsonWithEtag(request, formattedConfigs, {
+      cacheControl: 'private, max-age=60, must-revalidate',
+    });
   } catch (error: unknown) {
     console.error('[API User Cohort Config GET Error]:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

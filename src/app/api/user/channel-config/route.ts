@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
+import { jsonWithEtag } from '@/src/server/infrastructure/http/etag';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
 import {
@@ -12,7 +13,7 @@ import {
   validatePrefEntry,
 } from '@/src/modules/feed-home/shared/feed/channelPreferences';
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const session = await auth();
     const userId = session?.user?.id;
@@ -48,10 +49,14 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
-      activeChannel: (config?.activeChannel as ChannelId) || 'default',
-      prefs: prefsObj,
-    });
+    return jsonWithEtag(
+      request,
+      {
+        activeChannel: (config?.activeChannel as ChannelId) || 'default',
+        prefs: prefsObj,
+      },
+      { cacheControl: 'private, max-age=60, must-revalidate' },
+    );
   } catch (error: unknown) {
     console.error('[API User Channel Config GET Error]:', error);
     return NextResponse.json({ error: 'Failed to retrieve channel configuration' }, { status: 500 });

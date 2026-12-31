@@ -92,6 +92,13 @@ await esbuild.build({
   outfile: 'dist/feel.js',
 });
 
+// Pure surface palette, grid options, and notebook style rules (no canvas/kanban/katex)
+await esbuild.build({
+  ...commonOptions,
+  entryPoints: ['src/surfaces.ts'],
+  outfile: 'dist/surfaces.js',
+});
+
 // 3. Output dist/index.js re-exporting both for backwards compatibility
 fs.writeFileSync('dist/index.js', `export * from './canvas.js';\nexport * from './kanban.js';\n`, 'utf8');
 

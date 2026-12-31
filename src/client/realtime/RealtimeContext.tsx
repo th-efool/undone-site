@@ -90,10 +90,13 @@ export function RealtimeProvider({
       return;
     }
 
-    const endpoint =
-      wsEndpoint ||
-      process.env.NEXT_PUBLIC_CENTRIFUGO_WS_URL ||
-      'ws://localhost:8000/connection/websocket';
+    const resolvedEndpoint = wsEndpoint || process.env.NEXT_PUBLIC_CENTRIFUGO_WS_URL;
+    if (!resolvedEndpoint && process.env.NODE_ENV === 'production') {
+      setStatus('disconnected');
+      return;
+    }
+
+    const endpoint = resolvedEndpoint || 'ws://localhost:8000/connection/websocket';
 
     setStatus('connecting');
 
