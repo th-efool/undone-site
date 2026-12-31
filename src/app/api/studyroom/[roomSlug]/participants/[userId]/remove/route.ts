@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { sprintService } from '@/src/modules/studyroom/server/studyroom/sprint.service';
 import { roomGovernanceService } from '@/src/modules/studyroom/server/studyroom/room-governance.service';
@@ -11,6 +12,9 @@ export async function POST(
   { params }: { params: Promise<{ roomSlug: string; userId: string }> }
 ) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized', code: 'ROOM_UNAUTHORIZED' }, { status: 401 });

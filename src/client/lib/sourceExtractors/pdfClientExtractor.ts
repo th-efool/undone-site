@@ -23,7 +23,7 @@ export async function extractPdfClient(
   }
 
   const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });
+  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer), isEvalSupported: false });
   const pdf = await loadingTask.promise.catch((error: unknown) => {
     const name = error instanceof Error ? error.name : '';
     throw new Error(

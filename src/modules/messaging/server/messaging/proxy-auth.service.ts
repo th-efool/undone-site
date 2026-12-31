@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { safeSecretEqual } from '@/src/server/infrastructure/auth/safeEqual';
 
 export interface ProxyAuthDecision {
   allowed: boolean;
@@ -20,16 +21,18 @@ const DEFAULT_DEV_STATIC_KEY = 'replace_with_random_proxy_callback_static_key';
 const SUBSCRIPTION_EXPIRY_SECONDS = 120; // 2 minutes window for sub-refresh
 
 export function verifyProxyStaticKey(receivedHeaderValue: string | null | undefined): boolean {
-  const expectedKey = process.env.CENTRIFUGO_PROXY_STATIC_KEY || DEFAULT_DEV_STATIC_KEY;
-  if (process.env.NODE_ENV === 'production' && !process.env.CENTRIFUGO_PROXY_STATIC_KEY) {
+  const configuredKey = process.env.CENTRIFUGO_PROXY_STATIC_KEY;
+  const isStrictEnv = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'preview';
+  if (isStrictEnv && !configuredKey) {
     throw new Error('CENTRIFUGO_PROXY_STATIC_KEY is required in production');
   }
 
+  const expectedKey = configuredKey || DEFAULT_DEV_STATIC_KEY;
   if (!receivedHeaderValue || typeof receivedHeaderValue !== 'string') {
     return false;
   }
 
-  return receivedHeaderValue.trim() === expectedKey.trim();
+  return safeSecretEqual(receivedHeaderValue.trim(), expectedKey.trim());
 }
 
 export function parseChannelString(channel: string): ChannelParseResult | null {
@@ -321,8 +324,8 @@ export const proxyAuthService = {
       }
 
       case 'signal': {
-        // Signals mirror underlying access permissions
-        return { allowed: true, expireAt };
+        // Fail closed until explicit entity/participant authorization is implemented for signal channels.
+        return { allowed: false, code: 103, message: 'Unauthorized signal channel' };
       }
 
       default:

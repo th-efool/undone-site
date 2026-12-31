@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { messagingMetricsService } from '@/src/modules/messaging/server/messaging/metrics.service';
 import { verifyProxyStaticKey, CENTRIFUGO_PROXY_KEY_HEADER } from '@/src/modules/messaging/server/messaging/proxy-auth.service';
+import { safeSecretEqual } from '@/src/server/infrastructure/auth/safeEqual';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +9,7 @@ function isAuthorizedInternal(req: NextRequest): boolean {
   const customSecret = req.headers.get('x-internal-secret');
   const expectedSecret = process.env.INTERNAL_API_KEY || process.env.CENTRIFUGO_HTTP_API_KEY;
 
-  if (expectedSecret && customSecret === expectedSecret) {
+  if (expectedSecret && safeSecretEqual(customSecret, expectedSecret)) {
     return true;
   }
 

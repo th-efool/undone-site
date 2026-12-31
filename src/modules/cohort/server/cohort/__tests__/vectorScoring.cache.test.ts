@@ -135,10 +135,11 @@ describe('VectorScoringService AI Content Cache Hook', () => {
     expect(mockGetGenerativeModel).toHaveBeenCalledWith(
       expect.objectContaining({
         model: DEFAULT_COHORT_MODEL,
-        generationConfig: {
+        generationConfig: expect.objectContaining({
           responseMimeType: 'application/json',
           temperature: 0.1,
-        },
+          maxOutputTokens: 1024,
+        }),
       })
     );
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);

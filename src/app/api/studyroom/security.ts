@@ -44,8 +44,8 @@ export function validateMutationOrigin(request: Request): { valid: boolean; erro
   }
 
   if (origin !== requestOrigin) {
-    // Check if both are localhost in dev/test environment
-    if (LOCAL_ORIGIN.test(origin) && LOCAL_ORIGIN.test(requestOrigin)) {
+    // Allow *.localhost / 127.0.0.1 cross-port testing only outside production.
+    if (process.env.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin) && LOCAL_ORIGIN.test(requestOrigin)) {
       return { valid: true };
     }
 

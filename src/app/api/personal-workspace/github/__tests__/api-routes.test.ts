@@ -867,7 +867,7 @@ describe('Personal Workspace GitHub API Routes', () => {
       ]);
       const missingAssetResponse = await getPull(reqGet);
       expect(missingAssetResponse.status).toBe(500);
-      expect((await missingAssetResponse.json()).error).toContain('Manifest asset is missing or changed');
+      expect((await missingAssetResponse.json()).error).toContain('Failed to pull from GitHub');
     });
 
     it('generates meaningful descriptive commit messages from outbox mutations and coalesces create+update', () => {

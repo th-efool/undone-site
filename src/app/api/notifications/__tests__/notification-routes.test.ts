@@ -109,7 +109,7 @@ describe('Phase 9 Notification API Routes', () => {
       const req = new NextRequest('http://localhost/api/notifications/push/subscribe', {
         method: 'POST',
         body: JSON.stringify({
-          endpoint: 'https://push.example.com',
+          endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub',
           p256dh: 'p256',
           auth: 'auth',
         }),

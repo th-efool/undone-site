@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/src/server/infrastructure/auth/getUser';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
+import { isPushEndpoint } from '@/src/server/infrastructure/push/webPush';
 import { notificationService } from '@/src/modules/messaging/server/notifications/notification.service';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -19,8 +24,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const { endpoint, p256dh, auth, userAgent } = body ?? {};
 
-    if (!endpoint || !p256dh || !auth) {
+    if (!endpoint || typeof endpoint !== 'string' || !p256dh || typeof p256dh !== 'string' || !auth || typeof auth !== 'string') {
       return NextResponse.json({ error: 'endpoint, p256dh, and auth keys are required' }, { status: 400 });
+    }
+    if (!isPushEndpoint(endpoint)) {
+      return NextResponse.json({ error: 'Unsupported push endpoint' }, { status: 400 });
     }
 
     await notificationService.subscribePush({
@@ -43,6 +51,9 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const user = await getUser();
     if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

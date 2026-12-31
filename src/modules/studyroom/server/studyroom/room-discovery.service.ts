@@ -35,7 +35,7 @@ export const roomDiscoveryService = {
     if (!['discover', 'cohorts', 'my-rooms', 'recent'].includes(tab)) {
       return { rooms: [], nextCursor: null, totalEstimatedCount: 0 };
     }
-    const safeLimit = Math.min(Math.max(limit, 1), 50);
+    const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 50) : 12;
 
     // 1. Resolve user's accessible cohort IDs
     let userCohortIds: string[] = [];

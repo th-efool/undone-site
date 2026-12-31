@@ -298,6 +298,24 @@ async function seed() {
   console.log(`Dev content ready: ${USERS.length + 1} users, ${COHORTS.length} cohorts, ${Object.values(lessonIdsByCohort).flat().length} lessons, ${moments} moments.`);
 }
 
+function assertSafeSeedTarget() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to run dev seed in production.');
+  }
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) return;
+  try {
+    const host = new URL(rawUrl).hostname;
+    const isLocal = ['localhost', '127.0.0.1', '::1', 'host.docker.internal'].includes(host);
+    if (!isLocal && process.env.ALLOW_SEED_REMOTE !== '1') {
+      throw new Error(`Refusing to seed non-local database host "${host}" without ALLOW_SEED_REMOTE=1.`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Refusing to seed')) throw err;
+  }
+}
+
+assertSafeSeedTarget();
 (process.argv.includes('--remove') ? removeDevContent() : seed())
   .catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => prisma.$disconnect());

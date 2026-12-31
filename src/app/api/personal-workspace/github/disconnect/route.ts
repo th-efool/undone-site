@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { resolveAuthUser, clearGitHubAppConnection, clearVaultCookie } from '../vault';
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const originCheck = validateMutationOrigin(req);
+  if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse as NextResponse;
+
   const user = await resolveAuthUser(req);
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

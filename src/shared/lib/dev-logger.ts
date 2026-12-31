@@ -60,8 +60,8 @@ function shouldEnableLogsByDefault(): { enabled: boolean; level: UndoneLogLevel 
 
   let defaultLevel: UndoneLogLevel = (process.env.NEXT_PUBLIC_DEV_LOG_LEVEL as UndoneLogLevel) || (isDev ? 'INFO' : 'WARN');
 
-  if (typeof window !== 'undefined') {
-    // Check browser query params & localStorage
+  if (typeof window !== 'undefined' && (isDev || forceEnable)) {
+    // Allow browser query params & localStorage debug overrides only in dev or when explicitly forced.
     try {
       const search = window.location.search;
       if (search.includes('debug=1') || search.includes('debug=true') || search.includes('undone_debug=1')) {

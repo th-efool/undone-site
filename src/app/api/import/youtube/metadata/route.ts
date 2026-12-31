@@ -105,7 +105,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const isPlaylist = url.includes('list=PL') || url.includes('/playlist?list=') || url.includes('list=');
+    let isPlaylist = false;
+    try {
+      const parsed = new URL(url);
+      isPlaylist = parsed.searchParams.has('list');
+    } catch {
+      isPlaylist = url.includes('list=PL') || url.includes('/playlist?list=');
+    }
 
     if (isPlaylist) {
       let playlistId: string | null = null;
@@ -128,7 +134,11 @@ export async function GET(request: NextRequest) {
 
       const limited = await tooMany(request, 'lookup');
       if (limited) return limited;
-      const res = await fetch(`${YT_BASE}/playlists?part=snippet&id=${playlistId}&key=${apiKey}`);
+      const playlistUrl = new URL(`${YT_BASE}/playlists`);
+      playlistUrl.searchParams.set('part', 'snippet');
+      playlistUrl.searchParams.set('id', playlistId);
+      playlistUrl.searchParams.set('key', apiKey);
+      const res = await fetch(playlistUrl, { signal: AbortSignal.timeout(10_000) });
       if (res.ok) {
         const data = await res.json().catch(() => null);
         const snippet = data?.items?.[0]?.snippet;
@@ -137,8 +147,13 @@ export async function GET(request: NextRequest) {
           try {
             let pageToken: string | undefined = undefined;
             while (videos.length < 100) {
-              const pageParam: string = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
-              const itemsRes: Response = await fetch(`${YT_BASE}/playlistItems?part=snippet&maxResults=50&playlistId=${playlistId}&key=${apiKey}${pageParam}`);
+              const itemsUrl = new URL(`${YT_BASE}/playlistItems`);
+              itemsUrl.searchParams.set('part', 'snippet');
+              itemsUrl.searchParams.set('maxResults', '50');
+              itemsUrl.searchParams.set('playlistId', playlistId);
+              itemsUrl.searchParams.set('key', apiKey);
+              if (pageToken) itemsUrl.searchParams.set('pageToken', pageToken);
+              const itemsRes: Response = await fetch(itemsUrl, { signal: AbortSignal.timeout(10_000) });
               if (!itemsRes.ok) break;
               const itemsData: any = await itemsRes.json().catch(() => null);
               const batch = (itemsData?.items ?? [])
@@ -150,6 +165,7 @@ export async function GET(request: NextRequest) {
                   (v: { videoId?: string; title: string }): v is { videoId: string; title: string } =>
                     Boolean(
                       v.videoId &&
+                        /^[A-Za-z0-9_-]{11}$/.test(v.videoId) &&
                         v.title &&
                         !v.title.includes('Private video') &&
                         !v.title.includes('Deleted video') &&
@@ -170,9 +186,11 @@ export async function GET(request: NextRequest) {
             const batchIds = slicedVideos.slice(i, i + 50).map((v) => v.videoId);
             if (!batchIds.length) continue;
             try {
-              const statusRes = await fetch(
-                `${YT_BASE}/videos?part=status&id=${batchIds.join(',')}&key=${apiKey}`
-              );
+              const videosStatusUrl = new URL(`${YT_BASE}/videos`);
+              videosStatusUrl.searchParams.set('part', 'status');
+              videosStatusUrl.searchParams.set('id', batchIds.join(','));
+              videosStatusUrl.searchParams.set('key', apiKey);
+              const statusRes = await fetch(videosStatusUrl, { signal: AbortSignal.timeout(10_000) });
               if (statusRes?.ok) {
                 const statusData = await statusRes.json().catch(() => null);
                 if (Array.isArray(statusData?.items)) {
@@ -233,7 +251,11 @@ export async function GET(request: NextRequest) {
 
       const limited = await tooMany(request, 'lookup');
       if (limited) return limited;
-      const res = await fetch(`${YT_BASE}/videos?part=snippet,status&id=${videoId}&key=${apiKey}`);
+      const videoUrl = new URL(`${YT_BASE}/videos`);
+      videoUrl.searchParams.set('part', 'snippet,status');
+      videoUrl.searchParams.set('id', videoId);
+      videoUrl.searchParams.set('key', apiKey);
+      const res = await fetch(videoUrl, { signal: AbortSignal.timeout(10_000) });
       if (res.ok) {
         const data = await res.json().catch(() => null);
         const item = data?.items?.[0];

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
@@ -55,13 +56,15 @@ export async function GET() {
     return NextResponse.json(formattedConfigs);
   } catch (error: unknown) {
     console.error('[API User Cohort Config GET Error]:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const session = await auth();
     const userId = session?.user?.id;
 
@@ -325,7 +328,6 @@ export async function PUT(req: Request) {
     return NextResponse.json(updatedConfig);
   } catch (error: unknown) {
     console.error('[API User Cohort Config PUT Error]:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

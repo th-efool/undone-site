@@ -45,7 +45,8 @@ export async function GET(req?: Request): Promise<Response> {
         const availableOnly = url.searchParams.get('availableOnly') === 'true';
         const cursor = url.searchParams.get('cursor') || undefined;
         const limitParam = url.searchParams.get('limit');
-        const limit = limitParam ? parseInt(limitParam, 10) : 12;
+        const parsedLimit = limitParam ? Number.parseInt(limitParam, 10) : 12;
+        const limit = Number.isFinite(parsedLimit) ? parsedLimit : 12;
 
         const discoveryResult = await roomDiscoveryService.discoverRooms(
           {

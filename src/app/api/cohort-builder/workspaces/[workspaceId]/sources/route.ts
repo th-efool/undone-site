@@ -44,6 +44,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
           verifiedSourcesWorkspaces.delete(key);
         }
       }
+      while (verifiedSourcesWorkspaces.size >= 1000) {
+        const oldest = verifiedSourcesWorkspaces.keys().next().value;
+        if (oldest === undefined) break;
+        verifiedSourcesWorkspaces.delete(oldest);
+      }
     }
     verifiedSourcesWorkspaces.set(cacheKey, now);
   }

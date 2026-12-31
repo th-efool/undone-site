@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { connectToMongoDB } from '@/src/server/infrastructure/db/mongodb/client';
@@ -59,11 +60,17 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
+    const originCheck = validateMutationOrigin(req);
+    if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse;
+
     const session = await auth();
     const userId = session?.user?.id;
 
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (isSharedGuestAccount(session.user)) {
+      return NextResponse.json({ error: 'Every guest shares this account. Make your own to change this.' }, { status: 403 });
     }
 
     let body: unknown;

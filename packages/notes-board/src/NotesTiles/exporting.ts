@@ -171,8 +171,12 @@ export function toHtml(groups: readonly Tile[][], full: boolean, picture: (tile:
           const { steps, notes } = cardMore(card);
           return `<li>${say(cardTitle(card))}${steps.length ? `<ul>${steps.map((one) => `<li>${one.done ? '☑' : '☐'} ${say(one.text)}</li>`).join('')}</ul>` : ''}${notes ? `<br>${say(notes).replace(/\n/g, '<br>')}` : ''}</li>`;
         }).join('')}</ul>`).join('')}`;
-      case 'link':
-        return `<p><a href="${say(tile.url ?? '')}">${say(tile.cap || tile.url || '')}</a></p>`;
+      case 'link': {
+        const href = /^https?:\/\//i.test(tile.url ?? '') ? tile.url! : '';
+        return href
+          ? `<p><a href="${say(href)}">${say(tile.cap || href)}</a></p>`
+          : `<p>${say(tile.cap || tile.url || '')}</p>`;
+      }
       case 'file':
         return `<p>${say(tile.cap ?? '')} (${say(tile.name ?? '')})</p>`;
       default: {

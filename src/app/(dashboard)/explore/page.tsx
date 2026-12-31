@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { Explore } from '@/src/modules/feed-home/client/explore';
 import { getExploreCatalog } from '@/src/modules/feed-home/server/explore/catalog.service';
 import { SHARE_IMAGE } from '@/src/shared/lib/shareImage';
+import { serializeJsonLd } from '@/src/shared/lib/jsonLd';
 
 export const revalidate = 300;
 
@@ -41,7 +42,7 @@ export default async function ExplorePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <h1 className="sr-only">Explore Undone</h1>
       <Explore initial={catalog} />

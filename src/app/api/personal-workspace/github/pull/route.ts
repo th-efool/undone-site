@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { GitHubGitDataClient } from '@/src/server/infrastructure/github/personal-workspace';
 import {
   NotebookRecord,
@@ -224,8 +225,9 @@ async function handlePull(req: NextRequest): Promise<NextResponse> {
       schedules,
     });
   } catch (err) {
+    console.error('[github/pull] Failed to pull from GitHub:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to pull from GitHub' },
+      { error: 'Failed to pull from GitHub' },
       { status: 500 }
     );
   }
@@ -238,5 +240,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const originCheck = validateMutationOrigin(req);
+  if (!originCheck.valid && originCheck.errorResponse) return originCheck.errorResponse as NextResponse;
   return handlePull(req);
 }

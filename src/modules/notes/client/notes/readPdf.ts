@@ -4,7 +4,7 @@ export interface PdfPage { n: number; image: Blob; ar: number; said: [number, nu
 export async function readPdf(file: Blob, most: number, onPage: (page: PdfPage) => Promise<void>): Promise<number> {
   const pdfjs = await import('pdfjs-dist');
   if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
   try {
     const pdf = await task.promise;
     for (let n = 1; n <= Math.min(pdf.numPages, most); n += 1) {

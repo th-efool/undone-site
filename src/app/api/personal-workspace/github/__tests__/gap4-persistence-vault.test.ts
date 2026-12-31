@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+vi.mock('server-only', () => ({}));
 import { NextRequest } from 'next/server';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import { encryptToken } from '@/src/server/infrastructure/github/personal-workspace';
@@ -113,7 +114,10 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
 
       const creds = await resolveCredentials(req, 'user-refresh-test');
       expect(creds?.token).toBe('ghs_fresh_minted_token');
-      expect(mintSpy).toHaveBeenCalledWith('inst-refresh', expect.anything());
+      expect(mintSpy).toHaveBeenCalledWith('inst-refresh', expect.anything(), false, {
+        repoFullName: 'octocat/notes',
+        write: true,
+      });
       expect(creds?.refreshed).toBe(true);
     });
 
@@ -220,7 +224,10 @@ describe('Gap 4: Database Persistence, Foreign-Key Resilience, Vault Tokens & Di
       vi.spyOn(configMod, 'getGitHubAppCredentials').mockReturnValue({ appId: '1', clientId: 'c1', clientSecret: 's1', privateKeyPem: 'pem' });
       minted.mockResolvedValueOnce({ token: 'ghs_mine', expiresAt: new Date(Date.now() + 3600_000).toISOString() });
       expect(await resolveCredentials(req, 'user-connected')).toMatchObject({ token: 'ghs_mine', repoFullName: 'me/notes', installationId: 'inst-mine' });
-      expect(minted).toHaveBeenCalledExactlyOnceWith('inst-mine', expect.anything());
+      expect(minted).toHaveBeenCalledExactlyOnceWith('inst-mine', expect.anything(), false, {
+        repoFullName: 'me/notes',
+        write: true,
+      });
     });
 
     it('treats the shared guest as nobody', async () => {

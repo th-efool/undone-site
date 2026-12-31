@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { addressOf } from '@/src/server/infrastructure/rateLimit';
 import { COOKIE, HOURS, isSetUp, mayTry, unlock } from '@/src/modules/landing/server/signupsLock';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
   }
   if (!isSetUp()) return back('?no=unset');
   const typed = form?.get('password');
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const ip = addressOf(req) ?? 'unknown';
   try {
     if (!(await mayTry(ip))) return back('?no=wait');
   } catch (error) {

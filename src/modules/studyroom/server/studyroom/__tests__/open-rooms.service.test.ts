@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
   channel: { createMany: vi.fn() },
   realtimeStream: { createMany: vi.fn(), findMany: vi.fn() },
   roomLease: { findMany: vi.fn(), count: vi.fn(), upsert: vi.fn() },
+  userBlock: { findMany: vi.fn(async () => []) },
 }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({ prisma: db }));
 vi.mock('../studyroom.service', () => ({ LEASE_DURATION_MS: 90_000 }));
@@ -32,9 +33,13 @@ describe('always-open rooms on the server', () => {
 
   it('counts a person once however many tabs they have, and guests by tab without a face', async () => {
     db.roomLease.findMany.mockResolvedValue([lease('ann', 'a'), lease('ann', 'b'), lease('g', 'guest:1'), lease('g', 'guest:2')]);
-    const room = (await peopleIn(['r'])).get('r')!;
+    const room = (await peopleIn(['r'], 'viewer-1')).get('r')!;
     expect(room.here).toBe(3);
     expect(room.faces.map(({ id }) => id)).toEqual(['ann']);
+
+    const anonRoom = (await peopleIn(['r'])).get('r')!;
+    expect(anonRoom.here).toBe(3);
+    expect(anonRoom.faces).toEqual([]);
   });
 
   it('seats guests in rooms nobody owns, and only while there is a seat', async () => {

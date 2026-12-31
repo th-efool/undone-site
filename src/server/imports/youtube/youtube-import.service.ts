@@ -212,13 +212,16 @@ async function fetchPlaylistMetadata(playlistId: string, signal: AbortSignal) {
   return playlist;
 }
 
+const MAX_PLAYLIST_ITEMS = 100;
+const MAX_PLAYLIST_PAGES = 2;
+
 async function fetchPlaylistItems(playlistId: string, signal: AbortSignal, publish: (event: ImportPublishEvent) => void) {
   const items: YoutubePlaylistItem[] = [];
   let pageToken: string | undefined;
   let page = 0;
   let totalPages = 1;
 
-  while (true) {
+  while (page < MAX_PLAYLIST_PAGES && items.length < MAX_PLAYLIST_ITEMS) {
     if (signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
@@ -237,8 +240,11 @@ async function fetchPlaylistItems(playlistId: string, signal: AbortSignal, publi
 
     const pageItems = response.items ?? [];
     items.push(...pageItems);
-    const totalResults = response.pageInfo?.totalResults ?? items.length;
-    totalPages = Math.max(1, Math.ceil(totalResults / 50));
+    if (items.length > MAX_PLAYLIST_ITEMS) {
+      items.length = MAX_PLAYLIST_ITEMS;
+    }
+    const totalResults = Math.min(response.pageInfo?.totalResults ?? items.length, MAX_PLAYLIST_ITEMS);
+    totalPages = Math.max(1, Math.min(MAX_PLAYLIST_PAGES, Math.ceil(totalResults / 50)));
 
     publish({
       type: 'feed',
@@ -671,10 +677,10 @@ export async function importYouTubeVideo(
       throw err;
     }
     try {
-      const oembedRes = await fetch(
-        `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`,
-        { signal },
-      );
+      const oembedUrl = new URL('https://www.youtube.com/oembed');
+      oembedUrl.searchParams.set('url', `https://www.youtube.com/watch?v=${videoId}`);
+      oembedUrl.searchParams.set('format', 'json');
+      const oembedRes = await fetch(oembedUrl, { signal });
       if (oembedRes.ok) {
         const oembedData = (await oembedRes.json().catch(() => ({}))) as any;
         if (oembedData?.title) title = (oembedData.title as string)?.trim() || title;

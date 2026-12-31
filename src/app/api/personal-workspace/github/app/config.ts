@@ -1,6 +1,6 @@
 import fs from 'fs';
 import crypto from 'node:crypto';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 /** Prefix of the per-flow state cookie. Each connect attempt gets its own cookie keyed by nonce. */
 export const GITHUB_APP_INSTALLATION_COOKIE_NAME = 'undone_gh_state';
@@ -82,11 +82,31 @@ export interface GitHubAppInstallation {
   accountType: string;
 }
 
+const MAX_INSTALLATION_TOKEN_CACHE = 500;
 const installationTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
+function setCachedInstallationToken(cacheKey: string, value: { token: string; expiresAt: number }): void {
+  const now = Date.now();
+  if (installationTokenCache.size >= MAX_INSTALLATION_TOKEN_CACHE) {
+    for (const [k, v] of installationTokenCache) {
+      if (v.expiresAt <= now) installationTokenCache.delete(k);
+    }
+  }
+  while (installationTokenCache.size >= MAX_INSTALLATION_TOKEN_CACHE) {
+    const oldest = installationTokenCache.keys().next().value;
+    if (oldest === undefined) break;
+    installationTokenCache.delete(oldest);
+  }
+  installationTokenCache.set(cacheKey, value);
+}
 
 export function invalidateInstallationToken(installationId?: string): void {
   if (installationId) {
     installationTokenCache.delete(installationId);
+    const prefix = `${installationId}:`;
+    for (const key of installationTokenCache.keys()) {
+      if (key.startsWith(prefix)) installationTokenCache.delete(key);
+    }
   } else {
     installationTokenCache.clear();
   }
@@ -196,11 +216,16 @@ export function getAppOAuthRedirectUri(req: NextRequest, preferredPath?: string)
     return process.env.GITHUB_APP_OAUTH_REDIRECT_URI.trim();
   }
   const rawProto = req.headers.get('x-forwarded-proto');
-  let proto = rawProto ? rawProto.split(',')[0].trim() : req.nextUrl.protocol.replace(':', '');
+  const candidateProto = rawProto ? rawProto.split(',')[0].trim().toLowerCase() : req.nextUrl.protocol.replace(':', '').toLowerCase();
+  let proto = candidateProto === 'http' || candidateProto === 'https' ? candidateProto : 'https';
   const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || req.nextUrl.host;
   const host = rawHost ? rawHost.split(',')[0].trim() : 'localhost:3000';
 
-  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const isLocal =
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:');
   if (process.env.NODE_ENV === 'production' && !isLocal) {
     proto = 'https';
   }
@@ -425,6 +450,10 @@ export async function getInstallationToken(
   forceRefresh = false,
   only?: { repoFullName: string; write: boolean },
 ): Promise<{ token: string; expiresAt: string } | null> {
+  if (!/^\d+$/.test(installationId)) return null;
+  const parts = only?.repoFullName.split('/');
+  const repoName = parts && parts.length === 2 && parts[0] && parts[1] ? parts[1] : null;
+  if (only && !repoName) return null;
   const cacheKey = only ? `${installationId}:${only.repoFullName}:${only.write ? 'write' : 'read'}` : installationId;
   const cached = installationTokenCache.get(cacheKey);
   if (!forceRefresh && cached && cached.expiresAt > Date.now() + 5 * 60 * 1000) {
@@ -435,7 +464,7 @@ export async function getInstallationToken(
   try {
     const { status, data } = await httpsRequest<{ token?: string; expires_at?: string }>({
       hostname: 'api.github.com',
-      path: `/app/installations/${installationId}/access_tokens`,
+      path: `/app/installations/${encodeURIComponent(installationId)}/access_tokens`,
       method: 'POST',
       headers: {
         Authorization: `Bearer ${jwt}`,
@@ -443,10 +472,10 @@ export async function getInstallationToken(
         'User-Agent': 'undone-notes-app',
         ...(only && { 'Content-Type': 'application/json' }),
       },
-    }, only && JSON.stringify({ repositories: [only.repoFullName.split('/')[1]], permissions: { contents: only.write ? 'write' : 'read' } }));
+    }, only && JSON.stringify({ repositories: [repoName], permissions: { contents: only.write ? 'write' : 'read' } }));
 
     if (status >= 200 && status < 300 && data?.token && data?.expires_at) {
-      installationTokenCache.set(cacheKey, {
+      setCachedInstallationToken(cacheKey, {
         token: data.token,
         expiresAt: Date.parse(data.expires_at),
       });
@@ -549,14 +578,70 @@ export async function listAppInstallations(
   return installations;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function safeHttpsUrl(value: string): string {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') return parsed.toString();
+  } catch {
+    // Fall through to safe fallback
+  }
+  return 'https://github.com/settings/installations';
+}
+
+export function createGitHubAppHtmlHeaders(nonce?: string): Record<string, string> {
+  const scriptSrc = nonce ? `'nonce-${nonce}'` : "'none'";
+  return {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy':
+      `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+  };
+}
+
+export const GITHUB_APP_HTML_HEADERS: Record<string, string> = createGitHubAppHtmlHeaders();
+
+export function githubAppHtmlResponse(render: (nonce: string) => string, status = 200): NextResponse {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  return new NextResponse(render(nonce), {
+    status,
+    headers: createGitHubAppHtmlHeaders(nonce),
+  });
+}
+
 export function renderAppSuccessHtml(data: {
   repoFullName: string;
   defaultBranch: string;
   installationId: string;
   isPrivate?: boolean;
-}): string {
-  const safeRepo = data.repoFullName.replace(/[<>"']/g, '');
-  const safeBranch = data.defaultBranch.replace(/[<>"']/g, '');
+}, nonce?: string): string {
+  const safeRepo = escapeHtml(data.repoFullName);
+  const payload = safeJsonForScript({
+    type: 'UNDONE_GITHUB_AUTH_SUCCESS',
+    repoFullName: data.repoFullName,
+    defaultBranch: data.defaultBranch,
+    isPrivate: Boolean(data.isPrivate ?? true),
+  });
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -583,14 +668,9 @@ export function renderAppSuccessHtml(data: {
       <div><span class="repo-badge">${safeRepo}</span></div>
       <p style="margin-top: 1rem; font-size: 0.75rem; color: #71717a;">This window will close automatically...</p>
     </div>
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       (function() {
-        var payload = {
-          type: 'UNDONE_GITHUB_AUTH_SUCCESS',
-          repoFullName: '${safeRepo}',
-          defaultBranch: '${safeBranch}',
-          isPrivate: ${data.isPrivate ?? true}
-        };
+        var payload = ${payload};
         ${CONNECT_RESULT_NOTIFY_JS}
         notifyUndoneConnectResult(payload, '/notes?github_connected=true');
       })();
@@ -601,7 +681,6 @@ export function renderAppSuccessHtml(data: {
 
 /** Asks which repository the notes go to. */
 export function renderAppChooseRepoHtml(data: { choices: { installationId: string; fullName: string }[]; stateNonce: string }): string {
-  const safe = (text: string) => text.replace(/[<>"'&]/g, '');
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -623,9 +702,9 @@ export function renderAppChooseRepoHtml(data: { choices: { installationId: strin
     <form class="card" method="post" action="/api/personal-workspace/github/app/choose">
       <h1>Where should your notes go?</h1>
       <p>Pick a private repository. Anybody who can open it on GitHub can read your notes.</p>
-      <input type="hidden" name="state" value="${safe(data.stateNonce)}" />
+      <input type="hidden" name="state" value="${escapeHtml(data.stateNonce)}" />
       <div class="list">
-        ${data.choices.map(({ installationId, fullName }) => `<label><input type="radio" name="repo" required value="${safe(installationId)}/${safe(fullName)}" />${safe(fullName)}</label>`).join('\n        ')}
+        ${data.choices.map(({ installationId, fullName }) => `<label><input type="radio" name="repo" required value="${escapeHtml(installationId)}/${escapeHtml(fullName)}" />${escapeHtml(fullName)}</label>`).join('\n        ')}
       </div>
       <button type="submit">Keep my notes here</button>
     </form>
@@ -633,9 +712,14 @@ export function renderAppChooseRepoHtml(data: { choices: { installationId: strin
 </html>`;
 }
 
-export function renderAppErrorHtml(error: string, description?: string): string {
-  const safeError = error.replace(/[<>"']/g, '');
-  const safeDesc = (description || 'GitHub App installation failed.').replace(/[<>"']/g, '');
+export function renderAppErrorHtml(error: string, description?: string, nonce?: string): string {
+  const cleanError = String(error || 'github_error').slice(0, 120);
+  const cleanDesc = String(description || 'GitHub App installation failed.').slice(0, 400);
+  const payload = safeJsonForScript({
+    type: 'UNDONE_GITHUB_AUTH_ERROR',
+    error: cleanError,
+    description: cleanDesc,
+  });
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -652,13 +736,13 @@ export function renderAppErrorHtml(error: string, description?: string): string 
   <body>
     <div class="card" role="alert">
       <h1>Connection Failed</h1>
-      <p>${safeDesc}</p>
-      <p style="margin-top:1rem;font-size:0.75rem;color:#71717a">Error: ${safeError}</p>
+      <p>${escapeHtml(cleanDesc)}</p>
+      <p style="margin-top:1rem;font-size:0.75rem;color:#71717a">Error: ${escapeHtml(cleanError)}</p>
       <p style="margin-top:1.25rem"><a href="/notes" style="color:#a78bfa">Back to notes</a></p>
     </div>
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       (function() {
-        var payload = { type: 'UNDONE_GITHUB_AUTH_ERROR', error: '${safeError}', description: '${safeDesc}' };
+        var payload = ${payload};
         ${CONNECT_RESULT_NOTIFY_JS}
         notifyUndoneConnectResult(payload, null);
       })();
@@ -674,12 +758,13 @@ export function renderAppExistingInstallationAccessHtml(data: {
   manageUrl: string;
   stateNonce: string;
   notice?: string;
-}): string {
-  const safeLogin = data.accountLogin.replace(/[<>"']/g, '');
-  const safeId = data.installationId.replace(/[<>"']/g, '');
-  const safeNonce = data.stateNonce.replace(/[<>"']/g, '');
-  const safeManageUrl = data.manageUrl.replace(/[<>"']/g, '');
-  const safeNotice = (data.notice || '').replace(/[<>"']/g, '');
+}, nonce?: string): string {
+  const safeLogin = escapeHtml(data.accountLogin);
+  const safeManageUrl = escapeHtml(safeHttpsUrl(data.manageUrl));
+  const safeNotice = escapeHtml(data.notice || '');
+  const resumeQuery = `resume_installation_id=${encodeURIComponent(data.installationId)}&state=${encodeURIComponent(data.stateNonce)}`;
+  const resumeUrlJson = safeJsonForScript(`/api/personal-workspace/github/app/callback?${resumeQuery}&format=json`);
+  const resumeUrlHtml = safeJsonForScript(`/api/personal-workspace/github/app/callback?${resumeQuery}`);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -725,16 +810,18 @@ export function renderAppExistingInstallationAccessHtml(data: {
         <a href="${safeManageUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-github">
           Configure Repository Access on GitHub &rarr;
         </a>
-        <button id="resume-btn" onclick="checkAccess()" class="btn btn-primary">
+        <button id="resume-btn" type="button" class="btn btn-primary">
           I've Updated Access — Resume Connection
         </button>
       </div>
 
-      <div id="status-msg" class="status-msg">${safeNotice ? safeNotice : ''}</div>
+      <div id="status-msg" class="status-msg">${safeNotice}</div>
     </div>
 
-    <script>
+    <script${nonce ? ` nonce="${escapeHtml(nonce)}"` : ''}>
       var isChecking = false;
+      var resumeUrlJson = ${resumeUrlJson};
+      var resumeUrlHtml = ${resumeUrlHtml};
       function checkAccess() {
         if (isChecking) return;
         isChecking = true;
@@ -746,14 +833,14 @@ export function renderAppExistingInstallationAccessHtml(data: {
           statusMsg.innerText = 'Checking permissions...';
         }
 
-        fetch('/api/personal-workspace/github/app/callback?resume_installation_id=${safeId}&state=${safeNonce}&format=json', {
+        fetch(resumeUrlJson, {
           headers: { Accept: 'application/json' }
         })
         .then(function(res) { return res.json(); })
         .then(function(data) {
           isChecking = false;
           if (data && data.success) {
-            window.location.href = '/api/personal-workspace/github/app/callback?resume_installation_id=${safeId}&state=${safeNonce}';
+            window.location.href = resumeUrlHtml;
           } else {
             if (btn) btn.innerText = "I've Updated Access — Resume Connection";
             if (statusMsg) {
@@ -772,6 +859,8 @@ export function renderAppExistingInstallationAccessHtml(data: {
         });
       }
 
+      var resumeBtn = document.getElementById('resume-btn');
+      if (resumeBtn) resumeBtn.addEventListener('click', checkAccess);
       window.addEventListener('focus', function() {
         setTimeout(checkAccess, 1000);
       });

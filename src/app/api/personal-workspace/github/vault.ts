@@ -155,7 +155,12 @@ export async function resolveCredentials(
     if (kept) return { token: kept, ...credentials };
 
     const appCredentials = getGitHubAppCredentials();
-    const minted = appCredentials ? await getInstallationToken(connection.installationId, appCredentials) : null;
+    const minted = appCredentials
+      ? await getInstallationToken(connection.installationId, appCredentials, false, {
+          repoFullName: connection.repoFullName,
+          write: true,
+        })
+      : null;
     // A failed mint (outage, rate limit) is not a lost connection, so it is reported as passing trouble.
     if (!minted) throw new GitHubCredentialsUnavailableError();
     return { token: minted.token, ...credentials, tokenExpiresAt: minted.expiresAt, refreshed: true };
@@ -192,7 +197,8 @@ async function tokenFromCookie(req: NextRequest, userId: string, installationId:
 }
 
 /** Notes may go only into a private repository that holds nobody else's. */
-export const isOwnWorkspace = (workspaceId: string, userId: string) => workspaceId === userId || workspaceId === 'local-user';
+export const isOwnWorkspace = (workspaceId: string, userId: string) =>
+  workspaceId === userId || (process.env.NODE_ENV !== 'production' && workspaceId === 'local-user');
 export const PUBLIC_REPO_MESSAGE = 'This GitHub repository is public, so anybody could read your notes. Connect a private one.';
 export const OTHER_ACCOUNT_MESSAGE = 'This GitHub repository already holds the notes of another Undone account. Connect a different one.';
 

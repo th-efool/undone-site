@@ -15,7 +15,7 @@
 | :--- | :--- |
 | Dev server | `npm run dev` |
 | Lint (incl. module boundaries) | `npx eslint src/modules/<m>` |
-| Seed | `npm run db:seed-dev` (idempotent dev content: guest + 8 learners with avatars, friendships and streaks, see AGENTS.md "Test People"; 5 cohorts; all rows `dev_`-prefixed; `-- --remove` deletes them), `db:purge-seed`, `db:seed-users`, `db:seed-notes` |
+| Seed | `npm run db:seed-dev` (idempotent dev content: guest + 8 learners with avatars, friendships and streaks, see AGENTS.md "Test People"; 5 cohorts; all rows `dev_`-prefixed; `-- --remove` deletes them; refuses prod & requires `ALLOW_SEED_REMOTE=1` for non-local DBs), `db:purge-seed` (requires local DB + `ALLOW_DB_PURGE=1`), `db:seed-users`, `db:seed-notes` |
 | Local DB copy | Docker Desktop running → `npm run db:pull [-- <profile>]` dumps the remote (DIRECT_URL) into `docker-compose.yml` postgres:17 on localhost:54329 and saves profile `local`; `npm run db -- use local` / `use neon-new` to switch |
 | Messaging load | `npm run messaging:load -- --tier=65 --seconds=2` |
 | Study room load | `npm run studyroom:load` |

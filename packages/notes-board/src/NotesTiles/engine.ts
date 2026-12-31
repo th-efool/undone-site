@@ -1133,14 +1133,16 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     });
   /** Phone photos are far larger than a note needs, and the sync takes 5 MB a file. */
   async function smaller(file: Blob, image: HTMLImageElement): Promise<Blob> {
-    const side = Math.max(image.naturalWidth, image.naturalHeight);
-    if (/gif|svg/.test(file.type) || (side <= 2400 && file.size < 1.5e6)) return file;
+    const isSvg = /svg/i.test(file.type);
+    const side = Math.max(image.naturalWidth || 1, image.naturalHeight || 1);
+    if (/gif/i.test(file.type) || (!isSvg && side <= 2400 && file.size < 1.5e6)) return file;
     const scale = Math.min(1, 2400 / side);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.naturalWidth * scale);
-    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.width = Math.max(1, Math.round((image.naturalWidth || 800) * scale));
+    canvas.height = Math.max(1, Math.round((image.naturalHeight || 600) * scale));
     canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
+    if (isSvg) return blob ?? file;
     return blob && blob.size < file.size ? blob : file;
   }
   async function addFile(file: File, how: { caption?: string; at?: [number, number] } = {}): Promise<Tile | null> {
@@ -5035,7 +5037,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     void fetch(picture(tile)).then((r) => r.blob()).then((blob) => {
       URL.revokeObjectURL(pdf);
       pdf = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-      if (reading === tile.id) at.page.innerHTML = `<iframe src="${pdf}" title="${esc(tile.name)}"></iframe>`;
+      if (reading === tile.id) at.page.innerHTML = `<iframe src="${pdf}" title="${esc(tile.name)}" referrerpolicy="no-referrer"></iframe>`;
     }).catch(() => toast('This file is not on this device'));
   }
   function closeOver() {

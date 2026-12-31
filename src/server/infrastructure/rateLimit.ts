@@ -19,5 +19,18 @@ export async function countTry(scope: string, who: string, limit: number, minute
   }
 }
 
-/** Vercel writes this header itself, so it cannot be made up. Null when nothing stands in front of the server. */
-export const addressOf = (request: Request): string | null => request.headers.get('x-forwarded-for')?.split(',')[0].trim() || null;
+/** Prefer platform-set IP headers (`x-vercel-forwarded-for`, `x-real-ip`) before `x-forwarded-for`. */
+export const addressOf = (request: Request): string | null => {
+  const candidates = [
+    request.headers.get('x-vercel-forwarded-for')?.split(',')[0],
+    request.headers.get('x-real-ip'),
+    request.headers.get('x-forwarded-for')?.split(',')[0],
+  ];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (trimmed && trimmed.length <= 64 && /^[0-9a-fA-F.:]+$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return null;
+};

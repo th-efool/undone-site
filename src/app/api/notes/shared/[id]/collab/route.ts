@@ -18,8 +18,8 @@ const collabEnvelopeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('ops'),
     peerId: z.string().min(1).max(128),
-    seq: z.number(),
-    ops: z.array(z.any()),
+    seq: z.number().finite(),
+    ops: z.array(z.any()).max(200),
   }),
   z.object({
     kind: z.literal('presence'),
@@ -28,9 +28,9 @@ const collabEnvelopeSchema = z.discriminatedUnion('kind', [
       peerId: z.string().min(1).max(128),
       name: z.string().max(120),
       color: z.string().max(32),
-      cursor: z.object({ x: z.number(), y: z.number() }).nullable(),
-      selection: z.array(z.string()),
-      updatedAt: z.number(),
+      cursor: z.object({ x: z.number().finite(), y: z.number().finite() }).nullable(),
+      selection: z.array(z.string().max(128)).max(200),
+      updatedAt: z.number().finite(),
     }),
   }),
   z.object({
@@ -101,6 +101,15 @@ export async function GET(request: Request, { params }: At) {
       const unsub = collabHub.subscribe(id, (event) => {
         send(`event: collab\ndata: ${JSON.stringify(event)}\n\n`);
       });
+      if (!unsub) {
+        send(`event: error\ndata: ${JSON.stringify({ error: 'Room listener limit reached' })}\n\n`);
+        try {
+          controller.close();
+        } catch {
+          // Already closed.
+        }
+        return;
+      }
 
       const keepalive = setInterval(() => {
         send(': keepalive\n\n');
