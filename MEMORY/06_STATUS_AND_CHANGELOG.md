@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.
 - 2026-12-29: Notes: Markdown formats while typing at any speed, after soft breaks and in lists, with three heading levels and code blocks; red and amber tiles and faded words made readable.
 - 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
 - 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
@@ -43,3 +42,4 @@
 - 2026-12-31: `/notes` Cloud Sync modal & topbar trigger renamed from GitHub and redesigned in the light frosted paper-menu aesthetic of `/notes` (bottom sheet on phones, equal peer rows for GitHub, Google Drive, OneDrive, Dropbox, Box, Local Folder, and `.json` backup).
 - 2026-12-31: Unified site-wide menus, right-click menus, popovers, dialogs, and sheets on adaptive `--ud-surface-*` tokens (`surfaces.css`, `PaperMenu`, `PaperSheet`, `Popover`, `/notes` + `packages/notes-board`, `UpgradePromptModal`, `Studyroom Sheet`, `PlayDock`, `ReadingMode`, `ShortcutsDialog`).
 - 2026-12-31: Perf Phase 1: added `@undone/notes-board/surfaces` subpath, scoped `MotionProvider`/`RealtimeProvider`, lazy-loaded `hls.js`, paused hidden collab polling, dropped eager mobile prefetches, bypassed `/_next/image` on local studyroom WebPs, pruned dead `public/` media, and moved `feed-req` throttle in-memory.
+- 2026-12-31: Perf Phase 2: added user-scoped IndexedDB React Query persistence (`idbPersister.ts`), shared SHA-256 weak ETag 304 support (`jsonWithEtag`) on `/api/explore`, `/api/user/profile`, `/api/social/pulse`, `/api/studyroom/open`, and SW static/image caching in `push-sw.js` with idle registration.
