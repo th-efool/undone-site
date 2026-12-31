@@ -7,18 +7,25 @@ import { PanelLeftOpen, Share2 } from 'lucide-react';
 import { surfaceTokens } from '@undone/notes-board/surfaces';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { CanvasSwitcher } from './components/NotesComponents';
-import { ShareDialog } from './components/ShareDialog';
 import { WorkspaceSyncControl } from './components/WorkspaceSyncControl';
 import { sortItems } from './adapters/notes.adapter';
 import { ConfirmDialog, NameDialog } from './desktop/Dialogs';
 import { CreateMenu, NotebookMenu, NoteMenu } from './desktop/ItemMenu';
-import { NotebookStyleDialog } from './desktop/NotebookStyleDialog';
 import { FocusPill } from './desktop/FocusPill';
 import { Library } from './desktop/Library';
 import type { MenuAt } from './desktop/Menu';
 import { Sidebar } from './desktop/Sidebar';
 import { TasksPanel } from './desktop/TasksPanel';
-import { CaptureSettingsDialog } from '../../shared/capture/CaptureSettingsDialog';
+
+const ShareDialog = dynamic(() => import('./components/ShareDialog').then((m) => m.ShareDialog), { ssr: false });
+const NotebookStyleDialog = dynamic(
+  () => import('./desktop/NotebookStyleDialog').then((m) => m.NotebookStyleDialog),
+  { ssr: false },
+);
+const CaptureSettingsDialog = dynamic(
+  () => import('../../shared/capture/CaptureSettingsDialog').then((m) => m.CaptureSettingsDialog),
+  { ssr: false },
+);
 import { tidyUp, useArranged } from './hooks/useArranged';
 import { useCanvasPersistence } from './hooks/useCanvasPersistence';
 import { useCanvasScene } from './hooks/useCanvasScene';
