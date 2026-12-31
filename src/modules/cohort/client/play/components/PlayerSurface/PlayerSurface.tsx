@@ -46,6 +46,7 @@ export function PlayerSurface({
     }
     const video = videoElementRef.current;
     if (!video) return;
+    const hlsUrl = mediaSource.videoUrl;
 
     // Native HLS (Safari, iOS WebKit)
     if (typeof video.canPlayType === 'function' && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -82,7 +83,7 @@ export function PlayerSurface({
         activeHls = hls;
         hlsRef.current = hls;
 
-        hls.loadSource(mediaSource.videoUrl);
+        hls.loadSource(hlsUrl);
         hls.attachMedia(video);
         hls.on(HlsCtor.Events.ERROR, (_event, data) => {
           if (data.fatal) {
