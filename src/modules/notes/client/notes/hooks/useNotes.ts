@@ -7,7 +7,7 @@ import { countLabel, notebookTone, timeAgo, uniqueTitleInNotebook } from '../not
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { filterNotes, toNotebookItems } from '../adapters/notes.adapter';
 import { DEFAULT_BOARD_COLUMNS } from '../adapters/kanban.adapter';
-import { pickNextNoteBackground } from '@undone/notes-board';
+import { pickNextNoteBackground } from '@undone/notes-board/surfaces';
 import type { CanvasDocument } from '../models/canvas.models';
 import type {
   NoteDocument,

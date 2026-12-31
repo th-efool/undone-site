@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
 import { PanelLeftOpen, Share2 } from 'lucide-react';
-import { surfaceTokens } from '@undone/notes-board';
+import { surfaceTokens } from '@undone/notes-board/surfaces';
 import { useUnifiedTasks } from '@/src/client/hooks/useUnifiedTasks';
 import { CanvasSwitcher } from './components/NotesComponents';
 import { ShareDialog } from './components/ShareDialog';

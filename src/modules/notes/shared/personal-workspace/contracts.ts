@@ -10,7 +10,7 @@
 
 import { z } from 'zod';
 import { noteCaptureSchema, notebookCaptureSchema, type NoteCapture, type NotebookCapture } from '../capture/contracts';
-import type { NotebookStyleRules } from '@undone/notes-board';
+import type { NotebookStyleRules } from '@undone/notes-board/surfaces';
 
 export type { NotebookStyleRules };
 

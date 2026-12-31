@@ -26,6 +26,7 @@ export default defineConfig({
       '@undone/notes-board/canvas': path.resolve(__dirname, './packages/notes-board/src/canvas.ts'),
       '@undone/notes-board/feel': path.resolve(__dirname, './packages/notes-board/src/feel.ts'),
       '@undone/notes-board/kanban': path.resolve(__dirname, './packages/notes-board/src/kanban.ts'),
+      '@undone/notes-board/surfaces': path.resolve(__dirname, './packages/notes-board/src/surfaces.ts'),
       '@undone/notes-board': path.resolve(__dirname, './packages/notes-board/src/index.ts'),
       '@undone/notes-mcp': path.resolve(__dirname, './packages/notes-mcp/src/index.ts'),
       '@': path.resolve(__dirname, './'),
