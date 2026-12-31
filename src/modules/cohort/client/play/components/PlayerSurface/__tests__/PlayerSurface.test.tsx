@@ -91,7 +91,8 @@ describe('PlayerSurface component', () => {
 
     const video = container.querySelector('video');
     expect(video).not.toBeNull();
-    expect(video?.getAttribute('src')).toBe('https://streaming.example.com/master.m3u8');
+    // Without native HLS support, src stays unset so the browser does not fetch raw .m3u8 before hls.js attaches.
+    expect(video?.getAttribute('src')).toBeNull();
   });
 
   it('renders blocked notice with external link when YouTube API is blocked', () => {
