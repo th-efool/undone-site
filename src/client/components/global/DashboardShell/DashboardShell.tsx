@@ -12,6 +12,7 @@ import { MobileNav, isImmersiveRoute } from '@/src/client/mobile/components/navi
 import { Sidebar } from '../Sidebar';
 import { NetworkOfflineIndicator } from '../NetworkOfflineIndicator/NetworkOfflineIndicator';
 import { RoutePreserver } from './RoutePreserver';
+import { SectionErrorBoundary } from '../ErrorBoundary/SectionErrorBoundary';
 import dynamic from 'next/dynamic';
 import { CommandTriggerProvider, useCommandContext } from '../CommandPalette/CommandTrigger';
 
@@ -76,10 +77,16 @@ function DashboardInner({ children }: PropsWithChildren) {
             isPlayPage && styles.playContent
           )}
         >
-          <RoutePreserver>{children}</RoutePreserver>
+          <SectionErrorBoundary name="Page content" key={pathname}>
+            <RoutePreserver>{children}</RoutePreserver>
+          </SectionErrorBoundary>
         </div>
       </div>
-      {open && <CommandPalette open={open} onOpenChange={onOpenChange} />}
+      {open && (
+        <SectionErrorBoundary name="Command palette" compact>
+          <CommandPalette open={open} onOpenChange={onOpenChange} />
+        </SectionErrorBoundary>
+      )}
     </>
   );
 }
