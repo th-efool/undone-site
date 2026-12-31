@@ -4,7 +4,12 @@
 .type-success { border-left: 3px solid #4ade80; }
 .type-info { border-left: 3px solid #93c5fd; }
 .icon { flex-shrink: 0; padding-top: 2px; }
-.message { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.message { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.detail { font-size: 12px; line-height: 1.4; opacity: 0.78; overflow-wrap: anywhere; white-space: normal; }
+.actions { display: flex; align-items: center; gap: 10px; margin-top: 2px; flex-wrap: wrap; }
+.copyBtn { flex-shrink: 0; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; opacity: 0.72; font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.copyBtn:hover { opacity: 1; }
 .closeButton { flex-shrink: 0; border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; font-size: 22px; cursor: pointer; }
 .closeButton:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 600px) { .closeButton { min-width: 44px; min-height: 44px; } }

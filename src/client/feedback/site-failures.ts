@@ -14,9 +14,21 @@ export const failureMessages = {
 } as const;
 export type FailureCode = keyof typeof failureMessages;
 export type SiteFailure = { code: FailureCode; message: string };
+
+export interface RuntimeErrorReport {
+  message: string;
+  detail?: string;
+  diagnostics?: string;
+  action?: { label: string; onPick: () => void };
+  signature?: string;
+}
+
 const listeners = new Set<(failure: SiteFailure) => void>();
-const recent = new Map<FailureCode, number>();
+const runtimeListeners = new Set<(report: RuntimeErrorReport) => void>();
+const recent = new Map<string, number>();
 const pending: SiteFailure[] = [];
+const pendingRuntime: RuntimeErrorReport[] = [];
+
 /** Notification only: callers retain their operation's commit/rollback rules. */
 export function reportSiteFailure(code: FailureCode) {
   if (typeof window === 'undefined') return;
@@ -29,8 +41,27 @@ export function reportSiteFailure(code: FailureCode) {
   if (listeners.size) listeners.forEach(listener => listener(failure));
   else { pending.push(failure); if (pending.length > 3) pending.shift(); }
 }
+
 export function subscribeSiteFailures(listener: (failure: SiteFailure) => void) {
   listeners.add(listener);
   pending.splice(0).forEach(listener);
   return () => { listeners.delete(listener); };
+}
+
+/** Reports an unexpected runtime or section error to the top-right diagnostic popup. */
+export function reportRuntimeError(report: RuntimeErrorReport) {
+  if (typeof window === 'undefined') return;
+  const key = `rt:${report.signature || report.message}`;
+  const now = Date.now();
+  if (now - (recent.get(key) ?? -Infinity) < 8000) return;
+  recent.set(key, now);
+  devLogger.error('RuntimeError', 'captured', { message: report.message, signature: report.signature });
+  if (runtimeListeners.size) runtimeListeners.forEach(listener => listener(report));
+  else { pendingRuntime.push(report); if (pendingRuntime.length > 3) pendingRuntime.shift(); }
+}
+
+export function subscribeRuntimeErrors(listener: (report: RuntimeErrorReport) => void) {
+  runtimeListeners.add(listener);
+  pendingRuntime.splice(0).forEach(listener);
+  return () => { runtimeListeners.delete(listener); };
 }
