@@ -9,13 +9,11 @@ import { resolveEffectiveTheme, applyThemeToDocument, getRouteTheme } from '@/sr
 import { useTheme } from '@/src/client/hooks/useTheme';
 import { useExperience } from '@/src/client/hooks/useExperience';
 import { MobileNav, isImmersiveRoute } from '@/src/client/mobile/components/navigation/MobileNav/MobileNav';
-import { useSession } from 'next-auth/react';
 import { Sidebar } from '../Sidebar';
 import { NetworkOfflineIndicator } from '../NetworkOfflineIndicator/NetworkOfflineIndicator';
 import { RoutePreserver } from './RoutePreserver';
 import dynamic from 'next/dynamic';
-import { CommandTriggerProvider, useCommandContext } from '../CommandPalette';
-import { RealtimeProvider } from '@/src/client/realtime';
+import { CommandTriggerProvider, useCommandContext } from '../CommandPalette/CommandTrigger';
 
 const CommandPalette = dynamic(
   () => import('../CommandPalette').then((mod) => mod.CommandPalette),
@@ -23,14 +21,6 @@ const CommandPalette = dynamic(
 );
 
 import styles from './DashboardShell.module.css';
-
-function useSafeSession() {
-  try {
-    return useSession();
-  } catch {
-    return { data: null, status: 'unauthenticated' as const };
-  }
-}
 
 function DashboardInner({ children }: PropsWithChildren) {
   const pathname = usePathname();
@@ -40,8 +30,6 @@ function DashboardInner({ children }: PropsWithChildren) {
   const effectiveTheme = mounted ? (themeDark ? 'dark' : 'light') : getRouteTheme(pathname);
   const isDark = effectiveTheme === 'dark';
   const { open, onOpenChange } = useCommandContext();
-  const { data: session } = useSafeSession();
-  const userId = session?.user?.id ?? null;
 
   // Synchronize document.documentElement (<html>) and color-scheme with effective theme
   // Resolves Defect 3.1: ensures body portals and dialogs inherit route theme
@@ -68,8 +56,7 @@ function DashboardInner({ children }: PropsWithChildren) {
   }, [onOpenChange]);
 
   return (
-    // Only study rooms talk over the live connection; nobody else should hold one open.
-    <RealtimeProvider userId={pathname?.startsWith('/studyroom') ? userId : null}>
+    <>
       <div
         data-theme={isDark ? "dark" : "light"}
         data-experience={experience}
@@ -93,7 +80,7 @@ function DashboardInner({ children }: PropsWithChildren) {
         </div>
       </div>
       {open && <CommandPalette open={open} onOpenChange={onOpenChange} />}
-    </RealtimeProvider>
+    </>
   );
 }
 

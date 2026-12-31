@@ -3,7 +3,7 @@
 import { JSX, PropsWithChildren, Ref, useEffect, useRef } from 'react';
 import type { FeedItem } from '@/src/modules/feed-home/shared/feed/feedEngine.types';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 import { resolveMediaSource } from '../../utils/mediaSource';
 import styles from './PlayerSurface.module.css';
 
@@ -52,52 +52,65 @@ export function PlayerSurface({
       return;
     }
 
-    if (typeof window !== 'undefined' && Hls.isSupported()) {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-        hlsRef.current = null;
-      }
+    let cancelled = false;
+    let activeHls: Hls | null = null;
 
-      const hls = new Hls({
-        enableWorker: true,
-        maxBufferLength: 10, // Buffer 10s ahead instead of default 30s
-        maxMaxBufferLength: 20, // Strict 20s forward clamp
-        backBufferLength: 15, // Free memory behind playback after 15s
-        maxBufferSize: 25 * 1000 * 1000, // 25MB buffer cap
-        startLevel: -1, // Auto start quality based on bandwidth
-        abrEwmaFastLive: 2.0, // Responsive bandwidth measurement
-        abrEwmaSlowLive: 5.0,
-        fragLoadingTimeOut: 15000,
-        manifestLoadingTimeOut: 15000,
-      });
-
-      hlsRef.current = hls;
-
-      hls.loadSource(mediaSource.videoUrl);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          switch (data.type) {
-            case Hls.ErrorTypes.NETWORK_ERROR:
-              hls.startLoad();
-              break;
-            case Hls.ErrorTypes.MEDIA_ERROR:
-              hls.recoverMediaError();
-              break;
-            default:
-              hls.destroy();
-              if (hlsRef.current === hls) {
-                hlsRef.current = null;
-              }
-              break;
-          }
+    if (typeof window !== 'undefined') {
+      void import('hls.js').then(({ default: HlsCtor }) => {
+        if (cancelled || !HlsCtor.isSupported()) {
+          return;
         }
+
+        if (hlsRef.current) {
+          hlsRef.current.destroy();
+          hlsRef.current = null;
+        }
+
+        const hls = new HlsCtor({
+          enableWorker: true,
+          maxBufferLength: 10, // Buffer 10s ahead instead of default 30s
+          maxMaxBufferLength: 20, // Strict 20s forward clamp
+          backBufferLength: 15, // Free memory behind playback after 15s
+          maxBufferSize: 25 * 1000 * 1000, // 25MB buffer cap
+          startLevel: -1, // Auto start quality based on bandwidth
+          abrEwmaFastLive: 2.0, // Responsive bandwidth measurement
+          abrEwmaSlowLive: 5.0,
+          fragLoadingTimeOut: 15000,
+          manifestLoadingTimeOut: 15000,
+        });
+
+        activeHls = hls;
+        hlsRef.current = hls;
+
+        hls.loadSource(mediaSource.videoUrl);
+        hls.attachMedia(video);
+        hls.on(HlsCtor.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            switch (data.type) {
+              case HlsCtor.ErrorTypes.NETWORK_ERROR:
+                hls.startLoad();
+                break;
+              case HlsCtor.ErrorTypes.MEDIA_ERROR:
+                hls.recoverMediaError();
+                break;
+              default:
+                hls.destroy();
+                if (hlsRef.current === hls) {
+                  hlsRef.current = null;
+                }
+                break;
+            }
+          }
+        });
       });
 
       return () => {
-        hls.destroy();
-        if (hlsRef.current === hls) {
-          hlsRef.current = null;
+        cancelled = true;
+        if (activeHls) {
+          activeHls.destroy();
+          if (hlsRef.current === activeHls) {
+            hlsRef.current = null;
+          }
         }
       };
     }

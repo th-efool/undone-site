@@ -3,8 +3,6 @@ import { resolveMetadataBase } from '@/src/shared/lib/metadataBase';
 import { Caveat, Dancing_Script, Geist, Geist_Mono, Manrope, Lora, Playfair_Display } from 'next/font/google';
 import { CapacitorBridge } from '@/src/client/components/global/CapacitorBridge/CapacitorBridge';
 import { ReactQueryProvider } from '@/src/client/providers/ReactQueryProvider';
-import { MotionProvider } from '@/src/client/providers/MotionProvider';
-import { SliderProgressEngine } from '@/src/client/components/ui/Slider/SliderProgressEngine';
 import { SessionProvider } from 'next-auth/react';
 import { DevLoggerInit } from '@/src/client/providers/DevLoggerInit';
 import { ToastProvider } from '@/src/client/components/global/Toast/ToastProvider';
@@ -197,11 +195,8 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
           >
             Skip to main content
           </a>
-          <SliderProgressEngine />
           <CapacitorBridge />
-          <ReactQueryProvider>
-            <MotionProvider>{children}</MotionProvider>
-          </ReactQueryProvider>
+          <ReactQueryProvider>{children}</ReactQueryProvider>
           </ToastProvider>
         </SessionProvider>
       </body>

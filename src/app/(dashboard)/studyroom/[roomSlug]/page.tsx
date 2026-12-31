@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import RoomScreen from '@/src/modules/studyroom/client/studyroom/room/RoomScreen';
 import { ensureOpenRooms } from '@/src/modules/studyroom/server/studyroom/open-rooms.service';
+import { StudyRoomRealtimeBoundary } from './StudyRoomRealtimeBoundary';
 
 export const metadata: Metadata = {
   title: 'Study Room | Undone',
@@ -28,7 +29,9 @@ export default async function StudyRoomPage({
 
   return (
     <main>
-      <RoomScreen roomSlug={dbRoom.slug || roomSlug} />
+      <StudyRoomRealtimeBoundary>
+        <RoomScreen roomSlug={dbRoom.slug || roomSlug} />
+      </StudyRoomRealtimeBoundary>
     </main>
   );
 }
