@@ -15,6 +15,7 @@ import { LANGUAGES } from './data/languages';
 import { useNow } from './hooks/useNow';
 import { useOpenRooms } from '@/src/modules/studyroom/shared/studyroom/useOpenRooms';
 import { startOwnRoom } from './utils/createRoom';
+import type { RhythmFilter } from './utils/lobbyFilter';
 import { useSideSwipe } from '@/src/client/feel/useSideSwipe';
 import { play } from '@undone/notes-board/feel';
 import ui from './components/ui.module.css';
@@ -38,6 +39,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
   const now = useNow(5000);
   const openRooms = useOpenRooms();
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('discover');
+  const [rhythmFilter, setRhythmFilter] = useState<RhythmFilter>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -170,17 +172,53 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
     row?.scrollTo?.({ left: tab!.offsetLeft - (row.clientWidth - tab!.offsetWidth) / 2, behavior: 'smooth' });
   }, [at]);
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (event.key === '/' && !inInput && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        setSearchOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
+      } else if (event.key === 'Escape' && searchOpen && !isCreateModalOpen) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [searchOpen, isCreateModalOpen]);
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setDebouncedQuery('');
+    setLanguage('');
+    setAvailableOnly(false);
+  };
+
   const toggleSearch = () => {
     if (searchOpen) {
-      setSearchQuery('');
-      setLanguage('');
-      setAvailableOnly(false);
+      clearFilters();
     }
     setSearchOpen(!searchOpen);
   };
 
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    selectTab(TABS[next].id);
+    (tabs.current?.children[next] as HTMLElement | undefined)?.focus();
+  };
+
   // Rooms with people in them first; the server's order within each group.
   const listed = useMemo(() => [...rooms].sort((a, b) => Number(b.onlineCount > 0) - Number(a.onlineCount > 0)), [rooms]);
+  const totalInOpenRooms = useMemo(() => openRooms.reduce((sum, room) => sum + room.here, 0), [openRooms]);
 
   return (
     <div className={styles.container}>
@@ -202,9 +240,11 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
               <Moon size={18} strokeWidth={1.9} aria-hidden="true" />
             )}
           </button>
-          <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
-            {isStarting ? 'Opening your room' : 'Start your own room'}
-          </button>
+          {!isCreateModalOpen && (
+            <button type="button" className={styles.start} onClick={() => void handleStart()} disabled={isStarting}>
+              {isStarting ? 'Opening your room' : 'Start your own room'}
+            </button>
+          )}
         </div>
         {startError && (
           <p className={styles.startError} role="alert">
@@ -214,15 +254,44 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         )}
       </header>
 
-      <Rounds rooms={openRooms} now={now} />
+      <div className={styles.rhythmBar} role="group" aria-label="Filter always-open rooms">
+        {(
+          [
+            { id: 'all', label: 'All' },
+            { id: 'short', label: '25 min' },
+            { id: 'long', label: '40–50 min' },
+            { id: 'active', label: totalInOpenRooms > 0 ? `People here (${totalInOpenRooms})` : 'People here' },
+          ] as const
+        ).map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={styles.rhythmPill}
+            aria-pressed={rhythmFilter === id}
+            onClick={() => setRhythmFilter(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <Rounds rooms={openRooms} now={now} filter={rhythmFilter} onResetFilter={() => setRhythmFilter('all')} />
 
       <section className={styles.others} aria-labelledby="other-rooms">
       <h2 id="other-rooms">Rooms people opened</h2>
 
       <div className={styles.browse}>
         <div ref={tabs} className={styles.tabs} role="tablist" aria-label="Study room categories">
-          {TABS.map(({ id, label }) => (
-            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)}>
+          {TABS.map(({ id, label }, index) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              tabIndex={activeTab === id ? 0 : -1}
+              onClick={() => selectTab(id)}
+              onKeyDown={(e) => onTabKeyDown(e, index)}
+            >
               {label}
             </button>
           ))}
@@ -230,9 +299,11 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         <button
           type="button"
           className={styles.searchToggle}
+          data-active={isFiltered || undefined}
           onClick={toggleSearch}
           aria-expanded={searchOpen}
           aria-label={searchOpen ? 'Close search' : 'Search and filter rooms'}
+          title="Search rooms (/)"
         >
           {searchOpen ? (
             <X size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -245,6 +316,7 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
       {searchOpen && (
         <div className={styles.filters} role="search">
           <input
+            ref={searchInputRef}
             type="search"
             className={ui.input}
             placeholder="Search rooms"
@@ -278,11 +350,19 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
         </div>
       )}
 
-      <div className={styles.windows} {...swipe}><div ref={windows} data-slide>
+      <div className={styles.windows} {...swipe}>
+        {TABS[at - 1] && <span className={styles.swipeHintRight} aria-hidden="true">← {TABS[at - 1].label}</span>}
+        {TABS[at + 1] && <span className={styles.swipeHintLeft} aria-hidden="true">{TABS[at + 1].label} →</span>}
+        <div ref={windows} data-slide>
       {isLoading && rooms.length === 0 ? (
-        <p className={styles.message} aria-busy="true">
-          Looking for open rooms
-        </p>
+        <div aria-busy="true">
+          <span className="sr-only">Looking for open rooms</span>
+          <div className={styles.skeletonGrid} aria-hidden="true">
+            <div className={styles.skeletonCard} />
+            <div className={styles.skeletonCard} />
+            <div className={styles.skeletonCard} />
+          </div>
+        </div>
       ) : errorMessage && rooms.length === 0 ? (
         <div className={styles.message} role="alert">
           <p>{errorMessage}</p>
@@ -291,11 +371,18 @@ export function StudyRoomScreen({ initialRooms }: StudyRoomScreenProps) {
           </button>
         </div>
       ) : listed.length === 0 ? (
-        <p className={styles.message}>
-          {isFiltered
-            ? 'No rooms match. Try another word or fewer filters.'
-            : TABS.find((tab) => tab.id === activeTab)?.empty}
-        </p>
+        <div className={styles.message}>
+          <p>
+            {isFiltered
+              ? 'No rooms match. Try another word or fewer filters.'
+              : TABS.find((tab) => tab.id === activeTab)?.empty}
+          </p>
+          {isFiltered && (
+            <button type="button" className={ui.secondary} onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <div className={styles.grid}>

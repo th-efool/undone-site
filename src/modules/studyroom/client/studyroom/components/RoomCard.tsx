@@ -54,8 +54,15 @@ export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
         {room.scopeKind === 'COHORT' && <span className={styles.owner}>{room.cohortTitle || 'Cohort'}</span>}
         <div className={styles.seats}>
           {room.capacity <= SEATS && <span className={styles.dots} aria-hidden="true">{Array.from({ length: room.capacity }, (_, seat) => <i key={seat} data-taken={(isLive && seat < room.onlineCount) || undefined} />)}</span>}
-          <span>{isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}</span>
+          <span className={styles.seatText}>{isLive ? `${room.onlineCount} of ${room.capacity} here` : 'Nobody in yet'}</span>
         </div>
+        {room.tags && room.tags.length > 0 && (
+          <div className={styles.tags} aria-hidden="true">
+            {room.tags.slice(0, 2).map((tag) => (
+              <span key={tag} className={styles.tag}>{tag}</span>
+            ))}
+          </div>
+        )}
       </div>
     </article>
   );
