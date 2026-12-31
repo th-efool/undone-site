@@ -4,6 +4,7 @@ const HOME = '/social';
 const STATIC_CACHE = 'undone-static-v1';
 const MEDIA_CACHE = 'undone-media-v1';
 const MAX_MEDIA_ENTRIES = 120;
+const CORE_PRECACHE_URLS = ['/icon-192.png', '/icon-512.png', '/undone-logo-transparent.svg'];
 
 const isImmutableStaticPath = (pathname) =>
   pathname.startsWith('/_next/static/') ||
@@ -56,7 +57,52 @@ async function staleWhileRevalidate(request, cacheName, maxEntries) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => cache.addAll(CORE_PRECACHE_URLS))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'WARM_ASSETS' || !Array.isArray(data.urls)) return;
+
+  const targets = data.urls
+    .filter((item) => typeof item === 'string')
+    .slice(0, 20)
+    .map((item) => {
+      try {
+        return new URL(item, self.location.origin);
+      } catch {
+        return null;
+      }
+    })
+    .filter(
+      (url) =>
+        url &&
+        url.origin === self.location.origin &&
+        (isMediaPath(url.pathname) || isImmutableStaticPath(url.pathname)),
+    );
+
+  if (targets.length === 0) return;
+
+  event.waitUntil(
+    Promise.all(
+      targets.map(async (url) => {
+        const cacheName = isImmutableStaticPath(url.pathname) ? STATIC_CACHE : MEDIA_CACHE;
+        const cache = await caches.open(cacheName);
+        const existing = await cache.match(url.href);
+        if (existing) return;
+        const response = await fetch(url.href).catch(() => null);
+        if (isCacheableResponse(response)) {
+          await cache.put(url.href, response);
+        }
+      }),
+    ).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES)),
+  );
 });
 
 self.addEventListener('activate', (event) => {
