@@ -42,8 +42,11 @@ export function httpCollabTransport(shareId: string): HttpCollabTransport {
     }
   };
 
+  const isTabHidden = () =>
+    typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
   const pollOnce = async () => {
-    if (destroyed || handlers.size === 0) return;
+    if (destroyed || handlers.size === 0 || isTabHidden()) return;
     try {
       const res = await fetch(`${endpoint}?mode=poll&since=${latestSeq}`, {
         credentials: 'same-origin',
@@ -59,6 +62,8 @@ export function httpCollabTransport(shareId: string): HttpCollabTransport {
     }
   };
 
+  let visibilityListener: (() => void) | null = null;
+
   const startPolling = () => {
     if (destroyed || pollTimer) return;
     usingPoll = true;
@@ -66,6 +71,14 @@ export function httpCollabTransport(shareId: string): HttpCollabTransport {
     pollTimer = setInterval(() => {
       void pollOnce();
     }, POLL_INTERVAL_MS);
+    if (typeof document !== 'undefined' && !visibilityListener) {
+      visibilityListener = () => {
+        if (document.visibilityState === 'visible') {
+          void pollOnce();
+        }
+      };
+      document.addEventListener('visibilitychange', visibilityListener);
+    }
   };
 
   const startSSE = () => {
@@ -107,6 +120,10 @@ export function httpCollabTransport(shareId: string): HttpCollabTransport {
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
+    }
+    if (visibilityListener && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', visibilityListener);
+      visibilityListener = null;
     }
   };
 

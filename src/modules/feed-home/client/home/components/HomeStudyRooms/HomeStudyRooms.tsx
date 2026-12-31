@@ -30,10 +30,10 @@ export function HomeStudyRooms() {
       <div className={styles.text}>
         <h2 id="study-rooms">Study rooms</h2>
         <ul>
-          {event && <li><Link href={event.path}><i aria-hidden="true" /><span>{event.title}</span> {Date.parse(event.startsAt) <= dataUpdatedAt ? 'now' : timeText(event.startsAt)}</Link></li>}
+          {event && <li><Link href={event.path} prefetch={false}><i aria-hidden="true" /><span>{event.title}</span> {Date.parse(event.startsAt) <= dataUpdatedAt ? 'now' : timeText(event.startsAt)}</Link></li>}
           {doors.map(({ slug, title }) => (
             <li key={slug}>
-              <Link href={`/studyroom/${slug}`}><i aria-hidden="true" /><span>{title}</span> {here(slug) > 0 ? `${here(slug)} here` : 'Go in'}</Link>
+              <Link href={`/studyroom/${slug}`} prefetch={false}><i aria-hidden="true" /><span>{title}</span> {here(slug) > 0 ? `${here(slug)} here` : 'Go in'}</Link>
             </li>
           ))}
         </ul>
