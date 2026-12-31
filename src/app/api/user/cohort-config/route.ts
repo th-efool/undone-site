@@ -55,7 +55,7 @@ export async function GET(request?: Request) {
     }));
 
     return jsonWithEtag(request, formattedConfigs, {
-      cacheControl: 'private, max-age=60, must-revalidate',
+      cacheControl: 'private, no-cache',
     });
   } catch (error: unknown) {
     console.error('[API User Cohort Config GET Error]:', error);

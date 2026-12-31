@@ -25,6 +25,20 @@ export const { auth } = NextAuth({
   session: {
     strategy: 'jwt',
   },
+  callbacks: {
+    session({ session, token }) {
+      if (session.user) {
+        const id =
+          (typeof token.id === 'string' && token.id) ||
+          (typeof token.sub === 'string' && token.sub) ||
+          '';
+        if (id) {
+          session.user.id = id;
+        }
+      }
+      return session;
+    },
+  },
   pages: {
     signIn: '/auth',
   },

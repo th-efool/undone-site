@@ -131,7 +131,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const SAFE_RECORD_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
-  const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']);
+  const ALLOWED_MIME_TYPES = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'image/gif',
+    'image/apng',
+    'image/svg+xml',
+    'application/pdf',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/ogg',
+    'audio/wav',
+    'audio/webm',
+    'audio/mp4',
+    'video/mp4',
+    'video/webm',
+  ]);
   const notebooks = body.state.notebooks || [];
   const notes = body.state.notes || [];
   const assets = body.state.assets || [];

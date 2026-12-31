@@ -47,7 +47,7 @@ export async function GET(request?: Request) {
     }
 
     return jsonWithEtag(request, dbUser, {
-      cacheControl: 'private, max-age=60, must-revalidate',
+      cacheControl: 'private, no-cache',
     });
   } catch (error) {
     console.error('Failed to get user profile:', error);

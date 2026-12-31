@@ -43,7 +43,26 @@ export function validateMutationOrigin(request: Request): { valid: boolean; erro
     };
   }
 
-  if (origin !== requestOrigin) {
+  const allowedOrigins = new Set<string>([requestOrigin, 'capacitor://localhost']);
+  const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host'))
+    ?.split(',')[0]
+    .trim();
+  if (forwardedHost) {
+    const rawProto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+    const proto =
+      rawProto === 'http' || rawProto === 'https'
+        ? rawProto
+        : process.env.NODE_ENV === 'production'
+          ? 'https'
+          : requestUrlProtocol(requestOrigin);
+    try {
+      allowedOrigins.add(new URL(`${proto}://${forwardedHost}`).origin);
+    } catch {
+      // Ignore malformed host header.
+    }
+  }
+
+  if (!allowedOrigins.has(origin)) {
     // Allow *.localhost / 127.0.0.1 cross-port testing only outside production.
     if (process.env.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin) && LOCAL_ORIGIN.test(requestOrigin)) {
       return { valid: true };
@@ -60,6 +79,10 @@ export function validateMutationOrigin(request: Request): { valid: boolean; erro
   }
 
   return { valid: true };
+}
+
+function requestUrlProtocol(origin: string): 'http' | 'https' {
+  return origin.startsWith('http://') ? 'http' : 'https';
 }
 
 /**

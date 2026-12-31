@@ -21,6 +21,10 @@ const DEFAULT_DEV_STATIC_KEY = 'replace_with_random_proxy_callback_static_key';
 const SUBSCRIPTION_EXPIRY_SECONDS = 120; // 2 minutes window for sub-refresh
 
 export function verifyProxyStaticKey(receivedHeaderValue: string | null | undefined): boolean {
+  if (!receivedHeaderValue || typeof receivedHeaderValue !== 'string') {
+    return false;
+  }
+
   const configuredKey = process.env.CENTRIFUGO_PROXY_STATIC_KEY;
   const isStrictEnv = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'preview';
   if (isStrictEnv && !configuredKey) {
@@ -28,10 +32,6 @@ export function verifyProxyStaticKey(receivedHeaderValue: string | null | undefi
   }
 
   const expectedKey = configuredKey || DEFAULT_DEV_STATIC_KEY;
-  if (!receivedHeaderValue || typeof receivedHeaderValue !== 'string') {
-    return false;
-  }
-
   return safeSecretEqual(receivedHeaderValue.trim(), expectedKey.trim());
 }
 
