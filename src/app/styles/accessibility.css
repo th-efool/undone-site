@@ -17,7 +17,7 @@
   outline: none;
 }
 
-:focus-visible:not([data-bare-input]):not([data-textbar-input]) {
+:focus-visible:not([data-bare-input]):not([data-textbar-input]):not([data-composite-input]):not(textarea):not([contenteditable]):not(input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset'])) {
   outline: none;
   box-shadow:
     0 0 0 3px rgb(var(--color-surface-rgb) / 0.9),

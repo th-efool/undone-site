@@ -46,9 +46,8 @@ select:hover {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-bare-input]):not([data-textbar-input]):not([data-composite-input]):focus,
 textarea:not([data-bare-input]):not([data-textbar-input]):not([data-composite-input]):focus,
 select:focus {
-  border-color: var(--color-border-focus);
-  box-shadow: 0 0 0 4px rgb(var(--color-brand-rgb) / 0.12);
   outline: none;
+  box-shadow: none;
 }
 
 /* ── Bare & Composite Inputs (TextBar, Capsules, Inline, Pills) ── */
