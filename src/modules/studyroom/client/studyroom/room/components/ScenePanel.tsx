@@ -35,7 +35,7 @@ export function ScenePanel({ backgroundId, onSelect }: ScenePanelProps) {
         {scenes.map(({ id, label, image }) => (
           <button key={id} type="button" role="radio" aria-checked={id === backgroundId} onPointerDown={hang(id)} onDragStart={(event) => event.preventDefault()} onClick={() => onSelect(id)}>
             <span className={styles.thumb}>
-              <Image src={image!} alt="" fill sizes="180px" />
+              <Image src={image!} alt="" fill unoptimized sizes="180px" />
             </span>
             {label}
           </button>

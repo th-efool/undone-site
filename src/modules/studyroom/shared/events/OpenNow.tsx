@@ -19,7 +19,7 @@ export function OpenNow({ cohortId }: { cohortId: string }) {
   const left = minutesLeft(event.endsAt, now);
   return (
     <section className={styles.open} aria-label="Open now">
-      <Image src="/images/studyrooms/scenes/lake-lodge.webp" alt="" fill sizes="(max-width: 768px) 100vw, 336px" />
+      <Image src="/images/studyrooms/scenes/lake-lodge.webp" alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 336px" />
       <h2>Open now</h2>
       <p>Study with {event.host.name}, {left} minute{left === 1 ? '' : 's'} left</p>
       <Faces going={event.going} />

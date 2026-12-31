@@ -102,7 +102,7 @@ export function Rounds({ rooms, now }: { rooms: OpenRoomNow[]; now: number }) {
           return (
             <Link key={room.slug} href={`/studyroom/${room.slug}`} prefetch={false} className={styles.lane} data-place={room.place} data-phase={round.phase} data-testid={`open-room-${room.slug}`}>
               <span className={styles.name} data-tone={view?.tone} style={view ? { '--sky': view.gradient } as React.CSSProperties : undefined} data-testid={`room-view-${room.slug}`}>
-                {view?.image && <Image src={view.image} alt="" fill sizes="300px" />}
+                {view?.image && <Image src={view.image} alt="" fill unoptimized sizes="300px" />}
                 <strong>{room.title}<ArrowRight size={17} strokeWidth={2.5} aria-hidden="true" /></strong>
                 <span suppressHydrationWarning>{round.phase === 'focus' ? `Break in ${left} min` : `Starts again in ${left} min`}</span>
                 <small>{room.focusMinutes} min on, {room.breakMinutes} off</small>

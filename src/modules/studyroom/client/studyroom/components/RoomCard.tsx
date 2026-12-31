@@ -43,7 +43,7 @@ export const RoomCard = React.memo(function RoomCard({ room }: RoomCardProps) {
   return (
     <article ref={pane} onPointerDown={(event) => { if (event.pointerType === 'mouse') tug(event, pane.current); }} onDragStart={noDrag} className={styles.card} data-lit={isLive || undefined} data-testid={`room-card-${room.slug}`}>
       <div className={styles.art} style={{ background: background.gradient }}>
-        {image && !imageFailed && <Image src={image} alt="" fill sizes="104px" onError={() => setImageFailed(true)} />}
+        {image && !imageFailed && <Image src={image} alt="" fill unoptimized sizes="104px" onError={() => setImageFailed(true)} />}
       </div>
       {note && <span className={styles.note}>{note}</span>}
       <div className={styles.text}>

@@ -171,13 +171,14 @@ export function RoomBackground({ backgroundId, onImageError, onStep, dim }: Room
         {bg.image && (
           <div className={`${styles.image} ${failedIds.has(id) ? styles.imageHidden : ''}`}>
             {/* The same small file as in the scene picker. */}
-            <Image src={bg.image} alt="" fill loading="eager" sizes="180px" className={styles.early} style={look} />
+            <Image src={bg.image} alt="" fill unoptimized loading="eager" sizes="180px" className={styles.early} style={look} />
             {(!side || pushing) && <Image
               className={styles.sharp}
               onLoad={(event) => { event.currentTarget.style.opacity = '1'; }}
               src={bg.image}
               alt=""
               fill
+              unoptimized
               priority={id === initialId}
               loading={id === initialId ? undefined : 'eager'}
               sizes="(max-width: 768px) 178vh, 100vw"
