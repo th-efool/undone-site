@@ -146,6 +146,40 @@ describe('StudyRoomScreen', () => {
     expect(card.querySelector('img')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Library' })).toBeTruthy();
   });
+
+  it('filters always-open rooms by rhythm and supports timeline look-ahead controls', async () => {
+    render(<StudyRoomScreen />);
+    expect(within(screen.getByRole('region', { name: 'Always open' })).getAllByRole('link')).toHaveLength(5);
+
+    fireEvent.click(screen.getByRole('button', { name: '25 min' }));
+    const shortDoors = within(screen.getByRole('region', { name: 'Always open' })).getAllByRole('link');
+    expect(shortDoors).toHaveLength(2);
+    expect(shortDoors.map((el) => el.getAttribute('href'))).toEqual(['/studyroom/harbour', '/studyroom/rainy-town']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Look ahead 30 minutes' }));
+    expect(screen.getByRole('button', { name: 'Return timeline to now' }).textContent).toContain('+30 min ·');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Return timeline to now' }));
+    expect(screen.getByRole('button', { name: 'Return timeline to now' }).textContent).toContain('Now');
+  });
+
+  it('supports / to open search, Clear filters on empty results, and ArrowRight tab navigation', async () => {
+    render(<StudyRoomScreen />);
+    await screen.findByTestId('room-card-library');
+
+    fireEvent.keyDown(window, { key: '/' });
+    const input = screen.getByRole('searchbox', { name: 'Search study rooms' });
+    expect(input).toBeTruthy();
+
+    lists = () => page([]);
+    fireEvent.change(input, { target: { value: 'zzzz' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect((input as HTMLInputElement).value).toBe('');
+
+    const firstTab = screen.getByRole('tab', { name: 'People’s rooms' });
+    fireEvent.keyDown(firstTab, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'My rooms' }).getAttribute('aria-selected')).toBe('true'));
+  });
 });
 
 describe('the rounds of the always-open rooms', () => {

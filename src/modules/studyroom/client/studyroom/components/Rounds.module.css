@@ -1,5 +1,85 @@
-.next { min-height: 24px; margin: 0 0 18px; font-size: 16px; }
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 18px;
+}
+
+.next { min-height: 24px; margin: 0; font-size: 16px; }
 .next a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
+
+.timeControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid rgb(36 19 38 / 0.08);
+}
+
+.stepBtn, .nowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+
+.stepBtn { width: 30px; }
+.nowBtn { padding: 0 10px; }
+.stepBtn:hover:not(:disabled), .nowBtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.85); }
+.stepBtn:disabled, .nowBtn:disabled { opacity: 0.4; cursor: default; }
+
+.peekPill {
+  position: absolute;
+  top: 0;
+  left: var(--now);
+  z-index: 2;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+.emptyFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+  font-size: 15px;
+}
+.emptyFilter p { margin: 0; opacity: 0.8; }
+.resetFilter {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(36 19 38 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.resetFilter:hover { background: #fff; }
 
 /* One minute is this wide. Now is a line, and a little of what has just been fades out before it. */
 .board {
@@ -70,7 +150,20 @@
 
 .people { padding-left: 18px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .people > span { display: flex; gap: 3px; }
-.people em { font-style: normal; }
+.people em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; }
+.people em::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #17646b;
+  animation: livePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
 
 /* The round that is on is strong; the next ones wait their turn. */
 /* As high as the whole band, so that the line runs on from room to room. */
@@ -95,13 +188,14 @@
 
 @media (max-width: 768px) {
   .board { --minute: 3.6px; }
+  .topRow { margin-bottom: 12px; }
   /* The blocks carry their own times. */
   .scale { height: 0; visibility: hidden; }
-  .lane { grid-template: 'name people' 60px 'track track' 26px / minmax(0, 1fr) 124px; gap: 7px 12px; margin: 0 -16px; padding: 11px 16px 12px; border-radius: 0; }
-  .name { grid-area: name; height: 60px; padding: 0 14px; border-radius: 14px; font-size: 14px; line-height: 1.3; }
+  .lane { grid-template: 'name people' 64px 'track track' 26px / minmax(0, 1fr) 124px; gap: 7px 12px; margin: 0 -16px; padding: 11px 16px 12px; border-radius: 0; }
+  .name { grid-area: name; height: 64px; padding: 0 14px; border-radius: 14px; font-size: 14px; line-height: 1.25; }
   .name strong { font-size: 17px; }
   .name img { width: 50% !important; }
-  .name small { display: none; }
+  .name small { display: inline-block; width: fit-content; margin-top: 2px; font-size: 11px; opacity: 0.88; }
   .people { grid-area: people; padding: 0; gap: 6px; font-size: 13px; }
   .people > span { gap: 2px; zoom: 0.67; }
   .lane .track { grid-area: track; height: 36px; margin: -5px -16px; }
@@ -111,11 +205,21 @@
 @media (prefers-reduced-motion: reduce) {
   .name img { transition: none; }
   .lane:hover .name img { scale: none; }
+  .people em::before { animation: none; }
 }
 
 /* Deep obsidian dark mode for live study round lanes */
 :global([data-theme='dark']) .next { color: #b7b3aa; }
 :global([data-theme='dark']) .next a { color: #eceae4; }
+:global([data-theme='dark']) .timeControls { background: #101218; border-color: rgb(244 241 236 / 0.1); }
+:global([data-theme='dark']) .stepBtn,
+:global([data-theme='dark']) .nowBtn { color: #eceae4; }
+:global([data-theme='dark']) .stepBtn:hover:not(:disabled),
+:global([data-theme='dark']) .nowBtn:hover:not(:disabled) { background: #181c26; }
+:global([data-theme='dark']) .peekPill { background: #eceae4; color: #07080a; }
+:global([data-theme='dark']) .resetFilter { background: #101218; border-color: rgb(244 241 236 / 0.14); color: #eceae4; }
+:global([data-theme='dark']) .resetFilter:hover { background: #181c26; }
+:global([data-theme='dark']) .people em::before { background: #3fb9a9; }
 :global([data-theme='dark']) .scale { color: #9a968e; }
 :global([data-theme='dark']) .scale b { color: #eceae4; }
 :global([data-theme='dark']) .lane { --tile: #1c5557; color: #eceae4; }
