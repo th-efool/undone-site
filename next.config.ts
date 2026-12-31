@@ -128,7 +128,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/undone-logo-:name',
+        source: '/undone-logo-:name.:ext(png|svg)',
         headers: [
           {
             key: 'Cache-Control',

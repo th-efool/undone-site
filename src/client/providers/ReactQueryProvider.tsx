@@ -7,6 +7,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { getQueryClient } from '@/src/client/react-query/query-client';
 import {
   attachQueryCachePersistence,
+  clearPersistedQueryCache,
   restoreQueryCache,
 } from '@/src/client/react-query/idbPersister';
 
@@ -29,6 +30,9 @@ export function ReactQueryProvider({ children }: { children: React.ReactNode }) 
 
     if (prevScopeRef.current && prevScopeRef.current !== scopeKey) {
       queryClient.clear();
+      if (prevScopeRef.current.startsWith('user:')) {
+        void clearPersistedQueryCache(prevScopeRef.current);
+      }
     }
     prevScopeRef.current = scopeKey;
 

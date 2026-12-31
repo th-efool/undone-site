@@ -17,7 +17,16 @@ export function ServiceWorkerRegistrar() {
     }
 
     const register = () => {
-      void navigator.serviceWorker.register('/push-sw.js', { scope: '/' }).catch(() => undefined);
+      void navigator.serviceWorker
+        .register('/push-sw.js', { scope: '/' })
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          reg.active?.postMessage({
+            type: 'WARM_ASSETS',
+            urls: ['/images/studyrooms/scenes/lake-day.webp'],
+          });
+        })
+        .catch(() => undefined);
     };
 
     const win = window as Window & {

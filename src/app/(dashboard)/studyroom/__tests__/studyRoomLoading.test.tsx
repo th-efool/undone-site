@@ -47,7 +47,7 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
     const { container } = render(<StudyRoomLoading />);
 
     // Must render the real header and room titles
-    expect(screen.getByRole('heading', { level: 1, name: 'Find your quiet corner.' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Walk in any time' })).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 3, name: 'Fireplace' })).toBeTruthy();
       expect(screen.getByRole('heading', { level: 3, name: 'Library' })).toBeTruthy();
@@ -64,7 +64,7 @@ describe('Study Room Route Loading Boundary & Anti-Skeleton Verification', () =>
   it('contains zero skeleton or shimmer classes when rendering StudyRoomScreen directly', async () => {
     const { container } = render(<StudyRoomScreen />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Find your quiet corner.' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Walk in any time' })).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 3, name: 'Fireplace' })).toBeTruthy();
     });

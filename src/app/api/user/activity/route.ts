@@ -4,7 +4,7 @@ import { validateMutationOrigin } from '@/src/app/api/studyroom/security';
 import { auth } from '@/src/server/infrastructure/auth/auth.config';
 import { isSharedGuestAccount } from '@/src/server/infrastructure/auth/guestAccount';
 import { activityBuffer } from '@/src/server/infrastructure/logging/activityBuffer.service';
-import { countTry } from '@/src/server/infrastructure/rateLimit';
+import { countTryMemory } from '@/src/server/infrastructure/rateLimit';
 
 const MAX_EVENTS_PER_REQUEST = 50;
 const MAX_METADATA_BYTES = 4096;
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     if (isSharedGuestAccount(session.user)) {
       return NextResponse.json({ success: true, buffered: 0 }, { status: 200 });
     }
-    if (!(await countTry('user-activity', userId, 600, 60))) {
+    if (!countTryMemory('user-activity', userId, 600, 60)) {
       return NextResponse.json({ error: 'Too many activity updates' }, { status: 429 });
     }
 
