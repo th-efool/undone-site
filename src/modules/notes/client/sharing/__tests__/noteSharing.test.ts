@@ -14,7 +14,7 @@ const ME = 'maya';
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const drawing = { id: 'p1', type: 'image', x: 0, y: 0, width: 20, height: 20, fileId: 'file1' };
 const words = (text: string) => ({ id: 't1', type: 'text', x: 0, y: 0, width: 20, height: 20, text });
-const state = (more: Partial<SharedState> = {}): SharedState => ({ id: 'abc', noteId: 'n1', open: true, linkEdit: false, people: [], cohorts: [], hidden: [], version: 2, editedAt: '2099-01-01T00:00:00.000Z', ...more });
+const state = (more: Partial<SharedState> = {}): SharedState => ({ id: 'abc', noteId: 'n1', open: true, people: [], invites: [], cohorts: [], hidden: [], version: 2, editedAt: '2099-01-01T00:00:00.000Z', ...more });
 
 let workspace: LocalWorkspace;
 let sharing: NoteSharing;

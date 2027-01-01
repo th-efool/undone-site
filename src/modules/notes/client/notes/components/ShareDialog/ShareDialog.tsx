@@ -1,16 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ClipboardCopy, FileText } from 'lucide-react';
+import { ChevronDown, ClipboardCopy, FileText, Globe, Link2, Lock, Mail, Plus, Search, Users } from 'lucide-react';
 import { Dialog } from '@/src/client/components/ui/Dialog';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { Face } from '@/src/modules/social/shared/face/Face';
-import { sharedPath, type Audience, type SharedOwner } from '@/src/modules/notes/shared/sharing';
+import { sharedPath, type Audience, type SentInvite, type SharedOwner } from '@/src/modules/notes/shared/sharing';
 import { sharingOf, useNoteSharing } from '../../../sharing/noteSharing';
 import type { NoteDocument } from '../../models/notes.models';
 import { copyNoteText, sendNoteCopy } from '../../noteCopy';
 import styles from './ShareDialog.module.css';
+
+/** As many faces as fit in one row. */
+const FACES = 5;
 
 interface ShareDialogProps {
   note: NoteDocument;
@@ -22,9 +25,20 @@ interface ShareDialogProps {
   onClose: () => void;
 }
 
-/** Every way to get a note to somebody else. A bottom sheet on phones. */
+/** The colours of the page behind, as its own menus have them, and the spot under the Share button when the note is open. */
+function lookHere(under: boolean): CSSProperties {
+  const page = document.querySelector<HTMLElement>('[data-notes-workspace]');
+  if (!page) return {};
+  const of = getComputedStyle(page);
+  const colours = ['bg', 'ink'].flatMap((name) => { const value = of.getPropertyValue(`--note-pill-${name}`).trim(); return value ? [[`--share-${name}`, value]] : []; });
+  const bar = under ? page.querySelector('[data-dock]')?.getBoundingClientRect() : undefined;
+  return Object.fromEntries([...colours, ...(bar?.width ? [['--share-top', `${bar.bottom + 8}px`], ['--share-right', `${Math.max(8, window.innerWidth - bar.right)}px`]] : [])]);
+}
+
+/** Every way to get a note to somebody else. Under the Share button like the other menus, a bottom sheet on phones. */
 export function ShareDialog({ note, userId, showTextExports = true, onMessage, onClose }: ShareDialogProps) {
   const sharing = useNoteSharing(userId);
+  const [look] = useState(() => lookHere(!showTextExports));
   const choose = (action: typeof sendNoteCopy) => () => {
     // Started before closing: the share sheet and the clipboard only open from inside the tap.
     void action(note, userId).then(onMessage);
@@ -35,22 +49,23 @@ export function ShareDialog({ note, userId, showTextExports = true, onMessage, o
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.dialog} aria-describedby={undefined}>
-          <Dialog.Title className={styles.title}>Share “{note.title.trim() || 'Untitled Note'}”</Dialog.Title>
+        <Dialog.Content className={styles.dialog} style={look} data-under={'--share-top' in look || undefined} aria-describedby={undefined}
+          onOpenAutoFocus={(event) => { if (window.matchMedia?.('(pointer: coarse)').matches) event.preventDefault(); /* No keyboard over the sheet before it is read. */ }}>
+          <Dialog.Title className={styles.title}>Share <span>“{note.title.trim() || 'Untitled Note'}”</span></Dialog.Title>
           {userId && !sharing.guest
             ? <Who noteId={note.id} userId={userId} onMessage={onMessage} />
             : <Link className={styles.login} href={creationSignInUrl('/notes')}>Log in to share with others</Link>}
           {showTextExports && (
             <div className={styles.choices}>
               <button type="button" onClick={choose(sendNoteCopy)}>
-                <FileText size={20} aria-hidden="true" />
+                <FileText size={18} aria-hidden="true" />
                 <span>
                   Send as a text file
                   {note.contentType === 'canvas' && <small>Drawings and pictures are left out.</small>}
                 </span>
               </button>
               <button type="button" onClick={choose(copyNoteText)}>
-                <ClipboardCopy size={20} aria-hidden="true" />
+                <ClipboardCopy size={18} aria-hidden="true" />
                 <span>Copy as text</span>
               </button>
             </div>
@@ -70,23 +85,26 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
   const state = notes.get(noteId);
   const shared = asked?.cohorts ?? state?.cohorts ?? [];
   const open = asked?.open ?? state?.open ?? false;
-  const linkEdit = asked?.linkEdit ?? state?.linkEdit ?? false;
+  const invites = state?.invites ?? [];
+  /** The last one that no email went out to: its link is handed over. */
+  const [byHand, setByHand] = useState<SentInvite | null>(null);
   const people = state?.people ?? [];
-  const editors = people.filter((person) => person.canEdit).length;
+  const editors = [...people, ...invites].filter(({ canEdit }) => canEdit).length;
   const problem = failed ?? problems.get(noteId);
 
   const share = async (who: Audience) => {
     setAsked(who);
     setFailed(null);
     try {
-      await sharingOf(userId).setAudience(noteId, who);
+      const invite = await sharingOf(userId).setAudience(noteId, who);
+      if (who.email) setByHand(invite && !invite.sent ? invite : null);
+      if (invite?.sent) onMessage(`Invitation sent to ${invite.email}.`);
     } catch (error) {
       setFailed(error instanceof Error ? error.message : 'That didn’t work. Try again.');
     }
     setAsked(null);
   };
-  const copy = async (id: string) => {
-    const url = `${window.location.origin}${sharedPath(id)}`;
+  const copy = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
       onMessage('Link copied.');
@@ -97,63 +115,79 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
 
   return (
     <div className={styles.who} aria-busy={!ready || Boolean(asked)}>
-      {(friends.length > 0 || people.length > 0) && (
-        <section className={styles.people}>
-          <h3 id="share-people">People</h3>
-          {people.length > 0 && (
-            <ul aria-labelledby="share-people">
+      {/* Anybody can be asked in, friend or not. */}
+        <section className={styles.people} aria-label="People">
+          <AddPeople friends={friends.filter(({ id }) => !people.some((person) => person.id === id))} disabled={!ready || Boolean(asked)}
+            onAdd={(id) => void share({ person: { id, canEdit: editors < plan.editors } })} onInvite={(address) => void share({ email: { address, canEdit: editors < plan.editors } })} />
+          {people.length + invites.length > 0 && (
+            <ul aria-label="Who is in">
               {people.map((person) => (
                 <li key={person.id}>
                   <Face person={person} />
                   <span>{person.name}</span>
-                  <select aria-label={`What ${person.name} can do`} disabled={Boolean(asked)} value={person.canEdit ? 'edit' : 'view'}
-                    onChange={(event) => void share({ person: { id: person.id, canEdit: event.target.value === 'remove' ? null : event.target.value === 'edit' } })}>
+                  <Can label={`What ${person.name} can do`} disabled={Boolean(asked)} value={person.canEdit ? 'edit' : 'view'}
+                    onPick={(value) => void share({ person: { id: person.id, canEdit: value === 'remove' ? null : value === 'edit' } })}>
                     <option value="view">Can view</option>
                     <option value="edit">Can edit</option>
                     <option value="remove">Remove</option>
-                  </select>
+                  </Can>
+                </li>
+              ))}
+              {invites.map(({ email, canEdit }) => (
+                <li key={email}>
+                  <i><Mail size={17} aria-hidden="true" /></i>
+                  <span>{email}<small>Not opened yet</small></span>
+                  <Can label={`What ${email} can do`} disabled={Boolean(asked)} value={canEdit ? 'edit' : 'view'}
+                    onPick={(value) => void share({ email: { address: email, canEdit: value === 'remove' ? null : value === 'edit' } })}>
+                    <option value="view">Can view</option>
+                    <option value="edit">Can edit</option>
+                    <option value="remove">Remove</option>
+                  </Can>
                 </li>
               ))}
             </ul>
           )}
-          <AddFriend friends={friends.filter(({ id }) => !people.some((person) => person.id === id))} disabled={!ready || Boolean(asked)}
-            onAdd={(id) => void share({ person: { id, canEdit: editors < plan.editors } })} />
+          {byHand && invites.some(({ email }) => email === byHand.email) && (
+            <div className={styles.hand}>
+              <p>We couldn’t email {byHand.email}. Send them this link yourself, it works once.</p>
+              <button type="button" className={styles.copy} onClick={() => void copy(byHand.link)}><Link2 size={17} aria-hidden="true" />Copy their link</button>
+            </div>
+          )}
           {editors > 0 && editors >= plan.editors && <p className={styles.quiet}>That’s everyone who can edit on your plan. More people can view.</p>}
         </section>
-      )}
       {cohorts.length > 0 && (
-        <>
-          <h3 id="share-cohorts">Share with a cohort</h3>
+        <section>
+          <h3 id="share-cohorts">Cohorts</h3>
           <ul aria-labelledby="share-cohorts">
             {cohorts.map(({ id, title, public: anybody }) => {
               const down = state?.hidden.includes(id);
+              const on = shared.includes(id);
               return (
                 <li key={id}>
                   <label>
-                    <input type="checkbox" checked={shared.includes(id)} disabled={down || Boolean(asked)}
+                    <i data-on={on || undefined}><Users size={17} aria-hidden="true" /></i>
+                    <span>{title}{down ? <small>Taken down</small> : anybody && <small>Anyone can join and read</small>}</span>
+                    <input type="checkbox" checked={on} disabled={down || Boolean(asked)}
                       onChange={(event) => void share({ cohorts: event.target.checked ? [...shared, id] : shared.filter((one) => one !== id) })} />
-                    <span>{title}</span>
-                    {down ? <small>Taken down</small> : anybody && <small>Anyone can join and read</small>}
                   </label>
                 </li>
               );
             })}
           </ul>
-        </>
+        </section>
       )}
-      <div className={styles.link}>
+      <section>
         <label>
+          <i data-on={open || undefined}>{open ? <Globe size={17} aria-hidden="true" /> : <Lock size={17} aria-hidden="true" />}</i>
+          <span>Anyone with the link<small>{open ? 'Can view, without an account' : 'Off'}</small></span>
           <input type="checkbox" role="switch" checked={open} disabled={!ready || Boolean(asked)} onChange={(event) => void share({ open: event.target.checked })} />
-          <span>Anyone with the link</span>
         </label>
-        {open && (
-          <select aria-label="What anyone with the link can do" disabled={!ready || Boolean(asked)} value={linkEdit ? 'edit' : 'view'} onChange={(event) => void share({ linkEdit: event.target.value === 'edit' })}>
-            <option value="view">Can view</option>
-            <option value="edit">{plan.linkEdit ? 'Can edit' : 'Can edit (Pro)'}</option>
-          </select>
+        {open && state?.open && !asked && (
+          <div className={styles.link}>
+            <button type="button" className={styles.copy} onClick={() => void copy(`${window.location.origin}${sharedPath(state.id)}`)}><Link2 size={17} aria-hidden="true" />Copy link</button>
+          </div>
         )}
-        {state?.open && !asked && <button type="button" className={styles.copy} onClick={() => void copy(state.id)}>Copy link</button>}
-      </div>
+      </section>
       {ready && <p className={styles.quiet}>They also see what you change later.</p>}
       {left.has(noteId) && <p className={styles.quiet}>Video and sound are left out.</p>}
       {problem && <p className={styles.problem} role="alert">{problem}</p>}
@@ -161,23 +195,46 @@ function Who({ noteId, userId, onMessage }: { noteId: string; userId: string; on
   );
 }
 
-/** Friends by name. The first few show as soon as it is pressed. */
-function AddFriend({ friends, disabled, onAdd }: { friends: readonly SharedOwner[]; disabled: boolean; onAdd: (id: string) => void }) {
-  const [words, setWords] = useState<string | null>(null);
-  if (!friends.length) return null;
-  const wanted = (words ?? '').trim().toLowerCase();
-  const found = words === null ? [] : friends.filter(({ name, username }) => `${name} ${username ?? ''}`.toLowerCase().includes(wanted)).slice(0, 5);
+/** A small chip that opens a list, as the browser or phone shows lists. */
+function Can({ label, value, disabled, onPick, children }: { label: string; value: string; disabled: boolean; onPick: (value: string) => void; children: ReactNode }) {
+  return (
+    <span className={styles.can}>
+      <select aria-label={label} disabled={disabled} value={value} onChange={(event) => onPick(event.target.value)}>{children}</select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Friends by face or name, where one press lets somebody in, and anybody else by email. */
+function AddPeople({ friends, disabled, onAdd, onInvite }: { friends: readonly SharedOwner[]; disabled: boolean; onAdd: (id: string) => void; onInvite: (email: string) => void }) {
+  const [words, setWords] = useState('');
+  const wanted = words.trim().toLowerCase();
+  const found = friends.filter(({ name, username }) => `${name} ${username ?? ''}`.toLowerCase().includes(wanted)).slice(0, FACES);
+  const email = EMAIL.test(wanted);
+  const add = (id: string) => { onAdd(id); setWords(''); };
+  const invite = () => { onInvite(wanted); setWords(''); };
   return (
     <div className={styles.add}>
-      <input type="text" aria-label="Add a friend" placeholder="Add a friend" autoComplete="off" disabled={disabled} value={words ?? ''} onFocus={() => setWords((before) => before ?? '')} onChange={(event) => setWords(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter' && wanted && found[0]) { onAdd(found[0].id); setWords(null); } }} />
-      {words !== null && (found.length ? (
-        <ul aria-label="Friends">
+      <div className={styles.find}>
+        <Search size={17} aria-hidden="true" />
+        <input type="text" inputMode="email" autoCapitalize="none" spellCheck={false} aria-label="Add by name or email" placeholder={friends.length ? 'Name or email' : 'Email address'} autoComplete="off" disabled={disabled} value={words} onChange={(event) => setWords(event.target.value)}
+          onKeyDown={(event) => { if (event.key !== 'Enter' || !wanted) return; if (email) invite(); else if (found[0]) add(found[0].id); }} />
+      </div>
+      {email ? (
+        <button type="button" className={styles.invite} disabled={disabled} onClick={invite}><Mail size={17} aria-hidden="true" /><span>Invite {wanted}</span></button>
+      ) : found.length ? (
+        <ul aria-label="Friends" className={styles.faces}>
           {found.map((friend) => (
-            <li key={friend.id}><button type="button" disabled={disabled} onClick={() => { onAdd(friend.id); setWords(null); }}><Face person={friend} /><span>{friend.name}</span><small>Add</small></button></li>
+            <li key={friend.id}>
+              <button type="button" disabled={disabled} title={friend.name} aria-label={`${friend.name}, Add`} onClick={() => add(friend.id)}>
+                <span><Face person={friend} /><Plus size={12} strokeWidth={3} aria-hidden="true" /></span>
+                {friend.name.split(' ')[0]}
+              </button>
+            </li>
           ))}
         </ul>
-      ) : <p className={styles.quiet}>No friend by that name. Send them the link instead.</p>)}
+      ) : wanted && <p className={styles.quiet}>{friends.length ? 'No friend by that name. ' : ''}Type their whole email address to invite them.</p>}
     </div>
   );
 }

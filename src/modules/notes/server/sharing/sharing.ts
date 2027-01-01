@@ -1,12 +1,13 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/src/server/infrastructure/db/postgres/client';
 import {
-  SHARE_LIMITS, picturesOf, sharedApi, sharedPath, titleOf,
-  type ArchivePage, type Audience, type MySharing, type NoteKind, type SentContent, type SharedBody, type SharedHead, type SharedNoteView, type SharedOwner, type SharedState, type contentSchema,
+  SHARE_LIMITS, joinPath, picturesOf, sharedApi, sharedPath, titleOf,
+  type ArchivePage, type Audience, type MySharing, type NoteKind, type SentContent, type SentInvite, type SharedBody, type SharedHead, type SharedNoteView, type SharedOwner, type SharedState, type contentSchema,
 } from '@/src/modules/notes/shared/sharing';
 import type { z } from 'zod';
+import { sendTransactionalEmail } from '@/src/server/infrastructure/email/mailer';
 import { resolveEntitlementsForUserId } from '@/src/server/infrastructure/entitlements/resolver';
 import { tell } from '@/src/modules/social/shared/tell';
 import { contents } from './contents';
@@ -54,7 +55,7 @@ export async function readable(me: Reader | null, id: string) {
   if (note.ownerId === me?.id) return { ...note, canEdit: true };
   if (!me) return note.open ? { ...note, canEdit: false } : null;
   const blocked = (await prisma.userBlock.findFirst({ where: { OR: [{ blockerId: me.id, blockedId: note.ownerId }, { blockerId: note.ownerId, blockedId: me.id }] }, select: { blockerId: true } })) !== null;
-  if (note.open) return { ...note, canEdit: !blocked && !me.guest && (note.linkEdit || Boolean(member?.canEdit)) };
+  if (note.open) return { ...note, canEdit: !blocked && !me.guest && Boolean(member?.canEdit) }; // The link itself only lets people read.
   if (blocked) return null;
   if (member) return { ...note, canEdit: member.canEdit && !me.guest };
   const together = note.cohorts.length && (await prisma.cohort.findFirst({ where: { id: { in: note.cohorts.map(({ cohortId }) => cohortId) }, ...isIn(me.id) }, select: { id: true } }));
@@ -81,9 +82,9 @@ export const readPreview = async (me: Reader | null, id: string) => ((await read
 
 /* ── Its owner ── */
 
-const stateInclude = { cohorts: { select: { cohortId: true, hiddenAt: true } }, members: { select: { canEdit: true, user: { select: ownerSelect } }, orderBy: { createdAt: 'asc' } } } as const;
+const stateInclude = { invites: { select: { email: true, canEdit: true }, orderBy: { createdAt: 'asc' } }, cohorts: { select: { cohortId: true, hiddenAt: true } }, members: { select: { canEdit: true, user: { select: ownerSelect } }, orderBy: { createdAt: 'asc' } } } as const;
 const toState = (note: Prisma.SharedNoteGetPayload<{ include: typeof stateInclude }>, editedAt?: Date): SharedState => ({
-  id: note.id, noteId: note.noteId, open: note.open, linkEdit: note.linkEdit, version: note.version,
+  id: note.id, noteId: note.noteId, open: note.open, version: note.version, invites: note.invites,
   people: note.members.map(({ canEdit, user }) => ({ ...toOwner(user), canEdit })), editedAt: editedAt?.toISOString() ?? null,
   cohorts: note.cohorts.filter(({ hiddenAt }) => !hiddenAt).map(({ cohortId }) => cohortId),
   hidden: note.cohorts.filter(({ hiddenAt }) => hiddenAt).map(({ cohortId }) => cohortId),
@@ -105,7 +106,7 @@ export async function mySharing(me: Reader): Promise<MySharing> {
   return {
     withMe: withMe.filter(({ note }) => !blocks.has(note.ownerId)).map(({ canEdit, note }) => ({ id: note.id, title: note.title, kind: note.kind as NoteKind, owner: toOwner(note.owner), canEdit, updatedAt: note.updatedAt.toISOString() })),
     friends: friendships.map(({ low, high }) => toOwner(low.id === me.id ? high : low)).filter(({ id }) => !blocks.has(id)),
-    plan: { editors: ent.limits.maxNoteEditors, linkEdit: ent.limits.noteLinkEditing },
+    plan: { editors: ent.limits.maxNoteEditors },
     notes: notes.map((note) => toState(note, about.get(note.id)?.editedAt)), cohorts: cohorts.map(({ id, title, visibility }) => ({ id, title, public: visibility === 'PUBLIC' })),
   };
 }
@@ -130,7 +131,7 @@ export async function startSharing(me: Reader, { noteId, kind }: { noteId: strin
 
 /** Notes nobody can read any more: a start that was never finished, or a cohort that was deleted. */
 async function sweep(me: Reader) {
-  const old = await prisma.sharedNote.findMany({ where: { ownerId: me.id, open: false, cohorts: { none: { hiddenAt: null } }, members: { none: {} }, updatedAt: { lt: new Date(Date.now() - DAY) } }, select: { id: true }, take: 20 });
+  const old = await prisma.sharedNote.findMany({ where: { ownerId: me.id, open: false, cohorts: { none: { hiddenAt: null } }, members: { none: {} }, invites: { none: {} }, updatedAt: { lt: new Date(Date.now() - DAY) } }, select: { id: true }, take: 20 });
   for (const { id } of old) await prisma.$transaction(async (tx) => { await hold(tx, id); await settle(tx, id); }, HELD);
 }
 
@@ -140,7 +141,7 @@ export async function hold(tx: Tx, id: string) {
   return tx.sharedNote.findUnique({ where: { id }, include: stateInclude });
 }
 
-const isRead = (state: SharedState) => state.open || state.cohorts.length > 0 || state.people.length > 0;
+const isRead = (state: SharedState) => state.open || state.cohorts.length > 0 || state.people.length > 0 || state.invites.length > 0;
 
 /** Whoever can still read it. With nobody left, the note and its pictures leave the server before the change counts. */
 async function settle(tx: Tx, id: string): Promise<SharedState | null> {
@@ -203,25 +204,41 @@ export async function addPicture(me: Reader, id: string, hash: string, bytes: Bu
 }
 
 /** Who may read and change it. Each is left alone when it is not named. */
-export async function setAudience(me: Reader, id: string, { open, linkEdit, cohorts, person }: Audience): Promise<{ note: SharedState | null }> {
-  const { limits } = linkEdit || person?.canEdit ? await resolveEntitlementsForUserId(me.id) : { limits: null };
-  if (linkEdit && !limits!.noteLinkEditing) throw new SharingError('Letting everybody with the link edit is part of Pro. You can still add friends by name.', 409);
+export async function setAudience(me: Reader, id: string, { open, cohorts, person, email }: Audience, origin = ''): Promise<{ note: SharedState | null; invite?: SentInvite }> {
+  const { limits } = email?.canEdit || person?.canEdit ? await resolveEntitlementsForUserId(me.id) : { limits: null };
   let invited = false;
+  let token: string | null = null;
   const note = await prisma.$transaction(async (tx) => {
     const note = await hold(tx, id);
     if (note?.ownerId !== me.id) throw new SharingError(GONE, 404);
-    // A link that is turned off and on again begins by only being read.
-    if (open !== undefined || linkEdit !== undefined) await tx.sharedNote.update({ where: { id }, data: { open, linkEdit: open === false ? false : linkEdit } });
+    if (open !== undefined) await tx.sharedNote.update({ where: { id }, data: { open } });
+    /** Whoever is asked counts already, so that nobody finds the door shut later. */
+    const room = (others: { canEdit: boolean }[]) => {
+      if (others.filter(({ canEdit }) => canEdit).length >= limits!.maxNoteEditors) throw new SharingError(`On ${limits!.label} up to ${limits!.maxNoteEditors} people can edit a note with you. Others can still read it.`, 409);
+    };
+    const full = note.members.length + note.invites.length >= 50;
+    if (email) {
+      const key = { sharedNoteId: id, email: email.address };
+      const there = note.invites.some((one) => one.email === email.address);
+      if (email.canEdit === null) await tx.sharedNoteInvite.deleteMany({ where: key });
+      else {
+        if (!there && full) throw new SharingError('A note can have up to 50 people.', 400);
+        if (email.canEdit) room([...note.members, ...note.invites.filter((one) => one.email !== email.address)]);
+        if (there) await tx.sharedNoteInvite.update({ where: { sharedNoteId_email: key }, data: { canEdit: email.canEdit } });
+        else {
+          token = randomBytes(24).toString('base64url');
+          await tx.sharedNoteInvite.create({ data: { ...key, canEdit: email.canEdit, tokenHash: hash(token) } });
+        }
+      }
+    }
     if (person) {
       const there = note.members.find(({ user }) => user.id === person.id);
       const key = { sharedNoteId_userId: { sharedNoteId: id, userId: person.id } };
       if (person.canEdit === null) await tx.sharedNoteMember.deleteMany({ where: { sharedNoteId: id, userId: person.id } });
       else {
-        if (!there && !(await mayInvite(tx, me.id, person.id))) throw new SharingError('You can add friends. Send others the link.', 400);
-        if (!there && note.members.length >= 50) throw new SharingError('A note can have up to 50 people.', 400);
-        if (person.canEdit && note.members.filter(({ canEdit, user }) => canEdit && user.id !== person.id).length >= limits!.maxNoteEditors) {
-          throw new SharingError(`On ${limits!.label} up to ${limits!.maxNoteEditors} people can edit a note with you. Others can still read it.`, 409);
-        }
+        if (!there && !(await mayInvite(tx, me.id, person.id))) throw new SharingError('You can add friends by name, and anybody by email.', 400);
+        if (!there && full) throw new SharingError('A note can have up to 50 people.', 400);
+        if (person.canEdit) room([...note.members.filter(({ user }) => user.id !== person.id), ...note.invites]);
         await tx.sharedNoteMember.upsert({ where: key, create: { sharedNoteId: id, userId: person.id, canEdit: person.canEdit }, update: { canEdit: person.canEdit } });
         invited = !there;
       }
@@ -247,7 +264,41 @@ export async function setAudience(me: Reader, id: string, { open, linkEdit, coho
     const [from, about] = await Promise.all([prisma.user.findUnique({ where: { id: me.id }, select: ownerSelect }), prisma.sharedNote.findUnique({ where: { id: note.id }, select: { title: true } })]);
     await tell(person!.id, { type: 'note_shared', actorId: me.id, title: `${from ? toOwner(from).name : 'A friend'} shared a note with you`, body: `${about?.title ? `“${about.title}”` : 'Open it'}${person!.canEdit ? '. You can edit it together.' : ''}`, ref: sharedPath(note.id) });
   }
-  return { note };
+  return { note, ...(token && note ? { invite: await mail(me, note.id, email!.address, Boolean(email!.canEdit), origin + joinPath(token)) } : {}) };
+}
+
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+const html = (words: string) => words.replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);
+/** Sends the way in. Without a mail service, or when it fails, its owner hands the link over. */
+async function mail(me: Reader, id: string, to: string, canEdit: boolean, link: string): Promise<SentInvite> {
+  const [from, about] = await Promise.all([prisma.user.findUnique({ where: { id: me.id }, select: ownerSelect }), prisma.sharedNote.findUnique({ where: { id }, select: { title: true } })]);
+  const by = (from ? toOwner(from).name : 'Somebody').replace(/[\r\n]+/g, ' ').slice(0, 60);
+  const what = `${by} shared ${about?.title ? `“${about.title}”` : 'a note'} with you on Undone. You can ${canEdit ? 'read it and change it together' : 'read it'}.`;
+  const last = `The link works once and is meant for you alone. If you don’t know ${by}, ignore this email.`;
+  const { sent, error } = await sendTransactionalEmail({
+    to, subject: `${by} shared a note with you`, text: `${what}\n\nOpen the note: ${link}\n\n${last}`,
+    html: `<p>${html(what)}</p><p><a href="${html(link)}">Open the note</a></p><p>${html(last)}</p>`,
+  });
+  if (error) console.error('[notes] an invitation could not be sent', error);
+  return { email: to, sent, link };
+}
+
+/** Whoever opens the link of an invitation is in from then on. The id of the note, or null when it does not work any more. */
+export async function join(me: Reader, token: string): Promise<string | null> {
+  const where = { tokenHash: hash(token) };
+  const found = await prisma.sharedNoteInvite.findUnique({ where, select: { sharedNoteId: true, note: { select: { ownerId: true } } } });
+  if (!found) return null;
+  if (found.note.ownerId === me.id) return found.sharedNoteId; // Trying their own link uses nothing up.
+  if ((await blockedWith(me.id)).has(found.note.ownerId)) return null;
+  return prisma.$transaction(async (tx) => {
+    await hold(tx, found.sharedNoteId);
+    const invite = await tx.sharedNoteInvite.findUnique({ where });
+    if (!invite) return null;
+    const key = { sharedNoteId: invite.sharedNoteId, userId: me.id };
+    await tx.sharedNoteInvite.delete({ where });
+    await tx.sharedNoteMember.upsert({ where: { sharedNoteId_userId: key }, create: { ...key, canEdit: invite.canEdit }, update: invite.canEdit ? { canEdit: true } : {} });
+    return invite.sharedNoteId;
+  }, HELD);
 }
 
 async function mayInvite(tx: Tx, me: string, other: string): Promise<boolean> {

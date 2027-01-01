@@ -971,8 +971,6 @@ model SharedNote {
   kind      String
   /// Anyone with the link may read it, not only the cohorts it is shared with.
   open      Boolean  @default(false)
-  /// Whoever has the link and an account of their own may change it too.
-  linkEdit  Boolean  @default(false)
   /// Goes up with every save, so an older copy never replaces a newer one.
   version   Int      @default(1)
   createdAt DateTime @default(now())
@@ -981,6 +979,7 @@ model SharedNote {
   owner   User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   cohorts SharedNoteCohort[]
   members SharedNoteMember[]
+  invites SharedNoteInvite[]
   saves   SharedNoteSave[]
 
   @@unique([ownerId, noteId])
@@ -1016,6 +1015,20 @@ model SharedNoteMember {
   @@id([sharedNoteId, userId])
   @@index([userId])
   @@map("shared_note_members")
+}
+
+/// Somebody asked in by email. Whoever opens the link in it becomes a member, and this goes.
+model SharedNoteInvite {
+  sharedNoteId String
+  email        String   @db.VarChar(254)
+  canEdit      Boolean  @default(false)
+  tokenHash    String   @unique
+  createdAt    DateTime @default(now())
+
+  note SharedNote @relation(fields: [sharedNoteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([sharedNoteId, email])
+  @@map("shared_note_invites")
 }
 
 /// Somebody took a copy into their own Notes. Counted once a person.

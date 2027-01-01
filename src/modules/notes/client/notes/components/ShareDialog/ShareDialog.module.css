@@ -1,265 +1,517 @@
+/* One of the notes' own menus: their colours, round corners, bold words and soft chips. */
 .overlay.overlay {
   z-index: 1100;
-  background: var(--ud-surface-backdrop, rgba(0, 0, 0, 0.6));
-  backdrop-filter: blur(4px);
+  background: rgba(10, 8, 12, 0.18);
+  backdrop-filter: none;
 }
 
 .dialog.dialog {
+  --bg: var(--share-bg, var(--ud-surface-bg, #1a1c24));
+  --ink: var(--share-ink, var(--ud-surface-ink, #f5f1ea));
+  --muted: color-mix(in srgb, var(--ink) 72%, var(--bg));
+  --soft: color-mix(in srgb, var(--ink) 7%, transparent);
+  --softer: color-mix(in srgb, var(--ink) 12%, transparent);
+  --line: color-mix(in srgb, var(--ink) 10%, transparent);
   z-index: 1110;
-  width: 100%;
-  max-width: 460px;
+  width: calc(100vw - 32px);
+  max-width: 372px;
   gap: 0;
-  padding: 24px;
+  padding: 14px;
   border: 0;
-  border-radius: var(--ud-surface-radius-modal, 22px);
-  background: var(--ud-surface-bg, #17171a);
-  color: var(--ud-surface-ink, #f5f1ea);
-  box-shadow: var(--ud-surface-shadow-modal);
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--line);
 }
 
 .title.title {
-  margin: 0 40px 12px 0;
-  color: var(--ud-surface-ink, #f5f1ea);
-  font-family: var(--font-playfair-display), serif;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  margin: 2px 40px 12px 4px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 24px;
 }
 
-.who {
-  margin-bottom: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.08));
+.title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog > button[aria-label='Close dialog'] {
+  top: 12px;
+  right: 12px;
+  border-radius: 11px;
+  color: inherit;
+}
+
+.dialog > button[aria-label='Close dialog']:hover {
+  background: var(--soft);
+  color: inherit;
+}
+
+.who section + section,
+.choices {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .who h3 {
-  margin: 0 0 4px;
-  color: var(--ud-surface-muted, #9a978f);
-  font-size: 14px;
-  font-weight: 500;
+  margin: 0 4px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .who ul {
-  max-height: 34dvh;
+  max-height: 30dvh;
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
-.who label {
+/* One row: a round picture, who, and what they may do. */
+.who label,
+.people li {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-height: 46px;
-  font-size: 16px;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.who label {
   cursor: pointer;
-}
-
-.who label > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.who label small {
-  color: var(--ud-surface-muted, #9a978f);
-  font-size: 14px;
-}
-
-.who input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--ud-surface-primary-bg, #f5f1ea);
 }
 
 .who label:has(input:disabled) {
   cursor: default;
 }
 
-.people {
-  --face: 32px;
-  margin-bottom: 14px;
-}
-
-.people li,
-.add button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  font-size: 16px;
-}
-
-.people li > span,
-.add button > span {
+.who label > span,
+.people li > span:first-of-type {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.who select {
-  height: 36px;
+.who :is(label, li) > i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
   flex: none;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--ud-surface-field, rgba(245, 241, 234, 0.08));
-  color: inherit;
-  font-size: 14px;
-  cursor: pointer;
+  border-radius: 50%;
+  background: var(--soft);
 }
 
-.who select option {
-  background: var(--ud-surface-bg, #17171a);
+.who label > i[data-on] {
+  background: var(--ink);
+  color: var(--bg);
 }
 
-.who .add input {
-  width: 100%;
-  height: 42px;
-  margin-top: 4px;
-  padding: 0 14px;
-  border: 0;
+.who small,
+.choices small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+/* On and off. */
+.who label input {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex: none;
+  margin: 0;
   border-radius: 12px;
-  background: rgba(245, 241, 234, 0.06);
-  color: inherit;
-  font-size: 16px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  appearance: none;
+  cursor: inherit;
+  transition: background 0.15s;
 }
 
-.add button {
+.who label input::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform 0.18s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.who label input:checked {
+  background: var(--ink);
+}
+
+.who label input:checked::before {
+  transform: translateX(16px);
+}
+
+.who label input:disabled {
+  opacity: 0.6;
+}
+
+.people {
+  --face: 34px;
+}
+
+.add + ul {
+  margin-top: 8px;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.find:focus-within {
+  background: var(--softer);
+}
+
+.find svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.find input {
   width: 100%;
+  min-width: 0;
+  height: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
-  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.who .find input:focus-visible {
+  outline: none;
+}
+
+.find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.who .faces {
+  --face: 44px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-height: none;
+  margin-top: 6px;
+  overflow: visible;
+}
+
+.people .faces li {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+
+.faces button {
+  width: 100%;
+  padding: 7px 3px 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.add button small {
-  color: var(--ud-surface-muted, #9a978f);
-  font-size: 14px;
+.faces button:hover {
+  background: var(--soft);
+}
+
+.faces button > span {
+  position: relative;
+  display: block;
+  width: var(--face);
+  height: var(--face);
+  margin: 0 auto 4px;
+}
+
+.faces button svg {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px var(--bg);
+  transition: transform 0.18s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.faces button:hover svg {
+  transform: scale(1.15);
+}
+
+.can {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.can select {
+  height: 32px;
+  padding: 0 28px 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--soft);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  appearance: none;
+  cursor: pointer;
+}
+
+.can select:hover {
+  background: var(--softer);
+}
+
+.can select option {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.can svg {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
 }
 
 .link {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.invite {
+  display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.link label {
-  flex: 1;
-}
-
-.who .copy,
-.login {
-  height: 36px;
-  flex: none;
-  padding: 0 16px;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 14px;
   border: 0;
-  border-radius: 999px;
-  background: var(--ud-surface-primary-bg, #f5f1ea);
-  color: var(--ud-surface-primary-ink, #08090c);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 800;
   cursor: pointer;
 }
 
+.invite svg {
+  flex: none;
+}
+
+.invite span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.hand p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hand .copy {
+  flex: none;
+}
+
+.copy,
 .login {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 12px;
-  align-self: flex-start;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 800;
   text-decoration: none;
+  cursor: pointer;
+}
+
+/* The link for one person goes first. */
+.who:has(.hand) .link .copy {
+  background: var(--soft);
+  color: inherit;
+}
+
+.copy:active,
+.login:active {
+  transform: scale(0.98);
+}
+
+.login {
+  flex: none;
+}
+
+.problem,
+.quiet {
+  margin: 8px 4px 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .problem {
-  margin: 4px 0 0;
   color: var(--ud-surface-danger, #ff8b80);
-  font-size: 14px;
+  font-weight: 700;
 }
 
-.quiet {
-  margin: 4px 0 0;
-  color: var(--ud-surface-muted, #9a978f);
-  font-size: 14px;
-}
-
-.dialog :is(button, input, a):focus-visible {
-  outline: 2px solid var(--ud-surface-ink, #f5f1ea);
+.dialog :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-
-.choices {
-  display: flex;
-  flex-direction: column;
+  box-shadow: none;
 }
 
 .choices button {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 64px;
-  padding: 10px 0;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
   border: 0;
+  border-radius: 12px;
   background: none;
-  color: var(--ud-surface-ink, #f5f1ea);
-  font-size: 16px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
   text-align: left;
   cursor: pointer;
 }
 
-.choices button + button {
-  border-top: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.08));
-}
-
 .choices button:hover {
-  opacity: 0.85;
-}
-
-.choices button:active {
-  opacity: 0.6;
+  background: var(--soft);
 }
 
 .choices svg {
   flex: none;
 }
 
-.choices span {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
+/* The open note: a menu under its Share button. */
+@media (min-width: 769px) {
+  .dialog[data-under] {
+    top: var(--share-top);
+    right: var(--share-right);
+    left: auto;
+    max-height: calc(100dvh - var(--share-top) - 16px);
+    transform: none;
+    transform-origin: top right;
+    animation: drop 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
-.choices small {
-  color: var(--ud-surface-muted, #9a978f);
-  font-size: 14px;
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
 }
 
 /* Phone: a bottom sheet above the tab bar, like the other notes sheets. */
 @media (max-width: 768px) {
   .dialog.dialog {
     inset: auto 0 0;
-    transform: none;
+    width: 100%;
     max-width: none;
     max-height: calc(100dvh - 48px);
-    padding: 28px 20px calc(16px + env(safe-area-inset-bottom, 0px));
-    border: 0;
-    border-top: 1px solid var(--ud-surface-divider, rgba(245, 241, 234, 0.1));
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
     border-radius: 24px 24px 0 0;
-    background: var(--ud-surface-bg, #15171d);
+    transform: none;
     animation: none;
   }
 
   .dialog > button[aria-label='Close dialog'] {
-    top: 16px;
-    right: 12px;
+    top: 10px;
+    right: 8px;
     width: 44px;
     height: 44px;
+  }
+
+  .find,
+  .can select,
+  .invite,
+  .copy,
+  .login {
+    height: 44px;
+  }
+
+  .find input,
+  .can select {
+    font-size: 16px;
+  }
+
+  .who label,
+  .people li {
+    min-height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog.dialog,
+  .who label input::before,
+  .faces button svg {
+    animation: none;
+    transition: none;
   }
 }

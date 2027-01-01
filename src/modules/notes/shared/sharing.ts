@@ -106,26 +106,29 @@ export const picturesOf = (body: SharedBody): string[] => [...new Set(body.kind 
 
 /** Somebody let in by name. */
 export interface NotePerson extends SharedOwner { canEdit: boolean }
+export interface NoteInvite { email: string; canEdit: boolean }
+/** How an invitation went. The link works once, for whoever opens it: only its owner is given it, to hand over when no email went out. */
+export interface SentInvite { email: string; sent: boolean; link: string }
 /** Somebody else's note that I was let into. */
 export interface NoteWithMe { id: string; title: string; kind: NoteKind; owner: SharedOwner; canEdit: boolean; updatedAt: string }
 /** Who may read and change it. Each is left alone when it is not named. */
-export interface Audience { open?: boolean; linkEdit?: boolean; cohorts?: string[]; /** `null` takes them out. */ person?: { id: string; canEdit: boolean | null } }
+export interface Audience { open?: boolean; /** Somebody by email, friend or not. `null` takes the invitation back. */ email?: { address: string; canEdit: boolean | null }; cohorts?: string[]; /** `null` takes them out. */ person?: { id: string; canEdit: boolean | null } }
 
 /** What its owner knows about a shared note. */
 export interface SharedState {
   id: string;
   noteId: string;
   open: boolean;
-  /** Whoever has the link may change it too. */
-  linkEdit: boolean;
   people: NotePerson[];
+  /** Asked by email, and not in yet. */
+  invites: NoteInvite[];
   cohorts: string[];
   /** Cohorts whose people took it down. */
   hidden: string[];
   version: number;
   editedAt: string | null;
 }
-export interface MySharing { /** The shared account: it reads, and shares nothing. */ guest?: boolean; notes: SharedState[]; withMe?: NoteWithMe[]; /** Whom I can let in by name. */ friends?: SharedOwner[]; /** What my plan allows. */ plan?: { editors: number; linkEdit: boolean }; cohorts: { id: string; title: string; /** Anybody can join it, so anybody can read what is in it. */ public: boolean }[] }
+export interface MySharing { /** The shared account: it reads, and shares nothing. */ guest?: boolean; notes: SharedState[]; withMe?: NoteWithMe[]; /** Whom I can let in by name. */ friends?: SharedOwner[]; /** What my plan allows. */ plan?: { editors: number }; cohorts: { id: string; title: string; /** Anybody can join it, so anybody can read what is in it. */ public: boolean }[] }
 export type SentContent = { version: number } | { missing: string[] } | { stale: { version: number; editedAt: string | null } };
 
 export interface SharedOwner { id: string; name: string; username: string | null; image: string | null }
@@ -137,7 +140,7 @@ export interface ArchivePage { notes: ArchiveNote[]; total: number }
 
 export const shownTitle = ({ title, kind, owner }: Pick<SharedHead, 'title' | 'kind' | 'owner'>) => title || `${owner.name}’s ${kind === 'kanban' ? 'board' : 'drawing'}`;
 /** Somebody besides its owner may change it, so what they wrote is taken in before anything is sent. */
-export const isTogether = (state?: Pick<SharedState, 'open' | 'linkEdit' | 'people'>) => Boolean(state && ((state.open && state.linkEdit) || state.people.some((person) => person.canEdit)));
+export const isTogether = (state?: Pick<SharedState, 'people' | 'invites'>) => Boolean(state && [...state.people, ...state.invites].some(({ canEdit }) => canEdit));
 export const isUntitled = (title: string) => /^(untitled( (note|board))?( copy)*)?$/i.test(title.trim());
 
 /** Its own title; without one, the first words written in it; without any, nothing. */
@@ -150,4 +153,5 @@ export function titleOf(title: string, body: SharedBody): string {
 }
 
 export const sharedPath = (id: string) => `/notes/s/${encodeURIComponent(id)}`;
+export const joinPath = (token: string) => `/notes/join/${encodeURIComponent(token)}`;
 export const sharedApi = (id: string) => `/api/notes/shared/${encodeURIComponent(id)}`;

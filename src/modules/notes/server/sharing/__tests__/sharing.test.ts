@@ -6,11 +6,13 @@ type Stored = { marks?: string; version: number; editedAt: Date; body: string; p
 import type { EffectiveTier } from '@/src/shared/entitlements';
 const store = vi.hoisted(() => ({
   tier: 'PRO' as EffectiveTier,
+  mails: [] as { to: string; subject: string; text: string; html: string }[],
   notes: new Map<string, unknown>(),
   here: new Map<string, Map<string, object>>(),
   pictures: new Map<string, { type: string; bytes: Buffer }>(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('@/src/server/infrastructure/email/mailer', () => ({ sendTransactionalEmail: async (mail: object) => { store.mails.push(mail as never); return { sent: true, provider: 'resend' }; } }));
 vi.mock('@/src/server/infrastructure/entitlements/resolver', async () => {
   const { getTierLimits } = await import('@/src/shared/entitlements');
   return {
@@ -286,14 +288,49 @@ it('keeps to what the plan of its owner allows', async () => {
   for (const who of ['sam', 'kai']) await let_(id, who, true);
   await expect(let_(id, 'nora', true)).rejects.toMatchObject({ status: 409 });
   await let_(id, 'nora', false);
-  await expect(share.setAudience(people.maya, id, { open: true, linkEdit: true })).rejects.toMatchObject({ status: 409 });
-  store.tier = 'PRO';
-  await share.setAudience(people.maya, id, { open: true, linkEdit: true });
-  expect(await talk(people.lena, id, { version: 2, puts: { 'e/l': text('l') } })).toMatchObject({ version: 3 });
-  // Turned off and on again, it can only be read.
-  const closed = (await share.setAudience(people.maya, id, { open: false })).note!;
-  expect(closed.people).toHaveLength(3);
-  expect((await share.setAudience(people.maya, closed.id, { open: true })).note!.linkEdit).toBe(false);
+  await expect(ask_(id, 'kim@example.com', true)).rejects.toMatchObject({ status: 409 });
+  await ask_(id, 'kim@example.com', false);
+});
+
+const ask_ = (id: string, address: string, canEdit: boolean | null) => share.setAudience(people.maya, id, { email: { address, canEdit } }, 'https://undone.test');
+
+it('lets everybody with the link read and nobody of them write', async () => {
+  const id = await begun('n1');
+  await share.setAudience(people.maya, id, { open: true });
+  expect(await share.readShared(null, id)).toMatchObject({ canEdit: false });
+  await expect(talk(people.lena, id, { version: 2, puts: { 'e/l': text('l') } })).rejects.toMatchObject({ status: 403 });
+});
+
+it('asks somebody in by email: whoever opens the link is in, once', async () => {
+  store.mails.length = 0;
+  const id = await begun('n1');
+  const { note, invite } = await ask_(id, 'kim@example.com', true);
+  expect(note).toMatchObject({ people: [], invites: [{ email: 'kim@example.com', canEdit: true }] });
+  expect(store.mails).toHaveLength(1);
+  expect(store.mails[0]).toMatchObject({ to: 'kim@example.com', subject: 'Maya shared a note with you' });
+  expect(store.mails[0].text).toContain(invite!.link);
+  // Changing what they may do sends nothing again, and knowing the address opens nothing.
+  expect((await ask_(id, 'kim@example.com', true)).invite).toBeUndefined();
+  expect(await share.readShared(people.lena, id)).toBeNull();
+  const token = invite!.link.split('/').pop()!;
+  expect(await share.join(people.lena, 'wrong')).toBeNull();
+  expect(await share.join(people.maya, token)).toBe(id);
+  // A new address for the note does not break the link.
+  await share.setAudience(people.maya, id, { open: true });
+  const moved = (await share.setAudience(people.maya, id, { open: false })).note!.id;
+  expect(moved).not.toBe(id);
+  expect(await share.join(people.lena, token)).toBe(moved);
+  expect(await share.readShared(people.lena, moved)).toMatchObject({ canEdit: true });
+  expect(await share.join(people.sam, token)).toBeNull();
+  expect((await share.mySharing(people.maya)).notes[0]).toMatchObject({ people: [{ id: 'lena', canEdit: true }], invites: [] });
+});
+
+it('takes an invitation back, and the note leaves the server with the last one', async () => {
+  const id = await begun('n1');
+  const { invite } = await ask_(id, 'kim@example.com', false);
+  expect((await ask_(id, 'kim@example.com', null)).note).toBeNull();
+  expect(await share.join(people.lena, invite!.link.split('/').pop()!)).toBeNull();
+  expect(store.notes.size).toBe(0);
 });
 
 it('puts the changes of two people together, and hands back what was overtaken', async () => {

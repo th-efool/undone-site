@@ -15,7 +15,7 @@ const note = { id: 'n1', title: 'Paper plan', contentType: 'kanban' } as unknown
 const sharing = (state?: Partial<SharedState>, more: Partial<Sharing> = {}) => {
   at.sharing = {
     ready: true, guest: false, problems: new Map(), left: new Set(), cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: false }],
-    notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, linkEdit: false, people: [], cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), withMe: [], friends: [], plan: { editors: 2, linkEdit: false }, live: new Map(), ...more,
+    notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, people: [], invites: [], cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), withMe: [], friends: [], plan: { editors: 2 }, live: new Map(), ...more,
   } satisfies Sharing;
 };
 const open = (userId: string | null = 'u1') => {
@@ -54,7 +54,7 @@ it('turns the link on, and copies it only while it works', async () => {
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
   open();
   expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
-  fireEvent.click(screen.getByRole('switch', { name: 'Anyone with the link' }));
+  fireEvent.click(screen.getByRole('switch', { name: /Anyone with the link/ }));
   expect(at.setAudience).toHaveBeenCalledWith('n1', { open: true });
   await waitFor(() => expect(screen.getByRole<HTMLInputElement>('switch').disabled).toBe(false));
   cleanup();
@@ -99,7 +99,6 @@ it('lets a friend in by name, to edit while the plan has room, and changes or en
   const [kai, sam, nora] = ['Kai', 'Sam', 'Nora'].map((name) => ({ id: name.toLowerCase(), name, username: null, image: null }));
   sharing({ people: [{ ...kai, canEdit: true }] }, { friends: [kai, sam, nora] });
   open();
-  fireEvent.focus(screen.getByRole('textbox', { name: 'Add a friend' }));
   expect(screen.getAllByRole('button', { name: /Add$/ })).toHaveLength(2); // Not who is in already.
   fireEvent.click(screen.getByRole('button', { name: /Sam/ }));
   expect(at.setAudience).toHaveBeenLastCalledWith('n1', { person: { id: 'sam', canEdit: true } });
@@ -109,15 +108,30 @@ it('lets a friend in by name, to edit while the plan has room, and changes or en
   cleanup();
   sharing({ people: [{ ...kai, canEdit: true }, { ...nora, canEdit: true }] }, { friends: [kai, sam, nora] });
   open();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add a friend' }), { target: { value: 'sa' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Add by name or email' }), { target: { value: 'sa' } });
   fireEvent.click(screen.getByRole('button', { name: /Sam/ }));
   expect(at.setAudience).toHaveBeenLastCalledWith('n1', { person: { id: 'sam', canEdit: false } });
 });
 
-it('asks for the link to edit, and says what it takes', () => {
+it('asks in anybody by email, and gives the link when no email went out', async () => {
+  const kim = { email: 'kim@example.com', canEdit: true };
+  at.setAudience.mockResolvedValue({ email: kim.email, sent: false, link: 'https://x/notes/join/t' });
+  sharing({ invites: [kim] });
+  open();
+  const field = screen.getByRole('textbox', { name: 'Add by name or email' });
+  fireEvent.change(field, { target: { value: 'kim@exam' } });
+  expect(screen.queryByRole('button', { name: /Invite/ })).toBeNull();
+  fireEvent.change(field, { target: { value: 'Kim@Example.com ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Invite kim@example.com' }));
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { email: { address: 'kim@example.com', canEdit: true } });
+  expect(await screen.findByRole('button', { name: 'Copy their link' })).toBeDefined();
+  fireEvent.change(screen.getByRole('combobox', { name: 'What kim@example.com can do' }), { target: { value: 'remove' } });
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { email: { address: 'kim@example.com', canEdit: null } });
+});
+
+it('never offers to let everybody with the link edit', () => {
   sharing({ open: true });
   open();
-  expect(screen.getByRole('option', { name: 'Can edit (Pro)' })).toBeDefined();
-  fireEvent.change(screen.getByRole('combobox', { name: 'What anyone with the link can do' }), { target: { value: 'edit' } });
-  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { linkEdit: true });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.getByText('Can view, without an account')).toBeDefined();
 });

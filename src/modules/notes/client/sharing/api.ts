@@ -1,5 +1,5 @@
 import { apiUrl } from '@/src/shared/api/apiUrl';
-import { sharedApi, type ArchivePage, type Audience, type MySharing, type NoteKind, type SentContent, type SharedContentInput, type SharedNoteView, type SharedState } from '@/src/modules/notes/shared/sharing';
+import { sharedApi, type ArchivePage, type Audience, type MySharing, type NoteKind, type SentContent, type SentInvite, type SharedContentInput, type SharedNoteView, type SharedState } from '@/src/modules/notes/shared/sharing';
 
 import { liveApi, type LiveAnswer, type LiveInput } from '@/src/modules/notes/shared/live';
 
@@ -32,7 +32,7 @@ export const shareApi = {
   sendPicture: (id: string, hash: string, bytes: Blob) => ask<{ ok: true }>(`${sharedApi(id)}/pictures/${hash}`, 'POST', bytes),
   live: (id: string, input: LiveInput) => ask<LiveAnswer>(liveApi(id), 'POST', JSON.stringify(input)),
   leave: (id: string) => ask<{ ok: true }>(`${sharedApi(id)}/me`, 'DELETE'),
-  audience: (id: string, who: Audience) => ask<{ note: SharedState | null }>(sharedApi(id), 'PATCH', JSON.stringify(who)),
+  audience: (id: string, who: Audience) => ask<{ note: SharedState | null; invite?: SentInvite }>(sharedApi(id), 'PATCH', JSON.stringify(who)),
   stop: (id: string) => ask<{ note: SharedState | null }>(sharedApi(id), 'DELETE'),
   takeOut: (id: string, cohortId: string) => ask<{ ok: true }>(`${sharedApi(id)}/cohorts/${encodeURIComponent(cohortId)}`, 'DELETE'),
   countSave: (id: string) => ask<{ saves: number }>(`${sharedApi(id)}/save`, 'POST'),

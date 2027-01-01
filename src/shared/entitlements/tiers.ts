@@ -26,8 +26,6 @@ export interface TierLimits {
   maxSharedNotes: number;
   /** People who may change one shared note, besides its owner. */
   maxNoteEditors: number;
-  /** Letting everybody with the link change a note. */
-  noteLinkEditing: boolean;
   shareContentUpdatesPerHour: number;
   mcpCloudAllowed: boolean;
   mcpMaxKeys: number;
@@ -69,7 +67,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: 0,
     maxSharedNotes: 0,
     maxNoteEditors: 0,
-    noteLinkEditing: false,
     shareContentUpdatesPerHour: 0,
     mcpCloudAllowed: false,
     mcpMaxKeys: 0,
@@ -106,7 +103,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: Math.floor(1.5 * MIB),
     maxSharedNotes: 3,
     maxNoteEditors: 2,
-    noteLinkEditing: false,
     shareContentUpdatesPerHour: 60,
     mcpCloudAllowed: false,
     mcpMaxKeys: 0,
@@ -143,7 +139,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: 4 * MIB,
     maxSharedNotes: 50,
     maxNoteEditors: 10,
-    noteLinkEditing: true,
     shareContentUpdatesPerHour: 300,
     mcpCloudAllowed: true,
     mcpMaxKeys: 3,
@@ -180,7 +175,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: 4 * MIB,
     maxSharedNotes: 50,
     maxNoteEditors: 10,
-    noteLinkEditing: true,
     shareContentUpdatesPerHour: 300,
     mcpCloudAllowed: true,
     mcpMaxKeys: 3,
@@ -217,7 +211,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: 4 * MIB,
     maxSharedNotes: 500,
     maxNoteEditors: 25,
-    noteLinkEditing: true,
     shareContentUpdatesPerHour: 900,
     mcpCloudAllowed: true,
     mcpMaxKeys: 10,
@@ -254,7 +247,6 @@ export const TIER_LIMITS: Record<EffectiveTier, TierLimits> = {
     maxGithubPublishBytes: 4 * MIB,
     maxSharedNotes: 500,
     maxNoteEditors: 25,
-    noteLinkEditing: true,
     shareContentUpdatesPerHour: 900,
     mcpCloudAllowed: true,
     mcpMaxKeys: 10,

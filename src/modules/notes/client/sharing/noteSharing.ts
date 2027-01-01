@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { NoteRecord } from '@/src/modules/notes/shared/personal-workspace/contracts';
-import { isTogether, type Audience, type MySharing, type NoteWithMe, type SharedOwner, type SharedState } from '@/src/modules/notes/shared/sharing';
+import { isTogether, type Audience, type MySharing, type NoteWithMe, type SentInvite, type SharedOwner, type SharedState } from '@/src/modules/notes/shared/sharing';
 import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import { ShareError, shareApi } from './api';
 import { drawPreview, prepare, shrink } from './content';
@@ -29,8 +29,8 @@ export interface Sharing {
   /** Notes with video or sound that stayed here. */
   left: ReadonlySet<string>;
 }
-const NOTHING: Sharing = { ready: false, guest: false, notes: new Map(), cohorts: [], withMe: [], friends: [], plan: { editors: 0, linkEdit: false }, live: new Map(), problems: new Map(), left: new Set() };
-export const isShared = (state?: SharedState) => Boolean(state && (state.open || state.cohorts.length || state.people?.length));
+const NOTHING: Sharing = { ready: false, guest: false, notes: new Map(), cohorts: [], withMe: [], friends: [], plan: { editors: 0 }, live: new Map(), problems: new Map(), left: new Set() };
+export const isShared = (state?: SharedState) => Boolean(state && (state.open || state.cohorts.length || state.people?.length || state.invites?.length));
 
 /** The plan does not hold this: what would is shown. */
 function offer(error: unknown) {
@@ -252,11 +252,11 @@ export class NoteSharing {
   }
 
   /** Each is left alone when it is not named. The note is there before anybody can open it. */
-  setAudience(noteId: string, who: Audience): Promise<void> {
+  setAudience(noteId: string, who: Audience): Promise<SentInvite | undefined> {
     return this.next(async () => {
       let state = this.sharing.notes.get(noteId);
       if (!isShared(state)) {
-        if (!who.open && !who.cohorts?.length && typeof who.person?.canEdit !== 'boolean') return;
+        if (!who.open && !who.cohorts?.length && typeof (who.person ?? who.email)?.canEdit !== 'boolean') return undefined;
         const note = await this.workspace.getRepository().getNote<NoteRecord>(noteId);
         if (!state) {
           try {
@@ -274,11 +274,12 @@ export class NoteSharing {
         if (live) await live.note.turn(undefined, true).catch(() => null);
         else if (!isTogether(state)) await this.send(noteId);
       }
-      const { note } = await shareApi.audience(state!.id, who).catch((error: unknown) => { if (who.linkEdit || who.person?.canEdit) offer(error); throw error; });
+      const { note, invite } = await shareApi.audience(state!.id, who).catch((error: unknown) => { if ((who.person ?? who.email)?.canEdit) offer(error); throw error; });
       this.setNote(noteId, note);
       this.together(noteId)?.loop.soon(0);
       this.setProblem(noteId);
       this.remember(this.unsent().filter((id) => id !== state!.id));
+      return invite;
     });
   }
   addCohort(noteId: string, cohortId: string) {
