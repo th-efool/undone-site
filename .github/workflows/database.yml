@@ -1,0 +1,40 @@
+name: Database changes
+
+# Merging deploys at once, and SQL is run by hand, so it has to be said before the merge.
+on:
+  pull_request:
+    paths: ['prisma/schema.prisma', 'prisma/sql/**']
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: database-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  say:
+    name: SQL to run before merging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files=$(git diff --name-only --diff-filter=AMR "$BASE...HEAD" -- 'prisma/sql/*.sql')
+          if [ -n "$files" ]; then
+            { echo "**Run this on the production database before merging.** Merging deploys at once, and the new code expects it."; echo; echo "$files" | sed 's/.*/- `&`/'; } > note.md
+          elif ! git diff --quiet "$BASE...HEAD" -- prisma/schema.prisma; then
+            echo "**The database schema changed, but no file in \`prisma/sql\` did.** If tables or columns changed, add the SQL before merging." > note.md
+          else
+            exit 0
+          fi
+          cat note.md >> "$GITHUB_STEP_SUMMARY"
+          # Pull requests from forks may not comment; the summary still says it.
+          gh pr comment "$PR" --body-file note.md --edit-last --create-if-none || true

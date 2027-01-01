@@ -8,6 +8,7 @@ const { getUserMock, isGuestMock, findUniqueMock, upsertMock } = vi.hoisted(() =
   upsertMock: vi.fn(),
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('@/src/server/infrastructure/auth/getUser', () => ({ getUser: getUserMock }));
 vi.mock('@/src/server/infrastructure/auth/guestAccount', () => ({ isSharedGuestAccount: isGuestMock }));
 vi.mock('@/src/server/infrastructure/db/postgres/client', () => ({

@@ -149,8 +149,8 @@ describe('Token Architecture & Canonical Contract (Phase 3)', () => {
       expect(lightDecls['--color-surface-hover']).toBe('var(--ud-color-surface-hover)');
 
       // Dark
-      expect(darkDecls['--ud-color-surface-elevated']).toBe('#18181b');
-      expect(darkDecls['--ud-color-surface-hover']).toBe('#27272a');
+      expect(darkDecls['--ud-color-surface-elevated']).toBe('#161922');
+      expect(darkDecls['--ud-color-surface-hover']).toBe('#1d212b');
     });
 
     it('resolves missing border tokens: --color-border-subtle and --color-border-soft', () => {
@@ -238,20 +238,20 @@ describe('Token Architecture & Canonical Contract (Phase 3)', () => {
         darkDecls[decl.prop] = decl.value;
       });
 
-      expect(darkDecls['--ud-color-background']).toBe('#000000');
-      expect(darkDecls['--ud-color-surface']).toBe('#000000');
-      expect(darkDecls['--ud-color-surface-secondary']).toBe('#09090b');
-      expect(darkDecls['--ud-color-surface-tertiary']).toBe('#18181b');
-      expect(darkDecls['--ud-color-surface-elevated']).toBe('#18181b');
-      expect(darkDecls['--ud-color-surface-hover']).toBe('#27272a');
-      expect(darkDecls['--ud-color-text-primary']).toBe('#ffffff');
-      expect(darkDecls['--ud-color-text-secondary']).toBe('#a1a1aa');
-      expect(darkDecls['--ud-color-text-muted']).toBe('#71717a');
-      expect(darkDecls['--ud-color-border']).toBe('#27272a');
-      expect(darkDecls['--ud-color-border-hover']).toBe('#3f3f46');
-      expect(darkDecls['--ud-color-border-subtle']).toBe('#18181b');
-      expect(darkDecls['--ud-color-success']).toBe('#22c55e');
-      expect(darkDecls['--ud-color-error']).toBe('#ef4444');
+      expect(darkDecls['--ud-color-background']).toBe('#07080a');
+      expect(darkDecls['--ud-color-surface']).toBe('#0b0d12');
+      expect(darkDecls['--ud-color-surface-secondary']).toBe('#101218');
+      expect(darkDecls['--ud-color-surface-tertiary']).toBe('#161922');
+      expect(darkDecls['--ud-color-surface-elevated']).toBe('#161922');
+      expect(darkDecls['--ud-color-surface-hover']).toBe('#1d212b');
+      expect(darkDecls['--ud-color-text-primary']).toBe('#eceae4');
+      expect(darkDecls['--ud-color-text-secondary']).toBe('#a19f98');
+      expect(darkDecls['--ud-color-text-muted']).toBe('#8b8982');
+      expect(darkDecls['--ud-color-border']).toBe('rgba(244, 241, 236, 0.085)');
+      expect(darkDecls['--ud-color-border-hover']).toBe('rgba(244, 241, 236, 0.16)');
+      expect(darkDecls['--ud-color-border-subtle']).toBe('rgba(244, 241, 236, 0.055)');
+      expect(darkDecls['--ud-color-success']).toBe('#3fb97c');
+      expect(darkDecls['--ud-color-error']).toBe('#f2796b');
     });
   });
 

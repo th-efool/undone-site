@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`; Settings also shows Codex and VS Code. MCP answers in the client’s protocol version.
 - 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
 - 2026-12-29: Boards: "Not now" until a day, exam days on labels, plan missed cards again, pull a length in Week, Look back, more filters, redo, steps into cards. Finished columns stand latest first. Phones carry the + to a place, change many cards. Readers of shared boards get Week, Table, Filter.
 - 2026-12-30: Cohort management pages redone: lessons dragged by mouse or finger, several at once, with undo; the way through and eight weeks on the overview; one-click ratings; details written in place; person cards. See `src/modules/cohort/MEMORY.md`.
@@ -43,3 +42,4 @@
 - 2027-01-01: Notes: friends can edit a shared note or board together (3 notes and 2 editors free, more and editing by link on Pro). Removed the old `/collab` route, where any reader could send edits. Run `prisma/sql/workspace/shared-note-members.sql` before deploying.
 - 2027-01-01: Notes: folders, Drive, OneDrive, Dropbox and Box now save by themselves, each at its own pace and within its limits; before, only GitHub did. An old save can no longer bring back deleted notes or overwrite newer ones.
 - 2027-01-01: Notes: areas, arrows from dots to any spot, people edit together, share by email (link views only; run `prisma/sql/workspace/shared-note-members.sql` before a deploy), clouds save by themselves, the top bar says how, and all windows got the look of the page’s menus.
+- 2027-01-01: GitHub checks every pull request: types, lint (new errors only), the whole suite, production build, security scan, risky packages, and a comment with the SQL to run first. Tests that had fallen behind were repaired. See 05 §3.

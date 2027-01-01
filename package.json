@@ -36,6 +36,7 @@
     "postinstall": "node scripts/postinstall.mjs",
     "start": "node --import ./scripts/register-root-environment.mjs ./node_modules/next/dist/bin/next start",
     "lint": "eslint",
+    "lint:ci": "eslint --quiet --pass-on-unpruned-suppressions src packages/canvas/src packages/notes-board/src packages/notes-mcp/src",
     "mobile:build": "npm --prefix packages/mobile run build",
     "mobile:sync": "npm --prefix packages/mobile run sync",
     "mobile:open": "npm --prefix packages/mobile run open",

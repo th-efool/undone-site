@@ -68,7 +68,7 @@ describe('the account card', () => {
     expect(document.activeElement?.textContent).toBe('Log out');
     press('ArrowDown');
     press('ArrowDown');
-    expect(document.activeElement?.textContent).toBe('Settings');
+    expect(document.activeElement?.textContent).toBe('Dark mode');
     press('Escape');
     await waitFor(() => expect(document.activeElement).toBe(trigger()));
     expect(screen.queryByRole('dialog')).toBeNull();
