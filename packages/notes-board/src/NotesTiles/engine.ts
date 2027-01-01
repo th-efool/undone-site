@@ -125,7 +125,7 @@ const PAGE = `
 <div class="ut-pill ut-dock" data-el="dock"></div>
 <div class="ut-bin" data-el="bin" aria-hidden="true">${icon('bin', 20)}<b>Delete</b></div>
 <div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button><button class="ut-mapb" data-z="map" data-el="mapb" aria-label="Map of the page" title="Map of the page">${icon('map', 17)}</button></div>
-<div class="ut-map" data-el="map" role="img" aria-label="Map of the page" title="Press or drag to go there"><svg aria-hidden="true"><g data-el="mapin"></g><rect class="here" data-el="maphere" rx="6" vector-effect="non-scaling-stroke"/></svg></div>
+<div class="ut-map" data-el="map" role="img" aria-label="Map of the page" title="Drag the frame to move, or press to go there"><svg aria-hidden="true"><g data-el="mapin"></g><rect class="here" data-el="maphere" rx="6" vector-effect="non-scaling-stroke"/></svg></div>
 <div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
 <div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><button class="ut-dotl" data-el="dot" aria-label="Drag to another note to link them" title="Drag to link"></button><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
 <div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-find2" data-el="more"></div><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
@@ -929,29 +929,60 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const [t, b] = [Math.min(M.y + M.h - sy, Math.max(M.y, y0)), Math.max(M.y + sy, Math.min(M.y + M.h, y1))];
     Object.entries({ x: l, y: t, width: r - l, height: b - t }).forEach(([key, n]) => at.maphere.setAttribute(key, String(n)));
   }
-  /** Press the map to go there, or drag over it to look around. */
+  /** The frame on the map is picked up where it is pressed and takes the page along. A press beside it goes there. */
   listen(at.map, 'pointerdown', (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    cancelAnimationFrame(moving);
     const M = { ...mapBox };
+    const box = at.map.firstElementChild!.getBoundingClientRect();
+    const size = Math.min(box.width / M.w, box.height / M.h);
+    const spot = (p: PointerEvent): [number, number] => [
+      M.x + M.w / 2 + (p.clientX - box.left - box.width / 2) / size,
+      M.y + M.h / 2 + (p.clientY - box.top - box.height / 2) / size,
+    ];
+    const was = { ...view };
+    const centre = toWorld(W() / 2, H() / 2);
+    const [fx, fy, fw, fh] = ['x', 'y', 'width', 'height'].map((key) => Number(at.maphere.getAttribute(key)));
+    const [px, py] = spot(e);
+    const near = 6 / size;
+    const [x0, y0] = toWorld(0, 0);
+    const [x1, y1] = toWorld(W(), H());
+    // Far outside, only a mark at the edge of the map is left of the frame: a press then comes back.
+    const holds = overlaps({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, M) && px > fx - near && px < fx + fw + near && py > fy - near && py < fy + fh + near;
+    let [ox, oy] = holds ? [centre[0] - px, centre[1] - py] : [0, 0];
+    // The middle of the screen stays on the map, so nobody drags themselves into nowhere.
+    const within = (n: number, low: number, high: number, start: number) => Math.max(Math.min(low, start), Math.min(Math.max(high, start), n));
     const go = (p: PointerEvent): [number, number] => {
-      const box = at.map.firstElementChild!.getBoundingClientRect();
-      const size = Math.min(box.width / M.w, box.height / M.h);
-      const x = M.x + M.w / 2 + (p.clientX - box.left - box.width / 2) / size;
-      const y = M.y + M.h / 2 + (p.clientY - box.top - box.height / 2) / size;
-      return [W() / 2 - x * view.z, H() / 2 - y * view.z];
+      const [x, y] = spot(p);
+      return [
+        W() / 2 - within(x + ox, M.x, M.x + M.w, holds ? centre[0] : M.x) * view.z,
+        H() / 2 - within(y + oy, M.y, M.y + M.h, holds ? centre[1] : M.y) * view.z,
+      ];
     };
     let moved = false;
+    let over = false;
+    root.classList.add('mapping');
+    undoDrag = () => {
+      over = true;
+      root.classList.remove('mapping');
+      glide(was.x, was.y, was.z);
+    };
     follow(e, (p) => {
-      if (!moved && Math.hypot(p.clientX - e.clientX, p.clientY - e.clientY) < 4) return;
+      if (over || (!moved && Math.hypot(p.clientX - e.clientX, p.clientY - e.clientY) < 3)) return;
       moved = true;
-      cancelAnimationFrame(moving);
       const [x, y] = go(p);
       view = { ...view, x, y };
       showView();
     }, (p) => {
+      if (over) return;
+      undoDrag = null;
+      root.classList.remove('mapping');
       if (moved) return keepView();
-      if (p.type === 'pointerup') glide(...go(p), view.z);
+      // Picked up and put down again changes nothing, unless the frame fills the map and there is nowhere else to press.
+      if (p.type !== 'pointerup' || (holds && fw * fh < M.w * M.h * 0.6)) return;
+      [ox, oy] = [0, 0];
+      glide(...go(p), view.z);
     });
   });
   /** Goes somewhere far off, and offers the way back. */
@@ -3145,12 +3176,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     keepView();
   }, { capture: true });
-  listen(at.stage, 'wheel', (e: WheelEvent) => {
+  for (const el of [at.stage, at.map]) listen(el, 'wheel', (e: WheelEvent) => {
     e.preventDefault();
     closeMenu();
     stopCoast();
     cancelAnimationFrame(moving);
-    if (e.ctrlKey || e.metaKey) return zoomAt(...local(e), Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
+    if (e.ctrlKey || e.metaKey) return zoomAt(...(el === at.map ? [W() / 2, H() / 2] as const : local(e)), Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
     const side = e.shiftKey && !e.deltaX;
     view.x -= side ? e.deltaY : e.deltaX;
     view.y -= side ? 0 : e.deltaY;
@@ -4782,7 +4813,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       : drawing ? penBar() : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
   }
   const SHORTCUTS: [string, [string, string][]][] = [
-    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ...(coarse ? [] : [['Go somewhere on the map', 'Press or drag it'] as [string, string]]), ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
+    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ...(coarse ? [] : [['Move around with the map', 'Drag its frame, or press where to go'] as [string, string]]), ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
     ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Or shake it loose', 'Drag it quickly from side to side'], ['Send it off', 'Throw it'], ['Delete it', 'Drag it down to Delete'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
     ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
     ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],

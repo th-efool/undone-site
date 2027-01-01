@@ -201,6 +201,34 @@ describe('a page of tiles', () => {
       expect(page.el('map').style.display).toBe('block');
     });
 
+    it('moves the page with the frame on the map, from where it was picked up, and Esc puts it back', () => {
+      const page = open(text('a'), text('b', { x: 3000, y: 2000 }));
+      for (let n = 0; n < 5; n += 1) page.container.querySelector<HTMLElement>('[data-z="in"]')!.click();
+      vi.spyOn(page.el('map').firstElementChild!, 'getBoundingClientRect').mockReturnValue({ left: 1000, top: 60, width: 180, height: 120 } as DOMRect);
+      const here = page.el('maphere');
+      const [vx, vy, vw, vh] = page.el('map').firstElementChild!.getAttribute('viewBox')!.split(' ').map(Number);
+      const size = Math.min(180 / vw, 120 / vh);
+      const num = (key: string) => Number(here.getAttribute(key));
+      // Close to its corner, not its middle.
+      const x = 1000 + 90 + (num('x') + num('width') * 0.2 - vx - vw / 2) * size;
+      const y = 60 + 60 + (num('y') + num('height') * 0.2 - vy - vh / 2) * size;
+      const at = (type: string, on: Element | Window, dx = 0) => on.dispatchEvent(Object.defineProperty(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x + dx, clientY: y }), 'pointerId', { value: 1 }));
+      const before = world(page);
+      const left = () => Number(/translate\((.+)px,/.exec(world(page))![1]);
+      const [from, zoom] = [left(), Number(/scale\((.+)\)/.exec(before)![1])];
+      at('pointerdown', here);
+      at('pointerup', window);
+      expect(world(page)).toBe(before);
+      at('pointerdown', here);
+      at('pointermove', window, 5);
+      expect(left()).toBeCloseTo(from - (5 / size) * zoom, 3);
+      page.container.querySelector('.ut')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(left()).toBeCloseTo(from, 3);
+      at('pointermove', window, 9);
+      at('pointerup', window, 9);
+      expect(left()).toBeCloseTo(from, 3);
+    });
+
     it('shakes one note loose, and the rest goes back where it was', () => {
       const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }), text('c', { p: { id: 'b', s: 'r', o: 0 } }));
       page.mouse('pointerdown', 450, 50, page.container.querySelector('[data-id="b"]')!);
