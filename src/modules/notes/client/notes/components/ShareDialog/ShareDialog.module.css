@@ -80,8 +80,73 @@
   cursor: default;
 }
 
+.people {
+  --face: 32px;
+  margin-bottom: 14px;
+}
+
+.people li,
+.add button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.people li > span,
+.add button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who select {
+  height: 36px;
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ud-surface-field, rgba(245, 241, 234, 0.08));
+  color: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.who select option {
+  background: var(--ud-surface-bg, #17171a);
+}
+
+.who .add input {
+  width: 100%;
+  height: 42px;
+  margin-top: 4px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(245, 241, 234, 0.06);
+  color: inherit;
+  font-size: 16px;
+}
+
+.add button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add button small {
+  color: var(--ud-surface-muted, #9a978f);
+  font-size: 14px;
+}
+
 .link {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }

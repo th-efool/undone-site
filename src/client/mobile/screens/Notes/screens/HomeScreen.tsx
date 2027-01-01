@@ -8,7 +8,9 @@ import { NotesFromBefore } from '@/src/modules/notes/client/notes/components/Not
 import { isAway, sortItems } from '@/src/modules/notes/client/notes/adapters/notes.adapter';
 import { CreateSheet, type CreateKind } from '../components/CreateSheet';
 import { NotePreview } from '@/src/modules/notes/client/notes/components/NotePreview/NotePreview';
-import { NotebookRow, NoteRow } from '../components/Rows';
+import { NotebookRow, NoteRow, WithMeRow } from '../components/Rows';
+import { useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
+import { shownTitle } from '@/src/modules/notes/shared/sharing';
 import { SearchField } from '../components/SearchField';
 import { useCanvasPreview, useOnline, type NotesList } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import { matchesQuery, timeAgo } from '@/src/modules/notes/client/notes/notes.utils';
@@ -67,6 +69,7 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
   const searching = query.trim() !== '';
   const foundNotes = searching ? recentNotes.filter((note) => matchesQuery(note, query)) : [];
   const foundNotebooks = searching ? notebooks.filter((notebook) => matchesQuery(notebook, query)) : notebooks.filter((notebook) => !notebook.away);
+  const withMe = useSharing().withMe.filter((note) => !searching || shownTitle(note).toLowerCase().includes(query.trim().toLowerCase()));
   const targetNotebook = notebooks.find((notebook) => notebook.id === recent?.notebookId) ?? notebooks[0];
 
   const notebookList = foundNotebooks.length > 0 && (
@@ -82,6 +85,13 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
           />
         ))}
       </ul>
+    </section>
+  );
+
+  const sharedList = withMe.length > 0 && (
+    <section className={styles.section}>
+      <h2>Shared with me</h2>
+      <ul className={styles.list}>{withMe.map((note) => <WithMeRow key={note.id} note={note} />)}</ul>
     </section>
   );
 
@@ -120,7 +130,8 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
               </section>
             )}
             {notebookList}
-            {!foundNotes.length && !foundNotebooks.length && (
+            {sharedList}
+            {!foundNotes.length && !foundNotebooks.length && !withMe.length && (
               <div className={styles.empty}>
                 <h2>Nothing found</h2>
                 <p>No note or notebook matches &quot;{query.trim()}&quot;.</p>
@@ -165,6 +176,7 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
                 </button>
               </div>
             )}
+            {sharedList}
           </>
         )}
       </div>

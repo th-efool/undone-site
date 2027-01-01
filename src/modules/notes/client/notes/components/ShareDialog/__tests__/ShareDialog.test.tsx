@@ -15,7 +15,7 @@ const note = { id: 'n1', title: 'Paper plan', contentType: 'kanban' } as unknown
 const sharing = (state?: Partial<SharedState>, more: Partial<Sharing> = {}) => {
   at.sharing = {
     ready: true, guest: false, problems: new Map(), left: new Set(), cohorts: [{ id: 'club', title: 'Paper club', public: false }, { id: 'maths', title: 'Maths', public: false }],
-    notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), ...more,
+    notes: new Map(state && [['n1', { id: 'abc', noteId: 'n1', open: false, linkEdit: false, people: [], cohorts: [], hidden: [], version: 2, editedAt: null, ...state }]]), withMe: [], friends: [], plan: { editors: 2, linkEdit: false }, live: new Map(), ...more,
   } satisfies Sharing;
 };
 const open = (userId: string | null = 'u1') => {
@@ -93,4 +93,31 @@ it.each([['signed out', null, false], ['the guest account', 'guest', true]])('%s
   open(userId);
   expect(screen.getByRole('link', { name: /Log in/ })).toBeDefined();
   expect(screen.queryByRole('switch')).toBeNull();
+});
+
+it('lets a friend in by name, to edit while the plan has room, and changes or ends it', async () => {
+  const [kai, sam, nora] = ['Kai', 'Sam', 'Nora'].map((name) => ({ id: name.toLowerCase(), name, username: null, image: null }));
+  sharing({ people: [{ ...kai, canEdit: true }] }, { friends: [kai, sam, nora] });
+  open();
+  fireEvent.focus(screen.getByRole('textbox', { name: 'Add a friend' }));
+  expect(screen.getAllByRole('button', { name: /Add$/ })).toHaveLength(2); // Not who is in already.
+  fireEvent.click(screen.getByRole('button', { name: /Sam/ }));
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { person: { id: 'sam', canEdit: true } });
+  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'What Kai can do' }).disabled).toBe(false));
+  fireEvent.change(screen.getByRole('combobox', { name: 'What Kai can do' }), { target: { value: 'remove' } });
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { person: { id: 'kai', canEdit: null } });
+  cleanup();
+  sharing({ people: [{ ...kai, canEdit: true }, { ...nora, canEdit: true }] }, { friends: [kai, sam, nora] });
+  open();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Add a friend' }), { target: { value: 'sa' } });
+  fireEvent.click(screen.getByRole('button', { name: /Sam/ }));
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { person: { id: 'sam', canEdit: false } });
+});
+
+it('asks for the link to edit, and says what it takes', () => {
+  sharing({ open: true });
+  open();
+  expect(screen.getByRole('option', { name: 'Can edit (Pro)' })).toBeDefined();
+  fireEvent.change(screen.getByRole('combobox', { name: 'What anyone with the link can do' }), { target: { value: 'edit' } });
+  expect(at.setAudience).toHaveBeenLastCalledWith('n1', { linkEdit: true });
 });

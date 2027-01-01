@@ -137,6 +137,9 @@ export function useNotes() {
     return () => clearTimeout(t);
   }, [state, hasLoadedRemote, userId]);
 
+  // Work that rewrites a stored board asks for the last edit first.
+  useEffect(() => canvasRepository.registerEditor('the-list-of-notes', async () => { await pendingSaveRef.current?.(); }), []);
+
   // Leaving Notes, or putting the browser in the background, saves the last edit right away.
   useEffect(() => {
     const flush = () => void pendingSaveRef.current?.();

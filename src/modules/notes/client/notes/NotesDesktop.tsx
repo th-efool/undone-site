@@ -32,7 +32,8 @@ import { useCanvasScene } from './hooks/useCanvasScene';
 import { useNotePage } from './hooks/useNotePage';
 import { useTaskLife } from './tasks/useTaskLife';
 import type { UseNotesResult } from './hooks/useNotes';
-import { isShared, useSharing } from '../sharing/noteSharing';
+import { isShared, sharingOf, useLiveNote, useSharing } from '../sharing/noteSharing';
+import { Here, peopleOn } from '../sharing/Here';
 import { useNotesKeyboardShortcuts } from './hooks/useNotesKeyboardShortcuts';
 import { useCreateItem, useNotesView, type NotesList } from './hooks/useNotesView';
 import type { NoteDocument } from './models/notes.models';
@@ -161,6 +162,8 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   const canvas = useCanvasScene(canvasId, notes.userId);
   useCanvasPersistence(canvasId, canvas.sceneRef, canvas.isDirtyRef, canvas.setCanvasState, canvas.saveTrigger);
 
+  const userId = notes.userId;
+  const live = useLiveNote(userId, note && !note.archived ? note.id : null);
   const noteIsShared = isShared(useSharing().notes.get(note?.id ?? ''));
   const shareable = note && !note.archived ? note.id : null;
   const openNotebookStyle = useCallback(() => {
@@ -168,8 +171,11 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
   }, [notebook]);
   const ownPage = useNotePage(note, notes, openNote, toolbar, openNotebookStyle);
   const page = useMemo(
-    () => (shareable ? { ...ownPage, share: { on: noteIsShared, open: () => setSharing(shareable) } } : ownPage),
-    [ownPage, shareable, noteIsShared],
+    () => (shareable ? {
+      ...ownPage, share: { on: noteIsShared, open: () => setSharing(shareable) }, people: peopleOn(live),
+      onWhere: (tile: string | null, writing: boolean) => { if (userId) sharingOf(userId).at(shareable, tile, writing); },
+    } : ownPage),
+    [ownPage, shareable, noteIsShared, live, userId],
   );
   useTaskLife(notes.userId);
 
@@ -272,6 +278,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
             )}
           </div>
           <div className={styles.actions} data-dock={note ? '' : undefined}>
+            <Here view={live} />
             <FocusPill onOpen={() => setTasksOpen(true)} />
             {/* The open page puts Find, Share and the rest here. */}
             <div ref={setToolbar} className={styles.pageTools} />
@@ -345,6 +352,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
               initialScene={canvas.initialScene}
               onSceneChange={canvas.handleSceneChange}
               incoming={canvas.incoming}
+              changes={canvas.changes}
               forLessons={Boolean(note.capture)}
               page={page}
             />

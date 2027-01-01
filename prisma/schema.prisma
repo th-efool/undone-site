@@ -98,6 +98,7 @@ model User {
   roomsGoing       RoomGoing[]
   sharedNotes      SharedNote[]
   savedNotes       SharedNoteSave[]
+  notesWithMe      SharedNoteMember[]
   subscription     Subscription?
   ownedFamily      FamilyGroup?      @relation("FamilyOwner")
   familyMembership FamilyMember?
@@ -970,6 +971,8 @@ model SharedNote {
   kind      String
   /// Anyone with the link may read it, not only the cohorts it is shared with.
   open      Boolean  @default(false)
+  /// Whoever has the link and an account of their own may change it too.
+  linkEdit  Boolean  @default(false)
   /// Goes up with every save, so an older copy never replaces a newer one.
   version   Int      @default(1)
   createdAt DateTime @default(now())
@@ -977,6 +980,7 @@ model SharedNote {
 
   owner   User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   cohorts SharedNoteCohort[]
+  members SharedNoteMember[]
   saves   SharedNoteSave[]
 
   @@unique([ownerId, noteId])
@@ -997,6 +1001,21 @@ model SharedNoteCohort {
   @@id([sharedNoteId, cohortId])
   @@index([cohortId, createdAt])
   @@map("shared_note_cohorts")
+}
+
+/// Somebody the owner let in by name.
+model SharedNoteMember {
+  sharedNoteId String
+  userId       String
+  canEdit      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  note SharedNote @relation(fields: [sharedNoteId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sharedNoteId, userId])
+  @@index([userId])
+  @@map("shared_note_members")
 }
 
 /// Somebody took a copy into their own Notes. Counted once a person.

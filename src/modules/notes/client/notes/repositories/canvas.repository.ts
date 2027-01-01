@@ -13,6 +13,9 @@ export const MAX_IMAGE_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per media file
 /** Max size for the whole serialized scene stored in localStorage. */
 const MAX_SCENE_BYTES = 10 * 1024 * 1024; // 10 MB total
 
+/** What other people changed, worked out from the elements as they are at that moment. */
+export type PagePatch = (shown: readonly unknown[]) => { puts: readonly unknown[]; dels: readonly string[]; background?: string; files?: Record<string, unknown> };
+
 export type SaveResult =
   | { ok: true; trimmed: false }
   | { ok: true; trimmed: true; droppedFileIds: string[]; reason: string }
@@ -62,6 +65,16 @@ export class CanvasRepository {
   /** The captures the open editor of a note has been shown. */
   private shownCaptures = new Map<string, Set<string>>();
   private openEditors = new Map<string, () => Promise<void>>();
+  private openPages = new Map<string, (patch: PagePatch) => Promise<void>>();
+
+  /** An open page says how to take in what other people changed, without losing what is being done on it. */
+  registerPage(noteId: string, take: (patch: PagePatch) => Promise<void>): () => void {
+    this.openPages.set(noteId, take);
+    return () => { if (this.openPages.get(noteId) === take) this.openPages.delete(noteId); };
+  }
+  openPage(noteId: string) {
+    return this.openPages.get(noteId);
+  }
 
   showCaptures(noteId: string, elements: readonly unknown[]): void {
     this.shownCaptures.set(noteId, new Set(capturesIn([...elements] as El[]).map(({ id }) => id)));

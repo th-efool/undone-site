@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { canvasAdapter, CANVAS_SCHEMA_VERSION } from '../adapters/canvas.adapter';
-import { canvasRepository } from '../repositories/canvas.repository';
+import { canvasRepository, type PagePatch } from '../repositories/canvas.repository';
 import type { CanvasSceneData, CanvasState } from '../models/canvas.models';
 import { LocalWorkspace } from '../../personal-workspace/local/facade';
 import { mergeCaptures, type El } from '../../../shared/capture/arrange';
@@ -16,12 +16,15 @@ export interface IncomingScene {
 const versions = (elements: readonly unknown[]) =>
   JSON.stringify((elements as El[]).filter((el) => !el.isDeleted).map((el) => [el.id, el.version]));
 
+export interface PageChanges { patch: PagePatch; done: (scene: CanvasSceneData) => void }
+
 export function useCanvasScene(noteId: string | null, userId?: string | null) {
   useEffect(() => {
     const activeId = userId || 'local-user';
     canvasRepository.setActiveUserId(activeId);
   }, [userId]);
   const [incoming, setIncoming] = useState<IncomingScene | null>(null);
+  const [changes, setChanges] = useState<PageChanges | null>(null);
   /** What the editor will report back once the incoming drawing is in; that is no edit of the person's. */
   const appliedRef = useRef<string | null>(null);
   const [initialScene, setInitialScene] = useState<CanvasSceneData | null>(null);
@@ -90,6 +93,7 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     let isMounted = true;
     setFetching(true);
     setIncoming(null);
+    setChanges(null);
     appliedRef.current = null;
     setCanvasState(s => ({ ...s, status: 'loading' }));
 
@@ -207,8 +211,31 @@ export function useCanvasScene(noteId: string | null, userId?: string | null) {
     };
   }, [noteId, loading, userId]);
 
+  // Other people's changes, one batch after another.
+  useEffect(() => {
+    if (!noteId || loading || loadFailedRef.current) return;
+    let open = true;
+    let turn: Promise<void> = Promise.resolve();
+    const leave = new Set<() => void>();
+    const stop = canvasRepository.registerPage(noteId, (patch) => {
+      turn = turn.catch(() => undefined).then(() => new Promise<void>((resolve, reject) => {
+        if (!open) return reject(new Error('The page was closed.'));
+        const gone = () => reject(new Error('The page was closed.'));
+        leave.add(gone);
+        setChanges({ patch, done: (scene) => { leave.delete(gone); handleSceneChange(scene); resolve(); } });
+      }));
+      return turn;
+    });
+    return () => {
+      open = false;
+      stop();
+      leave.forEach((gone) => gone());
+    };
+  }, [noteId, loading, handleSceneChange]);
+
   return {
     incoming,
+    changes,
     initialScene,
     setInitialScene,
     loading,

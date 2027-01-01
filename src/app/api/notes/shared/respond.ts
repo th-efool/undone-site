@@ -48,6 +48,26 @@ export async function change(request: Request, limit: keyof typeof LIMITS, work:
   });
 }
 
+const asked = new Map<string, { from: number; count: number }>();
+/** At most this often a minute for one person, kept in memory: a question that is asked all the time should not cost a write of its own. */
+function calm(userId: string, most = 120) {
+  const now = Date.now();
+  const before = asked.get(userId);
+  if (!before || now - before.from > 60_000) {
+    if (asked.size > 5_000) asked.clear();
+    asked.set(userId, { from: now, count: 1 });
+  } else if ((before.count += 1) > most) throw new SharingError('Give it a little while, then try again.', 429);
+}
+/** For an open note that asks again and again. */
+export async function ask(request: Request, work: (me: Reader) => Promise<unknown>) {
+  const origin = validateMutationOrigin(request);
+  if (!origin.valid) return origin.errorResponse!;
+  const me = await socialUser();
+  if (!me) return fail('Sign in first.', 401);
+  if (me.guest) return fail('Sign in with your own account first. Everybody shares this one.', 403);
+  return run(async () => { calm(me.id); return work(me); });
+}
+
 /** The bytes sent, never more than allowed, whatever the header says. */
 export async function bytesOf(request: Request, most: number): Promise<Buffer> {
   const parts: Uint8Array[] = [];

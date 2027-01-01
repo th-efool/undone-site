@@ -1,0 +1,5 @@
+.here { --face: 24px; display: inline-flex; flex: none; align-items: center; padding-left: 8px; }
+.here > span { display: flex; margin-left: -8px; border: 2px solid; border-radius: 50%; background: var(--ud-surface-bg, #17171a); animation: arrive 220ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.here b { margin-left: 4px; font-size: 13px; font-weight: 600; }
+@keyframes arrive { from { transform: scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .here > span { animation: none; } }

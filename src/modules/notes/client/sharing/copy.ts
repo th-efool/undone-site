@@ -21,7 +21,7 @@ export function withPictures({ body, pictures }: SharedNoteView, address: (hash:
 }
 
 const newId = (kind: string) => `${kind}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const toDataUrl = async (url: string): Promise<string> => {
+export const toDataUrl = async (url: string): Promise<string> => {
   const response = await fetch(url, { credentials: 'include' });
   if (!response.ok) throw new Error(`Picture: ${response.status}`);
   const blob = await response.blob();

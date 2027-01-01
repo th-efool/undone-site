@@ -6,7 +6,7 @@ import { change, look, read } from '../respond';
 export const dynamic = 'force-dynamic';
 
 type At = { params: Promise<{ id: string }> };
-const audience = z.object({ open: z.boolean().optional(), cohorts: z.array(z.string().min(1).max(100)).max(200).optional() });
+const audience = z.object({ open: z.boolean().optional(), linkEdit: z.boolean().optional(), person: z.object({ id: z.string().min(1).max(100), canEdit: z.boolean().nullable() }).optional(), cohorts: z.array(z.string().min(1).max(100)).max(200).optional() });
 
 export const GET = (_request: Request, { params }: At) => look(async (me) => readShared(me, (await params).id));
 /** The note itself, sent from its owner's device. */
