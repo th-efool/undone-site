@@ -142,6 +142,65 @@ describe('a page of tiles', () => {
       expect(b().classList.contains('loose')).toBe(false);
     });
 
+    const world = (page: ReturnType<typeof open>) => page.el('world').style.transform;
+
+    it('takes over when the browser scrolls to the caret, so nothing sits beside where it seems', () => {
+      const page = open(text('a'), text('b', { x: 500 }));
+      const stage = page.container.querySelector('.ut-stage') as HTMLElement;
+      const [, y] = /translate\(.+px,\s*(.+)px\)/.exec(world(page))!.map(Number);
+      stage.scrollTop = 120;
+      stage.dispatchEvent(new Event('scroll'));
+      expect(stage.scrollTop).toBe(0);
+      expect(Number(/translate\(.+px,\s*(.+)px\)/.exec(world(page))![1])).toBe(y - 120);
+    });
+
+    it('stays where it was when the app makes the same page again', () => {
+      const scene = sceneOf(text('a'), text('b', { x: 500 }));
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
+      const one = render(<NotesCanvas noteId="same" initialScene={scene} onSceneChange={vi.fn()} />);
+      const where = () => (document.querySelector('.ut-world') as HTMLElement).style.transform;
+      const first = where();
+      one.container.querySelector('.ut-stage')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true, cancelable: true }));
+      const moved = where();
+      expect(moved).not.toBe(first);
+      one.unmount();
+      render(<NotesCanvas noteId="same" initialScene={scene} onSceneChange={vi.fn()} />);
+      expect(where()).toBe(moved);
+    });
+
+    it('does not move when one of two fingers is lifted', () => {
+      vi.stubGlobal('PointerEvent', class extends MouseEvent {});
+      const page = open(text('a'), text('b', { x: 500 }));
+      const stage = page.container.querySelector('.ut-stage')!;
+      const finger = (type: string, id: number, x: number, y: number, on: Element | Window = window) => on.dispatchEvent(Object.defineProperties(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerId: { value: id }, pointerType: { value: 'touch' } }));
+      finger('pointerdown', 1, 600, 700, stage);
+      finger('pointerdown', 2, 600, 500, stage);
+      finger('pointermove', 1, 600, 760);
+      finger('pointermove', 2, 600, 300);
+      finger('pointerup', 2, 600, 300);
+      const pinched = world(page);
+      finger('pointermove', 1, 604, 765);
+      expect(world(page)).toBe(pinched);
+      finger('pointerup', 1, 604, 765);
+      expect(world(page)).toBe(pinched);
+    });
+
+    it('shows where you are on a map of the page, and goes where the map is pressed', () => {
+      const page = open(text('a'), text('b', { x: 3000, y: 2000 }));
+      expect(page.el('mapin').querySelectorAll('rect')).toHaveLength(2);
+      vi.spyOn(page.el('map').firstElementChild!, 'getBoundingClientRect').mockReturnValue({ left: 1000, top: 60, width: 180, height: 120 } as DOMRect);
+      const before = world(page);
+      const at = (type: string, on: Element | Window) => on.dispatchEvent(Object.defineProperty(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 1170, clientY: 170 }), 'pointerId', { value: 1 }));
+      at('pointerdown', page.el('map'));
+      at('pointerup', window);
+      expect(world(page)).not.toBe(before);
+      page.el('mapb').click();
+      expect(page.el('map').style.display).toBe('none');
+      page.el('mapb').click();
+      expect(page.el('map').style.display).toBe('block');
+    });
+
     it('shakes one note loose, and the rest goes back where it was', () => {
       const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }), text('c', { p: { id: 'b', s: 'r', o: 0 } }));
       page.mouse('pointerdown', 450, 50, page.container.querySelector('[data-id="b"]')!);

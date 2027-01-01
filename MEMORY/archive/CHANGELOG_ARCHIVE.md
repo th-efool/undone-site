@@ -126,3 +126,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-29: Notes: the tools of a page (Study, Tidy, Find, Export, Shortcuts) moved into the top bar, which now has the colour of the page; zoom in, zoom out and fit are icons. Scissors on the seam of joined tiles, a click by an edge adds a joined one, abstract start page.
 - 2026-12-29: Notes: Markdown formats while typing at any speed, after soft breaks and in lists, with three heading levels and code blocks; red and amber tiles and faded words made readable.
 - 2026-12-29: Notes borders and menus: small cuts, new notes dock where you point with a preview, + inserts between joined notes, right-click and long-press menus for every place.
+- 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
