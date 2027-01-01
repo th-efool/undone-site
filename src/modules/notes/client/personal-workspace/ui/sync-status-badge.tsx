@@ -35,6 +35,8 @@ export interface SyncStatusBadgeProps {
   onSyncNow?: () => void | Promise<void>;
   onDisconnect?: () => void | Promise<void>;
   iconOnly?: boolean;
+  /** Shown beside the icon when there is only an icon. */
+  words?: string;
   isSavingLocal?: boolean;
   onOpenSettings?: () => void;
 }
@@ -278,6 +280,7 @@ export function SyncStatusBadge({
   onSyncNow,
   onDisconnect,
   iconOnly = false,
+  words,
   isSavingLocal = false,
   onOpenSettings,
 }: SyncStatusBadgeProps) {
@@ -355,14 +358,16 @@ export function SyncStatusBadge({
         onKeyDown={handleBadgeKeyDown}
         className={clsx(
           iconOnly
-            ? 'relative inline-flex items-center justify-center w-8 h-8 p-0 rounded-[10px] border border-transparent hover:border-[#f5f1ea]/8 bg-transparent hover:bg-[#f5f1ea]/12 text-[#9a978f] hover:text-[#f5f1ea] transition-colors cursor-pointer select-none'
+            ? 'relative inline-flex items-center justify-center h-8 rounded-[10px] border border-transparent hover:border-[#f5f1ea]/8 bg-transparent hover:bg-[#f5f1ea]/12 text-[#9a978f] hover:text-[#f5f1ea] transition-colors cursor-pointer select-none'
             : 'group inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[10px] border text-xs transition-all duration-150 cursor-pointer select-none',
+          iconOnly && (words ? 'gap-1.5 px-2.5' : 'w-8 p-0'),
           !iconOnly && config.badgeClass,
         )}
         data-testid="sync-status-badge"
       >
         {effectiveIcon}
-        {iconOnly && summary.status === 'queued' && (summary.pendingMutations ?? 0) > 0 && (
+        {iconOnly && words && <span className="min-w-[58px] text-left">{words}</span>}
+        {iconOnly && !words && summary.status === 'queued' && (summary.pendingMutations ?? 0) > 0 && (
           <span
             className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#f5f1ea] ring-2 ring-[#08090c]"
             data-testid="queued-mutation-dot"

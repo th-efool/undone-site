@@ -101,11 +101,10 @@ export function HomeScreen({ notes, active, onOpenList, onOpenTasks, onOpenNote,
         <header className={styles.brandRow}>
           <span className={styles.wordmark}>Undone</span>
           <div className={styles.headState}>
-            <SaveState syncStatus={notes.syncStatus} />
-            {/* Mounted for the whole visit: it also runs the GitHub sync while a note is open. */}
-            {notes.sessionReady !== false && !notes.guest && (
-              <WorkspaceSyncControl userId={notes.userId} isSavingLocal={notes.syncStatus === 'saving'} />
-            )}
+            {/* Says how saving goes. Mounted for the whole visit: it also runs the sync while a note is open. */}
+            {notes.sessionReady !== false && !notes.guest
+              ? <WorkspaceSyncControl userId={notes.userId} local={notes.syncStatus} />
+              : <SaveState syncStatus={notes.syncStatus} />}
           </div>
         </header>
         <h1 className={styles.pageTitle}>Notes</h1>

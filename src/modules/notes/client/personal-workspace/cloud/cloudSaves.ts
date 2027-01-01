@@ -20,6 +20,8 @@ export interface CloudSave {
   name: string;
   phase: 'saving' | 'saved' | 'retrying' | 'blocked';
   savedAt: string | null;
+  /** Something here has not reached it yet. */
+  unsynced?: boolean;
   error?: CloudSyncErrorInfo;
   warning?: CloudSyncErrorInfo;
   quota?: CloudStorageQuota;
@@ -40,6 +42,8 @@ export class Keeper {
   private backupAt = Date.now();
   /** Look at the store too, not only at what changed here. */
   private look = true;
+  /** Changed since the last round began. */
+  private dirty = false;
 
   constructor(
     private workspace: LocalWorkspace,
@@ -59,6 +63,8 @@ export class Keeper {
   }
 
   changed = () => {
+    this.dirty = true;
+    if (!this.state.unsynced) this.set({ unsynced: true });
     if (this.state.phase !== 'blocked') this.round.changed();
   };
 
@@ -90,6 +96,7 @@ export class Keeper {
     if (navigator.onLine === false) return;
     const look = this.look;
     this.look = false;
+    this.dirty = false;
     const checkSpace = look && Date.now() - this.spaceAt > SPACE_EVERY;
     // A look that finds nothing is not worth a moving icon.
     const showing = setTimeout(() => this.set({ phase: 'saving' }), 400);
@@ -105,6 +112,7 @@ export class Keeper {
     if (checkSpace) this.spaceAt = Date.now();
     this.set({
       phase: 'saved',
+      unsynced: this.dirty,
       savedAt: result.skipped ? this.state.savedAt ?? new Date().toISOString() : new Date().toISOString(),
       error: undefined,
       ...(checkSpace && { quota: result.quota, warning: result.warning }),

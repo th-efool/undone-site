@@ -118,7 +118,11 @@ export function useNotes() {
     pendingSaveRef.current = null;
     if (!state || !hasLoadedRemote) return;
     const base = baselineRef.current;
-    if (base && base.notes === state.notes && base.notebooks === state.notebooks) return;
+    if (base && base.notes === state.notes && base.notebooks === state.notebooks) {
+      setSyncStatus((status) => (status === 'saving' ? 'saved' : status)); // Put back before it was saved.
+      return;
+    }
+    setSyncStatus('saving');
     const save = async () => {
       clearTimeout(t);
       pendingSaveRef.current = null;
@@ -181,7 +185,6 @@ export function useNotes() {
 
   const update = useCallback(
     (fn: (s: NotesStateEntity) => NotesStateEntity) => {
-      setSyncStatus('saving');
       setState((s) => (s ? fn(s) : s));
     },
     [],

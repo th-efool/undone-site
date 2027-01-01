@@ -286,7 +286,7 @@ export function NotesDesktop({ model: notes }: { model: UseNotesResult }) {
             {notes.sessionReady !== false && !notes.guest && (
               <WorkspaceSyncControl
                 userId={notes.userId}
-                isSavingLocal={(isCanvas && canvas.canvasState.status === 'saving') || notes.syncStatus === 'saving'}
+                local={isCanvas && ['saving', 'error'].includes(canvas.canvasState.status) ? (canvas.canvasState.status as 'saving' | 'error') : notes.syncStatus}
               />
             )}
             {note?.archived && (
