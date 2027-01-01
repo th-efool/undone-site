@@ -458,7 +458,7 @@ export function WorkspaceSyncControl({
                 onClick={() => setIsModalOpen(true)}
                 className="text-xs font-bold underline underline-offset-2 text-[var(--ud-surface-ink)] cursor-pointer"
               >
-                Open Cloud Sync
+                See where your notes are kept
               </button>
               <button
                 type="button"

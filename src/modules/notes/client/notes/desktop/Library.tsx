@@ -550,10 +550,10 @@ export function Library({
                 type="button"
                 className={styles.toolPill}
                 onClick={() => onNotebookStyle(notebook.id)}
-                title="Backgrounds, grids & new note colors"
+                title="Look of new notes: page, pattern and colors"
               >
                 <Palette size={15} />
-                <span>Style rules</span>
+                <span>Look</span>
               </button>
             )}
             {notebook && (

@@ -1,14 +1,15 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ClipboardCopy, FileText, Globe, Link2, Lock, Mail, Plus, Search, Users } from 'lucide-react';
+import { ChevronDown, Globe, Link2, Lock, Mail, Plus, Search, Users } from 'lucide-react';
 import { Dialog } from '@/src/client/components/ui/Dialog';
 import { creationSignInUrl } from '@/src/modules/auth-user/shared/auth/returnTo';
 import { Face } from '@/src/modules/social/shared/face/Face';
 import { sharedPath, type Audience, type SentInvite, type SharedOwner } from '@/src/modules/notes/shared/sharing';
 import { sharingOf, useNoteSharing } from '../../../sharing/noteSharing';
 import type { NoteDocument } from '../../models/notes.models';
+import { pageLook } from '../../pageLook';
 import { copyNoteText, sendNoteCopy } from '../../noteCopy';
 import styles from './ShareDialog.module.css';
 
@@ -25,20 +26,23 @@ interface ShareDialogProps {
   onClose: () => void;
 }
 
-/** The colours of the page behind, as its own menus have them, and the spot under the Share button when the note is open. */
-function lookHere(under: boolean): CSSProperties {
-  const page = document.querySelector<HTMLElement>('[data-notes-workspace]');
-  if (!page) return {};
-  const of = getComputedStyle(page);
-  const colours = ['bg', 'ink'].flatMap((name) => { const value = of.getPropertyValue(`--note-pill-${name}`).trim(); return value ? [[`--share-${name}`, value]] : []; });
-  const bar = under ? page.querySelector('[data-dock]')?.getBoundingClientRect() : undefined;
-  return Object.fromEntries([...colours, ...(bar?.width ? [['--share-top', `${bar.bottom + 8}px`], ['--share-right', `${Math.max(8, window.innerWidth - bar.right)}px`]] : [])]);
+/** A page that says TXT, and two of them with lines of writing: what comes out is seen before it is read. */
+function TextIcon({ copies }: { copies?: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {copies ? (
+        <><path d="M16 4.5V4a1.8 1.8 0 0 0-1.8-1.8H5A1.8 1.8 0 0 0 3.2 4v11A1.8 1.8 0 0 0 5 16.8h.5" /><rect x="8.2" y="7.2" width="12.6" height="14.6" rx="2" /><path d="M11.5 11.5h6M11.5 14.5h6M11.5 17.5h3.5" /></>
+      ) : (
+        <><path d="M5 9.5V4a1.8 1.8 0 0 1 1.8-1.8h7.4L19 7v2.5M14 2.4V7h4.8" /><path d="M2.6 13.5h4.6M4.9 13.5v7M9.6 13.5l4.4 7M14 13.5l-4.4 7M16.6 13.5h4.6M18.9 13.5v7" strokeWidth="2" /></>
+      )}
+    </svg>
+  );
 }
 
 /** Every way to get a note to somebody else. Under the Share button like the other menus, a bottom sheet on phones. */
 export function ShareDialog({ note, userId, showTextExports = true, onMessage, onClose }: ShareDialogProps) {
   const sharing = useNoteSharing(userId);
-  const [look] = useState(() => lookHere(!showTextExports));
+  const [look] = useState(() => pageLook(!showTextExports));
   const choose = (action: typeof sendNoteCopy) => () => {
     // Started before closing: the share sheet and the clipboard only open from inside the tap.
     void action(note, userId).then(onMessage);
@@ -49,7 +53,7 @@ export function ShareDialog({ note, userId, showTextExports = true, onMessage, o
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.dialog} style={look} data-under={'--share-top' in look || undefined} aria-describedby={undefined}
+        <Dialog.Content className={styles.dialog} style={look} data-under={'--under-top' in look || undefined} aria-describedby={undefined}
           onOpenAutoFocus={(event) => { if (window.matchMedia?.('(pointer: coarse)').matches) event.preventDefault(); /* No keyboard over the sheet before it is read. */ }}>
           <Dialog.Title className={styles.title}>Share <span>“{note.title.trim() || 'Untitled Note'}”</span></Dialog.Title>
           {userId && !sharing.guest
@@ -58,15 +62,15 @@ export function ShareDialog({ note, userId, showTextExports = true, onMessage, o
           {showTextExports && (
             <div className={styles.choices}>
               <button type="button" onClick={choose(sendNoteCopy)}>
-                <FileText size={18} aria-hidden="true" />
+                <i><TextIcon /></i>
                 <span>
                   Send as a text file
                   {note.contentType === 'canvas' && <small>Drawings and pictures are left out.</small>}
                 </span>
               </button>
               <button type="button" onClick={choose(copyNoteText)}>
-                <ClipboardCopy size={18} aria-hidden="true" />
-                <span>Copy as text</span>
+                <i><TextIcon copies /></i>
+                <span>Copy the text<small>To paste anywhere</small></span>
               </button>
             </div>
           )}

@@ -8,63 +8,11 @@ import { tidyUp, type Arranged } from '@/src/modules/notes/client/notes/hooks/us
 import { CaptureSettingsDialog } from '@/src/modules/notes/shared/capture/CaptureSettingsDialog';
 import { lookOf } from '@/src/modules/notes/shared/capture/looks';
 import { ShareDialog } from '@/src/modules/notes/client/notes/components/ShareDialog';
-import { NOTEBOOK_TONES } from '@/src/modules/notes/client/notes/notes.utils';
+import { NameForm } from '@/src/modules/notes/client/notes/components/NameForm';
 import { Sheet, SheetAction } from './Sheet';
 import styles from './ItemSheets.module.css';
 
 const starFill = (favorite: boolean) => (favorite ? 'currentColor' : 'none');
-
-interface RenameFormProps {
-  label: string;
-  title: string;
-  color?: string;
-  onSave: (title: string, color?: string) => void;
-}
-
-function RenameForm({ label, title, color, onSave }: RenameFormProps) {
-  const [value, setValue] = useState(title);
-  const [picked, setPicked] = useState(color);
-
-  return (
-    <form
-      className={styles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (value.trim()) onSave(value.trim(), picked);
-      }}
-    >
-      <div className={styles.input}>
-        <input
-          autoFocus
-          data-composite-input=""
-          aria-label={label}
-          value={value}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setValue(event.target.value)}
-        />
-      </div>
-      {color !== undefined && (
-        <div className={styles.colors} role="radiogroup" aria-label="Notebook color">
-          {Object.entries(NOTEBOOK_TONES).map(([stored, tone], index) => (
-            <button
-              key={stored}
-              type="button"
-              role="radio"
-              aria-checked={picked === stored}
-              aria-label={`Color ${index + 1}`}
-              className={styles.color}
-              style={{ color: tone }}
-              onClick={() => setPicked(stored)}
-            />
-          ))}
-        </div>
-      )}
-      <button type="submit" className={styles.save} disabled={!value.trim()}>
-        Save
-      </button>
-    </form>
-  );
-}
 
 interface NoteSheetProps {
   note: NoteDocument;
@@ -89,9 +37,9 @@ export function NoteSheet({ note, userId, actions, onMessage, onArranged, onTras
   if (mode === 'rename') {
     return (
       <Sheet title="Rename note" onClose={onClose}>
-        <RenameForm
+        <NameForm
           label="Note title"
-          title={note.title}
+          value={note.title}
           onSave={(title) => run(() => actions.patchNote(note.id, { title }))()}
         />
       </Sheet>
@@ -184,9 +132,9 @@ export function NotebookSheet({ notebook, userId, onArranged, actions, startEdit
   if (editing) {
     return (
       <Sheet title={startEditing ? 'Name your notebook' : 'Edit notebook'} onClose={onClose}>
-        <RenameForm
+        <NameForm
           label="Notebook title"
-          title={notebook.title}
+          value={notebook.title}
           color={notebook.color}
           onSave={(title, color) => run(() => actions.patchNotebook(notebook.id, { title, color }))()}
         />

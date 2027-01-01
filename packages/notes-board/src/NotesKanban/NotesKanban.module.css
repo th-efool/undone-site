@@ -2175,25 +2175,37 @@ a.softActionBtn:hover {
   border-radius: 22px;
   background: transparent;
   color: var(--ink);
-  max-width: min(620px, 94vw);
-  width: min(560px, 94vw);
+  max-width: none;
+  width: min(480px, calc(100vw - 32px));
+  outline: none;
   max-height: 86vh;
 }
 
+.board .modalDialog:focus,
+.board .modalDialog:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.modalDialog:has(.shortcutGrid),
+.modalDialog:has(.templateList) {
+  width: min(620px, calc(100vw - 32px));
+}
+
 .modalDialog::backdrop {
-  background: rgba(36, 19, 38, 0.35);
+  background: rgba(10, 8, 12, 0.32);
 }
 
 .modalBox {
   display: flex;
   flex-direction: column;
   max-height: 86vh;
-  padding: 22px 24px;
+  padding: 18px;
   overflow-y: auto;
-  border-radius: var(--ud-surface-radius-modal, 22px);
+  border-radius: 20px;
   background: var(--note-pill-bg, var(--raised, #ffffff));
   color: var(--note-pill-ink, var(--ink));
-  box-shadow: var(--ud-surface-shadow-modal, 0 20px 56px rgba(36, 19, 38, 0.22));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--line);
 }
 
 .modalHead {
@@ -2205,8 +2217,9 @@ a.softActionBtn:hover {
 }
 
 .modalHead h2 {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 800;
+  line-height: 24px;
 }
 
 .modalHead p {
@@ -2215,8 +2228,13 @@ a.softActionBtn:hover {
   font-size: 13.5px;
 }
 
+.modalBox :is(.done, .dangerBtn) {
+  border-radius: 12px;
+  font-weight: 800;
+}
+
 .mutedHint {
-  padding: 14px 0;
+  padding: 4px 0 6px;
   color: var(--muted);
   font-size: 13.5px;
 }
@@ -2243,11 +2261,9 @@ a.softActionBtn:hover {
 }
 
 .labelCreateBar {
-  margin-top: 12px;
+  margin-top: 10px;
+  padding: 0;
   background: transparent;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 14px 0 0;
 }
 
 .board .inlineInput,
@@ -2363,11 +2379,23 @@ a.softActionBtn:hover {
   }
 }
 
+.shortcutGrid section {
+  break-inside: avoid;
+}
+
+.shortcutGrid h3 {
+  padding: 6px 0 2px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
 .shortcutRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0;
+  gap: 10px;
+  padding: 4px 0;
+  color: var(--muted);
   font-size: 13.5px;
   font-weight: 650;
   break-inside: avoid;
@@ -2377,9 +2405,11 @@ a.softActionBtn:hover {
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--soft);
+  color: var(--ink);
   font-family: inherit;
   font-size: 12px;
   font-weight: 800;
+  text-align: right;
 }
 
 /* Phone composer wrapper & quick chips */
@@ -3255,6 +3285,7 @@ a.softActionBtn:hover {
 .rulesList {
   display: flex;
   flex-direction: column;
+  margin-top: -8px;
 }
 
 .ruleRow {
@@ -3322,52 +3353,105 @@ a.softActionBtn:hover {
 }
 
 .templateList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .templateList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board .templateCard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: 52vh;
-  overflow-y: auto;
-}
-
-.templateCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px;
-  border-radius: 15px;
+  padding: 8px 8px 11px;
+  border-radius: 16px;
   background: var(--soft);
+  text-align: left;
+  transition: transform 0.15s, box-shadow 0.15s;
 }
 
-.templateInfo {
-  flex: 1;
-  min-width: 0;
+.board .templateCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
-.templateInfo strong {
-  display: block;
-  font-size: 14.5px;
+.templateCard strong {
+  margin: 9px 4px 2px;
+  font-size: 15px;
   font-weight: 800;
 }
 
-.templateInfo p {
-  margin-top: 3px;
+.templateCard small {
+  display: -webkit-box;
+  margin: 0 4px;
+  overflow: hidden;
   color: var(--muted);
   font-size: 12.5px;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 17px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.templateColsPreview {
+.templateBoard {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
-  margin-top: 8px;
+  height: 92px;
+  padding: 7px;
+  border-radius: 11px;
+  background: #d3e2e1;
 }
 
+.templateBoard > span {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--hue-pale, #e4e0e5);
+  color: var(--hue-ink, #241326);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 11px;
+  white-space: nowrap;
+}
+
+.templateBoard i {
+  flex: none;
+  height: 12px;
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .templateCard {
+    transition: none;
+  }
+}
 
 /* ── Phase 5: Trello Import, Cover Presets & Custom Fields Modals ── */
+.importPaste {
+  margin-top: 10px;
+}
+
+.importPaste summary {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .dropZone {
   display: flex;
+  min-height: 112px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;

@@ -5,6 +5,7 @@ import type { Undo } from '../../client/capture/store';
 import { notebookTone } from '../../client/notes/notes.utils';
 import type { NotebookRecord } from '../personal-workspace/contracts';
 import { insert, type El } from './arrange';
+import { pageLook } from '../../client/notes/pageLook';
 import { buildBlock } from './blocks';
 import { clock, DEFAULT_SETTINGS, type CaptureKind, type CaptureMeta, type CaptureSettings } from './contracts';
 import { CUSTOM_LOOK, ignoresGroupOrder, lookIndex, lookOf, NAMED_LOOKS } from './looks';
@@ -43,6 +44,7 @@ interface Props {
 
 export function CaptureSettingsDialog({ userId, notebookId, cohort, onSaved, onFailed, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [look] = useState(() => pageLook());
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const ownRef = useRef<HTMLDivElement>(null);
   const [book, setBook] = useState<NotebookRecord | null>(null);
@@ -119,6 +121,7 @@ export function CaptureSettingsDialog({ userId, notebookId, cohort, onSaved, onF
     <dialog
       ref={ref}
       className={styles.dialog}
+      style={look}
       aria-labelledby="capture-settings-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onKeyDown={(event) => event.stopPropagation()}

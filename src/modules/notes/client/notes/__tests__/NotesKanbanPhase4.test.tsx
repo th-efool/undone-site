@@ -147,7 +147,7 @@ describe('Phase 4: Table view, swimlane Rows, Automations, Spaced Revision & Tem
     fireEvent.click(screen.getByRole('button', { name: 'Board menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Start from a template' }));
     const tplModal = within(screen.getByRole('dialog', { name: 'Start from a template' }));
-    fireEvent.click(tplModal.getAllByRole('button', { name: 'Use' })[0]!);
+    fireEvent.click(tplModal.getAllByRole('button', { name: /^Use / })[0]!);
 
     expect(latest.kanbanColumns.map((c) => c.label)).toContain('To check');
     expect(latest.kanbanCards.map((c) => c.label)).toEqual(

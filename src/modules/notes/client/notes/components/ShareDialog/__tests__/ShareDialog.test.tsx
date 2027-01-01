@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 it.each([
   [/Send as a text file/, sendNoteCopy, 'Copy downloaded.'],
-  [/Copy as text/, copyNoteText, 'Copied as text.'],
+  [/Copy the text/, copyNoteText, 'Copied as text.'],
 ])('%s runs, closes and reports', async (name, action, message) => {
   const { onClose, onMessage } = open();
   expect(screen.getByRole('dialog', { name: 'Share “Paper plan”' })).toBeDefined();

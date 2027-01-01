@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useId } from 'react';
 import clsx from 'clsx';
+import { pageLook } from '../../notes/pageLook';
 import {
   Loader2,
   Check,
@@ -426,7 +427,8 @@ export function SyncStatusBadge({
           role="dialog"
           aria-label="Sync details"
           data-testid="sync-status-popover"
-          className="absolute right-0 top-full mt-2 w-80 p-4 bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] rounded-[18px] shadow-[var(--ud-surface-shadow)] z-50 text-[13px] space-y-3"
+          style={pageLook()}
+          className="absolute right-0 top-full mt-2 w-80 p-4 bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] rounded-[20px] shadow-[var(--ud-surface-shadow)] z-50 text-[13px] space-y-3"
         >
           {/* Header */}
           <div className="flex items-center justify-between">
@@ -500,15 +502,14 @@ export function SyncStatusBadge({
           {/* Unsaved Buffer Warning if dirty */}
           {dirty && (
             <div
-              className="flex items-start gap-2 p-2.5 rounded-lg bg-[#f5f1ea]/6 border border-[#f5f1ea]/8 text-amber-300"
+              className="flex items-start gap-2 p-2.5 rounded-lg bg-[var(--ud-surface-subtle)]"
               data-testid="unsaved-buffer-warning"
             >
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
               <div className="space-y-0.5">
-                <p className="font-semibold text-xs">Unsaved buffer warning</p>
-                <p className="text-xs text-amber-400 leading-normal">
-                  Active editor contains uncommitted changes. Working buffers are not crash-safe
-                  until committed locally.
+                <p className="font-semibold text-xs">Still saving</p>
+                <p className="text-xs text-[var(--ud-surface-muted)] leading-normal">
+                  Your last words are not on this device yet. Keep this page open.
                 </p>
               </div>
             </div>
@@ -577,10 +578,10 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onOpenSettings();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-10 rounded-[12px] font-bold text-[14px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
-                Cloud Sync settings
+                Where your notes are kept
               </button>
             )}
             {onSyncNow && (
@@ -591,10 +592,10 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   await onSyncNow();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-primary-bg)] hover:bg-[var(--ud-surface-primary-hover)] text-[var(--ud-surface-primary-ink)] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-10 rounded-[12px] font-bold text-[14px] bg-[var(--ud-surface-primary-bg)] hover:bg-[var(--ud-surface-primary-hover)] text-[var(--ud-surface-primary-ink)] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Sync with GitHub now
+                Sync now
               </button>
             )}
             {onExportRecovery && (
@@ -605,10 +606,10 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onExportRecovery();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-10 rounded-[12px] font-bold text-[14px] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] text-[var(--ud-surface-ink)] transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Export recovery backup
+                Download a backup
               </button>
             )}
 
@@ -620,7 +621,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onReconnect();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-amber-600 hover:bg-amber-700 text-[#f5f1ea] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-10 rounded-[12px] font-bold text-[14px] bg-amber-600 hover:bg-amber-700 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <Key className="w-3.5 h-3.5" />
                 Reconnect GitHub
@@ -635,7 +636,7 @@ export function SyncStatusBadge({
                   setIsOpen(false);
                   onResolveConflict();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 h-9 rounded-full font-medium text-[13px] bg-orange-600 hover:bg-orange-700 text-[#f5f1ea] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3 h-10 rounded-[12px] font-bold text-[14px] bg-orange-600 hover:bg-orange-700 text-[#f5f1ea] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Resolve conflict

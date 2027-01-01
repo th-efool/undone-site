@@ -13,10 +13,8 @@ import { clean, linesOf, toMarkdown } from './richtext';
 export const TILE = 'undone:tile';
 export const INK = '#241326';
 /** Deep, middle and pale of each colour. */
-export const HUES = [
-  ['#A92A1C', '#F0826C', '#F7C3B5'], ['#98490A', '#F2A02E', '#FBDDA6'], ['#17646B', '#4FAFAA', '#B5DEDA'],
-  ['#4A1636', '#8E2A4F', '#E9BCCB'], ['#23527A', '#6FA9CF', '#C6DFEF'],
-] as const;
+import { TILE_HUES as HUES } from '../surfaces';
+export { HUES };
 export const HUE_NAMES = ['Red', 'Amber', 'Teal', 'Plum', 'Blue'];
 export const textOn = (hue: number, tone: number) => (tone === 0 || (hue === 3 && tone === 1) ? '#fff' : INK);
 

@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Notes and boards feel physical: held things swing, can be thrown, and go to a bin that takes the place of the bar; shake a joined note loose, drag new things out of the bar, pages and boards coast. All of it is off with reduced motion.
 - 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`; Settings also shows Codex and VS Code. MCP answers in the client’s protocol version.
 - 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
 - 2026-12-29: Boards: "Not now" until a day, exam days on labels, plan missed cards again, pull a length in Week, Look back, more filters, redo, steps into cards. Finished columns stand latest first. Phones carry the + to a place, change many cards. Readers of shared boards get Week, Table, Filter.
@@ -43,3 +42,4 @@
 - 2027-01-01: Notes: areas, arrows with options, corners to resize and dots to start arrows, box selection, right-drag to move the page; tools stay when zoomed out and Ctrl zoom no longer reaches the browser; joining, cutting and pasting made easier.
 - 2027-01-01: Notes: friends can edit a shared note or board together (3 notes and 2 editors free, more and editing by link on Pro). Removed the old `/collab` route, where any reader could send edits. Run `prisma/sql/workspace/shared-note-members.sql` before deploying.
 - 2027-01-01: Notes: folders, Drive, OneDrive, Dropbox and Box now save by themselves, each at its own pace and within its limits; before, only GitHub did. An old save can no longer bring back deleted notes or overwrite newer ones.
+- 2027-01-01: Notes: areas, arrows from dots to any spot, people edit together, share by email (link views only; run `prisma/sql/workspace/shared-note-members.sql` before a deploy), clouds save by themselves, the top bar says how, and all windows got the look of the page’s menus.

@@ -6,8 +6,8 @@
 }
 
 .dialog.dialog {
-  --bg: var(--share-bg, var(--ud-surface-bg, #1a1c24));
-  --ink: var(--share-ink, var(--ud-surface-ink, #f5f1ea));
+  --bg: var(--ud-surface-bg, #1a1c24);
+  --ink: var(--ud-surface-ink, #f5f1ea);
   --muted: color-mix(in srgb, var(--ink) 72%, var(--bg));
   --soft: color-mix(in srgb, var(--ink) 7%, transparent);
   --softer: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -93,6 +93,7 @@
 }
 
 .who label {
+  color: inherit; /* The site gives labels a colour of their own. */
   cursor: pointer;
 }
 
@@ -428,8 +429,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
+  min-height: 50px;
+  padding: 6px 4px;
   border: 0;
   border-radius: 12px;
   background: none;
@@ -444,17 +445,28 @@
   background: var(--soft);
 }
 
-.choices svg {
+.choices i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
   flex: none;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.choices button:hover i {
+  background: var(--ink);
+  color: var(--bg);
 }
 
 /* The open note: a menu under its Share button. */
 @media (min-width: 769px) {
   .dialog[data-under] {
-    top: var(--share-top);
-    right: var(--share-right);
+    top: var(--under-top);
+    right: var(--under-right);
     left: auto;
-    max-height: calc(100dvh - var(--share-top) - 16px);
+    max-height: calc(100dvh - var(--under-top) - 16px);
     transform: none;
     transform-origin: top right;
     animation: drop 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);

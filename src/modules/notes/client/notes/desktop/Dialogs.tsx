@@ -1,15 +1,21 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NOTEBOOK_TONES } from '../notes.utils';
+import { X } from 'lucide-react';
+import { NameForm } from '../components/NameForm';
+import { pageLook } from '../pageLook';
 import styles from './ui.module.css';
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A window of the notes: the colours of the page behind it, one short heading and a cross. */
+export function Dialog({ title, hint, wide, onClose, children }: { title: string; hint?: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [look] = useState(() => pageLook());
 
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // The window itself, unless there is a field or a safe answer to start on.
+    if (!dialog?.querySelector('input') && !dialog?.querySelector('[data-first]')) dialog?.focus();
     return () => dialog?.close();
   }, []);
 
@@ -17,7 +23,10 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     <dialog
       ref={ref}
       className={styles.dialog}
+      data-wide={wide || undefined}
+      style={look}
       aria-label={title}
+      tabIndex={-1}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -26,7 +35,9 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
       onPointerDown={(event) => event.target === event.currentTarget && isOutside(event) && onClose()}
     >
       <h2>{title}</h2>
+      {hint && <p>{hint}</p>}
       {children}
+      <button type="button" className={styles.cross} aria-label="Close" onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </dialog>
   );
 }
@@ -55,54 +66,11 @@ export function NameDialog({
   onSave: (name: string, color?: string) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(value);
-  const [picked, setPicked] = useState(color);
-
   return (
     <Dialog title={title} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!name.trim()) return;
-          onSave(name.trim(), picked);
-          onClose();
-        }}
-      >
-        <div className={styles.field}>
-          <input
-            autoFocus
-            data-composite-input=""
-            aria-label={label}
-            value={name}
-            onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        {color !== undefined && (
-          <div className={styles.colors} role="radiogroup" aria-label="Notebook color">
-            {Object.entries(NOTEBOOK_TONES).map(([stored, tone], index) => (
-              <button
-                key={stored}
-                type="button"
-                role="radio"
-                aria-checked={picked === stored}
-                aria-label={`Color ${index + 1}`}
-                className={styles.color}
-                style={{ color: tone }}
-                onClick={() => setPicked(stored)}
-              />
-            ))}
-          </div>
-        )}
-        <div className={styles.dialogActions}>
-          <button type="button" className={styles.quiet} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className={styles.primary} disabled={!name.trim()}>
-            Save
-          </button>
-        </div>
-      </form>
+      <div className={styles.body}>
+        <NameForm label={label} value={value} color={color} onSave={(name, picked) => { onSave(name, picked); onClose(); }} />
+      </div>
     </Dialog>
   );
 }
@@ -121,10 +89,9 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog title={title} onClose={onClose}>
-      <p>{text}</p>
+    <Dialog title={title} hint={text} onClose={onClose}>
       <div className={styles.dialogActions}>
-        <button type="button" className={styles.quiet} autoFocus onClick={onClose}>
+        <button type="button" className={styles.quiet} autoFocus data-first="" onClick={onClose}>
           Cancel
         </button>
         <button
