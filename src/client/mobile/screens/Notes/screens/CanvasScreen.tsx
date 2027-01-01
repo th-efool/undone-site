@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ChevronLeft, MoreHorizontal } from 'lucide-react';
 import type { UseNotesResult } from '@/src/modules/notes/client/notes/hooks/useNotes';
@@ -11,7 +11,8 @@ import { useCanvasPersistence } from '@/src/modules/notes/client/notes/hooks/use
 import { NotesSaveStatus } from '@/src/modules/notes/client/notes/components/NotesSaveStatus/NotesSaveStatus';
 import { useOnline } from '@/src/modules/notes/client/notes/hooks/useNotesView';
 import { FocusPill } from '@/src/modules/notes/client/notes/desktop/FocusPill';
-import { isShared, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
+import { isShared, sharingOf, useLiveNote, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
+import { Here, peopleOn } from '@/src/modules/notes/client/sharing/Here';
 import styles from './CanvasScreen.module.css';
 
 const Loading = () => <p className={styles.message}>Opening your note...</p>;
@@ -74,6 +75,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
 
   const {
     incoming,
+    changes,
     initialScene,
     loading,
     loadFailed,
@@ -88,7 +90,13 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
 
   useCanvasPersistence(canvasId, sceneRef, isDirtyRef, setCanvasState, saveTrigger);
 
-  const page = useNotePage(note, notes, onOpenNote);
+  const ownPage = useNotePage(note, notes, onOpenNote);
+  const { userId } = notes;
+  const live = useLiveNote(userId, note.id);
+  const page = useMemo(() => ({
+    ...ownPage, people: peopleOn(live),
+    onWhere: (tile: string | null, writing: boolean) => { if (userId) sharingOf(userId).at(note.id, tile, writing); },
+  }), [ownPage, live, userId, note.id]);
 
   useEffect(() => {
     document.body.dataset.mobileNav = 'hidden';
@@ -138,6 +146,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
             <NotesSaveStatus state={isCanvas && canvasReports ? canvasState : undefined} syncStatus={notesStatus} />
           </div>
         </div>
+        <Here view={live} />
         <FocusPill phone="bar" onOpen={onOpenTasks} />
         <button type="button" className={styles.iconButton} aria-label="Note options" onClick={onOptions}>
           <MoreHorizontal size={22} />
@@ -157,7 +166,7 @@ export function CanvasScreen({ notes, note, onBack, onOptions, onOpenNote, onOpe
             </button>
           </div>
         ) : (
-          <NotesCanvas noteId={note.id} initialScene={initialScene} onSceneChange={handleSceneChange} incoming={incoming} forLessons={Boolean(note.capture)} page={page} />
+          <NotesCanvas noteId={note.id} initialScene={initialScene} onSceneChange={handleSceneChange} incoming={incoming} changes={changes} forLessons={Boolean(note.capture)} page={page} />
         )}
       </div>
     </div>

@@ -4,7 +4,7 @@ import { LocalWorkspace } from '@/src/modules/notes/client/personal-workspace/lo
 import { canvasRepository } from '@/src/modules/notes/client/notes/repositories/canvas.repository';
 import type { SharedState } from '@/src/modules/notes/shared/sharing';
 
-const api = vi.hoisted(() => ({ mine: vi.fn(), start: vi.fn(), send: vi.fn(), sendPicture: vi.fn(), audience: vi.fn(), stop: vi.fn() }));
+const api = vi.hoisted(() => ({ mine: vi.fn(), start: vi.fn(), send: vi.fn(), sendPicture: vi.fn(), audience: vi.fn(), stop: vi.fn(), live: vi.fn() }));
 vi.mock('../api', async (original) => ({ ...(await original<object>()), shareApi: api }));
 import { ShareError } from '../api';
 import { prepare } from '../content';
@@ -14,7 +14,7 @@ const ME = 'maya';
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const drawing = { id: 'p1', type: 'image', x: 0, y: 0, width: 20, height: 20, fileId: 'file1' };
 const words = (text: string) => ({ id: 't1', type: 'text', x: 0, y: 0, width: 20, height: 20, text });
-const state = (more: Partial<SharedState> = {}): SharedState => ({ id: 'abc', noteId: 'n1', open: true, cohorts: [], hidden: [], version: 2, editedAt: '2099-01-01T00:00:00.000Z', ...more });
+const state = (more: Partial<SharedState> = {}): SharedState => ({ id: 'abc', noteId: 'n1', open: true, people: [], invites: [], cohorts: [], hidden: [], version: 2, editedAt: '2099-01-01T00:00:00.000Z', ...more });
 
 let workspace: LocalWorkspace;
 let sharing: NoteSharing;

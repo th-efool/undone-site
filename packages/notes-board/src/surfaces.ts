@@ -27,6 +27,12 @@ export const NOTE_SURFACES: readonly NoteSurface[] = [
   { id: 'plum-night', label: 'Plum Night', value: '#1f1522', group: 'dark' },
 ] as const;
 
+/** Deep, vivid and pastel of each colour a note can have: red, amber, teal, plum, blue. */
+export const TILE_HUES = [
+  ['#A92A1C', '#F0826C', '#F7C3B5'], ['#98490A', '#F2A02E', '#FBDDA6'], ['#17646B', '#4FAFAA', '#B5DEDA'],
+  ['#4A1636', '#8E2A4F', '#E9BCCB'], ['#23527A', '#6FA9CF', '#C6DFEF'],
+] as const;
+
 export const DEFAULT_NOTE_SURFACE = '#d3e2e1';
 
 export type GridStyleId =

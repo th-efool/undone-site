@@ -21,7 +21,7 @@ describe('ConnectGitHubModal', () => {
     render(<ConnectGitHubModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText('Cloud Sync')).toBeDefined();
+    expect(screen.getByText('Where your notes are kept')).toBeDefined();
     expect(screen.getByTestId('btn-oauth-connect')).toBeDefined();
     expect(screen.getByTestId('cloud-provider-google-drive')).toBeDefined();
     expect(screen.getByTestId('cloud-provider-onedrive')).toBeDefined();

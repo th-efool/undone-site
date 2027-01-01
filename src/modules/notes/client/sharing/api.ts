@@ -1,5 +1,7 @@
 import { apiUrl } from '@/src/shared/api/apiUrl';
-import { sharedApi, type ArchivePage, type MySharing, type NoteKind, type SentContent, type SharedContentInput, type SharedNoteView, type SharedState } from '@/src/modules/notes/shared/sharing';
+import { sharedApi, type ArchivePage, type Audience, type MySharing, type NoteKind, type SentContent, type SentInvite, type SharedContentInput, type SharedNoteView, type SharedState } from '@/src/modules/notes/shared/sharing';
+
+import { liveApi, type LiveAnswer, type LiveInput } from '@/src/modules/notes/shared/live';
 
 const FAILED = 'That didn’t work. Try again.';
 export class ShareError extends Error {
@@ -28,7 +30,9 @@ export const shareApi = {
   read: (id: string) => ask<SharedNoteView>(sharedApi(id)),
   send: (id: string, content: SharedContentInput) => ask<SentContent>(sharedApi(id), 'PUT', JSON.stringify(content)),
   sendPicture: (id: string, hash: string, bytes: Blob) => ask<{ ok: true }>(`${sharedApi(id)}/pictures/${hash}`, 'POST', bytes),
-  audience: (id: string, who: { open?: boolean; cohorts?: string[] }) => ask<{ note: SharedState | null }>(sharedApi(id), 'PATCH', JSON.stringify(who)),
+  live: (id: string, input: LiveInput) => ask<LiveAnswer>(liveApi(id), 'POST', JSON.stringify(input)),
+  leave: (id: string) => ask<{ ok: true }>(`${sharedApi(id)}/me`, 'DELETE'),
+  audience: (id: string, who: Audience) => ask<{ note: SharedState | null; invite?: SentInvite }>(sharedApi(id), 'PATCH', JSON.stringify(who)),
   stop: (id: string) => ask<{ note: SharedState | null }>(sharedApi(id), 'DELETE'),
   takeOut: (id: string, cohortId: string) => ask<{ ok: true }>(`${sharedApi(id)}/cohorts/${encodeURIComponent(cohortId)}`, 'DELETE'),
   countSave: (id: string) => ask<{ saves: number }>(`${sharedApi(id)}/save`, 'POST'),

@@ -90,9 +90,16 @@ export async function toPicture(root: HTMLElement, world: HTMLElement, ids: Read
   for (const node of world.children as HTMLCollectionOf<HTMLElement>) {
     const id = node.dataset.id;
     if (id && !ids.has(id)) continue;
+    if (node.matches('.ut-areas')) {
+      const spaces = node.cloneNode(true) as HTMLElement;
+      spaces.style.setProperty('--az', '1');
+      spaces.querySelectorAll<HTMLElement>('[data-area]').forEach((one) => { if (!ids.has(one.dataset.area!)) one.remove(); });
+      holder.append(spaces);
+      continue;
+    }
     if (node.matches('.ut-links')) {
       const lines = node.cloneNode(true) as HTMLElement;
-      lines.querySelectorAll<SVGElement>('[data-link]').forEach((line) => { if (!line.dataset.link!.split('|').every((end) => ids.has(end))) line.remove(); });
+      lines.querySelectorAll<SVGElement>('[data-link]').forEach((line) => { if (!line.dataset.link!.replace(/^@/, '').split('|').every((end) => ids.has(end))) line.remove(); });
       holder.append(lines);
       continue;
     }
@@ -177,6 +184,8 @@ export function toHtml(groups: readonly Tile[][], full: boolean, picture: (tile:
           ? `<p><a href="${say(href)}">${say(tile.cap || href)}</a></p>`
           : `<p>${say(tile.cap || tile.url || '')}</p>`;
       }
+      case 'area':
+        return `<h1>${say(tile.title ?? '')}</h1>`;
       case 'file':
         return `<p>${say(tile.cap ?? '')} (${say(tile.name ?? '')})</p>`;
       default: {

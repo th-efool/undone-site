@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type DragEvent, type MouseEvent, type RefObject } from 'react';
+import Link from 'next/link';
 import clsx from 'clsx';
 import {
   Archive,
@@ -24,6 +25,8 @@ import type { UseNotesResult } from '../hooks/useNotes';
 import type { NotesList, NotesView } from '../hooks/useNotesView';
 import type { NoteDocument, NotebookEntity } from '../models/notes.models';
 import { matchesQuery, notebookTone } from '../notes.utils';
+import { useSharing } from '../../sharing/noteSharing';
+import { sharedPath, shownTitle } from '../../../shared/sharing';
 import { menuAt, type MenuAt } from './Menu';
 import { NotebookMark } from './NotebookMark';
 import ui from './ui.module.css';
@@ -80,6 +83,7 @@ export function Sidebar({
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [dropOn, setDropOn] = useState<string | null>(null);
 
+  const withMe = useSharing().withMe.map((note) => ({ ...note, title: shownTitle(note) }));
   const notebooks = sortItems((notes.state?.notebooks ?? []).filter((item) => !item.archived), 'manual');
   const allNotes = (notes.state?.notes ?? []).filter((note) => !note.archived);
   const listed = notebooks.filter((item) => !item.away);
@@ -91,6 +95,7 @@ export function Sidebar({
   const foundNotes = searching
     ? sortItems(allNotes, 'recentlyEdited').filter((note) => matchesQuery(note, query))
     : [];
+  const foundWithMe = searching ? withMe.filter((note) => note.title.toLowerCase().includes(query.trim().toLowerCase())) : withMe;
   const foundNotebooks = searching ? notebooks.filter((item) => matchesQuery(item, query)) : [];
 
   const openFound = (open: () => void) => () => {
@@ -131,6 +136,22 @@ export function Sidebar({
         <MoreHorizontal size={16} />
       </button>
     </li>
+  );
+
+  const sharedList = foundWithMe.length > 0 && (
+    <>
+      <h3>Shared with me</h3>
+      <ul>
+        {foundWithMe.map((note) => (
+          <li key={note.id} className={styles.row}>
+            <Link className={styles.open} href={sharedPath(note.id)}>
+              {note.kind === 'kanban' ? <Kanban size={16} /> : <PenLine size={16} />}
+              <span className={styles.name}>{note.title}<small>{note.owner.name}</small></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 
   const notebookRow = (notebook: NotebookEntity) => {
@@ -255,7 +276,8 @@ export function Sidebar({
                 <ul>{foundNotebooks.map(notebookRow)}</ul>
               </>
             )}
-            {!foundNotes.length && !foundNotebooks.length && (
+            {sharedList}
+            {!foundNotes.length && !foundNotebooks.length && !foundWithMe.length && (
               <p className={styles.none}>Nothing matches “{query.trim()}”.</p>
             )}
           </>
@@ -291,6 +313,7 @@ export function Sidebar({
                 <ul>{listed.map(notebookRow)}</ul>
               </>
             )}
+            {sharedList}
           </>
         )}
       </div>

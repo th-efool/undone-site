@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Asset, CanvasObject, CanvasStore } from '@undone/canvas/core';
 import type { CanvasSceneData } from '../types';
 import { canvasDocToScene, sceneToCanvasDoc } from '../NotesCanvas/sceneBridge';
-import { mountTiles, type OtherPage, type PageName, type PageTask, type PdfPage, type TilesHandle } from './engine';
+import { mountTiles, type OtherPage, type PagePerson, type PageName, type PageTask, type PdfPage, type TilesHandle } from './engine';
 import type { GridStyleId, NotebookStyleRules } from '../surfaces';
 import { escapeHtml } from './richtext';
 import type { Memory } from './study';
@@ -46,6 +46,10 @@ export interface PageLink {
   findWords?: (dataUrl: string) => Promise<[number, number, number, number][]>;
   /** The day this notebook is studied for, as `YYYY-MM-DD`. */
   examOn?: string | null;
+  /** Who else is here, and where. */
+  people?: readonly PagePerson[];
+  /** I chose a note, or write in it. */
+  onWhere?: (tile: string | null, writing: boolean) => void;
   /** Letting other people read this page. */
   share?: { on: boolean; open: () => void };
   /** Where in the app's bar the page puts its own tools. */
@@ -137,6 +141,7 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
       readPdf: pdfs ? (file, most, onPage) => pageRef.current!.readPdf!(file, most, onPage) : undefined,
       share: () => pageRef.current?.share ?? null,
       examOn: () => pageRef.current?.examOn ?? null,
+      onWhere: (tile, writing) => pageRef.current?.onWhere?.(tile, writing),
       notebookStyle: () => pageRef.current?.notebookStyle?.(),
       onOpenNotebookStyle: () => pageRef.current?.onOpenNotebookStyle?.(),
       defaultPage: pageRef.current?.defaultPage,
@@ -164,6 +169,9 @@ export function NotesTiles({ store, noteId, isReadOnly, page }: { store: CanvasS
 
   const shared = page?.share?.on;
   useEffect(() => handleRef.current?.refreshTools(), [shared, store]);
+
+  const people = page?.people;
+  useEffect(() => handleRef.current?.setPeople(people ?? []), [people, store, toolbar]);
 
   const tasksDone = page?.tasksDone;
   useEffect(() => {

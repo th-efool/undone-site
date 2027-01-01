@@ -96,9 +96,14 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   // From the first use on, this page also carries the notes to GitHub, as /notes does.
   const sync = useRef<{ waiting: () => boolean; stop: () => void; now: () => Promise<unknown> } | null>(null);
   const starting = useRef(false);
+  const saving = useRef<(() => void) | null>(null);
   const startSync = useCallback(async () => {
     if (!userId || starting.current) return;
     starting.current = true;
+    // Folders and clouds save from here too, as on /notes.
+    void import('../../client/personal-workspace/cloud/useCloudSaves').then(({ cloudSavesOf }) => {
+      if (starting.current) saving.current = cloudSavesOf(userId).start();
+    });
     const status = await fetch('/api/personal-workspace/github/status').then((r) => (r.ok ? r.json() : null)).catch(() => null) as { connected?: boolean } | null;
     setConnected(status ? Boolean(status.connected) : null);
     if (!status?.connected || !starting.current) return;
@@ -111,6 +116,8 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   }, [userId]);
   useEffect(() => () => {
     starting.current = false;
+    saving.current?.();
+    saving.current = null;
     const run = sync.current;
     sync.current = null;
     if (run?.waiting()) void run.now().finally(run.stop);

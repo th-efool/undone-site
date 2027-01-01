@@ -1,10 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { ChevronRight, MoreHorizontal, PenLine, SquareKanban, Star } from 'lucide-react';
 import type { NoteDocument, NotebookEntity } from '@/src/modules/notes/client/notes/models/notes.models';
 import { countLabel, notebookTone, timeAgo } from '@/src/modules/notes/client/notes/notes.utils';
 import { isShared, useSharing } from '@/src/modules/notes/client/sharing/noteSharing';
+import { sharedPath, shownTitle, type NoteWithMe } from '@/src/modules/notes/shared/sharing';
 import styles from './Rows.module.css';
 
 export function NotebookCover({ color, large }: { color: string; large?: boolean }) {
@@ -44,6 +46,19 @@ export function NotebookRow({ notebook, noteCount, onOpen }: NotebookRowProps) {
         <RowText title={notebook.title} meta={countLabel(noteCount, 'note')} favorite={notebook.favorite} />
         <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
       </button>
+    </li>
+  );
+}
+
+/** Somebody else's note that I was let into. */
+export function WithMeRow({ note }: { note: NoteWithMe }) {
+  return (
+    <li className={styles.row}>
+      <Link className={styles.open} href={sharedPath(note.id)}>
+        <span className={styles.page} aria-hidden="true">{note.kind === 'kanban' ? <SquareKanban size={20} strokeWidth={1.75} /> : <PenLine size={20} strokeWidth={1.75} />}</span>
+        <RowText title={shownTitle(note)} favorite={false} meta={`${note.owner.name}, can ${note.canEdit ? 'edit' : 'view'}`} />
+        <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
+      </Link>
     </li>
   );
 }

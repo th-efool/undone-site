@@ -1,0 +1,178 @@
+/* The next notes, drawn small. */
+.next {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.next > div {
+  position: relative;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--ud-surface-ring, rgba(245, 241, 234, 0.1));
+  transition: background-color 0.2s;
+}
+
+.next svg,
+.patterns svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.next i {
+  position: absolute;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.next i:nth-of-type(1) { left: 12%; top: 16%; width: 50%; height: 24%; }
+.next i:nth-of-type(2) { left: 12%; top: 50%; width: 34%; height: 34%; }
+.next i:nth-of-type(3) { left: 54%; top: 50%; width: 34%; height: 22%; }
+
+.part {
+  margin-top: 16px;
+}
+
+.part h3 {
+  margin: 0 0 7px 2px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+/* One row of equal choices. */
+.choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--ud-surface-input-bg, #101218);
+}
+
+.choices + .choices,
+.patterns + .choices {
+  margin-top: 8px;
+}
+
+.choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ud-surface-muted, #9a968e);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  color: var(--ud-surface-ink, #f5f1ea);
+}
+
+.choices button[aria-pressed='true'] {
+  background: var(--ud-surface-primary-bg, #f5f1ea);
+  color: var(--ud-surface-primary-ink, #0a0c10);
+}
+
+.stack {
+  display: flex;
+}
+
+.stack i {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px rgba(128, 128, 128, 0.45);
+}
+
+.stack i + i {
+  margin-left: -5px;
+}
+
+.patterns {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+}
+
+.patterns button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.patterns button[aria-pressed='true'],
+.swatches button[aria-pressed='true'] i {
+  box-shadow: 0 0 0 2px var(--ud-surface-bg, #1a1c24), 0 0 0 4px var(--ud-surface-ink, #f5f1ea);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 36px);
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.swatches button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.swatches i {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--ud-surface-ring, rgba(245, 241, 234, 0.1));
+}
+
+.save {
+  width: 100%;
+  height: 42px;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ud-surface-primary-bg, #f5f1ea);
+  color: var(--ud-surface-primary-ink, #0a0c10);
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.save:hover {
+  background: var(--ud-surface-primary-hover, #fff);
+}
+
+.save:active {
+  transform: scale(0.99);
+}
+
+:is(.choices, .patterns, .swatches) button:focus-visible,
+.save:focus-visible {
+  outline: 2px solid var(--ud-surface-ink, #f5f1ea);
+  outline-offset: 2px;
+}

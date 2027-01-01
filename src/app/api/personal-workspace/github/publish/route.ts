@@ -82,7 +82,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!(await countTry('tier-github-publish', user.id, ent.limits.githubPublishesPerHour, 60))) {
     return NextResponse.json(
       { ok: false, error: `GitHub publish rate limit (${ent.limits.githubPublishesPerHour}/hr) reached.`, code: 'TIER_QUOTA_EXCEEDED' },
-      { status: 429 },
+      { status: 429, headers: { 'Retry-After': '300' } },
     );
   }
 
@@ -428,6 +428,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         ok: true,
         newCommitSha: effectiveExpectedHead,
         treeSha,
+        perHour: ent.limits.githubPublishesPerHour,
         noOp: true,
       });
     }
@@ -469,7 +470,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    return NextResponse.json({ ok: true, newCommitSha, treeSha });
+    return NextResponse.json({ ok: true, newCommitSha, treeSha, perHour: ent.limits.githubPublishesPerHour });
   } catch (err) {
     console.error('[github/publish] Failed to publish workspace:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(

@@ -4,7 +4,7 @@
  */
 import type { Asset, CanvasDoc, CanvasObject } from '@undone/canvas/core';
 import { escapeHtml } from './richtext';
-import { TILE, flatten, readTile, writeTile, type Tile } from './tile';
+import { HUES, INK, TILE, flatten, readTile, writeTile, type Tile } from './tile';
 
 type Element = Record<string, unknown>;
 
@@ -26,6 +26,10 @@ function make(object: CanvasObject): Element[] | null {
   const base = { angle: 0, opacity: 100, isDeleted: false, groupIds: lesson?.group ?? [], ...(lesson && { customData: lesson.data }), locked: false, version: fingerprint(object), strokeStyle: 'solid', strokeWidth: 1, roughness: 0 };
   const box = { ...base, id: object.id, x: object.x, y: object.y, width: object.w, height: object.h, backgroundColor: flat.fill, strokeColor: flat.fill, tile };
   const media = object.type === 'media' ? { fileId: object.assetId, assetMimeType: object.mime } : {};
+  const arrow = tile as Tile;
+  if (arrow?.k === 'arrow' && arrow.ends) {
+    return [{ ...box, type: 'arrow', backgroundColor: 'transparent', strokeColor: arrow.paint === undefined ? INK : HUES[arrow.paint][1], strokeWidth: arrow.bold ?? 2, points: arrow.ends, startArrowhead: arrow.dir === 2 ? 'arrow' : null, endArrowhead: arrow.dir ? 'arrow' : null }];
+  }
   const words = flat.lines.join('\n');
   const height = flat.lines.length * flat.fontSize * 1.25;
   return [

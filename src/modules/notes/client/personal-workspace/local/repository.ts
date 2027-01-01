@@ -72,6 +72,19 @@ export interface RecoverableRecordConflict {
   detectedAt: string;
 }
 
+/** What a cloud or a folder held after this device's last sync with it: id -> hash. */
+export interface CloudBase {
+  storeId: string;
+  notebooks: Record<string, string>;
+  notes: Record<string, string>;
+  assets: Record<string, string>;
+  schedules: string | null;
+}
+
+/** A change that came from a cloud. `was` is the hash of what it replaces here, null when there was nothing. */
+export type CloudChange =
+  | { entityType: 'notebook' | 'note' | 'asset' | 'schedule'; id: string; was: string | null; record: { id: string } | null };
+
 export type {
   StoreName,
   EntityType,
@@ -1270,6 +1283,55 @@ export class PersonalWorkspaceRepository {
     );
     for (const listener of this.remoteSnapshotListeners) listener();
     return conflicts;
+  }
+
+  async getCloudBase(provider: string): Promise<CloudBase | null> {
+    return this.engine.runTransaction(['metadata'], 'readonly', (ctx) =>
+      ctx.get<{ value?: CloudBase }>('metadata', `cloudBase:${provider}`)?.value ?? null);
+  }
+
+  async setCloudBase(provider: string, value: CloudBase): Promise<void> {
+    const key = `cloudBase:${provider}`;
+    await this.engine.runTransaction(['metadata'], 'readwrite', (ctx) => {
+      ctx.put('metadata', key, { key, value, updatedAt: new Date().toISOString() });
+    });
+  }
+
+  /**
+   * Takes over changes from a cloud or a folder, and queues them for GitHub like any other edit. Whatever was edited
+   * here since the cloud was compared stays as it is; its id is returned.
+   */
+  async applyCloudChanges(changes: CloudChange[], conflicts: RecoverableRecordConflict[] = []): Promise<Set<string>> {
+    await this.seedGeneration();
+    const stores = { notebook: 'notebooks', note: 'notes', asset: 'assets', schedule: 'schedules' } as const;
+    const refused = new Set<string>();
+    await this.engine.runTransaction(['notebooks', 'notes', 'assets', 'schedules', 'outbox', 'conflicts'], 'readwrite', (ctx) => {
+      for (const { entityType, id, was, record } of changes) {
+        const here = ctx.get<{ id: string; hash?: string }>(stores[entityType], id);
+        const now = !here ? null : entityType === 'asset' ? here.hash : computeSha256(canonicalJsonStringify(here));
+        if (now !== was) {
+          refused.add(id);
+          continue;
+        }
+        if (record) {
+          ctx.put(stores[entityType], id, record);
+          this.queueStored(ctx, entityType, record);
+        } else {
+          ctx.delete(stores[entityType], id);
+          const entry = `outbox-del-${id}-${Date.now()}`;
+          ctx.put('outbox', entry, {
+            id: entry, clientTimestamp: new Date().toISOString(), mutationType: 'delete', entityType, entityId: id,
+            payload: null, status: 'pending', retryCount: 0, generation: ++this.currentGeneration,
+          } satisfies OutboxEntry);
+        }
+      }
+      for (const conflict of conflicts) ctx.put('conflicts', conflict.id, conflict);
+    });
+    for (const { entityType, id } of changes) {
+      if (!refused.has(id)) this.lockCoordinator.broadcast({ type: 'WORKSPACE_MUTATED', tabId: this.lockCoordinator.tabId, entityType, entityId: id });
+    }
+    for (const listener of this.remoteSnapshotListeners) listener();
+    return refused;
   }
 
   async listConflicts(): Promise<RecoverableRecordConflict[]> {

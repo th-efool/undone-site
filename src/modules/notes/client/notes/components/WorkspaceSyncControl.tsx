@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Cloud, Loader2 } from 'lucide-react';
+import { Check, CloudAlert, CloudCheck, CloudOff, CloudUpload, Loader2 } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
 import { ConnectGitHubModal } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import type { SyncCoordinator } from '@/src/modules/notes/client/personal-workspace/sync/coordinator';
+import { LocalFolderAdapter, loadLocalFolderHandle } from '@/src/modules/notes/client/personal-workspace/cloud/localFolderAdapter';
+import { cloudSavesOf, useCloudSaves } from '@/src/modules/notes/client/personal-workspace/cloud/useCloudSaves';
 import { runWorkspaceSync } from '@/src/modules/notes/client/personal-workspace/sync/run';
 import { describeConnectError, openGitHubConnectPopup } from '@/src/modules/notes/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/modules/notes/shared/personal-workspace/contracts';
@@ -13,6 +15,9 @@ import type { CloudSyncErrorInfo } from '@/src/modules/notes/shared/personal-wor
 import { ConflictPanel, type ConflictChoice } from '@/src/modules/notes/client/personal-workspace/ui/conflict-panel';
 import type { RecoverableRecordConflict } from '@/src/modules/notes/client/personal-workspace/local/repository';
 import { notesRepository } from '../repositories/notes.repository';
+import type { NotesSyncStatus } from '../hooks/useNotes';
+import { useOnline } from '../hooks/useNotesView';
+import { gitHubWords, saveWords } from './saveStatus';
 import type { NotesStateEntity } from '../models/notes.models';
 
 interface GitHubStatusInfo {
@@ -28,6 +33,8 @@ interface GitHubStatusInfo {
   authType?: 'github_app' | 'pat' | 'oauth';
 }
 
+const STATE_ICON = { saving: Loader2, saved: Check, unsynced: CloudOff, syncing: CloudUpload, synced: CloudCheck, asks: CloudAlert, problem: CloudAlert };
+
 const DEFAULT_SYNC_SUMMARY: SyncSummary = {
   status: 'offline',
   pendingMutations: 0,
@@ -37,10 +44,11 @@ const DEFAULT_SYNC_SUMMARY: SyncSummary = {
 
 export function WorkspaceSyncControl({
   userId,
-  isSavingLocal = false,
+  local = 'saved',
 }: {
   userId?: string | null;
-  isSavingLocal?: boolean;
+  /** Whether the last change is kept on this device. */
+  local?: NotesSyncStatus;
 }) {
   const activeUserId = userId || 'local-user';
   const [githubStatus, setGithubStatus] = useState<GitHubStatusInfo | null>(null);
@@ -352,17 +360,31 @@ export function WorkspaceSyncControl({
 
   const isConnected = Boolean(githubStatus?.connected);
 
+  // One button says how the last change is doing: on this device, and in a connected folder or cloud.
+  const saves = useCloudSaves(userId);
+  const save = saveWords(local, useOnline(), saves);
+  const SaveIcon = STATE_ICON[save.state];
+  const folderAsks = save.state === 'asks';
+  const openCloud = async () => {
+    if (!folderAsks) return setIsModalOpen(true);
+    const handle = await loadLocalFolderHandle(activeUserId);
+    await (handle ? new LocalFolderAdapter(handle).ensurePermission(true) : Promise.reject()).catch(() => setIsModalOpen(true));
+    cloudSavesOf(userId).refresh();
+  };
+
   return (
     <div className="flex items-center gap-1.5">
-      {/* 1. Cloud Sync Button: shown only when GitHub is not connected */}
-      {!isConnected && (
+      {/* 1. How saving goes, and the way to the sync settings. With only GitHub connected its own badge says it. */}
+      {(!isConnected || saves.length > 0) && (
         <div className="inline-flex items-center rounded-[10px] hover:bg-[#f5f1ea]/6 transition-colors">
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => void openCloud()}
             disabled={isOAuthLoading}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] font-medium transition-all cursor-pointer disabled:opacity-60"
-            title="Cloud Sync — GitHub, Google Drive, OneDrive, Dropbox, Box, or a local folder"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] data-[state=asks]:text-[#f5f1ea] data-[state=problem]:text-[var(--ud-surface-danger,#ff8b80)] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-60"
+            title={save.title}
+            aria-label={`${save.words}. Sync settings`}
+            data-state={save.state}
             data-testid="connect-github-btn"
           >
             {isOAuthLoading ? (
@@ -372,8 +394,9 @@ export function WorkspaceSyncControl({
               </>
             ) : (
               <>
-                <Cloud className="w-3.5 h-3.5 shrink-0" />
-                <span>Cloud Sync</span>
+                <SaveIcon className={`w-3.5 h-3.5 shrink-0 ${save.state === 'saving' ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+                {/* As wide as its longest usual word, so that the bar stands still. */}
+                <span className="min-w-[58px] max-w-[180px] truncate text-left">{save.words}</span>
               </>
             )}
           </button>
@@ -387,7 +410,8 @@ export function WorkspaceSyncControl({
         <SyncStatusBadge
           summary={syncSummary}
           iconOnly={true}
-          isSavingLocal={isSavingLocal}
+          isSavingLocal={local === 'saving'}
+          words={saves.length ? undefined : gitHubWords(local, syncSummary)}
           repoFullName={githubStatus?.repoFullName}
           installationId={githubStatus?.installationId}
           manageUrl={githubStatus?.manageUrl}
@@ -434,7 +458,7 @@ export function WorkspaceSyncControl({
                 onClick={() => setIsModalOpen(true)}
                 className="text-xs font-bold underline underline-offset-2 text-[var(--ud-surface-ink)] cursor-pointer"
               >
-                Open Cloud Sync
+                See where your notes are kept
               </button>
               <button
                 type="button"

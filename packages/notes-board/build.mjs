@@ -99,6 +99,13 @@ await esbuild.build({
   outfile: 'dist/surfaces.js',
 });
 
+// Putting the changes of several people together, also used by the app to sync shared notes
+await esbuild.build({
+  ...commonOptions,
+  entryPoints: ['src/merge.ts'],
+  outfile: 'dist/merge.js',
+});
+
 // 3. Output dist/index.js re-exporting both for backwards compatibility
 fs.writeFileSync('dist/index.js', `export * from './canvas.js';\nexport * from './kanban.js';\n`, 'utf8');
 

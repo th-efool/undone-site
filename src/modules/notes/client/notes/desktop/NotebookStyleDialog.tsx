@@ -1,36 +1,70 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
+  buildGridSvgPattern,
   DEFAULT_NOTEBOOK_STYLE_RULES,
   GRID_SIZES,
   GRID_STYLES,
   NOTE_SURFACES,
+  pickNextNoteBackground,
+  pickTileHueTone,
+  surfaceTokens,
+  TILE_HUES,
   type CardHueName,
   type GridStyleId,
-  type ItemColorMode,
   type NotebookStyleRules,
-  type PageSurfaceMode,
-  type SurfacePool,
   type ToneMood,
 } from '@undone/notes-board/surfaces';
-import styles from './ui.module.css';
+import { Dialog } from './Dialogs';
+import styles from './NotebookStyleDialog.module.css';
 
-const TILE_HUE_SWATCHES = [
-  { hue: 0, label: 'Red', color: '#F0826C' },
-  { hue: 1, label: 'Amber', color: '#F2A02E' },
-  { hue: 2, label: 'Teal', color: '#4FAFAA' },
-  { hue: 3, label: 'Plum', color: '#8E2A4F' },
-  { hue: 4, label: 'Blue', color: '#6FA9CF' },
-] as const;
-
-const CARD_HUE_SWATCHES: Array<{ hue: CardHueName; label: string; color: string }> = [
-  { hue: 'blue', label: 'Blue', color: '#C6DFEF' },
-  { hue: 'amber', label: 'Amber', color: '#FBDDA6' },
-  { hue: 'teal', label: 'Teal', color: '#B5DEDA' },
-  { hue: 'plum', label: 'Plum', color: '#EFCBD7' },
-  { hue: 'red', label: 'Red', color: '#F7C3B5' },
+/** In the order of TILE_HUES. */
+const HUES: { label: string; card: CardHueName }[] = [
+  { label: 'Red', card: 'red' },
+  { label: 'Amber', card: 'amber' },
+  { label: 'Teal', card: 'teal' },
+  { label: 'Plum', card: 'plum' },
+  { label: 'Blue', card: 'blue' },
 ];
+const POOLS = [['light', 'Light'], ['dark', 'Dark'], ['all', 'Both']] as const;
+const MODES = [['smart', 'Mixed'], ['by-kind', 'By type'], ['palette', 'My pick'], ['single', 'Just one']] as const;
+const MOODS: readonly (readonly [ToneMood, string, readonly number[]])[] = [['mixed', 'All', [2, 1, 0]], ['pastel', 'Soft', [2, 2, 2]], ['vivid', 'Bright', [1, 1, 1]], ['deep', 'Deep', [0, 0, 0]]];
+const KINDS = ['text', 'tasks', 'image'];
+
+function Pattern({ grid, size, page }: { grid: GridStyleId; size: number; page: string }) {
+  const id = useId().replace(/[^a-z0-9]/gi, '');
+  const { grid: line, gridMajor } = surfaceTokens(page);
+  return <svg aria-hidden="true" dangerouslySetInnerHTML={{ __html: buildGridSvgPattern(id, grid, size, 0, 0, line, gridMajor) }} />;
+}
+
+/** The next three notes as they would really come out, by the same rules that make them. */
+function NextNotes({ rules }: { rules: NotebookStyleRules }) {
+  const pages: string[] = [];
+  const tiles: { hue: number; tone: number }[] = [];
+  return (
+    <div className={styles.next} role="img" aria-label="What your next notes will look like">
+      {[0, 1, 2].map((n) => {
+        const page = pickNextNoteBackground(rules, pages);
+        pages.push(page);
+        return (
+          <div key={n} style={{ background: page }}>
+            <Pattern grid={rules.defaultGrid ?? 'none'} size={(rules.defaultGridSize ?? 24) * 0.55} page={page} />
+            {KINDS.map((kind) => {
+              const tile = pickTileHueTone(rules, page, kind, tiles, TILE_HUES);
+              tiles.push(tile);
+              return <i key={kind} style={{ background: TILE_HUES[tile.hue][tile.tone] }} />;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Choices({ label, children }: { label: string; children: ReactNode }) {
+  return <div className={styles.choices} role="group" aria-label={label}>{children}</div>;
+}
 
 export function NotebookStyleDialog({
   notebookTitle,
@@ -43,263 +77,98 @@ export function NotebookStyleDialog({
   onSave: (rules: NotebookStyleRules) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [rules, setRules] = useState<NotebookStyleRules>(() => ({
-    ...DEFAULT_NOTEBOOK_STYLE_RULES,
-    ...initial,
-  }));
+  const [rules, setRules] = useState<NotebookStyleRules>(() => ({ ...DEFAULT_NOTEBOOK_STYLE_RULES, ...initial }));
+  const set = (next: NotebookStyleRules) => setRules((now) => ({ ...now, ...next }));
+  const { pageMode = 'variety', surfacePool = 'light', itemColorMode = 'smart', toneMood = 'mixed', defaultGrid = 'none', defaultGridSize = 24, paletteHues = [0, 1, 2, 3, 4] } = rules;
+  const paper = (rules.fixedSurface ?? '#d3e2e1').toLowerCase();
+  const sample = pageMode === 'fixed' ? paper : pickNextNoteBackground(rules, []);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
-  const pageMode: PageSurfaceMode = rules.pageMode ?? 'variety';
-  const surfacePool: SurfacePool = rules.surfacePool ?? 'light';
-  const itemColorMode: ItemColorMode = rules.itemColorMode ?? 'smart';
-  const toneMood: ToneMood = rules.toneMood ?? 'mixed';
-  const defaultGrid: GridStyleId = rules.defaultGrid ?? 'none';
-  const defaultGridSize = rules.defaultGridSize ?? 24;
-  const paletteHues = rules.paletteHues ?? [0, 1, 2, 3, 4];
-
-  const togglePaletteHue = (h: number) => {
-    const has = paletteHues.includes(h);
-    const next = has ? paletteHues.filter((x) => x !== h) : [...paletteHues, h].sort();
-    if (!next.length) return;
-    const cardMap: CardHueName[] = ['red', 'amber', 'teal', 'plum', 'blue'];
-    setRules((r) => ({
-      ...r,
-      paletteHues: next,
-      paletteCardHues: next.map((idx) => cardMap[idx]).filter(Boolean),
-    }));
+  const toggleHue = (hue: number) => {
+    const next = paletteHues.includes(hue) ? paletteHues.filter((one) => one !== hue) : [...paletteHues, hue].sort();
+    if (next.length) set({ paletteHues: next, paletteCardHues: next.map((one) => HUES[one].card) });
   };
 
   return (
-    <dialog
-      ref={ref}
-      className={`${styles.dialog} ${styles.rulesDialog}`}
-      aria-label={`Color & grid rules for ${notebookTitle}`}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      onPointerDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) {
-          onClose();
-        }
-      }}
-    >
-      <h2>Color &amp; grid rules</h2>
-      <p className={styles.rulesSub}>
-        For new notes, boards, tiles, and cards inside <strong>{notebookTitle || 'this notebook'}</strong>.
-      </p>
+    <Dialog wide title="Look of new notes" hint={notebookTitle ? `In ${notebookTitle}. Notes you already have stay as they are.` : undefined} onClose={onClose}>
+      <NextNotes rules={rules} />
 
-      <div className={styles.rulesSection}>
-        <h3>New note &amp; board backgrounds</h3>
-        <div className={styles.rulesChips}>
-          <button
-            type="button"
-            className={styles.ruleChip}
-            aria-pressed={pageMode === 'variety'}
-            onClick={() => setRules((r) => ({ ...r, pageMode: 'variety' }))}
-          >
-            Smart variety (don’t repeat)
+      <section className={styles.part}>
+        <h3>Page</h3>
+        <Choices label="Page colour">
+          {POOLS.map(([pool, label]) => (
+            <button key={pool} type="button" aria-pressed={pageMode === 'variety' && surfacePool === pool} onClick={() => set({ pageMode: 'variety', surfacePool: pool, surfacePoolHexes: undefined })}>
+              <span className={styles.stack} aria-hidden="true">
+                {(pool === 'all' ? [NOTE_SURFACES[0], NOTE_SURFACES[3], NOTE_SURFACES[10]] : NOTE_SURFACES.filter(({ group }) => group === pool).slice(0, 3)).map(({ id, value }) => <i key={id} style={{ background: value }} />)}
+              </span>
+              {label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={pageMode === 'fixed'} onClick={() => set({ pageMode: 'fixed' })}>
+            <span className={styles.stack} aria-hidden="true"><i style={{ background: paper }} /></span>
+            Always one
           </button>
-          <button
-            type="button"
-            className={styles.ruleChip}
-            aria-pressed={pageMode === 'fixed'}
-            onClick={() => setRules((r) => ({ ...r, pageMode: 'fixed' }))}
-          >
-            One fixed color
-          </button>
+        </Choices>
+        {pageMode === 'fixed' && (
+          <div className={styles.swatches}>
+            {NOTE_SURFACES.map(({ id, label, value }) => (
+              <button key={id} type="button" aria-label={label} title={label} aria-pressed={paper === value} onClick={() => set({ fixedSurface: value })}><i style={{ background: value }} /></button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className={styles.part}>
+        <h3>Pattern</h3>
+        <div className={styles.patterns} role="group" aria-label="Pattern">
+          {GRID_STYLES.map(({ id, label }) => (
+            <button key={id} type="button" aria-label={label} title={label} aria-pressed={defaultGrid === id} style={{ background: sample }} onClick={() => set({ defaultGrid: id })}>
+              <Pattern grid={id} size={id === 'engineering' ? 20 : 12} page={sample} />
+            </button>
+          ))}
         </div>
+        {defaultGrid !== 'none' && (
+          <Choices label="Spacing">
+            {GRID_SIZES.map(({ size, label }) => (
+              <button key={size} type="button" aria-pressed={defaultGridSize === size} onClick={() => set({ defaultGridSize: size })}>{{ S: 'Small', M: 'Medium', L: 'Large' }[label]}</button>
+            ))}
+          </Choices>
+        )}
+      </section>
 
-        {pageMode === 'variety' ? (
-          <div className={styles.rulesChips} style={{ marginTop: 8 }}>
-            {(
-              [
-                ['light', 'Warm & light papers'],
-                ['dark', 'Dark studio'],
-                ['all', 'Mix light + dark'],
-              ] as const
-            ).map(([pool, label]) => (
-              <button
-                key={pool}
-                type="button"
-                className={styles.ruleChip}
-                aria-pressed={surfacePool === pool}
-                onClick={() => setRules((r) => ({ ...r, surfacePool: pool, surfacePoolHexes: undefined }))}
-              >
-                {label}
-              </button>
+      <section className={styles.part}>
+        <h3>Notes and cards</h3>
+        <Choices label="Colours">
+          {MODES.map(([mode, label]) => (
+            <button key={mode} type="button" aria-pressed={itemColorMode === mode} onClick={() => set({ itemColorMode: mode })}>{label}</button>
+          ))}
+        </Choices>
+        {itemColorMode === 'palette' && (
+          <div className={styles.swatches}>
+            {HUES.map(({ label }, hue) => (
+              <button key={label} type="button" aria-label={`Include ${label}`} title={label} aria-pressed={paletteHues.includes(hue)} onClick={() => toggleHue(hue)}><i style={{ background: TILE_HUES[hue][1] }} /></button>
+            ))}
+          </div>
+        )}
+        {itemColorMode === 'single' ? (
+          <div className={styles.swatches}>
+            <button type="button" aria-label="Paper cards" title="Paper cards" aria-pressed={(rules.singleCardHue ?? 'paper') === 'paper'} onClick={() => set({ singleCardHue: 'paper' })}><i style={{ background: '#fff' }} /></button>
+            {HUES.map(({ label, card }, hue) => (
+              <button key={label} type="button" aria-label={label} title={label} aria-pressed={rules.singleCardHue === card} onClick={() => set({ singleHue: hue, singleCardHue: card })}><i style={{ background: TILE_HUES[hue][2] }} /></button>
             ))}
           </div>
         ) : (
-          <div className={styles.rulesSwatches} style={{ marginTop: 10 }}>
-            {NOTE_SURFACES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={styles.ruleSwatch}
-                aria-label={s.label}
-                title={s.label}
-                aria-pressed={(rules.fixedSurface ?? '#d3e2e1').toLowerCase() === s.value}
-                onClick={() => setRules((r) => ({ ...r, fixedSurface: s.value }))}
-              >
-                <i style={{ background: s.value }} />
+          <Choices label="Strength">
+            {MOODS.map(([mood, label, tones]) => (
+              <button key={mood} type="button" aria-pressed={toneMood === mood} onClick={() => set({ toneMood: mood })}>
+                <span className={styles.stack} aria-hidden="true">{tones.map((tone, n) => <i key={n} style={{ background: TILE_HUES[[0, 1, 2][n]][tone] }} />)}</span>
+                {label}
               </button>
             ))}
-          </div>
+          </Choices>
         )}
-      </div>
+      </section>
 
-      <div className={styles.rulesSection}>
-        <div className={styles.rulesRowHead}>
-          <h3>Default grid</h3>
-          <div className={styles.rulesInline}>
-            {GRID_SIZES.map((s) => (
-              <button
-                key={s.size}
-                type="button"
-                className={styles.ruleChip}
-                aria-pressed={defaultGridSize === s.size}
-                onClick={() => setRules((r) => ({ ...r, defaultGridSize: s.size }))}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className={styles.rulesChips}>
-          {GRID_STYLES.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              className={styles.ruleChip}
-              aria-pressed={defaultGrid === g.id}
-              onClick={() => setRules((r) => ({ ...r, defaultGrid: g.id }))}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.rulesSection}>
-        <h3>New tile &amp; card colors</h3>
-        <div className={styles.rulesChips}>
-          {(
-            [
-              ['smart', 'Contrast-smart variety'],
-              ['by-kind', 'By type / column'],
-              ['palette', 'Custom hue pool'],
-              ['single', 'Single color only'],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className={styles.ruleChip}
-              aria-pressed={itemColorMode === mode}
-              onClick={() => setRules((r) => ({ ...r, itemColorMode: mode }))}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.rulesChips} style={{ marginTop: 8 }}>
-          {(
-            [
-              ['mixed', 'Mixed tones'],
-              ['pastel', 'Soft pastels'],
-              ['vivid', 'Vivid'],
-              ['deep', 'Deep ink'],
-            ] as const
-          ).map(([mood, label]) => (
-            <button
-              key={mood}
-              type="button"
-              className={styles.ruleChip}
-              aria-pressed={toneMood === mood}
-              onClick={() => setRules((r) => ({ ...r, toneMood: mood }))}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {itemColorMode === 'palette' && (
-          <div className={styles.rulesSwatches} style={{ marginTop: 10 }}>
-            {TILE_HUE_SWATCHES.map((s) => (
-              <button
-                key={s.hue}
-                type="button"
-                className={styles.ruleSwatch}
-                aria-label={`Include ${s.label}`}
-                title={s.label}
-                aria-pressed={paletteHues.includes(s.hue)}
-                onClick={() => togglePaletteHue(s.hue)}
-              >
-                <i style={{ background: s.color }} />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {itemColorMode === 'single' && (
-          <div className={styles.rulesSwatches} style={{ marginTop: 10 }}>
-            <button
-              type="button"
-              className={styles.ruleChip}
-              aria-pressed={(rules.singleCardHue ?? 'paper') === 'paper'}
-              onClick={() => setRules((r) => ({ ...r, singleCardHue: 'paper' }))}
-            >
-              Paper cards
-            </button>
-            {CARD_HUE_SWATCHES.map((s, idx) => (
-              <button
-                key={s.hue}
-                type="button"
-                className={styles.ruleSwatch}
-                aria-label={s.label}
-                title={s.label}
-                aria-pressed={rules.singleHue === idx || rules.singleCardHue === s.hue}
-                onClick={() =>
-                  setRules((r) => ({
-                    ...r,
-                    singleHue: idx,
-                    singleCardHue: s.hue,
-                  }))
-                }
-              >
-                <i style={{ background: s.color }} />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className={styles.dialogActions}>
-        <button type="button" className={styles.quiet} onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className={styles.primary}
-          onClick={() => {
-            onSave(rules);
-            onClose();
-          }}
-        >
-          Save rules
-        </button>
-      </div>
-    </dialog>
+      <button type="button" className={styles.save} onClick={() => { onSave(rules); onClose(); }}>Save</button>
+    </Dialog>
   );
 }

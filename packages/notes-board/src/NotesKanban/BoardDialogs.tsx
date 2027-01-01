@@ -42,11 +42,14 @@ function ModalFrame({
     const dialog = ref.current;
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
+    // The window itself: a ring round the cross says nothing. Keys go on from here.
+    if (!dialog.querySelector('[data-autofocus]')) dialog.focus();
   }, []);
 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       className={styles.modalDialog}
       aria-label={title}
       onCancel={(e) => {
@@ -104,11 +107,11 @@ export function LabelsModal({
   return (
     <ModalFrame
       title="Labels"
-      subtitle="Name and colour them. With an exam day, they count down and revision comes before it."
+      subtitle="Give one an exam day and it counts down."
       onClose={onClose}
     >
       <div className={styles.labelManagerList}>
-        {labels.length === 0 && <p className={styles.mutedHint}>No labels yet. Add your first one below.</p>}
+        
         {labels.map((label) => (
           <div key={label.id} className={styles.labelEditRow}>
             <span
@@ -232,21 +235,20 @@ export function ArchiveModal({
   return (
     <ModalFrame
       title="Archive"
-      subtitle="Archived cards wait here until you bring them back."
       onClose={onClose}
     >
-      <input
+      {(archived.length > 0 || query) && <input
         type="search"
         className={styles.modalSearch}
         aria-label="Search archived cards"
         placeholder="Find in archive…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-      />
+      />}
       <div className={styles.archiveList}>
         {archived.length === 0 ? (
           <p className={styles.mutedHint}>
-            {query.trim() ? 'No archived cards match that search.' : 'No archived cards right now.'}
+            {query.trim() ? 'No archived cards match that search.' : 'Nothing here. Cards you archive wait here until you bring them back.'}
           </p>
         ) : (
           archived.map((card) => (
@@ -295,51 +297,64 @@ export function ArchiveModal({
   );
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['New card', 'N'],
-  ['New card below this one', 'Shift N'],
-  ['Paste a list as cards', 'Ctrl V'],
-  ['Open card', 'Enter'],
-  ['Peek card', 'Space'],
-  ['Work on it now', 'W'],
-  ['Move to column', 'M'],
-  ['Next column', '>'],
-  ['Previous column', '<'],
-  ['Move card', 'Alt + Arrows'],
-  ['Labels menu', 'L'],
-  ['Toggle label', '1 to 5'],
-  ['Due day', 'D'],
-  ['Length', 'T'],
-  ['Priority', 'P'],
-  ['Pick card', 'X'],
-  ['Copy card', 'Ctrl D'],
-  ['Archive card', 'C'],
-  ['Filter', 'F'],
-  ['Display', 'V'],
-  ['Undo', 'Ctrl Z'],
-  ['Redo', 'Ctrl Shift Z'],
-  ['Not now, until a day', 'H'],
-  ['Pick all cards in between', 'Shift click'],
-  ['Walk the cards', 'Arrows'],
-  ['Send to the next column', 'Throw it there'],
-  ['Put away', 'Drag to Archive below'],
-  ['Put back while dragging', 'Esc'],
-  ['Move along the board', 'Drag empty space'],
+const SHORTCUTS: [string, [string, string][]][] = [
+  ['On a card', [
+    ['Open card', 'Enter'],
+    ['Peek card', 'Space'],
+    ['Work on it now', 'W'],
+    ['Labels menu', 'L'],
+    ['Toggle label', '1 to 5'],
+    ['Due day', 'D'],
+    ['Length', 'T'],
+    ['Priority', 'P'],
+    ['Copy card', 'Ctrl D'],
+    ['Archive card', 'C'],
+    ['Not now, until a day', 'H'],
+  ]],
+  ['Moving', [
+    ['Move to column', 'M'],
+    ['Next column', '>'],
+    ['Previous column', '<'],
+    ['Move card', 'Alt + Arrows'],
+    ['Walk the cards', 'Arrows'],
+    ['Pick card', 'X'],
+    ['Pick all cards in between', 'Shift click'],
+  ]],
+  ['Board', [
+    ['New card', 'N'],
+    ['New card below this one', 'Shift N'],
+    ['Paste a list as cards', 'Ctrl V'],
+    ['Filter', 'F'],
+    ['Display', 'V'],
+    ['Undo', 'Ctrl Z'],
+    ['Redo', 'Ctrl Shift Z'],
+  ]],
+  ['By hand', [
+    ['Send to the next column', 'Throw it there'],
+    ['Put away', 'Drag to Archive below'],
+    ['Put back while dragging', 'Esc'],
+    ['Move along the board', 'Drag empty space'],
+  ]],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   return (
     <ModalFrame
       title="Keyboard shortcuts"
-      subtitle="Point at or focus a card and press a key. No need to open it first."
+      subtitle="Point at a card and press a key."
       onClose={onClose}
     >
       <div className={styles.shortcutGrid}>
-        {SHORTCUTS.map(([action, key]) => (
-          <div key={action} className={styles.shortcutRow}>
-            <span>{action}</span>
-            <kbd>{key}</kbd>
-          </div>
+        {SHORTCUTS.map(([heading, rows]) => (
+          <section key={heading}>
+            <h3>{heading}</h3>
+            {rows.map(([action, key]) => (
+              <div key={action} className={styles.shortcutRow}>
+                <span>{action}</span>
+                <kbd>{key}</kbd>
+              </div>
+            ))}
+          </section>
         ))}
       </div>
     </ModalFrame>
@@ -370,7 +385,6 @@ export function AutomationsModal({
   return (
     <ModalFrame
       title="Automations"
-      subtitle="Turn on what helps. Plain rules, nothing hidden."
       onClose={onClose}
     >
       <div className={styles.rulesList}>
@@ -521,7 +535,7 @@ export function LookBackModal({
   const back = lookBack(cards, columns, days);
   const longest = back.byLabel[0]?.[1] ?? 1;
   return (
-    <ModalFrame title="Look back" subtitle="What you finished, and how long it took." onClose={onClose}>
+    <ModalFrame title="Look back" onClose={onClose}>
       <div className={styles.pillStrip} role="group" aria-label="How far back">
         {[
           [7, '7 days'],
@@ -604,7 +618,7 @@ export function TemplatesModal({
       subtitle={
         hasExistingCards
           ? 'Your cards stay where they are, and you can undo this.'
-          : 'Pick a layout for your course, project, paper or exam plan.'
+          : undefined
       }
       onClose={onClose}
     >
@@ -619,33 +633,31 @@ export function TemplatesModal({
 
       <div className={styles.templateList}>
         {BOARD_TEMPLATES.map((tpl) => (
-          <div key={tpl.id} className={styles.templateCard}>
-            <div className={styles.templateInfo}>
-              <strong>{tpl.name}</strong>
-              <p>{tpl.summary}</p>
-              <div className={styles.templateColsPreview}>
-                {tpl.columns.map((c) => (
-                  <span
-                    key={c.id}
-                    className={styles.labelChip}
-                    style={hueStyle(c.hue) as React.CSSProperties}
-                  >
-                    {c.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              className={styles.done}
-              onClick={() => {
-                onApply(tpl, includeSamples);
-                onClose();
-              }}
-            >
-              Use
-            </button>
-          </div>
+          <button
+            key={tpl.id}
+            type="button"
+            className={styles.templateCard}
+            aria-label={`Use ${tpl.name}`}
+            title={tpl.summary}
+            onClick={() => {
+              onApply(tpl, includeSamples);
+              onClose();
+            }}
+          >
+            {/* The board itself, drawn small. */}
+            <span className={styles.templateBoard} aria-hidden="true">
+              {tpl.columns.map((c, at) => (
+                <span key={c.id} style={hueStyle(c.hue) as React.CSSProperties}>
+                  {c.label}
+                  {Array.from({ length: [2, 3, 2, 1, 2][at % 5]! }, (_, n) => (
+                    <i key={n} />
+                  ))}
+                </span>
+              ))}
+            </span>
+            <strong>{tpl.name}</strong>
+            <small>{tpl.summary}</small>
+          </button>
         ))}
       </div>
     </ModalFrame>
@@ -688,7 +700,7 @@ export function TrelloImportModal({
   return (
     <ModalFrame
       title="Bring in from Trello"
-      subtitle="In Trello, open Menu → Share → Export JSON, then choose the file you get, or drop it here."
+      subtitle="In Trello: Menu, Share, Export as JSON. Then bring the file here."
       onClose={onClose}
     >
       <div
@@ -718,9 +730,11 @@ export function TrelloImportModal({
         >
           <Upload size={15} aria-hidden="true" /> Choose file
         </button>
-        <span>or paste what is inside it</span>
+        <span>or drop it here</span>
       </div>
 
+      <details className={styles.importPaste}>
+        <summary>Paste the text instead</summary>
       <textarea
         className={styles.importTextarea}
         aria-label="Trello export text"
@@ -729,6 +743,7 @@ export function TrelloImportModal({
         value={rawJson}
         onChange={(e) => inspectJson(e.target.value)}
       />
+      </details>
 
       {error && (
         <p className={styles.importError} role="alert">
@@ -836,13 +851,10 @@ export function CustomFieldsModal({
   return (
     <ModalFrame
       title="Custom fields"
-      subtitle="Add extra fields like Course, Effort, Credits or URL to every card."
+      subtitle="Something more on every card, like credits or a link."
       onClose={onClose}
     >
       <div className={styles.labelManagerList}>
-        {fields.length === 0 && (
-          <p className={styles.mutedHint}>No custom fields yet. Add one below.</p>
-        )}
         {fields.map((f) => (
           <div key={f.id} className={styles.labelEditRow}>
             <input
@@ -892,7 +904,7 @@ export function CustomFieldsModal({
             type="text"
             className={styles.inlineInput}
             aria-label="New field name"
-            placeholder="Field name (e.g. Course, Credits)"
+            placeholder="New field name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {

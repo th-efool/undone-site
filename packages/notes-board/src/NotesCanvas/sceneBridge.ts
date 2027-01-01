@@ -1,4 +1,5 @@
 import {
+  applyOps,
   emptyDoc,
   parseCanvasDoc,
   type Asset,
@@ -9,7 +10,7 @@ import {
 } from '@undone/canvas/core';
 import { fromExcalidraw } from '@undone/canvas/import-excalidraw';
 import type { CanvasSceneData } from '../types';
-import { writeTile } from '../NotesTiles/tile';
+import { readTile, writeTile } from '../NotesTiles/tile';
 import { hasTiles, lessonTiles, readElements, tileElements } from '../NotesTiles/elements';
 
 const FONT_TO_EXCALIDRAW: Record<string, number> = {
@@ -76,7 +77,9 @@ export function sceneToCanvasDoc(scene: CanvasSceneData | null): CanvasDoc {
 export function toCompatElements(doc: CanvasDoc): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = [];
 
-  for (const obj of Object.values(doc.objects)) {
+  // What stands behind everything else is drawn first.
+  const isArea = (obj: CanvasObject) => Number(obj.type === 'block' && (obj.props.tile as { k?: string } | undefined)?.k === 'area');
+  for (const obj of Object.values(doc.objects).sort((a, b) => isArea(b) - isArea(a))) {
     const tile = tileElements(obj);
     if (tile) {
       out.push(...tile);
@@ -211,6 +214,25 @@ export function canvasDocToScene(doc: CanvasDoc): CanvasSceneData {
     },
     files: toCompatFiles(doc),
   };
+}
+
+/** What somebody else changed: the elements as they are now, and the ids of what is gone. Nothing else is touched. */
+export interface ScenePatch { puts: readonly unknown[]; dels: readonly string[]; background?: string; files?: Record<string, unknown> }
+export function patchOps(doc: CanvasDoc, { puts, dels, background, files = {} }: ScenePatch): Op[] {
+  const shown = { viewBackgroundColor: background || doc.page.background, gridSize: doc.page.grid.size, gridModeEnabled: doc.page.grid.mode !== 'none' };
+  const next = elementsToDoc(puts, shown, files);
+  let top = Math.max(0, ...Object.values(doc.objects).map(({ z }) => z));
+  return [
+    ...Object.values(next.assets).map((asset): Op => ({ op: 'putAsset', asset })),
+    ...Object.values(next.objects).map((object): Op => ({ op: 'put', object: { ...object, z: doc.objects[object.id]?.z ?? (readTile(object) ? object.z : (top += 1)) } as CanvasObject })),
+    ...dels.filter((id) => doc.objects[id]).map((id): Op => ({ op: 'remove', id })),
+    ...(background && background !== doc.page.background ? [{ op: 'page', set: { background, surfaceSet: true } } as Op] : []),
+  ];
+}
+/** The same for a page that is not open. */
+export function patchScene(scene: CanvasSceneData, change: ScenePatch): CanvasSceneData {
+  const doc = sceneToCanvasDoc(scene);
+  return canvasDocToScene(applyOps(doc, patchOps(doc, change)).doc);
 }
 
 export function applyIncomingScene(

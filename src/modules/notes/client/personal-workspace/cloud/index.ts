@@ -12,6 +12,7 @@ export * from './dropboxAdapter';
 export * from './boxAdapter';
 export * from './localFolderAdapter';
 export * from './cloudSyncRunner';
+export * from './cloudSaves';
 export * from './connect-cloud-popup';
 
 export function createCloudAdapter(

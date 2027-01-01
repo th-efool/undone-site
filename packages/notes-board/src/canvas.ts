@@ -24,7 +24,7 @@ export {
   type AiSynthesisPayload,
 } from './NotesCanvas/aiSynthesis';
 export type { PageLink, FindablePage } from './NotesTiles/NotesTiles';
-export type { PageTask } from './NotesTiles/engine';
-export { sceneToCanvasDoc, canvasDocToScene } from './NotesCanvas/sceneBridge';
+export type { PagePerson, PageTask } from './NotesTiles/engine';
+export { sceneToCanvasDoc, canvasDocToScene, patchScene, type ScenePatch } from './NotesCanvas/sceneBridge';
 export type { CanvasSceneData, CanvasState, CanvasDocument, CanvasStatus, GridSettingsConfig } from './types';
 export * from './surfaces';

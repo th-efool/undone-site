@@ -270,8 +270,8 @@ describe('SyncStatusBadge - Interactive Popover and Details', () => {
 
     const warning = screen.getByTestId('unsaved-buffer-warning');
     expect(warning).toBeDefined();
-    expect(warning.textContent).toContain('Unsaved buffer warning');
-    expect(warning.textContent).toContain('not crash-safe until committed locally');
+    expect(warning.textContent).toContain('Still saving');
+    expect(warning.textContent).toContain('not on this device yet');
   });
 
   it('displays unsaved buffer warning if hasUnsavedBuffer is true', () => {

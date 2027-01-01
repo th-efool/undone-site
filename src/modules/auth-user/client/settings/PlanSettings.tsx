@@ -304,7 +304,7 @@ export function PlanSettings({ part, onPart }: { part: PlanPart; onPart: (part: 
               </div>
               <div className={styles.quotaItem}>
                 <strong>Shared Notes</strong>
-                <div>{billing.limits.maxSharedNotes} active notes</div>
+                <div>{billing.limits.maxSharedNotes} active notes, each with up to {billing.limits.maxNoteEditors} other people editing</div>
               </div>
               <div className={styles.quotaItem}>
                 <strong>Study Rooms</strong>

@@ -41,16 +41,20 @@ export default function KanbanEditorWrapper({
   noteId,
   notes,
   isReadOnly = false,
+  theirs = false,
   onOpenNote,
   onOpenNotebookStyle,
 }: {
   noteId: string;
   notes: BoardNotes;
   isReadOnly?: boolean;
+  /** Somebody else's board that I may change: its cards are not among my tasks, and no timer of mine runs on them. */
+  theirs?: boolean;
   onOpenNote?: (id: string) => void;
   onOpenNotebookStyle?: () => void;
 }) {
   const userId: string | null = notes?.userId ?? null;
+  const notMine = isReadOnly || theirs;
   const getSnapshot = useCallback(() => tasksStorageAdapter.getTasks(userId), [userId]);
   const tasks = useSyncExternalStore(
     tasksStorageAdapter.subscribe,
@@ -72,7 +76,7 @@ export default function KanbanEditorWrapper({
 
   // Time worked on a card, here or while another page was open, is added to it.
   useEffect(() => {
-    if (isReadOnly || !note) return;
+    if (notMine || !note) return;
     const minutes = takeSpent(noteId);
     if (!minutes.size) return;
     const now = new Date().toISOString();
@@ -90,17 +94,17 @@ export default function KanbanEditorWrapper({
     });
     // The rest is read as it is when the timer ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, isReadOnly, Boolean(note), noteId]);
+  }, [focus, notMine, Boolean(note), noteId]);
 
   // Sync dated/planned cards to unified TasksPanel
   useEffect(() => {
-    if (isReadOnly || !note) return;
+    if (notMine || !note) return;
     syncBoardTasks(noteId, columns, cards as BoardCard[], userId);
-  }, [isReadOnly, note, noteId, columns, cards, userId]);
+  }, [notMine, note, noteId, columns, cards, userId]);
 
   // Apply completion ticks made inside TasksPanel back onto the board's cards
   useEffect(() => {
-    if (isReadOnly || !note || !columns.length) return;
+    if (notMine || !note || !columns.length) return;
     const ticks = boardTaskTicks(noteId, tasks);
     if (!ticks.size) return;
     const finishCol = columns.find(finishes);
@@ -125,11 +129,11 @@ export default function KanbanEditorWrapper({
     if (changed) {
       notes?.actions?.patchNote?.(noteId, { kanbanCards: nextCards });
     }
-  }, [isReadOnly, note, noteId, columns, cards, tasks, notes]);
+  }, [notMine, note, noteId, columns, cards, tasks, notes]);
 
   // Hydrate content-addressed `asset://<hash>` cover images & attachment hashes from IndexedDB
   useEffect(() => {
-    if (isReadOnly) return;
+    if (notMine) return;
     const hashes = new Set<string>();
     for (const card of cards) {
       const coverHash = pictureIn(card?.cover);
@@ -168,7 +172,7 @@ export default function KanbanEditorWrapper({
     return () => {
       active = false;
     };
-  }, [assetUrls, cards, isReadOnly, userId]);
+  }, [assetUrls, cards, notMine, userId]);
 
   const resolveAssetUrl = useCallback(
     (refOrHash: string): string | undefined => {
@@ -183,14 +187,14 @@ export default function KanbanEditorWrapper({
     () => ({
       focusCardId: activeFocusCardId,
       focusCountdown: activeFocusCardId ? countdown : undefined,
-      onStartFocus: isReadOnly
+      onStartFocus: notMine
         ? undefined
         : (card: Card) => {
             const task = cardToUnifiedTask(noteId, card, false);
             task.id = boardCardTaskId(noteId, card.id);
             focusTimer.start(task);
           },
-      onStopFocus: isReadOnly ? undefined : () => focusTimer.stop(),
+      onStopFocus: notMine ? undefined : () => focusTimer.stop(),
       onOpenNote,
       resolveAssetUrl,
       notebookStyle: notebook?.noteStyle,
@@ -209,7 +213,7 @@ export default function KanbanEditorWrapper({
         },
       },
     }),
-    [activeFocusCardId, countdown, isReadOnly, noteId, notebook?.noteStyle, onOpenNotebookStyle, onOpenNote, resolveAssetUrl],
+    [activeFocusCardId, countdown, notMine, noteId, notebook?.noteStyle, onOpenNotebookStyle, onOpenNote, resolveAssetUrl],
   );
 
   return (

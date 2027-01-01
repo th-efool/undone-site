@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { GitMerge } from 'lucide-react';
+import { pageLook } from '../../notes/pageLook';
 import type { RecoverableRecordConflict } from '../local/repository';
 
 export type ConflictChoice = 'keep_local' | 'keep_remote' | 'keep_both';
@@ -52,7 +53,8 @@ export function ConflictPanel({ conflicts, onResolve }: ConflictPanelProps) {
         <div
           role="dialog"
           aria-label="Sync conflicts"
-          className="absolute right-0 top-9 z-50 w-80 rounded-[18px] bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] p-4 shadow-[var(--ud-surface-shadow)]"
+          style={pageLook()}
+          className="absolute right-0 top-9 z-50 w-80 rounded-[20px] bg-[var(--ud-surface-bg)] text-[var(--ud-surface-ink)] p-4 shadow-[var(--ud-surface-shadow)]"
           data-testid="conflict-panel"
         >
           <p className="mb-2 text-[13px] text-[var(--ud-surface-muted)]">
@@ -64,20 +66,20 @@ export function ConflictPanel({ conflicts, onResolve }: ConflictPanelProps) {
               const remoteDeleted = conflict.remoteVersion == null;
               return (
                 <li key={conflict.id} className="rounded-xl bg-[var(--ud-surface-input-bg)] p-3">
-                  <div className="mb-2 truncate text-[13px] text-[var(--ud-surface-ink)]">{describe(conflict)}</div>
+                  <div className="mb-2 truncate text-[15px] font-bold text-[var(--ud-surface-ink)]">{describe(conflict)}</div>
                   {remoteDeleted && <div className="mb-2 text-xs text-[var(--ud-surface-muted)]">Deleted on the other device.</div>}
                   <div className="flex flex-wrap gap-1">
                     <button type="button" disabled={busy} onClick={() => resolve(conflict.id, 'keep_local')}
-                      className="rounded-full px-3 h-8 text-[13px] text-[var(--ud-surface-ink)] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
+                      className="rounded-[10px] px-3 h-[34px] text-[13px] font-bold text-[var(--ud-surface-ink)] bg-[var(--ud-surface-bg)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
                       Keep mine
                     </button>
                     <button type="button" disabled={busy} onClick={() => resolve(conflict.id, 'keep_remote')}
-                      className="rounded-full px-3 h-8 text-[13px] text-[var(--ud-surface-ink)] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
+                      className="rounded-[10px] px-3 h-[34px] text-[13px] font-bold text-[var(--ud-surface-ink)] bg-[var(--ud-surface-bg)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
                       {remoteDeleted ? 'Delete it' : 'Take other'}
                     </button>
                     {conflict.entityType === 'note' && !remoteDeleted && (
                       <button type="button" disabled={busy} onClick={() => resolve(conflict.id, 'keep_both')}
-                        className="rounded-full px-3 h-8 text-[13px] text-[var(--ud-surface-ink)] bg-[var(--ud-surface-subtle)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
+                        className="rounded-[10px] px-3 h-[34px] text-[13px] font-bold text-[var(--ud-surface-ink)] bg-[var(--ud-surface-bg)] hover:bg-[var(--ud-surface-hover)] disabled:opacity-50">
                         Keep both
                       </button>
                     )}

@@ -2,14 +2,17 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { openDatabase, somePeople, type People } from '@/src/modules/messaging/server/chat/__tests__/database';
 
-type Stored = { version: number; editedAt: Date; body: string; preview: Buffer | null; previewType: string | null };
+type Stored = { marks?: string; version: number; editedAt: Date; body: string; preview: Buffer | null; previewType: string | null };
 import type { EffectiveTier } from '@/src/shared/entitlements';
 const store = vi.hoisted(() => ({
   tier: 'PRO' as EffectiveTier,
+  mails: [] as { to: string; subject: string; text: string; html: string }[],
   notes: new Map<string, unknown>(),
+  here: new Map<string, Map<string, object>>(),
   pictures: new Map<string, { type: string; bytes: Buffer }>(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('@/src/server/infrastructure/email/mailer', () => ({ sendTransactionalEmail: async (mail: object) => { store.mails.push(mail as never); return { sent: true, provider: 'resend' }; } }));
 vi.mock('@/src/server/infrastructure/entitlements/resolver', async () => {
   const { getTierLimits } = await import('@/src/shared/entitlements');
   return {
@@ -33,6 +36,14 @@ vi.mock('../contents', () => {
   const contents = {
     get: async (id: string) => notes.get(id) ?? null,
     put: async (id: string, content: Stored) => { notes.set(id, content); },
+    newer: async (id: string, version: number) => { const note = notes.get(id); return note && note.version > version ? { ...note } : null; },
+    change: async (id: string, change: Partial<Stored>) => { notes.set(id, { ...notes.get(id)!, ...change }); },
+    here: async (id: string, me: { userId: string; name: string; image: string | null }, where: { at: string | null; writing: boolean } | null) => {
+      const here = store.here.get(id) ?? new Map<string, object>();
+      store.here.set(id, here);
+      if (where) here.set(me.userId, { ...me, ...where }); else here.delete(me.userId);
+      return [...here].filter(([who]) => who !== me.userId).map(([, one]) => one);
+    },
     about: async (ids: string[]) => new Map(ids.flatMap((id) => (notes.has(id) ? [[id, notes.get(id)!] as const] : []))),
     preview: async (id: string) => (notes.get(id)?.preview ? { bytes: notes.get(id)!.preview!, type: notes.get(id)!.previewType! } : null),
     move: async (id: string, next: string) => {
@@ -235,4 +246,134 @@ it('enforces the Free plan 3-shared-note cap for distinct notes', async () => {
   await shared({ open: true }, 'free-2');
   await shared({ open: true }, 'free-3');
   await expect(share.startSharing(people.maya, { noteId: 'free-4', kind: 'canvas' })).rejects.toMatchObject({ status: 409 });
+});
+
+const talk = async (me: People[keyof People], id: string, input: object) => (await import('../live')).live(me, id, (await import('@/src/modules/notes/shared/live')).liveSchema.parse(input));
+const begun = async (noteId: string) => { const { id, version } = await share.startSharing(people.maya, { noteId, kind: 'canvas' }); await share.saveContent(people.maya, id, content(version)); return id; };
+const let_ = (id: string, who: string, canEdit: boolean | null) => share.setAudience(people.maya, id, { person: { id: who, canEdit } });
+
+it('lets friends in by name, to read or to edit, and nobody else', async () => {
+  const id = await begun('n1');
+  const state = (await let_(id, 'sam', false)).note!;
+  expect(state.people).toMatchObject([{ id: 'sam', canEdit: false }]);
+  expect(await reads(id)).toMatchObject({ maya: true, sam: true, kai: false, tom: false, nobody: false });
+  await expect(let_(id, 'lena', true)).rejects.toMatchObject({ status: 400 });
+  await expect(let_(id, 'tom', false)).rejects.toMatchObject({ status: 400 });
+  await expect(share.setAudience(people.sam, id, { person: { id: 'kai', canEdit: true } })).rejects.toMatchObject({ status: 404 });
+  const put = { version: 2, puts: { 'e/x': text('x') } };
+  await expect(talk(people.sam, id, put)).rejects.toMatchObject({ status: 403 });
+  await expect(talk(people.kai, id, put)).rejects.toMatchObject({ status: 404 });
+  await let_(id, 'sam', true);
+  expect(await talk(people.sam, id, put)).toMatchObject({ version: 3, puts: {}, canEdit: true });
+  expect((await share.mySharing(people.sam)).withMe).toMatchObject([{ id, canEdit: true, owner: { id: 'maya' } }]);
+  // A block ends it at once for changes.
+  await prisma.userBlock.create({ data: { blockerId: 'maya', blockedId: 'sam' } });
+  await expect(talk(people.sam, id, { version: 3, puts: { 'e/y': text('y') } })).rejects.toMatchObject({ status: 404 });
+  expect((await share.mySharing(people.sam)).withMe).toEqual([]);
+});
+
+it('ends when the last person is taken out or leaves', async () => {
+  const id = await begun('n1');
+  await let_(id, 'sam', true);
+  expect((await let_(id, 'sam', null)).note).toBeNull();
+  const again = await begun('n2');
+  await let_(again, 'sam', false);
+  await share.leave(people.sam, again);
+  expect(await reads(again)).toMatchObject({ sam: false });
+});
+
+it('keeps to what the plan of its owner allows', async () => {
+  store.tier = 'FREE';
+  const id = await begun('n1');
+  for (const who of ['sam', 'kai']) await let_(id, who, true);
+  await expect(let_(id, 'nora', true)).rejects.toMatchObject({ status: 409 });
+  await let_(id, 'nora', false);
+  await expect(ask_(id, 'kim@example.com', true)).rejects.toMatchObject({ status: 409 });
+  await ask_(id, 'kim@example.com', false);
+});
+
+const ask_ = (id: string, address: string, canEdit: boolean | null) => share.setAudience(people.maya, id, { email: { address, canEdit } }, 'https://undone.test');
+
+it('lets everybody with the link read and nobody of them write', async () => {
+  const id = await begun('n1');
+  await share.setAudience(people.maya, id, { open: true });
+  expect(await share.readShared(null, id)).toMatchObject({ canEdit: false });
+  await expect(talk(people.lena, id, { version: 2, puts: { 'e/l': text('l') } })).rejects.toMatchObject({ status: 403 });
+});
+
+it('asks somebody in by email: whoever opens the link is in, once', async () => {
+  store.mails.length = 0;
+  const id = await begun('n1');
+  const { note, invite } = await ask_(id, 'kim@example.com', true);
+  expect(note).toMatchObject({ people: [], invites: [{ email: 'kim@example.com', canEdit: true }] });
+  expect(store.mails).toHaveLength(1);
+  expect(store.mails[0]).toMatchObject({ to: 'kim@example.com', subject: 'Maya shared a note with you' });
+  expect(store.mails[0].text).toContain(invite!.link);
+  // Changing what they may do sends nothing again, and knowing the address opens nothing.
+  expect((await ask_(id, 'kim@example.com', true)).invite).toBeUndefined();
+  expect(await share.readShared(people.lena, id)).toBeNull();
+  const token = invite!.link.split('/').pop()!;
+  expect(await share.join(people.lena, 'wrong')).toBeNull();
+  expect(await share.join(people.maya, token)).toBe(id);
+  // A new address for the note does not break the link.
+  await share.setAudience(people.maya, id, { open: true });
+  const moved = (await share.setAudience(people.maya, id, { open: false })).note!.id;
+  expect(moved).not.toBe(id);
+  expect(await share.join(people.lena, token)).toBe(moved);
+  expect(await share.readShared(people.lena, moved)).toMatchObject({ canEdit: true });
+  expect(await share.join(people.sam, token)).toBeNull();
+  expect((await share.mySharing(people.maya)).notes[0]).toMatchObject({ people: [{ id: 'lena', canEdit: true }], invites: [] });
+});
+
+it('takes an invitation back, and the note leaves the server with the last one', async () => {
+  const id = await begun('n1');
+  const { invite } = await ask_(id, 'kim@example.com', false);
+  expect((await ask_(id, 'kim@example.com', null)).note).toBeNull();
+  expect(await share.join(people.lena, invite!.link.split('/').pop()!)).toBeNull();
+  expect(store.notes.size).toBe(0);
+});
+
+it('puts the changes of two people together, and hands back what was overtaken', async () => {
+  const id = await begun('n1');
+  await let_(id, 'sam', true);
+  const first = await talk(people.sam, id, { version: 0, here: { at: null, writing: false } });
+  expect(first).toMatchObject({ all: true, version: 2, people: [] });
+  expect(Object.keys(first.puts)).toEqual(['e/Hello', 'page']);
+  // Different notes: both stay.
+  await talk(people.maya, id, { version: 2, puts: { 'e/a': text('a') } });
+  expect(await talk(people.sam, id, { version: 2, puts: { 'e/b': text('b') } })).toMatchObject({ version: 4, puts: { 'e/a': { id: 'a' } } });
+  // The same one: whoever comes second gets the other's first.
+  await talk(people.maya, id, { version: 4, puts: { 'e/a': text('a', { text: 'hers' }) } });
+  const late = await talk(people.sam, id, { version: 4, puts: { 'e/a': text('a', { text: 'theirs' }) }, dels: ['e/b'] });
+  expect(late.puts).toMatchObject({ 'e/a': { text: 'hers' } });
+  // Gone for one is gone for the other.
+  expect(await talk(people.maya, id, { version: 5, here: { at: 'a', writing: true } })).toMatchObject({ dels: ['e/b'], people: [{ id: 'sam' }] });
+  expect((await talk(people.sam, id, { version: late.version, here: { at: null, writing: false } })).people).toMatchObject([{ id: 'maya', at: 'a', writing: true }]);
+  // Nothing new costs nothing, and the whole-note way keeps the history of parts.
+  const now = late.version;
+  expect(await talk(people.sam, id, { version: now })).toMatchObject({ version: now, puts: {}, dels: [] });
+  await share.saveContent(people.maya, id, content(now, 'Plan', [text('Hello'), text('new')]));
+  expect(await talk(people.sam, id, { version: now })).toMatchObject({ version: now + 1, puts: { 'e/new': { id: 'new' } }, dels: ['e/a'] });
+});
+
+it('asks for pictures first, and takes them from somebody who may edit', async () => {
+  const id = await begun('n1');
+  await let_(id, 'sam', true);
+  await let_(id, 'kai', false);
+  const put = { version: 2, puts: { 'e/p': { ...text('p'), type: 'image', fileId: 'f' }, 'f/f': HASH } };
+  expect(await talk(people.sam, id, put)).toMatchObject({ missing: [HASH], version: 2 });
+  const { createHash } = await import('node:crypto');
+  const hash = createHash('sha256').update(PNG).digest('hex');
+  await expect(share.addPicture(people.kai, id, hash, PNG)).rejects.toMatchObject({ status: 404 });
+  await share.addPicture(people.sam, id, hash, PNG);
+  expect(await talk(people.sam, id, { ...put, puts: { ...put.puts, 'f/f': hash } })).toMatchObject({ version: 3 });
+});
+
+it('refuses what is not a note, and the title of somebody else', async () => {
+  const id = await begun('n1');
+  await let_(id, 'sam', true);
+  await expect(talk(people.sam, id, { version: 2, puts: { 'e/x': text('other') } })).rejects.toMatchObject({ status: 400 });
+  await expect(talk(people.sam, id, { version: 2, puts: { 'e/x': { id: 'x', type: 'iframe' } } })).rejects.toMatchObject({ status: 400 });
+  await talk(people.sam, id, { version: 2, title: 'Mine now' });
+  expect((await share.readShared(people.maya, id))!.title).toBe('Plan');
 });

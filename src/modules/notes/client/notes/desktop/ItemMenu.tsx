@@ -215,8 +215,8 @@ export function NotebookMenu({
         Name and color
       </MenuItem>
       {onStyleRules && (
-        <MenuItem icon={<Palette size={17} />} hint="Backgrounds, grids &amp; new note colors" onClick={run(onStyleRules)}>
-          Color &amp; grid rules
+        <MenuItem icon={<Palette size={17} />} hint="Page, pattern and colors" onClick={run(onStyleRules)}>
+          Look of new notes
         </MenuItem>
       )}
       <MenuItem
