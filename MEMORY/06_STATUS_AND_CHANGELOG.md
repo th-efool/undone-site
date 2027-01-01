@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
 - 2026-12-29: Boards: "Not now" until a day, exam days on labels, plan missed cards again, pull a length in Week, Look back, more filters, redo, steps into cards. Finished columns stand latest first. Phones carry the + to a place, change many cards. Readers of shared boards get Week, Table, Filter.
 - 2026-12-30: Cohort management pages redone: lessons dragged by mouse or finger, several at once, with undo; the way through and eight weeks on the overview; one-click ratings; details written in place; person cards. See `src/modules/cohort/MEMORY.md`.
 - 2026-12-30: Opening a note no longer breaks the page: `tsconfig.json` paths for `@undone/notes-board` no longer name the `.d.ts`, which the site build bundled as nothing (React #306); `scripts/tsconfig-paths.test.ts` keeps it so.
@@ -43,3 +42,4 @@
 - 2027-01-01: Notes: folders, Drive, OneDrive, Dropbox and Box now save by themselves, each at its own pace and within its limits; before, only GitHub did. An old save can no longer bring back deleted notes or overwrite newer ones.
 - 2027-01-01: Notes: areas, arrows from dots to any spot, people edit together, share by email (link views only; run `prisma/sql/workspace/shared-note-members.sql` before a deploy), clouds save by themselves, the top bar says how, and all windows got the look of the page’s menus.
 - 2027-01-01: GitHub checks every pull request: types, lint (new errors only), the whole suite, production build, security scan, and a comment with the SQL to run first. They found that a good PDF was sometimes called unreadable (the parser crashed while closing); fixed. See 05 §3.
+- 2027-01-02: Security updates: Next.js 16.5.3, mongodb 7.10, mongoose 9.13, workflow 5.13, katex 0.19. Left: jsdom 26 (29 is a big step; its parser runs in a worker with a deadline), zod in `packages/interaction-builder`.
