@@ -291,6 +291,15 @@
 .ut-doc li.ticked::before { animation: ut-tick 0.3s ease-out; }
 @keyframes ut-tick { 35% { transform: scale(0.72); } 70% { transform: scale(1.18); } }
 .ut-zoom { right: 14px; bottom: 14px; }
+/* The whole page, small, in the corner. */
+.ut-map { position: absolute; right: 14px; top: 14px; z-index: 15; display: none; overflow: hidden; border-radius: 14px; background: var(--note-pill-bg, #fff); color: var(--note-pill-ink, #241326); box-shadow: var(--note-pill-shadow, 0 4px 16px rgba(36, 19, 38, 0.08)); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ut-tools:not(:empty) ~ .ut-map { top: 62px; }
+.ut .ut-zoom .ut-mapb[aria-pressed='true'] { outline: 0; }
+.ut-map svg { display: block; width: 100%; height: 100%; }
+.ut-map .here { fill: currentColor; fill-opacity: 0.1; stroke: currentColor; stroke-width: 2; }
+.ut.narrow .ut-map { opacity: 0.94; }
+.ut.phone .ut-mapb, .ut.binning .ut-map { display: none !important; }
+@media (max-width: 819px) { .ut-mapb { display: none !important; } }
 .ut-bar, .ut-fmt { display: none; border-radius: 14px; padding: 3px; }
 .ut-bar button, .ut-fmt button { height: 32px; min-width: 32px; border-radius: 11px; padding: 0 7px; }
 .ut-fmt { z-index: 56; background: var(--ink); color: var(--mist); }

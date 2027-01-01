@@ -13,7 +13,6 @@
 
 ## 3. Changelog
 <!-- 1 line each, ≤300 chars, newest last, keep 30. Overflow → archive/CHANGELOG_ARCHIVE.md -->
-- 2026-12-29: Notes: opening one note straight from another no longer shows the previous note's page under the new name, and closing the page during a switch no longer saves the old note's work into the new one.
 - 2026-12-29: Notes: repeating tasks, steps and reminders, an Archive apart from Trash, favorites first, lesson captures as tiles. Cut and add marks show from further away; the top bar has one Share and one GitHub button.
 - 2026-12-29: Notes: double-press inside the edge of a joined note to unstick it and drag it away; shorter notes widen where they are stuck on; widths click into line; Esc puts a drag back.
 - 2026-12-29: The account menu is a card with my scene, streak and last seven days, then Your profile, Settings, Log out; on phones a sheet that follows the finger. Settings has Plan, Family and Claude & AI tools as sections of one page.
@@ -46,3 +45,4 @@
 - 2026-12-31: Perf Phase 3: upgraded `site.webmanifest` (`/home` + shortcuts), added SW core icon precaching + `WARM_ASSETS` + root icon immutable headers, cached cohort creator lookups in `/api/cohort/[id]/viewer`, added ETag 304 on user configs & social feed, and lazy-loaded `NotesDesktop` dialogs.
 - 2026-12-31: Production hotfix sweep: populated `session.user.id` in `auth.edge.ts`, allowed `microphone=(self)`, forwarded CSRF origins, expanded GitHub publish MIME allowlist, set `private, no-cache` on profile/cohort-config ETags, guarded `proxy-auth` 500s, stopped ReactQuery load wipe + wiped IDB on `leave()`, hardened `push-sw.js`, and fixed async `hls.js` video race.
 - 2026-12-31: Resilience & diagnostics: added `SectionErrorBoundary` (isolating `DashboardShell` content/command palette), `app/error.tsx`, `(dashboard)/error.tsx`, `global-error.tsx`, `/auth` loop/stall recovery, global `SiteFailureBridge` error net, top-right `Toast` copyable diagnostics, and `middleware-contract.test.ts`.
+- 2027-01-01: Notes: a page no longer jumps when a long note is pressed and written in, when the app reloads it, or after a pinch; on computers a small map in the corner shows the whole page and where you are.

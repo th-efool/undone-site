@@ -124,7 +124,8 @@ const PAGE = `
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
 <div class="ut-bin" data-el="bin" aria-hidden="true">${icon('bin', 20)}<b>Delete</b></div>
-<div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button></div>
+<div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button><button class="ut-mapb" data-z="map" data-el="mapb" aria-label="Map of the page" title="Map of the page">${icon('map', 17)}</button></div>
+<div class="ut-map" data-el="map" role="img" aria-label="Map of the page" title="Press or drag to go there"><svg aria-hidden="true"><g data-el="mapin"></g><rect class="here" data-el="maphere" rx="6" vector-effect="non-scaling-stroke"/></svg></div>
 <div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
 <div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><button class="ut-dotl" data-el="dot" aria-label="Drag to another note to link them" title="Drag to link"></button><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
 <div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-find2" data-el="more"></div><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
@@ -134,6 +135,9 @@ const PAGE = `
 <div class="ut-over ut-study" data-el="study"><button class="ut-x" aria-label="Close">${icon('close')}</button><section data-el="card"></section></div>
 <div class="ut-mx" data-el="mx"><div><input data-el="mi" placeholder="Type it like x^2/2" aria-label="Formula" autocomplete="off" spellcheck="false"><button class="done">Done</button></div><div class="ut-mk" data-el="mk"></div></div>
 <div class="ut-menu" data-el="menu" role="menu"></div><div class="ut-style-pop" data-el="stylePop" role="dialog" aria-label="Page style"></div><div class="ut-peek" data-el="peek"></div><div class="ut-toast" data-el="toast" role="status"></div><input type="file" multiple hidden data-el="file">`;
+
+/** Where each page was looked at last, for as long as the app is open. */
+const lastViews = new Map<string, { x: number; y: number; z: number; w: number }>();
 
 export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandle {
   const { store, readOnly = false } = options;
@@ -295,9 +299,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const picture = (tile: Tile) => (tile.f ? (store.getDoc().assets[tile.f]?.dataUrl ?? '') : '');
 
   const viewKey = `undone_notes_view:${options.noteId}`;
-  let view = { x: 60, y: 70, z: 1 };
-  let hadView = false;
-  try {
+  // The app may make the same page again at any time; then it stays exactly where it was.
+  const before_ = lastViews.get(options.noteId);
+  const sameView = Boolean(before_ && before_.w < 600 === root.clientWidth < 600);
+  let view = sameView ? { x: before_!.x, y: before_!.y, z: before_!.z } : { x: 60, y: 70, z: 1 };
+  let hadView = sameView;
+  if (!sameView) try {
     const kept = JSON.parse(localStorage.getItem(viewKey) ?? 'null');
     if (kept && [kept.x, kept.y, kept.z].every(Number.isFinite) && kept.z >= 0.08 && kept.z <= 2.5 && (!kept.w || kept.w < 600 === root.clientWidth < 600)) {
       view = kept;
@@ -772,6 +779,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     at.world.insertAdjacentHTML('beforeend', fillets);
     drawLinks();
+    drawMap();
+    mapView();
     drawPointing();
   }
 
@@ -874,12 +883,77 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     drawGrid();
     if (far()) fitPosters();
     at.world.classList.toggle('far', far());
-    const lost = items.length > 0 && !items.some((i) => { const b = boxes.get(i.id); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
-    at.lost.style.display = lost && W() ? 'flex' : 'none';
+    at.lost.style.display = lost() && W() ? 'flex' : 'none';
     at.snip.style.display = 'none';
+    mapView();
     bar();
     linkBar();
   }
+  /** Nothing of the page is on the screen. */
+  const lost = () => items.length > 0 && !items.some((i) => { const b = boxes.get(i.id); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
+
+  /* ---------- the small map: everything, and the part on the screen ---------- */
+  let mapOn = true;
+  try {
+    mapOn = localStorage.getItem('undone_notes_map') !== 'off';
+  } catch { /* It just shows. */ }
+  let mapBox: Box = { x: 0, y: 0, w: 1, h: 1 };
+  function drawMap() {
+    const shown = mapOn && items.length > 1 && W() >= 820;
+    at.map.style.display = shown ? 'block' : 'none';
+    at.mapb.setAttribute('aria-pressed', String(mapOn));
+    at.mapb.style.display = items.length > 1 ? '' : 'none';
+    if (!shown) return;
+    // A long note unfolds while it is written in. The map keeps its scale meanwhile.
+    const writing = live && own(live)?.id;
+    const parts = items.map((i) => { const t = boxes.get(i.id)!; return { ...t, h: i.id === writing ? Math.min(t.h, 460) : t.h, fill: HUES[i.hue][i.tone] }; });
+    const [x, y] = [Math.min(...parts.map((t) => t.x)), Math.min(...parts.map((t) => t.y))];
+    const b = { x, y, w: Math.max(...parts.map((t) => t.x + t.w)) - x, h: Math.max(...parts.map((t) => t.y + t.h)) - y };
+    const edge = Math.max(b.w, b.h) * 0.05 + 30;
+    mapBox = { x: b.x - edge, y: b.y - edge, w: b.w + edge * 2, h: b.h + edge * 2 };
+    const size = Math.min(188 / mapBox.w, 128 / mapBox.h);
+    Object.assign(at.map.style, { width: `${Math.max(72, mapBox.w * size)}px`, height: `${Math.max(48, mapBox.h * size)}px` });
+    at.map.firstElementChild!.setAttribute('viewBox', `${mapBox.x} ${mapBox.y} ${mapBox.w} ${mapBox.h}`);
+    // Never so small that it cannot be seen.
+    const least = 3 / size;
+    at.mapin.innerHTML = parts.map((t) => `<rect x="${t.x}" y="${t.y}" width="${Math.max(least, t.w)}" height="${Math.max(least, t.h)}" rx="${Math.min(20, t.h / 4)}" fill="${t.fill}"/>`).join('');
+  }
+  function mapView() {
+    if (at.map.style.display === 'none') return;
+    // It stays at the edge of the map when the page was moved past everything.
+    const [x0, y0] = toWorld(0, 0);
+    const [x1, y1] = toWorld(W(), H());
+    const M = mapBox;
+    const [sx, sy] = [M.w * 0.03, M.h * 0.03];
+    const [l, r] = [Math.min(M.x + M.w - sx, Math.max(M.x, x0)), Math.max(M.x + sx, Math.min(M.x + M.w, x1))];
+    const [t, b] = [Math.min(M.y + M.h - sy, Math.max(M.y, y0)), Math.max(M.y + sy, Math.min(M.y + M.h, y1))];
+    Object.entries({ x: l, y: t, width: r - l, height: b - t }).forEach(([key, n]) => at.maphere.setAttribute(key, String(n)));
+  }
+  /** Press the map to go there, or drag over it to look around. */
+  listen(at.map, 'pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const M = { ...mapBox };
+    const go = (p: PointerEvent): [number, number] => {
+      const box = at.map.firstElementChild!.getBoundingClientRect();
+      const size = Math.min(box.width / M.w, box.height / M.h);
+      const x = M.x + M.w / 2 + (p.clientX - box.left - box.width / 2) / size;
+      const y = M.y + M.h / 2 + (p.clientY - box.top - box.height / 2) / size;
+      return [W() / 2 - x * view.z, H() / 2 - y * view.z];
+    };
+    let moved = false;
+    follow(e, (p) => {
+      if (!moved && Math.hypot(p.clientX - e.clientX, p.clientY - e.clientY) < 4) return;
+      moved = true;
+      cancelAnimationFrame(moving);
+      const [x, y] = go(p);
+      view = { ...view, x, y };
+      showView();
+    }, (p) => {
+      if (moved) return keepView();
+      if (p.type === 'pointerup') glide(...go(p), view.z);
+    });
+  });
   /** Goes somewhere far off, and offers the way back. */
   function jump(list: Tile[]) {
     const was = { ...view };
@@ -1777,11 +1851,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /* ---------- typing ---------- */
   const own = (el: Element): Tile | undefined => get(el.closest<HTMLElement>('[data-id]')?.dataset.id ?? '');
   const isDoc = (el: Element | null): boolean => Boolean(el?.classList.contains('ut-doc'));
-  function caret(el: HTMLElement, all = false) {
+  /** Puts the caret at the end, or where it was pressed. */
+  function caret(el: HTMLElement, all = false, spot?: { clientX: number; clientY: number }) {
     el.focus({ preventScroll: true });
     const range = document.createRange();
     range.selectNodeContents(el);
     if (!all) range.collapse(false);
+    const there = spot && document.caretRangeFromPoint?.(spot.clientX, spot.clientY);
+    if (there && el.contains(there.startContainer)) range.setStart(there.startContainer, there.startOffset);
+    if (there) range.collapse(true);
     const selection = getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
@@ -1869,7 +1947,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     commit(step);
     refreshPage();
   }
-  function editDoc(tile: Tile, el = tileEls.get(tile.id)?.querySelector<HTMLElement>('.ut-doc')) {
+  function editDoc(tile: Tile, el = tileEls.get(tile.id)?.querySelector<HTMLElement>('.ut-doc'), spot?: { clientX: number; clientY: number }) {
     if (!el || readOnly) return;
     if (far() && !el.closest('.ut-over')) show([tile]);
     el.closest('.ut-tile')?.querySelector('.ut-more')?.remove();
@@ -1879,7 +1957,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     el.contentEditable = 'true';
     live = el;
     document.execCommand('defaultParagraphSeparator', false, 'div');
-    caret(el);
+    caret(el, false, spot);
     grow();
   }
   const LINE_MARK = /^(?:[-*+]|(?:- )?\[[ x]?\]|#{1,6}|\d+[.)]|>)[ \t\u00a0]+\S/i;
@@ -3032,7 +3110,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const id = e.pointerId;
     const stop = new AbortController();
     const signal = AbortSignal.any ? AbortSignal.any([stop.signal, off.signal]) : stop.signal;
-    addEventListener('pointermove', (p) => { if (p.pointerId === id && fingers.size < 2 && !held) move(p); }, { signal });
+    // Once a second finger joined in, the one that stays down drags nothing: it is far from where it began.
+    const began = pinches;
+    addEventListener('pointermove', (p) => { if (p.pointerId === id && pinches === began && !held) move(p); }, { signal });
     for (const type of ['pointerup', 'pointercancel'] as const) {
       addEventListener(type, (p) => {
         if (p.pointerId !== id) return;
@@ -3042,14 +3122,34 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           held = false;
           return;
         }
-        end(p);
+        end(pinches === began ? p : new PointerEvent('pointercancel', p));
       }, { signal });
     }
   }
+  /* The browser scrolls to the caret by itself. The page takes that over as its own movement, or it would sit beside where it thinks it is. */
+  listen(root, 'scroll', (e: Event) => {
+    const el = e.target as HTMLElement;
+    const [x, y] = [el.scrollLeft, el.scrollTop];
+    if ((!x && !y) || el.closest('.ut-over') || !(el === root || el === at.stage || el.matches('.ut-tile, .ut-tile .ut-doc'))) return;
+    el.scrollLeft = 0;
+    el.scrollTop = 0;
+    if (el !== root && el !== at.stage) return;
+    view = { ...view, x: view.x - x, y: view.y - y };
+    showView();
+    // The line that is written stands clear of the bar at the bottom.
+    const line = live && y > 0 ? getSelection()?.getRangeAt?.(0).getBoundingClientRect?.() : null;
+    const under = line?.height ? inPage(line).y + line.height + 92 - H() : 0;
+    if (under > 0) {
+      view = { ...view, y: view.y - under };
+      showView();
+    }
+    keepView();
+  }, { capture: true });
   listen(at.stage, 'wheel', (e: WheelEvent) => {
     e.preventDefault();
     closeMenu();
     stopCoast();
+    cancelAnimationFrame(moving);
     if (e.ctrlKey || e.metaKey) return zoomAt(...local(e), Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
     const side = e.shiftKey && !e.deltaX;
     view.x -= side ? e.deltaY : e.deltaX;
@@ -3108,6 +3208,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   listen(root, 'pointerdown', (e: PointerEvent) => {
     const t = e.target as Element;
     stopCoast();
+    cancelAnimationFrame(moving);
     const hadMenu = menuItems.length > 0;
     if (!t.closest('.ut-menu,.ut-style-pop,[aria-expanded]')) closeMenu();
     pressedOn = live || hadMenu ? null : hinted;
@@ -3189,7 +3290,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     else pan(e);
   });
   for (const type of ['pointerup', 'pointercancel']) listen(window, type, (e: PointerEvent) => fingers.delete(e.pointerId));
+  let pinches = 0;
   function pinch() {
+    pinches += 1;
     const now = () => {
       const [a, b] = [...fingers.values()];
       return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
@@ -3243,11 +3346,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       // Let go while it moves, and the page slides on.
       if (moved && !boxed && p.type === 'pointerup' && fingers.size < 2) stopCoast = coast(speed.now(), (dx, dy) => { view.x += dx; view.y += dy; showView(); }, keepView);
       if (moved) return bar();
+      if (p.type === 'pointercancel') return;
       if (pressed_) return pressed_();
+      const wrote = live && own(live);
       stopTyping();
       selected.clear();
       render();
-      if (p.type !== 'pointerup') return;
+      // A long note folds up again after writing. When that leaves nothing to see, its place comes back into view.
+      if (wrote && get(wrote.id) && lost()) bringIn(wrote);
       if (p.pointerType !== 'touch') {
         if (ready && get(ready.to.id)) newText('', { spot: ready });
         return;
@@ -3763,7 +3869,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       const target = !pressedAt ? null : pressedAt.r !== undefined ? `td[data-r="${pressedAt.r}"][data-c="${pressedAt.c}"]` : pressedAt.ct !== undefined ? `[data-ct="${pressedAt.ct}"]` : `[data-f="${pressedAt.f}"]`;
       const write = () => {
         if (target && (tile.k === 'table' || tile.k === 'board' || wasOnly)) field(tileEls.get(id)!.querySelector<HTMLElement>(target));
-        else if (wasOnly && tile.k === 'text') editDoc(tile);
+        else if (wasOnly && tile.k === 'text') editDoc(tile, undefined, p);
       };
       // On the edge a second press may follow. A phone only opens its keyboard at once, so there the edge does not write.
       if (rimTap?.id !== id) write();
@@ -3787,7 +3893,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!tile || live || unstuck || testing || covering || cropping) return;
     if (far()) return show([tile]);
     if (tile.k === 'image' || tile.k === 'file' || tile.k === 'link' || readOnly) openTile(tile);
-    else if (tile.k === 'text') editDoc(tile);
+    else if (tile.k === 'text') editDoc(tile, undefined, e);
   });
   function dragCard(e: PointerEvent, el: HTMLElement) {
     const tile = own(el)!;
@@ -4676,7 +4782,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       : drawing ? penBar() : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
   }
   const SHORTCUTS: [string, [string, string][]][] = [
-    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
+    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ...(coarse ? [] : [['Go somewhere on the map', 'Press or drag it'] as [string, string]]), ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
     ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Or shake it loose', 'Drag it quickly from side to side'], ['Send it off', 'Throw it'], ['Delete it', 'Drag it down to Delete'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
     ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
     ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],
@@ -4739,7 +4845,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return dock();
     }
     if (d.z) {
-      if (d.z === 'fit') show(items);
+      if (d.z === 'map') {
+        mapOn = !mapOn;
+        try {
+          localStorage.setItem('undone_notes_map', mapOn ? 'on' : 'off');
+        } catch { /* Then only until the page closes. */ }
+        drawMap();
+        mapView();
+      } else if (d.z === 'fit') show(items);
       else zoomAt(W() / 2, H() / 2, d.z === 'in' ? 1.3 : 1 / 1.3);
       return;
     }
@@ -5522,6 +5635,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const sizes = new ResizeObserver(() => {
     root.classList.toggle('narrow', W() < 1080);
     root.classList.toggle('phone', W() < 600);
+    drawMap();
     showView();
   });
   sizes.observe(root);
@@ -5537,7 +5651,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const w = b.w * view.z;
     return overlaps({ x, y, w, h: b.h * view.z }, { x: 0, y: 50, w: W(), h: H() - 110 }) && (w > W() - 16 ? x < 40 && x + w > W() - 40 : x > -8 && x + w < W() + 8);
   });
-  const opening = () => { if (items.length && (!hadView || readOnly || !inSight())) show(items); };
+  const opening = () => { if (!sameView && items.length && (!hadView || readOnly || !inSight())) show(items); };
   opening();
   const wantedTile = get(options.goTo?.() ?? '');
   if (wantedTile) {
@@ -5574,6 +5688,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       cancelAnimationFrame(moving);
       stopCoast();
       clearTimeout(viewTimer);
+      if (W()) lastViews.set(options.noteId, { ...view, w: W() });
       clearTimeout(typingTimer);
       clearTimeout(toastTimer);
       URL.revokeObjectURL(pdf);

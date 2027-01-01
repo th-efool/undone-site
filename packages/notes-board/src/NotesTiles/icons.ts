@@ -65,6 +65,7 @@ const PATHS = {
   sound: '<path d="M11 5 6.500 9H3v6h3.500L11 19zM15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>',
   zoomIn: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.600-4.600M11 8v6M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.600-4.600M8 11h6"/>',
+  map: '<path d="m9 4-6 2.5v13L9 17l6 3 6-2.500v-13L15 7 9 4ZM9 4v13M15 7v13"/>',
   fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/><rect x="8" y="9" width="8" height="6" rx="1"/>',
   printer: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1"/>',
