@@ -24,6 +24,7 @@ export default defineConfig({
       '@undone/canvas/collab': path.resolve(__dirname, './packages/canvas/src/collab/index.ts'),
       '@undone/canvas': path.resolve(__dirname, './packages/canvas/src/index.ts'),
       '@undone/notes-board/canvas': path.resolve(__dirname, './packages/notes-board/src/canvas.ts'),
+      '@undone/notes-board/merge': path.resolve(__dirname, './packages/notes-board/src/merge.ts'),
       '@undone/notes-board/feel': path.resolve(__dirname, './packages/notes-board/src/feel.ts'),
       '@undone/notes-board/kanban': path.resolve(__dirname, './packages/notes-board/src/kanban.ts'),
       '@undone/notes-board/surfaces': path.resolve(__dirname, './packages/notes-board/src/surfaces.ts'),

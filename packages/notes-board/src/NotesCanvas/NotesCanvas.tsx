@@ -5,7 +5,7 @@ import { createStore, zOnTop } from '@undone/canvas/core';
 import { createCollabSession, type CollabSession, type CollabTransport, type PeerPresence } from '@undone/canvas/collab';
 import { CanvasView, type CanvasHandle } from '@undone/canvas/react';
 import { MAX_IMAGE_FILE_BYTES, type CanvasSceneData, type CanvasState } from '../types';
-import { applyIncomingScene, canvasDocToScene, sceneToCanvasDoc, toCompatElements } from './sceneBridge';
+import { applyIncomingScene, canvasDocToScene, patchOps, sceneToCanvasDoc, toCompatElements, type ScenePatch } from './sceneBridge';
 import { UNDONE_BLOCK_REGISTRY, undoneBlockRenderer } from './undoneBlocks';
 import { NotesTiles, type PageLink } from '../NotesTiles/NotesTiles';
 import { hasTiles, isTilePage } from '../NotesTiles/elements';
@@ -33,6 +33,8 @@ interface NotesCanvasProps {
     files: Record<string, unknown>;
     done: (applied: readonly unknown[]) => void;
   } | null;
+  /** What other people changed, one thing at a time. Asked for once nothing is held, and answered with the page after it. */
+  changes?: { patch: (shown: readonly unknown[]) => ScenePatch; done: (scene: CanvasSceneData) => void } | null;
 }
 
 function readDataUrl(file: File): Promise<string> {
@@ -53,6 +55,7 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
   page,
   collab,
   incoming,
+  changes,
 }) {
   const canvasRef = useRef<CanvasHandle>(null);
   const onSceneChangeRef = useRef(onSceneChange);
@@ -77,6 +80,14 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
     });
   }, [store]);
 
+  const held = useRef(false);
+  useEffect(() => {
+    const set = (event: PointerEvent) => { held.current = event.type === 'pointerdown'; };
+    const types = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+    types.forEach((type) => window.addEventListener(type, set, true));
+    return () => types.forEach((type) => window.removeEventListener(type, set, true));
+  }, []);
+
   useEffect(() => {
     if (!incoming) return;
     const merged = incoming.merge(toCompatElements(store.getDoc()));
@@ -84,6 +95,27 @@ export const NotesCanvas: React.FC<NotesCanvasProps> = function NotesCanvas({
     if (merged.length) setTiles(hasTiles(merged) && isTilePage(store.getDoc(), false));
     incoming.done(merged);
   }, [incoming, store]);
+
+  useEffect(() => {
+    if (!changes) return;
+    const run = () => {
+      const ops = patchOps(store.getDoc(), changes.patch(toCompatElements(store.getDoc())));
+      if (ops.length) store.apply(ops, { origin: 'remote' });
+      if (hasTiles(toCompatElements(store.getDoc()))) setTiles(isTilePage(store.getDoc(), false));
+      changes.done(canvasDocToScene(store.getDoc()));
+    };
+    if (!held.current) return run();
+    // Nothing moves under somebody's hand.
+    const later = () => { setTimeout(() => { if (!off) run(); }); };
+    let off = false;
+    window.addEventListener('pointerup', later, { once: true });
+    window.addEventListener('pointercancel', later, { once: true });
+    return () => {
+      off = true;
+      window.removeEventListener('pointerup', later);
+      window.removeEventListener('pointercancel', later);
+    };
+  }, [changes, store]);
 
   const handleAssetUpload = useCallback(async (file: File) => {
     if (file.size > MAX_IMAGE_FILE_BYTES) {

@@ -142,6 +142,30 @@ describe('a page of tiles', () => {
       expect(b().classList.contains('loose')).toBe(false);
     });
 
+    it('slides a joined note along the edge once it is chosen, and lets go when it is pulled away', () => {
+      const page = open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } }));
+      const b = page.container.querySelector('[data-id="b"]') as HTMLElement;
+      const drag = (x: number, y: number, dx: number, dy: number) => {
+        page.mouse('pointerdown', x, y, b);
+        for (const part of [0.1, 0.5, 1]) page.mouse('pointermove', x + dx * part, y + dy * part, window);
+        page.mouse('pointerup', x + dx, y + dy, window);
+      };
+      // The first press chooses it.
+      page.mouse('pointerdown', 450, 50, b);
+      page.mouse('pointerup', 450, 50, window);
+      drag(450, 50, 5, 40);
+      expect(page.spots()).toEqual([[0, 0], [300, 40]]);
+      drag(450, 90, 200, 300);
+      expect(page.spots()[0]).toEqual([0, 0]);
+      expect(page.spots()[1][0]).toBeGreaterThan(450);
+    });
+
+    it('opens nothing when a picture is pressed twice', () => {
+      const page = open(text('a', { k: 'image', f: 'none', ar: 1 }));
+      page.container.querySelector('[data-id="a"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(page.el('read').style.display).not.toBe('block');
+    });
+
     const world = (page: ReturnType<typeof open>) => page.el('world').style.transform;
 
     it('takes over when the browser scrolls to the caret, so nothing sits beside where it seems', () => {
@@ -267,6 +291,49 @@ describe('a page of tiles', () => {
       page.mouse('pointerup', 291, 150, window);
     });
 
+    it('selects what a box drawn on the page touches, and only moves the page with the right button', () => {
+      const page = open(text('a', { x: 100, y: 100 }), text('b', { x: 500, y: 100 }), text('c', { x: 100, y: 600 }));
+      const stage = page.container.querySelector('.ut-stage')!;
+      const chosen = () => [...page.container.querySelectorAll<HTMLElement>('.ut-tile.sel')].map((el) => el.dataset.id);
+      const world = () => (page.container.querySelector('.ut-world') as HTMLElement).style.transform;
+      const before = world();
+      page.mouse('pointerdown', 40, 60, stage);
+      page.mouse('pointermove', 300, 200, window);
+      page.mouse('pointermove', 700, 300, window);
+      page.mouse('pointerup', 700, 300, window);
+      expect([chosen(), world()]).toEqual([['a', 'b'], before]);
+      const right = (type: string, x: number, y: number, on: EventTarget) => on.dispatchEvent(Object.defineProperty(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, buttons: 2, clientX: x, clientY: y }), 'pointerId', { value: 1 }));
+      right('pointerdown', 40, 500, stage);
+      right('pointermove', 90, 540, window);
+      right('pointermove', 140, 560, window);
+      right('pointerup', 140, 560, window);
+      expect(world()).not.toBe(before);
+      expect(chosen()).toEqual(['a', 'b']);
+    });
+
+    it('has corners that make a note bigger and dots on its sides that begin an arrow', () => {
+      const page = open(text('a'), text('b', { x: 700, y: 400 }));
+      const a = page.container.querySelector('[data-id="a"]') as HTMLElement;
+      const pick = () => { page.press(150, 50); page.mouse('pointerdown', 150, 50, a); page.mouse('pointerup', 150, 50, window); };
+      pick();
+      const part = (name: string) => page.el('frame').querySelector(`[data-${name}]`) as HTMLElement;
+      expect([part('corner="br"').style.display, part('pull="r"').style.display]).toEqual(['block', 'block']);
+      page.mouse('pointerdown', 300, 100, part('corner="br"'));
+      page.mouse('pointermove', 400, 180, window);
+      page.mouse('pointerup', 400, 180, window);
+      expect([a.style.width, a.style.minHeight]).toEqual(['400px', '184px']);
+      pick();
+      page.mouse('pointerdown', 400, 50, part('pull="r"'));
+      page.mouse('pointermove', 500, 300, window);
+      page.mouse('pointerup', 500, 300, window);
+      expect(page.container.querySelectorAll('.ut-arrows [data-link]')).toHaveLength(1);
+      pick();
+      page.mouse('pointerdown', 400, 50, part('pull="r"'));
+      page.mouse('pointermove', 750, 450, window);
+      page.mouse('pointerup', 750, 450, window);
+      expect(page.container.querySelector('.ut-links:not(.ut-arrows) [data-link]')?.getAttribute('data-link')).toBe('a|b');
+    });
+
     it('widens a shorter note where it is stuck on, and not when the sides match', () => {
       const flares = (page: ReturnType<typeof open>) => [...page.container.querySelectorAll('.ut-fil path')].map((path) => path.getAttribute('fill'));
       expect(flares(open(text('a'), text('b', { p: { id: 'a', s: 'r', o: 0 } })))).toHaveLength(0);
@@ -334,7 +401,7 @@ describe('a page of tiles', () => {
       page.mouse('contextmenu', 100, 600);
       expect(page.menu()).toEqual(['Write here', 'Add', 'Paste', 'Tidy up', 'Select everything', 'Fit everything']);
       page.pick('Add');
-      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Draw']);
+      expect(page.menu()).toEqual(['Add', 'Tasks', 'Table', 'Board', 'Maths', 'Graph', 'Picture or file', 'Draw', 'Arrow', 'Area']);
       page.pick('Add');
       page.pick('Select everything');
       page.mouse('contextmenu', 100, 50, tile);
@@ -398,7 +465,10 @@ describe('a page of tiles', () => {
     render(<NotesCanvas noteId="p" initialScene={null} onSceneChange={onSceneChange} />);
     const paste = new Event('paste', { bubbles: true, cancelable: true });
     Object.assign(paste, { clipboardData: { files: [], items: [], types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? '- [ ] Read @tomorrow 4pm' : '') } });
-    document.body.dispatchEvent(paste);
+    // The last press was on something outside the page, such as the list of notes.
+    const aside = document.body.appendChild(document.createElement('button'));
+    aside.dispatchEvent(paste);
+    aside.remove();
     const saved = JSON.stringify(onSceneChange.mock.lastCall![0].doc);
     expect(saved).toMatch(/@\d+ \w{3} 4pm/);
     expect(saved).not.toContain('@tomorrow');

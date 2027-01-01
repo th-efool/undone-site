@@ -1,10 +1,12 @@
 /** What one thing on the page is, and how it is stored in the canvas document. Synced data is checked on the way in. */
 import type { BlockObject, CanvasObject, MediaObject } from '@undone/canvas/core';
 
+import { readLook, type Border, type Corner, type Shading } from './areas';
+import { readArrow, readLineLook, type Hold, type LineLook } from './arrows';
 import { goodLine } from './pen';
 import { readPlot, type Plot } from './plot';
 import { cellValue, footRow, KINDS as COLUMN_KINDS, type Head, type Rows } from './sheet';
-import { readLinks, type Link } from './links';
+import { readLinks, type Link, type Point } from './links';
 import type { Memory } from './study';
 import { clean, linesOf, toMarkdown } from './richtext';
 
@@ -19,10 +21,10 @@ export const HUE_NAMES = ['Red', 'Amber', 'Teal', 'Plum', 'Blue'];
 export const textOn = (hue: number, tone: number) => (tone === 0 || (hue === 3 && tone === 1) ? '#fff' : INK);
 
 export type Side = 'r' | 'l' | 'b' | 't';
-export type Kind = 'text' | 'image' | 'draw' | 'table' | 'board' | 'link' | 'file' | 'plot' | 'area';
+export type Kind = 'text' | 'image' | 'draw' | 'table' | 'board' | 'link' | 'file' | 'plot' | 'area' | 'arrow';
 export type Spot = [number, number, number, number];
 
-export interface Tile {
+export interface Tile extends LineLook {
   id: string;
   k: Kind;
   x: number;
@@ -70,8 +72,19 @@ export interface Tile {
   page?: number;
   /** Only its title shows, and everything joined to it waits behind it. */
   fold?: boolean;
-  /** How tall an area is. */
+  /** How tall an area is, or how tall a note is at least. */
   h?: number;
+  /** The corners of an area that is no plain rectangle, as parts of its width and height. */
+  pts?: Corner[];
+  /** How an area is filled and edged, when not softly and with a line. */
+  shade?: Shading;
+  edge?: Border;
+  sharp?: boolean;
+  /** A colour of its own, outside the usual ones. */
+  col?: string;
+  /** Both ends of an arrow, from its corner, and what holds them. */
+  ends?: [Point, Point];
+  on?: [Hold | null, Hold | null];
   /** Notes it relates to without being joined. */
   links?: Link[];
   /** What lessons know it by, kept as it came. */
@@ -82,7 +95,7 @@ const text = (value: unknown, max = 20_000) => (typeof value === 'string' ? valu
 const number = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
 const between = (value: unknown, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(value, fallback)));
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const KINDS: Kind[] = ['text', 'image', 'draw', 'table', 'board', 'link', 'file', 'plot', 'area'];
+const KINDS: Kind[] = ['text', 'image', 'draw', 'table', 'board', 'link', 'file', 'plot', 'area', 'arrow'];
 const part = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const spot = (one: unknown): one is Spot => Array.isArray(one) && one.length >= 4 && one.slice(0, 4).every(part);
 
@@ -122,6 +135,12 @@ export function readTile(object: CanvasObject): Tile | null {
     tile.h = between(raw.h, 80, 20_000, 300);
     tile.w = between(raw.w, 120, 20_000, 300);
     tile.p = null;
+    Object.assign(tile, readLook(raw));
+  }
+  if (k === 'arrow') {
+    const ends = readArrow(raw);
+    if (!ends) return null;
+    Object.assign(tile, ends, readLineLook(raw), { title: text(raw.title, 200), w: between(raw.w, 1, 1e6, 1), h: between(raw.h, 1, 1e6, 1), p: null });
   }
   if (k === 'plot') {
     const kept = (raw.plot ?? {}) as Partial<Plot>;
@@ -139,6 +158,7 @@ export function readTile(object: CanvasObject): Tile | null {
   const links = readLinks(raw.links, object.id);
   if (links) tile.links = links;
   if (k === 'text') tile.html = clean(text(raw.html, 400_000));
+  if (k === 'text' && typeof raw.h === 'number') tile.h = between(raw.h, 40, 4000, 64);
   if (k === 'table') {
     const rows = list(raw.rows).map((row) => list(row).map((cell) => text(cell)));
     const width = Math.max(1, ...rows.map((row) => row.length));
@@ -189,12 +209,12 @@ export function readTile(object: CanvasObject): Tile | null {
 
 const plotName = (tile: Tile) => `y = ${tile.plot!.f.replace(/^\s*(y|f\s*\(x\))\s*=\s*/i, '')}`;
 export const tileTitle = (tile: Tile): string =>
-  (tile.k === 'text' ? linesOf(tile.html ?? '')[0] : tile.k === 'plot' ? plotName(tile) : tile.k === 'table' || tile.k === 'board' || tile.k === 'area' ? tile.title : tile.cap || tile.name) || '';
+  (tile.k === 'text' ? linesOf(tile.html ?? '')[0] : tile.k === 'plot' ? plotName(tile) : tile.k === 'table' || tile.k === 'board' || tile.k === 'area' || tile.k === 'arrow' ? tile.title : tile.cap || tile.name) || '';
 
 /** Every word of it, for finding and for study. */
 export function tileWords(tile: Tile): string {
   if (tile.k === 'text') return linesOf(tile.html ?? '').join('\n');
-  if (tile.k === 'plot' || tile.k === 'area') return tileTitle(tile);
+  if (tile.k === 'plot' || tile.k === 'area' || tile.k === 'arrow') return tileTitle(tile);
   if (tile.k === 'table') return [tile.title, ...tile.rows!.map((row, y) => row.map((_, x) => cellValue(tile.rows!, y, x)).join('\t'))].join('\n');
   if (tile.k === 'board') return [tile.title, ...tile.cols!.flatMap((col) => [col.n, ...col.cards])].join('\n');
   return [tile.cap, tile.page && `Page ${tile.page}`, tile.host, tile.name].filter(Boolean).join('\n');
@@ -219,8 +239,10 @@ export function tileMarkdown(tile: Tile): string {
       return `[${tile.cap || tile.url}](${tile.url})`;
     case 'plot':
       return `$${plotName(tile)}$`;
-    case 'area':
+    case 'arrow':
       return '';
+    case 'area':
+      return tile.title ? `# ${tile.title}` : '';
     default:
       return tile.cap ? `*${tile.k === 'file' ? 'File' : 'Picture'}: ${tile.cap}*` : '';
   }
@@ -266,5 +288,7 @@ export function flatten(object: CanvasObject): FlatTile | null {
     }
     return [...out, row];
   });
+  // An area lets what is behind it through.
+  if (tile.k === 'area') return { fill: `${tile.col ?? HUES[tile.hue][tile.tone]}55`, color: INK, lines: lines.slice(0, 1), fontSize };
   return { fill: HUES[tile.hue][tile.tone], color: textOn(tile.hue, tile.tone), lines: lines.slice(0, room), fontSize };
 }

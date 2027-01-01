@@ -64,6 +64,7 @@ function guess(tile: Tile): { w: number; h: number } {
     case 'board':
       return { w: Math.max(1, tile.cols!.length) * 226 + 20, h: 110 + Math.max(0, ...tile.cols!.map((col) => col.cards.reduce((sum, card) => sum + 22 + lines(card.split('\n', 1)[0]!, 180) * 22, 0))) };
     case 'area':
+    case 'arrow':
       return { w: tile.w, h: tile.h ?? 300 };
     case 'image':
     case 'draw':
@@ -159,6 +160,7 @@ export class Page {
       ...(tile.k === 'table' ? { title: tile.title, rows: tile.rows, ...(tile.heads && { columns: tile.heads.map(({ kind, foot }) => ({ kind, total: foot })) }), ...(tile.chart && { chart: true }) }
         : tile.k === 'board' ? { title: tile.title, lists: tile.cols!.map(({ n, cards, hue, max }) => ({ name: n, cards, ...(hue !== undefined && { color: COLORS[hue] }), ...(max && { limit: max }) })) }
           : tile.k === 'area' ? { title: tile.title }
+            : tile.k === 'arrow' ? { ...(tile.title && { title: tile.title }), ...(tile.on?.[0] && { from: tile.on[0].id }), ...(tile.on?.[1] && { to: tile.on[1].id }) }
             : tile.k === 'plot' ? { formula: tile.plot!.f }
               : tile.k === 'link' ? { url: tile.url, caption: tile.cap }
                 : tile.k === 'text' ? { markdown: tileMarkdown(tile) }
@@ -240,6 +242,7 @@ export class Page {
         tile.cap ||= tile.host;
         return;
       case 'area':
+      case 'arrow':
         only('title');
         if (content.title !== undefined) tile.title = content.title;
         return;
@@ -320,7 +323,7 @@ export class Page {
 
   join(id: string, to: string, side: Side) {
     const [tile, other] = [this.get(id), this.get(to)];
-    if (tile.k === 'area' || other.k === 'area') throw new NotesError('Areas stand behind other tiles and are never joined to them.');
+    if ([tile.k, other.k].some((k) => k === 'area' || k === 'arrow')) throw new NotesError('Areas and arrows are never joined to other tiles.');
     for (let up: Tile | undefined = other; up; up = this.parent(up)) if (up === tile) throw new NotesError(`"${to}" already hangs on "${id}", so it can't be joined the other way round.`);
     this.change(tile);
     tile.p = { id: to, s: side, o: 0 };
@@ -376,7 +379,7 @@ export class Page {
 
   /** The first free place, right of what is there and then below it. */
   private free(w: number, h: number, without: ReadonlySet<string> = new Set()): { x: number; y: number } {
-    const boxes = [...this.boxes].filter(([id]) => !without.has(id) && this.tiles.get(id)?.k !== 'area').map(([, box]) => box);
+    const boxes = [...this.boxes].filter(([id]) => !without.has(id) && !['area', 'arrow'].includes(this.tiles.get(id)?.k ?? '')).map(([, box]) => box);
     if (!boxes.length) return { x: 0, y: 0 };
     const all = around(boxes);
     const wide = Math.max(1400, all.w);
@@ -391,14 +394,14 @@ export class Page {
   }
 
   private resize(tile: Tile) {
-    if (tile.k !== 'area') Object.assign(this.boxes.get(tile.id)!, guess(tile));
+    if (tile.k !== 'area' && tile.k !== 'arrow') Object.assign(this.boxes.get(tile.id)!, guess(tile));
     this.settle();
   }
 
   /** Puts what is joined against what it is joined to, the way the app does, and moves whole shapes out of each other's way. */
   private settle() {
     const done: { top: Tile; box: Box }[] = [];
-    const tops = [...this.tiles.values()].filter((tile) => !this.parent(tile) && tile.k !== 'area').sort((a, b) => this.boxes.get(a.id)!.y - this.boxes.get(b.id)!.y);
+    const tops = [...this.tiles.values()].filter((tile) => !this.parent(tile) && tile.k !== 'area' && tile.k !== 'arrow').sort((a, b) => this.boxes.get(a.id)!.y - this.boxes.get(b.id)!.y);
     for (const top of tops) {
       const placed = [this.boxes.get(top.id)!];
       const queue = [top];
@@ -436,7 +439,7 @@ export class Page {
 
   /** Whole shapes side by side, in the order they are read. */
   tidy() {
-    const shapes = this.list().filter((tile) => !this.parent(tile) && tile.k !== 'area').map((top) => { const tiles = this.shapeBelow(top); return { tiles, b: around(tiles.map((one) => this.boxes.get(one.id)!)) }; });
+    const shapes = this.list().filter((tile) => !this.parent(tile) && tile.k !== 'area' && tile.k !== 'arrow').map((top) => { const tiles = this.shapeBelow(top); return { tiles, b: around(tiles.map((one) => this.boxes.get(one.id)!)) }; });
     if (!shapes.length) return;
     const wide = Math.max(1100, ...shapes.map(({ b }) => b.w), Math.sqrt(shapes.reduce((sum, { b }) => sum + (b.w + GAP) * (b.h + GAP), 0) * 1.7));
     const placed: Box[] = [];
@@ -495,7 +498,7 @@ export class Page {
     grow(sides[0], b.w, b.h / 2, 1);
     grow(sides[1], 0, b.h / 2, -1);
     // What has nothing to do with it goes below.
-    const rest = this.list().filter((tile) => !this.parent(tile) && tile.k !== 'area' && !seen.has(tile.id));
+    const rest = this.list().filter((tile) => !this.parent(tile) && tile.k !== 'area' && tile.k !== 'arrow' && !seen.has(tile.id));
     const all = around([...seen].map(box));
     let x = all.x;
     for (const tile of rest) { const size = box(tile.id); put(tile.id, x, all.y + all.h + 2 * GAP); x += size.w + GAP; }

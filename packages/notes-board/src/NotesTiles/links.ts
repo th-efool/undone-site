@@ -1,12 +1,11 @@
 /** Lines between notes that relate without being joined. Pure geometry, no DOM. */
+import { readLineLook, type LineLook } from './arrows';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
-export interface Link {
+export interface Link extends LineLook {
   to: string;
   label?: string;
-  /** Arrows: none, at the far end, or at both. */
-  dir?: 0 | 1 | 2;
 }
 
 export type Point = [number, number];
@@ -60,10 +59,10 @@ export const readLinks = (value: unknown, own: string): Link[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const seen = new Set<string>();
   const links = value.flatMap((raw): Link[] => {
-    const { to, label, dir } = (raw ?? {}) as Record<string, unknown>;
+    const { to, label } = (raw ?? {}) as Record<string, unknown>;
     if (typeof to !== 'string' || !to || to === own || seen.has(to)) return [];
     seen.add(to);
-    return [{ to, ...(typeof label === 'string' && label.trim() && { label: label.slice(0, 80) }), ...((dir === 1 || dir === 2) && { dir }) }];
+    return [{ to, ...(typeof label === 'string' && label.trim() && { label: label.slice(0, 80) }), ...readLineLook(raw as Record<string, unknown>) }];
   }).slice(0, 200);
   return links.length ? links : undefined;
 };

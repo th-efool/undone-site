@@ -33,6 +33,11 @@
       "import": "./dist/surfaces.js",
       "default": "./dist/surfaces.js"
     },
+    "./merge": {
+      "types": "./dist/merge.d.ts",
+      "import": "./dist/merge.js",
+      "default": "./dist/merge.js"
+    },
     "./index.css": "./dist/index.css"
   },
   "scripts": {

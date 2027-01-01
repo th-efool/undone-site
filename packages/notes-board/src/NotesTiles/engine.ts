@@ -5,13 +5,18 @@
 import type { CanvasObject, CanvasStore, Op } from '@undone/canvas/core';
 import { download, groupsToMarkdown, inkSvg, mathHtml, printPage, toHtml, toPicture, withMaths, type Box } from './exporting';
 import { icon, type IconName } from './icons';
-import { arrowAt, curveBetween, through, type Link } from './links';
+import { areaBox, cornersOf, holds, outline } from './areas';
+import { areaColour, mountAreas } from './areaTool';
+import { drawn, mountArrows, type Picked } from './arrowTool';
+import { shapeOf } from './arrows';
+import { curveBetween, type Link } from './links';
 import { sumBefore } from './maths';
 import { cardMore, cardTitle, withTitle, writeCard, type CardMore } from './cards';
 import { findSource, readDoi } from './cite';
 import { colourCode } from './code';
 import { drawLine, MARKER_COLOURS, movePath, PEN_COLOURS, PEN_NAMES, straighten, toPath, touches, writeLine, type Pen, type Point } from './pen';
 import { chartSvg, plotSvg, readPlot } from './plot';
+import { mergeHtml } from '../merge';
 import { clean, escapeHtml as esc, foldLines, fromMarkdown, PAGE_LINK, inline, isTitle, linesOf, markedLines, toDom } from './richtext';
 import { cellValue, FOOT, footValue, isNumber, readTable, sortRows, toCsv, type Head } from './sheet';
 import { coast, hang, pace, play, shaken, sparks, SPRING, still } from '../feel';
@@ -34,6 +39,8 @@ import {
 import { dueIn, lengthLabel, nextDay, readTask, stamp, stampAll } from './when';
 
 /** A task on the page that has a day, for the app's own task list. */
+/** Somebody else who has this page open. */
+export interface PagePerson { id: string; name: string; color: string; at: string | null; writing: boolean }
 export interface PageTask { title: string; year: number; month: number; day: number; time: string | null; minutes: number | null; repeat?: string; done: boolean }
 /** Another page that Find may look in. */
 export interface OtherPage {
@@ -82,6 +89,7 @@ export interface TilesOptions {
   address?: (tile?: string) => string;
   /** Letting other people read this page. `on` when somebody already can. */
   share?: () => { on: boolean; open: () => void } | null;
+  onWhere?: (tile: string | null, writing: boolean) => void;
   /** The note a link pointed at, once. */
   goTo?: () => string | null;
   /** A place in the app's own bar for Find, Export and the rest. Without one they float on the page. */
@@ -90,13 +98,15 @@ export interface TilesOptions {
   onOpenNotebookStyle?: () => void;
   defaultPage?: { background?: string; gridStyle?: GridStyleId; gridSize?: number };
 }
-export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean | string>) => void; refreshTools: () => void }
+export interface TilesHandle { destroy: () => void; setTasksDone: (done: ReadonlyMap<string, boolean | string>) => void; refreshTools: () => void; setPeople: (people: readonly PagePerson[]) => void }
 
 type Live = HTMLElement;
 interface MenuItem { icon?: IconName; label: string; hint?: string; danger?: boolean; words?: string; swatch?: number; more?: () => Menu; run: () => void }
 type Menu = (MenuItem | '-')[];
 
 const MAX_BYTES = 5 * 1024 * 1024 - 1024;
+/** There, Ctrl and a click is the right button. */
+const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `t${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
 const overlaps = (a: Box, b: Box, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 const OPPOSITE: Record<Side, Side> = { r: 'l', l: 'r', t: 'b', b: 't' };
@@ -119,15 +129,15 @@ function cardFace(card: string): string {
 }
 
 const PAGE = `
-<div class="ut-stage" data-el="stage"><svg class="ut-grid" data-el="grid" aria-hidden="true"></svg><div class="ut-world" data-el="world"><svg class="ut-links" data-el="links" width="1" height="1"></svg><div class="ut-from" data-el="from"></div></div></div><svg class="ut-inkl" data-el="ink"></svg>
+<div class="ut-stage" data-el="stage"><svg class="ut-grid" data-el="grid" aria-hidden="true"></svg><div class="ut-world" data-el="world"><div class="ut-areas" data-el="areas"></div><svg class="ut-links" data-el="links" width="1" height="1"></svg><svg class="ut-links ut-arrows" data-el="arrows" width="1" height="1"></svg><div class="ut-from" data-el="from"></div></div></div><svg class="ut-inkl" data-el="ink"></svg>
 <div class="ut-hello" data-el="hello"><b>Paste, type or drop anything</b></div>
 <div class="ut-pill ut-tools" data-el="tools"></div>
 <div class="ut-pill ut-dock" data-el="dock"></div>
 <div class="ut-bin" data-el="bin" aria-hidden="true">${icon('bin', 20)}<b>Delete</b></div>
 <div class="ut-pill ut-zoom" data-el="zoom"><button data-z="out" aria-label="Zoom out" title="Zoom out">${icon('zoomOut', 17)}</button><button data-z="in" aria-label="Zoom in" title="Zoom in">${icon('zoomIn', 17)}</button><button data-z="fit" aria-label="Fit everything on the screen" title="Fit everything">${icon('fit', 17)}</button><button class="ut-mapb" data-z="map" data-el="mapb" aria-label="Map of the page" title="Map of the page">${icon('map', 17)}</button></div>
 <div class="ut-map" data-el="map" role="img" aria-label="Map of the page" title="Drag the frame to move, or press to go there"><svg aria-hidden="true"><g data-el="mapin"></g><rect class="here" data-el="maphere" rx="6" vector-effect="non-scaling-stroke"/></svg></div>
-<div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
-<div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><button class="ut-dotl" data-el="dot" aria-label="Drag to another note to link them" title="Drag to link"></button><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
+<div class="ut-corners" data-el="corners"></div><div class="ut-corners ut-ends" data-el="ends"><button class="ut-corner" data-end="0" aria-label="Where it starts" title="Drag to move this end"></button><button class="ut-corner" data-end="1" aria-label="Where it points" title="Drag to move this end"></button></div><div class="ut-pill ut-bar" data-el="bar"></div><div class="ut-pill ut-fmt" data-el="fmt" role="toolbar" aria-label="Text style"></div>
+<div class="ut-seam" data-el="seam"><button data-el="cut" aria-label="Separate these two" title="Separate">${icon('cut', 15)}</button><button data-el="slip" aria-label="Add a note between these two" title="Add between">${icon('plus', 15)}</button></div><button class="ut-grip" data-el="gripc" aria-label="This column" title="Drag to move, press for more"></button><button class="ut-grip row" data-el="gripr" aria-label="This row" title="Drag to move, press for more"></button><div class="ut-ghost" data-el="add"><i>${icon('plus', 15)}</i></div><div class="ut-edge" data-el="edge"></div><div class="ut-pack" data-el="pack"></div><div class="ut-size" data-el="size"></div><div class="ut-size" data-el="sizel"></div><div class="ut-frame" data-el="frame">${['tl', 'tr', 'bl', 'br'].map((one) => `<button data-corner="${one}" tabindex="-1" aria-label="Drag to resize" title="Drag to resize"></button>`).join('')}${['t', 'r', 'b', 'l'].map((one) => `<button data-pull="${one}" tabindex="-1" aria-label="Drag to draw an arrow, press for a note it points to" title="Drag to draw an arrow"></button>`).join('')}</div><button class="ut-snip" data-el="snip" aria-label="Remove this link" title="Remove this link">${icon('cut', 15)}</button><div class="ut-pill ut-bar" data-el="lbar" role="toolbar" aria-label="Link"></div><button class="ut-pill ut-lost" data-el="lost">Back to your notes</button><div class="ut-fly ut-card" data-el="fly"></div>
 <div class="ut-over ut-find" data-el="find"><button class="ut-x" aria-label="Close">${icon('close')}</button><input class="ut-q" data-el="q" aria-label="Find anything" autocomplete="off"><div class="ut-find2" data-el="more"></div><div class="ut-fm" data-el="fm"></div><div class="ut-res" data-el="res"></div></div>
 <div class="ut-over ut-read" data-el="read"><button class="ut-x" aria-label="Close">${icon('close')}</button><div class="ut-page" data-el="page"></div></div>
 <div class="ut-over ut-sheet" data-el="sheet"><section data-el="paper" role="dialog" aria-label="Card"></section></div>
@@ -272,6 +282,40 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     commit();
   }
+  const areas = mountAreas({
+    root, layer: at.areas, handles: at.corners, ink: at.ink, bar: at.bar, pop: at.stylePop, readOnly,
+    coarse: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+    listen, size: () => [W(), H()], zoom: () => view.z, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), local,
+    follow: (e, move, end) => follow(e, move, end), onEsc: (run) => { undoDrag = run; }, pushEdge: (b, moved) => pushEdge(b, moved),
+    items: () => items, group: (tile) => group(tile), boxOf: (tile) => boxOf(tile)!,
+    arrowsIn: (corners) => arrows.inside((point) => holds(corners, point)).filter((i) => !i.lock), arrow: (id) => arrows.find(id),
+    clear: () => { stopTyping(); selected.clear(); pickedLink = null; },
+    render: () => render(), layout: () => layout(), commit: (step) => commit(step), undo: () => undo(),
+    pickNotes: (list) => { selected = new Set(list.map((i) => i.id)); render(); },
+    copyNotes: (list, x, y) => duplicate(list, [x, y]), dropNotes: (list) => remove(list.map((i) => i.id)),
+    closeMenu: () => closeMenu(), openMenu: (menu, where) => openMenu(menu, where), toast: (words_, back) => toast(words_, back), tell: (key, words_) => hintOnce(key, words_),
+    dock: () => dock(), show: (area) => bringIn(area), id: uid, clock: () => clock(),
+  });
+  const arrows = mountArrows({
+    root, layer: at.arrows as unknown as SVGElement, handles: at.ends, ink: at.ink, pop: at.stylePop, readOnly,
+    listen, zoom: () => view.z, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), local,
+    follow: (e, move, end) => follow(e, move, end), onEsc: (run) => { undoDrag = run; }, pushEdge: (b, moved) => pushEdge(b, moved),
+    boxOf: (id) => boxes.get(id), noteAt: (x, y) => items.findLast((i) => overlaps({ x, y, w: 0, h: 0 }, boxes.get(i.id)!)),
+    joined: (a, b) => group(get(a)!).includes(get(b)!),
+    link: (from, to, look) => {
+      const [a, b] = [get(from)!, get(to)!];
+      const old = linkOf(`${to}|${from}`) ?? linkOf(`${from}|${to}`);
+      if (old) Object.assign(old.link, look);
+      else a.links = [...(a.links ?? []), { to: b.id, ...look }];
+      pickedLink = old ? `${old.from.id}|${old.to.id}` : `${from}|${to}`;
+      commit();
+    },
+    picked: () => pickedLink, pick: (key) => { pickedLink = key; },
+    clear: () => { stopTyping(); selected.clear(); areas.choose(null); pickedLink = null; },
+    render: () => render(), commit: (step) => commit(step), dock: () => dock(), toast: (words_, back) => toast(words_, back), tell: (key, words_) => hintOnce(key, words_), id: uid, clock: () => clock(),
+  });
+  /** What is on the page beside notes. */
+  const beyond = () => [...areas.list(), ...arrows.list()];
   const settings: Settings = readSettings();
   /** Answers and gaps are covered, on the page itself. */
   let testing = false;
@@ -288,6 +332,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let penSeen = false;
   /** The picture that is being cut to size. */
   let cropping: string | null = null;
+  /** The joined note that was chosen with a press: dragging moves it, not the shape it is part of. */
+  let chosen: string | null = null;
+  let slidAt = 0;
+  /** Areas that were taken in with a box around everything, for as long as these notes are selected. */
+  let taken: { ids: string[]; of: string } | null = null;
+  const pickedNow = () => [...selected].sort().join();
+  const alongAreas = (): Tile[] => (taken && taken.of === pickedNow() ? taken.ids.flatMap((id) => areas.find(id) ?? arrows.find(id) ?? []) : []);
+  /** A finger adds to what is selected, until it says it is done. */
+  let several = false;
   /** The joined note that came unstuck and can be dragged away. */
   let unstuck: string | null = null;
   let mathsAt: { span: HTMLElement; doc: HTMLElement; update: () => void } | null = null;
@@ -322,30 +375,48 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   };
 
   const written = (tile: Tile): CanvasObject =>
-    writeTile(tile, boxes.get(tile.id) ?? { w: tile.w, h: 100 }, tile.f ? store.getDoc().assets[tile.f]?.mime : undefined);
+    writeTile(tile, boxes.get(tile.id) ?? { w: tile.w, h: tile.h ?? 100 }, tile.f ? store.getDoc().assets[tile.f]?.mime : undefined);
 
   function load() {
     const typing = live ? own(live) : undefined;
-    items = Object.values(store.getDoc().objects).flatMap((object) => readTile(object) ?? []);
+    const all = Object.values(store.getDoc().objects).flatMap((object) => readTile(object) ?? []);
+    if (typing?.k === 'text' && live && isDoc(live)) {
+      const was = saved.get(typing.id);
+      const base = was && readTile(JSON.parse(was) as CanvasObject)?.html;
+      const theirs = all.find((i) => i.id === typing.id)?.html;
+      if (base !== undefined && theirs !== undefined && theirs !== base) {
+        forks.push({ base: base as string, theirs });
+        saved.set(typing.id, JSON.stringify(store.getDoc().objects[typing.id]));
+      }
+    }
+    areas.load(all.filter((i) => i.k === 'area'));
+    arrows.load(all.filter((i) => i.k === 'arrow'));
+    items = all.filter((i) => i.k !== 'area' && i.k !== 'arrow');
     if (typing) items = [...items.filter((i) => i.id !== typing.id), typing];
     items.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
     selected = new Set([...selected].filter(get));
     applyPageSurface();
     render();
+    const typed_ = typing && saved.get(typing.id);
     saved.clear();
-    for (const tile of items) if (tile !== typing) saved.set(tile.id, JSON.stringify(written(tile)));
+    if (typing && typed_) saved.set(typing.id, typed_);
+    for (const tile of [...items, ...beyond()]) if (tile !== typing) saved.set(tile.id, JSON.stringify(written(tile)));
+    homes = areas.homes();
   }
 
+  /** Which notes stood in which area when the page was last saved. */
+  let homes: ReturnType<typeof areas.homes> = [];
   /** One step to undo. `skip` is for what the page finds out by itself. */
   function commit(history: 'push' | 'merge' | 'skip' = 'push') {
     render();
     if (readOnly) return;
+    arrows.settle();
     const ops: Op[] = [];
     const left = new Set(saved.keys());
-    for (const tile of items) {
+    for (const tile of [...items, ...beyond()]) {
       left.delete(tile.id);
       if (tile.k === 'text' && !tileWords(tile).trim() && live && own(live) === tile) continue; // Nothing written yet.
-      const object = written(tile);
+      const object = written(forks.length && live && own(live) === tile ? { ...tile, html: withTheirs(tile.html ?? '') } : tile);
       const text = JSON.stringify(object);
       if (saved.get(tile.id) === text) continue;
       saved.set(tile.id, text);
@@ -365,6 +436,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         applying = false;
       }
     }
+    homes = areas.homes();
     if (waiting && !live) {
       const ticks = waiting;
       waiting = null;
@@ -372,6 +444,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     tellTasks();
     void readPictures();
+  }
+  function pickAll() {
+    areas.choose(null);
+    selected = new Set(items.map((i) => i.id));
+    taken = { ids: beyond().map((i) => i.id), of: pickedNow() };
+    render();
   }
   const undo = () => flow(() => store.undo());
   const redo = () => flow(() => store.redo());
@@ -382,8 +460,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (still() || document.hidden) return run();
     const was = new Map(how.from ?? [...boxes].map(([id, b]) => [id, { ...b }]));
     const had = new Map(tileEls);
+    const stood = areas.spots();
     const result = run();
     const time = how.time ?? 300;
+    areas.slide(stood, time);
     for (const [id, el] of tileEls) {
       const [a, b] = [was.get(id), boxes.get(id)];
       if (!b || el.contains(live)) continue;
@@ -619,8 +699,43 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     el.style.setProperty('--deep', HUES[tile.hue][0]);
   }
 
+  /* ---------- other people on the page ---------- */
+  let company: readonly PagePerson[] = [];
+  let whereTold = '';
+  /** A ring in somebody's colour around the note they are at, with their name on it. */
+  function drawPeople() {
+    at.world.querySelectorAll('.ut-peer').forEach((el) => el.remove());
+    const by = new Map<string, PagePerson[]>();
+    for (const one of company) if (one.at && boxes.has(one.at)) by.set(one.at, [...(by.get(one.at) ?? []), one]);
+    for (const [id, here] of by) {
+      const b = boxes.get(id)!;
+      const el = document.createElement('div');
+      el.className = 'ut-peer';
+      el.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--peer:${here[0].color}`;
+      el.style.borderRadius = tileEls.get(id)!.style.borderRadius;
+      el.innerHTML = `<span>${here.map((one) => `<b style="background:${esc(one.color)}">${esc(one.name)}${one.writing ? '<i></i>' : ''}</b>`).join('')}</span>`;
+      at.world.append(el);
+    }
+  }
+  function tellWhere() {
+    const at_ = live ? own(live)?.id ?? null : only()?.id ?? null;
+    const now = `${at_}|${Boolean(live)}`;
+    if (now === whereTold) return;
+    whereTold = now;
+    options.onWhere?.(at_, Boolean(live));
+  }
+  /* Somebody changed the note I am writing in. What I see stays mine until I stop; what is saved has both. */
+  let forks: { base: string; theirs: string }[] = [];
+  const withTheirs = (html: string) => forks.reduce((mine_, { base, theirs }) => mergeHtml(base, mine_, theirs), html);
+  /** Long ones that show all of themselves, until the page closes. */
+  const unfolded = new Set<string>();
+  function unfold(tile: Tile) {
+    if (!unfolded.delete(tile.id)) unfolded.add(tile.id);
+    flow(() => { render(); makeRoom(tile); if (!readOnly) commit(); });
+  }
   function render() {
     if (unstuck && (live || only()?.id !== unstuck)) unstuck = null;
+    if (chosen && only()?.id !== chosen) chosen = null;
     const here = new Set<string>();
     for (const tile of items) {
       here.add(tile.id);
@@ -631,17 +746,19 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         tileEls.set(tile.id, el);
         at.world.append(el);
       }
-      el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}${unstuck === tile.id ? ' loose' : ''}`;
+      el.className = `ut-tile k-${tile.k}${selected.has(tile.id) ? ' sel' : ''}${unstuck === tile.id ? ' loose' : ''}${unfolded.has(tile.id) ? ' all' : ''}`;
       paint(el, tile);
+      el.style.minHeight = tile.k === 'text' && tile.h && !tile.fold ? `${tile.h}px` : '';
       el.style.width = tile.k === 'table' || tile.k === 'board' ? 'max-content' : `${tile.w}px`;
-      const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.heads, tile.only, tile.chart, tile.plot, tile.cols, tile.ink, tile.w, tile.f, tile.cover, testing, captionFor === tile.id, Boolean(picture(tile))]);
+      const key = JSON.stringify([tile.html, tile.cap, tile.title, tile.rows, tile.heads, tile.only, tile.chart, tile.plot, tile.cols, tile.ink, tile.w, tile.f, tile.cover, testing, captionFor === tile.id, Boolean(picture(tile)), unfolded.has(tile.id)]);
       if (drawnAs.get(tile.id) !== key && !(live && el.contains(live))) {
         drawnAs.set(tile.id, key);
         fitted.delete(tile.id);
         el.innerHTML = `${body(tile)}<div class="ut-poster"></div>`;
         if (tile.k === 'text' && (tile.html!.match(/<div><code>/g)?.length ?? 0) > 1) el.insertAdjacentHTML('beforeend', `<button class="ut-copy" data-act="copyCode" aria-label="Copy the code" title="Copy the code">${icon('copy', 15)}</button>`);
         const long = el.querySelector('.ut-doc,.ut-tw');
-        if (long && long.scrollHeight > long.clientHeight + 4) long.insertAdjacentHTML('afterend', '<button class="ut-more" data-act="open">Read it all</button>');
+        if (long && unfolded.has(tile.id)) long.insertAdjacentHTML('afterend', '<button class="ut-more less" data-act="fold">Show less</button>');
+        else if (long && long.scrollHeight > long.clientHeight + 4) long.insertAdjacentHTML('afterend', '<button class="ut-more" data-act="fold">Read it all</button>');
       }
     }
     for (const [id, el] of tileEls) {
@@ -651,8 +768,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       selected.delete(id);
     }
     at.stage.classList.toggle('testing', testing);
-    at.hello.style.display = items.length || readOnly ? 'none' : 'flex';
-    at.zoom.style.display = items.length ? 'flex' : 'none';
+    if (selected.size || live) areas.drop();
+    areas.draw();
+    const count = items.length + beyond().length;
+    at.hello.style.display = count || readOnly || areas.framing() || arrows.drawing() ? 'none' : 'flex';
+    at.zoom.style.display = count ? 'flex' : 'none';
     const one = only();
     const kin = one && !live ? related(one) : [];
     at.world.classList.toggle('linked', kin.length > 0);
@@ -782,6 +902,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     drawMap();
     mapView();
     drawPointing();
+    drawPeople();
   }
 
   /** When something grows, whatever it would cover moves away: down, or whichever of these sides is nearest. */
@@ -834,6 +955,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     return [Math.round(x / 8) * 8, Math.round(y / 8) * 8];
   }
 
+  /** As close to this place as there is room, whichever way that is. */
+  function nearSpot(x: number, y: number, w: number, h: number): [number, number] {
+    const taken = [...boxes.values()];
+    const free = (a: number, b: number) => !taken.some((box) => overlaps({ x: a, y: b, w, h }, box, 12));
+    for (let far_ = 0; far_ < 4000; far_ += 24) for (let n = 0; n < (far_ ? 24 : 1); n += 1) {
+      const turn = (n * Math.PI) / 12;
+      const [a, b] = [x + Math.cos(turn) * far_, y + Math.sin(turn) * far_];
+      if (free(a, b)) return [Math.round(a), Math.round(b)];
+    }
+    return freeSpot(x, y, w, h);
+  }
+
   /** Zoomed out, the first line grows until it fills its tile. */
   function fitPosters() {
     for (const tile of items) {
@@ -875,22 +1008,27 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const toScreen = (x: number, y: number): [number, number] => [x * view.z + view.x, y * view.z + view.y];
   const toWorld = (x: number, y: number): [number, number] => [(x - view.x) / view.z, (y - view.y) / view.z];
   const far = () => view.z < 0.5;
+  /** So small on the screen that handles would cover it. */
+  const tiny = (b: Box) => Math.min(b.w, b.h) * view.z < 30;
   /** How far a shorter note spreads along the longer one it is stuck to. */
   const FLARE = 34;
   function showView() {
     hint(null);
     at.world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+    at.world.style.setProperty('--z', String(view.z));
     drawGrid();
     if (far()) fitPosters();
     at.world.classList.toggle('far', far());
     at.lost.style.display = lost() && W() ? 'flex' : 'none';
     at.snip.style.display = 'none';
     mapView();
+    areas.view();
+    arrows.view();
     bar();
     linkBar();
   }
   /** Nothing of the page is on the screen. */
-  const lost = () => items.length > 0 && !items.some((i) => { const b = boxes.get(i.id); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
+  const lost = () => items.length + beyond().length > 0 && ![...items, ...beyond()].some((i) => { const b = boxOf(i); if (!b) return true; const [x, y] = toScreen(b.x, b.y); return overlaps({ x, y, w: b.w * view.z, h: b.h * view.z }, { x: 0, y: 0, w: W(), h: H() }); });
 
   /* ---------- the small map: everything, and the part on the screen ---------- */
   let mapOn = true;
@@ -899,16 +1037,17 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   } catch { /* It just shows. */ }
   let mapBox: Box = { x: 0, y: 0, w: 1, h: 1 };
   function drawMap() {
-    const shown = mapOn && items.length > 1 && W() >= 820;
+    const count = items.length + areas.list().length;
+    const shown = mapOn && count > 1 && W() >= 820;
     at.map.style.display = shown ? 'block' : 'none';
     at.mapb.setAttribute('aria-pressed', String(mapOn));
-    at.mapb.style.display = items.length > 1 ? '' : 'none';
+    at.mapb.style.display = count > 1 ? '' : 'none';
     if (!shown) return;
     // A long note unfolds while it is written in. The map keeps its scale meanwhile.
     const writing = live && own(live)?.id;
     const parts = items.map((i) => { const t = boxes.get(i.id)!; return { ...t, h: i.id === writing ? Math.min(t.h, 460) : t.h, fill: HUES[i.hue][i.tone] }; });
-    const [x, y] = [Math.min(...parts.map((t) => t.x)), Math.min(...parts.map((t) => t.y))];
-    const b = { x, y, w: Math.max(...parts.map((t) => t.x + t.w)) - x, h: Math.max(...parts.map((t) => t.y + t.h)) - y };
+    const spaces = areas.list().map(areaBox);
+    const b = frameOf([...parts, ...spaces]);
     const edge = Math.max(b.w, b.h) * 0.05 + 30;
     mapBox = { x: b.x - edge, y: b.y - edge, w: b.w + edge * 2, h: b.h + edge * 2 };
     const size = Math.min(188 / mapBox.w, 128 / mapBox.h);
@@ -916,7 +1055,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     at.map.firstElementChild!.setAttribute('viewBox', `${mapBox.x} ${mapBox.y} ${mapBox.w} ${mapBox.h}`);
     // Never so small that it cannot be seen.
     const least = 3 / size;
-    at.mapin.innerHTML = parts.map((t) => `<rect x="${t.x}" y="${t.y}" width="${Math.max(least, t.w)}" height="${Math.max(least, t.h)}" rx="${Math.min(20, t.h / 4)}" fill="${t.fill}"/>`).join('');
+    at.mapin.innerHTML = areas.list().map((i) => `<path d="${outline(cornersOf(i), 0)}" fill="${areaColour(i)}" fill-opacity="0.35"/>`).join('') + parts.map((t) => `<rect x="${t.x}" y="${t.y}" width="${Math.max(least, t.w)}" height="${Math.max(least, t.h)}" rx="${Math.min(20, t.h / 4)}" fill="${t.fill}"/>`).join('');
   }
   function mapView() {
     if (at.map.style.display === 'none') return;
@@ -985,6 +1124,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       glide(...go(p), view.z);
     });
   });
+  /** Chooses it and goes there. */
+  function goTo(tile: Tile) {
+    if (tile.k === 'area') areas.choose(tile.id);
+    else {
+      selected = new Set([tile.id]);
+      render();
+    }
+    jump([tile]);
+  }
   /** Goes somewhere far off, and offers the way back. */
   function jump(list: Tile[]) {
     const was = { ...view };
@@ -1015,19 +1163,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     };
     frame();
   }
-  const around = (list: Tile[]): Box => {
-    const all = list.map((i) => boxes.get(i.id)!);
+  const boxOf = (tile: Tile): Box | undefined => (tile.k === 'area' ? areaBox(tile) : tile.k === 'arrow' ? arrows.boxOf(tile) : boxes.get(tile.id));
+  const frameOf = (all: Box[]): Box => {
     const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
     return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
   };
+  const around = (list: Tile[]): Box => frameOf(list.map((i) => boxOf(i)!));
+  /** Everything there is, with the names of areas over them. */
+  const whole = (): Box => frameOf([...items.map((i) => boxes.get(i.id)!), ...areas.list().map((i) => { const b = areaBox(i); return { ...b, y: b.y - 34, h: b.h + 34 }; }), ...arrows.list().map(arrows.boxOf)]);
   function show(list: Tile[], max = 1) {
-    if (!list.length || !W()) return;
-    const b = around(list);
+    const all = list === items;
+    if (!(list.length || (all && beyond().length)) || !W()) return;
+    const b = all ? whole() : around(list);
     const z = Math.max(0.08, Math.min(max, (W() - 80) / b.w, (H() - 150) / b.h));
     glide((W() - b.w * z) / 2 - b.x * z, 62 + (H() - 140 - b.h * z) / 2 - b.y * z, z);
   }
   function bringIn(tile: Tile) {
-    const b = boxes.get(tile.id)!;
+    const b = boxOf(tile)!;
     if (far()) return show([tile]);
     const [x, y] = toScreen(b.x, b.y);
     const [w, h] = [b.w * view.z, b.h * view.z];
@@ -1058,10 +1210,19 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!other || group(tile).includes(other)) continue; // Joined already says it.
       const key = `${tile.id}|${other.id}`;
       const line = lineOf(tile, other);
-      const arrows = (link.dir ? arrowAt(line.to, line.toSide) : '') + (link.dir === 2 ? arrowAt(line.from, line.fromSide) : '');
-      out += `<g data-link="${key}" class="${pickedLink === key ? 'on' : ''}"><path class="hit" d="${line.d}" fill="none" stroke="transparent" stroke-width="${Math.min(60, 16 / view.z)}"/><path d="${line.d}${arrows}" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${link.label ? `<text x="${line.mid[0]}" y="${line.mid[1] + 5}" text-anchor="middle">${esc(link.label)}</text>` : ''}</g>`;
+      out += drawn(key, line, link, link.label, pickedLink === key, 'curve');
     }
-    at.links.innerHTML = out;
+    // What is the same stays: a press on a line that was drawn anew in between is no double-click.
+    if (out !== linesDrawn) at.links.innerHTML = linesDrawn = out;
+    arrows.draw();
+  }
+  let linesDrawn = '';
+  /** The line that is picked, whichever kind it is. */
+  function pickedLine(key = pickedLink): (Picked & { mid: [number, number] }) | null {
+    const arrow = key?.startsWith('@') ? arrows.find(key.slice(1)) : undefined;
+    if (arrow) return { look: arrow, arrow, form: 'straight', mid: arrows.mid(arrow) };
+    const found = linkOf(key);
+    return found && !group(found.from).includes(found.to) ? { look: found.link, link: found.link, form: 'curve', mid: shapeOf(lineOf(found.from, found.to), found.link.form).mid } : null;
   }
   function addLink_(a: Tile, b: Tile) {
     if (a === b || a.links?.some((one) => one.to === b.id) || b.links?.some((one) => one.to === a.id)) return;
@@ -1072,6 +1233,11 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const found = linkOf(key);
     pickedLink = null;
     at.snip.style.display = 'none';
+    if (key?.startsWith('@')) {
+      arrows.load(arrows.list().filter((i) => `@${i.id}` !== key));
+      commit();
+      return toast('Deleted', true);
+    }
     if (!found) return linkBar();
     found.from.links = found.from.links!.filter((one) => one !== found.link);
     if (!found.from.links.length) delete found.from.links;
@@ -1079,28 +1245,63 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   /** Arrow, name, other end and scissors, in the middle of the line that is picked. */
   function linkBar() {
-    const found = linkOf(pickedLink);
-    if (!found || readOnly || live || reading || group(found.from).includes(found.to)) {
+    const found = pickedLine();
+    if (!found || readOnly || live || reading || root.classList.contains('hauling')) {
       at.lbar.style.display = 'none';
       return;
     }
-    const button = (what: string, name: IconName, label: string) => `<button data-line="${what}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
-    at.lbar.innerHTML = button('dir', found.link.dir === 2 ? 'both' : found.link.dir ? 'arrow' : 'line', found.link.dir === 2 ? 'Arrows both ways' : found.link.dir ? 'Arrow one way' : 'No arrow') + button('label', 'text', 'Name this link') + button('go', 'go', 'Go to the other end') + button('cut', 'cut', 'Remove this link');
+    const html = arrows.barHtml(found);
+    if (at.lbar.dataset.of !== html) {
+      at.lbar.innerHTML = html;
+      at.lbar.dataset.of = html;
+    }
     at.lbar.style.display = 'flex';
-    const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+    const [x, y] = toScreen(...found.mid);
     at.lbar.style.left = `${Math.max(8, Math.min(W() - at.lbar.offsetWidth - 8, x - at.lbar.offsetWidth / 2))}px`;
-    at.lbar.style.top = `${Math.max(58, Math.min(H() - 110, y + (found.link.label ? 18 : 12)))}px`;
+    // Clear of an arrow and its ends, which are there to be held.
+    const b = found.arrow && boxOf(found.arrow)!;
+    const clear = b && [toScreen(0, b.y + b.h)[1] + 24, toScreen(0, b.y)[1] - at.lbar.offsetHeight - 24].find((v) => v > 58 && v < H() - 110);
+    at.lbar.style.top = `${clear ?? Math.max(58, Math.min(H() - 110, y + (found.link?.label ? 22 : 16)))}px`;
   }
-  function lineAct(what: string) {
+  function openLineLook(button: HTMLElement) {
+    const wasOpen = at.stylePop.style.display === 'block';
+    closeMenu();
+    const found = pickedLine();
+    if (wasOpen || !found) return;
+    at.stylePop.innerHTML = arrows.popHtml(found);
+    at.stylePop.style.display = 'block';
+    button.setAttribute('aria-expanded', 'true');
+    const b = inPage(at.lbar.getBoundingClientRect());
+    const [w, h] = [at.stylePop.offsetWidth, at.stylePop.offsetHeight];
+    // Under the bar, or beside it: never over the line whose look it changes.
+    const under = b.y + b.h + 8 + h < H() - 8;
+    const top = W() < 600 ? H() - h - 8 : under ? b.y + b.h + 8 : Math.min(H() - h - 8, b.y);
+    const left = W() < 600 || under ? b.x + b.w / 2 - w / 2 : b.x + b.w + 8 + w < W() - 8 ? b.x + b.w + 8 : b.x - w - 8;
+    Object.assign(at.stylePop.style, { left: `${Math.max(8, Math.min(W() - w - 8, left))}px`, top: `${Math.max(8, top)}px` });
+  }
+  function lineMenu(key: string): Menu {
+    const found = pickedLine(key);
+    if (!found) return [];
+    return arrows.menu(found, { write: () => nameLink(key), remove: () => cutLink(key), swap: () => {
+      const link = linkOf(key);
+      if (found.arrow) {
+        found.arrow.ends!.reverse();
+        found.arrow.on?.reverse();
+      } else if (link) {
+        link.from.links = link.from.links!.filter((one) => one !== link.link);
+        if (!link.from.links.length) delete link.from.links;
+        link.to.links = [...(link.to.links ?? []), { ...link.link, to: link.from.id }];
+        pickedLink = `${link.to.id}|${link.from.id}`;
+      }
+      commit();
+    } });
+  }
+  function lineAct(what: string, button: HTMLElement) {
+    if (what === 'look') return openLineLook(button);
     const found = linkOf(pickedLink);
-    if (!found) return;
+    if (!found) return what === 'cut' ? cutLink(pickedLink) : what === 'label' ? nameLink(pickedLink!) : undefined;
     if (what === 'cut') return cutLink(pickedLink);
     if (what === 'label') return nameLink(pickedLink!);
-    if (what === 'dir') {
-      found.link.dir = (((found.link.dir ?? 0) + 1) % 3) as Link['dir'];
-      if (!found.link.dir) delete found.link.dir;
-      return commit();
-    }
     // The end that is further from the middle of the screen is the other one.
     const off_ = (tile: Tile) => { const b = boxes.get(tile.id)!; const [x, y] = toScreen(b.x + b.w / 2, b.y + b.h / 2); return Math.hypot(x - W() / 2, y - H() / 2); };
     const end = off_(found.to) > off_(found.from) ? found.to : found.from;
@@ -1110,14 +1311,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     jump([end]);
   }
   function nameLink(key: string) {
-    const found = linkOf(key);
+    const found = pickedLine(key);
     if (!found) return;
-    const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+    const [x, y] = toScreen(...found.mid);
     const box = root.getBoundingClientRect();
     at.lbar.style.display = 'none';
-    ask(new DOMRect(box.left + x - 180, box.top + y - 10, 360, 20), 'because, leads to, example of…', found.link.label ?? '', (words) => {
-      if (words) found.link.label = words.slice(0, 80);
-      else delete found.link.label;
+    ask(new DOMRect(box.left + x - 180, box.top + y - 10, 360, 20), found.link ? 'because, leads to, example of…' : 'Write on the arrow', (found.link ? found.link.label : found.arrow!.title) ?? '', (words) => {
+      if (found.arrow) found.arrow.title = words.slice(0, 80);
+      else if (words) found.link!.label = words.slice(0, 80);
+      else delete found.link!.label;
       pickedLink = null;
       commit();
     });
@@ -1133,28 +1335,19 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     hideToast();
   }
   /** Pulls a line out of a note: onto another one, or onto the page for a new one. */
-  function dragLink(e: PointerEvent, from: Tile) {
-    let over: Tile | undefined;
-    let moved = false;
-    follow(e, (p) => {
-      moved = true;
-      const [x, y] = toWorld(...local(p));
-      over = items.find((i) => i !== from && overlaps({ x, y, w: 1, h: 1 }, boxes.get(i.id)!));
-      const start = boxes.get(from.id)!;
-      const line = over ? lineOf(get(from.id)!, over) : through([start.x + start.w, start.y], [1, 0], [x, y], [-1, 0]);
-      at.ink.innerHTML = `<g transform="translate(${view.x} ${view.y}) scale(${view.z})"><path d="${line.d}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/></g>`;
-      tileEls.forEach((el, id) => el.classList.toggle('target', id === over?.id));
-    }, (p) => {
-      at.ink.innerHTML = '';
-      tileEls.forEach((el) => el.classList.remove('target'));
-      const start = get(from.id);
-      if (!start || p.type !== 'pointerup') return;
-      if (!moved) return startLinking([start]);
-      if (over) return addLink_(start, over);
-      const [x, y] = toWorld(...local(p));
-      const made = newText('', { at: [Math.round((x - 20) / 8) * 8, Math.round((y - 20) / 8) * 8], hue: start.hue });
-      start.links = [...(start.links ?? []), { to: made.id }];
-    });
+  /** Pulled out of a dot on an edge: an arrow from there. Only pressed, it makes a note on that side and points to it. */
+  function arrowFrom(e: PointerEvent, tile: Tile, side: Side) {
+    const b = boxes.get(tile.id)!;
+    const spot: [number, number] = [side === 'l' ? b.x : side === 'r' ? b.x + b.w : b.x + b.w / 2, side === 't' ? b.y : side === 'b' ? b.y + b.h : b.y + b.h / 2];
+    arrows.make(e, { id: tile.id, spot, tap: () => {
+      const from = get(tile.id);
+      if (!from) return;
+      const whole = around(group(from));
+      const [x, y] = [side === 'l' ? whole.x - 380 : side === 'r' ? whole.x + whole.w + 80 : b.x, side === 't' ? whole.y - 144 : side === 'b' ? whole.y + whole.h + 80 : b.y];
+      const made = newText('', { at: freeSpot(x, y, 300, 64), hue: from.hue });
+      from.links = [...(from.links ?? []), { to: made.id, dir: 1 }];
+      render();
+    } });
   }
 
   /* ---------- making things ---------- */
@@ -1165,7 +1358,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const clock = () => Math.max(Date.now(), ...items.map((i) => i.at + 1));
   /** The next thing made is joined here: a menu, a paste or a drop pointed at an edge. */
   let joinNext: Spot | null = null;
-  function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; pasted?: boolean; caption?: boolean; spot?: Spot; hue?: number } = {}): Tile {
+  function make(fields: Partial<Tile> & { k: Tile['k'] }, how: { at?: [number, number]; under?: [number, number]; pasted?: boolean; caption?: boolean; spot?: Spot; hue?: number } = {}): Tile {
     const tile: Tile = { id: uid(), x: 0, y: 0, w: 300, hue: fields.hue ?? 0, tone: fields.tone ?? 1, p: null, at: clock(), ...fields };
     if (!tile.p && fields.hue === undefined) {
       const { bg, itemColorMode } = readPageStyle();
@@ -1193,8 +1386,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       boxes.delete(tile.id);
       let [x, y] = how.at ?? toWorld(...mouse);
       const before = last && Date.now() - last.t < 90_000 ? boxes.get(last.id) : undefined;
-      if (how.pasted && before) [x, y] = [before.x + before.w + 32, before.y];
-      [tile.x, tile.y] = how.at ?? freeSpot(x, y, box.w, box.h);
+      if (how.under) [x, y] = how.under;
+      else if (how.pasted && before) [x, y] = [before.x + before.w + 32, before.y];
+      [tile.x, tile.y] = how.at ?? (how.under ? nearSpot(x - box.w / 2, y - box.h / 2, box.w, box.h) : freeSpot(x, y, box.w, box.h));
       boxes.set(tile.id, box);
       layout();
       if (how.at) stepAside(tile);
@@ -1215,9 +1409,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     else editDoc(tile);
     return tile;
   }
-  function newTable(rows: string[][], title = '', joinTo?: Tile): Tile {
+  function newTable(rows: string[][], title = '', joinTo?: Tile, under?: [number, number]): Tile {
     const width = Math.max(...rows.map((row) => row.length));
-    const tile = make({ k: 'table', title, rows: rows.map((row) => [...row, ...Array<string>(width - row.length).fill('')]), ...(joinTo && { p: { id: joinTo.id, s: 'b' as Side, o: 0 }, hue: joinTo.hue }) }, { pasted: true });
+    const tile = make({ k: 'table', title, rows: rows.map((row) => [...row, ...Array<string>(width - row.length).fill('')]), ...(joinTo && { p: { id: joinTo.id, s: 'b' as Side, o: 0 }, hue: joinTo.hue }) }, { pasted: true, under });
     commit();
     return tile;
   }
@@ -1250,15 +1444,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (isSvg) return blob ?? file;
     return blob && blob.size < file.size ? blob : file;
   }
-  async function addFile(file: File, how: { caption?: string; at?: [number, number] } = {}): Promise<Tile | null> {
+  async function addFile(file: File, how: { caption?: string; at?: [number, number]; under?: [number, number] } = {}): Promise<Tile | null> {
     landing += 1;
     try {
       const bare = file.name.replace(/\.\w+$/, '');
-      if (/\.(md|markdown|txt)$/i.test(file.name)) return newText(clean(fromMarkdown(await file.text())), { pasted: true, done: true });
+      if (/\.(md|markdown|txt)$/i.test(file.name)) return newText(clean(fromMarkdown(await file.text())), { pasted: true, done: true, under: how.under });
       if (/\.(csv|tsv)$/i.test(file.name)) {
         const text = (await file.text()).replace(/^\ufeff/, '').trim();
         const split = file.name.endsWith('.tsv') ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/;
-        return newTable(text.split(/\r?\n/).map((line) => line.split(split).map((value) => value.replace(/^"|"$/g, '').replace(/""/g, '"').trim())), bare);
+        return newTable(text.split(/\r?\n/).map((line) => line.split(split).map((value) => value.replace(/^"|"$/g, '').replace(/""/g, '"').trim())), bare, undefined, how.under);
       }
       let blob: Blob = file;
       let ar = 1.5;
@@ -1287,13 +1481,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       store.apply([{ op: 'putAsset', asset: { id: f, mime: blob.type || 'application/octet-stream', dataUrl } }], { history: 'skip' });
       applying = false;
       if (!file.type.startsWith('image/')) {
-        const tile = make({ k: 'file', f, name: file.name || 'File', cap: bare || 'File', size: file.size, mime: file.type }, { pasted: true });
+        const tile = make({ k: 'file', f, name: file.name || 'File', cap: bare || 'File', size: file.size, mime: file.type }, { pasted: true, under: how.under });
         commit();
         if (file.type === 'application/pdf' && options.readPdf) toast('Write on its pages?', { label: 'Lay them out', run: () => void layPages(tile.id) });
         return tile;
       }
       const w = Math.round(Math.max(200, Math.min(400, 460 * ar)) / 8) * 8;
-      const tile = make({ k: 'image', f, ar, w, iw: w, cap: how.caption ?? '' }, { pasted: true, caption: how.caption === undefined, at: how.at });
+      const tile = make({ k: 'image', f, ar, w, iw: w, cap: how.caption ?? '' }, { pasted: true, caption: how.caption === undefined, at: how.at, under: how.under });
       commit();
       if (how.caption === undefined) into(tile, '.ut-cap');
       return tile;
@@ -1410,12 +1604,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     changed(now);
     toast(how.turn ? 'Turned' : how.clear ? 'Cleaned up' : 'Cut to size', true);
   }
-  async function addFiles(files: File[]) {
-    for (const file of files) await addFile(file, files.length > 1 ? { caption: file.name.replace(/\.\w+$/, '') } : {});
+  async function addFiles(files: File[], under?: [number, number]) {
+    // Pasted or dropped, it stays chosen and asks for no name, so the next Ctrl V is for the page again.
+    for (const [n, file] of files.entries()) await addFile(file, { ...(files.length > 1 ? { caption: file.name.replace(/\.\w+$/, '') } : under && { caption: '' }), ...(!n && { under }) });
   }
-  function addLink(address: string): Tile {
+  function addLink(address: string, under?: [number, number]): Tile {
     const own_ = ownAddress(address);
-    if (own_) return newText(`<div>${pageAnchor(own_.id, pageNames().find((one) => one.id === own_.id)?.name ?? 'A page', own_.tile)}</div>`, { pasted: true, done: true });
+    if (own_) return newText(`<div>${pageAnchor(own_.id, pageNames().find((one) => one.id === own_.id)?.name ?? 'A page', own_.tile)}</div>`, { pasted: true, done: true, under });
     const url = new URL(address);
     const host = url.host.replace('www.', '');
     let name = url.pathname.split('/').filter(Boolean).pop() ?? '';
@@ -1423,7 +1618,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       name = decodeURIComponent(name);
     } catch { /* Shown as it is. */ }
     name = name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ');
-    const tile = make({ k: 'link', url: url.href, host, cap: name ? name[0].toUpperCase() + name.slice(1) : host }, { pasted: true });
+    const tile = make({ k: 'link', url: url.href, host, cap: name ? name[0].toUpperCase() + name.slice(1) : host }, { pasted: true, under });
     commit();
     // The address of a paper says nothing, so its title is looked up.
     if (host === 'doi.org' && readDoi(url.href)) {
@@ -1437,6 +1632,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     return tile;
   }
+  /** Where the pointer is, or the middle when it is not on the page. */
+  const underPointer = () => toWorld(...(mouse[0] >= 0 && mouse[1] >= 0 && mouse[0] <= W() && mouse[1] <= H() ? mouse : [W() / 2, H() / 2] as [number, number]));
   function pasteOnPage(data: DataTransfer, e: Event, here?: [number, number]) {
     const files = [...data.files];
     const ours = data.getData('application/x-undone');
@@ -1444,23 +1641,25 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const text = data.getData('text/plain');
     if (!files.length && !ours && !text.trim()) return;
     e.preventDefault();
-    if (files.length) return void addFiles(files);
+    if (files.length) return void addFiles(files, here);
     if (ours) {
       try {
         const copied = (JSON.parse(ours) as CanvasObject[]).flatMap((object) => readTile(object) ?? []);
-        if (copied.length) return duplicate(copied, here);
+        if (copied.length) return duplicate(copied.filter((i) => i.k !== 'area' && i.k !== 'arrow'), here, copied.filter((i) => i.k === 'area' || i.k === 'arrow'));
       } catch { /* Not ours after all; the text is used. */ }
     }
     const table = html ? new DOMParser().parseFromString(html, 'text/html').querySelector('table') : null;
     const rows = table && table.rows.length > 1 ? [...table.rows].map((row) => [...row.cells].map((c) => c.textContent!.trim())) : readTable(text);
-    if (rows) newTable(rows);
-    else if (/^https?:\/\/\S+$/.test(text.trim())) addLink(text.trim());
-    else newText(clean(looksMarkdown(text) || !html ? fromMarkdown(text) : html), { pasted: true, done: true });
+    if (rows) newTable(rows, '', undefined, here);
+    else if (/^https?:\/\/\S+$/.test(text.trim())) addLink(text.trim(), here);
+    else newText(clean(looksMarkdown(text) || !html ? fromMarkdown(text) : html), { pasted: true, done: true, under: here });
   }
   const looksMarkdown = (text: string) => /^(#{1,6} |[-*] |\d+\. |> |```|- \[)/m.test(text) || /\*\*\S.*\S\*\*/.test(text);
-  function duplicate(list: Tile[], here?: [number, number]) {
-    const [left, top] = [Math.min(...list.map((i) => i.x)), Math.min(...list.map((i) => i.y))];
-    const [dx, dy] = here ? [here[0] - left, here[1] - top] : [40, 40];
+  function duplicate(list: Tile[], here?: [number, number], around_: Tile[] = []) {
+    const all = [...list.map((i) => ({ x: i.x, y: i.y, w: boxes.get(i.id)?.w ?? i.w, h: boxes.get(i.id)?.h ?? 160 })), ...around_.map((i) => (i.k === 'arrow' ? { x: i.x, y: i.y, w: i.w, h: i.h ?? 1 } : areaBox(i)))];
+    const { x: left, y: top, w: wide, h: high } = frameOf(all);
+    const spot = here && nearSpot(here[0] - wide / 2, here[1] - high / 2, wide, high);
+    const [dx, dy] = spot ? [spot[0] - left, spot[1] - top] : around_.length ? [wide + 48, 0] : [40, 40];
     const ids = new Map(list.map((i) => [i.id, uid()]));
     const copies = list.filter((i) => !i.f || store.getDoc().assets[i.f]).map((i): Tile => ({
       ...structuredClone(i), id: ids.get(i.id)!, x: i.x + dx, y: i.y + dy, at: clock(), p: i.p && ids.has(i.p.id) ? { ...i.p, id: ids.get(i.p.id)! } : null,
@@ -1468,20 +1667,30 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }));
     copies.forEach((i) => { if (!i.links?.length) delete i.links; });
     if (!copies.length) return;
+    const framed = around_.map((i): Tile => {
+      const on = i.on?.map((hold) => (hold && ids.has(hold.id) ? { ...hold, id: ids.get(hold.id)! } : null)) as Tile['on'];
+      return { ...structuredClone(i), id: uid(), x: i.x + dx, y: i.y + dy, at: clock(), ...(on && { on }) };
+    });
     items.push(...copies);
+    areas.load([...areas.list(), ...framed.filter((i) => i.k === 'area')]);
+    arrows.load([...arrows.list(), ...framed.filter((i) => i.k === 'arrow')]);
     selected = new Set(copies.map((i) => i.id));
+    taken = framed.length ? { ids: framed.map((i) => i.id), of: pickedNow() } : null;
     render();
-    stepAside(copies[0]);
+    if (!framed.length) stepAside(copies[0]);
     commit();
   }
-  function remove(ids: string[]) {
+  function remove(ids: string[], around_: Tile[] = []) {
     flow(() => {
+      if (around_.length) areas.load(areas.list().filter((i) => !around_.includes(i)));
+      const loose = arrows.without(new Set(ids));
+      arrows.load(arrows.list().filter((i) => !around_.includes(i) && !loose.includes(i)));
       for (const id of ids) if (get(id)) pull(get(id)!);
       items = items.filter((i) => !ids.includes(i.id));
       selected.clear();
       commit();
     });
-    toast(ids.length > 1 ? `${ids.length} things deleted` : 'Deleted', true);
+    toast(ids.length + around_.length > 1 ? `${ids.length + around_.length} things deleted` : 'Deleted', true);
   }
 
   /* ---------- joining and separating ---------- */
@@ -1497,12 +1706,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const [A, B] = [boxes.get(a.id)!, boxes.get(b.id)!];
     const across = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
     const down = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
-    if (down > 20 && Math.abs(B.x - A.x - A.w) < 2) return { s: 'r', o: B.y - A.y };
-    if (down > 20 && Math.abs(A.x - B.x - B.w) < 2) return { s: 'l', o: B.y - A.y };
-    if (across > 20 && Math.abs(B.y - A.y - A.h) < 2) return { s: 'b', o: B.x - A.x };
-    if (across > 20 && Math.abs(A.y - B.y - B.h) < 2) return { s: 't', o: B.x - A.x };
+    if (down > 6 && Math.abs(B.x - A.x - A.w) < 2) return { s: 'r', o: B.y - A.y };
+    if (down > 6 && Math.abs(A.x - B.x - B.w) < 2) return { s: 'l', o: B.y - A.y };
+    if (across > 6 && Math.abs(B.y - A.y - A.h) < 2) return { s: 'b', o: B.x - A.x };
+    if (across > 6 && Math.abs(A.y - B.y - B.h) < 2) return { s: 't', o: B.x - A.x };
     return null;
   }
+  /** The smaller side of a seam is the one that moves. */
+  const lighter = ([a, b]: [Tile, Tile]): [Tile, Tile] => (boxes.get(a.id)!.w * boxes.get(a.id)!.h < boxes.get(b.id)!.w * boxes.get(b.id)!.h ? [a, b] : [b, a]);
   /** Takes one tile out. What hung on it stays with the shape where it still touches. */
   function pull(tile: Tile) {
     const rest = group(tile).filter((i) => i !== tile);
@@ -1529,7 +1740,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   let rimTap: { id: string; t: number; x: number; y: number } | null = null;
   let writeTimer = 0;
   function onRim(e: { clientX: number; clientY: number; pointerType?: string }, tile: Tile): boolean {
-    if (readOnly || (live && own(live) !== tile) || far() || testing || drawing || !beside(tile).length || group(tile).some((i) => i.lock)) return false;
+    if (readOnly || (live && own(live) !== tile) || tiny(boxes.get(tile.id)!) || testing || drawing || !beside(tile).length || group(tile).some((i) => i.lock)) return false;
     const b = boxes.get(tile.id)!;
     const [x, y] = toWorld(...local(e));
     const inside = Math.min(x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y);
@@ -1554,6 +1765,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (e.pointerType === 'touch') navigator.vibrate?.(12);
     return true;
   }
+  /** Hangs this one on the neighbour it slides along. */
+  function railFor(tile: Tile, along?: Tile): { to: Tile; s: Side; o: number } | null {
+    const size = (i: Tile) => boxes.get(i.id)!.w * boxes.get(i.id)!.h;
+    const to = along ?? (tile.p ? get(tile.p.id) : undefined) ?? beside(tile).sort((a, b) => size(b) - size(a))[0];
+    const t = to && touching(to, tile);
+    if (!to || !t) return null;
+    if (tile.p?.id !== to.id) {
+      reroot(to);
+      tile.p = { id: to.id, ...t };
+    }
+    return { to, s: t.s, o: t.o };
+  }
+  /** Lines up with the ends or the middle of the other one when it is nearly so. */
+  const ends = (o: number, long: number, short: number) => [0, long - short, (long - short) / 2].find((line) => Math.abs(line - o) < 7 / view.z) ?? Math.round(o);
   /** It lands against the other one with a little give. */
   function land(tile: Tile, s: Side) {
     const el = tileEls.get(tile.id);
@@ -1591,7 +1816,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         const d = Math.abs(gap);
         if (best && d >= best.d) continue;
         const o = level ? A.y - B.y : A.x - B.x;
-        best = { to, s, o: Math.abs(o) < 28 ? 0 : Math.round(o / 8) * 8, d };
+        best = { to, s, o: ends(o, level ? B.h : B.w, level ? A.h : A.w), d };
       }
     }
     // Pushed back after a cut, they line up the way they were.
@@ -1646,10 +1871,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!seam || (seam.s !== 'r' && seam.s !== 'b')) continue;
       const { A, B, level, from, length } = shared([a, b]);
       const along = level ? py : px;
-      const d = Math.abs(level ? px - B.x : py - B.y);
+      const off_ = Math.abs(level ? px - B.x : py - B.y);
+      // A short seam, such as at a corner, can be met from a little before and after it too.
+      const slack = Math.max(0, Math.min(reach, 48 / view.z - length / 2));
+      const d = Math.hypot(off_, Math.max(0, from - along, along - from - length));
       // In a small note the middle stays free for the note itself.
-      const most = Math.min(reach, Math.max(7 / view.z, 0.35 * Math.min(level ? A.w : A.h, level ? B.w : B.h)));
-      if (d < most && d < (best?.d ?? Infinity) && along > from && along < from + length) best = { pair: [a, b], d };
+      const most = Math.min(reach, Math.max(7 / view.z, 0.45 * Math.min(level ? A.w : A.h, level ? B.w : B.h)));
+      if (off_ < most && d < (best?.d ?? Infinity) && along > from - slack && along < from + length + slack) best = { pair: [a, b], d };
     }
     return best?.pair ?? null;
   }
@@ -1682,19 +1910,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     return { to, s, o, w, box: { x: s === 'r' ? b.x + b.w : s === 'l' ? b.x - w : b.x + o, y: s === 'b' ? b.y + b.h : s === 't' ? b.y - 64 : b.y + o, w, h: 64 } };
   }
   function hintAt(e: { clientX: number; clientY: number; target: EventTarget | null }, touch = false, near = touch): Hint | null {
-    if (readOnly || drawing || testing || covering || cropping || live || reading || unstuck || far() || menuItems.length) return null;
+    if (readOnly || drawing || testing || covering || cropping || live || reading || unstuck || arrows.drawing() || menuItems.length) return null;
     const t = e.target as Element | null;
     // The resize handle and the scissors lie over seams, which still count.
-    const over = t && (at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t));
-    if (!over && (!t?.closest?.('.ut-stage') || t.closest('button'))) return null;
+    const over = t && (at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t) || (at.frame.contains(t) && !(t as HTMLElement).dataset.pull));
+    if (!over && (areas.framing() || !t?.closest?.('.ut-stage') || t.closest('button, .ut-tab'))) return null;
     const [px, py] = toWorld(...local(e));
-    const seam = seamAt(px, py, (touch ? 20 : near ? 30 : 7) / view.z);
+    const seam = seamAt(px, py, (touch ? 30 : near ? 46 : 12) / view.z);
     if (seam) {
-      const { B, level } = shared(seam);
+      const { B, level, from, length } = shared(seam);
+      const on = Math.max(from, Math.min(level ? py : px, from + length));
       // The edge of the chosen note is for unsticking it, so there the scissors keep to the other side.
       const one = only();
       const by = one && seam.includes(one) && onRim(e, one) ? ((one === seam[0] ? 1 : -1) * (coarse ? 23 : 18)) / view.z : 0;
-      return { x: level ? B.x + by : px, y: level ? py : B.y + by, cut: seam };
+      return { x: level ? B.x + by : on, y: level ? on : B.y + by, cut: seam };
     }
     if (over || t!.closest('.ut-tile')) return null;
     let best: { to: Tile; s: Side; d: number } | null = null;
@@ -1739,7 +1968,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     clearTimeout(hintTimer);
     if (hinted && next) {
       if ('to' in hinted && 'to' in next && hinted.to === next.to && hinted.s === next.s) return hint(next);
-      if ('cut' in hinted && 'cut' in next && hinted.cut[0] === next.cut[0] && hinted.cut[1] === next.cut[1] && Math.hypot(hinted.x - next.x, hinted.y - next.y) * view.z < 70) return;
+      if ('cut' in hinted && 'cut' in next && hinted.cut[0] === next.cut[0] && hinted.cut[1] === next.cut[1] && Math.hypot(hinted.x - next.x, hinted.y - next.y) * view.z < 90) return;
     }
     if (!next) {
       if (hinted) hintTimer = window.setTimeout(() => hint(null), 'cut' in hinted ? 350 : 60);
@@ -1840,13 +2069,21 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     toast('Joined into one shape', true);
   }
   function tidy(some: Tile[] = items) {
-    const shapes: { top: Tile; b: Box }[] = [];
+    const shapes: { move: (dx: number, dy: number) => void; top: Tile; b: Box }[] = [];
     const seen = new Set<Tile>();
+    const shift = (list: Tile[]) => (dx: number, dy: number) => list.forEach((i) => { i.x += dx; i.y += dy; });
+    // An area and all that is in it stay as they are and move as one.
+    if (some === items) for (const { own: own_, notes, lock } of areas.units()) {
+      if (notes.some((i) => seen.has(i))) continue;
+      notes.forEach((i) => seen.add(i));
+      const b = frameOf([...own_, ...notes].map((i) => boxOf(i)!));
+      if (!lock) shapes.push({ move: shift([...own_, ...notes.filter((i) => !i.p)]), top: own_[0], b: { ...b, y: b.y - 34, h: b.h + 34 } });
+    }
     for (const tile of some) {
       if (seen.has(tile)) continue;
       const shape = group(tile);
       shape.forEach((i) => seen.add(i));
-      if (!shape.some((i) => i.lock)) shapes.push({ top: rootOf(tile), b: around(shape) });
+      if (!shape.some((i) => i.lock)) shapes.push({ move: shift([rootOf(tile)]), top: rootOf(tile), b: around(shape) });
     }
     if (!shapes.length) return;
     const [left, top_] = some === items ? [0, 0] : [Math.min(...shapes.map((s) => s.b.x)), Math.min(...shapes.map((s) => s.b.y))];
@@ -1854,7 +2091,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     shapes.sort((a, b) => Math.round((a.b.y - b.b.y) / 200) || a.b.x - b.b.x);
     const wide = Math.max(...shapes.map((s) => s.b.w), Math.sqrt(shapes.reduce((sum, s) => sum + (s.b.w + gap) * (s.b.h + gap), 0) * 1.7));
     const placed: Box[] = [];
-    for (const { top, b } of shapes) {
+    for (const { move, b } of shapes) {
       let best: { x: number; y: number } | null = null;
       for (const x of [0, ...placed.map((p) => p.x + p.w + gap)]) {
         if (x + b.w > wide + 1) continue;
@@ -1867,8 +2104,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         if (!best || y < best.y || (y === best.y && x < best.x)) best = { x, y };
       }
       placed.push({ ...best!, w: b.w, h: b.h });
-      top.x += left + best!.x - b.x;
-      top.y += top_ + best!.y - b.y;
+      move(left + best!.x - b.x, top_ + best!.y - b.y);
     }
     if (some !== items) {
       layout();
@@ -1975,6 +2211,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     drawnAs.delete(tile.id);
     render();
     makeRoom(tile);
+    areas.hug(homes, tile);
     commit(step);
     refreshPage();
   }
@@ -2043,6 +2280,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       .split(/(<span class="math">[^<]*<\/span>)/)
       .map((part, n) => (n % 2 ? part : part.replace(/>([^<]+)/g, (_, text: string) => `>${stampAll(text).replace(/\$(?=\S)([^$\n]*?[^$\s])\$(?!\d)/g, '<span class="math">$1</span>')}`)))
       .join('');
+    if (forks.length) tile.html = withTheirs(tile.html);
+    forks = [];
     if (!tileWords(tile).trim()) {
       pull(tile);
       items = items.filter((i) => i !== tile);
@@ -2747,11 +2986,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
 
   /* ---------- keys, copy and paste ---------- */
   const mine = (target: EventTarget | null) => target instanceof Node && (root.contains(target) || at.tools.contains(target) || target === document.body);
+  /** Ctrl V belongs to the page unless something else is being written in, wherever the last press was. */
+  const forPage = (target: EventTarget | null) => mine(target) || (target instanceof Element && !target.closest('input, textarea, select, [contenteditable], [role="dialog"], dialog') && root.checkVisibility?.() !== false && !document.querySelector('dialog[open], [aria-modal="true"]'));
   const overlay = () => [at.sheet, at.find, at.read, at.study].find((el) => el.style.display === 'block');
   listen(document, 'keydown', (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
     if (!mine(el) || document.querySelector('dialog[open]')) return;
     if (menuKey(e)) return;
+    if (e.key === 'Escape' && at.stylePop.style.display === 'block') {
+      e.preventDefault();
+      e.stopPropagation();
+      return closeMenu();
+    }
     if (e.key === 'Escape' && (undoDrag || unstuck)) {
       e.preventDefault();
       if (undoDrag) undoDrag();
@@ -2787,6 +3033,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return;
     }
     if (el.tagName === 'INPUT') return;
+    if (!readOnly && areas.key(e)) return;
     const one = only();
     if (ctrl) {
       if (one && e.key.startsWith('Arrow')) {
@@ -2795,10 +3042,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       }
       if (key === 'z' && !readOnly) (e.shiftKey ? redo : undo)();
       else if (key === 'y' && !readOnly) redo();
-      else if (key === 'a') {
-        selected = new Set(items.map((i) => i.id));
-        render();
-      } else if (key === 'd' && selected.size && !readOnly) duplicate([...selected].map((id) => get(id)!));
+      else if (key === 'a') pickAll();
+      else if (key === 'd' && !readOnly) { if (selected.size) duplicate([...selected].map((id) => get(id)!), undefined, alongAreas()); } // Never the browser's bookmark.
+      else if (key === '=' || key === '+') zoomAt(W() / 2, H() / 2, 1.3);
+      else if (key === '-') zoomAt(W() / 2, H() / 2, 1 / 1.3);
+      else if (key === '0') zoomAt(W() / 2, H() / 2, 1 / view.z);
+      else if (key === 's') toast('Saved as you go');
       else return;
       return e.preventDefault();
     }
@@ -2814,6 +3063,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return cutLink(pickedLink);
     }
     if (e.key === 'Escape') {
+      if (arrows.drawing()) return arrows.stop();
       if (linking) return stopLinking();
       if (pickedLink) {
         pickedLink = null;
@@ -2832,15 +3082,23 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       e.preventDefault();
       e.stopPropagation();
     };
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) { take(); return remove([...selected]); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) { take(); return remove([...selected], alongAreas()); }
     if (one && e.key === 'Enter') { take(); return start(one); }
     const arrow = ({ ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 't', ArrowDown: 'b' } as Record<string, Side>)[e.key];
+    const line = pickedLine();
+    if (line && e.key === 'Enter') { take(); return nameLink(pickedLink!); }
+    if (arrow && line?.arrow && !line.arrow.lock) {
+      take();
+      const by = e.shiftKey ? 40 : 8;
+      arrows.nudge(line.arrow, arrow === 'r' ? by : arrow === 'l' ? -by : 0, arrow === 'b' ? by : arrow === 't' ? -by : 0);
+      return commit(e.repeat ? 'merge' : 'push');
+    }
     if (arrow && selected.size) {
       take();
       const list = [...selected].map((id) => get(id)!);
       if (list.some((i) => group(i).some((k) => k.lock))) return;
       const by = e.shiftKey ? 40 : 8;
-      for (const top of new Set(list.map(rootOf))) {
+      for (const top of new Set([...list.map(rootOf), ...alongAreas()])) {
         top.x += arrow === 'r' ? by : arrow === 'l' ? -by : 0;
         top.y += arrow === 'b' ? by : arrow === 't' ? -by : 0;
       }
@@ -3041,14 +3299,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     });
   });
   listen(document, 'paste', (e: ClipboardEvent) => {
-    if (!mine(e.target) || readOnly || !e.clipboardData) return;
+    if (e.defaultPrevented || !forPage(e.target) || readOnly || !e.clipboardData) return;
     const data = e.clipboardData;
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     const el = live;
     if (!el) {
       if (!overlay()) {
-        joinNext = hinted && 'to' in hinted ? hinted : null;
-        pasteOnPage(data, e);
+        closeMenu();
+        hint(null);
+        pasteOnPage(data, e, underPointer());
       }
       return;
     }
@@ -3106,10 +3365,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (!mine(e.target) || live || !selected.size || overlay() || (e.target as HTMLElement).tagName === 'INPUT') return;
       e.preventDefault();
       const list = [...selected].map((id) => get(id)!);
-      copied = { text: groupsToMarkdown('', [list]).replace(/^# \n\n/, '').trim(), ours: JSON.stringify(list.map(written)) };
+      copied = { text: groupsToMarkdown('', [list]).replace(/^# \n\n/, '').trim(), ours: JSON.stringify([...list, ...alongAreas()].map(written)) };
       e.clipboardData!.setData('text/plain', copied.text);
       e.clipboardData!.setData('application/x-undone', copied.ours);
-      if (type === 'cut' && !readOnly) remove([...selected]);
+      if (type === 'cut' && !readOnly) remove([...selected], alongAreas());
     });
   }
 
@@ -3143,7 +3402,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const signal = AbortSignal.any ? AbortSignal.any([stop.signal, off.signal]) : stop.signal;
     // Once a second finger joined in, the one that stays down drags nothing: it is far from where it began.
     const began = pinches;
-    addEventListener('pointermove', (p) => { if (p.pointerId === id && pinches === began && !held) move(p); }, { signal });
+    addEventListener('pointermove', (p) => {
+      if (p.pointerId !== id || pinches !== began || held) return;
+      // The button was let go where the page could not see it: it ends there, and nothing sticks to the pointer.
+      if (p.pointerType === 'mouse' && p.isTrusted && !p.buttons) return void dispatchEvent(new PointerEvent('pointerup', p));
+      move(p);
+    }, { signal });
     for (const type of ['pointerup', 'pointercancel'] as const) {
       addEventListener(type, (p) => {
         if (p.pointerId !== id) return;
@@ -3176,6 +3440,40 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     keepView();
   }, { capture: true });
+  /* Zooming is always of the page. The browser's own would make the whole site large, and it takes over as soon as the pointer is on a bar. */
+  const fills = () => { const b = root.getBoundingClientRect(); return b.width * b.height > innerWidth * innerHeight * 0.4 && root.checkVisibility?.() !== false; };
+  const still_ = () => Boolean(overlay() || document.querySelector('dialog[open], [aria-modal="true"]'));
+  const zoomHere = (e: { clientX: number; clientY: number; target: EventTarget | null }, by: number) => {
+    closeMenu();
+    stopCoast();
+    cancelAnimationFrame(moving);
+    zoomAt(...(at.stage.contains(e.target as Node) ? local(e) : [W() / 2, H() / 2] as const), by);
+  };
+  listen(window, 'wheel', (e: WheelEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || !fills()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!still_()) zoomHere(e, Math.exp(-e.deltaY * 0.0022 * (Math.abs(e.deltaY) < 40 ? 4 : 1)));
+  }, { passive: false, capture: true });
+  listen(window, 'keydown', (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !fills()) return;
+    const by = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 1.3 : e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract' ? 1 / 1.3 : e.key === '0' || e.code === 'Numpad0' ? 1 / view.z : 0;
+    if (!by) return;
+    // Real size also passes on to the browser, so that a site that was made large by accident is itself again.
+    if (by !== 1 / view.z || !/0$/.test(e.code || e.key)) e.preventDefault();
+    e.stopPropagation();
+    if (!still_()) zoomAt(W() / 2, H() / 2, by);
+  }, { capture: true });
+  // Safari has its own events for two fingers on a trackpad.
+  let gesture = 1;
+  listen(window, 'gesturestart', (e: Event) => { if (fills()) { e.preventDefault(); gesture = 1; } }, { passive: false });
+  listen(window, 'gesturechange', (e: Event) => {
+    if (coarse || !fills()) return;
+    e.preventDefault();
+    const { scale } = e as Event & { scale: number };
+    if (!still_()) zoomHere(e as unknown as MouseEvent, scale / gesture);
+    gesture = scale;
+  }, { passive: false });
   for (const el of [at.stage, at.map]) listen(el, 'wheel', (e: WheelEvent) => {
     e.preventDefault();
     closeMenu();
@@ -3197,9 +3495,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (at.seam.contains(e.target as Node)) return clearTimeout(hintTimer);
     const line = (e.target as Element).closest?.<SVGElement>('[data-link]');
     if (!at.snip.contains(e.target as Node)) at.snip.style.display = 'none';
-    if (line && !e.buttons && !readOnly && !far() && line.dataset.link !== pickedLink) {
-      const found = linkOf(line.dataset.link!)!;
-      const [x, y] = toScreen(...lineOf(found.from, found.to).mid);
+    if (line && !e.buttons && !readOnly && !arrows.drawing() && line.dataset.link !== pickedLink) {
+      const found = pickedLine(line.dataset.link!);
+      const [x, y] = found?.link ? toScreen(...found.mid) : [-999, -999];
       if (Math.hypot(mouse[0] - x, mouse[1] - y) < 34) {
         at.snip.dataset.key = line.dataset.link;
         Object.assign(at.snip.style, { display: 'flex', left: `${x}px`, top: `${y}px` });
@@ -3260,6 +3558,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return void tick(e);
     }
     const over = t.closest('.ut-over');
+    if (!over && e.pointerType !== 'touch' && (e.button === 2 || (MAC && e.button === 0 && e.ctrlKey)) && t.closest('.ut-stage, .ut-size, .ut-seam')) return rightDrag(e);
     if (e.button === 1 && !over) {
       e.preventDefault();
       return pan(e);
@@ -3292,15 +3591,25 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (other) from.forEach((one) => { if (get(one.id)) addLink_(get(one.id)!, other); });
       return;
     }
-    if (line && !drawing && !readOnly) {
+    if (line && !drawing && !readOnly && !arrows.drawing()) {
       const key = line.dataset.link!;
       stopTyping();
       hold(e);
+      if (key.startsWith('@') && !space) return arrows.press(e, key.slice(1), () => {
+        selected.clear();
+        areas.choose(null);
+        pickedLink = key;
+        render();
+      });
       return pan(e, () => {
         selected.clear();
         pickedLink = key;
         render();
-      });
+      }, boxes_(e));
+    }
+    if (arrows.drawing() && !space) {
+      e.preventDefault();
+      return arrows.make(e);
     }
     pickedLink = null;
     if (space) {
@@ -3308,6 +3617,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return pan(e);
     }
     if (drawing) return stroke(e);
+    if (areas.framing()) return areas.frame(e);
     if (covering || cropping) return dragCover(e);
     if (t.closest('button, input')) return;
     const box_ = t.closest<HTMLElement>('.ut-tile');
@@ -3318,7 +3628,16 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     hold(e);
     const el = t.closest<HTMLElement>('.ut-tile');
     if (el && !readOnly) dragTile(e, el);
-    else pan(e);
+    else if (!areas.chosen() && e.pointerType !== 'touch' && !e.shiftKey && !e.ctrlKey && !e.metaKey && inPack(e)) {
+      const one = [...selected].map((id) => get(id)!).find((i) => !group(i).some((k) => k.lock));
+      if (one) dragTile(e, tileEls.get(one.id)!, false, undefined, undefined, tapper(e));
+      else pan(e, undefined, true);
+    } else if (several || !areas.press(e, tapper(e))) pan(e, undefined, boxes_(e));
+  });
+  listen(window, 'blur', () => {
+    space = null;
+    at.stage.classList.remove('hand');
+    fingers.clear();
   });
   for (const type of ['pointerup', 'pointercancel']) listen(window, type, (e: PointerEvent) => fingers.delete(e.pointerId));
   let pinches = 0;
@@ -3342,47 +3661,17 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }, { signal: stop.signal });
     for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => stop.abort(), { signal: stop.signal });
   }
-  /** Drag the page to move it, or with Shift to select. */
-  function pan(e: PointerEvent, pressed_?: () => void) {
-    const a = local(e);
-    const from = { ...view };
-    const boxed = e.shiftKey;
-    const ready = !boxed && e.button === 0 && pressedOn && 'to' in pressedOn ? pressedOn : null;
+  /** A press on nothing but the page, or on an area: it lets go of what was chosen, or adds a note beside the edge it was on. */
+  function tapper(e: PointerEvent): (p: PointerEvent) => void {
+    const ready = !e.shiftKey && !several && e.button === 0 && pressedOn && 'to' in pressedOn ? pressedOn : null;
     const writing = Boolean(live);
-    const speed = pace();
-    let moved = false;
-    follow(e, (p) => {
-      const b = local(p);
-      speed.add(...b);
-      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-      if (Math.hypot(dx, dy) > 4) moved = true;
-      if (!moved) return;
-      if (boxed) {
-        const [x, y] = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
-        const [x0, y0] = toWorld(x, y);
-        const area = { x: x0, y: y0, w: Math.abs(dx) / view.z, h: Math.abs(dy) / view.z };
-        at.ink.innerHTML = `<rect x="${x}" y="${y}" width="${Math.abs(dx)}" height="${Math.abs(dy)}" fill="${INK}1c" stroke="${INK}" stroke-width="1.5" rx="6"/>`;
-        selected = new Set(items.filter((i) => overlaps(boxes.get(i.id)!, area)).map((i) => i.id));
-        tileEls.forEach((el, id) => el.classList.toggle('sel', selected.has(id)));
-        return;
-      }
-      at.stage.classList.add('pan');
-      view.x = from.x + dx;
-      view.y = from.y + dy;
-      showView();
-    }, (p) => {
-      at.stage.classList.remove('pan');
-      at.ink.innerHTML = '';
-      keepView();
-      // Let go while it moves, and the page slides on.
-      if (moved && !boxed && p.type === 'pointerup' && fingers.size < 2) stopCoast = coast(speed.now(), (dx, dy) => { view.x += dx; view.y += dy; showView(); }, keepView);
-      if (moved) return bar();
-      if (p.type === 'pointercancel') return;
-      if (pressed_) return pressed_();
+    const area = readOnly || writing || testing || covering || cropping ? undefined : areas.at(e.target);
+    return (p) => {
+      if (several) stopPicking();
       const wrote = live && own(live);
       stopTyping();
       selected.clear();
-      render();
+      areas.choose(area && !ready ? area.id : null);
       // A long note folds up again after writing. When that leaves nothing to see, its place comes back into view.
       if (wrote && get(wrote.id) && lost()) bringIn(wrote);
       if (p.pointerType !== 'touch') {
@@ -3394,6 +3683,119 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       const [x, y] = toWorld(...local(p));
       if (ready && get(ready.to.id) && ((here && 'to' in here && here.to === ready.to) || overlaps(ready.box, { x, y, w: 1, h: 1 }))) newText('', { spot: ready });
       else hint(here);
+    };
+  }
+  function startPicking() {
+    several = true;
+    dock();
+    toast('Tap notes, or drag around them');
+  }
+  function stopPicking() {
+    several = false;
+    dock();
+  }
+  /** A mouse draws a box around what it selects. A finger moves the page, and so does everybody who only reads. */
+  const boxes_ = (e: PointerEvent) => !readOnly && !testing && !covering && !cropping && e.button === 0 && (several || e.shiftKey || e.pointerType !== 'touch');
+  /** The browser's own menu comes at the press on a Mac and after letting go on Windows. Ours waits to see whether the page is moved. */
+  let right: 'down' | 'done' | null = null;
+  listen(window, 'contextmenu', (e: Event) => {
+    if (!right) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (right === 'done') right = null;
+  }, { capture: true });
+  function rightDrag(e: PointerEvent) {
+    right = 'down';
+    pan(e, () => {
+      if (menuHere(e.target as Element)) placeMenu(e);
+      else if (!MAC) right = null; // Nothing of ours here, so the browser's may open.
+    });
+    addEventListener('pointerup', () => {
+      if (right) right = 'done';
+      setTimeout(() => { right = null; }, 250);
+    }, { once: true, signal: off.signal });
+  }
+  /** Drag the page to move it, or a box over what is to be selected. */
+  function pan(e: PointerEvent, pressed_?: () => void, boxed = false) {
+    const tap = tapper(e);
+    const a = local(e);
+    const from = { ...view };
+    const corner = toWorld(...a);
+    const before = new Set(selected);
+    const adds = e.shiftKey || e.ctrlKey || e.metaKey || several;
+    let inBox: string[] = [];
+    let ended = false;
+    const speed = pace();
+    let moved = false;
+    const drawBox = (b: [number, number]) => {
+      const to = toWorld(...b);
+      const box: Box = { x: Math.min(corner[0], to[0]), y: Math.min(corner[1], to[1]), w: Math.abs(to[0] - corner[0]), h: Math.abs(to[1] - corner[1]) };
+      const [x, y] = toScreen(box.x, box.y);
+      at.ink.innerHTML = `<rect x="${x}" y="${y}" width="${box.w * view.z}" height="${box.h * view.z}" fill="${INK}1c" stroke="${INK}" stroke-width="1.5" rx="6"/>`;
+      selected = new Set([...(adds ? before : []), ...items.filter((i) => overlaps(boxes.get(i.id)!, box)).map((i) => i.id)]);
+      inBox = beyond().filter((i) => { const o = boxOf(i)!; return o.x >= box.x && o.y >= box.y && o.x + o.w <= box.x + box.w && o.y + o.h <= box.y + box.h; }).map((i) => i.id);
+      tileEls.forEach((el, id) => el.classList.toggle('sel', selected.has(id)));
+    };
+    const endBox = () => {
+      ended = true;
+      undoDrag = null;
+      pushEdge(null);
+      at.ink.innerHTML = '';
+      showView();
+      keepView();
+    };
+    follow(e, (p) => {
+      const b = local(p);
+      speed.add(...b);
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      if (ended) return;
+      if (!moved && Math.hypot(dx, dy) > 4) {
+        moved = true;
+        if (boxed) {
+          stopTyping();
+          areas.choose(null);
+          pickedLink = null;
+          at.bar.style.display = 'none';
+          at.pack.style.display = 'none';
+          hideHandles();
+          undoDrag = () => {
+            endBox();
+            selected = before;
+            render();
+          };
+        }
+      }
+      if (!moved) return;
+      if (boxed) {
+        drawBox(b);
+        pushEdge(b, () => drawBox(b));
+        return;
+      }
+      at.stage.classList.add('pan');
+      view.x = from.x + dx;
+      view.y = from.y + dy;
+      showView();
+    }, (p) => {
+      at.stage.classList.remove('pan');
+      if (ended) return;
+      if (moved && boxed) {
+        endBox();
+        taken = selected.size && inBox.length ? { ids: inBox, of: pickedNow() } : null;
+        render();
+        if (!selected.size && inBox.length) {
+          const arrow = arrows.find(inBox[0]);
+          if (arrow) { pickedLink = `@${arrow.id}`; render(); } else areas.choose(inBox[0]);
+        }
+        else if (!selected.size && !several) hintOnce('rightpan', 'Drag with the right button to move the page');
+        return;
+      }
+      keepView();
+      // Let go while it moves, and the page slides on.
+      if (moved && p.type === 'pointerup' && fingers.size < 2) stopCoast = coast(speed.now(), (dx, dy) => { view.x += dx; view.y += dy; showView(); }, keepView);
+      if (moved) return bar();
+      if (p.type === 'pointercancel') return;
+      if (pressed_) return pressed_();
+      tap(p);
     });
   }
   /** A press on the box of a task ticks it. */
@@ -3543,7 +3945,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /** Lines up with a neighbour when it is nearly so, and shows the line. */
   function guides(own_: ReadonlySet<string> | null, tops: Tile[]) {
     at.ink.innerHTML = '';
-    if (!own_ || far()) return;
+    if (!own_) return;
     layout();
     const b = around([...own_].map((id) => get(id)!));
     const reach = 6 / view.z;
@@ -3613,6 +4015,25 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     return by ? { dx: ux * by, dy: uy * by, hit: null, s } : null;
   }
+  /** The seam under the pointer can be pulled: the smaller note slides along the other one. */
+  listen(at.seam, 'pointerdown', (e: PointerEvent) => {
+    if (e.button || readOnly || !hinted || !('cut' in hinted)) return;
+    const [tile, other] = lighter(hinted.cut);
+    if (group(tile).some((i) => i.lock)) return;
+    let begun = false;
+    const a = local(e);
+    const stop = new AbortController();
+    const signal = stop.signal;
+    addEventListener('pointermove', (p) => {
+      if (begun || p.pointerId !== e.pointerId || Math.hypot(local(p)[0] - a[0], local(p)[1] - a[1]) < 5) return;
+      begun = true;
+      stop.abort();
+      hint(null);
+      selected = new Set([tile.id]);
+      dragTile(e, tileEls.get(tile.id)!, false, undefined, other);
+    }, { signal });
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => stop.abort(), { signal });
+  });
   /** Things in the bar can be pressed, or dragged out to where they should be. */
   let carried = 0;
   listen(at.dock, 'pointerdown', (e: PointerEvent) => {
@@ -3656,8 +4077,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
   /** Held things have weight: they swing, click against others before they are let go, and can be thrown. `fresh` is a new one, taken from the bar. */
   type Held = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'target' | 'altKey' | 'shiftKey'>;
-  function dragTile(e: Held, el: HTMLElement, justUnstuck = false, fresh?: { put: () => void; drop: () => void }) {
+  function dragTile(e: Held, el: HTMLElement, justUnstuck = false, fresh?: { put: () => void; drop: () => void }, along?: Tile, tap?: (p: PointerEvent) => void) {
     const id = el.dataset.id!;
+    /** Areas that go along with what was selected together with them. */
+    let lot: { tile: Tile; x: number; y: number }[] = [];
+    /** Stuck still: it slides along the other one until it is pulled far enough away. */
+    let rail: { to: Tile; s: Side; o: number; from: Box } | null = null;
     const a = local(e);
     const wasOnly = selected.has(id) && selected.size === 1;
     const pressed = (e.target as Element).closest<HTMLElement>('.ut-fld');
@@ -3687,7 +4112,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       swinging = 0;
       root.classList.remove('binning');
       at.bin.classList.remove('over');
+      areas.hover(null);
       part(null);
+      const own__ = tileEls.get(id);
+      if (own__) own__.style.translate = '';
     };
     const step = (p: PointerEvent) => {
       const b = local(p);
@@ -3703,11 +4131,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           return;
         }
         const was_ = items.map((i) => ({ i, x: i.x, y: i.y, p: i.p && { ...i.p } }));
+        lot = e.altKey ? [] : alongAreas().filter((i) => !i.lock).map((i) => ({ tile: i, x: i.x, y: i.y }));
         undoDrag = () => {
           flow(() => {
             letGo();
             items = was_.filter(({ i }) => !fresh || i.id !== id).map(({ i, ...rest_ }) => Object.assign(i, rest_));
+            for (const { tile: one, x, y } of lot) [one.x, one.y] = [x, y];
             tops = [];
+            rail = null;
           unstuck = null;
           pushEdge(null);
           edge(null);
@@ -3728,14 +4159,56 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           copyInPlace(stay);
           selected = was;
         }
-        tops = [...new Set([...selected].map((one) => rootOf(get(one)!)))].map((top) => ({ tile: top, x: top.x, y: top.y }));
+        if (!fresh && !e.altKey && unstuck !== id && (along || (chosen === id && selected.size === 1))) {
+          const found = railFor(tile, along);
+          if (found) rail = { ...found, from: { ...boxes.get(id)! } };
+        }
+        chosen = null;
+        // What is locked stays, whoever else is dragged.
+        tops = [...new Set([...selected].map((one) => rootOf(get(one)!)))].filter((top) => !group(top).some((i) => i.lock)).map((top) => ({ tile: top, x: top.x, y: top.y }));
         own_ = new Set(tops.flatMap(({ tile: top }) => group(top).map((i) => i.id)));
         own_.forEach((one) => tileEls.get(one)!.classList.add('drag'));
         at.bar.style.display = 'none';
-        root.classList.add('binning');
+        if (!rail) root.classList.add('binning');
         started = Date.now();
       }
       const tile = get(id);
+      if (rail && tile) {
+        const level = rail.s === 'r' || rail.s === 'l';
+        const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+        const [A, B] = [boxes.get(rail.to.id)!, boxes.get(id)!];
+        const [long, short] = level ? [A.h, B.h] : [A.w, B.w];
+        const wanted = rail.o + (level ? dy : dx) / view.z;
+        const held = Math.max(24 - short, Math.min(wanted, long - 24));
+        const away = Math.abs(level ? dx : dy);
+        const past = Math.abs(wanted - held) * view.z;
+        if (Math.max(away, past) < (tile.k === 'image' ? 34 : 48)) {
+          tile.p = { ...tile.p!, o: ends(held, long, short) }; // A new one: history holds on to the last.
+          layout();
+          hideHandles();
+          const give = (by: number) => Math.sign(by) * 10 * (1 - Math.exp(-Math.abs(by) / 30)) / view.z;
+          tileEls.get(id)!.style.translate = level ? `${give(dx)}px 0` : `0 ${give(dy)}px`;
+          edge({ ...rail, d: 0 });
+          return;
+        }
+        // Pulled away: from here on it is a note of its own in the hand.
+        tileEls.get(id)!.style.translate = '';
+        const { from } = rail;
+        lastCut = { id, to: rail.to.id, s: rail.s, o: rail.o };
+        rail = null;
+        flow(() => {
+          pull(tile);
+          [tile.x, tile.y] = [from.x, from.y];
+          selected = new Set([id]);
+          own_ = new Set([id]);
+          tops = [{ tile, x: from.x, y: from.y }];
+          tileEls.forEach((one, key) => { one.classList.toggle('drag', key === id); one.classList.toggle('sel', key === id); });
+          layout();
+        });
+        edge(null);
+        root.classList.add('binning');
+        if ((e as PointerEvent).pointerType === 'touch') navigator.vibrate?.(12);
+      }
       if (tug) {
         // It is pinned: it gives a little, and goes back.
         const give = (by: number) => Math.sign(by) * 12 * (1 - Math.exp(-Math.abs(by) / 90));
@@ -3753,6 +4226,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         const [{ tile: top, x, y }] = tops;
         lean(own_, [0, 0], 0);
         flow(() => {
+          for (const { tile: one, x: x_, y: y_ } of lot) [one.x, one.y] = [x_, y_];
+          lot = [];
           [top.x, top.y] = [x, y];
           layout();
           lastCut = null;
@@ -3773,7 +4248,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       at.bin.classList.toggle('over', binned);
       size = binned ? 0.35 : 1;
       pushEdge(binned ? null : b, (dx, dy) => { a[0] += dx; a[1] += dy; });
-      for (const top of tops) {
+      for (const top of [...tops, ...lot]) {
         top.tile.x = top.x + (b[0] - a[0]) / view.z;
         top.tile.y = top.y + (b[1] - a[1]) / view.z;
       }
@@ -3789,7 +4264,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       column = !binned && own_.size === 1 && tile.k === 'text' && tileWords(tile).length < 200 ? columnAt(p, own_) : null;
       markColumn(column);
       slot = own_.size === 1 && !column && !loose ? seamAt(...toWorld(...b), 16 / view.z, own_) : null;
-      near = !column && !slot && !loose && tops.length === 1 ? nearest(tile, own_) : null;
+      near = !column && !slot && !loose && tops.length === 1 && !lot.length ? nearest(tile, own_) : null;
       part(slot);
       if (near) {
         // Close enough, and it clicks against the other one before it is let go.
@@ -3805,6 +4280,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
           if (p.pointerType === 'touch') navigator.vibrate?.(8);
         }
       }
+      areas.hover(near || slot || column || binned ? null : [...own_].map((one) => get(one)!));
       if (slot) dashes(slot);
       else edge(near);
       hideHandles();
@@ -3834,6 +4310,21 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         commit();
         return fresh.put();
       }
+      if (along) slidAt = Date.now();
+      if (!tops && along) return;
+      if (!tops && tap) return p.type === 'pointerup' ? tap(p) : undefined;
+      if (rail) {
+        own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
+        tileEls.get(id)!.style.translate = '';
+        selected = new Set([id]);
+        chosen = id;
+        flow(() => {
+          render();
+          makeRoom(tile);
+          commit();
+        });
+        return;
+      }
       if (!tops && unstuck === id) return void (justUnstuck || stick());
       const pulled = unstuck === id;
       unstuck = null;
@@ -3841,7 +4332,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         own_.forEach((one) => tileEls.get(one)?.classList.remove('drag'));
         if (binned) {
           lean(own_, toWorld(...held_), 0, 0.35);
-          return fresh ? fresh.drop() : remove([...own_]);
+          return fresh ? fresh.drop() : remove([...own_], lot.map((one) => one.tile));
         }
         if (column) {
           own(column)!.cols![+column.dataset.col!].cards.push(...linesOf(tile.html!));
@@ -3869,9 +4360,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
         const tops_ = tops;
         const thrown = p.type === 'pointerup' && !fresh ? throwOn(tops_.map((top) => top.tile), own_, speed.now()) : null;
         flow(() => {
-          for (const { tile: top } of tops_) [top.x, top.y] = [Math.round((top.x + (thrown?.dx ?? 0)) / 8) * 8, Math.round((top.y + (thrown?.dy ?? 0)) / 8) * 8];
+          for (const { tile: top } of [...tops_, ...lot]) [top.x, top.y] = [Math.round((top.x + (thrown?.dx ?? 0)) / 8) * 8, Math.round((top.y + (thrown?.dy ?? 0)) / 8) * 8];
           layout();
-          if (tops_.length === 1) stepAside(tops_[0].tile);
+          if (tops_.length === 1 && !lot.length) stepAside(tops_[0].tile);
           commit();
         }, { time: thrown ? 520 : 240 });
         if (thrown?.hit) setTimeout(() => { if (get(thrown.hit!.id)) bump(thrown.hit!, thrown.s, 8); }, 150);
@@ -3886,11 +4377,15 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       if (link && !far()) return follow_(link);
       stopTyping();
       if (!get(id)) return;
-      if (e.shiftKey) {
+      if (e.shiftKey || p.ctrlKey || p.metaKey || several) {
         if (!selected.delete(id)) selected.add(id);
         return render();
       }
       selected = new Set([id]);
+      if (!readOnly && beside(tile).length) {
+        chosen = id;
+        hintOnce('slide', 'Drag it to slide it along the edge, or pull it away');
+      }
       render();
       if (far()) return;
       if (p.pointerType === 'touch' && !(pressedOn && 'cut' in pressedOn)) {
@@ -3908,7 +4403,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     });
   }
   listen(at.stage, 'dblclick', (e: MouseEvent) => {
-    if (drawing) return;
+    if (drawing || (e.target as Element).closest('.ut-tab')) return;
     const line = (e.target as Element).closest<SVGElement>('[data-link]');
     if (line && !readOnly) return nameLink(line.dataset.link!);
     const el = (e.target as Element).closest<HTMLElement>('.ut-tile');
@@ -3923,8 +4418,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const tile = get(el.dataset.id!);
     if (!tile || live || unstuck || testing || covering || cropping) return;
     if (far()) return show([tile]);
-    if (tile.k === 'image' || tile.k === 'file' || tile.k === 'link' || readOnly) openTile(tile);
-    else if (tile.k === 'text') editDoc(tile, undefined, e);
+    if (tile.k === 'file' || tile.k === 'link') openTile(tile);
+    else if (tile.k === 'text' && !readOnly) editDoc(tile, undefined, e);
   });
   function dragCard(e: PointerEvent, el: HTMLElement) {
     const tile = own(el)!;
@@ -3981,34 +4476,28 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       markColumn(null);
     });
   }
-  for (const handle of [at.size, at.sizel]) listen(handle, 'dblclick', () => {
+  /** As wide as its words, and no taller than them. */
+  function fitWords() {
     const tile = only();
     const el = tile && tileEls.get(tile.id);
     if (!tile || !el || tile.k !== 'text' || unstuck) return;
+    delete tile.h;
     el.style.width = 'max-content';
     tile.w = Math.max(160, Math.min(640, Math.ceil(el.offsetWidth / 20) * 20));
     render();
     makeRoom(tile);
     commit();
-  });
-  listen(at.dot, 'pointerdown', (e: PointerEvent) => {
-    const tile = only();
-    if (!tile || e.button) return;
-    e.preventDefault();
-    e.stopPropagation();
-    dragLink(e, tile);
-  });
-  for (const handle of [at.size, at.sizel]) listen(handle, 'pointerdown', (e: PointerEvent) => {
-    const tile = only();
-    if (!tile) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.button === 0 && pressRim(e, tile)) return dragTile(e, tileEls.get(tile.id)!, true);
-    const [w, x] = [tile.w, e.clientX];
-    const left = handle === at.sizel;
+  }
+  /** Pulls a side, or with `up` a corner: -1 for the top, 1 for the bottom. A picture keeps its shape. */
+  function resize(e: PointerEvent, tile: Tile, left: boolean, up = 0) {
+    const [w, x, y] = [tile.w, e.clientX, e.clientY];
+    const box = { ...boxes.get(tile.id)! };
     const right = tile.x + w;
+    const foot = tile.y + box.h;
     const step = tile.k === 'text' ? 40 : 8;
     const least = (one: Tile) => (one.k === 'text' ? 160 : 120);
+    const alone = group(tile).length === 1;
+    let tall = false;
     // The border between two joined notes belongs to both: one gets wider, the other narrower.
     const mate = beside(tile).filter((i) => {
       const [a, b] = [boxes.get(tile.id)!, boxes.get(i.id)!];
@@ -4017,25 +4506,55 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const other = mate.length === 1 && !e.altKey ? mate[0] : null;
     const both = other ? w + other.w : 0;
     follow(e, (p) => {
-      tile.w = Math.max(least(tile), Math.min(other ? both - least(other) : 960, Math.round((w + ((left ? -1 : 1) * (p.clientX - x)) / view.z) / step) * step));
+      const down = (up * (p.clientY - y)) / view.z;
+      let wide = ((left ? -1 : 1) * (p.clientX - x)) / view.z;
+      // The corner of what keeps its shape follows whichever way the hand went further.
+      if (up && tile.ar && Math.abs(down * tile.ar) > Math.abs(wide)) wide = down * tile.ar;
+      tile.w = Math.max(least(tile), Math.min(other ? both - least(other) : 960, Math.round((w + wide) / step) * step));
       // Its side clicks into line with a note it is stacked on.
       const mine = left && !tile.p;
       const line = other && left ? undefined : beside(tile).filter((i) => ['t', 'b'].includes(touching(tile, i)?.s ?? ''))
         .map((i) => { const b = boxes.get(i.id)!; return mine ? b.x : b.x + b.w; })
-        .find((at_) => Math.abs((mine ? right - at_ : at_ - tile.x) - (w + ((left ? -1 : 1) * (p.clientX - x)) / view.z)) < 14 / view.z && (mine ? right - at_ : at_ - tile.x) >= least(tile) && (!other || both - at_ + tile.x >= least(other)));
+        .find((at_) => Math.abs((mine ? right - at_ : at_ - tile.x) - (w + wide)) < 14 / view.z && (mine ? right - at_ : at_ - tile.x) >= least(tile) && (!other || both - at_ + tile.x >= least(other)));
       if (line !== undefined) tile.w = mine ? right - line : line - tile.x;
       if (other) other.w = both - tile.w;
       if (left && !tile.p && !other) tile.x = right - tile.w;
+      if (up && tile.k === 'text') {
+        tall ||= Math.abs(down) * view.z > 10;
+        if (tall) tile.h = Math.max(40, Math.min(4000, Math.round((box.h + down) / 8) * 8));
+      }
       render();
+      // Pulled by its top, a note stands on its foot.
+      if (up < 0 && alone) { tile.y = foot - boxes.get(tile.id)!.h; render(); }
       const b = around(group(tile));
       const [[x1, y1], [, y2]] = [toScreen(line ?? 0, b.y), toScreen(0, b.y + b.h)];
       at.ink.innerHTML = line === undefined ? '' : `<path d="M${x1} ${y1 - 12}V${y2 + 12}" stroke="${INK}" stroke-width="1" opacity="0.55"/>`;
     }, () => {
       at.ink.innerHTML = '';
+      // As tall as its words need it is not held to a height, so it goes on growing and shrinking with them.
+      if (tile.k === 'text' && tile.h && boxes.get(tile.id)!.h > tile.h + 1) delete tile.h;
       dress(tile);
       makeRoom(tile);
       commit();
     });
+  }
+  for (const handle of [at.size, at.sizel, at.frame]) listen(handle, 'dblclick', (e: MouseEvent) => { if (!(e.target as HTMLElement).dataset.pull) fitWords(); });
+  for (const handle of [at.size, at.sizel]) listen(handle, 'pointerdown', (e: PointerEvent) => {
+    const tile = only();
+    if (!tile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.button === 0 && pressRim(e, tile)) return dragTile(e, tileEls.get(tile.id)!, true);
+    resize(e, tile, handle === at.sizel);
+  });
+  listen(at.frame, 'pointerdown', (e: PointerEvent) => {
+    const tile = only();
+    const { corner, pull: side } = (e.target as HTMLElement).dataset;
+    if (!tile || e.button || !(corner || side)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (side) arrowFrom(e, tile, side as Side);
+    else resize(e, tile, corner![1] === 'l', corner![0] === 't' ? -1 : 1);
   });
 
   /* ---------- pen ---------- */
@@ -4543,10 +5062,27 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
 
   /* ---------- controls ---------- */
-  const hideHandles = () => [at.size, at.sizel, at.dot].forEach((el) => { el.style.display = 'none'; });
+  const hideHandles = () => [at.size, at.sizel, at.frame].forEach((el) => { el.style.display = 'none'; });
   let barDrawn = '';
+  /** The box around several that are selected. Inside it they are one thing: it is dragged, and has its own menu. */
+  const packed = (): Box | null => (selected.size > 1 && !readOnly && !live ? frameOf([...selected].flatMap((id) => boxes.get(id) ?? []).concat(alongAreas().map(areaBox))) : null);
+  const inPack = (e: { clientX: number; clientY: number }) => { const b = packed(); const [x, y] = toWorld(...local(e)); return Boolean(b && overlaps(b, { x, y, w: 0, h: 0 }, 8 / view.z)); };
+  function drawPack() {
+    const b = packed();
+    at.pack.style.display = b ? 'block' : 'none';
+    if (!b) return;
+    const [x, y] = toScreen(b.x, b.y);
+    Object.assign(at.pack.style, { left: `${x - 8}px`, top: `${y - 8}px`, width: `${b.w * view.z + 16}px`, height: `${b.h * view.z + 16}px` });
+  }
   function bar() {
+    tellWhere();
+    drawPack();
     const list = [...selected].flatMap((id) => get(id) ?? []);
+    if (!list.length && !live && areas.bar()) {
+      barDrawn = '';
+      return hideHandles();
+    }
+    delete at.bar.dataset.of;
     if (!list.length || reading || drawing || testing || covering || cropping || readOnly || live) {
       at.bar.style.display = 'none';
       hideHandles();
@@ -4558,8 +5094,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const toneName = toneLabels[tile.tone] ?? 'Vivid';
     const button = (act: string, name: IconName, label: string) => `<button data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
     const html = `${HUE_NAMES.map((name, n) => `<button class="ut-dot" data-hue="${n}" aria-label="${name}" aria-pressed="${tile.hue === n}" title="${name}"><i style="--c:${HUES[n][tile.tone]}"></i></button>`).join('')}<button class="ut-tone" data-act="tone" aria-label="Tone: ${toneName}. Click to switch Deep, Vivid, Pastel" title="Tone: ${toneName}">${toneName}</button><hr>${
-      one ? button('open', 'open', 'Open') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape') + (list.length === 2 ? button('link', 'link', 'Link') : '')
-    }${button('del', 'bin', 'Delete')}${one ? `<button data-act="more" aria-label="More" title="More" aria-expanded="false">${icon('more', 17)}</button>` : ''}`;
+      one ? (tile.k === 'file' || tile.k === 'link' ? button('open', 'open', 'Open') : '') + (beside(tile).length ? button('pull', 'apart', 'Pull out') : '') : button('joinall', 'joined', 'Join into one shape') + button('area', 'area', 'Put in an area') + (list.length === 2 ? button('link', 'link', 'Link') : '')
+    }${button('del', 'bin', 'Delete')}<button data-act="more" aria-label="More" title="More" aria-expanded="false">${icon('more', 17)}</button>`;
     if (html !== barDrawn) {
       at.bar.innerHTML = html;
       barDrawn = html;
@@ -4579,11 +5115,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const whole = one ? around(group(tile)) : b;
     const [, wholeTop] = toScreen(0, whole.y);
     const [, wholeEnd] = toScreen(0, whole.y + whole.h);
-    const top = [y - bh - 10, y + h + 38, wholeTop - bh - 10, wholeEnd + 38].find((v) => v > 58 && v + bh < H() - 62 && !covers(v)) ?? Math.max(58, Math.min(H() - bh - 70, y - bh - 10));
+    const top = [y - bh - 18, y + h + 38, wholeTop - bh - 18, wholeEnd + 38].find((v) => v > 58 && v + bh < H() - 62 && !covers(v)) ?? Math.max(58, Math.min(H() - bh - 70, y - bh - 18));
     at.bar.style.left = `${left}px`;
     at.bar.style.top = `${top}px`;
-    if (!one || far() || unstuck) return hideHandles();
-    Object.assign(at.dot.style, { display: coarse ? 'none' : 'block', left: `${x + w}px`, top: `${y}px` });
+    if (!one || unstuck || tiny(b)) return hideHandles();
+    const fixed = tile.k === 'table' || tile.k === 'board' || tile.lock;
+    // Corners make it bigger, the middles of its sides begin an arrow. Where there is no room, or another note is joined, there is none.
+    const taken_ = new Set(beside(tile).map((i) => touching(tile, i)?.s));
+    at.frame.style.display = 'block';
+    for (const el of at.frame.children as HTMLCollectionOf<HTMLElement>) {
+      const { corner, pull: side } = el.dataset;
+      const on = corner ? !fixed && !(tile.p?.s === 'r' && corner[1] === 'l') && (!coarse || corner === 'br' || Math.min(w, h) >= 84) : !tile.lock && !taken_.has(side as Side) && (side === 't' || side === 'b' ? w : h) >= (coarse ? 84 : 46);
+      const [fx, fy] = corner ? [corner[1] === 'l' ? 0 : 1, corner[0] === 't' ? 0 : 1] : [side === 'l' ? 0 : side === 'r' ? 1 : 0.5, side === 't' ? 0 : side === 'b' ? 1 : 0.5];
+      Object.assign(el.style, { display: on ? 'block' : 'none', left: `${x + fx * w}px`, top: `${y + fy * h}px` });
+    }
     if (tile.k === 'table' || tile.k === 'board' || tile.lock) return [at.size, at.sizel].forEach((el) => { el.style.display = 'none'; });
     Object.assign(at.size.style, { display: 'block', left: `${x + w - 9}px`, top: `${y}px`, height: `${h}px` });
     Object.assign(at.sizel.style, { display: tile.p?.s === 'r' ? 'none' : 'block', left: `${x - 5}px`, top: `${y}px`, height: `${h}px` });
@@ -4641,12 +5186,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     switch (act) {
       case 'tone': return cycleTone();
       case 'open': return openTile(tile);
-      case 'del': return remove([...selected]);
+      case 'fold': return unfold(tile);
+      case 'del': return remove([...selected], alongAreas());
       case 'cap': return start(tile);
       case 'cover': return startCovering(tile);
       case 'related': return openFind('', tile);
       case 'duplicate': return duplicate([tile]);
       case 'link': return addLink_(...([...selected].map((id) => get(id)!) as [Tile, Tile]));
+      case 'area': return areas.around([...selected].map((id) => get(id)!));
       case 'joinall': return joinAll([...selected].map((id) => get(id)!));
       case 'gettext': return void newText(clean(fromMarkdown(tile.ocr!)), { join: { to: tile, side: 'r' }, done: true });
       case 'pull': {
@@ -4786,6 +5333,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (!btn) return;
     e.stopPropagation();
     const d = btn.dataset;
+    const look = arrows.chip(d);
+    const line = pickedLine();
+    if (look && line) {
+      arrows.change(line, look);
+      at.stylePop.innerHTML = arrows.popHtml(pickedLine()!);
+      return;
+    }
     if (d.spBg) setPageStyle({ bg: d.spBg });
     if (d.spGrid) setPageStyle({ gridStyle: d.spGrid as GridStyleId });
     if (d.spSize) setPageStyle({ gridSize: Number(d.spSize) });
@@ -4805,16 +5359,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   const penBar = () => `${(pen.marker ? MARKER_COLOURS : PEN_COLOURS).map((colour, n) => `<button class="ut-dot" data-pen="${n}" aria-label="${PEN_NAMES[n]}" title="${PEN_NAMES[n]}" aria-pressed="${!rubber && pen.colour === n}"><i style="--c:${colour}"></i></button>`).join('')}<hr>${
     [[2.5, 'Thin'], [5, 'Thick']].map(([w, label]) => `<button data-width="${w}" aria-label="${label}" title="${label}" aria-pressed="${pen.width > 3 === +w > 3}"><i class="ut-wide" style="height:${w}px"></i></button>`).join('')}<hr><button data-kind="marker" aria-label="Highlighter" title="Highlighter" aria-pressed="${pen.marker && !rubber}">${icon('mark', 17)}</button><button data-kind="rubber" aria-label="Rubber" title="Rubber" aria-pressed="${rubber}">${icon('rubber', 17)}</button><hr><button data-new="done" class="on">Done</button>`;
   function dock() {
-    const all: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['board', 'board', 'Board'], ['table', 'table', 'Table'], ['maths', 'maths', 'Maths'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
+    const all: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['board', 'board', 'Board'], ['table', 'table', 'Table'], ['maths', 'maths', 'Maths'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw'], ['arrow', 'arrow', 'Arrow'], ['area', 'area', 'Area']];
     at.dock.style.display = readOnly ? 'none' : 'flex';
     at.dock.innerHTML = testing ? `<button data-new="reveal">${icon('open')}<b>Show all</b></button><button data-new="tested" class="on">Done</button>`
       : covering ? `${options.findWords ? `<button data-new="suggest">${icon('text')}<b>Cover the words</b></button>` : ''}<button data-new="covered" class="on">Done covering</button>`
       : cropping ? '<span class="ut-say">Drag over what to keep</span><button data-new="covered">Cancel</button>'
+      : several ? '<span class="ut-say">Tap notes, or drag around them</span><button data-new="picked" class="on">Done</button>'
+      : arrows.drawing() ? '<span class="ut-say">Drag an arrow</span><button data-new="unarrow">Cancel</button>'
+      : areas.framing() ? '<span class="ut-say">Drag around what belongs together</span><button data-new="unframe">Cancel</button>'
       : drawing ? penBar() : all.map(([key, name, label]) => `<button data-new="${key}" aria-label="${label}" title="${label}">${icon(name)}<span>${label}</span></button>`).join('');
   }
   const SHORTCUTS: [string, [string, string][]][] = [
-    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag it, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ...(coarse ? [] : [['Move around with the map', 'Drag its frame, or press where to go'] as [string, string]]), ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
-    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Pull one out', coarse ? 'Tap its edge twice, then drag' : 'Double-click its edge, then drag'], ['Or shake it loose', 'Drag it quickly from side to side'], ['Send it off', 'Throw it'], ['Delete it', 'Drag it down to Delete'], ['Put it back while dragging', 'Esc'], ['Link two', coarse ? 'Hold a note, Link to' : 'Drag the dot at its corner'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', 'Shift and drag, or Shift click'], ['See what is related', 'Space']]],
+    ['The page', [['Start a note', coarse ? 'Tap the pen, or drag it where you want it' : 'Just type'], ['Place something new', 'Drag it out of the bar'], ['What can I do here', coarse ? 'Hold a finger there' : 'Right-click'], ['Find, or do anything', 'Ctrl K'], ['Move the page', coarse ? 'Drag it' : 'Drag with the right button, or Space and drag'], ['Zoom', coarse ? 'Two fingers' : 'Ctrl and scroll, or Ctrl + and -'], ['Fit everything', 'Shift 1'], ['Go to what is selected', 'Shift 2'], ...(coarse ? [] : [['Move around with the map', 'Drag its frame, or press where to go'] as [string, string]]), ['Real size', 'Shift 0'], ['Undo, redo', 'Ctrl Z, Ctrl Shift Z']]],
+    ['Notes', [['Join two', 'Push them together'], ['Put them close, not joined', 'Ctrl while dragging'], ['Add one joined', coarse ? 'Tap beside an edge, twice' : 'Click beside an edge'], ['Separate, or add between', coarse ? 'Tap a seam' : 'Rest on a seam'], ['Slide one along', coarse ? 'Tap it, then drag' : 'Click it, then drag. Or drag the scissors'], ['Pull one out', coarse ? 'Tap it, then drag it away' : 'Click it, then drag it away'], ['Or shake it loose', 'Drag it quickly from side to side'], ['Send it off', 'Throw it'], ['Delete it', 'Drag it down to Delete'], ['Put it back while dragging', 'Esc'], ['Link two', 'Press one, drag a dot on its side to the other'], ['Make one bigger', 'Press it, drag a corner'], ['Draw an arrow', 'Drag a dot on a side, or Arrow, then drag'], ['Point it elsewhere', 'Press it, drag an end'], ['Copy one', 'Alt and drag, or Ctrl D'], ['Nudge', 'Arrows, Shift for more'], ['Walk to the next one', 'Ctrl and arrows'], ['Select several', coarse ? 'Hold the page, Select several' : 'Drag around them, or Shift click'], ['See what is related', 'Space']]],
+    ['Areas', [['Put notes in one', 'Area, then drag around them'], ['Move it with its notes', 'Drag its name'], ['Name it', 'Press its name twice'], ['Pull a side in or out', 'Press the area, drag the side'], ['Reshape it', 'Drag a corner'], ['Add a corner', 'Pull the dot between two'], ['Remove a corner', coarse ? 'Tap it twice' : 'Double-click it'], ...(coarse ? [] : [['Resize it all', 'Shift and drag a corner'] as [string, string]])]],
     ['Writing', [['Everything you can add', '/'], ['Next note, joined below', 'Ctrl Enter'], ['Split the note here', 'Ctrl Shift Enter'], ['Move the line', 'Alt and up or down'], ['Heading, list, tasks', '#  -  []'], ['Bold, italic', '**text**  *text*'], ['Highlight', '==text=='], ['Important, ask about', '==!text==  ==?text=='], ['A box', '! and a space'], ['Formula', '$x^2/2$'], ['Chemistry', '$\\ce{H2O}$'], ['Work out a sum', '12*4.5='], ['Link to a page', '[['], ['Undo what was turned into something', 'Backspace right after']]],
     ['Tasks and study', [['Due day and time', '@fri 3pm 45m'], ['Study card', 'Question :: Answer'], ['A gap to fill', '==word==']]],
   ];
@@ -4857,11 +5415,12 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const button = (e.target as Element).closest<HTMLElement>('button');
     if (!button) return;
     const d = button.dataset;
+    if (at.bar.contains(button) && areas.chosen()) return areas.act(button);
     if (d.style) return style(d.style as Style);
     if (d.hue !== undefined) return recolour(+d.hue);
     if (d.add !== undefined) return addCard(own(button)!, +d.add);
     if (d.act) {
-      if (d.act === 'more') return dropFrom(button, moreMenu(only()!));
+      if (d.act === 'more') return dropFrom(button, only() ? moreMenu(only()!) : groupMenu());
       const id = button.closest<HTMLElement>('.ut-tile')?.dataset.id;
       if (id) selected = new Set([id]);
       stopTyping();
@@ -4888,6 +5447,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return;
     }
     if (button === at.cut || button === at.slip) {
+      if (Date.now() - slidAt < 60) return;
       const now = hinted;
       hint(null);
       if (!now || !('cut' in now)) return;
@@ -4898,7 +5458,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (button === at.lost) return show(items);
     if (button === at.quote) return noteDown();
     if (button === at.snip) return cutLink(at.snip.dataset.key!);
-    if (d.line) return lineAct(d.line);
+    if (d.linePaint !== undefined) { const line = pickedLine(); return line ? arrows.change(line, { paint: d.linePaint === '' ? undefined : +d.linePaint }) : undefined; }
+    if (d.line) return lineAct(d.line, button);
     if (button.classList.contains('ut-x')) return closeOver();
     if (d.tool) {
       stopTyping();
@@ -4941,6 +5502,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     if (kind === 'maths') { newText(); newMaths(); }
     if (kind === 'file') at.file.click();
     if (kind === 'draw') startDrawing();
+    if (kind === 'unframe') areas.stopFraming();
+    if (kind === 'unarrow') arrows.stop();
+    if (kind === 'arrow') arrows.start();
+    if (kind === 'picked') stopPicking();
+    if (kind === 'area') {
+      if (selected.size > 1) areas.around([...selected].map((id) => get(id)!));
+      else areas.startFraming();
+    }
     if (kind === 'plot') {
       const made = make({ k: 'plot', plot: readPlot('x^2')!, ar: 1.5, w: 360 });
       commit();
@@ -4949,27 +5518,39 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   }
 
   /* ---------- a menu for every place ---------- */
-  const THINGS: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['table', 'table', 'Table'], ['board', 'board', 'Board'], ['maths', 'maths', 'Maths'], ['plot', 'plot', 'Graph'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw']];
+  const THINGS: [string, IconName, string][] = [['text', 'pen', 'Write'], ['tasks', 'tasks', 'Tasks'], ['table', 'table', 'Table'], ['board', 'board', 'Board'], ['maths', 'maths', 'Maths'], ['plot', 'plot', 'Graph'], ['file', 'picture', 'Picture or file'], ['draw', 'draw', 'Draw'], ['arrow', 'arrow', 'Arrow'], ['area', 'area', 'Area']];
   let copied: { text: string; ours: string } | null = null;
-  async function pasteAt(point: [number, number], spot: Spot | null) {
+  let pasting = false;
+  async function pasteAt(point: [number, number]) {
+    // Reading a large picture takes a moment. Pressing again meanwhile would paste it twice.
+    if (pasting) return;
+    pasting = true;
+    const here = toWorld(...point);
+    const wait = window.setTimeout(() => toast('Pasting…'), 250);
     const data = new DataTransfer();
+    const keys = coarse ? 'This browser does not allow pasting from here' : 'Point where it should go and press Ctrl V';
     try {
       for (const item of await navigator.clipboard.read()) for (const type of item.types) {
-        const blob = await item.getType(type);
-        if (type.startsWith('image/')) data.items.add(new File([blob], 'Picture.png', { type }));
-        else if (/^text\/(plain|html)$/.test(type)) data.setData(type, await blob.text());
+        const blob = await item.getType(type).catch(() => null);
+        if (!blob) continue;
+        if (type.startsWith('image/')) {
+          if (!data.files.length) data.items.add(new File([blob], 'Picture.png', { type }));
+        } else if (/^text\/(plain|html)$/.test(type)) data.setData(type, await blob.text());
       }
     } catch {
-      return toast(coarse ? 'This browser does not allow pasting from here' : 'Press Ctrl V to paste here');
+      return toast(keys);
+    } finally {
+      pasting = false;
+      clearTimeout(wait);
     }
+    if (off.signal.aborted) return;
+    // Files copied from a folder are only handed over to the keys.
+    if (!data.files.length && !data.getData('text/plain').trim()) return toast(keys);
+    hideToast();
     // The clipboard forgets our own kind of copy, so it is remembered here.
     const same = (text: string) => text.replace(/\s+/g, ' ').trim();
     if (copied && !data.files.length && same(copied.text) === same(data.getData('text/plain'))) data.setData('application/x-undone', copied.ours);
-    mouse = point;
-    last = null;
-    joinNext = spot;
-    pasteOnPage(data, new Event('paste', { cancelable: true }), toWorld(...point));
-    joinNext = null;
+    pasteOnPage(data, new Event('paste', { cancelable: true }), here);
   }
   /** What can be done right here: on the page, by an edge, on a seam, on a note or on several. */
   function placeMenu(e: { clientX: number; clientY: number; target: EventTarget | null }, touch = false) {
@@ -4989,16 +5570,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       create(kind);
     };
     const line = t.closest<SVGElement>('[data-link]')?.dataset.link;
-    if (line) {
+    if (line && pickedLine(line)) {
+      selected.clear();
       pickedLink = line;
-      drawLinks();
-      return openMenu([
-        { icon: 'text', label: linkOf(line)?.link.label ? 'Change its name' : 'Name this link', hint: 'Double-click', run: () => nameLink(line) },
-        { icon: 'arrow', label: 'Change the arrow', run: () => lineAct('dir') },
-        { icon: 'go', label: 'Go to the other end', run: () => lineAct('go') },
-        '-', { icon: 'cut', label: 'Remove this link', hint: 'Del', run: () => cutLink(line) },
-      ], where);
+      render();
+      return openMenu(lineMenu(line), where);
     }
+    if (!touch && inPack(e) && (!id || selected.has(id))) return openMenu(groupMenu(), where);
     if (spot && 'cut' in spot) {
       return openMenu([
         { icon: 'plus', label: 'Add between', run: () => void newText('', { spot }) },
@@ -5009,8 +5587,8 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     }
     if (spot) {
       return openMenu([
-        ...THINGS.filter(([kind]) => kind !== 'draw').map(([kind, name, label]): MenuItem => ({ icon: name, label, run: at_(kind, spot) })),
-        '-', { icon: 'paste', label: 'Paste', run: () => void pasteAt(point, spot) },
+        ...THINGS.filter(([kind]) => kind !== 'draw' && kind !== 'area' && kind !== 'arrow').map(([kind, name, label]): MenuItem => ({ icon: name, label, run: at_(kind, spot) })),
+        '-', { icon: 'paste', label: 'Paste', hint: 'Ctrl V', run: () => void pasteAt(point) },
       ], where);
     }
     const card = t.closest<HTMLElement>('.ut-card');
@@ -5032,14 +5610,20 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       render();
       return openMenu(selected.size > 1 ? groupMenu() : noteMenu(get(id)!), where);
     }
+    const area = areas.at(t);
+    if (area) {
+      areas.choose(area.id);
+      if (t.closest('.ut-tab')) return openMenu(areas.menu(area), where);
+    }
     openMenu([
       { icon: 'pen', label: 'Write here', hint: 'Double-click', run: at_('text', null) },
       { icon: 'plus', label: 'Add', more: () => THINGS.slice(1).map(([kind, name, label]) => ({ icon: name, label, run: at_(kind, null) })), run: () => undefined },
-      { icon: 'paste', label: 'Paste', hint: 'Ctrl V', run: () => void pasteAt(point, null) },
-      ...(items.length ? [
+      { icon: 'paste', label: 'Paste', hint: 'Ctrl V', run: () => void pasteAt(point) },
+      ...(area ? ['-' as const, ...areas.menu(area)] : items.length ? [
         '-' as const,
         { icon: 'tidy' as const, label: 'Tidy up', run: () => void tidy() },
-        { icon: 'joined' as const, label: 'Select everything', hint: 'Ctrl A', run: () => { selected = new Set(items.map((i) => i.id)); render(); } },
+        { icon: 'joined' as const, label: 'Select everything', hint: 'Ctrl A', run: pickAll },
+        ...(touch ? [{ icon: 'done' as const, label: 'Select several', run: startPicking }] : []),
         { icon: 'fit' as const, label: 'Fit everything', hint: 'Shift 1', run: () => show(items) },
         ...(studyCards().length ? [{ icon: 'cards' as const, label: 'Test me on the page', run: () => test(true) }] : []),
       ] : []),
@@ -5052,12 +5636,14 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const [special] = [moreMenu(tile).slice(0, -3)];
     if (special.at(-1) === '-') special.pop();
     return [
-      act('open', 'Open', 'open'),
+      ...(tile.k === 'file' || tile.k === 'link' ? [act('open', 'Open', 'open')] : tile.said ? [act('text', 'Pick out its words', 'open')] : []),
       ...colours(), '-',
       ...(tile.k === 'text' && special.length ? [{ icon: 'heading' as const, label: 'Turn into', more: () => special.map((i) => (i === '-' ? i : { ...i, label: i.label.replace(/^Turn into (an? )?/, '').replace(/^./, (c) => c.toUpperCase()) })), run: () => undefined }] : special),
       ...(special.length && tile.k !== 'text' ? ['-' as const] : []),
+      ...(coarse ? [{ icon: 'done' as const, label: 'Select more', run: startPicking }] : []),
       { icon: 'link', label: 'Link to…', run: () => startLinking([tile]) },
       ...(beside(tile).length ? [act('apart', 'Pull out', 'pull')] : []),
+      act('area', 'Put in an area', 'area'),
       ...(tile.lesson?.link ? [{ icon: 'play' as const, label: 'Go to the lesson', run: () => location.assign(tile.lesson!.link!) }] : []), '-',
       copyPicked,
       act('copy', 'Duplicate', 'duplicate', 'Ctrl D'),
@@ -5076,20 +5662,58 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     { icon: 'go', label: 'Move to a page', more: () => toPages(list, true), run: () => undefined },
     { icon: 'page', label: 'Copy to a page', more: () => toPages(list, false), run: () => undefined },
   ] : []);
+  /** Each joined shape counts as one thing. Locked ones are not moved. */
+  function lineUp(how: 'left' | 'middle' | 'right' | 'top' | 'centre' | 'bottom' | 'across' | 'down') {
+    const shapes = [...new Set([...selected].map((id) => rootOf(get(id)!)))].filter((top) => !group(top).some((i) => i.lock)).map((top) => ({ top, b: around(group(top)) }));
+    if (shapes.length < 2) return toast('There is nothing to line up with');
+    const f = frameOf(shapes.map(({ b }) => b));
+    flow(() => {
+      if (how === 'across' || how === 'down') {
+        const [at_, long] = how === 'across' ? ['x', 'w'] as const : ['y', 'h'] as const;
+        shapes.sort((one, two) => one.b[at_] - two.b[at_]);
+        // Even gaps in the same room, or small ones when there is no room.
+        const gap = Math.max(16, (f[long] - shapes.reduce((sum, { b }) => sum + b[long], 0)) / (shapes.length - 1));
+        let next = f[at_];
+        for (const { top, b } of shapes) {
+          top[at_] += Math.round(next - b[at_]);
+          next += b[long] + gap;
+        }
+      } else for (const { top, b } of shapes) {
+        if (how === 'left') top.x += f.x - b.x;
+        if (how === 'right') top.x += f.x + f.w - b.x - b.w;
+        if (how === 'middle') top.x += Math.round(f.x + f.w / 2 - b.x - b.w / 2);
+        if (how === 'top') top.y += f.y - b.y;
+        if (how === 'bottom') top.y += f.y + f.h - b.y - b.h;
+        if (how === 'centre') top.y += Math.round(f.y + f.h / 2 - b.y - b.h / 2);
+      }
+      commit();
+    });
+  }
+  function lockAll() {
+    const all = new Set([...selected].flatMap((id) => group(get(id)!)));
+    const locked = ![...all].some((i) => i.lock);
+    all.forEach((i) => { if (locked) i.lock = true; else delete i.lock; });
+    commit();
+    toast(locked ? 'Locked in place' : 'Unlocked', true);
+  }
   const groupMenu = (): Menu => [
     { icon: 'joined', label: 'Join into one shape', run: () => act_('joinall') },
+    { icon: 'area', label: 'Put in an area', run: () => act_('area') },
     ...(selected.size === 2 ? [{ icon: 'link' as const, label: 'Link', run: () => { const [a, b] = [...selected].map((one) => get(one)!); addLink_(a, b); } }] : [{ icon: 'link' as const, label: 'Link all to…', run: () => startLinking([...selected].map((one) => get(one)!)) }]),
     { icon: 'tidy', label: 'Tidy these', run: () => tidy([...selected].map((one) => get(one)!)) },
+    { icon: 'rows', label: 'Line up', run: () => undefined, more: () => ([['left', 'Left sides'], ['middle', 'Middles, in a column'], ['right', 'Right sides'], ['top', 'Tops'], ['centre', 'Middles, in a row'], ['bottom', 'Bottoms'], ['across', 'Even gaps across'], ['down', 'Even gaps down']] as const).map(([how, label]) => ({ label, run: () => lineUp(how) })) },
     ...colours(), '-',
     copyPicked,
-    { icon: 'copy', label: 'Duplicate', hint: 'Ctrl D', run: () => duplicate([...selected].map((one) => get(one)!)) },
+    { icon: 'copy', label: 'Duplicate', hint: 'Ctrl D', run: () => duplicate([...selected].map((one) => get(one)!), undefined, alongAreas()) },
+    { icon: 'lock', label: [...selected].some((one) => get(one)!.lock) ? 'Unlock' : 'Lock in place', run: lockAll },
     ...sending(() => [...selected].map((one) => get(one)!)),
     { icon: 'out', label: 'Export these', more: exportMenu, run: () => undefined },
     '-', { icon: 'bin', label: 'Delete', hint: 'Del', danger: true, run: () => act_('del') },
   ];
+  const menuHere = (t: Element) => !(readOnly || !(t.closest('.ut-stage') || at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t)) || live?.contains(t) || drawing || arrows.drawing() || areas.framing() || testing || covering || cropping || overlay());
   listen(root, 'contextmenu', (e: PointerEvent) => {
     const t = e.target as Element;
-    if (readOnly || !(t.closest('.ut-stage') || at.size.contains(t) || at.sizel.contains(t) || at.seam.contains(t)) || live?.contains(t) || drawing || testing || covering || cropping || overlay()) return;
+    if (!menuHere(t)) return;
     e.preventDefault();
     if (e.pointerType !== 'touch') placeMenu(e); // A held finger has its own timer, the same on every phone.
   });
@@ -5120,19 +5744,27 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     input.value = '';
     void addFiles(files);
   });
+  /** Words that are dragged out of a note go back. In the note that is being written they move as in any text. */
+  let fromHere = false;
+  listen(root, 'dragstart', () => { fromHere = true; });
+  listen(document, 'dragend', () => { fromHere = false; });
   listen(root, 'dragover', (e: DragEvent) => {
+    if (fromHere) return;
     e.preventDefault();
     const spot = hintAt(e);
     hint(spot && 'to' in spot ? spot : null);
   });
   listen(root, 'drop', (e: DragEvent) => {
+    if (fromHere && live?.contains(e.target as Node)) return;
     e.preventDefault();
+    if (fromHere) return;
     if (readOnly || !e.dataTransfer || overlay()) return;
     mouse = local(e);
     last = null;
-    joinNext = hinted && 'to' in hinted ? hinted : null;
+    const to = hinted && 'to' in hinted ? hinted : null;
+    joinNext = to;
     hint(null);
-    pasteOnPage(e.dataTransfer, e);
+    pasteOnPage(e.dataTransfer, e, to ? undefined : underPointer());
   });
   let toastTimer = 0;
   function toast(words: string, then: boolean | { label: string; run: () => void } = false) {
@@ -5159,7 +5791,6 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     at.read.style.display = 'block';
     refreshPage();
     bar();
-    if (tile.k === 'text' && !readOnly) editDoc(tile, at.page.querySelector<HTMLElement>('.ut-doc')!);
   }
   let pdf = '';
   function refreshPage() {
@@ -5245,7 +5876,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     let count = 0;
     const rule = new RegExp(wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     const swap_ = (say: string) => say.replace(rule, () => { count += 1; return by; });
-    for (const tile of items) {
+    for (const tile of [...items, ...areas.list()]) {
       if (tile.html) {
         const dom = toDom(tile.html);
         const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
@@ -5261,7 +5892,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     return count;
   }
   /** Titles and headings, in reading order. */
-  const contents = () => inOrder(items).flat().flatMap((tile) => {
+  const contents = () => inSections(items).flat().flatMap((tile) => {
     const title = tileTitle(tile);
     const heads = tile.html ? [...toDom(tile.html).querySelectorAll('h1,h2,h3')].map((el) => el.textContent!.trim()).filter((one) => one && one !== title) : [];
     return title && isTitle(title) ? [{ tile, title, heads }] : [];
@@ -5305,7 +5936,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       return runHelp();
     }
     const text = query.value.trim().toLowerCase();
-    const all = [...items.map((tile) => ({ tile, page: null as OtherPage | null })), ...(others ?? []).flatMap((page) => page.tiles.map((tile) => ({ tile, page: page as OtherPage | null })))]
+    const all = [...[...items, ...areas.list().filter((i) => i.title)].map((tile) => ({ tile, page: null as OtherPage | null })), ...(others ?? []).flatMap((page) => page.tiles.map((tile) => ({ tile, page: page as OtherPage | null })))]
       .map((hit) => ({ ...hit, text: words(hit.tile), score: 0 }));
     let marked: (word: string) => boolean = () => false;
     if (text) {
@@ -5332,7 +5963,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     doingNow.push(...matching_.map((one): Doing => ({ icon: 'page', label: one.name, hint: 'Page', run: () => options.openPage?.(one.id) })));
 
     const underline = (line: string) => line.split(/([\p{L}\d]+)/u).map((word) => (/[\p{L}\d]/u.test(word) && marked(word) ? `<u>${esc(word)}</u>` : esc(word))).join('');
-    const here = hits.filter((hit) => !hit.page).map((hit) => hit.tile.id);
+    const here = hits.filter((hit) => !hit.page && hit.tile.k !== 'area').map((hit) => hit.tile.id);
     const count = text ? `${hits.length} found` : from ? `${hits.length - 1} related` : 'Most recent';
     at.fm.innerHTML = `<span>${count}${unread().length && options.readPicture ? `. Still reading ${unread().length} picture${unread().length > 1 ? 's' : ''}` : ''}</span>${(text || from) && here.length > 1 && !readOnly ? '<button>Join these into one shape</button>' : ''}`;
     const chips = `<div class="ut-chips">${FILTERS.map(([key, label]) => `<button data-narrow="${key}" aria-pressed="${narrowed === key}">${label}</button>`).join('')}</div>`;
@@ -5376,15 +6007,13 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       closeOver();
       return doing.run();
     }
-    const tile = get(d.tile ?? '');
+    const tile = get(d.tile ?? '') ?? areas.find(d.tile ?? '');
     if (!tile) return;
     closeOver();
-    selected = new Set([tile.id]);
-    render();
-    jump([tile]);
+    goTo(tile);
     if (d.head) {
       const head = [...tileEls.get(tile.id)!.querySelectorAll<HTMLElement>('h1,h2,h3')].find((el) => el.textContent!.trim() === d.head);
-      if (head && head.offsetTop > 400) openTile(tile);
+      if (head && head.offsetTop > 400 && !unfolded.has(tile.id)) unfold(tile);
     }
   });
   listen(at.more, 'submit', (e: SubmitEvent) => {
@@ -5410,9 +6039,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     keepFind();
     closeOver();
     if (page) return options.openPage?.(page.id, tile.id);
-    selected = new Set([tile.id]);
-    render();
-    jump([tile]);
+    goTo(tile);
   });
 
   /* ---------- studying ---------- */
@@ -5617,9 +6244,21 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     const by = (a: Box, b: Box) => Math.round((a.y - b.y) / 120) || a.x - b.x;
     return shapes.sort((a, b) => by(around(a), around(b))).map((shape) => shape.sort((a, b) => by(boxes.get(a.id)!, boxes.get(b.id)!)));
   }
+  /** The same with the name of each area before what is in it. */
+  function inSections(list: Tile[]): Tile[][] {
+    if (list !== items) return inOrder(list);
+    const left = new Set(items);
+    const parts = areas.units().filter(({ own: [area] }) => area.title).map(({ own: [area], notes }) => {
+      const inside = inOrder(notes.filter((i) => left.delete(i)));
+      return { b: areaBox(area), groups: inside.length ? [[area, ...inside[0]], ...inside.slice(1)] : [[area]] };
+    });
+    const loose = inOrder([...left]).map((shape) => ({ b: around(shape), groups: [shape] }));
+    return [...parts, ...loose].sort((a, b) => Math.round((a.b.y - b.b.y) / 120) || a.b.x - b.b.x).flatMap((one) => one.groups);
+  }
   const fileName = (name: string, end: string) => `${name.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 80) || 'Untitled note'}.${end}`;
   function exportMenu(): Menu {
     const list = picked();
+    const spaces = list === items ? beyond() : [];
     if (!list.length) return [{ icon: 'out', label: 'Nothing here to export yet', run: () => undefined }];
     const name = options.name();
     const guard = (run: () => Promise<void> | void) => async () => {
@@ -5638,7 +6277,7 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
       at.world.classList.toggle('far', poster);
       if (poster) fitPosters();
       layout();
-      const making = toPicture(root, at.world, new Set(list.map((i) => i.id)), around(list), new Map(boxes), poster);
+      const making = toPicture(root, at.world, new Set([...list, ...spaces].map((i) => i.id)), spaces.length ? whole() : around(list), new Map([...boxes, ...spaces.map((i) => [i.id, boxOf(i)!] as const)]), poster);
       selected = was;
       render();
       download(await making, fileName(name, 'png'));
@@ -5646,18 +6285,18 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     });
     const tables = list.filter((i) => i.k === 'table').slice(0, 6);
     return [
-      { icon: 'printer', label: 'PDF or print', run: guard(() => printPage(name, toHtml(inOrder(list), true, picture))) },
+      { icon: 'printer', label: 'PDF or print', run: guard(() => printPage(name, toHtml(inSections(list), true, picture))) },
       { icon: 'picture', label: 'Picture', hint: 'As it is', run: pictureOf(false) },
       { icon: 'text', label: 'Poster', hint: 'Zoomed out', run: pictureOf(true) },
       '-',
       {
         icon: 'copy', label: 'Copy for Word or Docs', run: guard(async () => {
-          const html = toHtml(inOrder(list), false, picture);
-          await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([groupsToMarkdown(name, inOrder(list))], { type: 'text/plain' }) })]);
+          const html = toHtml(inSections(list), false, picture);
+          await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([groupsToMarkdown(name, inSections(list))], { type: 'text/plain' }) })]);
           toast('Copied. Paste it into your document');
         }),
       },
-      { icon: 'file', label: 'Markdown file', hint: '.md', run: guard(() => { download(new Blob([groupsToMarkdown(name, inOrder(list))], { type: 'text/markdown' }), fileName(name, 'md')); toast('File saved'); }) },
+      { icon: 'file', label: 'Markdown file', hint: '.md', run: guard(() => { download(new Blob([groupsToMarkdown(name, inSections(list))], { type: 'text/markdown' }), fileName(name, 'md')); toast('File saved'); }) },
       ...tables.map((tile): MenuItem => ({ icon: 'table', label: tile.title || 'Table', hint: '.csv', run: guard(() => { download(new Blob([toCsv(tile.rows!)], { type: 'text/csv' }), fileName(tile.title || 'Table', 'csv')); toast('File saved'); }) })),
     ];
   }
@@ -5676,17 +6315,19 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   load();
   hue = items.length ? (items[items.length - 1].hue + 1) % HUES.length : 2;
   // The last view may be from a wider screen: it is only good when something can be read in it, side to side.
-  const inSight = () => items.some((i) => {
-    const b = boxes.get(i.id)!;
+  const inSight = () => [...items, ...beyond()].some((i) => {
+    const b = boxOf(i)!;
     const [x, y] = toScreen(b.x, b.y);
     const w = b.w * view.z;
     return overlaps({ x, y, w, h: b.h * view.z }, { x: 0, y: 50, w: W(), h: H() - 110 }) && (w > W() - 16 ? x < 40 && x + w > W() - 40 : x > -8 && x + w < W() + 8);
   });
-  const opening = () => { if (!sameView && items.length && (!hadView || readOnly || !inSight())) show(items); };
+  const opening = () => { if (!sameView && items.length + beyond().length && (!hadView || readOnly || !inSight())) show(items); };
   opening();
-  const wantedTile = get(options.goTo?.() ?? '');
+  const wantedId = options.goTo?.() ?? '';
+  const wantedTile = get(wantedId) ?? areas.find(wantedId);
   if (wantedTile) {
-    selected = new Set([wantedTile.id]);
+    if (wantedTile.k === 'area') areas.choose(wantedTile.id);
+    else selected = new Set([wantedTile.id]);
     render();
     show([wantedTile]);
   }
@@ -5710,6 +6351,10 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
 
   return {
     setTasksDone,
+    setPeople(people) {
+      company = people;
+      drawPeople();
+    },
     refreshTools: tools,
     destroy() {
       stopTyping();

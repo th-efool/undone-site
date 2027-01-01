@@ -20,6 +20,8 @@
 
 /* Tiles */
 .ut-tile { position: absolute; overflow: hidden; background: var(--bg); color: var(--fg); }
+/* Notes, cards and chips keep their own light and dark, whatever the page behind them is. */
+.ut-tile > *, .ut-fly { --ink: #241326; --mist: #d3e2e1; }
 .ut-tile.sel { outline: 2.5px solid var(--ink); outline-offset: 0; z-index: 5; }
 .ut-tile.drag { z-index: 9; opacity: 0.94; cursor: grabbing; }
 .ut-tile { transition: opacity 0.15s, translate 0.16s ease-out; }
@@ -61,6 +63,8 @@
 .ut-doc ul.tasks li.done::before { background: currentColor; }
 .ut-doc ul.tasks li.done::after { content: ''; position: absolute; left: 7px; top: 5px; width: 6px; height: 11px; border: solid var(--bg); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); pointer-events: none; }
 .ut-tile .ut-doc:not([contenteditable='true']), .ut-tile .ut-tw { max-height: 420px; overflow: hidden; }
+.ut-tile.all :is(.ut-doc, .ut-tw) { max-height: none !important; }
+.ut .ut-more.less { position: static; display: block; width: 100%; padding: 4px 22px 14px; background: none; }
 .ut .ut-more { position: absolute; left: 0; right: 0; bottom: 0; padding: 44px 22px 14px; background: linear-gradient(transparent, var(--bg) 58%); font-weight: 800; text-align: left; border-radius: 0; }
 .ut-pic { position: relative; background: #fff; }
 .ut-pic img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; pointer-events: none; }
@@ -105,16 +109,31 @@
 .ut-links { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; pointer-events: none; }
 .ut-links g { opacity: 0.55; pointer-events: stroke; cursor: pointer; transition: opacity 0.15s; }
 .ut-links g:is(:hover, .on) { opacity: 1; }
-.ut-links g.on path:not(.hit) { stroke-width: 3; }
-.ut-links text { font: 700 14px/1 var(--font-manrope, Manrope), Manrope, sans-serif; fill: var(--ink, #241326); stroke: var(--mist, #d3e2e1); stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; pointer-events: auto; }
-.far .ut-links text { display: none; }
+.ut-links g.on .hit { stroke: var(--ink, #241326); stroke-opacity: 0.13; stroke-linecap: round; stroke-linejoin: round; }
+.ut-arrows { z-index: 6; }
+.ut-arrows g { opacity: 1; }
+.ut.framing .ut-arrows g { pointer-events: none; }
+.ut-links text { font: 700 14px/1 var(--font-manrope, Manrope), Manrope, sans-serif; font-size: clamp(14px, calc(9px / var(--z, 1)), 44px); fill: var(--ink, #241326); stroke: var(--mist, #d3e2e1); stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; pointer-events: auto; }
 .ut-world.linked :is(.ut-tile:not(.kin, .sel, .drag), .ut-fil:not(.kin)) { opacity: 0.45; }
 .ut-tile.target { outline: 3px solid var(--ink); }
 .ut-stage.linking .ut-tile { cursor: pointer; }
 .ut-stage.linking .ut-tile:hover { outline: 3px solid var(--ink); }
-.ut .ut-dotl { position: absolute; z-index: 18; display: none; width: 28px; height: 28px; margin: -14px 0 0 -14px; cursor: crosshair; touch-action: none; }
-.ut-dotl::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ink); }
-.ut-dotl:hover::before { inset: 6px; background: var(--ink); }
+.ut-frame { position: absolute; inset: 0; z-index: 18; display: none; pointer-events: none; }
+.ut .ut-frame button { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; pointer-events: auto; touch-action: none; }
+.ut-frame button::before { content: ''; position: absolute; inset: 6px; border-radius: 3px; background: #fff; border: 2px solid #241326; transition: inset 0.12s; }
+.ut-frame button:hover::before { inset: 4px; }
+.ut .ut-frame :is([data-corner='tl'], [data-corner='br']) { cursor: nwse-resize; }
+.ut .ut-frame :is([data-corner='tr'], [data-corner='bl']) { cursor: nesw-resize; }
+.ut .ut-frame [data-pull] { cursor: crosshair; }
+.ut-frame [data-pull]::before { inset: 7px; border-radius: 50%; background: #241326; border-color: #fff; }
+/* Under the pointer the dot says what it does. */
+.ut-frame [data-pull]::after { content: ''; position: absolute; inset: 7px; opacity: 0; transition: opacity 0.12s; background: #fff; clip-path: polygon(0 40%, 50% 40%, 50% 8%, 100% 50%, 50% 92%, 50% 60%, 0 60%); }
+.ut-frame [data-pull]:hover::before { inset: 1px; }
+.ut-frame [data-pull]:hover::after { opacity: 1; }
+.ut-frame [data-pull='b'] { rotate: 90deg; }
+.ut-frame [data-pull='l'] { rotate: 180deg; }
+.ut-frame [data-pull='t'] { rotate: 270deg; }
+@media (pointer: coarse) { .ut .ut-frame button { width: 40px; height: 40px; margin: -20px 0 0 -20px; } .ut-frame button::before { inset: 13px; } .ut-frame [data-pull]::before { inset: 14px; } }
 .ut .ut-snip { position: absolute; z-index: 19; display: none; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #fff; outline: 1.5px solid var(--ink); }
 .ut .ut-snip:hover { background: var(--ink); color: #fff; }
 
@@ -344,7 +363,7 @@
 .ut-menu hr { border: 0; border-top: 1px solid var(--mist); margin: 6px 12px; }
 .ut-menu input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
-.ut-toast { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 18px; padding: 7px 8px 7px 18px; font-weight: 700; font-size: 14px; display: none; gap: 8px; align-items: center; z-index: 70; width: max-content; max-width: calc(100% - 32px); }
+.ut-toast { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--ink); color: var(--mist); border-radius: 18px; padding: 7px 8px 7px 18px; font-weight: 700; font-size: 14px; display: none; gap: 8px; align-items: center; z-index: 70; width: max-content; max-width: calc(100% - 32px); }
 .ut-toast button { padding: 3px 10px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .ut-hello { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding: 24px; }
 .ut-hello b { display: block; font-weight: 800; font-size: 34px; line-height: 42px; letter-spacing: -0.02em; }
@@ -426,3 +445,66 @@
   .ut-print ul.tasks { list-style: none; padding: 0; }
   .ut-print .katex-mathml { display: none; }
 }
+
+/* Areas: a named space behind notes that holds them together */
+.ut-areas { position: absolute; left: 0; top: 0; }
+.ut-area { position: absolute; }
+.ut-area > svg { position: absolute; left: 0; top: 0; overflow: visible; max-width: none; }
+.ut-area path { pointer-events: none; }
+.ut-area .fill { pointer-events: all; transition: fill-opacity 0.16s; }
+.ut-area .rim { stroke-width: 2.5; stroke-linejoin: round; transition: stroke-width 0.16s; }
+.ut-area .rim.dash { stroke-dasharray: 10 8; stroke-linecap: round; }
+.ut-area .rim.none { stroke-opacity: 0; }
+.ut-area.on .rim { stroke-width: 4; }
+.ut-area.on .rim.none { stroke-opacity: 0.3; }
+.ut-area.on:not(.held) .fill { cursor: grab; }
+.ut-area.in .rim { stroke-width: 6; stroke-opacity: 1; }
+.ut-area [data-side] { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.ut-area [data-side]:hover { stroke: var(--ink); stroke-opacity: 0.22; }
+.ut-tab { position: absolute; display: flex; align-items: center; gap: 6px; transform: translateY(-100%) scale(var(--az, 1)); transform-origin: 0 100%; padding: 5px 13px 6px; min-height: 32px; border-radius: 11px 11px 0 0; font-weight: 800; font-size: 16px; line-height: 21px; letter-spacing: -0.01em; white-space: nowrap; cursor: grab; outline-offset: 2px; }
+.ut-tab.peak { border-radius: 11px; transform: translate(-50%, -100%) scale(var(--az, 1)); transform-origin: 50% 100%; }
+.ut-tab svg { flex: none; }
+.ut-tab span { overflow: hidden; text-overflow: ellipsis; }
+.ut-tab.blank span { display: flex; align-items: center; gap: 4px; opacity: 0.85; }
+.ut-tab i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.ut-tab:focus-visible { outline: 2px solid var(--ink); }
+.ut .ut-tab input { border: 0; background: none; padding: 0; min-width: 8ch; max-width: 100%; outline: 0; user-select: text; -webkit-user-select: text; cursor: text; }
+.ut .ut-tab input::placeholder { color: inherit; opacity: 0.7; }
+.ut-corners { position: absolute; inset: 0; pointer-events: none; z-index: 17; }
+.ut .ut-corners button { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: move; }
+.ut-corners button::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #fff; border: 2.5px solid #241326; transition: inset 0.12s, opacity 0.12s; }
+.ut-corners button:is(:hover, :focus-visible)::before { inset: 5px; }
+.ut-corners .ut-mid::before { inset: 10.5px; background: #241326; border: 1.5px solid #fff; opacity: 0.75; }
+.ut-corners .ut-mid:hover::before { inset: 8px; opacity: 1; }
+.ut-corners .flat::before { opacity: 0.35; }
+.ut.hauling :is(.ut-bar, .ut-mid) { visibility: hidden; }
+.ut.hauling .ut-stage, .ut.hauling .ut-tab { cursor: grabbing; }
+.ut.framing .ut-stage, .ut.framing .ut-stage * { cursor: crosshair !important; }
+.ut.framing .ut-inkl { color: var(--ink); }
+.ut-tile.within { outline: 2.5px dashed var(--ink); outline-offset: 2px; }
+.ut .ut-ar-colours { grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.ut .ut-ar-colours .ut-sp-sw { aspect-ratio: auto; height: 32px; }
+.ut-ar-shades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ut .ut-ar-shades button { display: grid; justify-items: center; gap: 2px; padding: 6px 0 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; }
+.ut .ut-ar-shades button:hover { background: var(--soft); }
+.ut .ut-ar-shades button[aria-pressed='true'] { background: var(--soft); box-shadow: inset 0 0 0 2px currentColor; }
+.ut-ar-two { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+@media (pointer: coarse) {
+  .ut .ut-corners button { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .ut-corners button::before { inset: 13px; }
+  .ut-corners .ut-mid::before { inset: 16px; }
+  .ut-area [data-side] { stroke-width: 30; }
+}
+@media (prefers-reduced-motion: reduce) { .ut-area path, .ut-corners button::before { transition: none; } }
+
+/* Somebody else is at this note. */
+.ut-peer { position: absolute; z-index: 6; pointer-events: none; box-shadow: 0 0 0 2.5px var(--peer); }
+.ut-peer span { position: absolute; left: 12px; bottom: 100%; display: flex; gap: 4px; margin-bottom: 4px; transform: scale(calc(1 / var(--z, 1))); transform-origin: left bottom; }
+.ut-peer b { display: flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 9px; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+.ut-peer i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: ut-peer 1s ease-in-out infinite alternate; }
+@keyframes ut-peer { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .ut-peer i { animation: none; } }
+
+/* Around several that are selected. It is only seen: presses are read from where they are. */
+.ut-pack { position: absolute; display: none; z-index: 4; border: 1.5px dashed var(--note-page-ink, var(--ink)); border-radius: 12px; opacity: 0.55; pointer-events: none; }
+.ut-stage.pan * { cursor: grabbing; }
