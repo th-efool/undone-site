@@ -1,13 +1,13 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
 // Only retained bytes enter PDF.js. No URL, JavaScript evaluation, rendering or external resources.
-let document;
+let task;
 try {
   const { getDocument } = await import(workerData.moduleUrl);
-  const task = getDocument({ data: new Uint8Array(workerData.bytes), isEvalSupported: false,
+  task = getDocument({ data: new Uint8Array(workerData.bytes), isEvalSupported: false,
     disableFontFace: true, useSystemFonts: false, useWorkerFetch: false,
     disableAutoFetch: true, disableStream: true, enableXfa: false, stopAtErrors: true, verbosity: 0 });
-  document = await task.promise;
+  const document = await task.promise;
   if (document.numPages > workerData.maxPages) throw Object.assign(new Error('PDF exceeds 200 pages. Select a smaller document; nothing was truncated.'), { code: 'LIMIT_EXCEEDED' });
   const pages = []; let length = 0;
   for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -32,5 +32,5 @@ try {
     : error.code ? error.message : 'PDF could not be parsed. Supply a valid PDF or text alternative.';
   parentPort.postMessage({ error: { code: error.code === 'LIMIT_EXCEEDED' ? 'LIMIT_EXCEEDED' : 'INVALID_INPUT', message } });
 } finally {
-  await document?.destroy();
+  await task?.destroy();
 }

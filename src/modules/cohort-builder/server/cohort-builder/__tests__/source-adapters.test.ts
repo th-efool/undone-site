@@ -1,4 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { extractRetainedSource, fetchRetainedWeb, sourceExtractionSchema } from '../source-adapters';
@@ -43,6 +46,15 @@ describe('bounded retained source adapters',()=>{
     const selected=await extractRetainedSource(input,ref(bytes),bytes);
     expect(selected.text).toBe('Majority voting provides overlap.');expect(selected.locations[0].page).toBe(2);
     input.input.pages=[3];await expect(extractRetainedSource(input,ref(bytes),bytes)).rejects.toThrow('INVALID_PDF_SCOPE');
+  });
+  it('ends the PDF parser cleanly, so that a crash at the end cannot hide a good result',async()=>{
+    const events:string[]=[];
+    await new Promise<void>(done=>{
+      const worker=new Worker(path.resolve('src/modules/cohort-builder/server/cohort-creation/materials/pdf-parser.worker.mjs'),{execArgv:[],workerData:{
+        bytes:pdf(['Quorum overlap.']),moduleUrl:pathToFileURL(path.resolve('node_modules/pdfjs-dist/legacy/build/pdf.mjs')).href,maxPages:200,maxTextBytes:1024}});
+      worker.on('message',value=>events.push(value.pages?'pages':'refused'));worker.on('error',error=>events.push(error.message));worker.on('exit',code=>{events.push(`exit ${code}`);done();});
+    });
+    expect(events).toEqual(['pages','exit 0']);
   });
   it('rejects malformed, scanned and oversized PDFs honestly',async()=>{
     for(const bytes of [Buffer.from('%PDF-1.7 broken'),pdf([''])]) await expect(extractRetainedSource(source('pdf'),ref(bytes),bytes)).rejects.toThrow('PDF_UNREADABLE');
