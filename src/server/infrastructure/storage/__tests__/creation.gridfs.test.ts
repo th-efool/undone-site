@@ -33,7 +33,7 @@ describe('GridFS private storage boundary', () => {
   it('uses actual GridFS delete to clear orphan chunks without a completed files row', async () => {
     const f = fixture(); await f.driver.delete(record);
     expect(f.deleteFile).toHaveBeenCalledOnce();
-    expect(f.deleteChunks).toHaveBeenCalledWith({ files_id: new mongoose.mongo.ObjectId(record.blobId) }, expect.any(Object));
+    expect(f.deleteChunks).toHaveBeenCalledWith({ files_id: { $eq: new mongoose.mongo.ObjectId(record.blobId) } }, expect.any(Object));
   });
   it('propagates orphan-chunk deletion failure for later reconciliation', async () => {
     const f = fixture(); f.deleteChunks.mockRejectedValueOnce(new Error('offline'));

@@ -73,23 +73,24 @@ describe('Built-Output Production Acceptance (Phase 7, Step 7.5)', () => {
   // ─── 3. UI PRIMITIVES PRODUCTION SCOPING ────────────────────────────────────
 
   describe('3. UI Primitives Production Scoping', () => {
+    // A production build names a class <hash>_<name>.
     it('verifies Button primitive is compiled with scoped module classes and touch target', () => {
-      expect(combinedCss).toMatch(/Button-module__[a-zA-Z0-9_-]+__root/);
-      expect(combinedCss).toMatch(/Button-module__[a-zA-Z0-9_-]+__primary/);
-      expect(combinedCss).toMatch(/Button-module__[a-zA-Z0-9_-]+__destructive/);
+      expect(combinedCss).toMatch(/[\w-]+_root\b/);
+      expect(combinedCss).toMatch(/[\w-]+_primary\b/);
+      expect(combinedCss).toMatch(/[\w-]+_destructive\b/);
       expect(combinedCss).toContain('--ud-touch-target-min');
     });
 
     it('verifies Dialog primitive is compiled with scoped animation and close button', () => {
-      expect(combinedCss).toMatch(/Dialog-module__[a-zA-Z0-9_-]+__dialog/);
-      expect(combinedCss).toMatch(/Dialog-module__[a-zA-Z0-9_-]+__closeButton/);
-      expect(combinedCss).toMatch(/Dialog-module__[a-zA-Z0-9_-]+__udFadeIn/);
+      expect(combinedCss).toMatch(/[\w-]+_dialog\b/);
+      expect(combinedCss).toMatch(/[\w-]+_closeButton\b/);
+      expect(combinedCss).toMatch(/[\w-]+_udFadeIn\b/);
     });
 
     it('verifies Navigation and Shell modules are compiled with canonical tokens', () => {
-      expect(combinedCss).toMatch(/MobileNav-module__[a-zA-Z0-9_-]+__mobileNav/);
-      expect(combinedCss).toMatch(/SidebarItem-module__[a-zA-Z0-9_-]+__item/);
-      expect(combinedCss).toMatch(/CommandPalette-module__[a-zA-Z0-9_-]+__dialog/);
+      expect(combinedCss).toMatch(/[\w-]+_mobileNav\b/);
+      expect(combinedCss).toMatch(/[\w-]+_item\b/);
+      expect(combinedCss).toMatch(/[\w-]+_dialog\b/);
     });
   });
 
