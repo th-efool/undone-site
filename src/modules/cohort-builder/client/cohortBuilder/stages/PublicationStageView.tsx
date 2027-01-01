@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useState } from 'react';
 import { ArrowUp, Link2, Plus } from 'lucide-react';
 import type { CohortWorkspace, CohortAction } from '@/src/modules/cohort-builder/shared/cohort-builder/contracts';
@@ -150,9 +151,9 @@ export function PublicationStageView({ workspace, onNavigateToDestination }: Pub
         <button type="button" className={live.secondary} onClick={() => void share()}>
           <Link2 size={15} aria-hidden="true" /> {shareState === 'copied' ? 'Link copied' : 'Invite friends'}
         </button>
-        <a className={live.tertiary} href={CREATE_ANOTHER_URL}>
+        <Link className={live.tertiary} href={CREATE_ANOTHER_URL}>
           <Plus size={14} aria-hidden="true" /> Create another
-        </a>
+        </Link>
       </div>
       <p className={styles.srOnly} role="status" aria-live="polite">
         {shareState === 'copied' ? 'Share link copied to clipboard.' : ''}

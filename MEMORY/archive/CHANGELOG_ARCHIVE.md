@@ -135,3 +135,4 @@ Entries rotated out of `06_STATUS_AND_CHANGELOG.md` (oldest first).
 - 2026-12-29: Boards rebuilt: Week and Table views, labels, steps, timer on a card, automations, repeats, templates, Trello import, exports, covers, custom fields, undo of everything, and a phone interface of its own with swipes and sheets. Working together on one board is only planned.
 - 2026-12-29: Notes and boards feel physical: held things swing, can be thrown, and go to a bin that takes the place of the bar; shake a joined note loose, drag new things out of the bar, pages and boards coast. All of it is off with reduced motion.
 - 2026-12-29: “Your Claude” is “Your AI” (`/cohort/manage/[id]/ai`): setups for 10 tools in `src/shared/lib/aiTools.ts`; Settings also shows Codex and VS Code. MCP answers in the client’s protocol version.
+- 2026-12-29: Study rooms start with the seats the plan has, settings can’t go past it, cohort events don’t use up a plan’s rooms; `seed-dev` runs again.
