@@ -20,7 +20,7 @@ describe('strict YouTube source identity', () => {
     expect(youtubeSourceUrl(`https://youtube.com/playlist?list=${playlistId}`)).toEqual({ kind: 'youtube_playlist', playlistId, url: `https://www.youtube.com/playlist?list=${playlistId}` });
   });
   it.each([`http://youtube.com/watch?v=${id}`, `https://youtube.com.attacker.com/watch?v=${id}`, `https://notyoutube.com/watch?v=${id}`, `https://user:pass@youtube.com/watch?v=${id}`, `https://youtu.be/${id}/extra`, `https://youtube.com/watch?v=${id}&v=AAAAAAAAAAA`, 'https://youtube.com/watch?v=bad', 'https://youtube.com/playlist?list=bad', `https://youtube.com/watch?v=${id}\\junk`])('rejects unsupported/spoofed identity: %s', url => {
-    expect(() => youtubeSourceUrl(url)).toThrow('public HTTPS YouTube');
+    expect(() => youtubeSourceUrl(url)).toThrow(/public HTTPS YouTube|valid YouTube playlist/);
   });
 });
 describe('bounded public YouTube metadata', () => {

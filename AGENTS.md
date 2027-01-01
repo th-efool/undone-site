@@ -24,6 +24,6 @@ Adaptive microlearning platform. Next.js 16 App Router + React 19 + TypeScript, 
 - To be several people at once, open `http://<name>.localhost:<port>`: each host keeps its own sign-in.
 
 ## Verify Before Done
-- Tests: `npx vitest run <module or file paths>`
-- Types: `npx tsc --noEmit --incremental false`
+- Here: tests of what you touched, `npx vitest run <module or file paths>`, and types, `npx tsc --noEmit --incremental false`.
+- On the pull request GitHub runs the rest: the whole suite, lint, production build and security scan. Don't repeat those here; read only what failed: `gh run view <id> --log-failed`.
 - Full recipes, known failures, pitfalls: `MEMORY/05_BUILD_TEST_AND_GOTCHAS.md`

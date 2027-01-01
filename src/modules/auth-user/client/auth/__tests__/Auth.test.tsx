@@ -10,7 +10,7 @@ vi.mock('next-auth/react', () => ({ useSession: () => ({ status: mocks.status })
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../authStory/AuthStory', () => ({ AuthStory: () => null }));
 vi.mock('../authForm/authForm', () => ({ AuthForm: () => <div>Sign-in actions</div> }));
-beforeEach(() => { vi.clearAllMocks(); mocks.status = 'authenticated'; });
+beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.status = 'authenticated'; });
 afterEach(cleanup);
 
 describe('authentication continuation', () => {

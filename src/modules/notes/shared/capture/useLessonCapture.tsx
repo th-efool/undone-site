@@ -100,17 +100,19 @@ export function useLessonCapture(player: LessonPlayer, lessonId: string | null, 
   const startSync = useCallback(async () => {
     if (!userId || starting.current) return;
     starting.current = true;
-    // Folders and clouds save from here too, as on /notes.
+    // Folders and clouds save from here too, as on /notes. Code that can't be fetched, as when offline,
+    // is no reason to disturb the lesson: the notes are on this device and go out on the next visit.
     void import('../../client/personal-workspace/cloud/useCloudSaves').then(({ cloudSavesOf }) => {
       if (starting.current) saving.current = cloudSavesOf(userId).start();
-    });
+    }).catch(() => {});
     const status = await fetch('/api/personal-workspace/github/status').then((r) => (r.ok ? r.json() : null)).catch(() => null) as { connected?: boolean } | null;
     setConnected(status ? Boolean(status.connected) : null);
     if (!status?.connected || !starting.current) return;
-    const [{ runWorkspaceSync }, { LocalWorkspace }] = await Promise.all([
+    const code = await Promise.all([
       import('../../client/personal-workspace/sync/run'), import('../../client/personal-workspace/local/facade'),
-    ]);
-    if (!starting.current) return;
+    ]).catch(() => null);
+    if (!code || !starting.current) return;
+    const [{ runWorkspaceSync }, { LocalWorkspace }] = code;
     const run = runWorkspaceSync(LocalWorkspace.getLocalWorkspace(userId));
     sync.current = { waiting: run.waiting, stop: run.stop, now: () => run.coordinator.syncNow() };
   }, [userId]);

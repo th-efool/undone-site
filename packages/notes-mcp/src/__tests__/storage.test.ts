@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import './useDom';
 import { GitHubFiles } from '../storage/githubLeaseStorage';
 import { LocalFiles } from '../storage/localDirStorage';
-import { sha256 } from '../storage/types';
+import { sha256 as long } from '../storage/types';
 import { Workspace } from '../storage/workspace';
 import { runNotesTool } from '../tools/index';
 
@@ -15,6 +15,9 @@ import { runNotesTool } from '../tools/index';
 type Any = any;
 
 /** As much of GitHub as notes need, with its habits: no trees before a first commit, no removing what isn't there, no skipping ahead. */
+/** GitHub's own ids have 40 characters; anything else is never asked for. */
+const sha256 = (text: string) => long(text).slice(0, 40);
+
 class FakeGitHub {
   blobs = new Map<string, string>();
   trees = new Map<string, Map<string, string>>();

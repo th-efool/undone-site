@@ -1,0 +1,22 @@
+version: 2
+# One pull request a month for small updates, so nobody drowns in them. Security fixes come on their own.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

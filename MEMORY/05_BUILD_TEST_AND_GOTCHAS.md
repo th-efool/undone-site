@@ -22,9 +22,16 @@
 | Worker checks | `npm run interaction:worker:check`, `npm run messaging:worker:check` |
 | Android | `npm run mobile:build`, `mobile:sync`, `mobile:release:aab` |
 
-## 2. Known failing tests (seen 2026-12-27)
-- `playLoading.test.tsx`, `notesLoading.test.tsx`, and `cascade-regression.test.ts` were fixed on 2026-12-28 (`built-acceptance.test.ts` still needs `npm run build` first).
+## 2. Known failing tests
+- None as of 2027-01-01 (`built-acceptance.test.ts` needs `npm run build` first; GitHub runs it after the build). A red check on a pull request is real.
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
+
+## 3. What GitHub runs (`.github/`)
+- `checks.yml`, on pull requests and master: types, lint, tests in 4 parts, and a production build. `All checks` sums them up. Vercel's tick on a pull request proves nothing: it builds only master.
+- Lint: `npm run lint:ci`. Old errors are counted in `eslint-suppressions.json`; only new ones fail. After fixing old ones: `npm run lint:ci -- --prune-suppressions`.
+- `database.yml`: comments the SQL to run before merging, since merging deploys at once.
+- `codeql.yml`: security scan, also each Monday. `dependabot.yml`: one pull request a month for small updates.
+- Actions are pinned by commit; Dependabot moves the pins.
 
 ## Gotchas
 - **Plan limits inside a transaction**: `resolveEntitlementsForUserId(userId, tx)`. Without `tx` it asks over a second connection, which hangs PGlite tests until they time out and can use up the pool.

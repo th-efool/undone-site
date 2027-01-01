@@ -1,0 +1,1092 @@
+{
+  "packages/canvas/src/blocks/__tests__/blocksReact.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/canvas/src/blocks/builtins.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/canvas/src/blocks/focus.tsx": {
+    "react/display-name": {
+      "count": 1
+    }
+  },
+  "packages/canvas/src/blocks/registry.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/canvas/src/react/CanvasView.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesCanvas/NotesCanvas.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "packages/notes-board/src/NotesCanvas/__tests__/NotesCanvas.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesCanvas/__tests__/aiSynthesis.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesCanvas/aiSynthesis.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesCanvas/learningBlocks.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesKanban/AddCard.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesKanban/NotesKanban.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/preserve-manual-memoization": {
+      "count": 8
+    },
+    "react-hooks/refs": {
+      "count": 19
+    }
+  },
+  "packages/notes-board/src/NotesKanban/PhoneKanban.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/NotesKanban/Sheet.tsx": {
+    "react-hooks/refs": {
+      "count": 3
+    }
+  },
+  "packages/notes-board/src/NotesKanban/motion.ts": {
+    "react-hooks/immutability": {
+      "count": 2
+    }
+  },
+  "packages/notes-board/src/NotesKanban/useCardDrag.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/surfaces.ts": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/ui/Slider/Slider.tsx": {
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 1
+    }
+  },
+  "packages/notes-board/src/ui/Slider/SliderProgressEngine.tsx": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/app/__tests__/tab-titles.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/_archived_pages/landing/page.client.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/_archived_pages/landing/props.ts": {
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 1
+    }
+  },
+  "src/app/api/auth/register/__tests__/register-route.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/app/api/auth/register/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/api/cohort-builder/workspaces/[workspaceId]/release/route.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/app/api/import/link-preview/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/app/api/import/youtube/metadata/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/app/api/import/youtube/search/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/api/notifications/__tests__/notification-routes.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/app/api/studyroom/__tests__/room-management-and-governance-routes.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 28
+    }
+  },
+  "src/app/api/studyroom/__tests__/sync-route.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/app/api/user/activity/__tests__/route.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/api/user/username/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/styles/__tests__/typography-neutralization.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/client/components/global/CapacitorBridge/CapacitorBridge.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/client/components/global/CommandPalette/CommandPalette.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/no-unescaped-entities": {
+      "count": 2
+    }
+  },
+  "src/client/components/global/HorizontalScroller/HorizontalScroller.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/client/components/global/NetworkOfflineIndicator/NetworkOfflineIndicator.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/no-unescaped-entities": {
+      "count": 1
+    }
+  },
+  "src/client/components/ui/Slider/Slider.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/client/components/ui/Slider/SliderProgressEngine.tsx": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/client/components/ui/TextBar/TextBar.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/client/hooks/useTheme.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/client/mobile/components/navigation/MobileNav/MobileNav.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/client/providers/DevLoggerInit.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/client/realtime/RealtimeContext.tsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/client/realtime/__tests__/subscription-registry.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/client/realtime/useRealtime.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/client/repositories/tasksStorageAdapter.ts": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 2
+    }
+  },
+  "src/client/utils/isNative.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/auth-user/client/auth/Auth.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/auth-user/client/auth/__tests__/AuthForm.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/auth-user/client/auth/authForm/authLegal.tsx": {
+    "@next/next/no-html-link-for-pages": {
+      "count": 2
+    }
+  },
+  "src/modules/auth-user/server/user/username.service.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/BuilderDialog.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/CohortIntakeScreen.tsx": {
+    "@next/next/no-html-link-for-pages": {
+      "count": 3
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/CohortWorkspacePane.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/ExternalSources.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/journey-checkpoint2-navigation.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/journey-checkpoint3-material.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/journey-checkpoint4-branch.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/journey-checkpoint5-processing.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/journey-stages.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/material-stage-view.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/shell.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/stage-canonical-progress.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/stage-selectors.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/__tests__/transport.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/components/SearchingHero.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/client/cohortBuilder/draft-context.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/admin-controls.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/ai-tools-optimization.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/backup-restore-drill.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/budget-enforcement.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 34
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/canonical-text-repository.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/delivery.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/external-tools.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 32
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/github-canonical-jobs.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/github-source-live.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/handlers.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-checkpoint2-integration.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 59
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-checkpoint3-integration.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 54
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-checkpoint4-integration.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 48
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-checkpoint6-acceptance.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 46
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-discovery-adapter.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-goal-adapter.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/journey-provider-safety.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 16
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/messages.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/release-actions.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/release-postgres.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 23
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/retention-cleanup.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/runner.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/scheduling.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/security-enforcement.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/text-pipeline.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/worker-lifecycle.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/worker-supervision.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/youtube-canonical-jobs.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/youtube-transcript-live.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/__tests__/youtube-transcript.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/admin-controls.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/backup-restore.ts": {
+    "prefer-const": {
+      "count": 3
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/budget-policy.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/durable-text-worker.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/github-source-live.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/journey-discovery-adapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/journey-goal-adapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/journey-recommendation-adapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/journey-video-adapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/release-service.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/text-job-scheduler.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/text-source-processor.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/tools.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 27
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/worker-diagnostics.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/worker-supervision.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-builder/youtube-transcript-live.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-creation/__tests__/aiCache.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-creation/aiCache.repo.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort-builder/server/cohort-creation/delivery-feed.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort-builder/shared/cohort-builder/__tests__/seo.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort/client/play/components/CinematicStage/CinematicStage.tsx": {
+    "prefer-const": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 4
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/client/play/components/ReadingSurface.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/client/play/hooks/__tests__/use1DGesture.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/cohort/client/play/hooks/__tests__/usePlayback.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 13
+    }
+  },
+  "src/modules/cohort/client/play/hooks/usePlayback.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    },
+    "react-hooks/refs": {
+      "count": 10
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 7
+    }
+  },
+  "src/modules/cohort/client/play/hooks/useReadAloud.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/client/play/hooks/useReadingPrefs.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/client/play/utils/thumbnailResolver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/cohort/server/cohort/__tests__/chunking.cache.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/server/cohort/__tests__/cohort-seo-render.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/modules/cohort/server/cohort/__tests__/vectorScoring.cache.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/server/cohort/__tests__/vectorScoring.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/cohort/server/cohort/cohort-seo-render.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/messaging/server/messaging/__tests__/chaos-and-faults.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/messaging/server/messaging/__tests__/message-durability.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/messaging/server/messaging/__tests__/security-and-abuse.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/messaging/server/messaging/load/benchmark-engine.ts": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/modules/messaging/server/messaging/load/safety.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/messaging/server/messaging/sync.service.ts": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/modules/messaging/server/notifications/__tests__/notification.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanban.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanHands.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanPhase2.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanPhase3.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanPhase4.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanPhase5.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanPhone.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanReview.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/NotesKanbanTime.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/__tests__/canvasV2Integration.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/modules/notes/client/notes/adapters/canvas.adapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/components/WorkspaceSyncControl.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/desktop/Library.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/hooks/useCanvasScene.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/hooks/useNotes.ts": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "src/modules/notes/client/notes/models/notes.models.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/notes/repositories/canvas.repository.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/modules/notes/client/personal-workspace/sync/coordinator.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/modules/notes/client/personal-workspace/ui/connect-github-modal.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/studyroom/client/studyroom/__tests__/RoomGovernance.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/modules/studyroom/client/studyroom/__tests__/RoomScreen.denied.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/modules/studyroom/client/studyroom/__tests__/useRoomLifecycle.test.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/modules/studyroom/client/studyroom/components/RoomSettingsModal.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "src/modules/studyroom/client/studyroom/hooks/useRoomChat.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/environment.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 12
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/room-discovery.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/room-governance.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 24
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/room-management.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 15
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/sprint.service.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 33
+    }
+  },
+  "src/modules/studyroom/server/studyroom/__tests__/studyroom-lifecycle.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 28
+    }
+  },
+  "src/server/database/mongo/models/AiContentCache.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/database/mongo/models/__tests__/model-indexes.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/imports/youtube/youtube-import.service.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/ai/localSourceFixture.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/server/infrastructure/ai/vercelCohortAi.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/ai/vercelCreationGuideAuthor.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/ai/vercelMaterialObservation.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/infrastructure/ai/vercelResourceDiscovery.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/server/infrastructure/auth/__tests__/auth.edge.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/server/infrastructure/auth/__tests__/credentials-provider.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/infrastructure/auth/__tests__/middleware-contract.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/server/infrastructure/cache/feedServerCache.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/server/infrastructure/cache/homeServerCache.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/db/mongodb/__tests__/client-pool.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/server/infrastructure/db/mongodb/models/UserWorkspace.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/server/infrastructure/db/mongodb/repositories/workspace.repo.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/db/postgres/__tests__/cohort-intake-journey.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 51
+    }
+  },
+  "src/server/infrastructure/db/postgres/repositories/__tests__/cohort.repo.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/server/infrastructure/db/postgres/repositories/cohort.repo.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/infrastructure/db/postgres/repositories/interaction.repo.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/server/infrastructure/db/postgres/repositories/messaging.repo.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/server/infrastructure/logging/activityBuffer.service.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/infrastructure/realtime/__tests__/centrifugo-config.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/server/infrastructure/realtime/__tests__/centrifugo-transport.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/realtime/__tests__/subscribe-proxy.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/server/infrastructure/realtime/centrifugo-transport.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/infrastructure/realtime/dispatcher.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/server/interaction-worker.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/server/interaction.runtime.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/shared/lib/__tests__/compactPayload.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/shared/lib/dev-logger.ts": {
+    "prefer-const": {
+      "count": 1
+    }
+  }
+}

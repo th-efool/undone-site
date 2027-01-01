@@ -64,6 +64,7 @@ describe('NotesMobile', () => {
     const field = screen.getByRole('textbox', { name: 'New task' });
     fireEvent.change(field, { target: { value: 'Read chapter 7 tomorrow 4pm 50m' } });
     fireEvent.submit(field);
+    fireEvent.click(screen.getByRole('tab', { name: /^Next/ }));
     expect(screen.getByText('4pm, 50m')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Start a timer for “Read chapter 7”' }));
     expect(screen.getByRole('timer').textContent).toBe('50:00');
