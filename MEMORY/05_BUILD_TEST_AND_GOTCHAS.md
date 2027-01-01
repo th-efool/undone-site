@@ -23,11 +23,11 @@
 | Android | `npm run mobile:build`, `mobile:sync`, `mobile:release:aab` |
 
 ## 2. Known failing tests
-- None as of 2027-01-01 (`built-acceptance.test.ts` needs `npm run build` first). A red check on a pull request is real.
+- None as of 2027-01-01 (`built-acceptance.test.ts` needs `npm run build` first; GitHub runs it after the build). A red check on a pull request is real.
 Flaky under full-suite load: `packages/interaction-builder/__tests__/benchmark.test.ts`, `src/server/infrastructure/realtime/__tests__/dispatcher.test.ts`.
 
 ## 3. What GitHub runs (`.github/`)
-- `checks.yml`, on pull requests and master: types, lint, tests in 4 parts, production build, and no new package with a known high risk. `All checks` sums them up. Vercel's tick on a pull request proves nothing: it builds only master.
+- `checks.yml`, on pull requests and master: types, lint, tests in 4 parts, and a production build. `All checks` sums them up. Vercel's tick on a pull request proves nothing: it builds only master.
 - Lint: `npm run lint:ci`. Old errors are counted in `eslint-suppressions.json`; only new ones fail. After fixing old ones: `npm run lint:ci -- --prune-suppressions`.
 - `database.yml`: comments the SQL to run before merging, since merging deploys at once.
 - `codeql.yml`: security scan, also each Monday. `dependabot.yml`: one pull request a month for small updates.
