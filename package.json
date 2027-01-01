@@ -74,13 +74,13 @@
     "hls.js": "^1.7.3",
     "interaction-builder": "file:./packages/interaction-builder",
     "jose": "^6.2.9",
-    "jsdom": "26.1.0",
-    "katex": "^0.16.11",
+    "jsdom": "31.3.0",
+    "katex": "^0.19.8",
     "lightningcss": "^1.29.1",
     "lucide-react": "^1.28.0",
-    "mongodb": "^7.5.0",
-    "mongoose": "^9.9.3",
-    "next": "16.2.11",
+    "mongodb": "^7.10.1",
+    "mongoose": "^9.14.2",
+    "next": "16.5.3",
     "next-auth": "^5.0.0-beta.32",
     "p-limit": "^7.3.1",
     "pdfjs-dist": "6.4.299",
@@ -92,7 +92,7 @@
     "server-only": "0.0.1",
     "tesseract.js": "^5.1.1",
     "tsx": "^4.23.12",
-    "workflow": "^5.2.0",
+    "workflow": "^5.13.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -109,10 +109,10 @@
     "eslint-config-next": "16.2.11",
     "linkedom": "^0.18.15",
     "prettier": "3.9.6",
-    "prisma": "^7.9.1",
+    "prisma": "^8.0.2",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "es-toolkit": "1.49.0"
