@@ -182,6 +182,38 @@ export const CLOUD_PROVIDER_LIST: CloudProviderMeta[] = [
 export const OAUTH_CLOUD_PROVIDER_SLUGS = ['google-drive', 'onedrive', 'dropbox', 'box'] as const;
 export type OAuthCloudProviderSlug = (typeof OAUTH_CLOUD_PROVIDER_SLUGS)[number];
 
+/** How often notes are carried to a service by themselves. Times in milliseconds. */
+export interface SyncPace {
+  /** Wait for this much quiet after a change, */
+  pause: number;
+  /** but never let a change wait longer than this. */
+  most: number;
+  /** The least time between two rounds. */
+  gap: number;
+  /** How often to look for changes made elsewhere while the page is in view. */
+  look: number;
+}
+
+/**
+ * Limits read on 2027-01-01:
+ * - a folder on this device has none;
+ * - Google Drive: 325,000 units a minute per person, 1,000,000 for the whole app (finding a file 100, reading 200,
+ *   saving 50). The app-wide one is what matters, so looking is rare and changes travel together;
+ * - OneDrive: 3,000 calls in 5 minutes per person, and refused calls still count;
+ * - Dropbox: unpublished; two writes at the same moment are refused, so files go one after another;
+ * - Box: 1,000 calls and 240 uploads a minute per person;
+ * - GitHub: about 80 writes a minute and 500 an hour, and one round makes several.
+ * Whatever a service says in Retry-After goes before all of this.
+ */
+export const SYNC_PACE: Record<CloudProviderId | 'github', SyncPace> = {
+  local_folder: { pause: 1_000, most: 5_000, gap: 1_000, look: 15_000 },
+  google_drive: { pause: 8_000, most: 45_000, gap: 15_000, look: 180_000 },
+  onedrive: { pause: 8_000, most: 45_000, gap: 15_000, look: 120_000 },
+  dropbox: { pause: 10_000, most: 60_000, gap: 20_000, look: 180_000 },
+  box: { pause: 8_000, most: 45_000, gap: 15_000, look: 180_000 },
+  github: { pause: 8_000, most: 60_000, gap: 45_000, look: 60_000 },
+};
+
 export function getProviderBySlug(slug: string): CloudProviderMeta | null {
   return CLOUD_PROVIDER_LIST.find((p) => p.slug === slug) ?? null;
 }

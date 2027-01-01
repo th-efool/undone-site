@@ -43,6 +43,7 @@ export interface SyncCoordinatorOptions {
   autoSyncIntervalMs?: number;
   baseUrl?: string;
   fetchFn?: typeof fetch;
+  onTrigger?: () => void;
 }
 
 export interface SyncResult {
@@ -93,6 +94,8 @@ export interface RemotePublishResponse {
   conflict?: boolean;
   currentRemoteCommitSha?: string;
   error?: string;
+  /** How many publishes an hour this person's plan allows. */
+  perHour?: number;
 }
 
 export interface IWorkspaceSyncRepository {
@@ -177,6 +180,13 @@ export class SyncCoordinator {
   private focusHandler: (() => void) | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
+  /** What the focus, online, visibility and timer triggers do. `run.ts` gives its paced round. */
+  private readonly onTrigger: () => void;
+  /** When this page published in the last hour, and how often this plan may. */
+  private published: number[] = [];
+  private perHour = 20;
+  /** Not before this moment: the service asked to wait. */
+  waitUntil = 0;
 
   private activeSyncPromise: Promise<SyncResult> | null = null;
   private queuedSyncPromise: Promise<SyncResult> | null = null;
@@ -189,6 +199,15 @@ export class SyncCoordinator {
     this.autoSyncIntervalMs = options.autoSyncIntervalMs ?? 30000;
     this.baseUrl = options.baseUrl ?? '';
     this.fetchFn = options.fetchFn ?? ((...args) => globalThis.fetch(...args));
+    this.onTrigger = options.onTrigger ?? (() => void this.syncNow());
+  }
+
+  /** The time to leave between two rounds, so that an hour of writing never uses up what the plan allows. */
+  gap(least: number): number {
+    const now = Date.now();
+    this.published = this.published.filter((at) => now - at < 3_600_000);
+    const used = this.published.length / Math.max(1, this.perHour);
+    return Math.max(least, (3_600_000 / Math.max(1, this.perHour)) * (used < 0.3 ? 0 : used < 0.6 ? 1 : 2));
   }
 
   /**
@@ -537,7 +556,7 @@ export class SyncCoordinator {
   private scheduleRetry(): void {
     if (this.retryTimer) return;
     const ceiling = Math.min(1000 * 2 ** Math.min(this.retryAttempt, 6), 60000);
-    const delay = Math.max(500, Math.floor(Math.random() * ceiling));
+    const delay = Math.max(500, Math.floor(Math.random() * ceiling), this.waitUntil - Date.now());
     this.retryAttempt += 1;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -682,6 +701,8 @@ export class SyncCoordinator {
       // 6. If server returns { ok: true, newCommitSha }
       if (publishRes.ok && publishData?.ok && publishData.newCommitSha) {
         const batchEntryIds = mutations.map((m) => m.id);
+        this.published.push(Date.now());
+        if (publishData.perHour) this.perHour = publishData.perHour;
 
         await this.repo.acknowledgePublishedBatch(batchEntryIds, publishData.newCommitSha);
 
@@ -707,6 +728,11 @@ export class SyncCoordinator {
         this.errorMessage = 'GitHub authentication expired or was revoked';
         await this.broadcastUpdate();
         return { ok: false, status: this.status, error: this.errorMessage };
+      }
+
+      if (publishRes.status === 429) {
+        const asked = Number(publishRes.headers?.get?.('retry-after'));
+        this.waitUntil = Date.now() + (asked > 0 ? asked * 1000 : 300_000);
       }
 
       // Other failure response
@@ -771,7 +797,7 @@ export class SyncCoordinator {
           this.status = 'idle';
           void this.broadcastUpdate();
         }
-        void this.syncNow();
+        this.onTrigger();
       };
 
       this.offlineHandler = () => {
@@ -783,11 +809,11 @@ export class SyncCoordinator {
       window.addEventListener('offline', this.offlineHandler);
 
       this.visibilityHandler = () => {
-        if (document.visibilityState === 'visible') void this.syncNow();
+        if (document.visibilityState === 'visible') this.onTrigger();
       };
       this.focusHandler = () => {
         this.retryAttempt = 0;
-        void this.syncNow();
+        this.onTrigger();
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
       window.addEventListener('focus', this.focusHandler);
@@ -801,7 +827,7 @@ export class SyncCoordinator {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
-      void this.syncNow();
+      this.onTrigger();
     }, this.autoSyncIntervalMs);
   }
 

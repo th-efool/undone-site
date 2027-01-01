@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Cloud, Loader2 } from 'lucide-react';
+import { Cloud, CloudAlert, CloudCheck, CloudUpload, Loader2 } from 'lucide-react';
 import { SyncStatusBadge } from '@/src/modules/notes/client/personal-workspace/ui/sync-status-badge';
 import { ConnectGitHubModal } from '@/src/modules/notes/client/personal-workspace/ui/connect-github-modal';
 import { getLocalWorkspace } from '@/src/modules/notes/client/personal-workspace/local/facade';
 import type { SyncCoordinator } from '@/src/modules/notes/client/personal-workspace/sync/coordinator';
+import { LocalFolderAdapter, loadLocalFolderHandle } from '@/src/modules/notes/client/personal-workspace/cloud/localFolderAdapter';
+import { cloudSavesOf, useCloudSaves } from '@/src/modules/notes/client/personal-workspace/cloud/useCloudSaves';
 import { runWorkspaceSync } from '@/src/modules/notes/client/personal-workspace/sync/run';
 import { describeConnectError, openGitHubConnectPopup } from '@/src/modules/notes/client/personal-workspace/github/connect-popup';
 import type { SyncSummary } from '@/src/modules/notes/shared/personal-workspace/contracts';
@@ -352,23 +354,46 @@ export function WorkspaceSyncControl({
 
   const isConnected = Boolean(githubStatus?.connected);
 
+  // A connected folder or cloud: one button says how it is doing.
+  const saves = useCloudSaves(userId);
+  const stuck = saves.find((save) => save.phase === 'blocked');
+  const folderAsks = stuck?.id === 'local_folder' && stuck.error?.code === 'auth_revoked';
+  const places = saves.map((save) => save.name).join(', ');
+  const saveState = !saves.length ? null
+    : folderAsks ? { Icon: CloudAlert, words: `Allow “${stuck.name}”`, title: 'The browser asks once more before Undone may save in this folder' }
+    : stuck ? { Icon: CloudAlert, words: stuck.error?.title ?? 'Needs attention', title: stuck.error?.message }
+    : saves.some((save) => save.phase === 'retrying') ? { Icon: CloudUpload, words: 'Saves soon', title: `${places}: tries again by itself` }
+    : saves.some((save) => save.phase === 'saving') ? { Icon: CloudUpload, words: 'Saving…', title: `Saving to ${places}` }
+    : { Icon: CloudCheck, words: 'Saved', title: `Saved to ${places}. This happens by itself` };
+  const openCloud = async () => {
+    if (!folderAsks) return setIsModalOpen(true);
+    const handle = await loadLocalFolderHandle(activeUserId);
+    await (handle ? new LocalFolderAdapter(handle).ensurePermission(true) : Promise.reject()).catch(() => setIsModalOpen(true));
+    cloudSavesOf(userId).refresh();
+  };
+
   return (
     <div className="flex items-center gap-1.5">
-      {/* 1. Cloud Sync Button: shown only when GitHub is not connected */}
-      {!isConnected && (
+      {/* 1. Cloud Sync button, or how the connected folder or cloud is doing. GitHub has its own icon. */}
+      {(!isConnected || saveState) && (
         <div className="inline-flex items-center rounded-[10px] hover:bg-[#f5f1ea]/6 transition-colors">
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => void openCloud()}
             disabled={isOAuthLoading}
             className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[#9a978f] hover:text-[#f5f1ea] text-[13px] font-medium transition-all cursor-pointer disabled:opacity-60"
-            title="Cloud Sync — GitHub, Google Drive, OneDrive, Dropbox, Box, or a local folder"
+            title={saveState?.title ?? 'Cloud Sync — GitHub, Google Drive, OneDrive, Dropbox, Box, or a local folder'}
             data-testid="connect-github-btn"
           >
             {isOAuthLoading ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9a978f] shrink-0" />
                 <span>Connecting...</span>
+              </>
+            ) : saveState ? (
+              <>
+                <saveState.Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="max-w-[180px] truncate">{saveState.words}</span>
               </>
             ) : (
               <>

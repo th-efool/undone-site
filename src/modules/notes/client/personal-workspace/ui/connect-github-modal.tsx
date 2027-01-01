@@ -18,8 +18,11 @@ import {
   pickAndSaveLocalFolder,
   supportsLocalFolderSync,
   syncWorkspaceWithCloud,
+  writeBackup,
 } from '../cloud';
-import React, { useState, useEffect, useCallback } from 'react';
+import { cloudSavesOf } from '../cloud/useCloudSaves';
+import type { CloudSave } from '../cloud/cloudSaves';
+import React, { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
@@ -159,6 +162,15 @@ function ProviderBadge({ id }: { id: CloudProviderId }) {
   );
 }
 
+/** One line on how an automatically saved place is doing. */
+export function saveLine(save: CloudSave | undefined): string {
+  if (!save) return 'Saves by itself while your notes are open';
+  if (save.phase === 'blocked') return save.error?.title ?? 'Needs your attention';
+  if (save.phase === 'retrying') return save.error?.code === 'network_offline' ? 'Offline. Saves when you are back' : 'Busy. Tries again by itself';
+  if (!save.savedAt) return 'Saving…';
+  return `Saves by itself · ${save.phase === 'saving' ? 'Saving…' : `Saved ${new Date(save.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}`;
+}
+
 const DEFAULT_CLOUD_ITEMS: CloudProviderStatusItem[] = [
   { id: 'google_drive', slug: 'google-drive', name: 'Google Drive', freeSpaceLabel: '15 GB free', configured: false, connected: false, accountLabel: null, connectedAt: null },
   { id: 'onedrive', slug: 'onedrive', name: 'Microsoft OneDrive', freeSpaceLabel: '5 GB free', configured: false, connected: false, accountLabel: null, connectedAt: null },
@@ -213,6 +225,9 @@ export function ConnectGitHubModal({
   const [localFolderBusy, setLocalFolderBusy] = useState(false);
   const [localFolderNote, setLocalFolderNote] = useState<string | null>(null);
   const canPickFolder = supportsLocalFolderSync();
+  const saves = cloudSavesOf(userId);
+  const states = useSyncExternalStore(saves.subscribe, saves.snapshot, saves.snapshot);
+  const saveOf = (id: CloudProviderId) => states.find((one) => one.id === id);
 
   const reportAlert = useCallback(
     (alert: CloudSyncErrorInfo | null) => {
@@ -278,8 +293,9 @@ export function ConnectGitHubModal({
       providerName: item.name,
       onSuccess: (msg) => {
         setCloudBusy(null);
-        setCloudNote(`Connected ${item.name}${msg.accountLabel ? ` (${msg.accountLabel})` : ''}.`);
+        setCloudNote(`Connected ${item.name}${msg.accountLabel ? ` (${msg.accountLabel})` : ''}. Your notes save there by themselves.`);
         void refreshCloudStatus();
+        saves.refresh();
       },
       onError: (msg) => {
         setCloudBusy(null);
@@ -332,6 +348,7 @@ export function ConnectGitHubModal({
       setCloudNote(
         `Synced with ${item.name}: ${result.uploadedCount} uploaded, ${result.downloadedCount} pulled.`,
       );
+      saves.refresh();
     } finally {
       setCloudBusy(null);
     }
@@ -373,6 +390,7 @@ export function ConnectGitHubModal({
       });
       if (res.ok) {
         setCloudNote(`Disconnected ${item.name}. Your notes remain safe on this device.`);
+        saves.refresh();
         setCloudQuotas((prev) => {
           const next = { ...prev };
           delete next[item.id];
@@ -403,8 +421,8 @@ export function ConnectGitHubModal({
         reportAlert(result.error);
         return;
       }
-      const blob = await ws.exportRecoveryBundle();
-      await adapter.writeBytes('undone-notes-backup.json', new Uint8Array(await blob.arrayBuffer()));
+      await writeBackup(ws, adapter);
+      saves.refresh();
       setCloudLastSync((prev) => ({ ...prev, local_folder: result.syncedAt || new Date().toISOString() }));
       setLocalFolderNote(
         `Synced “${adapter.folderName}” (${result.uploadedCount} updated, ${result.downloadedCount} pulled).`,
@@ -439,8 +457,8 @@ export function ConnectGitHubModal({
         reportAlert(result.error);
         return;
       }
-      const blob = await ws.exportRecoveryBundle();
-      await adapter.writeBytes('undone-notes-backup.json', new Uint8Array(await blob.arrayBuffer()));
+      await writeBackup(ws, adapter);
+      saves.refresh();
       setCloudLastSync((prev) => ({ ...prev, local_folder: result.syncedAt || new Date().toISOString() }));
       setLocalFolderNote(
         `Synced “${adapter.folderName}” (${result.uploadedCount} updated, ${result.downloadedCount} pulled).`,
@@ -456,6 +474,7 @@ export function ConnectGitHubModal({
 
   const handleUnlinkFolder = async () => {
     await clearLocalFolderHandle(userId || 'local-user');
+    saves.refresh();
     setLocalFolderName(null);
     setLocalFolderNote('Unlinked folder. Files already on your disk were not deleted.');
     if (cloudAlert?.provider === 'local_folder') reportAlert(null);
@@ -912,7 +931,7 @@ export function ConnectGitHubModal({
           {/* 2. Zero-Setup Cloud Storage Options (Google Drive, OneDrive, Dropbox, Box) */}
           {cloudItems.map((item) => {
             const meta = CLOUD_PROVIDER_REGISTRY[item.id];
-            const quota = cloudQuotas[item.id];
+            const quota = cloudQuotas[item.id] ?? saveOf(item.id)?.quota;
             const busy = cloudBusy === item.id;
             const pct = quota?.percentUsed ?? null;
             const barColor =
@@ -1051,7 +1070,7 @@ export function ConnectGitHubModal({
                       </div>
                     )}
                     <div className="flex items-center justify-between text-[11.5px] text-[var(--ud-surface-muted)]">
-                      <span>{lastSync ? `Synced ${new Date(lastSync).toLocaleTimeString()}` : 'Ready to sync'}</span>
+                      <span>{saveOf(item.id) || !lastSync ? saveLine(saveOf(item.id)) : `Synced ${new Date(lastSync).toLocaleTimeString()}`}</span>
                       <button
                         type="button"
                         disabled={busy}
@@ -1095,7 +1114,7 @@ export function ConnectGitHubModal({
                       {localFolderName ? localFolderName : 'Local Folder'}
                     </p>
                     <p className="text-[12px] text-[var(--ud-surface-muted)] truncate">
-                      iCloud, OneDrive, Dropbox, Obsidian or Syncthing
+                      {localFolderName ? saveLine(saveOf('local_folder')) : 'iCloud, OneDrive, Dropbox, Obsidian or Syncthing'}
                     </p>
                   </div>
                 </div>
@@ -1110,7 +1129,7 @@ export function ConnectGitHubModal({
                         className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold bg-[var(--ud-surface-primary-bg)] text-[var(--ud-surface-primary-ink)] hover:bg-[var(--ud-surface-primary-hover)] disabled:opacity-50 cursor-pointer"
                       >
                         <RefreshCw className={`w-3 h-3 ${localFolderBusy ? 'animate-spin' : ''}`} />
-                        Sync
+                        {saveOf('local_folder')?.error?.code === 'auth_revoked' ? 'Allow' : 'Sync now'}
                       </button>
                       <button
                         type="button"
