@@ -331,7 +331,9 @@ describe('a page of tiles', () => {
       page.mouse('pointerdown', 400, 50, part('pull="r"'));
       page.mouse('pointermove', 750, 450, window);
       page.mouse('pointerup', 750, 450, window);
-      expect(page.container.querySelector('.ut-links:not(.ut-arrows) [data-link]')?.getAttribute('data-link')).toBe('a|b');
+      // Where it was let go, not the edge nearest to the other note.
+      expect(page.container.querySelectorAll('.ut-arrows [data-link]')).toHaveLength(2);
+      expect([...page.container.querySelectorAll('.ut-arrows [data-link] path')].some((path) => path.getAttribute('d')?.endsWith('750 450'))).toBe(true);
     });
 
     it('widens a shorter note where it is stuck on, and not when the sides match', () => {

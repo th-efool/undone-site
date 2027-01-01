@@ -29,9 +29,6 @@ export interface ArrowPage {
   pushEdge: (b: [number, number] | null, moved?: () => void) => void;
   boxOf: (id: string) => Box | undefined;
   noteAt: (x: number, y: number) => Tile | undefined;
-  /** True when two notes are joined into one shape. */
-  joined: (a: string, b: string) => boolean;
-  link: (from: string, to: string, look: LineLook) => void;
   /** Which line is picked: `@` and the id of an arrow, or the two ends of a link. */
   picked: () => string | null;
   pick: (key: string | null) => void;
@@ -56,7 +53,9 @@ export function drawn(key: string, line: Curve, look: LineLook, words: string | 
   const dash = look.dash === 'dash' ? ` stroke-dasharray="${wide * 4} ${wide * 3}"` : look.dash === 'dots' ? ` stroke-dasharray="0.1 ${wide * 2.6}"` : '';
   const heads = (look.dir ? arrowAt(line.to, shape.ends[1], head) : '') + (look.dir === 2 ? arrowAt(line.from, shape.ends[0], head) : '');
   const thick = `style="stroke-width:max(${wide}px, calc(${0.6 + wide * 0.5}px / var(--z, 1)))"`;
-  return `<g data-link="${esc(key)}" class="${on ? 'on' : ''}"><path class="hit" d="${shape.d}" fill="none" stroke="transparent" style="stroke-width:min(80px, calc(18px / var(--z, 1)))"/><path d="${shape.d}"${dash} ${thick} fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round"/>${heads ? `<path d="${heads}" ${thick} fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${words ? `<text x="${shape.mid[0]}" y="${shape.mid[1] + 5}" text-anchor="middle">${esc(words)}</text>` : ''}</g>`;
+  // In the page's colour underneath, so that it also shows where it crosses or ends on a note.
+  const edge = `<path class="edge" d="${shape.d}${heads}" fill="none" stroke="var(--mist, #d3e2e1)" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:max(${wide + 3}px, calc(${3 + wide * 0.5}px / var(--z, 1)))"/>`;
+  return `<g data-link="${esc(key)}" class="${on ? 'on' : ''}"><path class="hit" d="${shape.d}" fill="none" stroke="transparent" style="stroke-width:min(80px, calc(18px / var(--z, 1)))"/>${edge}<path d="${shape.d}"${dash} ${thick} fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round"/>${heads ? `<path d="${heads}" ${thick} fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${words ? `<text x="${shape.mid[0]}" y="${shape.mid[1] + 5}" text-anchor="middle">${esc(words)}</text>` : ''}</g>`;
 }
 
 export function mountArrows(page: ArrowPage) {
@@ -88,20 +87,16 @@ export function mountArrows(page: ArrowPage) {
     });
   }
 
-  /** A picture, a table and a board can be pointed at anywhere. Of the others the arrow touches the edge. */
+  /** Any spot on a note can be pointed at. Close to its edge the arrow touches the edge. */
   function holdAt([x, y]: Point): Hold | null {
     const note = page.noteAt(x, y);
     const b = note && page.boxOf(note.id);
     if (!note || !b) return null;
-    return ['image', 'draw', 'table', 'board'].includes(note.k) ? { id: note.id, at: [Number(((x - b.x) / b.w).toFixed(4)), Number(((y - b.y) / b.h).toFixed(4))] } : { id: note.id };
+    const near = 10 / page.zoom();
+    const along = (from: number, size: number) => { const edge = Math.min(near, size / 4); return from < edge ? 0 : from > size - edge ? 1 : Number((from / size).toFixed(4)); };
+    return { id: note.id, at: [along(x - b.x, b.w), along(y - b.y, b.h)] };
   }
   function held(arrow: Tile, on: [Hold | null, Hold | null]) {
-    // Both ends at the edge of one note would be no line at all: then it lies on the note as it was drawn.
-    if (on[0] && on[1] && on[0].id === on[1].id) {
-      const b = page.boxOf(on[0].id)!;
-      const ends = arrow.ends!.map(([x, y]): Point => [(arrow.x + x - b.x) / b.w, (arrow.y + y - b.y) / b.h]);
-      on = [{ id: on[0].id, at: ends[0] }, { id: on[0].id, at: ends[1] }];
-    }
     if (on[0] || on[1]) arrow.on = on;
     else delete arrow.on;
   }
@@ -129,8 +124,8 @@ export function mountArrows(page: ArrowPage) {
     page.dock();
     page.render();
   }
-  /** `out`: it comes out of this note, from this spot on its edge. `tap` when it was only pressed. */
-  function make(e: PointerEvent, out?: { id: string; spot: Point; tap: () => void }) {
+  /** `out`: it comes out of this note, from this spot on its edge (`at`). `tap` when it was only pressed. */
+  function make(e: PointerEvent, out?: { id: string; at: Point; spot: Point; tap: () => void }) {
     const from: Point = out?.spot ?? page.toWorld(...page.local(e));
     let to = from;
     let over = false;
@@ -138,7 +133,7 @@ export function mountArrows(page: ArrowPage) {
     const shape = () => {
       setEnds(arrow, [from, to]);
       delete arrow.on;
-      held(arrow, [out ? { id: out.id } : holdAt(from), holdAt(to)]);
+      held(arrow, [out ? { id: out.id, at: out.at } : holdAt(from), holdAt(to)]);
     };
     const back = () => Boolean(out) && holdAt(to)?.id === out!.id;
     page.onEsc(() => { over = true; page.pushEdge(null); stop(); });
@@ -165,9 +160,6 @@ export function mountArrows(page: ArrowPage) {
       stop();
       shape();
       page.clear();
-      const [a, b] = arrow.on ?? [];
-      // From one note to another it is what relates them, and finds its own way when they move.
-      if (a && b && !a.at && !b.at && a.id !== b.id && !page.joined(a.id, b.id)) return page.link(a.id, b.id, { ...last, dir: last.dir || 1 });
       arrows.push(arrow);
       page.pick(`@${arrow.id}`);
       page.commit();
@@ -242,7 +234,7 @@ export function mountArrows(page: ArrowPage) {
     if (one.arrow) last = Object.fromEntries((['dir', 'form', 'dash', 'bold', 'paint'] as const).flatMap((key) => (one.look[key] === undefined ? [] : [[key, one.look[key]]])));
     page.commit();
   };
-  const sample = (look: LineLook) => `<svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">${drawn('', { from: [3, 13], to: [27, 5], fromSide: [1, 0], toSide: [-1, 0], mid: [15, 9], d: 'M3 13C15 13 15 5 27 5' }, { ...look, bold: 1 }, '', false, 'straight').replace(/<path class="hit"[^>]*>/, '').replaceAll('data-link=""', '')}</svg>`;
+  const sample = (look: LineLook) => `<svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">${drawn('', { from: [3, 13], to: [27, 5], fromSide: [1, 0], toSide: [-1, 0], mid: [15, 9], d: 'M3 13C15 13 15 5 27 5' }, { ...look, bold: 1 }, '', false, 'straight').replace(/<path class="(hit|edge)"[^>]*>/g, '').replaceAll('data-link=""', '')}</svg>`;
   function barHtml(one: Picked): string {
     const button = (what: string, name: IconName, label: string) => `<button data-line="${what}" aria-label="${label}" title="${label}">${icon(name, 17)}</button>`;
     const dots = [undefined, 0, 1, 2, 3, 4].map((n) => `<button class="ut-dot" data-line-paint="${n ?? ''}" aria-label="${n === undefined ? 'Ink' : HUE_NAMES[n]}" title="${n === undefined ? 'Ink' : HUE_NAMES[n]}" aria-pressed="${one.look.paint === n}"><i style="--c:${n === undefined ? INK : HUES[n][1]}"></i></button>`).join('');

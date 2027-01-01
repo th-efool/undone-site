@@ -24,6 +24,11 @@ describe('an arrow', () => {
     expect(lineOfArrow(arrow({ on: [null, { id: 'a' }] }), () => box).to[0]).toBe(500); // At the edge, not inside.
     expect(lineOfArrow(pinned, () => undefined).to).toEqual([110, 70]);
   });
+  it('leaves the side it is held at straight out, wherever the other end is', () => {
+    const box: Box = { x: 500, y: 0, w: 200, h: 100 };
+    const one = lineOfArrow(arrow({ on: [{ id: 'a', at: [1, 0.5] }, null] }), () => box);
+    expect([one.from, one.fromSide]).toEqual([[700, 50], [1, 0]]);
+  });
   it('can point any way', () => {
     const one = arrow();
     const ends: [Point, Point] = [[300, 10], [100, 200]];

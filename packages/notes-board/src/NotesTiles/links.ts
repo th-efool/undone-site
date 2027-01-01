@@ -22,11 +22,11 @@ function anchor(a: Box, [sx, sy]: Point, towards: Point): Point {
 }
 const inside = ([x, y]: Point, b: Box) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
 
-/** A soft curve between two notes. It never needs pinning: when one moves, the best sides are found again. `others` are in the way. */
-export function curveBetween(a: Box, b: Box, others: readonly Box[] = []): Curve {
+/** A soft curve between two notes. It never needs pinning: when one moves, the best sides are found again. `others` are in the way; `sides` are the ones it has to leave by. */
+export function curveBetween(a: Box, b: Box, others: readonly Box[] = [], sides: readonly [Point?, Point?] = []): Curve {
   const [mid1, mid2]: Point[] = [[a.x + a.w / 2, a.y + a.h / 2], [b.x + b.w / 2, b.y + b.h / 2]];
   let best: { cost: number; curve: Curve } | null = null;
-  for (const s of SIDES) for (const t of SIDES) {
+  for (const s of sides[0] ? [sides[0]] : SIDES) for (const t of sides[1] ? [sides[1]] : SIDES) {
     const [from, to] = [anchor(a, s, mid2), anchor(b, t, mid1)];
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const curve = through(from, s, to, t);

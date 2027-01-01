@@ -301,15 +301,6 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
     listen, zoom: () => view.z, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), local,
     follow: (e, move, end) => follow(e, move, end), onEsc: (run) => { undoDrag = run; }, pushEdge: (b, moved) => pushEdge(b, moved),
     boxOf: (id) => boxes.get(id), noteAt: (x, y) => items.findLast((i) => overlaps({ x, y, w: 0, h: 0 }, boxes.get(i.id)!)),
-    joined: (a, b) => group(get(a)!).includes(get(b)!),
-    link: (from, to, look) => {
-      const [a, b] = [get(from)!, get(to)!];
-      const old = linkOf(`${to}|${from}`) ?? linkOf(`${from}|${to}`);
-      if (old) Object.assign(old.link, look);
-      else a.links = [...(a.links ?? []), { to: b.id, ...look }];
-      pickedLink = old ? `${old.from.id}|${old.to.id}` : `${from}|${to}`;
-      commit();
-    },
     picked: () => pickedLink, pick: (key) => { pickedLink = key; },
     clear: () => { stopTyping(); selected.clear(); areas.choose(null); pickedLink = null; },
     render: () => render(), commit: (step) => commit(step), dock: () => dock(), toast: (words_, back) => toast(words_, back), tell: (key, words_) => hintOnce(key, words_), id: uid, clock: () => clock(),
@@ -1338,8 +1329,9 @@ export function mountTiles(root: HTMLElement, options: TilesOptions): TilesHandl
   /** Pulled out of a dot on an edge: an arrow from there. Only pressed, it makes a note on that side and points to it. */
   function arrowFrom(e: PointerEvent, tile: Tile, side: Side) {
     const b = boxes.get(tile.id)!;
-    const spot: [number, number] = [side === 'l' ? b.x : side === 'r' ? b.x + b.w : b.x + b.w / 2, side === 't' ? b.y : side === 'b' ? b.y + b.h : b.y + b.h / 2];
-    arrows.make(e, { id: tile.id, spot, tap: () => {
+    const at: [number, number] = { l: [0, 0.5], r: [1, 0.5], t: [0.5, 0], b: [0.5, 1] }[side] as [number, number];
+    const spot: [number, number] = [b.x + at[0] * b.w, b.y + at[1] * b.h];
+    arrows.make(e, { id: tile.id, at, spot, tap: () => {
       const from = get(tile.id);
       if (!from) return;
       const whole = around(group(from));

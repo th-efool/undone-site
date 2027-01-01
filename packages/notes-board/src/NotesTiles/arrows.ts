@@ -12,7 +12,7 @@ export interface LineLook {
   /** One of the page's colours. Without it, ink. */
   paint?: number;
 }
-/** Where an end of an arrow is held: at the edge of a note, or at one spot on it. */
+/** Where an end of an arrow is held: at one spot on a note, or (older ones) wherever its edge is nearest. */
 export interface Hold { id: string; at?: Point }
 
 export const HEADS = [[0, 'None'], [1, 'One'], [2, 'Both']] as const;
@@ -41,6 +41,11 @@ export function readArrow(raw: Record<string, unknown>): Pick<Tile, 'ends' | 'on
   return { ends: [raw.ends[0], raw.ends[1]], ...(on.some(Boolean) && { on: [on[0] ?? null, on[1] ?? null] }) };
 }
 
+/** A spot right on the edge of a note is left straight out of that side. */
+function sideAt(at: Point | undefined): Point | undefined {
+  if (!at) return undefined;
+  return at[0] === 0 ? [-1, 0] : at[0] === 1 ? [1, 0] : at[1] === 0 ? [0, -1] : at[1] === 1 ? [0, 1] : undefined;
+}
 /** The line of an arrow now, with its ends wherever the notes that hold them are. */
 export function lineOfArrow(arrow: Tile, boxOf: (id: string) => Box | undefined): Curve {
   const box = (n: 0 | 1): Box => {
@@ -49,7 +54,7 @@ export function lineOfArrow(arrow: Tile, boxOf: (id: string) => Box | undefined)
     if (b) return hold.at ? { x: b.x + hold.at[0] * b.w, y: b.y + hold.at[1] * b.h, w: 0, h: 0 } : b;
     return { x: arrow.x + arrow.ends![n][0], y: arrow.y + arrow.ends![n][1], w: 0, h: 0 };
   };
-  return curveBetween(box(0), box(1));
+  return curveBetween(box(0), box(1), [], [sideAt(arrow.on?.[0]?.at), sideAt(arrow.on?.[1]?.at)]);
 }
 /** Gives an arrow these two ends. */
 export function setEnds(arrow: Tile, [a, b]: readonly [Point, Point]): void {
