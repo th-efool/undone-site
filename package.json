@@ -46,7 +46,7 @@
     "db": "node scripts/db-profile.mjs"
   },
   "dependencies": {
-    "@ai-sdk/google": "4.0.149",
+    "@ai-sdk/google": "4.0.150",
     "@auth/prisma-adapter": "^2.11.3",
     "@babel/runtime": "^8.1.8",
     "@corsair-dev/github": "^0.1.27",
@@ -65,7 +65,7 @@
     "@undone/canvas": "file:./packages/canvas",
     "@undone/notes-board": "file:./packages/notes-board",
     "@undone/notes-mcp": "file:./packages/notes-mcp",
-    "ai": "7.1.22",
+    "ai": "7.1.23",
     "centrifuge": "^5.9.1",
     "clsx": "^2.1.1",
     "consola": "^3.4.0",
@@ -75,7 +75,7 @@
     "interaction-builder": "file:./packages/interaction-builder",
     "jose": "^6.3.1",
     "jsdom": "26.1.0",
-    "katex": "^0.19.4",
+    "katex": "^0.19.5",
     "lightningcss": "^1.29.1",
     "lucide-react": "^1.96.0",
     "mongodb": "^7.10.1",
