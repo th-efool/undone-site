@@ -8,6 +8,11 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # packages/interaction-builder pins React exactly. Move both together, or the app gets two Reacts and crashes.
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-minor', 'version-update:semver-patch']
     groups:
       small-updates:
         applies-to: version-updates
