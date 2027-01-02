@@ -74,7 +74,7 @@
     "hls.js": "^1.7.5",
     "interaction-builder": "file:./packages/interaction-builder",
     "jose": "^6.3.1",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "katex": "^0.19.4",
     "lightningcss": "^1.29.1",
     "lucide-react": "^1.96.0",
@@ -109,7 +109,7 @@
     "eslint-config-next": "16.5.3",
     "linkedom": "^0.18.15",
     "prettier": "3.10.3",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.2",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.11"
